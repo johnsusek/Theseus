@@ -23,7 +23,7 @@ final class TabStatusView: NSView {
 
   init() {
     super.init(frame: NSRect(x: 0, y: 0, width: 16, height: 16))
-    dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 7, weight: .regular))
+    dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular))
     dot.isHidden = true
     dot.translatesAutoresizingMaskIntoConstraints = false
     addSubview(dot)

@@ -100,16 +100,19 @@ final class TextCellView: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("TextCellView is built in code") }
 }
 
+/// The point size of every status dot: rows, tabs, the sidebar and the start page.
+let statusDotSize = 7.0
+
 /// A session's status as a mark: a green dot while running, a yellow dot while waiting, a cross after a failure, a dot while unread.
 /// A group passes a symbol instead. The mark has a fixed slot, so titles beside it line up.
 final class RowStatusMark: NSView {
   private let mark = NSImageView()
-  /// The one size of every dot and cross in a compact mark; a table row's marks keep their own sizes.
-  private let dotSize: Double?
+  private let dot = NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular)
+  /// A compact mark's cross is a dot's size too, for a start page pill's corner.
+  private let isCompact: Bool
 
-  /// A compact mark has same-size dots, for a start page pill's corner.
   init(compact: Bool = false) {
-    dotSize = compact ? 9 : nil
+    isCompact = compact
     super.init(frame: .zero)
     translatesAutoresizingMaskIntoConstraints = false
     mark.translatesAutoresizingMaskIntoConstraints = false
@@ -135,16 +138,16 @@ final class RowStatusMark: NSView {
     switch status {
     case .running, .waiting:
       mark.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: status?.title)
-      mark.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: dotSize ?? 9, weight: .regular)
+      mark.symbolConfiguration = dot
       mark.contentTintColor = status == .running ? .systemGreen : .systemYellow
     case .failed:
       mark.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: RowStatus.failed.title)
-      mark.symbolConfiguration = dotSize.map { NSImage.SymbolConfiguration(pointSize: $0, weight: .regular) }
+      mark.symbolConfiguration = isCompact ? dot : nil
       mark.contentTintColor = .systemRed
     case .finished where isUnread, .closed where isUnread:
       mark.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Unread")
       mark.toolTip = "Unread"
-      mark.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: dotSize ?? 7, weight: .regular)
+      mark.symbolConfiguration = dot
       mark.contentTintColor = .controlAccentColor
     default:
       mark.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }

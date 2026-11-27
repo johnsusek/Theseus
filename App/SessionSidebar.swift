@@ -342,6 +342,8 @@ private final class SidebarCell: NSTableCellView {
   let title = sidebarLabel()
   /// The status dot, a tinted view over the title's indented first line: a label draws a text attachment in its text color.
   private let dot = NSImageView()
+  /// The title's first-line indent, the dot's room.
+  private var titleIndent = 0.0
   private let worktree = NSImageView()
   private let date = sidebarLabel(.secondaryLabelColor)
   private let prompt = sidebarLabel(.secondaryLabelColor)
@@ -436,7 +438,8 @@ private final class SidebarCell: NSTableCellView {
     var top = style.padding
     let dateWidth = date.isHidden ? 0 : ceil(date.fittingSize.width)
     let titleRight = trailing - (dateWidth > 0 ? dateWidth + 6 : 0) - (worktree.isHidden ? 0 : 15)
-    let titleWidth = style.titleLines == 1 ? min(ceil(title.fittingSize.width), titleRight - leading) : titleRight - leading
+    // A label's fitting width leaves out the first line's indent, which makes room for the dot.
+    let titleWidth = style.titleLines == 1 ? min(ceil(title.fittingSize.width + titleIndent), titleRight - leading) : titleRight - leading
 
     date.frame = NSRect(x: trailing - dateWidth, y: top, width: dateWidth, height: lineHeight)
     title.frame = NSRect(x: leading, y: top, width: max(0, titleWidth), height: Double(style.titleLines) * lineHeight)
@@ -521,13 +524,16 @@ private final class SidebarCell: NSTableCellView {
     }
 
     dot.isHidden = mark == nil
-    dot.image = mark.flatMap { NSImage(systemSymbolName: $0.name, accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: round(size * 0.6), weight: .regular)) }
+    dot.image = mark.flatMap { NSImage(systemSymbolName: $0.name, accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular)) }
     dot.contentTintColor = mark?.color
     let titleParagraph = NSMutableParagraphStyle()
     titleParagraph.lineBreakMode = title.lineBreakMode
-    titleParagraph.firstLineHeadIndent = dot.image.map { $0.size.width + ceil((" " as NSString).size(withAttributes: [.font: titleFont]).width) } ?? 0
+    titleIndent = dot.image.map { $0.size.width + ceil((" " as NSString).size(withAttributes: [.font: titleFont]).width) } ?? 0
+    titleParagraph.firstLineHeadIndent = titleIndent
     title.font = titleFont
     title.attributedStringValue = NSAttributedString(string: session.rowTitle, attributes: [.font: titleFont, .foregroundColor: titleColor, .paragraphStyle: titleParagraph])
+    // A dot that comes or goes changes the title's width.
+    needsLayout = true
   }
 }
 
