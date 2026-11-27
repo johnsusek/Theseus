@@ -57,6 +57,8 @@ struct Decoration: Hashable, Sendable, Codable {
   static let bubbleInset = 16.0
   /// Rows and their detail sit this far inside a group's border.
   static let boxInset = 12.0
+  /// Space between a group's border and the rows inside it, above and below.
+  static let boxPadding = 8.0
   /// How far an inline code chip reaches past its text on each side.
   static let chipPadding = 4.0
   /// A code block's text sits this far inside its border.

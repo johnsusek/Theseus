@@ -59,6 +59,8 @@ final class DecoratedFragment: NSTextLayoutFragment {
 
     if let fill = decoration.fill, decoration.roundsBottom, let last = textLineFragments.last { bounds = bounds.union(CGRect(x: column.minX, y: 0, width: column.width, height: last.typographicBounds.maxY + fill.padding)) }
 
+    if decoration.box?.isLast == true { bounds = bounds.union(CGRect(x: column.minX, y: 0, width: column.width, height: boxBottom)) }
+
     return bounds
   }
 
@@ -159,10 +161,14 @@ final class DecoratedFragment: NSTextLayoutFragment {
     }
   }
 
+  /// Where a group's border ends under its last paragraph. The transcript's last paragraph gets no spacing after it, so the padding is kept here.
+  private var boxBottom: CGFloat { max(column.height, (textLineFragments.last?.typographicBounds.maxY ?? 0) + Decoration.boxPadding) }
+
   /// The border of an expanded group's list: the top and corners on its first paragraph, the sides on every one, the bottom on its last.
   private func draw(_ box: Decoration.Box, in context: CGContext) {
     let radius = 10.0
-    let slice = CGRect(x: column.minX, y: box.topGap, width: column.width, height: column.height - box.topGap)
+    let bottom = box.isLast ? boxBottom : column.height
+    let slice = CGRect(x: column.minX, y: box.topGap, width: column.width, height: bottom - box.topGap)
     var outline = slice.insetBy(dx: 0.5, dy: 0)
 
     if box.isFirst {

@@ -31,8 +31,8 @@ struct TranscriptRenderer {
       if case .tool = element.kind { isRow = true }
 
       // A row keeps the border's padding above and below it. Its detail follows directly, so it pads only under itself.
-      paragraphs[0].restyle { $0.paragraphSpacingBefore += isRow ? 8 : 0 }
-      paragraphs[paragraphs.count - 1].restyle { $0.paragraphSpacing += 8 }
+      paragraphs[0].restyle { $0.paragraphSpacingBefore += isRow ? Decoration.boxPadding : 0 }
+      paragraphs[paragraphs.count - 1].restyle { $0.paragraphSpacing += Decoration.boxPadding }
 
       for index in paragraphs.indices {
         paragraphs[index].decoration.box = Decoration.Box(isFirst: slot.isFirst && index == 0, isLast: slot.isLast && index == paragraphs.count - 1, topGap: slot.isFirst && index == 0 ? element.spacing : 0, hasDivider: (isRow && !slot.isFirst && index == 0) || paragraphs[index].decoration.box?.hasDivider == true)
