@@ -147,6 +147,12 @@ struct PlanStep: Equatable {
   var state: State
   /// "2 subagents working" under a waiting step.
   var note: String?
+  /// The session the step was handed to, by its short name, and whether it is still working.
+  var session: (name: String, isWorking: Bool)?
+
+  static func == (lhs: PlanStep, rhs: PlanStep) -> Bool {
+    lhs.title == rhs.title && lhs.state == rhs.state && lhs.note == rhs.note && lhs.session?.name == rhs.session?.name && lhs.session?.isWorking == rhs.session?.isWorking
+  }
 }
 
 struct AnsweredQuestion: Equatable {
@@ -423,8 +429,8 @@ struct TranscriptBuilder {
       let isLatest = index == turns.count - 1 && !isRunning && input.sent.isEmpty
       let next = index + 1 < turns.count ? turns[index + 1] : nil
       let isFollowedByRun = next.map { attached.contains($0.id) } ?? false
-      // A subagent's hand-back reads as more of the turn before it too.
-      let continuesInNext = isFollowedByRun || next?.origin == "task_notification" || (next?.origin == "peer" && next?.prompt?.text.contains("[Subagent hand-back]") == true)
+      // A subagent's hand-back, and a note the desktop app adds about the sessions this one started, read as more of the turn before it too.
+      let continuesInNext = isFollowedByRun || next?.origin == "task_notification" || next?.origin == "host_synthetic" || (next?.origin == "peer" && next?.prompt?.text.contains("[Subagent hand-back]") == true)
       let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, isRunning: isRunning, isLatest: isLatest, tasks: index == turns.count - 1 ? card : [], pending: input.pending, today: today, activity: isRunning ? input.activity : nil, runs: runs[turn.id] ?? [], isAttached: attached.contains(turn.id), isFollowedByRun: isFollowedByRun, continuesInNext: continuesInNext, outcomes: context.outcomes)
       var built: BuiltTurn
 
@@ -485,18 +491,44 @@ struct TranscriptBuilder {
   }
 
   private struct Plan {
-    var steps: [(title: String, status: TaskItem.Status)] = []
+    var steps: [(title: String, status: TaskItem.Status, session: String?)] = []
     /// The step that was in progress when each Agent call was made, by the call's id.
     var agentSteps: [String: Int] = [:]
+    /// Whether each session this one started is still working, by its short name.
+    var sessions: [String: Bool] = [:]
   }
 
-  /// The desktop app's task list as the session's `update_plan` calls left it.
+  /// The desktop app's task list as the session's `update_plan` calls left it, and the state of the sessions its steps were handed to.
   private func plan(_ transcript: Transcript) -> Plan {
     var plan = Plan()
+    var names: [String: String] = [:]
+
+    // The app's notes say when a session it started ends a turn, and list each one's state: "engine-images = local_aae9… (idle)".
+    func read(_ note: String) {
+      for finished in note.matches(of: /you started \((local_[0-9a-f-]+)\) finished a turn/) {
+        if let name = names[String(finished.1)] { plan.sessions[name] = false }
+      }
+
+      for linked in note.matches(of: /([\w.-]+) = (local_[0-9a-f-]+) \((\w+)\)/) {
+        names[String(linked.2)] = String(linked.1)
+        plan.sessions[String(linked.1)] = linked.3 != "idle"
+      }
+    }
 
     for turn in transcript.turns {
-      for case .toolCall(let id) in turn.items.map(\.content) {
-        guard let call = transcript.toolCall(id) else { continue }
+      if let prompt = turn.prompt?.text { read(prompt) }
+
+      for item in turn.items {
+        if case .prompt(let blocks, _) = item.content { read(blocks.text) }
+
+        guard case .toolCall(let id) = item.content, let call = transcript.toolCall(id) else { continue }
+
+        if call.name == "mcp__ccd_session__start_session", let name = call.input["name"]?.string, let started = call.result?.text.firstMatch(of: /session_id: (local_[0-9a-f-]+)/) {
+          names[String(started.1)] = name
+          plan.sessions[name] = true
+        }
+
+        if call.name == "SendMessage", let name = call.input["to"]?.string.flatMap({ names[$0] }) { plan.sessions[name] = true }
 
         if call.name == "Agent" || call.name == "Task" { plan.agentSteps[id] = plan.steps.firstIndex { $0.status == .inProgress } }
 
@@ -506,7 +538,7 @@ struct TranscriptBuilder {
 
         // A new list starts over, so agents started under the old one belong to none of its steps.
         if let items = input["items"]?.array {
-          plan.steps = items.map { (title: $0["content"]?.string ?? "", status: $0["status"]?.string.flatMap(TaskItem.Status.init) ?? .pending) }
+          plan.steps = items.map { (title: $0["content"]?.string ?? "", status: $0["status"]?.string.flatMap(TaskItem.Status.init) ?? .pending, session: $0["session"]?.string) }
           plan.agentSteps = [:]
         }
 
@@ -532,17 +564,26 @@ struct TranscriptBuilder {
 
     guard !plan.steps.isEmpty else { return isRunning ? tasks.map { PlanStep(title: $0.status == .inProgress ? $0.activeForm ?? $0.subject : $0.subject, state: state($0.status)) } : [] }
 
-    var steps = plan.steps.map { PlanStep(title: $0.title, state: state($0.status)) }
+    var steps = plan.steps.map { step in PlanStep(title: step.title, state: state(step.status), session: step.session.map { ($0, plan.sessions[$0] ?? false) }) }
+    let handedOff = steps.contains { $0.session?.isWorking == true }
 
-    if isRunning { return steps.contains { $0.state != .done } ? steps : [] }
+    if isRunning { return steps.contains { $0.state != .done } || handedOff ? steps : [] }
 
-    guard hasPlanned, let current = plan.steps.firstIndex(where: { $0.status == .inProgress }) else { return [] }
+    guard hasPlanned else { return [] }
+
+    // Steps handed to sessions that still work wait on them, as a step waits on its agents.
+    for index in steps.indices where steps[index].session?.isWorking == true && steps[index].state != .done { steps[index].state = .waiting }
+
+    guard let current = plan.steps.firstIndex(where: { $0.status == .inProgress }) else { return handedOff ? steps : [] }
 
     let working = plan.agentSteps.count { $0.value == current && agents[$0.key]?.status.isActive == true }
-    guard working > 0 else { return [] }
+    guard working > 0 || handedOff else { return [] }
 
-    steps[current].state = .waiting
-    steps[current].note = subagentsWorking(working)
+    if working > 0 {
+      steps[current].state = .waiting
+      steps[current].note = subagentsWorking(working)
+    }
+
     return steps
   }
 
@@ -564,7 +605,7 @@ struct TranscriptBuilder {
 
     if let run = ShellRun(prompt: turn.prompt?.text) {
       if !key.isAttached { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22)) }
-    } else if let prompt = turn.prompt?.text, message(id: "", text: prompt, context: context) != nil {
+    } else if let prompt = turn.prompt?.text, !messages(id: "", text: prompt, context: context).isEmpty {
       leading = [.prompt(id: "\(turn.id)/prompt", text: prompt, origin: turn.origin)]
     } else if let prompt = turn.prompt?.text, !prompt.allSatisfy(\.isWhitespace), let kind = promptKind(prompt, origin: turn.origin) {
       built.elements.append(TranscriptElement(id: "\(turn.id)/prompt", kind: kind, spacing: 22))
@@ -616,7 +657,32 @@ struct TranscriptBuilder {
     return built
   }
 
-  /// A subagent's report, handed back as a prompt of its own, or its notice that it finished, as a row that folds with the calls around it.
+  /// The rows a prompt the app or a subagent sent reads as, each folding with the calls around it. An empty `name` leaves a row out of a group's summary.
+  /// A note that a session this one started finished a turn reads "Message from nested session" and its title, and opens to its report;
+  /// the desktop app's request to report back on those sessions reads "The app asked Claude to report back".
+  private func messages(id: String, text: String, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
+    if let message = message(id: id, text: text, context: context) { return [message] }
+
+    var rows: [(row: ToolRow, detail: [DetailBlock], name: String)] = []
+    let rowId = { rows.isEmpty ? id : "\(id)#\(rows.count)" }
+
+    for reminder in text.matches(of: /<system-reminder>\s*The session "([^"]*)" you started \(local_[^)]*\) finished a turn\.([\s\S]*?)<\/system-reminder>/) {
+      let rest = reminder.2
+      var report = rest.firstMatch(of: /data not instructions\): "([\s\S]*)"( \(first \d+ of \d+ characters\))? Read it with/).map { String($0.1) + ($0.2 == nil ? "" : "\u{2026}") } ?? String(rest)
+      report = report.replacingOccurrences(of: " \u{23CE} ", with: "\n\n")
+      let row = ToolRow(id: rowId(), verb: "Message from nested session", target: String(reminder.1), isExpanded: isVerbose || expanded.contains(rowId()))
+      rows.append((row, [.report(report.trimmingCharacters(in: .whitespacesAndNewlines))], "SubagentMessage"))
+    }
+
+    if let event = text.firstMatch(of: /<side-sessions-event>([\s\S]*?)<\/side-sessions-event>/) {
+      let row = ToolRow(id: rowId(), verb: "The app asked Claude to report back", target: "", isExpanded: isVerbose || expanded.contains(rowId()))
+      rows.append((row, [.report(String(event.1).trimmingCharacters(in: .whitespacesAndNewlines))], ""))
+    }
+
+    return rows
+  }
+
+  /// A subagent's report, handed back as a prompt of its own, or its notice that it finished.
   /// The hand-back reads "Message from subagent" and the agent's description, and opens to the report.
   /// The notice reads "Background subagent completed · Seed transcripts · took 4m 1s".
   private func message(id: String, text: String, context: Context) -> (row: ToolRow, detail: [DetailBlock], name: String)? {
@@ -635,9 +701,13 @@ struct TranscriptBuilder {
     return (row, [], "SubagentFinished")
   }
 
-  /// Nil for a task notification, which the desktop app does not show.
+  /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude.
   private func promptKind(_ prompt: String, origin: String?) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
+
+    let prompt = prompt.replacing(/<system-reminder>[\s\S]*?<\/system-reminder>/, with: "")
+
+    guard !prompt.allSatisfy(\.isWhitespace) else { return nil }
 
     let symbols = ["scheduled": "clock", "peer": "arrow.left.arrow.right"]
     guard let symbol = origin.flatMap({ symbols[$0] }) else { return .prompt(prompt.trimmingCharacters(in: .whitespacesAndNewlines)) }
@@ -679,7 +749,7 @@ struct TranscriptBuilder {
         }
       case .prompt(let blocks, let origin):
         // Of the task notices only a subagent's finishing shows; the others would split the calls around them.
-        guard !blocks.text.allSatisfy(\.isWhitespace), origin != "task_notification" || message(id: id, text: blocks.text, context: context) != nil else { break }
+        guard !blocks.text.allSatisfy(\.isWhitespace), origin != "task_notification" || !messages(id: id, text: blocks.text, context: context).isEmpty else { break }
 
         entries.append(.prompt(id: id, text: blocks.text, origin: origin))
       }
@@ -758,7 +828,7 @@ struct TranscriptBuilder {
 
   /// A tool call folds into a group unless it waits on a permission card, which shows under its own row. So does a subagent's message.
   private func folds(_ entry: Entry, context: Context) -> Bool {
-    if case .prompt(let id, let text, _) = entry { return message(id: id, text: text, context: context) != nil }
+    if case .prompt(let id, let text, _) = entry { return !messages(id: id, text: text, context: context).isEmpty }
 
     guard case .tool(let id, _, _, _) = entry else { return false }
 
@@ -790,13 +860,15 @@ struct TranscriptBuilder {
     case .thought(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines))))
     case .prompt(let id, let text, let origin):
-      if let message = message(id: id, text: text, context: context) {
-        built.elements.append(TranscriptElement(id: id, kind: .tool(message.row)))
+      let messages = messages(id: id, text: text, context: context)
 
-        if message.row.isExpanded { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(message.detail), spacing: 8)) }
+      for message in messages {
+        built.elements.append(TranscriptElement(id: message.row.id, kind: .tool(message.row)))
 
-        return
+        if message.row.isExpanded { built.elements.append(TranscriptElement(id: "\(message.row.id)/detail", kind: .detail(message.detail), spacing: 8)) }
       }
+
+      guard messages.isEmpty else { return }
 
       guard let kind = promptKind(text, origin: origin) else { break }
 
@@ -856,9 +928,12 @@ struct TranscriptBuilder {
     var calls: [(name: String, target: String)] = []
 
     for entry in run {
-      if case .prompt(let id, let text, _) = entry, let message = message(id: id, text: text, context: context) {
-        rows.append((message.row, message.row.isExpanded ? message.detail : []))
-        calls.append((message.name, ""))
+      if case .prompt(let id, let text, _) = entry {
+        for message in messages(id: id, text: text, context: context) {
+          rows.append((message.row, message.row.isExpanded ? message.detail : []))
+
+          if !message.name.isEmpty { calls.append((message.name, "")) }
+        }
       }
 
       guard case .tool(let id, let name, let input, let call) = entry else { continue }
@@ -953,8 +1028,15 @@ struct TranscriptBuilder {
   private func row(id: String, name: String, input: JSONValue, call: ToolCall?, context: Context) -> ToolRow {
     let names = phraseNames(name, input: input)
     let phrase = toolPhrase(for: names.count == 1 ? names[0] : name)
-    let target = toolTarget(name, input: input)
+    var target = toolTarget(name, input: input)
     let duration = call?.duration.map(durationText)
+
+    // A session this one started reads as its title.
+    if name.hasPrefix("mcp__ccd_session_mgmt__"), let sessionId = input["session_id"]?.string {
+      let started = context.transcript.toolCalls.first { $0.name == "mcp__ccd_session__start_session" && $0.result?.text.contains(sessionId) == true }
+      target = started?.input["title"]?.string ?? ""
+    }
+
     var row = ToolRow(id: id, verb: phrase.present, target: target, isExpanded: isVerbose || expanded.contains(id))
     var notes: [String] = []
     var tips: [String] = []

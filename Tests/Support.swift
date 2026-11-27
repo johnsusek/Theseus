@@ -62,7 +62,7 @@ extension TranscriptElement {
     case .review(let card): "review(\(card.heading): \(card.findings.map { [$0.severity, $0.outcome, $0.title].compactMap { $0 }.joined(separator: " ") }.joined(separator: ", ")))"
     case .ask(let text, _): "ask(\(text))"
     case .detail: "detail"
-    case .tasks(let steps): "tasks(\(steps.map { "\($0.state) \($0.title)\($0.note.map { " (\($0))" } ?? "")" }.joined(separator: ", ")))"
+    case .tasks(let steps): "tasks(\(steps.map { "\($0.state) \($0.title)\($0.note.map { " (\($0))" } ?? "")\($0.session.map { " [\($0.name) \($0.isWorking ? "working" : "done")]" } ?? "")" }.joined(separator: ", ")))"
     case .status(let text): "status(\(text))"
     case .permission(let requestId): "permission(\(requestId))"
     case .nextStep(let step): "next(\(step.recap) | \(step.ask ?? "") \(step.actions))"

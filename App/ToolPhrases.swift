@@ -52,7 +52,14 @@ private let toolPhrases: [String: ToolPhrase] = [
   "Skill": skillPhrase,
   "ToolSearch": ToolPhrase("Loaded tools", "Loading tools", "Could not load tools", "loaded tools", "loaded tools %d times"),
   "ExitPlanMode": ToolPhrase("Proposed a plan", "Proposing a plan", "Proposed a plan", "proposed a plan", "proposed %d plans"),
-  "AskUserQuestion": ToolPhrase("Asked a question", "Asking a question", "Could not ask a question", "asked a question", "asked %d questions")
+  "AskUserQuestion": ToolPhrase("Asked a question", "Asking a question", "Could not ask a question", "asked a question", "asked %d questions"),
+  "SendMessage": ToolPhrase("Sent a message", "Sending a message", "Could not send a message", "sent a message", "sent %d messages"),
+  // The desktop app's tools for the sessions a session starts.
+  "mcp__ccd_session__start_session": ToolPhrase("Started session", "Starting session", "Could not start session", "started a session", "started %d sessions"),
+  "mcp__ccd_session_mgmt__list_events": ToolPhrase("Read session transcript", "Reading session transcript", "Could not read session transcript", "read session transcript", "read session transcript %d times"),
+  "mcp__ccd_session_mgmt__get_session": ToolPhrase("Checked session", "Checking session", "Could not check session", "checked a session", "checked %d sessions"),
+  "mcp__ccd_session_mgmt__list_sessions": ToolPhrase("Listed sessions", "Listing sessions", "Could not list sessions", "listed sessions", "listed sessions %d times"),
+  "mcp__ccd_session_mgmt__search_session_transcripts": ToolPhrase("Searched sessions", "Searching sessions", "Could not search sessions", "searched sessions", "searched sessions %d times")
 ]
 
 /// The desktop app's browser tools, keyed by tool name, or by name and action for its `computer` tool.
@@ -168,6 +175,19 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   case "WebSearch": return oneLine(input["query"]?.string ?? "", limit: 60)
   case "TaskCreate": return oneLine(input["subject"]?.string ?? "", limit: 60)
   case "Skill": return input["skill"]?.string ?? ""
+  case "mcp__ccd_session__start_session": return oneLine(input["title"]?.string ?? "", limit: 80)
+  // "select:mcp__ccd_session_mgmt__get_session" reads "ccd session mgmt: get session".
+  case "ToolSearch":
+    guard let query = input["query"]?.string, query.hasPrefix("select:") else { return oneLine(input["query"]?.string ?? "", limit: 60) }
+
+    return query.dropFirst(7).split(separator: ",").map { name in
+      let display = toolDisplayName(String(name))
+      let parts = name.dropFirst(5).components(separatedBy: "__")
+      guard name.hasPrefix("mcp__"), parts.count > 1, UUID(uuidString: parts[0]) == nil else { return display }
+
+      let server = parts[0].replacingOccurrences(of: "_", with: " ")
+      return server + ":" + display.dropFirst(server.count)
+    }.joined(separator: ", ")
   case browser + "preview_start": return input["name"]?.string ?? ""
   default: return ""
   }
