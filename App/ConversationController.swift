@@ -51,6 +51,7 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
   private var changeList: ChangeListController? { changesPopover?.contentViewController as? ChangeListController }
 
   private var conversationTitle: String { session?.rowTitle ?? "New Conversation" }
+  private var projectName: String { project == app.workspace.scratchDirectory ? "Scratch" : project.lastPathComponent }
 
   /// A blank conversation when `session` is nil, which starts its process at once; otherwise that session's conversation.
   init(app: AppDelegate, project: URL, session existing: Session? = nil) {
@@ -162,7 +163,7 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
 
     let group = window.tabGroup
     let conversation = conversationTitle
-    var title = project.lastPathComponent
+    var title = projectName
 
     if group !== watchedGroup {
       watchedGroup = group
@@ -301,7 +302,7 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
       input.activity = Activity(text: text, since: turn?.startedAt ?? busySince)
     }
 
-    content.transcript.show(input, requests: requests, projectName: project.lastPathComponent)
+    content.transcript.show(input, requests: requests, projectName: projectName)
     showChips(session, live)
   }
 
@@ -461,7 +462,8 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
     page.show(order.sessions, leading: order.leading)
   }
 
-  private var projectSessions: [Session] { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.sessions ?? [] }
+  private var currentProject: Project? { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path } }
+  private var projectSessions: [Session] { currentProject?.sessions ?? [] }
 
   private func watchSidebar() {
     guard !watchesSidebar else { return }
@@ -478,7 +480,7 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
       return
     }
 
-    split.sidebar.show(projectSessions.filter { $0.parent == nil }, style: SidebarSettings.shared.style)
+    split.sidebar.show(currentProject?.rootSessions ?? [], style: SidebarSettings.shared.style)
   }
 
   /// A session picked on the start page takes this tab's place, unless it is open in another tab or a draft is typed here.

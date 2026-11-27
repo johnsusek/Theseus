@@ -152,7 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func restoreConversation(in folder: URL, sessionId: String?, done: @escaping (NSWindow?) -> Void) {
     let project = folder.standardizedFileURL
     var isFolder: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder), isFolder.boolValue else { return done(nil) }
+    // Scratch's folder appears with its first session started here.
+    guard project == workspace.scratchDirectory || FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder) && isFolder.boolValue else { return done(nil) }
 
     nonisolated(unsafe) let done = done
 
@@ -247,7 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.removeAllItems()
 
     for url in NSDocumentController.shared.recentDocumentURLs {
-      let item = menu.addItem(withTitle: url.lastPathComponent, action: #selector(openRecentProject(_:)), keyEquivalent: "")
+      let item = menu.addItem(withTitle: url.standardizedFileURL == workspace.scratchDirectory ? "Scratch" : url.lastPathComponent, action: #selector(openRecentProject(_:)), keyEquivalent: "")
       let icon = NSWorkspace.shared.icon(forFile: url.path)
 
       icon.size = NSSize(width: 16, height: 16)

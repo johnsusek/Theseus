@@ -11,10 +11,22 @@ enum ProjectsColumn: String, CaseIterable {
 }
 
 /// Pinned, or a project, as an outline item. The window keeps one per id so the outline sees the same object across reloads.
+@MainActor
 final class GroupItem {
   let id: String
   var project: Project?
-  var sessions: [Session] = []
+  /// Every session shown in the group, in order.
+  var sessions: [Session] = [] {
+    didSet {
+      let shown = Set(sessions.map(ObjectIdentifier.init))
+      let nests = { (session: Session) in session.parent.map { shown.contains(ObjectIdentifier($0)) } ?? false }
+      roots = sessions.filter { !nests($0) }
+      children = Dictionary(grouping: sessions.filter(nests)) { ObjectIdentifier($0.parent!) }
+    }
+  }
+  /// The sessions whose parent is not in the group; the others nest under their parent.
+  private(set) var roots: [Session] = []
+  private(set) var children: [ObjectIdentifier: [Session]] = [:]
 
   init(id: String) {
     self.id = id
@@ -159,7 +171,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, NSOu
   /// Rebuilds the outline when its rows changed and otherwise updates the cells on screen. Runs again whenever anything it read changes.
   func refresh() {
     let shown = query.groups(workspace.projects)
-    let unchanged = shown.map(\.id) == groups.map(\.id) && zip(shown, groups).allSatisfy { new, old in new.sessions.map(ObjectIdentifier.init) == old.sessions.map(ObjectIdentifier.init) }
+    let unchanged = shown.map(\.id) == groups.map(\.id) && zip(shown, groups).allSatisfy { new, old in new.sessions.map(ObjectIdentifier.init) == old.sessions.map(ObjectIdentifier.init) && new.sessions.map { $0.parent.map(ObjectIdentifier.init) } == old.sessions.map { $0.parent.map(ObjectIdentifier.init) } }
 
     window?.subtitle = tally(workspace.projects.flatMap(\.sessions).map(\.rowStatus))
 
@@ -194,7 +206,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, NSOu
       if collapsed.contains(group.id) {
         outline.collapseItem(group)
       } else {
-        outline.expandItem(group)
+        outline.expandItem(group, expandChildren: true)
       }
     }
 
@@ -249,17 +261,24 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, NSOu
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
     guard let item else { return groups.count }
 
-    return (item as? GroupItem)?.sessions.count ?? 0
+    return nested(in: item).count
   }
 
   func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-    guard let group = item as? GroupItem else { return groups[index] }
+    guard let item else { return groups[index] }
 
-    return group.sessions[index]
+    return nested(in: item)[index]
   }
 
-  func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
-    (item as? GroupItem).map { !$0.sessions.isEmpty } ?? false
+  func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { !nested(in: item).isEmpty }
+
+  /// A group's top sessions, or a session's subsessions in its group. A session is in one group only, since pinned ones leave their project's.
+  private func nested(in item: Any) -> [Session] {
+    if let group = item as? GroupItem { return group.roots }
+
+    guard let session = item as? Session else { return [] }
+
+    return groups.lazy.compactMap { $0.children[ObjectIdentifier(session)] }.first ?? []
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
