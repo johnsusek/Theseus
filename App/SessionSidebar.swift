@@ -9,14 +9,10 @@ private final class SidebarHeader {
   init(_ title: String) { self.title = title }
 }
 
-/// A conversation window's sidebar: the project's sessions as `SidebarStyle` lists and draws them, subsessions under their parent,
-/// with the window's own session selected. A click or Return opens the session.
+/// A conversation window's sidebar, with subsessions under their parent. A plain click or Return opens a single selection.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
   var onOpen: (Session) -> Void = { _ in }
-  var onOpenInNewWindow: (Session) -> Void = { _ in }
-  /// Takes the context menu's Pin, Rename and Archive, which carry the clicked row's session.
   weak var commandTarget: AnyObject?
-  private var menuSession: Session?
   /// The session of the conversation beside the sidebar, which the selection returns to.
   weak var current: Session? {
     // The conversation re-sets this on every refresh; re-selecting each time would scroll the list back while someone browses it.
@@ -31,6 +27,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var collapsed: Set<String> = []
   private var isReloading = false
 
+  private var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
+
+  var commandSelection: [Session]? {
+    let selected = selectedSessions
+    return outline.isFocused || selected.count > 1 ? selected : nil
+  }
+
   override func loadView() {
     let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("session"))
     column.resizingMask = .autoresizingMask
@@ -41,12 +44,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.rowSizeStyle = .custom
     outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     outline.allowsEmptySelection = true
+    outline.allowsMultipleSelection = true
     outline.dataSource = self
     outline.delegate = self
     outline.target = self
     outline.action = #selector(clickRow(_:))
-    outline.onReturn = { [unowned self] in open(outline.selectedRow) }
-    outline.onResign = { [unowned self] in if !outline.isFocused { selectCurrent() } }
+    outline.onReturn = { [unowned self] in openSelection() }
+    outline.onResign = { [unowned self] in if !outline.isFocused, outline.numberOfSelectedRows <= 1 { selectCurrent() } }
     outline.setAccessibilityLabel("Sessions")
     outline.menu = NSMenu()
     outline.menu?.delegate = self
@@ -89,7 +93,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       return
     }
 
-    let selected = outline.isFocused ? outline.item(atRow: outline.selectedRow) as AnyObject? : nil
+    let selected = Set(selectedSessions.map(\.id))
     self.rows = rows
     self.subsessions = subsessions
     self.style = style
@@ -100,9 +104,15 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     expand(rows.compactMap { $0 as? Session })
     isReloading = false
 
-    guard let selected, outline.row(forItem: selected) >= 0 else { return selectCurrent() }
+    guard !selected.isEmpty else { return selectCurrent() }
 
-    outline.selectRowIndexes([outline.row(forItem: selected)], byExtendingSelection: false)
+    let visibleSelection = IndexSet((0..<outline.numberOfRows).filter { row in
+      (outline.item(atRow: row) as? Session).map { selected.contains($0.id) } ?? false
+    })
+
+    guard !visibleSelection.isEmpty else { return selectCurrent() }
+
+    outline.selectRowIndexes(visibleSelection, byExtendingSelection: false)
   }
 
   /// Opens every parent among `sessions` and below them, except the ones the user closed.
@@ -139,11 +149,16 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 
   @objc private func clickRow(_ sender: Any?) {
-    open(outline.clickedRow)
+    let modifiers = NSApp.currentEvent?.modifierFlags ?? []
+    let row = outline.clickedRow
+
+    guard modifiers.isDisjoint(with: [.command, .shift, .control]), row >= 0, outline.isRowSelected(row) else { return }
+
+    openSelection()
   }
 
-  private func open(_ row: Int) {
-    guard let session = outline.item(atRow: row) as? Session else { return }
+  private func openSelection() {
+    guard outline.numberOfSelectedRows == 1, let session = selectedSessions.first else { return }
 
     onOpen(session)
 
@@ -151,28 +166,24 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if session !== current { selectCurrent() }
   }
 
-  /// The row's context menu, resolved to its session when it opens, since rows can move while it is open. It acts on the clicked row
-  /// and leaves the selection alone.
+  /// Take a snapshot for the menu because sidebar updates can move rows while it is open.
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
-    menuSession = outline.clickedRow >= 0 ? outline.item(atRow: outline.clickedRow) as? Session : nil
+    let row = outline.clickedRow
 
-    guard let menuSession else { return }
+    guard row >= 0, let session = outline.item(atRow: row) as? Session else { return }
 
-    menu.addItem(withTitle: "Open in New Window", action: #selector(openInNewWindow(_:)), keyEquivalent: "").target = self
+    let selected = outline.isRowSelected(row) ? selectedSessions : [session]
+    let openItem = menu.addItem(withTitle: "Open in New Window", action: #selector(ProjectWindowController.openInNewWindow(_:)), keyEquivalent: "")
+    openItem.target = commandTarget
+    openItem.representedObject = selected
     menu.addItem(.separator())
 
     for (title, action) in [("Pin", #selector(ProjectWindowController.togglePinned(_:))), ("Rename…", #selector(ProjectWindowController.renameSession(_:))), ("Archive", #selector(ProjectWindowController.toggleArchived(_:)))] {
       let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
       item.target = commandTarget
-      item.representedObject = menuSession
+      item.representedObject = selected
     }
-  }
-
-  @objc private func openInNewWindow(_ sender: Any?) {
-    guard let menuSession else { return }
-
-    onOpenInNewWindow(menuSession)
   }
 
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
@@ -191,7 +202,9 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
   func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
 
-  func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool { item is Session }
+  func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
+    IndexSet(indexes.filter { outlineView.item(atRow: $0) is Session })
+  }
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { item is SidebarHeader ? 26 : outlineView.rowHeight }
 
@@ -254,8 +267,7 @@ private final class SidebarRowView: NSTableRowView {
   }
 }
 
-/// The sidebar's outline: Return opens the selected row, losing focus hands the selection back to the window's session, and a
-/// disclosure triangle sits on its row's title line.
+/// The sidebar's outline handles Return and places the disclosure triangle on the row's title line.
 private final class SidebarOutlineView: NSOutlineView {
   var onReturn: () -> Void = {}
   var onResign: () -> Void = {}
@@ -263,6 +275,11 @@ private final class SidebarOutlineView: NSOutlineView {
   var titleLine: (top: Double, height: Double) = (0, 0)
 
   var isFocused: Bool { window?.firstResponder === self }
+
+  override func selectAll(_ sender: Any?) {
+    let sessions = IndexSet((0..<numberOfRows).filter { item(atRow: $0) is Session })
+    selectRowIndexes(sessions, byExtendingSelection: false)
+  }
 
   override func keyDown(with event: NSEvent) {
     guard event.keyCode == 36 || event.keyCode == 76 else { return super.keyDown(with: event) }

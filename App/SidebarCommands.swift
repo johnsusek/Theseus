@@ -97,32 +97,35 @@ extension ProjectWindowController: NSMenuItemValidation {
 
   // MARK: Session commands
 
-  /// The sidebar row a context menu item carries, else the session on screen once it has a turn.
-  private func commandSession(_ sender: Any?) -> Session? {
-    if let session = (sender as? NSMenuItem)?.representedObject as? Session { return session }
+  private func commandSessions(_ sender: Any?) -> [Session] {
+    if let sessions = (sender as? NSMenuItem)?.representedObject as? [Session] { return sessions }
 
-    guard let current, !current.isBlank else { return nil }
+    if let sessions = sidebarCommandSelection { return sessions }
 
-    return current.session
+    guard let current, !current.isBlank, let session = current.session else { return [] }
+
+    return [session]
+  }
+
+  @objc func openInNewWindow(_ sender: Any?) {
+    for session in commandSessions(sender) { app.showConversationInNewWindow(session) }
   }
 
   /// Session > Pin and the sidebar's context menu.
   @objc func togglePinned(_ sender: Any?) {
-    guard let session = commandSession(sender) else { return }
-
-    perform("The Session Could Not Be Pinned") { try app.workspace.setPinned(session, !session.isPinned) }
+    toggleFlag(sender, \.isPinned, failure: "Could Not Save Pin Changes", set: app.workspace.setPinned)
   }
 
   /// Session > Archive and the sidebar's context menu.
   @objc func toggleArchived(_ sender: Any?) {
-    guard let session = commandSession(sender) else { return }
-
-    perform("The Session Could Not Be Archived") { try app.workspace.setArchived(session, !session.isArchived) }
+    toggleFlag(sender, \.isArchived, failure: "Could Not Save Archive Changes", set: app.workspace.setArchived)
   }
 
   /// Session > Rename… and the sidebar's context menu: a sheet with the title to edit. An empty title goes back to the CLI's own.
   @objc func renameSession(_ sender: Any?) {
-    guard let window, let session = commandSession(sender) else { return }
+    let sessions = commandSessions(sender)
+
+    guard sessions.count == 1, let session = sessions.first, let window else { return }
 
     let alert = NSAlert()
     let field = NSTextField(string: session.rowTitle)
@@ -139,6 +142,23 @@ extension ProjectWindowController: NSMenuItemValidation {
 
       let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
       perform("The Session Could Not Be Renamed") { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
+    }
+  }
+
+  private func toggleFlag(_ sender: Any?, _ flag: KeyPath<Session, Bool>, failure: String, set: (Session, Bool) throws -> Void) {
+    let sessions = commandSessions(sender)
+    let enabled = sessions.contains { !$0[keyPath: flag] }
+
+    perform(failure) {
+      for session in sessions where session[keyPath: flag] != enabled {
+        do {
+          try set(session, enabled)
+        } catch {
+          // The workspace updates the flag in memory before saving it.
+          try? set(session, !enabled)
+          throw error
+        }
+      }
     }
   }
 
@@ -164,13 +184,19 @@ extension ProjectWindowController: NSMenuItemValidation {
       menuItem.title = custom.map { "Custom (\(SidebarStyle.messageAgeTitle($0)))…" } ?? "Custom…"
     case #selector(toggleLastPrompt(_:)): menuItem.title = style.showsPrompt ? "Hide Last Prompt" : "Show Last Prompt"
     case #selector(toggleArchivedSessions(_:)): menuItem.title = style.showsArchived ? "Hide Archived Sessions" : "Show Archived Sessions"
+    case #selector(openInNewWindow(_:)):
+      let sessions = commandSessions(menuItem)
+      menuItem.title = sessions.count > 1 ? "Open in New Windows" : "Open in New Window"
+      return !sessions.isEmpty
     case #selector(togglePinned(_:)):
-      menuItem.title = commandSession(menuItem)?.isPinned == true ? "Unpin" : "Pin"
-      return commandSession(menuItem) != nil
+      let sessions = commandSessions(menuItem)
+      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? "Unpin" : "Pin"
+      return !sessions.isEmpty
     case #selector(toggleArchived(_:)):
-      menuItem.title = commandSession(menuItem)?.isArchived == true ? "Unarchive" : "Archive"
-      return commandSession(menuItem) != nil
-    case #selector(renameSession(_:)): return commandSession(menuItem) != nil
+      let sessions = commandSessions(menuItem)
+      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? "Unarchive" : "Archive"
+      return !sessions.isEmpty
+    case #selector(renameSession(_:)): return commandSessions(menuItem).count == 1
     default: break
     }
 

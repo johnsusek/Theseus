@@ -12,6 +12,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private(set) var conversations: [ConversationController] = []
   var current: ConversationController? { conversations.last }
   var sidebar: SessionSidebar { split.sidebar }
+  var sidebarCommandSelection: [Session]? { split.sidebarItem.isCollapsed ? nil : sidebar.commandSelection }
   private var isClosed = false
   private var chrome: WindowChrome?
   private var sidebarTicker: Timer?
@@ -38,7 +39,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.delegate = self
     controls.window = window
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
-    sidebar.onOpenInNewWindow = { [unowned self] picked in app.showConversationInNewWindow(picked) }
     sidebar.commandTarget = self
     let projectStatus = { @MainActor [unowned self] in
       (name: projectName, othersWaiting: app.workspace.projects.contains { $0.path.standardizedFileURL.path != self.project.path && projectMarks($0.sessions).waiting > 0 })
