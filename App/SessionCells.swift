@@ -2,7 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 
-/// A start page pill's answers, which its buttons send through the responder chain to the conversation.
+/// A history row's answers, which its buttons send through the responder chain to the conversation.
 @MainActor @objc protocol RowRequestActions {
   func allowRow(_ sender: NSControl)
   func denyRow(_ sender: NSControl)
@@ -40,18 +40,14 @@ final class TextCellView: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("TextCellView is built in code") }
 }
 
-/// The point size of every status dot: rows, tabs, the sidebar and the start page.
+/// The point size of every status dot: rows, tabs, the sidebar and the history.
 let statusDotSize = 7.0
 
 /// A session's status mark, or a group's symbol, in a fixed slot so titles beside it line up.
 final class RowStatusMark: NSView {
   private let mark = NSImageView()
   private let dot = NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular)
-  /// A compact mark's cross is a dot's size too, for a start page pill's corner.
-  private let isCompact: Bool
-
-  init(compact: Bool = false) {
-    isCompact = compact
+  init() {
     super.init(frame: .zero)
     translatesAutoresizingMaskIntoConstraints = false
     mark.translatesAutoresizingMaskIntoConstraints = false
@@ -79,7 +75,7 @@ final class RowStatusMark: NSView {
     }
 
     mark.image = NSImage(systemSymbolName: status.symbol, accessibilityDescription: status.title)
-    mark.symbolConfiguration = status == .failed && !isCompact ? nil : dot
+    mark.symbolConfiguration = status == .failed ? nil : dot
     mark.contentTintColor = status.color
     mark.toolTip = status.title
   }

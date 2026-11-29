@@ -37,8 +37,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   /// How much wider the window got to make room for each side pane, given back when the pane closes.
   private var paneGrowth: [SidePane: Double] = [:]
   private var linkPopover: NSPopover?
-  /// Counts the times the start page started watching the workspace, so only the newest pass runs.
-  private var startPageWatch = 0
+  /// Counts the times the history started watching the workspace, so only the newest pass runs.
+  private var historyWatch = 0
   /// The session id the window's restorable state holds: a conversation is worth restoring by its id once it has a turn.
   private(set) var restorableSessionId: String?
 
@@ -82,17 +82,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       return menuItems(button === content.picks.effort ? .effort : .mode)
     }
 
-    content.startPage.onOpen = { [unowned self] picked in app.showConversation(picked, in: host) }
-    content.startPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
-    // The empty transcript would show its own scroller beside the start page's.
-    content.showsStartPage = existing == nil
-    content.transcript.isHidden = existing == nil
+    content.historyPage.history.onOpen = { [unowned self] picked in
+      content.showsHistory = false
+      app.showConversation(picked, in: host)
+    }
+    content.historyPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
 
     if let existing {
       attach(existing)
     } else {
       start()
-      watchStartPage()
     }
   }
 
@@ -185,14 +184,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       content.prompt.textView.placeholder = isBlank ? "Describe a task or ask a question" : asks ? "Type your own answer, or pick one above" : "Reply"
     }
 
-    // A conversation's first prompt replaces the start page for good.
-    if !isBlank {
-      content.showsStartPage = false
-      content.transcript.isHidden = false
-    }
-
     content.picks.isHidden = !isBlank || live == nil
-    // Past the start page the picks move into the prompt, so the mode a conversation runs in always shows.
+    // Past the first prompt the picks move into the prompt, so the mode a conversation runs in always shows.
     content.prompt.settings.isHidden = isBlank || live?.isRunning != true
 
     if let live {
@@ -348,56 +341,42 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.transcript.isVerbose.toggle()
   }
 
-  // MARK: Start page
+  // MARK: History
 
-  /// Keeps the start page current while it shows. A pass that finds it hidden reads nothing, which ends the loop.
-  private func watchStartPage() {
-    startPageWatch += 1
-    keepCurrent(self) { [generation = startPageWatch] controller in
-      if controller.startPageWatch == generation { controller.refreshStartPage() }
+  /// Keeps the history current while it shows. A pass that finds it hidden reads nothing, which ends the loop.
+  private func watchHistory() {
+    historyWatch += 1
+    keepCurrent(self) { [generation = historyWatch] controller in
+      guard controller.historyWatch == generation, controller.content.showsHistory else { return }
+
+      controller.content.historyPage.history.show(controller.app.workspace.projects.first { $0.path.standardizedFileURL.path == controller.project.path }?.sessions ?? [])
     }
   }
 
-  /// Waiting sessions, then running ones, then unread ones, each newest first, then the rest newest first; or every session in the history.
-  private func refreshStartPage() {
-    let page = content.startPage
-    guard !page.isHidden else { return }
-
-    let sessions = projectSessions
-
-    if page.showsHistory { return page.history.show(sessions) }
-
-    let order = sessionListOrder(sessions.filter { $0 !== session })
-    page.show(order.sessions, leading: order.leading)
-  }
-
-  private var projectSessions: [Session] { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.sessions ?? [] }
-
-  /// View > Show History, and the start page's See History and Hide History.
+  /// View > Show History, and the history's Hide History.
   @objc func toggleHistory(_ sender: Any?) {
-    let page = content.startPage
-    page.showsHistory.toggle()
-    window?.makeFirstResponder(page.showsHistory ? page.history.outline : content.prompt.textView)
-    watchStartPage()
+    content.showsHistory.toggle()
+    window?.makeFirstResponder(content.showsHistory ? content.historyPage.history.outline : content.prompt.textView)
+    watchHistory()
   }
 
   func allowRow(_ sender: NSControl) {
-    content.startPage.session(for: sender)?.answerPermission(allow: true)
+    content.historyPage.history.session(for: sender)?.answerPermission(allow: true)
   }
 
   func denyRow(_ sender: NSControl) {
-    content.startPage.session(for: sender)?.answerPermission(allow: false)
+    content.historyPage.history.session(for: sender)?.answerPermission(allow: false)
   }
 
   func answerRow(_ sender: NSPopUpButton) {
     guard let label = sender.selectedItem?.representedObject as? String else { return }
 
-    content.startPage.session(for: sender)?.answerQuestion(label)
+    content.historyPage.history.session(for: sender)?.answerQuestion(label)
   }
 
   /// A plan or several questions read in full in their own conversation.
   func reviewRow(_ sender: NSControl) {
-    guard let picked = content.startPage.session(for: sender) else { return }
+    guard let picked = content.historyPage.history.session(for: sender) else { return }
 
     app.showConversation(picked, in: host)
   }
@@ -587,8 +566,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       menuItem.title = isQuestion ? (isAllow ? "Answer" : "Skip Question") : (isAllow ? "Allow" : "Deny")
       return content.transcript.oldestRequestKind != nil
     case #selector(toggleHistory(_:)):
-      menuItem.title = content.startPage.showsHistory ? "Hide History" : "Show History"
-      return content.showsStartPage
+      menuItem.title = content.showsHistory ? "Hide History" : "Show History"
+      return true
     case #selector(toggleVerboseTranscript(_:)):
       menuItem.title = content.transcript.isVerbose ? "Show Normal Transcript" : "Show Verbose Transcript"
       return true

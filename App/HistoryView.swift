@@ -8,7 +8,7 @@ final class HistoryOutlineView: NSOutlineView {
   var onEscape: () -> Void = {}
   private let titleInset = 28.0
 
-  /// Stripes every other row in a translucent tint, so the start page's blur shows through.
+  /// Stripes every other row in a translucent tint.
   override func drawBackground(inClipRect clipRect: NSRect) {
     let visible = rows(in: clipRect)
     NSColor.labelColor.withAlphaComponent(0.05).setFill()

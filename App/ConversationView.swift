@@ -1,17 +1,17 @@
 import AppKit
 
-/// A conversation window's content: the transcript and the prompt field floating over its bottom edge.
-/// A blank conversation shows the start page over a blur of what is behind the window, as Safari's start page does, and its picks just above the prompt.
+/// A conversation window's content: the transcript and the prompt field floating over its bottom edge, with a blank conversation's picks just above the prompt.
+/// The history covers it all on the window's own background.
 final class ConversationView: NSView {
   let transcript = TranscriptView()
   let prompt = PromptField()
   let picks = NewConversationView()
-  let startPage = StartPageView()
-  private let backdrop = NSVisualEffectView()
-  var showsStartPage: Bool {
-    get { !startPage.isHidden }
+  let historyPage = HistoryPage()
+  private let backdrop = NSBox()
+  var showsHistory: Bool {
+    get { !historyPage.isHidden }
     set {
-      startPage.isHidden = !newValue
+      historyPage.isHidden = !newValue
       backdrop.isHidden = !newValue
     }
   }
@@ -19,10 +19,12 @@ final class ConversationView: NSView {
   init() {
     super.init(frame: .zero)
     prompt.textView.finder = transcript.textView
-    backdrop.blendingMode = .behindWindow
-    backdrop.material = .underWindowBackground
+    backdrop.boxType = .custom
+    backdrop.borderWidth = 0
+    backdrop.fillColor = .windowBackgroundColor
+    showsHistory = false
 
-    for view in [transcript, backdrop, startPage, picks, prompt] {
+    for view in [transcript, picks, prompt, backdrop, historyPage] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -41,10 +43,10 @@ final class ConversationView: NSView {
       prompt.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
       prompt.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
       prompt.bottomAnchor.constraint(equalTo: transcript.bottomAnchor),
-      startPage.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor),
-      startPage.leadingAnchor.constraint(equalTo: leadingAnchor),
-      startPage.trailingAnchor.constraint(equalTo: trailingAnchor),
-      startPage.bottomAnchor.constraint(equalTo: picks.topAnchor, constant: -12),
+      historyPage.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor),
+      historyPage.leadingAnchor.constraint(equalTo: leadingAnchor),
+      historyPage.trailingAnchor.constraint(equalTo: trailingAnchor),
+      historyPage.bottomAnchor.constraint(equalTo: bottomAnchor),
       picks.centerXAnchor.constraint(equalTo: centerXAnchor),
       picks.bottomAnchor.constraint(equalTo: prompt.topAnchor, constant: -10)
     ])
