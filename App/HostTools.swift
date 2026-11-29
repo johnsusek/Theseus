@@ -14,6 +14,7 @@ enum HostTools {
     - End every turn in which you changed files, ran commands or did multi-step work with a call to wrap_up, made as soon as the work is done and before you write any summary. Theseus draws its recap as a card under the turn, with the question and reply buttons when the user has a decision to make, so the recap is the turn's summary. Text written just before the call shows right above the card and repeats it, so write none. After the call, write a closing message only for what the recap leaves out, such as details or findings the user needs; if the recap says it all, end the turn without one. Skip wrap_up for short answers and conversation.
     - Theseus has a browser of its own, which the Claude_Browser tools drive. When the user asks to see, open or preview a web page, a local HTML file or the project's dev server, open it there with preview_start, not in their own browser and not with show_file.
     - Call notify only when a task that ran for several minutes finishes or when you are blocked on the user's answer, since they may have switched to another app.
+    - The user runs project tasks from Theseus's controls, which you keep current: whenever you write, change or delete a script, npm script or Makefile target, call set_control or remove_control for it before you wrap up the turn. When the user asks you to run something a second time, such as "run the tests again", save it with set_control, then run it with run_control. Run any task that has a control with run_control, not Bash. Never edit .claude/theseus-controls.json yourself. A run's output is in .claude/theseus-runs/<id>/latest.log, older runs beside it; read it when the user asks about a run.
     """
 
   static let serverName = "theseus"
@@ -114,16 +115,16 @@ enum HostTools {
       }
     ]
 
-    return [HostServer(name: serverName, tools: tools + DesktopTools.tools(for: session, app: app)), BrowserTools.server(for: session, app: app)]
+    return [HostServer(name: serverName, tools: tools + DesktopTools.tools(for: session, app: app) + ControlTools.tools(for: session, app: app)), BrowserTools.server(for: session, app: app)]
   }
 }
 
 /// A tool whose body runs on the main actor with its session. The session can close while the CLI still holds the tool.
 @MainActor
-func hostTool(_ name: String, _ description: String, _ properties: [String: JSONValue] = [:], optional: Set<String> = [], asksPermission: Bool = false, for session: Session, _ body: @escaping @MainActor @Sendable (HostToolCall, Session) async throws -> HostToolResult) -> HostTool {
+func hostTool(_ name: String, _ description: String, _ properties: [String: JSONValue] = [:], optional: Set<String> = [], asksPermission: Bool = false, check: (@Sendable (JSONValue) throws -> Void)? = nil, for session: Session, _ body: @escaping @MainActor @Sendable (HostToolCall, Session) async throws -> HostToolResult) -> HostTool {
   let schema: JSONValue = ["type": "object", "properties": .object(properties), "required": .array(properties.keys.filter { !optional.contains($0) }.sorted().map(JSONValue.string))]
 
-  return HostTool(name: name, description: description, inputSchema: schema, asksPermission: asksPermission) { [weak session] call in
+  return HostTool(name: name, description: description, inputSchema: schema, asksPermission: asksPermission, check: check) { [weak session] call in
     guard let session else { throw ToolFailure("The session has closed.") }
     return try await body(call, session)
   }

@@ -104,6 +104,10 @@ targets:
       - path: Tests
       - path: App/Browser/BrowserAddress.swift
       - path: App/Browser/BrowserKeys.swift
+      - path: App/Controls/Control.swift
+      - path: App/Controls/ControlApprovals.swift
+      - path: App/Controls/ControlPresentation.swift
+      - path: App/Controls/ControlRun.swift
       - path: App/FilePaths.swift
       - path: App/Log.swift
       - path: App/Markdown.swift

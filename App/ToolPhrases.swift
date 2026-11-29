@@ -59,7 +59,13 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__ccd_session_mgmt__list_events": ToolPhrase("Read session transcript", "Reading session transcript", "Could not read session transcript", "read session transcript", "read session transcript %d times"),
   "mcp__ccd_session_mgmt__get_session": ToolPhrase("Checked session", "Checking session", "Could not check session", "checked a session", "checked %d sessions"),
   "mcp__ccd_session_mgmt__list_sessions": ToolPhrase("Listed sessions", "Listing sessions", "Could not list sessions", "listed sessions", "listed sessions %d times"),
-  "mcp__ccd_session_mgmt__search_session_transcripts": ToolPhrase("Searched sessions", "Searching sessions", "Could not search sessions", "searched sessions", "searched sessions %d times")
+  "mcp__ccd_session_mgmt__search_session_transcripts": ToolPhrase("Searched sessions", "Searching sessions", "Could not search sessions", "searched sessions", "searched sessions %d times"),
+  // Project controls, with a run named by its action.
+  "mcp__theseus__set_control": ToolPhrase("Saved control", "Saving control", "Could not save control", "saved a control", "saved %d controls"),
+  "mcp__theseus__remove_control": ToolPhrase("Removed control", "Removing control", "Could not remove control", "removed a control", "removed %d controls"),
+  "mcp__theseus__run_control": ToolPhrase("Ran", "Running", "Could not run", "ran %@", "ran %d controls"),
+  "mcp__theseus__run_control/start": ToolPhrase("Started", "Starting", "Could not start", "started %@", "started %d controls"),
+  "mcp__theseus__run_control/stop": ToolPhrase("Stopped", "Stopping", "Could not stop", "stopped %@", "stopped %d controls")
 ]
 
 /// The desktop app's browser tools, keyed by tool name, or by name and action for its `computer` tool.
@@ -138,6 +144,7 @@ func phraseNames(_ name: String, input: JSONValue) -> [String] {
   }
 
   if name == browser + "computer", let action = input["action"]?.string { return [name + "/" + action] }
+  if name == "mcp__theseus__run_control", let action = input["action"]?.string, ["start", "stop"].contains(action) { return [name + "/" + action] }
 
   return [name]
 }
@@ -189,6 +196,8 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
       return server + ":" + display.dropFirst(server.count)
     }.joined(separator: ", ")
   case browser + "preview_start": return input["name"]?.string ?? ""
+  case "mcp__theseus__set_control": return input["title"]?.string ?? ""
+  case "mcp__theseus__remove_control", "mcp__theseus__run_control": return input["id"]?.string ?? ""
   default: return ""
   }
 }

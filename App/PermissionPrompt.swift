@@ -51,6 +51,14 @@ struct PermissionPrompt: Equatable {
       allowTitle = "Switch"
       // A saved rule would let the model change its own permissions without asking again.
       checkbox = nil
+    case "mcp__theseus__set_control":
+      let directory = input["directory"]?.string.map { "cd \($0)\n" } ?? ""
+      title = "Save control \(input["title"]?.string ?? input["id"]?.string ?? "")?"
+      symbol = "switch.2"
+      body = .code(directory + (input["command"]?.string ?? "").trimmingCharacters(in: .newlines))
+      allowTitle = "Save"
+      // A saved rule would let the model approve any command as a control without asking again.
+      checkbox = nil
     case "Bash":
       title = "Run this command?"
       symbol = "terminal"
