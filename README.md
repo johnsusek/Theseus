@@ -2,31 +2,40 @@
 
 <h1 align="center">Theseus</h1>
 
-Theseus is the best native Mac app for [Claude Code](https://code.claude.com). If `claude` works in your terminal, Theseus works: it uses that CLI's login and plan.
+Theseus is the best native Mac app for [Claude Code](https://code.claude.com). If `claude` works in your terminal, Theseus works: it uses your subscription not API tokens.
 
 ![A conversation where Claude explains two failing tests, edits scaler.py and asks to run the tests again](docs/screenshots/conversation.png)
 
-## Design
+## Why
 
-The official app is a great web app, but not a great Mac app. It's totally possible to create a great native Mac client that meets and exceeds the official app in functionality using the `claude` CLI as an engine.
+> Why not just use the official app? 
 
-## Features
+The official app is a great web app, but not a great Mac app. It's totally possible to create a great native Mac client that matches Claude Code in functionality. Even better we can be leaner, add some cool macOS specific features, and offer more customization. 
 
-- Near parity with official app's transcript rendering
-- One window, one project - like XCode or VSCode.
-- Conversations in tabs, in addition to the sidebar.
-- Global projects window
-- New tab page & History akin to Safari
+> Why not the other third-party apps?
 
-![The Projects window listing sessions in three projects, one waiting with Deny and Allow buttons in its row](docs/screenshots/projects.png)
+They are often web apps like the official client, and multi-backend so they have to be designed for the lowest common denominator. Also they mostly use pay-per-token model APIs, not your Claude subscription. Or they will just wrap `claude -p` for every turn, exiting after each reply. You can't build anything close to the official app's feature set like this. 
 
-![A new tab's start page with the project's sessions as cards, beside the session sidebar](docs/screenshots/start.png)
+So, in short I couldn't find any:
+- Well designed, native Mac apps
+- With all the Claude Code features
+
+## About 
+
+### Engine 
+
+Theseus runs one `claude` process per conversation and drives it over the control protocol the official app uses. 
+
+It also:
+
+- Provides tools to Claude the same way the official app does: attached file previews, and a browser.
+- Reads the same session files as the official app, so conversations started there show up in our sidebar, with streaming updates.
+- Has near parity with the official app's transcript rendering. 
 
 ## Requirements
 
 - macOS 26 or later
 - Claude Code installed and logged in, with `claude` on your login shell's PATH
-- To build: Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 
 ## Download
 
