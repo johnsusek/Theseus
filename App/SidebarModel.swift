@@ -86,8 +86,7 @@ final class SidebarSettings {
   var style: SidebarStyle {
     didSet { UserDefaults.standard.set(try? JSONEncoder().encode(style), forKey: Self.key) }
   }
-  /// Ids of sessions read on screen since the app last became active. They keep an unread session's place, so a row does not move
-  /// when it is picked; the lists reorder while the app is in the background.
+  /// Sessions marked read while the app is active keep their unread rank until the app moves to the background.
   var readInView: Set<String> = []
 
   private init() {
@@ -116,7 +115,7 @@ struct SidebarLayout {
   let children: [ObjectIdentifier: [Session]]
 }
 
-/// Whether a session sorts as unread: it is, or it was until it was read on screen.
+/// Whether a session is unread or still has its unread rank.
 @MainActor
 private func ranksUnread(_ session: Session) -> Bool { session.isUnread || SidebarSettings.shared.readInView.contains(session.id) }
 

@@ -158,6 +158,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
     item("Deny", #selector(ConversationController.denyRequest(_:)), "d"),
     .separator(),
     item("Open in New Window", #selector(ProjectWindowController.openInNewWindow(_:))),
+    item("Mark as Read", #selector(ProjectWindowController.markSessionsRead(_:))),
     item("Pin", #selector(ProjectWindowController.togglePinned(_:))),
     item("Rename…", #selector(ProjectWindowController.renameSession(_:))),
     item("Archive", #selector(ProjectWindowController.toggleArchived(_:))),

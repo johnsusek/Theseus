@@ -243,6 +243,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func conversation(for session: Session) -> ConversationController? { conversations.first { $0.session === session } }
 
+  func markRead(_ session: Session) throws {
+    guard session.isUnread else { return }
+
+    SidebarSettings.shared.readInView.insert(session.id)
+    try workspace.markRead(session)
+  }
+
   /// A project window closed, and its conversations with it.
   func closed(_ host: ProjectWindowController) {
     windows.removeAll { $0 === host }

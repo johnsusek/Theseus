@@ -579,12 +579,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
   /// A conversation on screen in the main window counts as read, also when a turn ends while it is there.
   func markReadIfShown() {
-    guard let session, isShown, window?.isMainWindow == true, session.isUnread else { return }
-
-    SidebarSettings.shared.readInView.insert(session.id)
+    guard let session, isShown, window?.isMainWindow == true else { return }
 
     do {
-      try app.workspace.markRead(session)
+      try app.markRead(session)
     } catch {
       report(error, as: "The Conversation Could Not Be Marked Read")
     }

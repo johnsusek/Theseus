@@ -111,6 +111,14 @@ extension ProjectWindowController: NSMenuItemValidation {
     for session in commandSessions(sender) { app.showConversationInNewWindow(session) }
   }
 
+  @objc func markSessionsRead(_ sender: Any?) {
+    let sessions = commandSessions(sender)
+
+    perform("Could Not Mark Conversations as Read") {
+      for session in sessions { try app.markRead(session) }
+    }
+  }
+
   /// Session > Pin and the sidebar's context menu.
   @objc func togglePinned(_ sender: Any?) {
     toggleFlag(sender, \.isPinned, failure: "Could Not Save Pin Changes", set: app.workspace.setPinned)
@@ -188,6 +196,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       let sessions = commandSessions(menuItem)
       menuItem.title = sessions.count > 1 ? "Open in New Windows" : "Open in New Window"
       return !sessions.isEmpty
+    case #selector(markSessionsRead(_:)): return commandSessions(menuItem).contains(where: \.isUnread)
     case #selector(togglePinned(_:)):
       let sessions = commandSessions(menuItem)
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? "Unpin" : "Pin"

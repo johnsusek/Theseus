@@ -179,7 +179,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     openItem.representedObject = selected
     menu.addItem(.separator())
 
-    for (title, action) in [("Pin", #selector(ProjectWindowController.togglePinned(_:))), ("Rename…", #selector(ProjectWindowController.renameSession(_:))), ("Archive", #selector(ProjectWindowController.toggleArchived(_:)))] {
+    for (title, action) in [
+      ("Mark as Read", #selector(ProjectWindowController.markSessionsRead(_:))),
+      ("Pin", #selector(ProjectWindowController.togglePinned(_:))),
+      ("Rename…", #selector(ProjectWindowController.renameSession(_:))),
+      ("Archive", #selector(ProjectWindowController.toggleArchived(_:)))
+    ] {
       let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
       item.target = commandTarget
       item.representedObject = selected
