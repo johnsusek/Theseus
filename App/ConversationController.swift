@@ -3,13 +3,15 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Quartz
 
-/// One conversation, in a window that is a tab of its project's window.
-final class ConversationController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, NSPopoverDelegate, RowRequestActions {
+/// One conversation, shown in its project's window beside the sidebar while it is the window's current one.
+final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDelegate, RowRequestActions {
   private let project: URL
   private unowned let app: AppDelegate
+  /// The window the conversation belongs to, which can change when it moves to a new window.
+  unowned var host: ProjectWindowController
   private let content = ConversationView()
-  private lazy var split = ConversationSplitController(content: content)
-  private let tabStatus = TabStatusView()
+  /// The conversation and its side panes, which the window puts beside its sidebar.
+  private(set) lazy var panes = PaneSplitController(content: content)
   private(set) var session: Session?
   private var starting: Task<Session, any Error>?
   private var startFailed = false
@@ -19,12 +21,8 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
   /// Prompts sent and not yet echoed back by the CLI.
   private var sent: [SentPrompt] = []
   private var isClosed = false
-  /// Counts the sessions this tab has started, so only the newest one's observation keeps running.
+  /// Counts the sessions this conversation has started, so only the newest one's observation keeps running.
   private var generation = 0
-  private weak var watchedGroup: NSWindowTabGroup?
-  private var groupWatch: NSKeyValueObservation?
-  /// Whether the sidebar's observation is running. A tab behind another lets it end and starts it again when it comes forward.
-  private var watchesSidebar = false
   /// When the session last went from idle to busy, which the activity timer counts from until the turn has a date.
   private var busySince: Date?
   private var agentsPopover: NSPopover?
@@ -40,40 +38,28 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
   private var linkPopover: NSPopover?
   /// Counts the times the start page started watching the workspace, so only the newest pass runs.
   private var startPageWatch = 0
-  /// The session id the window's restorable state holds.
-  private var encodedSessionId: String?
+  /// The session id the window's restorable state holds: a conversation is worth restoring by its id once it has a turn.
+  private(set) var restorableSessionId: String?
 
-  private var frameName: String { "Project \(project.path)" }
+  var window: NSWindow? { host.window }
+  var isShown: Bool { host.current === self }
+  /// A conversation that has not sent a prompt, which New Conversation returns to.
+  var isBlank: Bool { !hasSent && session?.transcript.turns.isEmpty != false }
+  var focusView: NSView { content.prompt.textView }
   private var isBusy: Bool { session?.live.map { $0.state != .idle } == true || isOwnerBusy }
   /// The other process reports busy while background agents run after its turn, so a turn its transcript shows ended counts as idle.
   private var isOwnerBusy: Bool { session?.owner?.isBusy == true && session?.transcript.turns.last?.status == .running }
   private var agentList: AgentListController? { agentsPopover?.contentViewController as? AgentListController }
   private var changeList: ChangeListController? { changesPopover?.contentViewController as? ChangeListController }
 
-  private var conversationTitle: String { session?.rowTitle ?? "New Conversation" }
-  private var projectName: String { project == app.workspace.scratchDirectory ? "Scratch" : project.lastPathComponent }
+  var conversationTitle: String { session?.rowTitle ?? "New Conversation" }
 
   /// A blank conversation when `session` is nil, which starts its process at once; otherwise that session's conversation.
-  init(app: AppDelegate, project: URL, session existing: Session? = nil) {
+  init(app: AppDelegate, host: ProjectWindowController, session existing: Session?) {
     self.app = app
-    self.project = project
-    let window = ConversationWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-    super.init(window: window)
-
-    window.isReleasedWhenClosed = false
-    // Quit and Keep Windows, or the system's setting to keep windows, brings the tab back with its conversation.
-    window.isRestorable = true
-    window.restorationClass = ConversationRestoration.self
-    window.identifier = NSUserInterfaceItemIdentifier("Conversation")
-    window.collectionBehavior.formUnion([.fullScreenNone, .managed, .participatesInCycle])
-    window.tabbingIdentifier = project.path
-    window.tab.accessoryView = tabStatus
-    window.representedURL = project
-    // A content view controller sizes the window to its view, so the view starts at the window's size.
-    split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
-    window.contentViewController = split
-    window.initialFirstResponder = content.prompt.textView
-    window.delegate = self
+    self.host = host
+    project = host.project
+    super.init()
 
     content.prompt.textView.placeholder = "Describe a task or ask a question"
     content.prompt.onSend = { [unowned self] in send() }
@@ -95,14 +81,7 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
       return menuItems(button === content.picks.effort ? .effort : .mode)
     }
 
-    content.startPage.onOpen = { [unowned self] picked in openFromStartPage(picked) }
-    // The sidebar keeps focus in the tab it brings forward, as a source list does after a click.
-    split.sidebar.onOpen = { [unowned self] picked in
-      if content.showsStartPage { openFromStartPage(picked) } else { app.showConversation(picked) }
-
-      app.conversation(for: picked)?.split.sidebar.focus()
-    }
-    watchSidebar()
+    content.startPage.onOpen = { [unowned self] picked in app.showConversation(picked, in: host) }
     content.startPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
     // The empty transcript would show its own scroller beside the start page's.
     content.showsStartPage = existing == nil
@@ -114,67 +93,6 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
       start()
       watchStartPage()
     }
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ConversationController is built in code") }
-
-  /// Joins the project's open window as a tab, or opens a window where the project's last one was.
-  func open() {
-    guard let window else { return }
-
-    let others = NSApp.windows.filter { $0 !== window && $0 is ConversationWindow && $0.isVisible && $0.tabbingIdentifier == window.tabbingIdentifier }
-
-    retitle()
-
-    if let target = others.first(where: \.isKeyWindow) ?? others.first {
-      target.addTabbedWindow(window, ordered: .above)
-    } else {
-      let restored = window.setFrameUsingName(frameName)
-      // The frontmost project window, whether or not the app is active: a folder opened from Finder arrives while it is not.
-      let front = NSApp.orderedWindows.first { $0 !== window && $0 is ConversationWindow && $0.isVisible }
-      let covers = NSApp.windows.contains { $0 !== window && $0 is ConversationWindow && $0.isVisible && $0.frame.origin == window.frame.origin }
-      let visible = (front?.screen ?? window.screen ?? NSScreen.main)?.visibleFrame
-      var frame = window.frame
-
-      // A new project's window, or one whose saved place another window now holds, steps down and right from the front one,
-      // back to the screen's top left when that would leave the screen. With no window to step from, it is centered.
-      // These set the frame outright: `center()` and `setFrameTopLeftPoint` leave a window this early where it is.
-      if let front, !restored || covers {
-        frame.origin = NSPoint(x: front.frame.minX + 24, y: front.frame.maxY - 24 - frame.height)
-
-        if let visible, frame.maxX > visible.maxX || frame.minY < visible.minY { frame.origin = NSPoint(x: visible.minX + 24, y: visible.maxY - 24 - frame.height) }
-
-        window.setFrame(frame, display: false)
-      } else if !restored, let visible {
-        frame.origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.minY + (visible.height - frame.height) * 2 / 3)
-        window.setFrame(frame, display: false)
-      }
-    }
-
-    window.makeKeyAndOrderFront(nil)
-    retitle()
-  }
-
-  /// The window is titled with the project and the tab with the conversation. With the tab bar hidden
-  /// the conversation joins the window title.
-  func retitle() {
-    guard let window else { return }
-
-    let group = window.tabGroup
-    let conversation = conversationTitle
-    var title = projectName
-
-    if group !== watchedGroup {
-      watchedGroup = group
-      groupWatch = group?.observe(\.windows) { [weak self] _, _ in Task { @MainActor in self?.retitle() } }
-    }
-
-    if group?.isTabBarVisible != true { title += " – \(conversation)" }
-
-    if window.tab.title != conversation { window.tab.title = conversation }
-
-    if window.title != title { window.title = title }
   }
 
   // MARK: Session
@@ -206,7 +124,7 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
   }
 
   /// Shows a conversation that already exists. Its history loads read-only, and the first send resumes it,
-  /// unless its process is still running, as it is for a conversation whose tab was closed.
+  /// unless its process is still running, as it is for a conversation whose window was closed.
   private func attach(_ session: Session) {
     self.session = session
     hasSent = true
@@ -233,24 +151,18 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
     let requests = live?.pendingPermissions ?? []
     let isWaiting = !requests.isEmpty || live?.state == .requiresAction || owner?.status == "waiting"
 
-    retitle()
     markReadIfShown()
-    split.sidebar.current = session
 
-    // A conversation is worth restoring by its id once it has a turn; before that a relaunch gives a blank one.
-    let restorableId = session.transcript.turns.isEmpty ? nil : session.id
-
-    if restorableId != encodedSessionId {
-      encodedSessionId = restorableId
-      window?.invalidateRestorableState()
+    if isShown {
+      host.retitle()
+      host.sidebar.current = session
     }
 
-    if isWaiting {
-      tabStatus.status = .needsInput
-    } else if live?.state == .running || isOwnerBusy {
-      tabStatus.status = .running
-    } else {
-      tabStatus.status = .idle
+    let restorableId = session.transcript.turns.isEmpty ? nil : session.id
+
+    if restorableId != restorableSessionId {
+      restorableSessionId = restorableId
+      if isShown { window?.invalidateRestorableState() }
     }
 
     if !sent.isEmpty {
@@ -302,7 +214,7 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
       input.activity = Activity(text: text, since: turn?.startedAt ?? busySince)
     }
 
-    content.transcript.show(input, requests: requests, projectName: projectName)
+    content.transcript.show(input, requests: requests, projectName: host.projectName)
     showChips(session, live)
   }
 
@@ -416,10 +328,6 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
     }
   }
 
-  @objc func newConversation(_ sender: Any?) {
-    app.openConversation(in: project)
-  }
-
   @objc func stopSession(_ sender: Any?) {
     guard let live = session?.live else { return }
 
@@ -462,35 +370,7 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
     page.show(order.sessions, leading: order.leading)
   }
 
-  private var currentProject: Project? { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path } }
-  private var projectSessions: [Session] { currentProject?.sessions ?? [] }
-
-  private func watchSidebar() {
-    guard !watchesSidebar else { return }
-
-    watchesSidebar = true
-    keepCurrent(self) { $0.refreshSidebar() }
-  }
-
-  /// The sidebar lists the project's sessions as the sidebar style says, subsessions under their parent. A tab behind another reads
-  /// nothing, which ends its observation, so only the tab on screen keeps its sidebar current.
-  private func refreshSidebar() {
-    if let window, !window.isMainWindow, let selected = window.tabGroup?.selectedWindow, selected !== window {
-      watchesSidebar = false
-      return
-    }
-
-    split.sidebar.show(currentProject?.rootSessions ?? [], style: SidebarSettings.shared.style)
-  }
-
-  /// A session picked on the start page takes this tab's place, unless it is open in another tab or a draft is typed here.
-  private func openFromStartPage(_ picked: Session) {
-    let replaces = app.conversation(for: picked) == nil && content.prompt.draft.isEmpty
-
-    app.showConversation(picked)
-
-    if replaces { close() }
-  }
+  private var projectSessions: [Session] { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.sessions ?? [] }
 
   /// View > Show History, and the start page's See History and Hide History.
   @objc func toggleHistory(_ sender: Any?) {
@@ -518,7 +398,7 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
   func reviewRow(_ sender: NSControl) {
     guard let picked = content.startPage.session(for: sender) else { return }
 
-    openFromStartPage(picked)
+    app.showConversation(picked, in: host)
   }
 
   // MARK: Agents and changes
@@ -718,15 +598,11 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
 
   // MARK: Window
 
-  func windowDidBecomeMain(_ notification: Notification) {
-    watchSidebar()
-    windowActiveChanged()
-    markReadIfShown()
-  }
+  /// A conversation on screen in the main window counts as read, also when a turn ends while it is there.
+  func markReadIfShown() {
+    guard let session, isShown, window?.isMainWindow == true, session.isUnread else { return }
 
-  /// A conversation in the main window counts as read, also when a turn ends while it is there.
-  private func markReadIfShown() {
-    guard let session, window?.isMainWindow == true, session.isUnread else { return }
+    SidebarSettings.shared.readInView.insert(session.id)
 
     do {
       try app.workspace.markRead(session)
@@ -735,30 +611,11 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
     }
   }
 
-  func windowDidResignMain(_ notification: Notification) {
-    windowActiveChanged()
-  }
-
-  private func windowActiveChanged() {
+  func windowActiveChanged() {
     content.prompt.windowActiveChanged()
     content.transcript.windowActiveChanged()
   }
 
-  func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
-    state.encode(project.path as NSString, forKey: ConversationRestoration.projectKey)
-
-    if let encodedSessionId { state.encode(encodedSessionId as NSString, forKey: ConversationRestoration.sessionKey) }
-  }
-
-  func windowDidMove(_ notification: Notification) {
-    window?.saveFrame(usingName: frameName)
-  }
-
-  func windowDidResize(_ notification: Notification) {
-    window?.saveFrame(usingName: frameName)
-  }
-
-  /// A conversation that has run a turn keeps running without its tab. One that never sent a prompt is discarded.
   /// A path link shows its file in a Quick Look popover pointing at the link, and a folder opens in Finder; web links open as usual.
   private func openLink(_ link: Any, at rect: NSRect) -> Bool {
     guard let url = FilePaths.target(ofLink: link, in: session?.workingDirectory ?? project) else { return false }
@@ -798,11 +655,12 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
   /// The folder a file page may read, and relative addresses resolve in.
   var browserFolder: URL { session?.workingDirectory ?? project }
 
-  /// Opens a side pane. The window grows to its right by the pane's width, as far as its screen allows, so the transcript keeps its width.
+  /// Opens a side pane. On screen the window grows to its right by the pane's width, as far as its screen allows, so the transcript keeps
+  /// its width; a conversation behind another opens the pane without moving the window.
   func showPane(_ controller: NSViewController, in pane: SidePane) {
-    guard let window, !split.isShowing(pane) else { return }
+    guard let window, !panes.isShowing(pane) else { return }
 
-    if let visible = window.screen?.visibleFrame {
+    if isShown, let visible = window.screen?.visibleFrame {
       var frame = window.frame
       let growth = max(0, min(pane.width, visible.width - frame.width))
 
@@ -812,55 +670,36 @@ final class ConversationController: NSWindowController, NSWindowDelegate, NSMenu
       window.setFrame(frame, display: true)
     }
 
-    split.show(controller, in: pane)
+    panes.show(controller, in: pane)
   }
 
   func hidePane(_ pane: SidePane) {
-    guard let window, split.isShowing(pane) else { return }
+    guard let window, panes.isShowing(pane) else { return }
 
-    split.hide(pane)
-    window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: window.frame.width - (paneGrowth[pane] ?? 0), height: window.frame.height)), display: true)
+    panes.hide(pane)
+
+    if isShown, let growth = paneGrowth[pane] { window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: window.frame.width - growth, height: window.frame.height)), display: true) }
+
     paneGrowth[pane] = nil
   }
 
-  /// Browser, preview and Private Desktop commands from the menu bar and the panes' buttons reach them from this window.
-  override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
-    if browser.responds(to: action) { return browser }
-    if preview.responds(to: action) { return preview }
-    if app.desktopPane.responds(to: action) { return app.desktopPane }
-
-    return super.supplementalTarget(forAction: action, sender: sender)
+  /// What takes a menu command or a targetless button's action while this conversation is on screen: the conversation, or its browser,
+  /// preview or the Private Desktop.
+  func target(forAction action: Selector) -> AnyObject? {
+    [self, browser, preview, app.desktopPane].first { $0.responds(to: action) }
   }
-  func windowWillClose(_ notification: Notification) {
+
+  /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.
+  func close() {
     isClosed = true
     preview.close()
     browser.close()
-    app.closed(self)
 
     Task {
       await sending?.value
       guard !hasSent, let session = try? await starting?.value else { return }
 
       discard(session)
-    }
-  }
-}
-
-/// Rebuilds a conversation tab from its restorable state: its project, and its session once it had a turn.
-/// AppKit puts the restored windows back in their frames and tab groups.
-final class ConversationRestoration: NSObject, NSWindowRestoration {
-  static let projectKey = "project"
-  static let sessionKey = "session"
-
-  static func restoreWindow(withIdentifier identifier: NSUserInterfaceItemIdentifier, state: NSCoder, completionHandler: @escaping (NSWindow?, (any Error)?) -> Void) {
-    let path = state.decodeObject(of: NSString.self, forKey: projectKey) as String?
-    let id = state.decodeObject(of: NSString.self, forKey: sessionKey) as String?
-    nonisolated(unsafe) let done = completionHandler
-
-    MainActor.assumeIsolated {
-      guard let app = NSApp.delegate as? AppDelegate, let path else { return done(nil, nil) }
-
-      app.restoreConversation(in: URL(filePath: path, directoryHint: .isDirectory), sessionId: id) { done($0, nil) }
     }
   }
 }

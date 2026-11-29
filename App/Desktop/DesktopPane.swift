@@ -77,7 +77,7 @@ final class DesktopPane: NSObject, NSWindowDelegate, NSMenuItemValidation {
     return window
   }
 
-  /// A conversation window is closing; the pane goes with it.
+  /// A conversation's window is closing; the pane goes with it.
   func closed(_ closing: ConversationController) {
     guard closing === conversation else { return }
 
@@ -85,8 +85,8 @@ final class DesktopPane: NSObject, NSWindowDelegate, NSMenuItemValidation {
     if !isDetached { isShown = false }
   }
 
-  /// The frontmost conversation window, which may be behind the detached window.
-  private var frontConversation: ConversationController? { NSApp.orderedWindows.lazy.compactMap { $0.windowController as? ConversationController }.first }
+  /// The conversation on screen in the frontmost project window, which may be behind the detached window.
+  private var frontConversation: ConversationController? { NSApp.orderedWindows.lazy.compactMap { ($0.windowController as? ProjectWindowController)?.current }.first }
 
   // MARK: Commands
 

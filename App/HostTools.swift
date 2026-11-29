@@ -106,7 +106,7 @@ enum HostTools {
       tool("wrap_up", "Puts a recap of this turn's work under the turn, with one question and reply buttons when the user has a decision to make.", ["recap": ["type": "string", "description": "Two or three sentences to the user: what is now true or changed, and what is not done or not verified."], "ask": ["type": "string", "description": "One short question the user must answer, if any."], "actions": ["type": "array", "items": ["type": "string"], "maxItems": 2, "description": "With ask: one to three word answers the user can click, your recommendation first."]], optional: ["ask", "actions"]) { _, _ in
         "Shown. Add a closing message only for what the recap leaves out; otherwise end the turn."
       },
-      tool("set_title", "Renames this conversation in Theseus's tabs and session lists.", ["title": ["type": "string"]]) { [weak app] call, session in
+      tool("set_title", "Renames this conversation in Theseus's window title and session lists.", ["title": ["type": "string"]]) { [weak app] call, session in
         let title = try call.string("title").trimmingCharacters(in: .whitespacesAndNewlines)
         guard let app else { throw ToolFailure("Theseus is quitting.") }
 

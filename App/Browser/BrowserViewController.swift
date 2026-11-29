@@ -75,7 +75,7 @@ final class BrowserViewController: NSViewController, NSTextFieldDelegate {
 
     let webView = browser.active?.webView
     let isLoading = webView?.isLoading == true
-    let isInPane = view.window is ConversationWindow
+    let isInPane = view.window?.windowController is ProjectWindowController
 
     for tab in browser.tabs { tab.webView.isHidden = tab !== browser.active }
 

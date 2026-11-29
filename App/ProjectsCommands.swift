@@ -369,7 +369,11 @@ extension ProjectsWindowController: NSMenuDelegate, NSMenuItemValidation, NSTool
     toolbar.allowsUserCustomization = true
     toolbar.autosavesConfiguration = true
     window?.toolbar = toolbar
+    window.map(ToolbarOption.apply)
+    NotificationCenter.default.addObserver(self, selector: #selector(toolbarOptionChanged(_:)), name: ToolbarOption.changed, object: nil)
   }
+
+  @objc func toolbarOptionChanged(_ notification: Notification) { window.map(ToolbarOption.apply) }
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
     [.newSession, .statusFilter, .updatedFilter, .flexibleSpace, .answer, .search]

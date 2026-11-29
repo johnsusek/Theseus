@@ -1,0 +1,132 @@
+import AppKit
+
+extension NSToolbarItem.Identifier {
+  static let newConversation = NSToolbarItem.Identifier("newConversation")
+  static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
+  static let sidebarMessageAge = NSToolbarItem.Identifier("sidebarMessageAge")
+  static let sidebarToggle = NSToolbarItem.Identifier("sidebarToggle")
+  static let runControl = NSToolbarItem.Identifier("runControl")
+  static let controlActivity = NSToolbarItem.Identifier("controlActivity")
+}
+
+/// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
+/// items in step and saves the order Customize Toolbar leaves.
+@MainActor
+final class WindowChrome: NSObject, NSToolbarDelegate {
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.sidebarToggle, .flexibleSpace, .sidebarOrder, .sidebarMessageAge, .newConversation, .sidebarTrackingSeparator, .flexibleSpace, .controlActivity, .runControl]
+  private static let sidebarMenus: [NSToolbarItem.Identifier: SidebarMenu] = [.sidebarOrder: .order, .sidebarMessageAge: .messageAge]
+  private let toolbar = NSToolbar(identifier: "Project")
+  private var visibility: NSKeyValueObservation?
+  private var optionObserver: NSObjectProtocol?
+  private var sidebarCollapse: NSKeyValueObservation?
+  private let sidebarItem: NSSplitViewItem
+  private unowned let controls: WindowControls
+
+  /// `onToolbarVisibility` runs when the toolbar shows or hides, View > Hide Toolbar included.
+  init(window: NSWindow, split: ProjectSplitController, controls: WindowControls, onToolbarVisibility: @escaping @MainActor () -> Void) {
+    sidebarItem = split.sidebarItem
+    self.controls = controls
+    super.init()
+    visibility = toolbar.observe(\.isVisible) { _, _ in MainActor.assumeIsolated { onToolbarVisibility() } }
+    toolbar.delegate = self
+    toolbar.autosavesConfiguration = true
+    toolbar.allowsUserCustomization = true
+    window.toolbar = toolbar
+    ToolbarOption.apply(to: window)
+    optionObserver = NotificationCenter.default.addObserver(forName: ToolbarOption.changed, object: nil, queue: .main) { [weak window] _ in MainActor.assumeIsolated { window.map(ToolbarOption.apply) } }
+    split.sidebarItem.allowsFullHeightLayout = true
+    split.sidebarItem.automaticallyAdjustsSafeAreaInsets = false
+    split.contentItem.automaticallyAdjustsSafeAreaInsets = false
+    sidebarCollapse = split.sidebarItem.observe(\.isCollapsed) { [weak self] _, _ in MainActor.assumeIsolated { self?.followSidebar() } }
+  }
+
+  /// The sidebar's sort and message-age menus show only while the sidebar does.
+  private func followSidebar() {
+    for item in toolbar.items where Self.sidebarMenus[item.itemIdentifier] != nil { item.isHidden = sidebarItem.isCollapsed }
+  }
+
+  // MARK: Toolbar
+
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
+
+  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.flexibleSpace, .space] }
+
+  func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+    if let kind = Self.sidebarMenus[itemIdentifier] {
+      let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
+      item.label = kind.title
+      item.toolTip = kind.title
+      item.showsIndicator = false
+      item.menu = kind.menu
+      keepCurrent(item) { $0.image = NSImage(systemSymbolName: kind.symbol, accessibilityDescription: kind.title) }
+      item.isHidden = sidebarItem.isCollapsed
+      return item
+    }
+
+    if itemIdentifier == .runControl { return runItem() }
+
+    if itemIdentifier == .controlActivity { return activityItem() }
+
+    // Our own sidebar toggle, because AppKit's system one keeps its border.
+    let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
+      .newConversation: ("New Conversation", "plus.circle", #selector(ProjectWindowController.newConversation(_:))),
+      .sidebarToggle: ("Sidebar", "sidebar.left", #selector(NSSplitViewController.toggleSidebar(_:)))
+    ]
+    guard let (title, symbol, action) = buttons[itemIdentifier] else { return nil }
+
+    let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+    item.label = title
+    item.toolTip = title
+    item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+    item.action = action
+    item.visibilityPriority = .high
+    return item
+  }
+
+  /// A click runs the last control again and the arrow lists them all. Hidden while the project has no controls.
+  private func runItem() -> NSToolbarItem {
+    let item = NSMenuToolbarItem(itemIdentifier: .runControl)
+    var shown: WindowControls.MenuState?
+    item.label = "Run"
+    item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: "Run")
+    item.target = controls
+    item.action = #selector(WindowControls.runLastControl(_:))
+    item.visibilityPriority = .high
+    keepCurrent(item) { [unowned controls] item in
+      let state = controls.menuState
+      guard state != shown else { return }
+
+      shown = state
+      item.menu.items = controls.menuItems(state, forMenuBar: false)
+      item.toolTip = state.last.map { "Run \($0.title)" } ?? "Run"
+      item.isHidden = state.controls.isEmpty && state.problem == nil
+    }
+    return item
+  }
+
+  /// Shows while a control runs or a failure waits to be seen, with the number running as its badge.
+  private func activityItem() -> NSToolbarItem {
+    let item = NSToolbarItem(itemIdentifier: .controlActivity)
+    item.label = "Activity"
+    item.toolTip = "Activity"
+    item.target = controls
+    item.action = #selector(WindowControls.showActivity(_:))
+    item.visibilityPriority = .high
+    keepCurrent(item) { [unowned controls] item in
+      let activity = controls.activity
+      let symbol = activity.needsAttention ? "exclamationmark.triangle.fill" : "waveform.path.ecg"
+      let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Activity")
+
+      item.image = activity.needsAttention ? image?.withSymbolConfiguration(.init(paletteColors: [.systemRed])) : image
+      item.badge = activity.runningCount > 0 ? .count(activity.runningCount) : nil
+      item.isHidden = activity.entries.isEmpty
+    }
+    return item
+  }
+
+  func toolbarWillAddItem(_ notification: Notification) {
+    guard let item = notification.userInfo?["item"] as? NSToolbarItem else { return }
+
+    ToolbarOption.style(item)
+  }
+}

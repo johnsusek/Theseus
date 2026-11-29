@@ -93,7 +93,6 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, NSOu
     window.isReleasedWhenClosed = false
     window.isRestorable = false
     window.contentMinSize = NSSize(width: 640, height: 280)
-    window.toolbarStyle = .unified
     window.delegate = self
     window.center()
     window.setFrameAutosaveName("Projects")

@@ -26,17 +26,21 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(recentProjects: any NSMenuDelegate, sessionMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, controlMenus: any NSMenuDelegate) -> NSMenu {
   let name = "Theseus"
   let services = NSMenu(title: "Services")
   let recent = NSMenu(title: "Open Recent")
+  let projects = NSMenu(title: "Projects")
   let session = NSMenu(title: "Session")
+  let controls = NSMenu(title: "Controls")
   let window = NSMenu(title: "Window")
   let help = NSMenu(title: "Help")
   let main = NSMenu()
 
-  recent.delegate = recentProjects
+  recent.delegate = projectMenus
+  projects.delegate = projectMenus
   session.delegate = sessionMenus
+  controls.delegate = controlMenus
 
   main.items = [
     menu(name, [
@@ -52,6 +56,7 @@ func makeMainMenu(recentProjects: any NSMenuDelegate, sessionMenus: any NSMenuDe
     ]),
     menu("File", [
       item("New Conversation", #selector(AppDelegate.newConversation(_:)), "n"),
+      item("New Window", #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .shift]),
       item("Open Project…", #selector(AppDelegate.openProject(_:)), "o"),
       submenu(recent),
       .separator(),
@@ -106,7 +111,11 @@ func makeMainMenu(recentProjects: any NSMenuDelegate, sessionMenus: any NSMenuDe
     ]),
     menu("View", [
       item("Show Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
-      item("Sidebar Configuration", #selector(AppDelegate.showSidebarConfiguration(_:)), "s", [.command, .option]),
+      menu("Sort By", sidebarMenuItems(.order)),
+      menu("Group By", sidebarMenuItems(.grouping)),
+      menu("Last Message", sidebarMenuItems(.messageAge)),
+      menu("Last Response", (0...5).map { item([0: "None", 1: "1 Line"][$0] ?? "\($0) Lines", #selector(ProjectWindowController.showResponseLines(_:)), tag: $0) }),
+      item("Show Last Prompt", #selector(ProjectWindowController.toggleLastPrompt(_:))),
       .separator(),
       item("Show Agents", #selector(ConversationController.showAgents(_:)), "a", [.command, .control]),
       item("Show Changes", #selector(ConversationController.showChanges(_:)), "c", [.command, .control]),
@@ -121,14 +130,15 @@ func makeMainMenu(recentProjects: any NSMenuDelegate, sessionMenus: any NSMenuDe
       item("Detach Private Desktop", #selector(DesktopPane.togglePrivateDesktopDetached(_:))),
       item("Enter Picture in Picture", #selector(DesktopPane.togglePictureInPicture(_:))),
       .separator(),
+      item("Show Toolbar", #selector(NSWindow.toggleToolbarShown(_:))),
+      item("Customize Toolbar…", #selector(NSWindow.runToolbarCustomizationPalette(_:))),
+      menu("Toolbar Style", ToolbarOption.allCases.map { item($0.title, #selector(AppDelegate.toggleToolbarOption(_:)), tag: $0.rawValue) }),
+      .separator(),
       item("Show Archived Sessions", #selector(ProjectsWindowController.toggleArchivedSessions(_:))),
       menu("Filter", [item("All Sessions", #selector(ProjectsWindowController.filterSessions(_:)), tag: -1), .separator()]
         + RowStatus.allCases.map { item($0.title, #selector(ProjectsWindowController.filterSessions(_:)), tag: $0.rawValue) }
         + [.separator(), .sectionHeader(title: "Updated")]
         + UpdatedRange.allCases.map { item($0.title, #selector(ProjectsWindowController.filterUpdated(_:)), tag: $0.rawValue) }),
-      .separator(),
-      item("Show Tab Bar", #selector(NSWindow.toggleTabBar(_:))),
-      item("Show All Tabs", #selector(NSWindow.toggleTabOverview(_:)), "\\", [.command, .shift]),
       .separator(),
       item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
     ]),
@@ -141,6 +151,8 @@ func makeMainMenu(recentProjects: any NSMenuDelegate, sessionMenus: any NSMenuDe
       item("Forward", #selector(Browser.browserForward(_:)), "]"),
       item("Reload Page", #selector(Browser.reloadBrowserPage(_:)), "r")
     ]),
+    submenu(controls),
+    submenu(projects),
     submenu(session),
     submenu(window),
     submenu(help)
