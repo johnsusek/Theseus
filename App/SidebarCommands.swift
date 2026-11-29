@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeWorkspace
 
 enum SidebarMenu: CaseIterable {
   case messageAge, grouping, order
@@ -92,8 +93,62 @@ extension ProjectWindowController: NSMenuItemValidation {
 
   @objc func toggleLastPrompt(_ sender: Any?) { SidebarSettings.shared.style.showsPrompt.toggle() }
 
-  /// Shares View > Show Archived Sessions with the Projects window.
   @objc func toggleArchivedSessions(_ sender: Any?) { SidebarSettings.shared.style.showsArchived.toggle() }
+
+  // MARK: Session commands
+
+  /// The sidebar row a context menu item carries, else the session on screen once it has a turn.
+  private func commandSession(_ sender: Any?) -> Session? {
+    if let session = (sender as? NSMenuItem)?.representedObject as? Session { return session }
+
+    guard let current, !current.isBlank else { return nil }
+
+    return current.session
+  }
+
+  /// Session > Pin and the sidebar's context menu.
+  @objc func togglePinned(_ sender: Any?) {
+    guard let session = commandSession(sender) else { return }
+
+    perform("The Session Could Not Be Pinned") { try app.workspace.setPinned(session, !session.isPinned) }
+  }
+
+  /// Session > Archive and the sidebar's context menu.
+  @objc func toggleArchived(_ sender: Any?) {
+    guard let session = commandSession(sender) else { return }
+
+    perform("The Session Could Not Be Archived") { try app.workspace.setArchived(session, !session.isArchived) }
+  }
+
+  /// Session > Rename… and the sidebar's context menu: a sheet with the title to edit. An empty title goes back to the CLI's own.
+  @objc func renameSession(_ sender: Any?) {
+    guard let window, let session = commandSession(sender) else { return }
+
+    let alert = NSAlert()
+    let field = NSTextField(string: session.rowTitle)
+
+    field.frame = NSRect(x: 0, y: 0, width: 300, height: 22)
+    alert.messageText = "Rename Conversation"
+    alert.accessoryView = field
+    alert.addButton(withTitle: "Rename")
+    alert.addButton(withTitle: "Cancel")
+    alert.window.initialFirstResponder = field
+
+    alert.beginSheetModal(for: window) { [unowned self] response in
+      guard response == .alertFirstButtonReturn else { return }
+
+      let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+      perform("The Session Could Not Be Renamed") { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
+    }
+  }
+
+  private func perform(_ failure: String, _ change: () throws -> Void) {
+    do {
+      try change()
+    } catch {
+      showError(error, as: failure, on: window)
+    }
+  }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     let style = SidebarSettings.shared.style
@@ -109,6 +164,13 @@ extension ProjectWindowController: NSMenuItemValidation {
       menuItem.title = custom.map { "Custom (\(SidebarStyle.messageAgeTitle($0)))…" } ?? "Custom…"
     case #selector(toggleLastPrompt(_:)): menuItem.title = style.showsPrompt ? "Hide Last Prompt" : "Show Last Prompt"
     case #selector(toggleArchivedSessions(_:)): menuItem.title = style.showsArchived ? "Hide Archived Sessions" : "Show Archived Sessions"
+    case #selector(togglePinned(_:)):
+      menuItem.title = commandSession(menuItem)?.isPinned == true ? "Unpin" : "Pin"
+      return commandSession(menuItem) != nil
+    case #selector(toggleArchived(_:)):
+      menuItem.title = commandSession(menuItem)?.isArchived == true ? "Unarchive" : "Archive"
+      return commandSession(menuItem) != nil
+    case #selector(renameSession(_:)): return commandSession(menuItem) != nil
     default: break
     }
 

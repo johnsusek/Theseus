@@ -14,7 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let sessionMenus = SessionMenuDelegate()
   private let controlMenus = ControlsMenuDelegate()
   private var projectPanel: NSOpenPanel?
-  private var projects: ProjectsWindowController?
+  /// The projects the project menus list, with their status.
+  var listing: ProjectListing { projectListing(workspace.projects, open: windows.map(\.project), recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory) }
 
   /// A headless check passes a workspace that runs a stand-in CLI and keeps its records elsewhere.
   init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"))) {
@@ -34,11 +35,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     NSApp.mainMenu = makeMainMenu(projectMenus: self, sessionMenus: sessionMenus, controlMenus: controlMenus)
   }
 
-  /// Opening the Projects window scans the transcripts itself.
+  /// Launch opens only the windows state restoration brings back.
   func applicationDidFinishLaunching(_ notification: Notification) {
     UNUserNotificationCenter.current().delegate = self
     controls.onFinish = { [unowned self] project, control, run in announce(control, run, in: project) }
     privateDesktop.start()
+
+    // The Dock badge counts the sessions that need input.
+    keepCurrent(self) { app in
+      let waiting = waitingCount(app.workspace.projects)
+      NSApp.dockTile.badgeLabel = waiting == 0 ? nil : "\(waiting)"
+    }
 
     // Follows the sessions a terminal or another app has open, and which ones the desktop app has shown.
     Task {
@@ -49,12 +56,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
     }
 
-    if UserDefaults.standard.bool(forKey: "ProjectsOpen") { return showProjects(nil) }
-
-    rescan()
-  }
-
-  private func rescan() {
     Task {
       do {
         try await workspace.reload()
@@ -71,29 +72,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-  /// AppKit asks for an untitled file when the app launches without a folder to open.
-  func applicationOpenUntitledFile(_ sender: NSApplication) -> Bool {
-    newConversation(nil)
-    return true
-  }
+  /// With no window to restore the app shows nothing; File > Open and the Dock menu open a project.
+  func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
 
-  /// A click on the Dock icon: brings back a minimized conversation, or opens one when no window is showing.
+  /// A click on the Dock icon brings back a minimized window when none is showing, and opens nothing.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
     let projectWindows = windows.compactMap(\.window)
 
     // A hidden app's windows are not visible either; unhiding brings them back.
-    if sender.isHidden || projectPanel != nil || projects?.window?.isVisible == true || projectWindows.contains(where: \.isVisible) { return false }
+    if sender.isHidden || projectPanel != nil || projectWindows.contains(where: \.isVisible) { return false }
 
-    if let minimized = projectWindows.first(where: \.isMiniaturized) {
-      minimized.deminiaturize(nil)
-    } else {
-      newConversation(nil)
-    }
-
+    projectWindows.first(where: \.isMiniaturized)?.deminiaturize(nil)
     return false
   }
 
-  /// A folder opened from Finder or the Dock answers the Open panel the launch put up, so the panel goes.
+  /// The Dock menu lists the projects the project menus do.
+  func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+    let menu = NSMenu()
+    let listing = self.listing
+    let front = (NSApp.mainWindow?.windowController as? ProjectWindowController)?.project
+    menu.items = projectItems([listing.shown, listing.recent], current: front, action: #selector(showProject(_:)), target: self)
+    return menu
+  }
+
+  /// A folder opened from Finder or the Dock answers an open Open panel, so the panel goes.
   func application(_ application: NSApplication, open urls: [URL]) {
     let folders = urls.filter(\.hasDirectoryPath)
     guard !folders.isEmpty else { return }
@@ -153,6 +155,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       openWindow(for: project)
     }
 
+    noteOpened(project)
+  }
+
+  /// The last project, which New Conversation opens with no window in front, and the front of Open Recent.
+  func noteOpened(_ project: URL) {
     UserDefaults.standard.set(project.path, forKey: "LastProject")
     NSDocumentController.shared.noteNewRecentDocumentURL(project)
   }
@@ -166,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     host.open()
   }
 
-  /// The project's frontmost window.
+  /// The frontmost window showing the project.
   private func window(for project: URL) -> ProjectWindowController? {
     let path = project.standardizedFileURL.path
     let shown = windows.filter { $0.project.path == path }
@@ -202,15 +209,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  /// Brings the session's conversation forward where it is open, or shows it in `preferred`, the project's front window, or a new window.
+  /// Brings the session's conversation forward where it is on screen, or shows it in `preferred`, the project's front window, or a new
+  /// window. A conversation held by a window showing another project moves rather than swap that window's project.
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
+    let project = session.project?.path ?? session.workingDirectory
+
     if let open = conversation(for: session) {
-      open.host.show(open)
-      open.host.window?.makeKeyAndOrderFront(nil)
+      let host = open.isShown ? open.host : preferred ?? window(for: project) ?? open.host
+
+      if host !== open.host { open.host.remove(open) }
+
+      host.show(open)
+      host.window?.makeKeyAndOrderFront(nil)
       return
     }
-
-    let project = session.project?.path ?? session.workingDirectory
 
     guard let host = preferred ?? window(for: project) else {
       openWindow(for: project, session: session)
@@ -231,21 +243,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     let old = open.host
-    let host = ProjectWindowController(app: self, project: old.project)
+    let host = ProjectWindowController(app: self, project: open.project)
 
     windows.append(host)
     old.remove(open)
     host.show(open)
     host.open()
-  }
-
-  /// Window > Projects. Opening it rescans the transcripts, which picks up sessions run outside the app.
-  @objc func showProjects(_ sender: Any?) {
-    let controller = projects ?? ProjectsWindowController(app: self)
-
-    projects = controller
-    controller.showWindow(sender)
-    rescan()
   }
 
   func conversation(for session: Session) -> ConversationController? { conversations.first { $0.session === session } }
@@ -299,63 +302,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     openConversation(in: url)
   }
 
-  /// The Projects menu: brings the project's front window forward, or opens one.
+  /// The Projects menu and the Dock menu: brings forward a window showing the project, else swaps the main window to it as the sidebar's
+  /// pull-down does, else opens a window.
   @objc func showProject(_ sender: NSMenuItem) {
     guard let url = sender.representedObject as? URL else { return }
-    guard let host = window(for: url) else { return openConversation(in: url) }
 
-    host.window?.makeKeyAndOrderFront(nil)
+    if let host = window(for: url) {
+      host.window?.makeKeyAndOrderFront(nil)
+      return
+    }
+
+    guard let main = NSApp.mainWindow?.windowController as? ProjectWindowController else { return openConversation(in: url) }
+
+    main.switchProject(sender)
+  }
+
+  /// A project menu item's Option alternate.
+  @objc func showProjectInNewWindow(_ sender: NSMenuItem) {
+    guard let url = sender.representedObject as? URL else { return }
+
+    openWindow(for: url)
+    noteOpened(url)
   }
 
   // MARK: Projects and Open Recent
 
+  /// The Projects menu lists the project menus' groups, with a check on the front window's project. Open Recent lists the recent
+  /// folders, newest first, with the same strips and badges.
   func menuNeedsUpdate(_ menu: NSMenu) {
-    menu.removeAllItems()
+    let listing = self.listing
+    let front = (NSApp.mainWindow?.windowController as? ProjectWindowController)?.project
 
-    if menu.title == "Projects" { return fillProjects(menu) }
+    if menu.title == "Projects" {
+      menu.items = projectItems([listing.shown, listing.recent], current: front, action: #selector(showProject(_:)), target: self, newWindow: #selector(showProjectInNewWindow(_:)))
 
-    for url in NSDocumentController.shared.recentDocumentURLs {
-      let item = menu.addItem(withTitle: url.standardizedFileURL == workspace.scratchDirectory ? "Scratch" : url.lastPathComponent, action: #selector(openRecentProject(_:)), keyEquivalent: "")
-      let icon = NSWorkspace.shared.icon(forFile: url.path)
+      if menu.numberOfItems == 0 { menu.addItem(withTitle: "No Projects", action: nil, keyEquivalent: "").isEnabled = false }
 
-      icon.size = NSSize(width: 16, height: 16)
-      item.image = icon
-      item.representedObject = url
-      item.toolTip = url.path
+      return
     }
+
+    let entries = Dictionary((listing.shown + listing.recent).map { ($0.path.path, $0) }) { first, _ in first }
+    let recent = NSDocumentController.shared.recentDocumentURLs.compactMap { entries[$0.standardizedFileURL.path] }
+    menu.items = projectItems([recent], current: nil, action: #selector(openRecentProject(_:)), target: self)
 
     if menu.numberOfItems > 0 { menu.addItem(.separator()) }
 
     menu.addItem(withTitle: "Clear Menu", action: #selector(NSDocumentController.clearRecentDocuments(_:)), keyEquivalent: "").target = NSDocumentController.shared
-  }
-
-  /// The Projects window's projects under its current filters, open ones first, each part by name.
-  /// Marks follow the Window menu: a checkmark on the front window's project, a diamond on a project whose windows are all minimized.
-  private func fillProjects(_ menu: NSMenu) {
-    let query = projects?.query ?? ProjectsQuery(saved: UserDefaults.standard.dictionary(forKey: "ProjectsQuery") ?? [:])
-    let listed = query.groups(workspace.projects).compactMap(\.project).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    let front = (NSApp.mainWindow?.windowController as? ProjectWindowController)?.project.path
-    let shown = { (project: Project) in self.windows.filter { $0.project.path == project.path.path }.compactMap(\.window) }
-    let sections = [listed.filter { !shown($0).isEmpty }, listed.filter { shown($0).isEmpty }].filter { !$0.isEmpty }
-
-    for project in sections.joined() {
-      if project === sections.last?.first, sections.count > 1 { menu.addItem(.separator()) }
-
-      let item = menu.addItem(withTitle: project.name, action: #selector(showProject(_:)), keyEquivalent: "")
-      let windows = shown(project)
-
-      item.representedObject = project.path
-      item.toolTip = project.path.path
-      item.mixedStateImage = NSImage(named: "NSMenuItemDiamond")
-
-      if project.path.path == front {
-        item.state = .on
-      } else if !windows.isEmpty && windows.allSatisfy(\.isMiniaturized) {
-        item.state = .mixed
-      }
-    }
-
-    if menu.numberOfItems == 0 { menu.addItem(withTitle: "No Projects", action: nil, keyEquivalent: "").isEnabled = false }
   }
 
   /// The menus have no shortcuts, so AppKit need not rebuild them to look for one on every key press.

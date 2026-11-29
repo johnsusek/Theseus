@@ -95,7 +95,7 @@ final class SessionPill: NSButton {
   func update() {
     let activity = session.detailText
 
-    mark.show(status: session.rowStatus, isUnread: session.isUnread)
+    mark.show(StatusMark(session))
     titleLabel.stringValue = session.rowTitle
     date.stringValue = session.lastActiveText
     detail.stringValue = activity

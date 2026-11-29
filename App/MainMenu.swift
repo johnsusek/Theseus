@@ -10,10 +10,9 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
     // With a popover open the key window is the popover's, and the conversation is the main window.
     // An inactive app has neither, and accessibility clients still open its menus, so the frontmost conversation answers.
-    // With the Projects window in front there is no conversation to pick for.
     let front = [NSApp.keyWindow, NSApp.mainWindow].compactMap(\.self)
     let windows = front.isEmpty ? NSApp.orderedWindows : front
-    let conversation = windows.lazy.compactMap { $0.windowController as? ConversationController }.first
+    let conversation = windows.lazy.compactMap { ($0.windowController as? ProjectWindowController)?.current }.first
 
     for item in menu.items {
       guard let submenu = item.submenu, let kind = SessionMenu(rawValue: item.tag) else { continue }
@@ -134,11 +133,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item("Customize Toolbar…", #selector(NSWindow.runToolbarCustomizationPalette(_:))),
       menu("Toolbar Style", ToolbarOption.allCases.map { item($0.title, #selector(AppDelegate.toggleToolbarOption(_:)), tag: $0.rawValue) }),
       .separator(),
-      item("Show Archived Sessions", #selector(ProjectsWindowController.toggleArchivedSessions(_:))),
-      menu("Filter", [item("All Sessions", #selector(ProjectsWindowController.filterSessions(_:)), tag: -1), .separator()]
-        + RowStatus.allCases.map { item($0.title, #selector(ProjectsWindowController.filterSessions(_:)), tag: $0.rawValue) }
-        + [.separator(), .sectionHeader(title: "Updated")]
-        + UpdatedRange.allCases.map { item($0.title, #selector(ProjectsWindowController.filterUpdated(_:)), tag: $0.rawValue) }),
+      item("Show Archived Sessions", #selector(ProjectWindowController.toggleArchivedSessions(_:))),
       .separator(),
       item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
     ]),
@@ -161,12 +156,10 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   session.items = [
     item("Allow", #selector(ConversationController.allowRequest(_:)), "\r"),
     item("Deny", #selector(ConversationController.denyRequest(_:)), "d"),
-    item("Show Request", #selector(ProjectsWindowController.showRequest(_:)), "y", [.command, .option]),
     .separator(),
-    item("Open", #selector(ProjectsWindowController.openSession(_:))),
-    item("Pin", #selector(ProjectsWindowController.togglePinned(_:))),
-    item("Rename…", #selector(ProjectsWindowController.renameSession(_:))),
-    item("Archive", #selector(ProjectsWindowController.toggleArchived(_:))),
+    item("Pin", #selector(ProjectWindowController.togglePinned(_:))),
+    item("Rename…", #selector(ProjectWindowController.renameSession(_:))),
+    item("Archive", #selector(ProjectWindowController.toggleArchived(_:))),
     .separator(),
     item("Stop", #selector(ConversationController.stopSession(_:)), "."),
     .separator(),
@@ -180,7 +173,6 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
     item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
     item("Zoom", #selector(NSWindow.performZoom(_:))),
     .separator(),
-    item("Projects", #selector(AppDelegate.showProjects(_:)), "0", [.command, .shift]),
     item("Private Desktop", #selector(AppDelegate.showPrivateDesktop(_:))),
     .separator(),
     item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))

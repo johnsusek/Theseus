@@ -116,14 +116,6 @@ struct SidebarLayout {
   let children: [ObjectIdentifier: [Session]]
 }
 
-/// The sessions a sidebar lists: any with a transcript or a turn, archived ones only when the style asks, and every waiting or running one.
-@MainActor
-func sidebarShows(_ session: Session, style: SidebarStyle, now: Date) -> Bool {
-  var query = ProjectsQuery()
-  query.showsArchived = style.showsArchived
-  return query.shows(session, now: now) || SidebarStatus(session) != .idle
-}
-
 /// Whether a session sorts as unread: it is, or it was until it was read on screen.
 @MainActor
 private func ranksUnread(_ session: Session) -> Bool { session.isUnread || SidebarSettings.shared.readInView.contains(session.id) }
@@ -150,6 +142,7 @@ func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Sessio
   }
 }
 
+/// The sessions a sidebar lists: any with a transcript or a turn, archived ones only when the style asks, and every waiting or running one.
 /// A matching subsession keeps its eligible ancestors in the list.
 @MainActor
 func sidebarLayout(_ roots: [Session], style: SidebarStyle, now: Date, calendar: Calendar = .current, messageDate: (Session) -> Date? = { SidebarMessageDates.shared.date(for: $0) }) -> SidebarLayout {
@@ -158,7 +151,7 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, now: Date, calendar:
   let cutoff = style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) }
 
   func includes(_ session: Session) -> Bool {
-    guard sidebarShows(session, style: style, now: now) else { return false }
+    guard listsSession(session, archived: style.showsArchived) || SidebarStatus(session) != .idle else { return false }
 
     let id = ObjectIdentifier(session)
     let status = SidebarStatus(session)

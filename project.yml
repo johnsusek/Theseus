@@ -117,7 +117,8 @@ targets:
       - path: App/Desktop/DesktopScreenView.swift
       - path: App/Desktop/PrivateDesktop.swift
       - path: App/PermissionPrompt.swift
-      - path: App/ProjectsModel.swift
+      - path: App/ProjectList.swift
+      - path: App/SessionStatus.swift
       - path: App/SidebarMessageDates.swift
       - path: App/SidebarModel.swift
       - path: App/StatusModel.swift

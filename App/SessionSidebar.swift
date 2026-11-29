@@ -9,17 +9,20 @@ private final class SidebarHeader {
   init(_ title: String) { self.title = title }
 }
 
-/// A conversation window's sidebar: the project's sessions as `SidebarStyle` lists and draws them, subsessions under their parent,
-/// with the window's own session selected. A click or Return opens the session.
+/// A conversation window's sidebar: the project pull-down, pinned above the project's sessions as `SidebarStyle` lists and draws them,
+/// subsessions under their parent, with the window's own session selected. A click or Return opens the session.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
   var onOpen: (Session) -> Void = { _ in }
   var onOpenInNewWindow: (Session) -> Void = { _ in }
+  /// Takes the context menu's Pin, Rename and Archive, which carry the clicked row's session.
+  weak var commandTarget: AnyObject?
   private var menuSession: Session?
   /// The session of the conversation beside the sidebar, which the selection returns to.
   weak var current: Session? {
     // The conversation re-sets this on every refresh; re-selecting each time would scroll the list back while someone browses it.
     didSet { if current !== oldValue, !outline.isFocused { selectCurrent() } }
   }
+  let projectButton = ProjectPullDown()
   private let outline = SidebarOutlineView()
   private var style = SidebarStyle()
   private var rows: [AnyObject] = []
@@ -54,7 +57,25 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     scroll.drawsBackground = false
     scroll.hasVerticalScroller = true
     scroll.autohidesScrollers = true
-    view = scroll
+    scroll.translatesAutoresizingMaskIntoConstraints = false
+    projectButton.translatesAutoresizingMaskIntoConstraints = false
+    projectButton.setContentHuggingPriority(.required, for: .horizontal)
+    projectButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+    let container = NSView()
+    container.addSubview(projectButton)
+    container.addSubview(scroll)
+    NSLayoutConstraint.activate([
+      projectButton.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: 4),
+      // The title lines up with the rows' status dots.
+      projectButton.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 15),
+      projectButton.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -10),
+      scroll.topAnchor.constraint(equalTo: projectButton.bottomAnchor, constant: 4),
+      scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+      scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+    ])
+    view = container
   }
 
   /// Lists `roots` and their subsessions in `style`. The rows are rebuilt only when the list or the style changes; otherwise the visible
@@ -149,14 +170,22 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if session !== current { selectCurrent() }
   }
 
-  /// The row's context menu, resolved to its session when it opens, since rows can move while it is open.
+  /// The row's context menu, resolved to its session when it opens, since rows can move while it is open. It acts on the clicked row
+  /// and leaves the selection alone.
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     menuSession = outline.clickedRow >= 0 ? outline.item(atRow: outline.clickedRow) as? Session : nil
 
-    guard menuSession != nil else { return }
+    guard let menuSession else { return }
 
     menu.addItem(withTitle: "Open in New Window", action: #selector(openInNewWindow(_:)), keyEquivalent: "").target = self
+    menu.addItem(.separator())
+
+    for (title, action) in [("Pin", #selector(ProjectWindowController.togglePinned(_:))), ("Rename…", #selector(ProjectWindowController.renameSession(_:))), ("Archive", #selector(ProjectWindowController.toggleArchived(_:)))] {
+      let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+      item.target = commandTarget
+      item.representedObject = menuSession
+    }
   }
 
   @objc private func openInNewWindow(_ sender: Any?) {

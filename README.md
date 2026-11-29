@@ -69,7 +69,7 @@ scripts/install.sh
 xcodebuild -project Theseus.xcodeproj -scheme Theseus -destination 'platform=macOS' test
 ```
 
-The `TheseusTests` target compiles the transcript, Markdown, sidebar and Projects models straight into the test bundle, so the tests run without launching the app or a CLI.
+The `TheseusTests` target compiles the transcript, Markdown, sidebar and project menu models straight into the test bundle, so the tests run without launching the app or a CLI.
 
 ## License
 

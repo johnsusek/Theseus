@@ -39,6 +39,13 @@ final class HistoryOutlineView: NSOutlineView {
   }
 }
 
+/// The history's columns. The raw value is the column identifier.
+enum HistoryColumn: String, CaseIterable {
+  case title, status, updated
+
+  var identifier: NSUserInterfaceItemIdentifier { NSUserInterfaceItemIdentifier(rawValue) }
+}
+
 /// One day of the history, as an outline item. The view keeps one per day so the outline sees the same object across reloads.
 final class HistoryDay {
   let day: Date
@@ -71,17 +78,16 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   /// Days the user closed. Every other day opens expanded.
   private var collapsed = Set<Date>()
   private var isReloading = false
-  private var query = ProjectsQuery()
   /// Menus being tracked, such as a row's Answer pull-down. Reloading under one would drop or misroute its pick.
   private var openMenus = 0
 
   init() {
     super.init(frame: .zero)
-    query.showsArchived = true
-    query.sortOrder = [NSSortDescriptor(key: "updated", ascending: false)]
 
-    for column in [ProjectsColumn.title, .status, .updated] {
-      let tableColumn = column.makeTableColumn()
+    for (column, width) in zip(HistoryColumn.allCases, [(200.0, 300.0), (200, 320), (70, 90)]) {
+      let tableColumn = NSTableColumn(identifier: column.identifier)
+      tableColumn.minWidth = width.0
+      tableColumn.width = width.1
       tableColumn.resizingMask = []
       outline.addTableColumn(tableColumn)
     }
@@ -133,7 +139,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   /// Reloads the rows when the days or their sessions changed, keeping the selection, and otherwise updates the cells on screen.
   func show(_ sessions: [Session]) {
     all = sessions
-    let matching = query.sessions(sessions).filter { search.isEmpty || $0.rowTitle.localizedCaseInsensitiveContains(search) }
+    let matching = sessions.filter { listsSession($0, archived: true) && (search.isEmpty || $0.rowTitle.localizedCaseInsensitiveContains(search)) }.sorted { $0.lastActive > $1.lastActive }
     let grouped = sessionsByDay(matching)
     let unchanged = grouped.map(\.day) == days.map(\.day) && zip(grouped, days).allSatisfy { new, old in new.sessions.map(ObjectIdentifier.init) == old.sessions.map(ObjectIdentifier.init) }
 
@@ -175,7 +181,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
       guard let item = outline.item(atRow: row) else { continue }
 
       for (index, column) in outline.tableColumns.enumerated() {
-        guard let view = outline.view(atColumn: index, row: row, makeIfNecessary: false), let kind = ProjectsColumn(rawValue: column.identifier.rawValue) else { continue }
+        guard let view = outline.view(atColumn: index, row: row, makeIfNecessary: false), let kind = HistoryColumn(rawValue: column.identifier.rawValue) else { continue }
 
         configure(view, kind, item)
       }
@@ -183,7 +189,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   }
 
   /// A day shows its date and how many sessions it holds; a session's Updated column shows only its time once it is not from today.
-  private func configure(_ view: NSView, _ column: ProjectsColumn, _ item: Any) {
+  private func configure(_ view: NSView, _ column: HistoryColumn, _ item: Any) {
     if let day = item as? HistoryDay {
       switch column {
       case .title: (view as? NameCellView)?.show(title: dayTitle(day.day, now: .now), symbol: "clock")
@@ -195,9 +201,15 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
 
     guard let session = item as? Session else { return }
 
-    configureCell(view, column, session)
-
-    if column == .updated, !Calendar.current.isDateInToday(session.lastActive) { (view as? NSTableCellView)?.textField?.stringValue = session.lastActive.formatted(date: .omitted, time: .shortened) }
+    switch column {
+    case .title:
+      (view as? NameCellView)?.show(title: session.rowTitle, status: StatusMark(session), isDimmed: session.isArchived)
+    case .status:
+      (view as? ActivityCellView)?.show(session.activityText, request: session.request)
+    case .updated:
+      let today = Calendar.current.isDateInToday(session.lastActive)
+      (view as? NSTableCellView)?.textField?.stringValue = today ? updatedText(session.lastActive, now: .now) : session.lastActive.formatted(date: .omitted, time: .shortened)
+    }
   }
 
   private func open(_ item: Any?) {
@@ -231,15 +243,24 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { item is HistoryDay }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-    guard let tableColumn, let column = ProjectsColumn(rawValue: tableColumn.identifier.rawValue) else { return nil }
+    guard let tableColumn, let column = HistoryColumn(rawValue: tableColumn.identifier.rawValue) else { return nil }
 
-    let view = outlineView.makeView(withIdentifier: tableColumn.identifier, owner: self) ?? column.makeCell()
+    let view = outlineView.makeView(withIdentifier: tableColumn.identifier, owner: self) ?? {
+      let cell: NSView = switch column {
+      case .title: NameCellView()
+      case .status: ActivityCellView()
+      case .updated: TextCellView()
+      }
+
+      cell.identifier = tableColumn.identifier
+      return cell
+    }()
     configure(view, column, item)
     return view
   }
 
   func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
-    tableColumn?.identifier == ProjectsColumn.title.identifier ? (item as? Session)?.rowTitle : nil
+    tableColumn?.identifier == HistoryColumn.title.identifier ? (item as? Session)?.rowTitle : nil
   }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
