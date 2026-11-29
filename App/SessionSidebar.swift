@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import QuartzCore
 
 /// A sidebar section's header row. One object per title, so the outline view sees the same item across reloads.
 private final class SidebarHeader {
@@ -10,8 +11,10 @@ private final class SidebarHeader {
 
 /// A conversation window's sidebar: the project's sessions as `SidebarStyle` lists and draws them, subsessions under their parent,
 /// with the window's own session selected. A click or Return opens the session.
-final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate {
+final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
   var onOpen: (Session) -> Void = { _ in }
+  var onOpenInNewWindow: (Session) -> Void = { _ in }
+  private var menuSession: Session?
   /// The session of the conversation beside the sidebar, which the selection returns to.
   weak var current: Session? {
     // The conversation re-sets this on every refresh; re-selecting each time would scroll the list back while someone browses it.
@@ -24,8 +27,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var headers: [String: SidebarHeader] = [:]
   /// Parents the user closed; every other parent opens when the rows are rebuilt.
   private var collapsed: Set<String> = []
-  /// Lines each row's response fills at the sidebar's width, as its cell last measured.
-  private var responseFills: [ObjectIdentifier: Int] = [:]
   private var isReloading = false
 
   override func loadView() {
@@ -45,6 +46,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.onReturn = { [unowned self] in open(outline.selectedRow) }
     outline.onResign = { [unowned self] in if !outline.isFocused { selectCurrent() } }
     outline.setAccessibilityLabel("Sessions")
+    outline.menu = NSMenu()
+    outline.menu?.delegate = self
 
     let scroll = NSScrollView()
     scroll.documentView = outline
@@ -57,12 +60,11 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// Lists `roots` and their subsessions in `style`. The rows are rebuilt only when the list or the style changes; otherwise the visible
   /// cells refresh in place. While the list has focus its selection stays where the arrows put it.
   func show(_ roots: [Session], style: SidebarStyle) {
-    let now = Date.now
     var rows: [AnyObject] = []
-    var subsessions: [ObjectIdentifier: [Session]] = [:]
-    var pending: [Session] = []
+    let layout = sidebarLayout(roots, style: style, now: .now)
+    let subsessions = layout.children
 
-    for section in sidebarSections(roots, style: style, now: now) {
+    for section in layout.sections {
       if let title = section.title {
         let header = headers[title] ?? SidebarHeader(title)
         headers[title] = header
@@ -70,46 +72,27 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       }
 
       rows += section.sessions as [AnyObject]
-      pending += section.sessions
-    }
-
-    while let session = pending.popLast() {
-      let shown = sidebarOrder(session.children.filter { sidebarShows($0, style: style, now: now) }, style.order)
-
-      guard !shown.isEmpty else { continue }
-
-      subsessions[ObjectIdentifier(session)] = shown
-      pending += shown
     }
 
     let unchanged = style == self.style && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
       && subsessions.mapValues { $0.map(ObjectIdentifier.init) } == self.subsessions.mapValues { $0.map(ObjectIdentifier.init) }
 
     guard !unchanged else {
-      var resized = IndexSet()
-
       for row in 0..<outline.numberOfRows {
         guard let session = outline.item(atRow: row) as? Session else { continue }
 
-        let fill = responseFills[ObjectIdentifier(session)]
-        (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCell)?.show(session, style: style, responseFill: fill)
-
-        if outline.rect(ofRow: row).height != SidebarCell.height(for: style, session: session, responseFill: fill) { resized.insert(row) }
+        (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCell)?.show(session, style: style)
       }
 
-      guard !resized.isEmpty else { return }
-
-      return NSAnimationContext.runAnimationGroup { context in
-        context.duration = 0
-        outline.noteHeightOfRows(withIndexesChanged: resized)
-      }
+      return
     }
 
     let selected = outline.isFocused ? outline.item(atRow: outline.selectedRow) as AnyObject? : nil
     self.rows = rows
     self.subsessions = subsessions
     self.style = style
-    outline.titleLine = (style.padding, SidebarCell.lineHeight(style))
+    outline.rowHeight = SidebarCell.height(style)
+    outline.titleLine = (SidebarCell.top(style), SidebarCell.lineHeight(style))
     isReloading = true
     outline.reloadData()
     expand(rows.compactMap { $0 as? Session })
@@ -162,13 +145,24 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     onOpen(session)
 
-    // The picked session's tab now holds the focused selection; this tab's list goes back to its own session.
+    // A session open in another window comes forward there; this list goes back to its own session.
     if session !== current { selectCurrent() }
   }
 
-  /// Takes keyboard focus, so the selection draws in the accent color and the arrows move it.
-  func focus() {
-    view.window?.makeFirstResponder(outline)
+  /// The row's context menu, resolved to its session when it opens, since rows can move while it is open.
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    menu.removeAllItems()
+    menuSession = outline.clickedRow >= 0 ? outline.item(atRow: outline.clickedRow) as? Session : nil
+
+    guard menuSession != nil else { return }
+
+    menu.addItem(withTitle: "Open in New Window", action: #selector(openInNewWindow(_:)), keyEquivalent: "").target = self
+  }
+
+  @objc private func openInNewWindow(_ sender: Any?) {
+    guard let menuSession else { return }
+
+    onOpenInNewWindow(menuSession)
   }
 
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
@@ -189,11 +183,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
   func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool { item is Session }
 
-  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
-    guard let session = item as? Session else { return item is SidebarHeader ? 26 : 0 }
-
-    return SidebarCell.height(for: style, session: session, responseFill: responseFills[ObjectIdentifier(session)])
-  }
+  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { item is SidebarHeader ? 26 : outlineView.rowHeight }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
     if let header = item as? SidebarHeader {
@@ -205,30 +195,11 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard let session = item as? Session else { return nil }
 
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
-    cell.onMeasure = { [unowned self] in measured($0, lines: $1) }
-    cell.show(session, style: style, responseFill: responseFills[ObjectIdentifier(session)])
+    cell.show(session, style: style)
     return cell
   }
 
-  /// A cell found its response fills a different number of lines than its row has room for, so the row's height changes after this pass.
-  private func measured(_ session: Session, lines: Int) {
-    responseFills[ObjectIdentifier(session)] = lines
-
-    DispatchQueue.main.async { [weak self] in
-      guard let self else { return }
-
-      let row = outline.row(forItem: session)
-
-      guard row >= 0 else { return }
-
-      NSAnimationContext.runAnimationGroup { context in
-        context.duration = 0
-        outline.noteHeightOfRows(withIndexesChanged: [row])
-      }
-    }
-  }
-
-  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: !style.compact) : nil }
+  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: style.responseLines > 0) : nil }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
     guard !isReloading, let session = notification.userInfo?["NSObject"] as? Session else { return }
@@ -243,7 +214,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 }
 
-/// A row with Mail's separator when the style asks for it: a hairline under the row from the title's leading edge, left out beside a selected row.
+/// A row with Mail's separator when the style shows the last response: a hairline under the row from the title's leading edge, left out beside a selected row.
 private final class SidebarRowView: NSTableRowView {
   private let separators: Bool
 
@@ -328,11 +299,19 @@ private final class HeaderCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("HeaderCell is built in code") }
 }
 
-/// A session's row. The style picks its parts: the title after its status dot, with a worktree symbol and the date beside it, then the
-/// last prompt in italics, the last response or what the session is doing, and task progress. A part the row has nothing for takes no
-/// lines, so rows of one style can differ in height.
+/// A session's row. The style picks its parts: the title after its status dot, with a worktree symbol and, while hovered, the time beside it, then the
+/// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height.
 private final class SidebarCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
+  private static let dotImage: NSImage = {
+    let image = NSImage(size: NSSize(width: 6, height: 6), flipped: false) { rect in
+      NSColor.black.setFill()
+      NSBezierPath(ovalIn: rect).fill()
+      return true
+    }
+    image.isTemplate = true
+    return image
+  }()
   /// Closing text as a row shows it, by the text it came from, so a refresh parses only what changed.
   private static let previews = {
     let cache = NSCache<NSString, NSString>()
@@ -348,15 +327,10 @@ private final class SidebarCell: NSTableCellView {
   private let date = sidebarLabel(.secondaryLabelColor)
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
-  private let detail = sidebarLabel(.secondaryLabelColor)
   private var style = SidebarStyle()
   private var session: Session?
-  /// Lines the response fills at this cell's width, when measured.
-  private var responseFill: Int?
-  /// Reports the lines the response wraps to, so the row can drop the ones it doesn't fill.
-  var onMeasure: (Session, Int) -> Void = { _, _ in }
 
-  /// The title and its status dot take the selection's colors.
+  /// Update the title when the row's selection changes.
   override var backgroundStyle: NSView.BackgroundStyle {
     didSet { showTitle() }
   }
@@ -369,8 +343,23 @@ private final class SidebarCell: NSTableCellView {
     worktree.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: "Worktree")
     worktree.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
     worktree.contentTintColor = .tertiaryLabelColor
+    title.maximumNumberOfLines = 1
+    title.lineBreakMode = .byTruncatingTail
+    dot.wantsLayer = true
 
-    for view in [title, dot, worktree, date, prompt, preview, detail] { addSubview(view) }
+    date.isHidden = true
+    addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+
+    for view in [title, dot, worktree, date, prompt, preview] { addSubview(view) }
+  }
+
+  override func mouseEntered(with event: NSEvent) { showDate(true) }
+
+  override func mouseExited(with event: NSEvent) { showDate(false) }
+
+  private func showDate(_ shown: Bool) {
+    date.isHidden = !shown
+    needsLayout = true
   }
 
   @available(*, unavailable)
@@ -390,16 +379,12 @@ private final class SidebarCell: NSTableCellView {
     return lineHeights[size]!
   }
 
-  /// The lines of text each part takes: title, prompt, response, tasks; zero for a part the style hides or the session has nothing for.
-  /// The response takes the lines `responseFill` says it wraps to, up to the style's count.
-  private static func lineCounts(_ style: SidebarStyle, session: Session, responseFill: Int?) -> [Int] {
-    let response = style.showsResponse && !previewText(style, session: session).isEmpty ? min(style.responseLines, responseFill ?? style.responseLines) : 0
-    return [style.titleLines, style.showsPrompt && !promptText(session).isEmpty ? 1 : 0, response, style.showsTasks && session.tasksTotal > 0 ? 1 : 0]
-  }
+  /// The lines of text each part takes: title, prompt, response; zero for a part the style hides.
+  private static func lineCounts(_ style: SidebarStyle) -> [Int] { [1, style.showsPrompt ? 1 : 0, style.responseLines] }
 
   /// What the session is doing, else its closing text on one line without Markdown.
-  private static func previewText(_ style: SidebarStyle, session: Session) -> String {
-    if style.showsActivity, !session.activityText.isEmpty { return session.activityText }
+  private static func previewText(_ session: Session) -> String {
+    if !session.activityText.isEmpty { return session.activityText }
 
     guard let closing = session.closing else { return "" }
 
@@ -421,28 +406,38 @@ private final class SidebarCell: NSTableCellView {
     return session.lastPrompt?.split(whereSeparator: \.isNewline).joined(separator: " ") ?? ""
   }
 
-  static func height(for style: SidebarStyle, session: Session, responseFill: Int?) -> Double {
-    let counts = lineCounts(style, session: session, responseFill: responseFill).filter { $0 > 0 }
-    return 2 * style.padding + Double(counts.reduce(0, +)) * lineHeight(style) + 2 * Double(counts.count - 1)
+  static func height(_ style: SidebarStyle) -> Double {
+    if style.titleOnly { return systemSidebar.rowHeight }
+
+    // 9 points above and below the text.
+    return 18 + textHeight(style)
+  }
+
+  /// Where the first line starts below the row's top, centering the text in the row.
+  static func top(_ style: SidebarStyle) -> Double { (height(style) - textHeight(style)) / 2 }
+
+  private static func textHeight(_ style: SidebarStyle) -> Double {
+    let counts = lineCounts(style).filter { $0 > 0 }
+    return Double(counts.reduce(0, +)) * lineHeight(style) + 2 * Double(counts.count - 1)
   }
 
   override func layout() {
     super.layout()
 
-    guard let session else { return }
+    guard session != nil else { return }
 
     let lineHeight = Self.lineHeight(style)
-    let counts = Self.lineCounts(style, session: session, responseFill: responseFill)
+    let counts = Self.lineCounts(style)
     let leading = 2.0
     let trailing = bounds.width - 4
-    var top = style.padding
+    var top = Self.top(style)
     let dateWidth = date.isHidden ? 0 : ceil(date.fittingSize.width)
     let titleRight = trailing - (dateWidth > 0 ? dateWidth + 6 : 0) - (worktree.isHidden ? 0 : 15)
     // A label's fitting width leaves out the first line's indent, which makes room for the dot.
-    let titleWidth = style.titleLines == 1 ? min(ceil(title.fittingSize.width + titleIndent), titleRight - leading) : titleRight - leading
+    let titleWidth = min(ceil(title.fittingSize.width + titleIndent), titleRight - leading)
 
     date.frame = NSRect(x: trailing - dateWidth, y: top, width: dateWidth, height: lineHeight)
-    title.frame = NSRect(x: leading, y: top, width: max(0, titleWidth), height: Double(style.titleLines) * lineHeight)
+    title.frame = NSRect(x: leading, y: top, width: max(0, titleWidth), height: lineHeight)
     let font = title.font ?? .systemFont(ofSize: style.textPoints)
     let baseline = top + (lineHeight - font.ascender + font.descender) / 2 + font.ascender
     let dotSize = dot.image?.size ?? .zero
@@ -450,54 +445,34 @@ private final class SidebarCell: NSTableCellView {
     worktree.frame = NSRect(x: title.frame.maxX + 3, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
     top += title.frame.height + 2
 
-    for (label, count) in zip([prompt, preview, detail], counts.dropFirst()) where count > 0 {
+    for (label, count) in zip([prompt, preview], counts.dropFirst()) where count > 0 {
       label.frame = NSRect(x: leading, y: top, width: max(0, trailing - leading), height: Double(count) * lineHeight)
       top += label.frame.height + 2
     }
-
-    guard !preview.isHidden, style.responseLines > 1, let cell = preview.cell else { return }
-
-    let needed = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: preview.frame.width, height: .greatestFiniteMagnitude)).height
-    let lines = min(style.responseLines, max(1, Int((needed / lineHeight).rounded())))
-
-    guard lines != responseFill ?? style.responseLines else { return }
-
-    responseFill = lines
-    onMeasure(session, lines)
   }
 
-  func show(_ session: Session, style: SidebarStyle, responseFill: Int?) {
+  func show(_ session: Session, style: SidebarStyle) {
     self.style = style
     self.session = session
-    self.responseFill = responseFill
     let size = style.textPoints
     let font = NSFont.systemFont(ofSize: size)
-    let text = Self.previewText(style, session: session)
+    let text = Self.previewText(session)
 
-    for label in [date, preview, detail] { label.font = font }
+    for label in [date, preview] { label.font = font }
 
-    title.maximumNumberOfLines = style.titleLines
-    title.lineBreakMode = style.titleLines == 1 ? .byTruncatingTail : .byWordWrapping
-    worktree.isHidden = !style.showsWorktree || session.worktree == nil
+    worktree.isHidden = session.worktree == nil
     worktree.toolTip = session.worktree.map { "Worktree \($0)" }
-    date.isHidden = !style.showsDate
+    date.stringValue = updatedText(session.lastActive, now: .now)
+    // A reused cell may land under the pointer, or leave it, without an enter or exit.
+    date.isHidden = !(window.map { bounds.contains(convert($0.mouseLocationOutsideOfEventStream, from: nil)) } ?? false)
 
-    switch style.dateStyle {
-    case .time: date.stringValue = updatedText(session.lastActive, now: .now)
-    case .relative: date.stringValue = session.lastActiveText
-    case .short: date.stringValue = shortAge(session.lastActive, now: .now)
-    }
-
-    let counts = Self.lineCounts(style, session: session, responseFill: responseFill)
-    prompt.isHidden = counts[1] == 0
+    prompt.isHidden = !style.showsPrompt
     prompt.font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
     prompt.stringValue = Self.promptText(session)
-    preview.isHidden = counts[2] == 0
+    preview.isHidden = style.responseLines == 0
     preview.maximumNumberOfLines = style.responseLines
     preview.lineBreakMode = style.responseLines == 1 ? .byTruncatingTail : .byWordWrapping
     preview.stringValue = text
-    detail.isHidden = counts[3] == 0
-    detail.stringValue = session.tasksTotal > 0 ? "\(session.tasksDone)/\(session.tasksTotal) tasks" : ""
     toolTip = text.isEmpty ? session.rowTitle : session.rowTitle + "\n" + text
     showTitle()
     needsLayout = true
@@ -510,24 +485,40 @@ private final class SidebarCell: NSTableCellView {
     let selected = backgroundStyle == .emphasized
     let size = style.textPoints
     let font = NSFont.systemFont(ofSize: size)
-    let titleFont = style.boldTitle ? NSFont.boldSystemFont(ofSize: size) : font
+    let titleFont = style.responseLines > 0 ? NSFont.boldSystemFont(ofSize: size) : font
     let titleColor = selected ? NSColor.alternateSelectedControlTextColor : session.isArchived ? .secondaryLabelColor : .labelColor
-    let unread = style.showsUnread && session.isUnread
-    var mark: (name: String, color: NSColor)?
+    let status = SidebarStatus(session)
+    let color: NSColor?
 
-    switch session.rowStatus {
-    case .waiting: mark = ("circle.fill", .systemYellow)
-    case .failed: mark = ("xmark.circle.fill", .systemRed)
-    case .running: mark = ("circle.fill", .systemGreen)
-    case .finished where unread, .closed where unread: mark = ("circle.fill", selected ? .alternateSelectedControlTextColor : .controlAccentColor)
-    default: break
+    switch status {
+    case .waiting: color = .systemOrange
+    case .working: color = .systemGray
+    case .idle: color = session.isUnread ? .systemBlue : nil
     }
 
-    dot.isHidden = mark == nil
-    dot.image = mark.flatMap { NSImage(systemSymbolName: $0.name, accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular)) }
-    dot.contentTintColor = mark?.color
+    dot.isHidden = color == nil
+    dot.image = color == nil ? nil : Self.dotImage
+    dot.contentTintColor = color
+    dot.setAccessibilityLabel(status == .idle && session.isUnread ? "Unread" : status.title)
+    if let layer = dot.layer {
+      if status == .working && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if layer.animation(forKey: "pulse") == nil {
+          let pulse = CABasicAnimation(keyPath: "opacity")
+          pulse.fromValue = 1.0
+          pulse.toValue = 0.4
+          pulse.duration = 0.75
+          pulse.autoreverses = true
+          pulse.repeatCount = .infinity
+          pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+          layer.add(pulse, forKey: "pulse")
+        }
+      } else {
+        layer.removeAnimation(forKey: "pulse")
+      }
+    }
+
     let titleParagraph = NSMutableParagraphStyle()
-    titleParagraph.lineBreakMode = title.lineBreakMode
+    titleParagraph.lineBreakMode = .byTruncatingTail
     titleIndent = dot.image.map { $0.size.width + ceil((" " as NSString).size(withAttributes: [.font: titleFont]).width) } ?? 0
     titleParagraph.firstLineHeadIndent = titleIndent
     title.font = titleFont
@@ -564,24 +555,18 @@ enum SidePane: String, CaseIterable {
   func save(width: Double) { UserDefaults.standard.set(width, forKey: "\(rawValue)PaneWidth") }
 }
 
-/// A conversation window's content: the session sidebar, the conversation, and the side panes shown attached, next to each other.
-/// Showing or hiding the sidebar does the same in every tab of the window, so switching tabs leaves it in place, and new windows start
-/// the way it was left.
-final class ConversationSplitController: NSSplitViewController {
-  static let showsSidebarKey = "ShowsSidebar"
-  let sidebar = SessionSidebar()
-  private let sidebarItem: NSSplitViewItem
+/// A conversation and the side panes shown attached beside it. A wider window widens the panes, not the transcript.
+final class PaneSplitController: NSSplitViewController {
   private let side = NSViewController()
   private let sideSplit = NSSplitView()
   private let sideItem: NSSplitViewItem
   private var shown: [SidePane: NSViewController] = [:]
-  /// The first window's sidebar starts 240 pt wide once the split view has a width; later ones take the last width set.
-  private var placesSidebar = false
+  /// Panes opened while the conversation was off screen are placed when it comes back, once the split view has a width.
+  private var arrangesOnAppear = false
 
   func isShowing(_ pane: SidePane) -> Bool { shown[pane] != nil }
 
   init(content: NSView) {
-    sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
     sideSplit.isVertical = true
     sideSplit.dividerStyle = .thin
     side.view = sideSplit
@@ -590,28 +575,26 @@ final class ConversationSplitController: NSSplitViewController {
     let conversation = NSViewController()
     conversation.view = content
     let conversationItem = NSSplitViewItem(viewController: conversation)
-    sidebarItem.minimumThickness = 180
-    sidebarItem.maximumThickness = 360
-    // A wider window widens the side panes, not the transcript.
     conversationItem.holdingPriority = .defaultLow + 10
     sideItem.minimumThickness = 320
     sideItem.canCollapse = true
     sideItem.isCollapsed = true
-    addSplitViewItem(sidebarItem)
     addSplitViewItem(conversationItem)
     addSplitViewItem(sideItem)
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ConversationSplitController is built in code") }
+  required init?(coder: NSCoder) { fatalError("PaneSplitController is built in code") }
 
-  override func viewDidLoad() {
-    super.viewDidLoad()
-    splitView.autosaveName = "ConversationSplit"
-    placesSidebar = UserDefaults.standard.object(forKey: "NSSplitView Subview Frames ConversationSplit") == nil
-    sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
-    // The saved frames may say a pane was open; a new window has nothing to show in it.
-    sideItem.isCollapsed = true
+  /// View > Show Sidebar belongs to the window's split, which comes after this one in the responder chain.
+  override func responds(to selector: Selector!) -> Bool { selector != #selector(toggleSidebar(_:)) && super.responds(to: selector) }
+
+  override func viewDidAppear() {
+    super.viewDidAppear()
+    guard arrangesOnAppear else { return }
+
+    arrangesOnAppear = false
+    arrange()
   }
 
   /// Opens `pane` on `controller`'s view at the pane's last width, keeping the other pane's width.
@@ -652,10 +635,15 @@ final class ConversationSplitController: NSSplitViewController {
     sideItem.isCollapsed = panes.isEmpty
     guard !panes.isEmpty else { return }
 
+    guard view.window != nil else {
+      arrangesOnAppear = true
+      return
+    }
+
     let width = panes.reduce(0) { $0 + $1.width } + Double(panes.count - 1) * sideSplit.dividerThickness
 
     splitView.layoutSubtreeIfNeeded()
-    splitView.setPosition(splitView.bounds.width - width - splitView.dividerThickness, ofDividerAt: 1)
+    splitView.setPosition(splitView.bounds.width - width - splitView.dividerThickness, ofDividerAt: 0)
     sideSplit.layoutSubtreeIfNeeded()
     var position = 0.0
 
@@ -664,29 +652,5 @@ final class ConversationSplitController: NSSplitViewController {
       sideSplit.setPosition(position, ofDividerAt: index)
       position += sideSplit.dividerThickness
     }
-  }
-
-  override func viewDidLayout() {
-    super.viewDidLayout()
-    guard placesSidebar, splitView.bounds.width > 0 else { return }
-
-    placesSidebar = false
-    splitView.setPosition(240, ofDividerAt: 0)
-  }
-
-  override func toggleSidebar(_ sender: Any?) {
-    let shows = sidebarItem.isCollapsed
-    super.toggleSidebar(sender)
-    UserDefaults.standard.set(shows, forKey: Self.showsSidebarKey)
-
-    for window in view.window?.tabGroup?.windows ?? [] where window !== view.window {
-      (window.contentViewController as? ConversationSplitController)?.sidebarItem.isCollapsed = !shows
-    }
-  }
-
-  override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-    if item.action == #selector(toggleSidebar(_:)) { (item as? NSMenuItem)?.title = sidebarItem.isCollapsed ? "Show Sidebar" : "Hide Sidebar" }
-
-    return super.validateUserInterfaceItem(item)
   }
 }

@@ -118,6 +118,7 @@ targets:
       - path: App/Desktop/PrivateDesktop.swift
       - path: App/PermissionPrompt.swift
       - path: App/ProjectsModel.swift
+      - path: App/SidebarMessageDates.swift
       - path: App/SidebarModel.swift
       - path: App/StatusModel.swift
       - path: App/StorageDiff.swift
