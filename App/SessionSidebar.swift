@@ -9,8 +9,8 @@ private final class SidebarHeader {
   init(_ title: String) { self.title = title }
 }
 
-/// A conversation window's sidebar: the project pull-down, pinned above the project's sessions as `SidebarStyle` lists and draws them,
-/// subsessions under their parent, with the window's own session selected. A click or Return opens the session.
+/// A conversation window's sidebar: the project's sessions as `SidebarStyle` lists and draws them, subsessions under their parent,
+/// with the window's own session selected. A click or Return opens the session.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
   var onOpen: (Session) -> Void = { _ in }
   var onOpenInNewWindow: (Session) -> Void = { _ in }
@@ -22,7 +22,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     // The conversation re-sets this on every refresh; re-selecting each time would scroll the list back while someone browses it.
     didSet { if current !== oldValue, !outline.isFocused { selectCurrent() } }
   }
-  let projectButton = ProjectPullDown()
   private let outline = SidebarOutlineView()
   private var style = SidebarStyle()
   private var rows: [AnyObject] = []
@@ -57,25 +56,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     scroll.drawsBackground = false
     scroll.hasVerticalScroller = true
     scroll.autohidesScrollers = true
-    scroll.translatesAutoresizingMaskIntoConstraints = false
-    projectButton.translatesAutoresizingMaskIntoConstraints = false
-    projectButton.setContentHuggingPriority(.required, for: .horizontal)
-    projectButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-    let container = NSView()
-    container.addSubview(projectButton)
-    container.addSubview(scroll)
-    NSLayoutConstraint.activate([
-      projectButton.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: 4),
-      // The title lines up with the rows' status dots.
-      projectButton.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 15),
-      projectButton.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -10),
-      scroll.topAnchor.constraint(equalTo: projectButton.bottomAnchor, constant: 4),
-      scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-      scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-      scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-    ])
-    view = container
+    view = scroll
   }
 
   /// Lists `roots` and their subsessions in `style`. The rows are rebuilt only when the list or the style changes; otherwise the visible

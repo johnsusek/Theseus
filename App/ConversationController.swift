@@ -5,8 +5,7 @@ import Quartz
 
 /// One conversation, shown in its project's window beside the sidebar while it is the window's current one.
 final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDelegate, RowRequestActions {
-  /// The project the conversation runs in, which the window shows while the conversation is on screen.
-  let project: URL
+  private let project: URL
   private unowned let app: AppDelegate
   /// The window the conversation belongs to, which can change when it moves to a new window.
   unowned var host: ProjectWindowController

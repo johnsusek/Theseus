@@ -2,24 +2,19 @@ import AppKit
 import ClaudeWorkspace
 
 /// A project's window: the session sidebar and one conversation beside it. Picking a session in the sidebar swaps the conversation in
-/// place, and picking a project in the sidebar's pull-down swaps the project; the conversations swapped out keep running, with their
-/// drafts and side panes, until the window closes, and the window returns to a project's last one.
+/// place; the ones swapped out keep running, with their drafts and side panes, until the window closes.
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
-  /// The project of the conversation on screen.
-  private(set) var project: URL
+  let project: URL
   unowned let app: AppDelegate
   let controls = WindowControls()
   private lazy var split = ProjectSplitController(controls: controls)
-  /// The window's conversations of every project it has shown, the one on screen last. A blank one, at most one per project, is what
-  /// New Conversation returns to.
+  /// The window's conversations, the one on screen last. A blank one, at most one per window, is what New Conversation returns to.
   private(set) var conversations: [ConversationController] = []
   var current: ConversationController? { conversations.last }
   var sidebar: SessionSidebar { split.sidebar }
   private var isClosed = false
   private var chrome: WindowChrome?
   private var sidebarTicker: Timer?
-  /// Counts project swaps, so only the newest pass of the sidebar's observation keeps running.
-  private var sidebarPass = 0
 
   private var frameName: String { "Project \(project.path)" }
   var projectName: String { projectTitle(project, scratch: app.workspace.scratchDirectory) }
@@ -45,14 +40,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.onOpenInNewWindow = { [unowned self] picked in app.showConversationInNewWindow(picked) }
     sidebar.commandTarget = self
-    sidebar.projectButton.fill = { [unowned self] menu in
+    let projectStatus = { @MainActor [unowned self] in
+      (name: projectName, othersWaiting: app.workspace.projects.contains { $0.path.standardizedFileURL.path != self.project.path && projectMarks($0.sessions).waiting > 0 })
+    }
+    let fillProjectMenu = { @MainActor [unowned self] (menu: NSMenu) in
       let listing = app.listing
-      menu.items += projectItems([listing.shown, listing.recent], current: project, action: #selector(switchProject(_:)), target: self, newWindow: #selector(AppDelegate.showProjectInNewWindow(_:)))
+      menu.items = projectItems([listing.shown, listing.recent], current: self.project, action: #selector(AppDelegate.showProject(_:)), target: app)
       menu.addItem(.separator())
       menu.addItem(withTitle: "Open…", action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "").target = app
     }
-    chrome = WindowChrome(window: window, split: split, controls: controls) { [unowned self] in retitle() }
-    watchSidebar()
+    chrome = WindowChrome(window: window, split: split, controls: controls, projectStatus: projectStatus, fillProjectMenu: fillProjectMenu) { [unowned self] in retitle() }
+    keepCurrent(self) { $0.refreshSidebar() }
     keepCurrent(self) { $0.retitle() }
   }
 
@@ -86,8 +84,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.makeKeyAndOrderFront(nil)
   }
 
-  /// Shows `conversation`, adding it to the window when it is new here, and its project with it. Focus stays in the sidebar when a pick
-  /// there made the swap.
+  /// Shows `conversation`, adding it to the window when it is new here. Focus stays in the sidebar when a pick there made the swap.
   func show(_ conversation: ConversationController) {
     let previous = current
     let keepsFocus = window?.firstResponder.map { ($0 as? NSView)?.isDescendant(of: sidebar.view) == true } ?? false
@@ -97,10 +94,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     conversation.host = self
 
     guard conversation !== previous else { return }
-
-    project = conversation.project
-
-    if previous?.project.path != project.path { watchSidebar() }
 
     split.slot.show(conversation.panes)
     controls.show(app.controls.project(conversation.browserFolder), for: conversation)
@@ -113,31 +106,21 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if !keepsFocus { window?.makeFirstResponder(conversation.focusView) }
   }
 
-  /// Takes `conversation` out of the window, which shows the project's one before it, or a blank one when it was the project's last.
+  /// Takes `conversation` out of the window, which shows the one before it, or a blank one when it was the last.
   func remove(_ conversation: ConversationController) {
     let wasCurrent = conversation === current
     conversations.removeAll { $0 === conversation }
 
     guard wasCurrent else { return }
 
-    if let next = conversations.last(where: { $0.project.path == project.path }) { return show(next) }
+    if let next = conversations.popLast() { return show(next) }
 
     newConversation(nil)
   }
 
-  /// File > New Conversation: the project's blank conversation in this window, made when it has none.
+  /// File > New Conversation: the window's blank conversation, made when it has none.
   @objc func newConversation(_ sender: Any?) {
-    show(conversations.first { $0.isBlank && $0.project.path == project.path } ?? ConversationController(app: app, host: self, session: nil))
-  }
-
-  /// The project pull-down: the project's last conversation in this window, or a blank one there.
-  @objc func switchProject(_ sender: NSMenuItem) {
-    guard let picked = sender.representedObject as? URL, picked.path != project.path else { return }
-
-    // A new conversation starts in the window's project.
-    project = picked
-    show(conversations.last { $0.project.path == picked.path } ?? ConversationController(app: app, host: self, session: nil))
-    app.noteOpened(picked)
+    show(conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil))
   }
 
   /// File > New Window: another window of this project.
@@ -145,32 +128,26 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     app.openWindow(for: project)
   }
 
-  /// The title is the project and the subtitle the conversation on screen, joined in the title while the toolbar is hidden. How the
-  /// project's controls are doing takes the conversation's place while there is something to say.
+  /// The title is the project and the subtitle the conversation on screen, joined in the title while the toolbar is hidden. While the
+  /// toolbar shows the project menu, which names the project, the title is the conversation alone. How the project's controls are
+  /// doing takes the conversation's place while there is something to say.
   func retitle() {
     let conversation = controls.activity.status ?? current?.conversationTitle ?? "New Conversation"
-    let showsToolbar = window?.toolbar?.isVisible == true
-    let title = showsToolbar ? projectName : "\(projectName) – \(conversation)"
-    let subtitle = showsToolbar ? conversation : ""
+    let toolbar = window?.toolbar
+    let showsToolbar = toolbar?.isVisible == true
+    var title = "\(projectName) – \(conversation)"
+    var subtitle = ""
+
+    if showsToolbar, toolbar?.items.contains(where: { $0.itemIdentifier == .projectMenu }) == true {
+      title = conversation
+    } else if showsToolbar {
+      title = projectName
+      subtitle = conversation
+    }
 
     if window?.title != title { window?.title = title }
 
     if window?.subtitle != subtitle { window?.subtitle = subtitle }
-  }
-
-  /// Restarts the sidebar's observations, which read the window's project. The pull-down has its own, so a session changing in another
-  /// project leaves the list alone.
-  private func watchSidebar() {
-    sidebarPass += 1
-    keepCurrent(self) { [pass = sidebarPass] window in
-      if window.sidebarPass == pass { window.refreshSidebar() }
-    }
-    keepCurrent(self) { [pass = sidebarPass] window in
-      guard window.sidebarPass == pass else { return }
-
-      let othersWaiting = window.app.workspace.projects.contains { $0.path.standardizedFileURL.path != window.project.path && projectMarks($0.sessions).waiting > 0 }
-      window.sidebar.projectButton.show(project: window.projectName, othersWaiting: othersWaiting)
-    }
   }
 
   /// The sidebar lists the project's sessions as the sidebar style says, subsessions under their parent.

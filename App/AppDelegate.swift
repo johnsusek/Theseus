@@ -155,11 +155,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       openWindow(for: project)
     }
 
-    noteOpened(project)
-  }
-
-  /// The last project, which New Conversation opens with no window in front, and the front of Open Recent.
-  func noteOpened(_ project: URL) {
     UserDefaults.standard.set(project.path, forKey: "LastProject")
     NSDocumentController.shared.noteNewRecentDocumentURL(project)
   }
@@ -209,20 +204,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  /// Brings the session's conversation forward where it is on screen, or shows it in `preferred`, the project's front window, or a new
-  /// window. A conversation held by a window showing another project moves rather than swap that window's project.
+  /// Brings the session's conversation forward where it is open, or shows it in `preferred`, the project's front window, or a new window.
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
-    let project = session.project?.path ?? session.workingDirectory
-
     if let open = conversation(for: session) {
-      let host = open.isShown ? open.host : preferred ?? window(for: project) ?? open.host
-
-      if host !== open.host { open.host.remove(open) }
-
-      host.show(open)
-      host.window?.makeKeyAndOrderFront(nil)
+      open.host.show(open)
+      open.host.window?.makeKeyAndOrderFront(nil)
       return
     }
+
+    let project = session.project?.path ?? session.workingDirectory
 
     guard let host = preferred ?? window(for: project) else {
       openWindow(for: project, session: session)
@@ -243,7 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     let old = open.host
-    let host = ProjectWindowController(app: self, project: open.project)
+    let host = ProjectWindowController(app: self, project: old.project)
 
     windows.append(host)
     old.remove(open)
@@ -302,27 +292,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     openConversation(in: url)
   }
 
-  /// The Projects menu and the Dock menu: brings forward a window showing the project, else swaps the main window to it as the sidebar's
-  /// pull-down does, else opens a window.
+  /// Every project menu item, in the toolbar, the Projects menu and the Dock menu: brings the project's front window forward, or opens one.
   @objc func showProject(_ sender: NSMenuItem) {
     guard let url = sender.representedObject as? URL else { return }
+    guard let host = window(for: url) else { return openConversation(in: url) }
 
-    if let host = window(for: url) {
-      host.window?.makeKeyAndOrderFront(nil)
-      return
-    }
-
-    guard let main = NSApp.mainWindow?.windowController as? ProjectWindowController else { return openConversation(in: url) }
-
-    main.switchProject(sender)
-  }
-
-  /// A project menu item's Option alternate.
-  @objc func showProjectInNewWindow(_ sender: NSMenuItem) {
-    guard let url = sender.representedObject as? URL else { return }
-
-    openWindow(for: url)
-    noteOpened(url)
+    host.window?.makeKeyAndOrderFront(nil)
   }
 
   // MARK: Projects and Open Recent
@@ -334,7 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let front = (NSApp.mainWindow?.windowController as? ProjectWindowController)?.project
 
     if menu.title == "Projects" {
-      menu.items = projectItems([listing.shown, listing.recent], current: front, action: #selector(showProject(_:)), target: self, newWindow: #selector(showProjectInNewWindow(_:)))
+      menu.items = projectItems([listing.shown, listing.recent], current: front, action: #selector(showProject(_:)), target: self)
 
       if menu.numberOfItems == 0 { menu.addItem(withTitle: "No Projects", action: nil, keyEquivalent: "").isEnabled = false }
 

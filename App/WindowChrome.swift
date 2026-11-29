@@ -7,13 +7,14 @@ extension NSToolbarItem.Identifier {
   static let sidebarToggle = NSToolbarItem.Identifier("sidebarToggle")
   static let runControl = NSToolbarItem.Identifier("runControl")
   static let controlActivity = NSToolbarItem.Identifier("controlActivity")
+  static let projectMenu = NSToolbarItem.Identifier("projectMenu")
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
 /// items in step and saves the order Customize Toolbar leaves.
 @MainActor
-final class WindowChrome: NSObject, NSToolbarDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.sidebarToggle, .flexibleSpace, .sidebarOrder, .sidebarMessageAge, .newConversation, .sidebarTrackingSeparator, .flexibleSpace, .controlActivity, .runControl]
+final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.sidebarToggle, .flexibleSpace, .sidebarOrder, .sidebarMessageAge, .newConversation, .sidebarTrackingSeparator, .projectMenu, .flexibleSpace, .controlActivity, .runControl]
   private static let sidebarMenus: [NSToolbarItem.Identifier: SidebarMenu] = [.sidebarOrder: .order, .sidebarMessageAge: .messageAge]
   private let toolbar = NSToolbar(identifier: "Project")
   private var visibility: NSKeyValueObservation?
@@ -21,13 +22,21 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
   private var sidebarCollapse: NSKeyValueObservation?
   private let sidebarItem: NSSplitViewItem
   private unowned let controls: WindowControls
+  /// The window's project name, and whether another project has a session that needs input.
+  private let projectStatus: @MainActor () -> (name: String, othersWaiting: Bool)
+  private let fillProjectMenu: @MainActor (NSMenu) -> Void
+  private let onToolbarChange: @MainActor () -> Void
 
-  /// `onToolbarVisibility` runs when the toolbar shows or hides, View > Hide Toolbar included.
-  init(window: NSWindow, split: ProjectSplitController, controls: WindowControls, onToolbarVisibility: @escaping @MainActor () -> Void) {
+  /// `onToolbarChange` runs when the toolbar shows or hides, View > Hide Toolbar included, and when customizing adds or removes the
+  /// project menu.
+  init(window: NSWindow, split: ProjectSplitController, controls: WindowControls, projectStatus: @escaping @MainActor () -> (name: String, othersWaiting: Bool), fillProjectMenu: @escaping @MainActor (NSMenu) -> Void, onToolbarChange: @escaping @MainActor () -> Void) {
     sidebarItem = split.sidebarItem
     self.controls = controls
+    self.projectStatus = projectStatus
+    self.fillProjectMenu = fillProjectMenu
+    self.onToolbarChange = onToolbarChange
     super.init()
-    visibility = toolbar.observe(\.isVisible) { _, _ in MainActor.assumeIsolated { onToolbarVisibility() } }
+    visibility = toolbar.observe(\.isVisible) { _, _ in MainActor.assumeIsolated { onToolbarChange() } }
     toolbar.delegate = self
     toolbar.autosavesConfiguration = true
     toolbar.allowsUserCustomization = true
@@ -52,6 +61,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.flexibleSpace, .space] }
 
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+    if itemIdentifier == .projectMenu { return projectItem() }
+
     if let kind = Self.sidebarMenus[itemIdentifier] {
       let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
       item.label = kind.title
@@ -124,9 +135,39 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
     return item
   }
 
+  /// The window's project, at the leading edge of the content toolbar before the title, with the Needs Input mark while another
+  /// project needs input. Its menu lists the projects when it opens.
+  private func projectItem() -> NSToolbarItem {
+    let item = NSMenuToolbarItem(itemIdentifier: .projectMenu)
+    item.label = "Project"
+    item.paletteLabel = "Project"
+    item.isNavigational = true
+    item.visibilityPriority = .high
+    item.menu = NSMenu(title: "Project")
+    item.menu.delegate = self
+    keepCurrent(item) { [projectStatus] item in
+      let status = projectStatus()
+      item.title = status.name
+      item.image = status.othersWaiting ? statusStrip([.waiting], slots: 1) : nil
+      item.toolTip = status.othersWaiting ? "Switch Project (another project needs input)" : "Switch Project"
+    }
+    return item
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) { fillProjectMenu(menu) }
+
+  /// The item joins the toolbar after this runs, so the title follows on the next pass.
   func toolbarWillAddItem(_ notification: Notification) {
     guard let item = notification.userInfo?["item"] as? NSToolbarItem else { return }
 
     ToolbarOption.style(item)
+
+    if item.itemIdentifier == .projectMenu { Task { @MainActor in onToolbarChange() } }
+  }
+
+  func toolbarDidRemoveItem(_ notification: Notification) {
+    guard (notification.userInfo?["item"] as? NSToolbarItem)?.itemIdentifier == .projectMenu else { return }
+
+    onToolbarChange()
   }
 }
