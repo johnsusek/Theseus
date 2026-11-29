@@ -1,7 +1,4 @@
-import ClaudeEngine
 import Foundation
-import Subprocess
-import System
 
 /// Dev servers started from a project's `.claude/launch.json`, the file the Claude desktop app reads too. They are children of Theseus,
 /// each in a session of its own so the whole tree can be signaled, and they stop when Theseus quits.
@@ -43,8 +40,6 @@ final class PreviewServers {
   }
 
   private(set) var servers: [Server] = []
-  /// The login shell's PATH, read once: a GUI app's own has no node or python.
-  private var searchPath: String?
   private var started = 0
   private let logs = FileManager.default.temporaryDirectory.appending(path: "Theseus-previews")
 
@@ -111,33 +106,12 @@ final class PreviewServers {
 
   /// Runs the command through a shell that sends both of its outputs to the server's log file.
   private func launch(_ executable: String, _ arguments: [String], port: Int?, for server: Server) async throws {
-    if searchPath == nil { searchPath = try await ClaudeInstallation.locate().searchPath }
-
-    var environment: [Environment.Key: String?] = ["PATH": searchPath, "THESEUS_PREVIEW_LOG": server.log.path]
-    var options = PlatformOptions()
-
-    if let port { environment["PORT"] = String(port) }
-
-    // A session of its own makes the server the leader of a process group, so stopping it reaches what it spawned.
-    options.createSession = true
-
-    let (launchStream, launched) = AsyncThrowingStream.makeStream(of: pid_t.self)
-
-    Task {
-      do {
-        let outcome = try await run(.path("/bin/zsh"), arguments: Arguments(["-c", "exec \"$0\" \"$@\" >\"$THESEUS_PREVIEW_LOG\" 2>&1", executable] + arguments), environment: .inherit.updating(environment), workingDirectory: FilePath(server.project.path), platformOptions: options, input: .none, output: .discarded, error: .discarded) { execution in
-          launched.yield(execution.processIdentifier.value)
-          launched.finish()
-        }
-
-        server.ending = server.isStopping ? "stopped" : "exited (\(outcome.terminationStatus))"
-      } catch {
-        launched.finish(throwing: error)
-        server.ending = "could not start: \(error.localizedDescription)"
+    server.processId = try await startLogged("exec \"$0\" \"$@\"", arguments: [executable] + arguments, in: server.project, log: server.log, environment: port.map { ["PORT": String($0)] } ?? [:]) { outcome in
+      switch outcome {
+      case .success(let code): server.ending = server.isStopping ? "stopped" : "exited (\(code))"
+      case .failure(let error): server.ending = "could not start: \(error.localizedDescription)"
       }
     }
-
-    for try await processId in launchStream { server.processId = processId }
   }
 
   /// Signals the server's whole process group.
@@ -146,7 +120,7 @@ final class PreviewServers {
     guard let processId = server.processId else { return server.ending = "detached" }
 
     server.isStopping = true
-    kill(-processId, SIGTERM)
+    stopProcessGroup(processId)
   }
 
   func stopAll() {
