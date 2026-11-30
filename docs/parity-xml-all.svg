@@ -6,5 +6,5 @@
   <rect x="14" width="78" height="1" fill="#ba6575"/>
   </svg>
   <style>text { fill: #24292f } @media (prefers-color-scheme: dark) { text { fill: #e6edf3 } }</style>
-  <text x="0" y="34" font-family="Helvetica, Arial, sans-serif" font-size="14">Yes: 6 &#183; By origin: 2 &#183; Partial: 6 &#183; No: 78</text>
+  <text x="0" y="34" font-family="Helvetica, Arial, sans-serif" font-size="14">Total: 92 &#183; Yes: 6 &#183; By origin: 2 &#183; Partial: 6 &#183; No: 78</text>
 </svg>

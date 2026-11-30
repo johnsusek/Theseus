@@ -15,8 +15,6 @@ COLORS = {
   "Unverified": "#929cae",
 }
 ROOT = Path(__file__).resolve().parents[1]
-START = "<!-- parity-charts:start -->"
-END = "<!-- parity-charts:end -->"
 
 
 def read_inventories(source):
@@ -58,9 +56,10 @@ def read_inventories(source):
   return inventories
 
 
-def bar_svg(counts, legend):
+def bar_svg(counts):
   total = sum(counts.values())
-  elements = [f'<svg xmlns="http://www.w3.org/2000/svg" width="720" height="42" viewBox="0 0 720 42">', f'  <svg width="720" height="14" viewBox="0 0 {total or 1} 1" preserveAspectRatio="none">']
+  legend = " &#183; ".join([f"Total: {total}"] + [f"{status}: {counts[status]}" for status in COLORS if counts[status]])
+  elements = ['<svg xmlns="http://www.w3.org/2000/svg" width="720" height="42" viewBox="0 0 720 42">', f'  <svg width="720" height="14" viewBox="0 0 {total or 1} 1" preserveAspectRatio="none">']
   offset = 0
 
   for status, color in COLORS.items():
@@ -75,36 +74,11 @@ def bar_svg(counts, legend):
 
 
 def update_charts(inventories):
-  readme = ROOT / "README.md"
-  original = readme.read_text(encoding="utf-8")
-
-  if original.count(START) != 1 or original.count(END) != 1 or original.index(END) < original.index(START):
-    raise ValueError("Expected one marked parity chart section in README.md")
-
-  paragraphs = ["### Claude Code support"]
-  graphics = {}
-
   for title, slug in (("XML tags", "xml"), ("MCP tools", "mcp")):
-    paragraphs.append(f"#### {title}")
-
     for scope in ("Common", "All"):
       counts = Counter(status for status, importance in inventories[title].values() if scope == "All" or importance == "Common")
       relative = f"docs/parity-{slug}-{scope.lower()}.svg"
-      legend = " &#183; ".join(f"{status}: {counts[status]}" for status in COLORS if counts[status])
-      legend = legend or "No entries"
-      graphics[relative] = bar_svg(counts, legend)
-      paragraphs.extend([
-        f"**{scope} ({sum(counts.values())})**",
-        f"![{legend.replace(' &#183; ', '; ')}]({relative})",
-      ])
-
-  for relative, graphic in graphics.items():
-    (ROOT / relative).write_text(graphic, encoding="utf-8")
-
-  section = "\n\n".join(paragraphs)
-  before = original[:original.index(START) + len(START)]
-  after = original[original.index(END):]
-  readme.write_text(f"{before}\n\n{section}\n\n{after}", encoding="utf-8")
+      (ROOT / relative).write_text(bar_svg(counts), encoding="utf-8")
 
 
 if __name__ == "__main__":

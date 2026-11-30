@@ -32,31 +32,27 @@ It also:
 - Reads the same session files as the official app, so conversations started there show up in our sidebar, with streaming updates.
 - Has near parity with the official app's transcript rendering. 
 
-<!-- parity-charts:start -->
-
 ### Claude Code support
 
 #### XML tags
 
-**Common (20)**
+##### Common
 
-![Yes: 5; Partial: 5; No: 10](docs/parity-xml-common.svg)
+![Support for common XML tags](docs/parity-xml-common.svg)
 
-**All (92)**
+##### All
 
-![Yes: 6; By origin: 2; Partial: 6; No: 78](docs/parity-xml-all.svg)
+![Support for all XML tags](docs/parity-xml-all.svg)
 
 #### MCP tools
 
-**Common (23)**
+##### Common
 
-![Yes: 14; Yes, renamed: 1; Transcript only: 5; No: 3](docs/parity-mcp-common.svg)
+![Support for common MCP tools](docs/parity-mcp-common.svg)
 
-**All (127)**
+##### All
 
-![Yes: 18; Yes, renamed: 1; Partial: 14; Transcript only: 9; No: 85](docs/parity-mcp-all.svg)
-
-<!-- parity-charts:end -->
+![Support for all MCP tools](docs/parity-mcp-all.svg)
 
 ## Requirements
 
