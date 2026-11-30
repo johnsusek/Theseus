@@ -1,16 +1,16 @@
 import AppKit
 
-/// Holds the conversation on screen, filling the space beside the sidebar, with the controls' log pane under it while that shows.
+/// Holds the conversation on screen, filling the space beside the sidebar, with the dev servers' log pane under it while that shows.
 final class ConversationSlot: NSViewController, NSSplitViewDelegate {
-  private static let logHeightKey = "ControlLogHeight"
-  private let controls: WindowControls
+  private static let logHeightKey = "ServerLogHeight"
+  private let servers: WindowServers
   private let split = NSSplitView()
   private let holder = NSView()
-  private let log: ControlLogPane
+  private let log: ServerLogPane
 
-  init(controls: WindowControls) {
-    self.controls = controls
-    log = ControlLogPane(controls: controls)
+  init(servers: WindowServers, runner: PreviewServers) {
+    self.servers = servers
+    log = ServerLogPane(servers: servers, runner: runner)
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -32,7 +32,7 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
   /// The log pane is in the split view only while it shows, at the height it was last dragged to: a split view keeps the divider of a
   /// hidden pane on screen.
   private func followLog() {
-    let shows = controls.showsLog
+    let shows = servers.showsLog
     guard shows != (log.superview != nil) else { return }
     guard shows else { return log.removeFromSuperview() }
 

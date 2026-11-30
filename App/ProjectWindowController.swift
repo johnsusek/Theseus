@@ -6,8 +6,8 @@ import ClaudeWorkspace
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   let project: URL
   unowned let app: AppDelegate
-  let controls = WindowControls()
-  private lazy var split = ProjectSplitController(controls: controls)
+  lazy var servers = WindowServers(runner: app.previewServers)
+  private lazy var split = ProjectSplitController(servers: servers, runner: app.previewServers)
   /// The window's conversations, the one on screen last. A blank one, at most one per window, is what New Conversation returns to.
   private(set) var conversations: [ConversationController] = []
   var current: ConversationController? { conversations.last }
@@ -37,7 +37,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
     window.contentViewController = split
     window.delegate = self
-    controls.window = window
+    servers.window = window
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.commandTarget = self
     let projectStatus = { @MainActor [unowned self] in
@@ -49,7 +49,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       menu.addItem(.separator())
       menu.addItem(withTitle: String(localized: .projectOpen), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "").target = app
     }
-    chrome = WindowChrome(window: window, split: split, controls: controls, projectStatus: projectStatus, fillProjectMenu: fillProjectMenu) { [unowned self] in retitle() }
+    chrome = WindowChrome(window: window, split: split, servers: servers, projectStatus: projectStatus, fillProjectMenu: fillProjectMenu) { [unowned self] in retitle() }
     keepCurrent(self) { $0.refreshSidebar() }
     keepCurrent(self) { $0.retitle() }
   }
@@ -96,7 +96,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     guard conversation !== previous else { return }
 
     split.slot.show(conversation.panes)
-    controls.show(app.controls.project(conversation.browserFolder), for: conversation)
+    servers.show(conversation.browserFolder, for: conversation)
     sidebar.current = conversation.session
     retitle()
     window?.invalidateRestorableState()
@@ -129,20 +129,21 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// The title is the project and the subtitle the conversation on screen, joined in the title while the toolbar is hidden. While the
-  /// toolbar shows the project menu, which names the project, the title is the conversation alone. How the project's controls are
-  /// doing takes the conversation's place while there is something to say.
+  /// toolbar shows the project menu, which names the project, the title is the conversation alone. How the project's servers are
+  /// doing is the subtitle while there is something to say, and never changes the title.
   func retitle() {
-    let conversation = controls.activity.status ?? current?.conversationTitle ?? String(localized: .conversationNew)
+    let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
+    let status = servers.activity.status
     let toolbar = window?.toolbar
     let showsToolbar = toolbar?.isVisible == true
     var title = String(localized: .windowTitle(project: projectName, conversation: conversation))
-    var subtitle = ""
+    var subtitle = status ?? ""
 
     if showsToolbar, toolbar?.items.contains(where: { $0.itemIdentifier == .projectMenu }) == true {
       title = conversation
     } else if showsToolbar {
       title = projectName
-      subtitle = conversation
+      subtitle = status ?? conversation
     }
 
     if window?.title != title { window?.title = title }
@@ -226,8 +227,8 @@ final class ProjectSplitController: NSSplitViewController {
   /// The first window's sidebar starts 240 pt wide once the split view has a width; later ones take the last width set.
   private var placesSidebar = false
 
-  init(controls: WindowControls) {
-    slot = ConversationSlot(controls: controls)
+  init(servers: WindowServers, runner: PreviewServers) {
+    slot = ConversationSlot(servers: servers, runner: runner)
     sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
     contentItem = NSSplitViewItem(viewController: slot)
     super.init(nibName: nil, bundle: nil)

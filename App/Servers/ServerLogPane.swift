@@ -1,34 +1,37 @@
 import AppKit
 
-/// The pane under the conversation that shows one control's output: a pop-up of the controls that have run, buttons that open the log
-/// file and hide the pane, and the run's last lines, selectable and following new output while scrolled to the end.
-final class ControlLogPane: NSView {
-  private unowned let controls: WindowControls
+/// The pane under the conversation that shows one dev server's output: a pop-up of the servers that have run, buttons that open the
+/// log file and hide the pane, and the server's last lines, selectable and following new output while scrolled to the end.
+final class ServerLogPane: NSView {
+  private unowned let servers: WindowServers
+  private unowned let runner: PreviewServers
   private let picker = NSPopUpButton(frame: .zero, pullsDown: false)
   private let scroll = NSTextView.scrollableTextView()
-  private var listed: [Control] = []
+  private var listed: [String] = []
+  private var following: Task<Void, Never>?
   private var text: NSTextView { scroll.documentView as! NSTextView }
 
-  init(controls: WindowControls) {
-    self.controls = controls
+  init(servers: WindowServers, runner: PreviewServers) {
+    self.servers = servers
+    self.runner = runner
     super.init(frame: .zero)
     picker.isBordered = false
     picker.controlSize = .small
     picker.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
     picker.target = self
     picker.action = #selector(pick)
-    picker.setAccessibilityLabel(String(localized: .controlLogPicker))
+    picker.setAccessibilityLabel(String(localized: .serverLogPicker))
     text.isEditable = false
     text.isRichText = false
     text.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
     text.textContainerInset = NSSize(width: 4, height: 6)
-    text.setAccessibilityLabel(String(localized: .controlLogOutput))
+    text.setAccessibilityLabel(String(localized: .serverLogOutput))
     scroll.hasHorizontalScroller = false
     scroll.borderType = .noBorder
 
     let header = NSStackView(views: [picker])
-    header.addView(button("arrow.up.forward.square", String(localized: .controlLogOpenFile), #selector(openFile)), in: .trailing)
-    header.addView(button("xmark", String(localized: .controlHideLog), #selector(hide)), in: .trailing)
+    header.addView(button("arrow.up.forward.square", String(localized: .serverLogOpenFile), #selector(openFile)), in: .trailing)
+    header.addView(button("xmark", String(localized: .serverHideLog), #selector(hide)), in: .trailing)
     header.spacing = 2
     header.edgeInsets = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
 
@@ -51,7 +54,7 @@ final class ControlLogPane: NSView {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ControlLogPane is built in code") }
+  required init?(coder: NSCoder) { fatalError("ServerLogPane is built in code") }
 
   private func button(_ symbol: String, _ title: String, _ action: Selector) -> NSButton {
     let button = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: title) ?? NSImage(), target: self, action: action)
@@ -62,24 +65,22 @@ final class ControlLogPane: NSView {
     return button
   }
 
-  /// Reads the log only while the pane shows.
+  /// Reads the log only while the pane shows, and again each second while its server runs.
   private func refresh() {
-    guard controls.showsLog, let project = controls.project, let id = controls.logged else { return }
+    guard servers.showsLog, let logged = servers.logged else { return }
 
-    let ran = project.controls.filter { project.runs[$0.id] != nil }
+    let ran = servers.latest.map(\.name)
 
     if ran != listed {
       listed = ran
       picker.removeAllItems()
-
-      for control in ran {
-        picker.addItem(withTitle: control.title)
-        picker.lastItem?.representedObject = control.id
-      }
+      picker.addItems(withTitles: ran)
     }
 
-    picker.selectItem(at: ran.firstIndex { $0.id == id } ?? -1)
-    show(project.runs[id].map { project.output(of: $0, lines: 500) } ?? "")
+    picker.selectItem(withTitle: logged.name)
+    show(runner.logText(logged, lines: 500, onlyErrors: false, search: nil))
+
+    if logged.isRunning { following = following ?? Task { [weak self] in try? await Task.sleep(for: .seconds(1)); self?.following = nil; self?.refresh() } }
   }
 
   private func show(_ output: String) {
@@ -92,14 +93,14 @@ final class ControlLogPane: NSView {
   }
 
   @objc private func pick() {
-    if let id = picker.selectedItem?.representedObject as? String { controls.showLog(id) }
+    guard let project = servers.project, let name = picker.titleOfSelectedItem, let server = runner.server(named: name, in: project) else { return }
+
+    servers.showLog(server)
   }
 
   @objc private func openFile() {
-    guard let project = controls.project, let id = controls.logged else { return }
-
-    NSWorkspace.shared.open(project.latestLog(id))
+    if let server = servers.logged { NSWorkspace.shared.open(server.log) }
   }
 
-  @objc private func hide() { controls.toggleControlLog(nil) }
+  @objc private func hide() { servers.toggleServerLog(nil) }
 }

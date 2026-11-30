@@ -10,7 +10,7 @@ enum BrowserTools {
 
   static let instructions = """
     Theseus has a browser of its own beside the conversation: a pane of the conversation window, or a window when the user detaches it. It is apart from the user's Safari and keeps its own logins. Use it to show the user a page, to preview this project's dev servers, and to check web work you did.
-    - preview_start with a name runs that configuration from .claude/launch.json, waits for it to answer and opens it. The file reads {"version": "0.0.1", "configurations": [{"name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173}]}; write it when the project has none. Start dev servers this way and not with Bash, so they show in the browser and stop with the app. preview_start with a url opens a page that needs no server.
+    - preview_start with a name runs that configuration from .claude/launch.json, waits for it to answer and opens it. The file reads {"version": "0.0.1", "configurations": [{"name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173}]}; write it when the project has none. A configuration may also set cwd, env, url (to attach to a server already running) and autoPort (false to fail when the port is taken instead of moving to a free one). Start dev servers this way and not with Bash, so they show in the browser and in the Servers menu, and stop with the app. preview_start with a url opens a page that needs no server.
     - read_page and find print a [ref=N] for each element; pass N as ref to computer and form_input. Refs last until the page loads another document.
     - Read with read_page, find and get_page_text before reaching for a screenshot. Coordinates are page px, which are a screenshot's pixels unless its reply says it was scaled.
     - Clicks and keys reach the page as real input. Every action replies with what it changed on the page, so read the page again only when that is not enough.
@@ -34,8 +34,8 @@ enum BrowserTools {
       "name": ["type": "string", "description": "A configuration's name in .claude/launch.json."],
       "url": ["type": "string", "description": "An address or a file path to open instead, absolute or relative to the working directory."]
     ], optional: ["name", "url"]),
-    Definition(name: "preview_stop", description: "Stops a dev server that preview_start started.", properties: ["serverId": ["type": "string"]]),
-    Definition(name: "preview_list", description: "Lists the dev servers preview_start started for this project and the configurations launch.json offers."),
+    Definition(name: "preview_stop", description: "Stops a dev server that preview_start or the user started.", properties: ["serverId": ["type": "string"]]),
+    Definition(name: "preview_list", description: "Lists this project's dev servers that preview_start or the user started, and the configurations launch.json offers."),
     Definition(name: "preview_logs", description: "Returns the end of a dev server's output.", properties: [
       "serverId": ["type": "string"],
       "lines": ["type": "integer", "description": "How many lines, 50 when left out."],

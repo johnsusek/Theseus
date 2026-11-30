@@ -1,0 +1,56 @@
+import Foundation
+
+/// "0.4s" and "9.9s" under ten seconds, then whole units: "42s", "1m 5s", "2h 3m".
+func durationText(_ duration: Duration) -> String {
+  let seconds = Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+
+  if seconds < 10 { return String(format: "%.1fs", seconds) }
+
+  let whole = Int(seconds)
+
+  if whole < 60 { return "\(whole)s" }
+
+  if whole < 3600 { return "\(whole / 60)m \(whole % 60)s" }
+
+  return "\(whole / 3600)h \(whole / 60 % 60)m"
+}
+
+extension PreviewServers.Server {
+  /// How the server reads under its name in a Servers menu: how long it has run, or how it failed. Nil once stopped.
+  func menuStatus(now: Date) -> String? {
+    if isRunning {
+      let uptime = Int(now.timeIntervalSince(started))
+
+      // Whole seconds, where `durationText` would count tenths under ten.
+      return String(localized: .serverResultRunning(time: uptime < 10 ? "\(uptime)s" : durationText(.seconds(uptime))))
+    }
+
+    guard failed, let ended else { return nil }
+
+    let time = durationText(.seconds(ended.timeIntervalSince(started)))
+
+    return String(localized: exitCode.map { .serverResultExit(code: Int($0), time: time) } ?? .serverResultQuit(time: time))
+  }
+}
+
+/// A project's servers as the window counts them: how many run, the failures nobody has seen, and one line of status.
+@MainActor
+struct ServerActivity {
+  var servers: [PreviewServers.Server]
+
+  var runningCount: Int { servers.count(where: \.isRunning) }
+  var needsAttention: Bool { servers.contains(where: \.needsAttention) }
+
+  /// The servers starting up, else the failures not yet seen. Servers that run say nothing: that is the normal state of a project.
+  var status: String? {
+    let starting = servers.filter { $0.isRunning && !$0.isReady }.map(\.name)
+
+    if !starting.isEmpty { return String(localized: .serverStatusStarting(servers: starting.formatted(.list(type: .and)))) }
+
+    let failed = servers.filter(\.needsAttention)
+
+    if failed.count > 1 { return String(localized: .serverStatusQuitMany(count: failed.count)) }
+
+    return failed.first.map { String(localized: .serverStatusQuit(server: $0.name)) }
+  }
+}

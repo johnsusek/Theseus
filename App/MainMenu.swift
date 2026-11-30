@@ -25,12 +25,12 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, controlMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let projects = NSMenu(title: String(localized: .menuProjects))
   let session = NSMenu(title: String(localized: .menuSession))
-  let controls = NSMenu(title: String(localized: .menuControls))
+  let servers = NSMenu(title: String(localized: .menuServers))
   let window = NSMenu(title: String(localized: .menuWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
@@ -38,7 +38,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   recent.delegate = projectMenus
   projects.delegate = projectMenus
   session.delegate = sessionMenus
-  controls.delegate = controlMenus
+  servers.delegate = serverMenus
 
   main.items = [
     menu(.menuApp, [
@@ -145,7 +145,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuBrowserForward, #selector(Browser.browserForward(_:)), "]"),
       item(.menuBrowserReloadPage, #selector(Browser.reloadBrowserPage(_:)), "r")
     ]),
-    submenu(controls),
+    submenu(servers),
     submenu(projects),
     submenu(session),
     submenu(window),

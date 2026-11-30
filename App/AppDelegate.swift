@@ -6,13 +6,12 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
   let previewServers = PreviewServers()
-  let controls = Controls()
   let privateDesktop = PrivateDesktop(accounts: DesktopTools.readAccounts)
   private(set) lazy var desktopPane = DesktopPane(desktop: privateDesktop)
   private var windows: [ProjectWindowController] = []
   private var conversations: [ConversationController] { windows.flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
-  private let controlMenus = ControlsMenuDelegate()
+  private let serverMenus = ServersMenuDelegate()
   private var projectPanel: NSOpenPanel?
   /// The projects the project menus list, with their status.
   var listing: ProjectListing { projectListing(workspace.projects, open: windows.map(\.project), recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory) }
@@ -32,13 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   func applicationWillFinishLaunching(_ notification: Notification) {
-    NSApp.mainMenu = makeMainMenu(projectMenus: self, sessionMenus: sessionMenus, controlMenus: controlMenus)
+    NSApp.mainMenu = makeMainMenu(projectMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus)
   }
 
   /// Launch opens only the windows state restoration brings back.
   func applicationDidFinishLaunching(_ notification: Notification) {
     UNUserNotificationCenter.current().delegate = self
-    controls.onFinish = { [unowned self] project, control, run in announce(control, run, in: project) }
+    previewServers.onFailure = { [unowned self] server in announce(server) }
     privateDesktop.start()
 
     // The Dock badge counts the sessions that need input.
@@ -130,10 +129,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return .terminateLater
   }
 
-  /// Dev servers the browser started and control runs end with the app.
+  /// Dev servers end with the app.
   func applicationWillTerminate(_ notification: Notification) {
     previewServers.stopAll()
-    controls.stopAll()
   }
 
   // MARK: Projects
@@ -338,24 +336,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
 }
 
-/// Notifications the model posts with the notify tool, and the ones for control runs that ended unwatched. Clicking one brings its
+/// Notifications the model posts with the notify tool, and the ones for dev servers that quit unwatched. Clicking one brings its
 /// conversation or its project's window forward.
 extension AppDelegate: UNUserNotificationCenterDelegate {
-  /// Posts a notification for a failure the user has yet to see, or a button of theirs that took ten seconds or more, unless a window
-  /// showing that project's controls is in front.
-  private func announce(_ control: Control, _ run: ControlRun, in project: ProjectControls) {
-    guard case .finished(let exitCode, let duration) = run.state else { return }
-
-    let tookLong = control.kind == .button && !run.isDismissed && !run.wasStopped && duration >= .seconds(10)
-    let isWatched = NSApp.isActive && windows.contains { $0.window?.isMainWindow == true && $0.controls.project === project }
-    guard run.needsAttention || tookLong, !isWatched else { return }
+  /// Posts a notification for a server that quit on its own, unless a window showing that project is in front.
+  private func announce(_ server: PreviewServers.Server) {
+    let isWatched = NSApp.isActive && windows.contains { $0.window?.isMainWindow == true && $0.servers.project == server.project }
+    guard !isWatched else { return }
 
     let content = UNMutableNotificationContent()
-    content.title = String(localized: run.failed ? (control.kind == .toggle ? .notificationControlQuit(control: control.title) : .notificationControlFailed(control: control.title)) : .notificationControlFinished(control: control.title))
-    content.subtitle = project.project.lastPathComponent
-    content.body = run.lastLine ?? String(localized: .notificationControlExitCode(code: Int(exitCode)))
+    content.title = String(localized: .notificationServerQuit(server: server.name))
+    content.subtitle = server.project.lastPathComponent
+    content.body = server.menuStatus(now: .now) ?? ""
     content.sound = .default
-    content.userInfo = ["project": project.project.path]
+    content.userInfo = ["project": server.project.path]
 
     Task {
       let center = UNUserNotificationCenter.current()

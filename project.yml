@@ -105,10 +105,6 @@ targets:
       - path: Tests
       - path: App/Browser/BrowserAddress.swift
       - path: App/Browser/BrowserKeys.swift
-      - path: App/Controls/Control.swift
-      - path: App/Controls/ControlApprovals.swift
-      - path: App/Controls/ControlPresentation.swift
-      - path: App/Controls/ControlRun.swift
       - path: App/Favorites.swift
       - path: App/FilePaths.swift
       - path: App/Localizable.xcstrings
@@ -121,6 +117,9 @@ targets:
       - path: App/Desktop/PrivateDesktop.swift
       - path: App/PermissionPrompt.swift
       - path: App/ProjectList.swift
+      - path: App/Servers/LoggedProcess.swift
+      - path: App/Servers/PreviewServers.swift
+      - path: App/Servers/ServerActivity.swift
       - path: App/SessionStatus.swift
       - path: App/SidebarMessageDates.swift
       - path: App/SidebarModel.swift
@@ -130,6 +129,7 @@ targets:
       - path: App/TranscriptElement.swift
       - path: App/TranscriptRenderer.swift
       - path: App/TranscriptStyle.swift
+      - path: App/ToolFailure.swift
     dependencies:
       - package: ClaudeEngine
         product: ClaudeEngine
@@ -142,6 +142,8 @@ targets:
         product: cmark-gfm-extensions
       - package: stagehand
         product: StagehandShared
+      - package: Subprocess
+        product: Subprocess
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
