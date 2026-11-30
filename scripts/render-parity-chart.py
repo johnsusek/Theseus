@@ -58,9 +58,9 @@ def read_inventories(source):
   return inventories
 
 
-def bar_svg(counts):
+def bar_svg(counts, legend):
   total = sum(counts.values())
-  elements = [f'<svg xmlns="http://www.w3.org/2000/svg" width="720" height="14" viewBox="0 0 {total or 1} 1" preserveAspectRatio="none">']
+  elements = [f'<svg xmlns="http://www.w3.org/2000/svg" width="720" height="42" viewBox="0 0 720 42">', f'  <svg width="720" height="14" viewBox="0 0 {total or 1} 1" preserveAspectRatio="none">']
   offset = 0
 
   for status, color in COLORS.items():
@@ -70,7 +70,7 @@ def bar_svg(counts):
       elements.append(f'  <rect x="{offset}" width="{count}" height="1" fill="{color}"/>')
       offset += count
 
-  elements.append("</svg>")
+  elements.extend(['  </svg>', '  <style>text { fill: #24292f } @media (prefers-color-scheme: dark) { text { fill: #e6edf3 } }</style>', f'  <text x="0" y="34" font-family="Helvetica, Arial, sans-serif" font-size="14">{legend}</text>', "</svg>"])
   return "\n".join(elements) + "\n"
 
 
@@ -90,12 +90,12 @@ def update_charts(inventories):
     for scope in ("Common", "All"):
       counts = Counter(status for status, importance in inventories[title].values() if scope == "All" or importance == "Common")
       relative = f"docs/parity-{slug}-{scope.lower()}.svg"
-      graphics[relative] = bar_svg(counts)
       legend = " &#183; ".join(f"{status}: {counts[status]}" for status in COLORS if counts[status])
+      legend = legend or "No entries"
+      graphics[relative] = bar_svg(counts, legend)
       paragraphs.extend([
         f"**{scope} ({sum(counts.values())})**",
-        f"![Support for {scope.lower()} {title}]({relative})",
-        legend or "No entries",
+        f"![{legend.replace(' &#183; ', '; ')}]({relative})",
       ])
 
   for relative, graphic in graphics.items():
