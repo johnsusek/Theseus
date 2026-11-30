@@ -56,13 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
     }
 
-    Task {
-      do {
-        try await workspace.reload()
-      } catch {
-        log.error("Could not scan the Claude projects: \(error.localizedDescription)")
-      }
-    }
+    _ = firstScan
   }
 
   /// Sessions read while the app was active may take their read place in the sidebars now that nobody is looking.
@@ -177,7 +171,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   /// The scan restored windows wait for, so they can find their sessions.
-  private lazy var firstScan = Task { [workspace] in try? await workspace.reload() }
+  private lazy var firstScan = Task { [workspace] in
+    do {
+      try await workspace.reload()
+    } catch {
+      log.error("Could not scan the Claude projects: \(error.localizedDescription)")
+    }
+  }
 
   /// A project window coming back after a relaunch. A session that no longer exists comes back as a blank conversation,
   /// and a project folder that no longer exists does not come back.
@@ -196,6 +196,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         await firstScan.value
         session = workspace.session(sessionId)
       }
+
+      if let restored = session, conversation(for: restored) != nil { session = nil }
 
       let host = ProjectWindowController(app: self, project: project)
       windows.append(host)
