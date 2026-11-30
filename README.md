@@ -32,6 +32,8 @@ It also:
 - Reads the same session files as the official app, so conversations started there show up in our sidebar, with streaming updates.
 - Has near parity with the official app's transcript rendering. 
 
+![Theseus support for common and all Claude Code XML tags and MCP tools](docs/parity.svg)
+
 ## Requirements
 
 - macOS 26 or later
