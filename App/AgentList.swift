@@ -17,7 +17,7 @@ final class AgentListController: ListController, NSMenuItemValidation {
   private var ticker: Task<Void, Never>?
 
   init() {
-    super.init(rowHeight: 42, visibleRows: 6, label: "Agents")
+    super.init(rowHeight: 42, visibleRows: 6, label: String(localized: .promptAgents))
   }
 
   private var isShown = false
@@ -27,7 +27,7 @@ final class AgentListController: ListController, NSMenuItemValidation {
 
   override func loadView() {
     super.loadView()
-    setMenu([("Stop", #selector(stopAgents(_:)))])
+    setMenu([(String(localized: .agentsStop), #selector(stopAgents(_:)))])
   }
 
   override func viewDidAppear() {
@@ -96,7 +96,7 @@ final class AgentCellView: NSTableCellView {
     spinner.style = .spinning
     spinner.controlSize = .small
     spinner.isDisplayedWhenStopped = false
-    spinner.setAccessibilityLabel("Running")
+    spinner.setAccessibilityLabel(String(localized: .statusRunning))
     title.lineBreakMode = .byTruncatingTail
     detail.font = Self.callout
     detail.textColor = .secondaryLabelColor
@@ -148,9 +148,9 @@ final class AgentCellView: NSTableCellView {
     guard let row else { return }
 
     let symbols: [AgentRow.State: (name: String, label: String, color: NSColor)] = [
-      .done: ("checkmark", "Finished", .secondaryLabelColor),
-      .failed: ("exclamationmark.circle.fill", "Failed", .systemRed),
-      .stopped: ("stop.circle", "Stopped", .secondaryLabelColor)
+      .done: ("checkmark", String(localized: .agentFinished), .secondaryLabelColor),
+      .failed: ("exclamationmark.circle.fill", String(localized: .agentFailed), .systemRed),
+      .stopped: ("stop.circle", String(localized: .agentStopped), .secondaryLabelColor)
     ]
 
     title.stringValue = row.title

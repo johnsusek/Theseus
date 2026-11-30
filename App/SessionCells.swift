@@ -124,10 +124,10 @@ final class NameCellView: NSTableCellView {
 /// The Activity column: what the session is doing, and the smallest control that answers its request.
 /// Deny and Allow for a permission, a pull-down of the options for one question, Answer… for several, Review for a plan.
 final class ActivityCellView: NSTableCellView {
-  private let deny = NSButton(title: "Deny", target: nil, action: #selector(RowRequestActions.denyRow(_:)))
-  private let allow = NSButton(title: "Allow", target: nil, action: #selector(RowRequestActions.allowRow(_:)))
+  private let deny = NSButton(title: String(localized: .requestDeny), target: nil, action: #selector(RowRequestActions.denyRow(_:)))
+  private let allow = NSButton(title: String(localized: .requestAllow), target: nil, action: #selector(RowRequestActions.allowRow(_:)))
   private let answer = NSPopUpButton(frame: .zero, pullsDown: true)
-  private let review = NSButton(title: "Review", target: nil, action: #selector(RowRequestActions.reviewRow(_:)))
+  private let review = NSButton(title: String(localized: .requestReview), target: nil, action: #selector(RowRequestActions.reviewRow(_:)))
   private let buttons = NSStackView()
   /// The request whose options the pull-down lists. Its menu is rebuilt only for another request, so an open menu stays put.
   private var listedRequest: String?
@@ -141,11 +141,11 @@ final class ActivityCellView: NSTableCellView {
       button.bezelStyle = .push
     }
 
-    deny.toolTip = "Deny (Command-D)"
-    allow.toolTip = "Allow (Command-Return)"
+    deny.toolTip = String(localized: .requestDenyTip)
+    allow.toolTip = String(localized: .requestAllowTip)
     answer.controlSize = .small
     answer.action = #selector(RowRequestActions.answerRow(_:))
-    answer.addItem(withTitle: "Answer")
+    answer.addItem(withTitle: String(localized: .requestAnswer))
     buttons.orientation = .horizontal
     buttons.spacing = 4
     buttons.setViews([deny, allow, answer, review], in: .trailing)
@@ -180,14 +180,14 @@ final class ActivityCellView: NSTableCellView {
     allow.isHidden = kind != .permission
     answer.isHidden = kind != .question || !picksOne
     review.isHidden = kind != .plan && (kind != .question || picksOne)
-    review.title = kind == .plan ? "Review" : "Answer…"
-    review.toolTip = kind == .plan ? "Review the Plan (Command-Y)" : "Answer the Questions (Command-Y)"
+    review.title = String(localized: kind == .plan ? .requestReview : .requestAnswerMore)
+    review.toolTip = String(localized: kind == .plan ? .requestReviewPlanTip : .requestAnswerQuestionsTip)
 
     guard picksOne, kind == .question, request?.requestId != listedRequest else { return }
 
     listedRequest = request?.requestId
     // The pull-down shows its first item as its title; the rest are the options.
-    answer.menu?.items = [NSMenuItem(title: "Answer", action: nil, keyEquivalent: "")] + questions[0].options.map { option in
+    answer.menu?.items = [NSMenuItem(title: String(localized: .requestAnswer), action: nil, keyEquivalent: "")] + questions[0].options.map { option in
       let item = NSMenuItem(title: option.label, action: nil, keyEquivalent: "")
       item.toolTip = option.description
       item.representedObject = option.label

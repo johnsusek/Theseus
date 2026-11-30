@@ -17,7 +17,7 @@ final class DesktopScreenView: NSView {
     layer?.addSublayer(displayLayer)
     setAccessibilityElement(true)
     setAccessibilityRole(.image)
-    setAccessibilityLabel("Private Desktop screen")
+    setAccessibilityLabel(String(localized: .desktopScreen))
   }
 
   @available(*, unavailable)

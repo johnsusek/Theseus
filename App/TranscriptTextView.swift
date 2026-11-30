@@ -77,7 +77,7 @@ final class TranscriptTextView: NSTextView {
       guard let id = value as? String else { return }
 
       let sentence = (storage.string as NSString).substring(with: range).replacingOccurrences(of: "\u{FFFC}", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-      let name = "Show or Hide “\(sentence.prefix(80))”"
+      let name = String(localized: .transcriptToggleSentence(sentence: String(sentence.prefix(80))))
       toggleActions[name] = id
       actions.append(NSAccessibilityCustomAction(name: name, target: self, selector: #selector(performToggle(_:))))
     }

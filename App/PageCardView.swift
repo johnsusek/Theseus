@@ -8,7 +8,7 @@ final class PageCardView: NSView, CardContent {
   private let picture = NSView()
   private let title: NSTextField
   private let place: NSTextField
-  private let button = NSButton(title: "Open", target: nil, action: nil)
+  private let button = NSButton(title: String(localized: .cardPageOpen), target: nil, action: nil)
   private let open: () -> Void
   /// The picture's height over its width, at most 3:5 so a tall page shows its top.
   private var shape = 0.0
@@ -29,7 +29,7 @@ final class PageCardView: NSView, CardContent {
     place.toolTip = page.address
     button.target = self
     button.action = #selector(pressed)
-    button.setAccessibilityLabel("Open \(page.title) in the Browser")
+    button.setAccessibilityLabel(String(localized: .cardPageOpenLabel(page: page.title)))
     picture.wantsLayer = true
     picture.layer?.cornerRadius = 11.5
     picture.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
@@ -44,7 +44,7 @@ final class PageCardView: NSView, CardContent {
 
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
-    setAccessibilityLabel("Page: \(page.title)")
+    setAccessibilityLabel(String(localized: .cardPageLabel(page: page.title)))
   }
 
   @available(*, unavailable)

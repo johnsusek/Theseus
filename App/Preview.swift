@@ -62,7 +62,7 @@ final class Preview: NSObject, NSWindowDelegate, NSMenuItemValidation {
     window.delegate = self
     window.center()
     window.setFrameUsingName(Self.frameName)
-    window.title = viewController.url?.lastPathComponent ?? "Preview"
+    window.title = viewController.url?.lastPathComponent ?? String(localized: .previewTitle)
     window.representedURL = viewController.url
     self.window = window
     return window
@@ -96,10 +96,10 @@ final class Preview: NSObject, NSWindowDelegate, NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(togglePreview(_:)):
-      menuItem.title = isShown ? "Hide Preview" : "Show Preview"
+      menuItem.title = String(localized: isShown ? .menuViewHidePreview : .menuViewShowPreview)
       return viewController.url != nil
     case #selector(togglePreviewDetached(_:)):
-      menuItem.title = isDetached ? "Attach Preview" : "Detach Preview"
+      menuItem.title = String(localized: isDetached ? .menuViewAttachPreview : .menuViewDetachPreview)
       return viewController.url != nil
     default:
       return true

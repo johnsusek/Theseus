@@ -5,7 +5,7 @@ import Foundation
 enum StatusMark: Int, CaseIterable {
   case waiting, failed, running, unread
 
-  var title: String { ["Needs Input", "Failed", "Running", "Unread"][rawValue] }
+  var title: String { [String(localized: .statusNeedsInput), String(localized: .statusFailed), String(localized: .statusRunning), String(localized: .statusUnread)][rawValue] }
 
   /// The mark a session shows, nil when it is finished and read, or closed.
   @MainActor
@@ -39,7 +39,7 @@ struct ProjectListing: Equatable {
 }
 
 /// "Scratch" for the scratch directory, else the folder's name.
-func projectTitle(_ path: URL, scratch: URL) -> String { path.standardizedFileURL.path == scratch.path ? "Scratch" : path.lastPathComponent }
+func projectTitle(_ path: URL, scratch: URL) -> String { path.standardizedFileURL.path == scratch.path ? String(localized: .projectScratch) : path.lastPathComponent }
 
 /// The marks a strip shows for `sessions`, archived ones left out, and how many of them need input.
 @MainActor

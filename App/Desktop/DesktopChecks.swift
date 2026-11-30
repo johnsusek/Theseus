@@ -6,27 +6,27 @@ enum DesktopItem: CaseIterable {
 
   var title: String {
     switch self {
-    case .account: "Second account"
-    case .loggedIn: "Logged in"
-    case .agent: "Agent answering"
-    case .accessibility: "Accessibility"
-    case .screenRecording: "Screen Recording"
-    case .input: "Input reaches it"
+    case .account: String(localized: .desktopCheckAccount)
+    case .loggedIn: String(localized: .desktopCheckLoggedIn)
+    case .agent: String(localized: .desktopCheckAgent)
+    case .accessibility: String(localized: .desktopCheckAccessibility)
+    case .screenRecording: String(localized: .desktopCheckScreenRecording)
+    case .input: String(localized: .desktopCheckInput)
     }
   }
 
   /// What to do when the item fails, for the account named `user`.
   func fix(user: String?, agentPublished: Bool) -> String {
-    let account = user ?? "the second account"
+    let account = user ?? String(localized: .desktopFixSecondAccount)
 
     switch self {
-    case .account: return "Create a second macOS account in System Settings > Users & Groups."
-    case .loggedIn: return "Log into \(account) with fast user switching, then switch back."
-    case .agent where agentPublished: return "In \(account), run /Users/Shared/stagehand/install.sh in Terminal."
-    case .agent: return "Run ./build.sh in the stagehand folder, then in \(account) run /Users/Shared/stagehand/install.sh."
-    case .accessibility: return "In \(account), allow StagehandAgent in System Settings > Privacy & Security > Accessibility."
-    case .screenRecording: return "In \(account), allow StagehandAgent in System Settings > Privacy & Security > Screen Recording."
-    case .input: return "Events from StagehandAgent don't reach \(account)'s session. Log out of \(account) and back in."
+    case .account: return String(localized: .desktopFixAccount)
+    case .loggedIn: return String(localized: .desktopFixLoggedIn(account: account))
+    case .agent where agentPublished: return String(localized: .desktopFixAgentPublished(account: account))
+    case .agent: return String(localized: .desktopFixAgent(account: account))
+    case .accessibility: return String(localized: .desktopFixAccessibility(account: account))
+    case .screenRecording: return String(localized: .desktopFixScreenRecording(account: account))
+    case .input: return String(localized: .desktopFixInput(account))
     }
   }
 }

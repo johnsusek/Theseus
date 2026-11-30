@@ -102,7 +102,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     outline.target = self
     outline.doubleAction = #selector(openClicked(_:))
     outline.onReturn = { [unowned self] in open(outline.item(atRow: outline.selectedRow)) }
-    outline.setAccessibilityLabel("History")
+    outline.setAccessibilityLabel(String(localized: .historyTitle))
     documentView = outline
     drawsBackground = false
     hasVerticalScroller = true
@@ -193,7 +193,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     if let day = item as? HistoryDay {
       switch column {
       case .title: (view as? NameCellView)?.show(title: dayTitle(day.day, now: .now), symbol: "clock")
-      case .status: (view as? ActivityCellView)?.show(day.sessions.count == 1 ? "1 session" : "\(day.sessions.count) sessions", request: nil)
+      case .status: (view as? ActivityCellView)?.show(day.sessions.count == 1 ? String(localized: .historySessionsOne) : String(localized: .historySessionsMany(count: day.sessions.count)), request: nil)
       default: (view as? NSTableCellView)?.textField?.stringValue = ""
       }
       return

@@ -21,7 +21,7 @@ final class QuestionCardView: NSView, CardContent, ActiveAppearing {
     NSLayoutConstraint.activate([form.topAnchor.constraint(equalTo: topAnchor), form.leadingAnchor.constraint(equalTo: leadingAnchor), formWidth])
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
-    setAccessibilityLabel("Question")
+    setAccessibilityLabel(String(localized: .cardQuestion))
   }
 
   @available(*, unavailable)

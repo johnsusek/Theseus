@@ -80,8 +80,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     // Our own sidebar toggle, because AppKit's system one keeps its border.
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
-      .newConversation: ("New Conversation", "plus.circle", #selector(ProjectWindowController.newConversation(_:))),
-      .sidebarToggle: ("Sidebar", "sidebar.left", #selector(NSSplitViewController.toggleSidebar(_:)))
+      .newConversation: (String(localized: .conversationNew), "plus.circle", #selector(ProjectWindowController.newConversation(_:))),
+      .sidebarToggle: (String(localized: .toolbarSidebar), "sidebar.left", #selector(NSSplitViewController.toggleSidebar(_:)))
     ]
     guard let (title, symbol, action) = buttons[itemIdentifier] else { return nil }
 
@@ -98,8 +98,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private func runItem() -> NSToolbarItem {
     let item = NSMenuToolbarItem(itemIdentifier: .runControl)
     var shown: WindowControls.MenuState?
-    item.label = "Run"
-    item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: "Run")
+    item.label = String(localized: .toolbarRun)
+    item.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: String(localized: .toolbarRun))
     item.target = controls
     item.action = #selector(WindowControls.runLastControl(_:))
     item.visibilityPriority = .high
@@ -109,7 +109,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
       shown = state
       item.menu.items = controls.menuItems(state, forMenuBar: false)
-      item.toolTip = state.last.map { "Run \($0.title)" } ?? "Run"
+      item.toolTip = state.last.map { String(localized: .toolbarRunNamed(control: $0.title)) } ?? String(localized: .toolbarRun)
       item.isHidden = state.controls.isEmpty && state.problem == nil
     }
     return item
@@ -118,15 +118,15 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   /// Shows while a control runs or a failure waits to be seen, with the number running as its badge.
   private func activityItem() -> NSToolbarItem {
     let item = NSToolbarItem(itemIdentifier: .controlActivity)
-    item.label = "Activity"
-    item.toolTip = "Activity"
+    item.label = String(localized: .toolbarActivity)
+    item.toolTip = String(localized: .toolbarActivity)
     item.target = controls
     item.action = #selector(WindowControls.showActivity(_:))
     item.visibilityPriority = .high
     keepCurrent(item) { [unowned controls] item in
       let activity = controls.activity
       let symbol = activity.needsAttention ? "exclamationmark.triangle.fill" : "waveform.path.ecg"
-      let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Activity")
+      let image = NSImage(systemSymbolName: symbol, accessibilityDescription: String(localized: .toolbarActivity))
 
       item.image = activity.needsAttention ? image?.withSymbolConfiguration(.init(paletteColors: [.systemRed])) : image
       item.badge = activity.runningCount > 0 ? .count(activity.runningCount) : nil
@@ -139,17 +139,17 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   /// project needs input. Its menu lists the projects when it opens.
   private func projectItem() -> NSToolbarItem {
     let item = NSMenuToolbarItem(itemIdentifier: .projectMenu)
-    item.label = "Project"
-    item.paletteLabel = "Project"
+    item.label = String(localized: .toolbarProject)
+    item.paletteLabel = String(localized: .toolbarProject)
     item.isNavigational = true
     item.visibilityPriority = .high
-    item.menu = NSMenu(title: "Project")
+    item.menu = NSMenu(title: String(localized: .toolbarProject))
     item.menu.delegate = self
     keepCurrent(item) { [projectStatus] item in
       let status = projectStatus()
       item.title = status.name
       item.image = status.othersWaiting ? statusStrip([.waiting], slots: 1) : nil
-      item.toolTip = status.othersWaiting ? "Switch Project (another project needs input)" : "Switch Project"
+      item.toolTip = String(localized: status.othersWaiting ? .toolbarSwitchProjectWaiting : .toolbarSwitchProject)
     }
     return item
   }

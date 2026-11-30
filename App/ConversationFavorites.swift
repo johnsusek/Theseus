@@ -62,8 +62,8 @@ extension ConversationController {
   /// The Other menu beside the favorites: every model and effort, then Save and Edit.
   func otherMenuItems() -> [NSMenuItem] {
     let efforts = menuItems(.effort)
-    let model = submenu("Model", menuItems(.model) + [.separator(), pickItem("Fast Mode", #selector(toggleFastMode(_:)), nil)])
-    return [model] + (efforts.isEmpty ? [] : [submenu("Effort", efforts)]) + [.separator(), saveFavoriteItem(), editFavoritesItem()]
+    let model = submenu(String(localized: .menuSessionModel), menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil)])
+    return [model] + (efforts.isEmpty ? [] : [submenu(String(localized: .menuSessionEffort), efforts)]) + [.separator(), saveFavoriteItem(), editFavoritesItem()]
   }
 
   /// Picks the favorite a segment or menu item stands for, then puts the caret in the prompt.

@@ -12,8 +12,8 @@ struct ChipCounts: Equatable {
   /// This conversation's turn holds the Private Desktop.
   var drivesDesktop = false
 
-  var agentsTooltip: String { runningAgents == 1 ? "1 Agent Running" : "\(runningAgents) Agents Running" }
-  var changesTooltip: String { changedFiles == 1 ? "1 Changed File" : "\(changedFiles) Changed Files" }
+  var agentsTooltip: String { runningAgents == 1 ? String(localized: .statusAgentsOne) : String(localized: .statusAgentsMany(count: runningAgents)) }
+  var changesTooltip: String { changedFiles == 1 ? String(localized: .statusChangesOne) : String(localized: .statusChangesMany(count: changedFiles)) }
 }
 
 /// How full the context is, shown in the prompt next to Send.
@@ -25,7 +25,7 @@ struct ContextMeter: Equatable {
 
   /// "Context: 54.8k of 200k tokens (27%)"
   func tooltip(locale: Locale = .current) -> String {
-    "Context: \(shortCount(used, locale: locale)) of \(shortCount(max, locale: locale)) tokens (\(Int((fraction * 100).rounded()))%)"
+    String(localized: .statusContext(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded())))
   }
 }
 
@@ -64,7 +64,7 @@ struct ChangeRow: Equatable, Identifiable {
 func agentRows(_ transcript: Transcript, locale: Locale = .current) -> [AgentRow] {
   let rows = transcript.tasks.filter { $0.kind == .agent }.map { task in
     var state = AgentRow.State.stopped
-    var doing = "Stopped"
+    var doing = String(localized: .agentStopped)
 
     // "Finished: <first line of the report>", or the bare word for an agent that reported nothing.
     func outcome(_ word: String, _ report: String?) -> String {
@@ -74,13 +74,13 @@ func agentRows(_ transcript: Transcript, locale: Locale = .current) -> [AgentRow
     if task.status.isActive {
       let running = transcript.toolCalls.last { $0.parentToolUseId == task.id && $0.status == .running }
       state = .running
-      doing = running.map { toolActivity($0.name, input: $0.input) } ?? "Thinking"
+      doing = running.map { toolActivity($0.name, input: $0.input) } ?? String(localized: .agentThinking)
     } else if task.status == .completed {
       state = .done
-      doing = outcome("Finished", task.summary)
+      doing = outcome(String(localized: .agentFinished), task.summary)
     } else if task.status == .failed {
       state = .failed
-      doing = outcome("Failed", task.error ?? task.summary)
+      doing = outcome(String(localized: .agentFailed), task.error ?? task.summary)
     }
 
     // Progress frames replace a task's description with what it is doing, so the title comes from the Agent call.
@@ -89,7 +89,7 @@ func agentRows(_ transcript: Transcript, locale: Locale = .current) -> [AgentRow
     return AgentRow(
       id: task.id,
       taskId: task.taskId,
-      title: title.isEmpty ? "Agent" : title,
+      title: title.isEmpty ? String(localized: .agentUntitled) : title,
       detail: [task.subagentType, doing].compactMap { $0 }.joined(separator: " \u{B7} "),
       state: state,
       startedAt: task.startedAt,
@@ -124,7 +124,7 @@ func changeRows(_ files: [ChangedFile], base: URL) -> [ChangeRow] {
 /// What the running turn is doing: waiting on a permission request, else the CLI's own summary, else the running tool call,
 /// else the agents it waits for, else "Thinking". A session whose reply has ended stays busy while its background agents run.
 func activityLine(summary: String?, isWaiting: Bool, transcript: Transcript) -> String {
-  if isWaiting { return "Waiting for approval" }
+  if isWaiting { return String(localized: .activityWaitingForApproval) }
 
   if let summary, !summary.isEmpty { return summary }
 
@@ -134,24 +134,24 @@ func activityLine(summary: String?, isWaiting: Bool, transcript: Transcript) -> 
 
   let agents = transcript.tasks.count { $0.kind == .agent && $0.status.isActive }
 
-  if agents > 0 { return agents == 1 ? "Waiting for an agent" : "Waiting for \(agents) agents" }
+  if agents > 0 { return agents == 1 ? String(localized: .activityWaitingForAgent) : String(localized: .activityWaitingForAgents(count: agents)) }
 
-  return "Thinking"
+  return String(localized: .activityThinking)
 }
 
 /// The app another process that has a session open runs in, from the CLI's entrypoint.
 func ownerName(entrypoint: String?) -> String {
   switch entrypoint {
-  case "cli": "a terminal"
-  case "claude-desktop": "the Claude app"
-  case "claude-vscode": "VS Code"
-  default: "another app"
+  case "cli": String(localized: .ownerTerminal)
+  case "claude-desktop": String(localized: .ownerClaudeApp)
+  case "claude-vscode": String(localized: .ownerVsCode)
+  default: String(localized: .ownerOther)
   }
 }
 
 /// The name a model goes by in the row. The CLI's default entry is "Default (recommended)", so it takes the name of the model it resolves to.
 func modelName(_ model: InitializeInfo.Model?, id: String?, among models: [InitializeInfo.Model]) -> String {
-  guard let model else { return id ?? "Unknown Model" }
+  guard let model else { return id ?? String(localized: .modelUnknown) }
 
   guard model.value == "default" else { return model.displayName }
 
@@ -159,24 +159,24 @@ func modelName(_ model: InitializeInfo.Model?, id: String?, among models: [Initi
 }
 
 func effortName(_ level: String) -> String {
-  level == "xhigh" ? "Extra High" : level.capitalized
+  level == "xhigh" ? String(localized: .effortExtraHigh) : level.capitalized
 }
 
 func modeName(_ mode: PermissionMode) -> String {
   switch mode {
-  case .default: "Ask"
-  case .acceptEdits: "Accept Edits"
-  case .plan: "Plan"
-  case .auto: "Auto"
-  case .bypassPermissions: "Bypass Permissions"
-  case .dontAsk: "Don't Ask"
+  case .default: String(localized: .modeAsk)
+  case .acceptEdits: String(localized: .modeAcceptEdits)
+  case .plan: String(localized: .modePlan)
+  case .auto: String(localized: .modeAuto)
+  case .bypassPermissions: String(localized: .modeBypassPermissions)
+  case .dontAsk: String(localized: .modeDontAsk)
   default: mode.rawValue
   }
 }
 
 /// "18.2k tokens", or the bare count under a thousand.
 func tokenCount(_ tokens: Int, locale: Locale) -> String {
-  shortCount(tokens, locale: locale) + " tokens"
+  String(localized: .statusTokens(count: shortCount(tokens, locale: locale)))
 }
 
 /// "999", "54.8k", "200k", "1M": a count to at most one decimal.

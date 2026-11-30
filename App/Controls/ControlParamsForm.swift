@@ -60,7 +60,7 @@ final class ControlParamsForm: NSView, NSTextFieldDelegate {
       return prepared(textField(value), identifier, label, nil)
     case .path:
       let path = prepared(textField(value), identifier, label, nil)
-      let choose = prepared(NSButton(title: "Choose…", target: nil, action: nil), identifier, "Choose \(label)", #selector(choose))
+      let choose = prepared(NSButton(title: String(localized: .controlParamChoose), target: nil, action: nil), identifier, String(localized: .controlParamChooseNamed(param: label)), #selector(choose))
       pathFields[param.name] = path as? NSTextField
       return NSStackView(views: [path, choose])
     }

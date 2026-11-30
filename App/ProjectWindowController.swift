@@ -47,7 +47,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       let listing = app.listing
       menu.items = projectItems([listing.shown, listing.recent], current: self.project, action: #selector(AppDelegate.showProject(_:)), target: app)
       menu.addItem(.separator())
-      menu.addItem(withTitle: "Open…", action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "").target = app
+      menu.addItem(withTitle: String(localized: .projectOpen), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "").target = app
     }
     chrome = WindowChrome(window: window, split: split, controls: controls, projectStatus: projectStatus, fillProjectMenu: fillProjectMenu) { [unowned self] in retitle() }
     keepCurrent(self) { $0.refreshSidebar() }
@@ -132,10 +132,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// toolbar shows the project menu, which names the project, the title is the conversation alone. How the project's controls are
   /// doing takes the conversation's place while there is something to say.
   func retitle() {
-    let conversation = controls.activity.status ?? current?.conversationTitle ?? "New Conversation"
+    let conversation = controls.activity.status ?? current?.conversationTitle ?? String(localized: .conversationNew)
     let toolbar = window?.toolbar
     let showsToolbar = toolbar?.isVisible == true
-    var title = "\(projectName) – \(conversation)"
+    var title = String(localized: .windowTitle(project: projectName, conversation: conversation))
     var subtitle = ""
 
     if showsToolbar, toolbar?.items.contains(where: { $0.itemIdentifier == .projectMenu }) == true {
@@ -261,7 +261,7 @@ final class ProjectSplitController: NSSplitViewController {
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-    if item.action == #selector(toggleSidebar(_:)) { (item as? NSMenuItem)?.title = sidebarItem.isCollapsed ? "Show Sidebar" : "Hide Sidebar" }
+    if item.action == #selector(toggleSidebar(_:)) { (item as? NSMenuItem)?.title = String(localized: sidebarItem.isCollapsed ? .menuViewShowSidebar : .menuViewHideSidebar) }
 
     return super.validateUserInterfaceItem(item)
   }

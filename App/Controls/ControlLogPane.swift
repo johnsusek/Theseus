@@ -17,18 +17,18 @@ final class ControlLogPane: NSView {
     picker.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
     picker.target = self
     picker.action = #selector(pick)
-    picker.setAccessibilityLabel("Control")
+    picker.setAccessibilityLabel(String(localized: .controlLogPicker))
     text.isEditable = false
     text.isRichText = false
     text.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
     text.textContainerInset = NSSize(width: 4, height: 6)
-    text.setAccessibilityLabel("Output")
+    text.setAccessibilityLabel(String(localized: .controlLogOutput))
     scroll.hasHorizontalScroller = false
     scroll.borderType = .noBorder
 
     let header = NSStackView(views: [picker])
-    header.addView(button("arrow.up.forward.square", "Open Log File", #selector(openFile)), in: .trailing)
-    header.addView(button("xmark", "Hide Log", #selector(hide)), in: .trailing)
+    header.addView(button("arrow.up.forward.square", String(localized: .controlLogOpenFile), #selector(openFile)), in: .trailing)
+    header.addView(button("xmark", String(localized: .controlHideLog), #selector(hide)), in: .trailing)
     header.spacing = 2
     header.edgeInsets = NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
 

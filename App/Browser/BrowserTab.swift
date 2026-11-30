@@ -22,7 +22,7 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
   private var dismissedDialogs: [String] = []
 
   var url: URL? { webView.url }
-  var title: String { webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? webView.url?.host() ?? "New Tab" }
+  var title: String { webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? webView.url?.host() ?? String(localized: .menuBrowserNewTab) }
 
   /// `configuration` is the one WebKit hands over for a window the page opens; nil makes the browser's own.
   init(id: String, browser: Browser, configuration: WKWebViewConfiguration? = nil) {
@@ -35,7 +35,7 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
     webView.uiDelegate = self
     webView.allowsBackForwardNavigationGestures = true
     webView.isInspectable = true
-    webView.setAccessibilityLabel("Page")
+    webView.setAccessibilityLabel(String(localized: .browserPage))
 
     let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self?.browser.refresh() } }
 
@@ -110,10 +110,11 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
     let escaped = { (text: String) in text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
 
     loadFailure = "\(address) did not load: \(error.localizedDescription)"
+    let heading = escaped(String(localized: .browserPageNotLoaded))
     failurePage = webView.loadHTMLString("""
-      <!doctype html><meta name="color-scheme" content="light dark"><title>Page Not Loaded</title>
+      <!doctype html><meta name="color-scheme" content="light dark"><title>\(heading)</title>
       <body style="font: 13px -apple-system; margin: 22vh auto 0; max-width: 420px; padding: 0 24px; text-align: center">
-      <h1 style="font-size: 20px; font-weight: 600">Page Not Loaded</h1><p>\(escaped(error.localizedDescription))</p><p style="opacity: 0.6; word-break: break-all">\(escaped(address))</p>
+      <h1 style="font-size: 20px; font-weight: 600">\(heading)</h1><p>\(escaped(error.localizedDescription))</p><p style="opacity: 0.6; word-break: break-all">\(escaped(address))</p>
       """, baseURL: URL(string: address))
   }
 
@@ -137,10 +138,10 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
   private func dialog(_ message: String, cancel: Bool) -> NSAlert {
     let alert = NSAlert()
 
-    alert.messageText = webView.url?.host() ?? "This Page"
+    alert.messageText = webView.url?.host() ?? String(localized: .browserDialogThisPage)
     alert.informativeText = message
-    alert.addButton(withTitle: "OK")
-    if cancel { alert.addButton(withTitle: "Cancel") }
+    alert.addButton(withTitle: String(localized: .commonOk))
+    if cancel { alert.addButton(withTitle: String(localized: .commonCancel)) }
     return alert
   }
 

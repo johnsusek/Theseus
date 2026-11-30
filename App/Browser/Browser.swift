@@ -94,7 +94,7 @@ final class Browser: NSObject, NSMenuItemValidation {
   /// A tab's title, address or loading changed, or the tabs did.
   func refresh() {
     viewController.refresh()
-    windowController.window?.title = active?.title ?? "Browser"
+    windowController.window?.title = active?.title ?? String(localized: .browserTitle)
   }
 
   // MARK: Placement
@@ -174,17 +174,17 @@ final class Browser: NSObject, NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(toggleBrowser(_:)):
-      menuItem.title = isShown ? "Hide Browser" : "Show Browser"
+      menuItem.title = String(localized: isShown ? .menuViewHideBrowser : .menuViewShowBrowser)
       return true
     case #selector(toggleBrowserDetached(_:)):
-      menuItem.title = isDetached ? "Attach Browser" : "Detach Browser"
+      menuItem.title = String(localized: isDetached ? .menuViewAttachBrowser : .menuViewDetachBrowser)
       return true
     case #selector(browserBack(_:)):
       return active?.webView.canGoBack == true
     case #selector(browserForward(_:)):
       return active?.webView.canGoForward == true
     case #selector(reloadBrowserPage(_:)):
-      menuItem.title = active?.webView.isLoading == true ? "Stop Loading" : "Reload Page"
+      menuItem.title = String(localized: active?.webView.isLoading == true ? .menuBrowserStopLoading : .menuBrowserReloadPage)
       return active?.url != nil
     case #selector(closeBrowserTab(_:)):
       return active != nil

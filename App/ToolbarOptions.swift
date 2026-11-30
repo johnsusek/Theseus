@@ -6,7 +6,7 @@ enum ToolbarOption: Int, CaseIterable {
 
   static let changed = Notification.Name("ToolbarOptionChanged")
 
-  var title: String { ["Compact", "Bordered Buttons", "Prominent Buttons"][rawValue] }
+  var title: LocalizedStringResource { [.toolbarStyleCompact, .toolbarStyleBordered, .toolbarStyleProminent][rawValue] }
   var isOn: Bool { UserDefaults.standard.bool(forKey: "Toolbar.\(self)") }
 
   func toggle() {

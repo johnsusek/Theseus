@@ -31,11 +31,11 @@ final class TaskCardView: NSView, CardContent {
         spinner.style = .spinning
         spinner.controlSize = .small
         spinner.startAnimation(nil)
-        spinner.setAccessibilityLabel("In Progress")
+        spinner.setAccessibilityLabel(String(localized: .tasksInProgress))
         icon = spinner
       } else {
-        let symbols: [PlanStep.State: (String, String)] = [.done: ("checkmark.circle.fill", "Done"), .waiting: ("ellipsis.circle", "Waiting"), .pending: ("circle.dashed", "Not Started")]
-        let (symbol, description) = symbols[step.state] ?? ("circle.dashed", "Not Started")
+        let symbols: [PlanStep.State: (String, String)] = [.done: ("checkmark.circle.fill", String(localized: .tasksDone)), .waiting: ("ellipsis.circle", String(localized: .tasksWaiting)), .pending: ("circle.dashed", String(localized: .tasksNotStarted))]
+        let (symbol, description) = symbols[step.state] ?? ("circle.dashed", String(localized: .tasksNotStarted))
         let image = NSImageView()
         image.image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
         image.contentTintColor = .secondaryLabelColor
@@ -48,7 +48,7 @@ final class TaskCardView: NSView, CardContent {
         dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular))
         dot.contentTintColor = isWorking ? .controlAccentColor : .systemGreen
         let text = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
-        text.append(NSAttributedString(string: isWorking ? " \u{B7} Working" : " \u{B7} Done", attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor]))
+        text.append(NSAttributedString(string: " \u{B7} " + String(localized: isWorking ? .tasksWorking : .tasksDone), attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor]))
         let field = NSTextField(labelWithAttributedString: text)
         field.lineBreakMode = .byTruncatingTail
         addSubview(dot)
@@ -71,7 +71,7 @@ final class TaskCardView: NSView, CardContent {
 
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
-    setAccessibilityLabel("Tasks")
+    setAccessibilityLabel(String(localized: .tasksLabel))
   }
 
   @available(*, unavailable)

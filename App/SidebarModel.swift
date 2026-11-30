@@ -5,7 +5,7 @@ import Observation
 enum SidebarStatus: Int, CaseIterable, Codable {
   case waiting, working, idle
 
-  var title: String { ["Waiting", "Working", "Idle"][rawValue] }
+  var title: String { [String(localized: .sidebarStatusWaiting), String(localized: .sidebarStatusWorking), String(localized: .sidebarStatusIdle)][rawValue] }
 
   @MainActor
   init(_ session: Session) {
@@ -32,26 +32,26 @@ struct SidebarStyle: Codable, Equatable {
   enum Grouping: Int, CaseIterable, Codable {
     case none, date, status
 
-    var title: String { ["None", "Date", "Status"][rawValue] }
+    var title: String { [String(localized: .sidebarGroupingNone), String(localized: .sidebarGroupingDate), String(localized: .sidebarGroupingStatus)][rawValue] }
   }
 
   enum Order: Int, CaseIterable, Codable {
     case attention, lastActive, created, title
 
-    var title: String { ["Attention", "Last Active", "Created", "Title"][rawValue] }
+    var title: String { [String(localized: .sidebarOrderAttention), String(localized: .sidebarOrderLastActive), String(localized: .sidebarOrderCreated), String(localized: .sidebarOrderTitle)][rawValue] }
   }
 
   /// The message ages the menus list, in hours; Custom… takes any other.
   static let messageAges = [1, 2, 4, 8, 24, 48]
 
   static func messageAgeTitle(_ hours: Int) -> String {
-    if hours == 1 { return "Last Hour" }
+    if hours == 1 { return String(localized: .sidebarMessageAgeLastHour) }
 
-    if hours == 24 { return "Last Day" }
+    if hours == 24 { return String(localized: .sidebarMessageAgeLastDay) }
 
-    if hours % 24 == 0 { return "Last \(hours / 24) Days" }
+    if hours % 24 == 0 { return String(localized: .sidebarMessageAgeLastDays(days: hours / 24)) }
 
-    return "Last \(hours) Hours"
+    return String(localized: .sidebarMessageAgeLastHours(hours: hours))
   }
 
   var grouping = Grouping.none
@@ -173,15 +173,15 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, now: Date, calendar:
   let shown = sidebarOrder(roots.filter(includes), style.order)
   let pinned = shown.filter(\.isPinned)
   let rest = shown.filter { !$0.isPinned }
-  var sections = [SidebarSection(title: "Pinned", sessions: pinned)]
+  var sections = [SidebarSection(title: String(localized: .sidebarSectionPinned), sessions: pinned)]
 
   switch style.grouping {
   case .none:
-    sections.append(SidebarSection(title: pinned.isEmpty ? nil : "Sessions", sessions: rest))
+    sections.append(SidebarSection(title: pinned.isEmpty ? nil : String(localized: .sidebarSessions), sessions: rest))
   case .date:
     let today = calendar.startOfDay(for: now)
     let starts = [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
-    let titles = ["Today", "Yesterday", "Previous 7 Days", "Older"]
+    let titles = [String(localized: .dateToday), String(localized: .dateYesterday), String(localized: .sidebarSectionPreviousWeek), String(localized: .sidebarSectionOlder)]
 
     for (index, title) in titles.enumerated() {
       sections.append(SidebarSection(title: title, sessions: rest.filter { session in starts.firstIndex { session.lastActive >= $0 } == index }))

@@ -62,7 +62,7 @@ final class PermissionCardView: NSView, CardContent, ActiveAppearing {
     bodyText.textContainer?.lineFragmentPadding = 0
     bodyText.textLayoutManager?.delegate = layoutDelegate
     bodyText.textStorage?.setAttributedString(body)
-    bodyText.setAccessibilityLabel("Request Details")
+    bodyText.setAccessibilityLabel(String(localized: .cardPermissionDetails))
     bodyScroll.documentView = bodyText
     bodyScroll.drawsBackground = false
     bodyScroll.hasVerticalScroller = true
@@ -75,16 +75,16 @@ final class PermissionCardView: NSView, CardContent, ActiveAppearing {
     checkbox?.lineBreakMode = .byTruncatingTail
     deny.target = self
     deny.action = #selector(pressDeny)
-    deny.toolTip = "\(prompt.denyTitle) (Command-D)"
+    deny.toolTip = String(localized: .cardPermissionDenyTip(title: prompt.denyTitle))
     allow.target = self
     allow.action = #selector(pressAllow)
-    allow.toolTip = "\(prompt.allowTitle) (Command-Return)"
+    allow.toolTip = String(localized: .cardPermissionAllowTip(title: prompt.allowTitle))
 
     for view in [icon, title, bodyScroll, deny, allow] + [checkbox].compactMap({ $0 }) { addSubview(view) }
 
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
-    setAccessibilityLabel("Permission Request: \(prompt.title)")
+    setAccessibilityLabel(String(localized: .cardPermissionLabel(title: prompt.title)))
   }
 
   @available(*, unavailable)

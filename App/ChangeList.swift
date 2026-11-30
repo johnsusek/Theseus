@@ -10,12 +10,12 @@ final class ChangeListController: ListController, NSMenuItemValidation {
   }
 
   init() {
-    super.init(rowHeight: 25, visibleRows: 10, label: "Changes")
+    super.init(rowHeight: 25, visibleRows: 10, label: String(localized: .promptChanges))
   }
 
   override func loadView() {
     super.loadView()
-    setMenu([("Open", #selector(openFromMenu(_:))), ("Reveal in Finder", #selector(revealInFinder(_:))), ("Copy Path", #selector(copyPath(_:)))])
+    setMenu([(String(localized: .changesOpen), #selector(openFromMenu(_:))), (String(localized: .changesReveal), #selector(revealInFinder(_:))), (String(localized: .changesCopyPath), #selector(copyPath(_:)))])
     tableView.target = self
     tableView.doubleAction = #selector(openSelection(_:))
     tableView.onReturn = { [unowned self] in openSelection(nil) }

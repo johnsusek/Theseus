@@ -52,7 +52,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private var agentList: AgentListController? { agentsPopover?.contentViewController as? AgentListController }
   private var changeList: ChangeListController? { changesPopover?.contentViewController as? ChangeListController }
 
-  var conversationTitle: String { session?.rowTitle ?? "New Conversation" }
+  var conversationTitle: String { session?.rowTitle ?? String(localized: .conversationNew) }
 
   /// A blank conversation when `session` is nil, which starts its process at once; otherwise that session's conversation.
   init(app: AppDelegate, host: ProjectWindowController, session existing: Session?) {
@@ -61,7 +61,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     project = host.project
     super.init()
 
-    content.prompt.textView.placeholder = "Describe a task or ask a question"
+    content.prompt.textView.placeholder = String(localized: .conversationPlaceholderNew)
     content.prompt.onSend = { [unowned self] in send() }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
@@ -78,7 +78,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.picks.menuItems = { [unowned self] button in
       if button === content.picks.other { return otherMenuItems() }
 
-      if button === content.picks.model { return menuItems(.model) + [.separator(), pickItem("Fast Mode", #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem()] }
+      if button === content.picks.model { return menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem()] }
 
       return menuItems(button === content.picks.effort ? .effort : .mode)
     }
@@ -123,7 +123,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
         }
       } catch {
         startFailed = true
-        report(error, as: "Claude Could Not Start")
+        report(error, as: String(localized: .conversationStartFailed))
       }
     }
   }
@@ -141,7 +141,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       do {
         try await app.workspace.loadHistory(session)
       } catch {
-        report(error, as: "The Conversation Could Not Be Loaded")
+        report(error, as: String(localized: .conversationLoadFailed))
       }
     }
   }
@@ -184,10 +184,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     let isBlank = owner == nil && session.transcript.turns.isEmpty && sent.isEmpty
 
     if let owner {
-      content.prompt.textView.placeholder = "Running in " + ownerName(entrypoint: owner.entrypoint)
+      content.prompt.textView.placeholder = String(localized: .conversationPlaceholderRunningElsewhere(app: ownerName(entrypoint: owner.entrypoint)))
     } else {
       let asks = requests.contains { RequestKind($0) == .question }
-      content.prompt.textView.placeholder = isBlank ? "Describe a task or ask a question" : asks ? "Type your own answer, or pick one above" : "Reply"
+      content.prompt.textView.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
     }
 
     content.picks.isHidden = !isBlank || live == nil
@@ -197,12 +197,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     if let live {
       let model = modelName(live.modelInfo, id: live.model, among: live.initializeInfo?.models ?? [])
       let effort = live.effort.map(effortName) ?? ""
-      let mode = live.permissionMode.map(modeName) ?? "Unknown Mode"
+      let mode = live.permissionMode.map(modeName) ?? String(localized: .conversationUnknownMode)
       let favorites = favoriteState(live)
       content.picks.show(model: model, effort: effort, mode: mode, segments: favorites.segments, selected: favorites.selected)
       content.picks.favorites.isEnabled = live.initializeInfo != nil
       content.prompt.prefixes = favorites.prefixes
-      content.prompt.showSettings(mode: mode, detail: [model, effort.isEmpty ? "" : effort + " effort", mode + " mode"].filter { !$0.isEmpty }.joined(separator: " \u{B7} "))
+      content.prompt.showSettings(mode: mode, detail: [model, effort.isEmpty ? "" : String(localized: .conversationSettingsEffort(effort: effort)), String(localized: .conversationSettingsMode(mode: mode))].filter { !$0.isEmpty }.joined(separator: " \u{B7} "))
       content.prompt.context = ContextMeter(used: live.contextUsage?.totalTokens ?? 0, max: live.contextUsage?.maxTokens ?? 0)
     }
 
@@ -213,7 +213,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     if let busySince {
       let turn = session.transcript.turns.last.flatMap { $0.status == .running ? $0 : nil }
-      let text = requests.first.map(RequestKind.init) == .question ? "Waiting for an answer" : activityLine(summary: live?.activity, isWaiting: isWaiting, transcript: session.transcript)
+      let text = requests.first.map(RequestKind.init) == .question ? String(localized: .conversationWaitingForAnswer) : activityLine(summary: live?.activity, isWaiting: isWaiting, transcript: session.transcript)
       input.activity = Activity(text: text, since: turn?.startedAt ?? busySince)
     }
 
@@ -297,7 +297,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
         hasSent = true
       } catch {
         restore(prompt)
-        report(error, as: "The Prompt Could Not Be Sent")
+        report(error, as: String(localized: .conversationSendFailed))
       }
     }
   }
@@ -336,14 +336,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       try "cd \(quoted)\n\(sender.code)\n".write(to: script, atomically: true, encoding: .utf8)
       try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
     } catch {
-      return report(error, as: "Could not run the code in Terminal")
+      return report(error, as: String(localized: .conversationTerminalFailed))
     }
 
     Task {
       do {
         try await NSWorkspace.shared.open([script], withApplicationAt: URL(filePath: "/System/Applications/Utilities/Terminal.app"), configuration: NSWorkspace.OpenConfiguration())
       } catch {
-        report(error, as: "Could not run the code in Terminal")
+        report(error, as: String(localized: .conversationTerminalFailed))
       }
     }
   }
@@ -351,7 +351,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   @objc func stopSession(_ sender: Any?) {
     guard let live = session?.live else { return }
 
-    interrupt(live) { [weak self] error in self?.report(error, as: "Claude Could Not Be Stopped") }
+    interrupt(live) { [weak self] error in self?.report(error, as: String(localized: .conversationStopFailed)) }
   }
 
   /// Session > Allow and Deny answer the oldest permission request, as its card's buttons would.
@@ -465,7 +465,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       do {
         for taskId in rows.filter({ $0.state == .running }).compactMap(\.taskId) { try await live.engine.stopTask(taskId) }
       } catch {
-        report(error, as: "The Agent Could Not Be Stopped")
+        report(error, as: String(localized: .conversationAgentStopFailed))
       }
     }
   }
@@ -503,8 +503,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private func settingsMenuItems() -> [NSMenuItem] {
     let favorites = favoriteItems()
     let efforts = menuItems(.effort)
-    let model = submenu("Model", menuItems(.model) + [.separator(), pickItem("Fast Mode", #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem()])
-    return favorites + (favorites.isEmpty ? [] : [.separator()]) + menuItems(.mode) + [.separator(), model] + (efforts.isEmpty ? [] : [submenu("Effort", efforts)])
+    let model = submenu(String(localized: .menuSessionModel), menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem()])
+    return favorites + (favorites.isEmpty ? [] : [.separator()]) + menuItems(.mode) + [.separator(), model] + (efforts.isEmpty ? [] : [submenu(String(localized: .menuSessionEffort), efforts)])
   }
 
   /// An item that picks `value` in this conversation, whichever window is key when it is chosen.
@@ -518,13 +518,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   @objc func pickModel(_ sender: NSMenuItem) {
     guard let value = sender.representedObject as? String else { return }
 
-    change("The Model Could Not Be Changed") { $0.model = value } with: { try await $0.setModel(value) }
+    change(String(localized: .conversationModelFailed)) { $0.model = value } with: { try await $0.setModel(value) }
   }
 
   @objc func pickEffort(_ sender: NSMenuItem) {
     guard let level = sender.representedObject as? String else { return }
 
-    change("The Effort Could Not Be Changed") { $0.effort = level } with: { try await $0.setEffort(level) }
+    change(String(localized: .conversationEffortFailed)) { $0.effort = level } with: { try await $0.setEffort(level) }
   }
 
   @objc func pickPermissionMode(_ sender: NSMenuItem) {
@@ -533,13 +533,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     // A mode picked for a new conversation is what the next one starts in; one picked partway through, say Plan for one question, is not.
     let isSetup = !content.picks.isHidden
 
-    change("The Permission Mode Could Not Be Changed") { if isSetup { $0.permissionMode = mode } } with: { try await $0.setPermissionMode(mode) }
+    change(String(localized: .conversationModeFailed)) { if isSetup { $0.permissionMode = mode } } with: { try await $0.setPermissionMode(mode) }
   }
 
   @objc func toggleFastMode(_ sender: Any?) {
     guard let isOn = session?.live.map({ !$0.fastMode }) else { return }
 
-    change("Fast Mode Could Not Be Changed") { $0.fastMode = isOn } with: { try await $0.setFastMode(isOn) }
+    change(String(localized: .conversationFastModeFailed)) { $0.fastMode = isOn } with: { try await $0.setFastMode(isOn) }
   }
 
   /// Sends a pick to the session. One that succeeds is what the next new conversation starts with;
@@ -590,13 +590,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):
       let isQuestion = content.transcript.oldestRequestKind == .question
       let isAllow = menuItem.action == #selector(allowRequest(_:))
-      menuItem.title = isQuestion ? (isAllow ? "Answer" : "Skip Question") : (isAllow ? "Allow" : "Deny")
+      menuItem.title = String(localized: isQuestion ? (isAllow ? .conversationMenuAnswer : .conversationMenuSkipQuestion) : (isAllow ? .menuSessionAllow : .menuSessionDeny))
       return content.transcript.oldestRequestKind != nil
     case #selector(toggleHistory(_:)):
-      menuItem.title = content.showsHistory ? "Hide History" : "Show History"
+      menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuViewShowHistory)
       return true
     case #selector(toggleVerboseTranscript(_:)):
-      menuItem.title = content.transcript.isVerbose ? "Show Normal Transcript" : "Show Verbose Transcript"
+      menuItem.title = String(localized: content.transcript.isVerbose ? .conversationMenuShowNormalTranscript : .menuViewShowVerboseTranscript)
       return true
     default:
       return true
@@ -612,7 +612,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     do {
       try app.markRead(session)
     } catch {
-      report(error, as: "The Conversation Could Not Be Marked Read")
+      report(error, as: String(localized: .conversationMarkReadFailed))
     }
   }
 
@@ -630,7 +630,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     if !FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) {
       guard let window else { return true }
       let alert = NSAlert()
-      alert.messageText = "“\(url.lastPathComponent)” doesn’t exist."
+      alert.messageText = String(localized: .conversationMissingLink(name: url.lastPathComponent))
       alert.informativeText = url.path
       alert.beginSheetModal(for: window)
     } else if isFolder.boolValue {

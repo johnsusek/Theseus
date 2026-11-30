@@ -44,7 +44,7 @@ enum MarkdownPage {
   }
 
   static func page(of file: URL) -> String {
-    let body = (try? String(contentsOf: file, encoding: .utf8)).map(body) ?? failure("Could not read \(file.path)")
+    let body = (try? String(contentsOf: file, encoding: .utf8)).map(body) ?? failure(String(localized: .previewUnreadable(path: file.path)))
 
     return "<!doctype html><html><head><meta charset=\"utf-8\"><style>\(styles)</style></head><body><article class=\"markdown-body\">\(body)</article></body></html>"
   }

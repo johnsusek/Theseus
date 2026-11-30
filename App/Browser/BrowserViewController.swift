@@ -6,10 +6,10 @@ import WebKit
 final class BrowserViewController: NSViewController, NSTextFieldDelegate {
   weak var browser: Browser?
   private let strip = BrowserTabStrip()
-  private let back = barButton("chevron.left", "Back", #selector(Browser.browserBack(_:)))
-  private let forward = barButton("chevron.right", "Forward", #selector(Browser.browserForward(_:)))
-  private let reload = barButton("arrow.clockwise", "Reload Page", #selector(Browser.reloadBrowserPage(_:)))
-  private let placement = barButton("macwindow.on.rectangle", "Detach Browser", #selector(Browser.toggleBrowserDetached(_:)))
+  private let back = barButton("chevron.left", String(localized: .menuBrowserBack), #selector(Browser.browserBack(_:)))
+  private let forward = barButton("chevron.right", String(localized: .menuBrowserForward), #selector(Browser.browserForward(_:)))
+  private let reload = barButton("arrow.clockwise", String(localized: .menuBrowserReloadPage), #selector(Browser.reloadBrowserPage(_:)))
+  private let placement = barButton("macwindow.on.rectangle", String(localized: .menuViewDetachBrowser), #selector(Browser.toggleBrowserDetached(_:)))
   private let address = NSTextField()
   private let pages = NSView()
 
@@ -27,7 +27,7 @@ final class BrowserViewController: NSViewController, NSTextFieldDelegate {
     column.alignment = .leading
     column.translatesAutoresizingMaskIntoConstraints = false
 
-    address.placeholderString = "Address"
+    address.placeholderString = String(localized: .browserAddress)
     address.bezelStyle = .roundedBezel
     address.usesSingleLineMode = true
     address.lineBreakMode = .byTruncatingTail
@@ -36,7 +36,7 @@ final class BrowserViewController: NSViewController, NSTextFieldDelegate {
     address.target = self
     address.action = #selector(openAddress(_:))
     address.delegate = self
-    address.setAccessibilityLabel("Address")
+    address.setAccessibilityLabel(String(localized: .browserAddress))
     address.setContentHuggingPriority(.defaultLow, for: .horizontal)
     address.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
@@ -84,8 +84,8 @@ final class BrowserViewController: NSViewController, NSTextFieldDelegate {
     back.isEnabled = webView?.canGoBack == true
     forward.isEnabled = webView?.canGoForward == true
     reload.isEnabled = webView?.url != nil
-    show(isLoading ? "xmark" : "arrow.clockwise", isLoading ? "Stop Loading" : "Reload Page", on: reload)
-    show(isInPane ? "macwindow.on.rectangle" : "sidebar.right", isInPane ? "Detach Browser" : "Attach Browser", on: placement)
+    show(isLoading ? "xmark" : "arrow.clockwise", String(localized: isLoading ? .menuBrowserStopLoading : .menuBrowserReloadPage), on: reload)
+    show(isInPane ? "macwindow.on.rectangle" : "sidebar.right", String(localized: isInPane ? .menuViewDetachBrowser : .menuViewAttachBrowser), on: placement)
 
     if address.currentEditor() == nil { address.stringValue = webView?.url.map(shownAddress) ?? "" }
   }

@@ -6,13 +6,13 @@ import StagehandShared
 @MainActor
 final class DesktopViewController: NSViewController {
   private let desktop: PrivateDesktop
-  private let name = NSTextField(labelWithString: "Private Desktop")
-  private let takeOver = NSButton(title: "Take Over", target: nil, action: nil)
-  private let placement = barButton("macwindow.on.rectangle", "Detach Private Desktop", #selector(DesktopPane.togglePrivateDesktopDetached(_:)))
-  private let pictureButton = barButton("pip.enter", "Enter Picture in Picture", #selector(DesktopPane.togglePictureInPicture(_:)))
+  private let name = NSTextField(labelWithString: String(localized: .desktopTitle))
+  private let takeOver = NSButton(title: String(localized: .desktopTakeOver), target: nil, action: nil)
+  private let placement = barButton("macwindow.on.rectangle", String(localized: .menuViewDetachPrivateDesktop), #selector(DesktopPane.togglePrivateDesktopDetached(_:)))
+  private let pictureButton = barButton("pip.enter", String(localized: .menuViewEnterPictureInPicture), #selector(DesktopPane.togglePictureInPicture(_:)))
   private let checklist = NSStackView()
   private var rows: [DesktopItem: (icon: NSImageView, fix: NSTextField)] = [:]
-  private let checkAgain = NSButton(title: "Check Again", target: nil, action: nil)
+  private let checkAgain = NSButton(title: String(localized: .desktopCheckAgain), target: nil, action: nil)
   private let screen = DesktopScreenView()
   private var stream: Task<Void, Never>?
   let picture = DesktopPictureInPicture()
@@ -30,7 +30,7 @@ final class DesktopViewController: NSViewController {
   required init?(coder: NSCoder) { fatalError("DesktopViewController is built in code") }
 
   override func loadView() {
-    let close = barButton("xmark", "Hide Private Desktop", #selector(DesktopPane.hidePrivateDesktop(_:)))
+    let close = barButton("xmark", String(localized: .menuViewHidePrivateDesktop), #selector(DesktopPane.hidePrivateDesktop(_:)))
     let bar = NSStackView(views: [name, takeOver, pictureButton, placement, close])
     let rule = NSBox()
     let body = NSView()
@@ -44,7 +44,7 @@ final class DesktopViewController: NSViewController {
     takeOver.bezelStyle = .push
     takeOver.target = self
     takeOver.action = #selector(toggleTakeOver(_:))
-    takeOver.toolTip = "Stops Claude from driving the Private Desktop until you hand it back"
+    takeOver.toolTip = String(localized: .desktopTakeOverTip)
     bar.orientation = .horizontal
     bar.spacing = 8
     bar.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 10)
@@ -119,7 +119,7 @@ final class DesktopViewController: NSViewController {
   }
 
   /// The holder's title while a conversation drives it.
-  var heading: String { desktop.holder?.title ?? "Private Desktop" }
+  var heading: String { desktop.holder?.title ?? String(localized: .desktopTitle) }
 
   private func update() {
     let isOn = desktop.isOn
@@ -127,7 +127,7 @@ final class DesktopViewController: NSViewController {
     checklist.isHidden = isOn
     takeOver.isHidden = !isOn
     pictureButton.isHidden = !isOn || !picture.isSupported
-    takeOver.title = desktop.isTakenByUser ? "Hand Back" : "Take Over"
+    takeOver.title = String(localized: desktop.isTakenByUser ? .desktopHandBack : .desktopTakeOver)
     name.stringValue = heading
     checkAgain.isEnabled = !desktop.isChecking
     let published = FileManager.default.fileExists(atPath: sharedRoot + "/install.sh")
@@ -135,9 +135,9 @@ final class DesktopViewController: NSViewController {
     for (item, row) in rows {
       let status = desktop.statuses[item] ?? .unchecked
       let symbol = switch status {
-      case .passed: ("checkmark.circle.fill", NSColor.systemGreen, "Passed")
-      case .failed: ("xmark.circle.fill", NSColor.systemRed, "Failed")
-      case .unchecked: ("circle", NSColor.tertiaryLabelColor, "Not checked")
+      case .passed: ("checkmark.circle.fill", NSColor.systemGreen, String(localized: .desktopCheckPassed))
+      case .failed: ("xmark.circle.fill", NSColor.systemRed, String(localized: .desktopCheckFailed))
+      case .unchecked: ("circle", NSColor.tertiaryLabelColor, String(localized: .desktopCheckUnchecked))
       }
 
       row.icon.image = NSImage(systemSymbolName: symbol.0, accessibilityDescription: symbol.2)
@@ -153,7 +153,7 @@ final class DesktopViewController: NSViewController {
   func placed(inPane: Bool) {
     loadViewIfNeeded()
 
-    let label = inPane ? "Detach Private Desktop" : "Attach Private Desktop"
+    let label = String(localized: inPane ? .menuViewDetachPrivateDesktop : .menuViewAttachPrivateDesktop)
 
     placement.image = NSImage(systemSymbolName: inPane ? "macwindow.on.rectangle" : "sidebar.right", accessibilityDescription: label)
     placement.toolTip = label
@@ -207,7 +207,7 @@ final class DesktopViewController: NSViewController {
   // MARK: Picture in picture
 
   private func showPictureButton() {
-    let label = isInPictureInPicture ? "Exit Picture in Picture" : "Enter Picture in Picture"
+    let label = String(localized: isInPictureInPicture ? .menuViewExitPictureInPicture : .menuViewEnterPictureInPicture)
 
     pictureButton.image = NSImage(systemSymbolName: isInPictureInPicture ? "pip.exit" : "pip.enter", accessibilityDescription: label)
     pictureButton.toolTip = label

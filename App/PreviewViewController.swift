@@ -11,7 +11,7 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate, NSSea
   private lazy var quickLook = QLPreviewView(frame: .zero, style: .normal)!
   private let name = NSTextField(labelWithString: "")
   private let search = NSSearchField()
-  private let placement = barButton("macwindow.on.rectangle", "Detach Preview", #selector(Preview.togglePreviewDetached(_:)))
+  private let placement = barButton("macwindow.on.rectangle", String(localized: .menuViewDetachPreview), #selector(Preview.togglePreviewDetached(_:)))
   private let body = NSView()
   private var watch: DispatchSourceFileSystemObject?
   private var reloading: Task<Void, Never>?
@@ -21,7 +21,7 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate, NSSea
   private var isMarkdown: Bool { url.map { Self.markdownExtensions.contains($0.pathExtension.lowercased()) } ?? false }
 
   override func loadView() {
-    let close = barButton("xmark", "Hide Preview", #selector(Preview.hidePreview(_:)))
+    let close = barButton("xmark", String(localized: .menuViewHidePreview), #selector(Preview.hidePreview(_:)))
     let bar = NSStackView(views: [name, search, placement, close])
     let rule = NSBox()
     let column = NSStackView(views: [bar, rule, body])
@@ -31,7 +31,7 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate, NSSea
     name.setContentHuggingPriority(.defaultLow, for: .horizontal)
     name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     search.controlSize = .small
-    search.placeholderString = "Find"
+    search.placeholderString = String(localized: .previewFind)
     search.sendsWholeSearchString = true
     search.isHidden = true
     search.delegate = self
@@ -69,7 +69,7 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate, NSSea
 
     let webView = WKWebView(frame: .zero, configuration: configuration)
     webView.navigationDelegate = self
-    webView.setAccessibilityLabel("Preview")
+    webView.setAccessibilityLabel(String(localized: .previewTitle))
     return webView
   }
 
@@ -104,7 +104,7 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate, NSSea
   func placed(inPane: Bool) {
     loadViewIfNeeded()
 
-    let label = inPane ? "Detach Preview" : "Attach Preview"
+    let label = String(localized: inPane ? .menuViewDetachPreview : .menuViewAttachPreview)
 
     placement.image = NSImage(systemSymbolName: inPane ? "macwindow.on.rectangle" : "sidebar.right", accessibilityDescription: label)
     placement.toolTip = label
@@ -145,7 +145,7 @@ final class PreviewViewController: NSViewController, WKNavigationDelegate, NSSea
       } else if webView.isLoading {
         webView.reload()
       } else {
-        let body = (try? String(contentsOf: url, encoding: .utf8)).map(MarkdownPage.body) ?? "Could not read \(url.path)"
+        let body = (try? String(contentsOf: url, encoding: .utf8)).map(MarkdownPage.body) ?? String(localized: .previewUnreadable(path: url.path))
         _ = try? await webView.callAsyncJavaScript("update(html)", arguments: ["html": body], contentWorld: .defaultClient)
       }
 

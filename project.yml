@@ -111,6 +111,7 @@ targets:
       - path: App/Controls/ControlRun.swift
       - path: App/Favorites.swift
       - path: App/FilePaths.swift
+      - path: App/Localizable.xcstrings
       - path: App/Log.swift
       - path: App/Markdown.swift
       - path: App/MarkdownPage.swift

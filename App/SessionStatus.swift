@@ -47,26 +47,26 @@ extension Session {
   /// A session another app has open says where it waits.
   var activityText: String {
     if let request {
-      if RequestKind(request) == .question { return request.questions.first?.question ?? "Asking a question" }
+      if RequestKind(request) == .question { return request.questions.first?.question ?? String(localized: .sessionAskingQuestion) }
 
       return requestSummary(request, projectName: project?.name ?? "")
     }
 
-    if let owner, owner.status == "waiting" { return "Waiting in " + ownerName(entrypoint: owner.entrypoint) }
+    if let owner, owner.status == "waiting" { return String(localized: .sessionWaitingIn(app: ownerName(entrypoint: owner.entrypoint))) }
 
     guard let live else { return "" }
 
     switch rowStatus {
     case .waiting:
-      return "Waiting for approval"
+      return String(localized: .activityWaitingForApproval)
     case .running:
       return activityLine(summary: live.activity, isWaiting: false, transcript: transcript)
     case .failed:
       if let failure = live.exit?.failure { return failure }
 
-      if let code = live.exit?.code, code != 0 { return "Exited with code \(code)" }
+      if let code = live.exit?.code, code != 0 { return String(localized: .sessionExitCode(code: Int(code))) }
 
-      return "The last turn failed"
+      return String(localized: .sessionLastTurnFailed)
     default:
       return ""
     }
@@ -90,7 +90,7 @@ extension Session {
   var rowTitle: String {
     let source = title ?? transcript.turns.lazy.compactMap { $0.prompt?.text }.first ?? ""
     let line = source.split(whereSeparator: \.isNewline).first?.trimmingCharacters(in: .whitespaces) ?? ""
-    return line.isEmpty ? "New Conversation" : line
+    return line.isEmpty ? String(localized: .conversationNew) : line
   }
 
   /// When anything last happened: the transcript's date on disk, or the newest turn of a live process.
@@ -105,13 +105,13 @@ func listsSession(_ session: Session, archived: Bool) -> Bool { (session.transcr
 func updatedText(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
   let seconds = now.timeIntervalSince(date)
 
-  if seconds < 60 { return "Now" }
+  if seconds < 60 { return String(localized: .dateNow) }
 
-  if seconds < 3600 { return "\(Int(seconds / 60)) min ago" }
+  if seconds < 3600 { return String(localized: .dateMinutesAgo(minutes: Int(seconds / 60))) }
 
   if calendar.isDate(date, inSameDayAs: now) { return date.formatted(date: .omitted, time: .shortened) }
 
-  if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return "Yesterday" }
+  if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) { return String(localized: .dateYesterday) }
 
   return date.formatted(date: .numeric, time: .omitted)
 }
@@ -136,9 +136,9 @@ func sessionsByDay(_ sessions: [Session], calendar: Calendar = .current) -> [(da
 
 /// "Today", "Yesterday", then "Monday, November 23, 2026".
 func dayTitle(_ day: Date, now: Date, calendar: Calendar = .current) -> String {
-  if calendar.isDate(day, inSameDayAs: now) { return "Today" }
+  if calendar.isDate(day, inSameDayAs: now) { return String(localized: .dateToday) }
 
-  if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) { return "Yesterday" }
+  if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) { return String(localized: .dateYesterday) }
 
   return day.formatted(.dateTime.weekday(.wide).month(.wide).day().year())
 }
@@ -151,5 +151,5 @@ func requestSummary(_ request: PermissionRequest, projectName: String) -> String
 
   let line = command.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? command
   let shown = line.count > 80 ? line.prefix(79) + "\u{2026}" : line + (command.contains("\n") ? " \u{2026}" : "")
-  return "Run \u{201C}\(shown)\u{201D}?"
+  return String(localized: .sessionRunCommand(command: String(shown)))
 }

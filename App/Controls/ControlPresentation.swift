@@ -29,13 +29,13 @@ struct ControlStatus: Equatable {
 
     if wasStopped {
       tone = .stopped
-      text = "Stopped after \(time)"
+      text = String(localized: .controlResultStopped(time: time))
     } else if exitCode != 0 {
       tone = .failed
-      text = "Exit \(exitCode) after \(time)"
+      text = String(localized: .controlResultExit(code: Int(exitCode), time: time))
     } else {
       tone = .succeeded
-      text = kind == .toggle ? "Ended after \(time)" : "Done in \(time)"
+      text = String(localized: kind == .toggle ? .controlResultEnded(time: time) : .controlResultDone(time: time))
     }
   }
 }
@@ -130,16 +130,16 @@ struct ControlActivity: Equatable {
   var status: String? {
     let running = entries.filter { $0.run.isRunning && $0.control.kind == .button }.map(\.control.title)
 
-    if !running.isEmpty { return "Running \(running.formatted(.list(type: .and)))…" }
+    if !running.isEmpty { return String(localized: .controlStatusRunning(controls: running.formatted(.list(type: .and)))) }
 
     let failed = entries.filter(\.run.needsAttention)
 
-    if failed.count > 1 { return "\(failed.count) controls failed" }
+    if failed.count > 1 { return String(localized: .controlStatusFailedMany(count: failed.count)) }
 
-    if let entry = failed.first, case .finished(let exitCode, _) = entry.run.state { return "\(entry.control.title) \(entry.control.kind == .toggle ? "quit" : "failed"), exit \(exitCode)" }
+    if let entry = failed.first, case .finished(let exitCode, _) = entry.run.state { return String(localized: entry.control.kind == .toggle ? .controlStatusQuit(control: entry.control.title, code: Int(exitCode)) : .controlStatusFailed(control: entry.control.title, code: Int(exitCode))) }
 
     guard let entry = entries.last(where: { $0.control.kind == .button }), case .finished(_, let duration) = entry.run.state else { return nil }
 
-    return "\(entry.control.title) succeeded, \(durationText(duration))"
+    return String(localized: .controlStatusSucceeded(control: entry.control.title, time: durationText(duration)))
   }
 }

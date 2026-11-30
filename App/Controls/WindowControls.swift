@@ -135,7 +135,7 @@ final class WindowControls: NSObject, NSMenuItemValidation {
 
       if let lastKey { UserDefaults.standard.set(control.id, forKey: lastKey) }
     } catch {
-      await report("Couldn’t Run \(control.title)", error.localizedDescription)
+      await report(String(localized: .controlRunFailed(control: control.title)), error.localizedDescription)
     }
   }
 
@@ -160,8 +160,8 @@ final class WindowControls: NSObject, NSMenuItemValidation {
     alert.messageText = control.title
     alert.informativeText = control.help ?? ""
     alert.accessoryView = form
-    alert.addButton(withTitle: control.kind == .toggle ? "Start" : "Run")
-    alert.addButton(withTitle: "Cancel")
+    alert.addButton(withTitle: String(localized: control.kind == .toggle ? .controlStart : .controlRun))
+    alert.addButton(withTitle: String(localized: .commonCancel))
     alert.window.initialFirstResponder = form.firstField
     guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return nil }
 
@@ -179,11 +179,11 @@ final class WindowControls: NSObject, NSMenuItemValidation {
     shown.frame.size = shown.sizeThatFits(NSSize(width: 320, height: CGFloat.greatestFiniteMagnitude))
 
     let alert = NSAlert()
-    alert.messageText = "Run “\(control.title)”?"
-    alert.informativeText = "In \((directory.path as NSString).abbreviatingWithTildeInPath)"
+    alert.messageText = String(localized: .controlConfirmTitle(control: control.title))
+    alert.informativeText = String(localized: .controlConfirmDirectory(directory: (directory.path as NSString).abbreviatingWithTildeInPath))
     alert.accessoryView = shown
-    alert.addButton(withTitle: "Approve and Run")
-    alert.addButton(withTitle: "Cancel")
+    alert.addButton(withTitle: String(localized: .controlConfirmApprove))
+    alert.addButton(withTitle: String(localized: .commonCancel))
     return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
   }
 
@@ -273,7 +273,7 @@ final class WindowControls: NSObject, NSMenuItemValidation {
   @objc func showControlsProblem(_ sender: Any?) {
     guard let problem = project?.problem else { return }
 
-    Task { await report("Can’t Read Controls", problem) }
+    Task { await report(String(localized: .controlProblemTitle), problem) }
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -281,7 +281,7 @@ final class WindowControls: NSObject, NSMenuItemValidation {
     case #selector(showActivity(_:)):
       return activityItem != nil && !activity.entries.isEmpty
     case #selector(toggleControlLog(_:)):
-      menuItem.title = showsLog ? "Hide Log" : "Show Log"
+      menuItem.title = String(localized: showsLog ? .controlHideLog : .controlShowLog)
       return showsLog || logTarget != nil
     default:
       return true
@@ -293,14 +293,14 @@ final class WindowControls: NSObject, NSMenuItemValidation {
   /// The Run menu: every control, the pages of the servers that run, and the Activity and log commands. The menu bar's copy also has
   /// Run for the last control, and the shortcuts.
   func menuItems(_ state: MenuState, forMenuBar: Bool) -> [NSMenuItem] {
-    if state.problem != nil { return [item("Can’t Read Controls…", #selector(showControlsProblem(_:)))] }
+    if state.problem != nil { return [item(String(localized: .controlProblemMenu), #selector(showControlsProblem(_:)))] }
 
     guard !state.controls.isEmpty else { return [WindowControls.placeholder] }
 
     var items: [NSMenuItem] = []
     var index = 0
 
-    if forMenuBar, let last = state.last { items += [item("Run \(last.title)", #selector(runLastControl(_:)), key: "r"), .separator()] }
+    if forMenuBar, let last = state.last { items += [item(String(localized: .controlRunNamed(control: last.title)), #selector(runLastControl(_:)), key: "r"), .separator()] }
 
     for section in ControlSection.sections(state.controls) {
       if let title = section.title { items.append(.sectionHeader(title: title)) }
@@ -315,15 +315,15 @@ final class WindowControls: NSObject, NSMenuItemValidation {
 
     if !pages.isEmpty { items.append(.separator()) }
 
-    for control in pages { items.append(item("Open \(control.address ?? "")", #selector(openControlPage(_:)), control.id)) }
+    for control in pages { items.append(item(String(localized: .controlOpenPage(address: control.address ?? "")), #selector(openControlPage(_:)), control.id)) }
 
-    let log = item("Show Log", #selector(toggleControlLog(_:)), key: forMenuBar ? "y" : "")
+    let log = item(String(localized: .controlShowLog), #selector(toggleControlLog(_:)), key: forMenuBar ? "y" : "")
     log.keyEquivalentModifierMask = forMenuBar ? [.command, .shift] : []
-    return items + [.separator(), item("Show Activity", #selector(showActivity(_:))), log]
+    return items + [.separator(), item(String(localized: .controlShowActivity), #selector(showActivity(_:))), log]
   }
 
   static var placeholder: NSMenuItem {
-    let item = NSMenuItem(title: "No Controls", action: nil, keyEquivalent: "")
+    let item = NSMenuItem(title: String(localized: .controlNone), action: nil, keyEquivalent: "")
     item.isEnabled = false
     return item
   }
@@ -336,18 +336,18 @@ final class WindowControls: NSObject, NSMenuItemValidation {
     let isUnapproved = state.unapproved.contains(control.id)
     var title = control.title
 
-    if isRunning, control.kind == .button { title = "Stop \(control.title)" } else if !isRunning, lacksValues || isUnapproved { title += "…" }
+    if isRunning, control.kind == .button { title = String(localized: .controlStopNamed(control: control.title)) } else if !isRunning, lacksValues || isUnapproved { title += "…" }
 
     let main = item(title, #selector(chooseControl(_:)), control.id, key: key)
     main.state = isRunning && control.kind == .toggle ? .on : .off
     main.image = NSImage(systemSymbolName: control.symbol ?? (control.kind == .toggle ? "power" : "play"), accessibilityDescription: nil)
     main.toolTip = control.help
 
-    if isUnapproved { main.badge = NSMenuItemBadge(string: "Needs Review") }
+    if isUnapproved { main.badge = NSMenuItemBadge(string: String(localized: .controlNeedsReview)) }
 
     guard !control.params.isEmpty, !isRunning, !lacksValues else { return [main] }
 
-    let options = item("\(control.title) with Options…", #selector(chooseControlWithOptions(_:)), control.id, key: key)
+    let options = item(String(localized: .controlWithOptions(control: control.title)), #selector(chooseControlWithOptions(_:)), control.id, key: key)
     options.keyEquivalentModifierMask.insert(.option)
     options.isAlternate = true
     options.image = main.image

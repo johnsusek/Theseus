@@ -30,7 +30,7 @@ final class BrowserTabStrip: NSView {
 
     shown = tabs
     activeId = active
-    row.setViews(tabs.flatMap { tab in buttons(for: tab, isActive: tab.id == active) } + [symbolButton("plus", "New Tab", #selector(Browser.newBrowserTab(_:)), target: nil)], in: .leading)
+    row.setViews(tabs.flatMap { tab in buttons(for: tab, isActive: tab.id == active) } + [symbolButton("plus", String(localized: .menuBrowserNewTab), #selector(Browser.newBrowserTab(_:)), target: nil)], in: .leading)
   }
 
   private func buttons(for tab: (id: String, title: String), isActive: Bool) -> [NSView] {
@@ -45,12 +45,12 @@ final class BrowserTabStrip: NSView {
     button.widthAnchor.constraint(lessThanOrEqualToConstant: 180).isActive = true
     button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     button.menu = NSMenu()
-    button.menu?.addItem(withTitle: "Close Tab", action: #selector(close(_:)), keyEquivalent: "").target = self
+    button.menu?.addItem(withTitle: String(localized: .menuBrowserCloseTab), action: #selector(close(_:)), keyEquivalent: "").target = self
     button.menu?.items.first?.representedObject = tab.id
 
     guard isActive else { return [button] }
 
-    let close = symbolButton("xmark", "Close Tab", #selector(close(_:)), target: self)
+    let close = symbolButton("xmark", String(localized: .menuBrowserCloseTab), #selector(close(_:)), target: self)
 
     close.identifier = NSUserInterfaceItemIdentifier(tab.id)
     return [button, close]

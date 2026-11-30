@@ -18,7 +18,7 @@ private func copyShowingCheck(_ text: String, from button: NSButton) {
   NSPasteboard.general.setString(text, forType: .string)
 
   let image = button.image
-  button.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: "Copied")
+  button.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: String(localized: .transcriptCopied))
 
   Task { @MainActor in
     try? await Task.sleep(for: .seconds(1.5))
@@ -51,11 +51,11 @@ final class CodeButtonsView: NSView {
     self.code = code
     super.init(frame: NSRect(x: 0, y: 0, width: isRunnable ? 44 : 22, height: 18))
 
-    let copyButton = symbolButton("doc.on.doc", label: "Copy", target: self, action: #selector(copyCode(_:)))
+    let copyButton = symbolButton("doc.on.doc", label: String(localized: .transcriptCopy), target: self, action: #selector(copyCode(_:)))
     addSubview(copyButton)
 
     if isRunnable {
-      let run = symbolButton("play", label: "Run in Terminal", target: self, action: #selector(run(_:)))
+      let run = symbolButton("play", label: String(localized: .transcriptRunInTerminal), target: self, action: #selector(run(_:)))
       addSubview(run)
       copyButton.frame.origin.x = 22
     }
@@ -90,7 +90,7 @@ final class TurnFooterView: NSView, CardContent {
     var x = 0.0
 
     if !replies.isEmpty {
-      let button = symbolButton("doc.on.doc", label: "Copy Reply", target: self, action: #selector(copyReplies(_:)))
+      let button = symbolButton("doc.on.doc", label: String(localized: .transcriptCopyReply), target: self, action: #selector(copyReplies(_:)))
       addSubview(button)
       x = button.frame.maxX + 6
     }

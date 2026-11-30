@@ -115,11 +115,11 @@ final class DesktopPane: NSObject, NSWindowDelegate, NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(togglePrivateDesktop(_:)):
-      menuItem.title = isShown ? "Hide Private Desktop" : "Show Private Desktop"
+      menuItem.title = String(localized: isShown ? .menuViewHidePrivateDesktop : .menuViewShowPrivateDesktop)
     case #selector(togglePrivateDesktopDetached(_:)):
-      menuItem.title = isDetached ? "Attach Private Desktop" : "Detach Private Desktop"
+      menuItem.title = String(localized: isDetached ? .menuViewAttachPrivateDesktop : .menuViewDetachPrivateDesktop)
     case #selector(togglePictureInPicture(_:)):
-      menuItem.title = viewController.isInPictureInPicture ? "Exit Picture in Picture" : "Enter Picture in Picture"
+      menuItem.title = String(localized: viewController.isInPictureInPicture ? .menuViewExitPictureInPicture : .menuViewEnterPictureInPicture)
       return viewController.canTogglePictureInPicture
     default:
       break

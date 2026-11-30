@@ -51,7 +51,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.action = #selector(clickRow(_:))
     outline.onReturn = { [unowned self] in openSelection() }
     outline.onResign = { [unowned self] in if !outline.isFocused, outline.numberOfSelectedRows <= 1 { selectCurrent() } }
-    outline.setAccessibilityLabel("Sessions")
+    outline.setAccessibilityLabel(String(localized: .sidebarSessions))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
 
@@ -174,16 +174,16 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard row >= 0, let session = outline.item(atRow: row) as? Session else { return }
 
     let selected = outline.isRowSelected(row) ? selectedSessions : [session]
-    let openItem = menu.addItem(withTitle: "Open in New Window", action: #selector(ProjectWindowController.openInNewWindow(_:)), keyEquivalent: "")
+    let openItem = menu.addItem(withTitle: String(localized: .menuSessionOpenInNewWindow), action: #selector(ProjectWindowController.openInNewWindow(_:)), keyEquivalent: "")
     openItem.target = commandTarget
     openItem.representedObject = selected
     menu.addItem(.separator())
 
     for (title, action) in [
-      ("Mark as Read", #selector(ProjectWindowController.markSessionsRead(_:))),
-      ("Pin", #selector(ProjectWindowController.togglePinned(_:))),
-      ("Rename…", #selector(ProjectWindowController.renameSession(_:))),
-      ("Archive", #selector(ProjectWindowController.toggleArchived(_:)))
+      (String(localized: .menuSessionMarkAsRead), #selector(ProjectWindowController.markSessionsRead(_:))),
+      (String(localized: .menuSessionPin), #selector(ProjectWindowController.togglePinned(_:))),
+      (String(localized: .menuSessionRename), #selector(ProjectWindowController.renameSession(_:))),
+      (String(localized: .menuSessionArchive), #selector(ProjectWindowController.toggleArchived(_:)))
     ] {
       let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
       item.target = commandTarget
@@ -372,7 +372,7 @@ private final class SidebarCell: NSTableCellView {
   init() {
     super.init(frame: .zero)
     identifier = Self.identifier
-    worktree.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: "Worktree")
+    worktree.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: String(localized: .sidebarWorktree))
     worktree.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
     worktree.contentTintColor = .tertiaryLabelColor
     title.maximumNumberOfLines = 1
@@ -493,7 +493,7 @@ private final class SidebarCell: NSTableCellView {
     for label in [date, preview] { label.font = font }
 
     worktree.isHidden = session.worktree == nil
-    worktree.toolTip = session.worktree.map { "Worktree \($0)" }
+    worktree.toolTip = session.worktree.map { String(localized: .sidebarWorktreeNamed(name: $0)) }
     date.stringValue = updatedText(session.lastActive, now: .now)
     // A reused cell may land under the pointer, or leave it, without an enter or exit.
     date.isHidden = !(window.map { bounds.contains(convert($0.mouseLocationOutsideOfEventStream, from: nil)) } ?? false)
@@ -531,7 +531,7 @@ private final class SidebarCell: NSTableCellView {
     dot.isHidden = color == nil
     dot.image = color == nil ? nil : Self.dotImage
     dot.contentTintColor = color
-    dot.setAccessibilityLabel(status == .idle && session.isUnread ? "Unread" : status.title)
+    dot.setAccessibilityLabel(status == .idle && session.isUnread ? String(localized: .sidebarUnread) : status.title)
     if let layer = dot.layer {
       if status == .working && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
         if layer.animation(forKey: "pulse") == nil {

@@ -21,7 +21,7 @@ final class NewConversationView: NSView {
   init() {
     super.init(frame: .zero)
 
-    for (menu, label) in [(other, String(localized: .favoritesOther)), (model, "Model"), (effort, "Effort"), (mode, "Permission Mode")] {
+    for (menu, label) in [(other, String(localized: .favoritesOther)), (model, String(localized: .menuSessionModel)), (effort, String(localized: .menuSessionEffort)), (mode, String(localized: .menuSessionPermissionMode))] {
       menu.isBordered = false
       menu.font = .systemFont(ofSize: NSFont.systemFontSize)
       menu.toolTip = label

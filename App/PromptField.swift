@@ -105,7 +105,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     textView.textContainer?.widthTracksTextView = true
     textView.onSubmit = { [unowned self] in onSend() }
     textView.onDeleteAtStart = { [unowned self] in prefixToText() }
-    textView.setAccessibilityLabel("Prompt")
+    textView.setAccessibilityLabel(String(localized: .promptLabel))
 
     scrollView.documentView = textView
     scrollView.drawsBackground = false
@@ -123,12 +123,12 @@ final class PromptField: NSView, NSTextViewDelegate {
     meter.minValue = 0
     meter.maxValue = 1
     meter.isHidden = true
-    meter.setAccessibilityLabel("Context")
+    meter.setAccessibilityLabel(String(localized: .promptContext))
 
-    agents.setAccessibilityLabel("Agents")
-    changes.setAccessibilityLabel("Changes")
-    desktop.setAccessibilityLabel("Private Desktop")
-    desktop.toolTip = "Driving the Private Desktop"
+    agents.setAccessibilityLabel(String(localized: .promptAgents))
+    changes.setAccessibilityLabel(String(localized: .promptChanges))
+    desktop.setAccessibilityLabel(String(localized: .promptPrivateDesktop))
+    desktop.toolTip = String(localized: .promptPrivateDesktopTip)
 
     prefix.fill = .quaternarySystemFill
     prefix.isHidden = true
@@ -140,7 +140,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     settings.contentTintColor = .secondaryLabelColor
     settings.addItem(withTitle: "")
     settings.isHidden = true
-    settings.setAccessibilityLabel("Model, Effort and Permission Mode")
+    settings.setAccessibilityLabel(String(localized: .promptSettings))
     (settings.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
     settings.setContentCompressionResistancePriority(.required, for: .horizontal)
     NotificationCenter.default.addObserver(self, selector: #selector(fillSettings), name: NSPopUpButton.willPopUpNotification, object: settings)
@@ -276,7 +276,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     changes.isHidden = chips.changedFiles == 0
     changes.text = lineDeltaText(added: chips.added, removed: chips.removed, font: Self.digits, isActive: isActive)
     changes.toolTip = chips.changesTooltip
-    changes.setAccessibilityValue("\(chips.changesTooltip), \(chips.added) lines added, \(chips.removed) removed")
+    changes.setAccessibilityValue(String(localized: .promptChangesValue(summary: chips.changesTooltip, added: chips.added, removed: chips.removed)))
 
     desktop.isHidden = !chips.drivesDesktop
     let tint: NSColor = isActive ? .controlAccentColor : .secondaryLabelColor
@@ -286,7 +286,7 @@ final class PromptField: NSView, NSTextViewDelegate {
   }
 
   private func updateButton() {
-    let label = stops ? "Stop Claude" : "Send"
+    let label = String(localized: stops ? .promptStop : .promptSend)
     let symbol = stops ? "stop.circle.fill" : "arrow.up.circle.fill"
     var tint = NSColor.secondaryLabelColor
 

@@ -146,7 +146,7 @@ final class ActivityRowView: NSView {
       spinner.isHidden = isServer
       icon.isHidden = !isServer
       isServer ? spinner.stopAnimation(nil) : spinner.startAnimation(nil)
-      icon.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Running")?.withSymbolConfiguration(.init(pointSize: 8, weight: .regular))
+      icon.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: String(localized: .controlRunning))?.withSymbolConfiguration(.init(pointSize: 8, weight: .regular))
       icon.contentTintColor = .systemGreen
       let uptime = Int(Date.now.timeIntervalSince(since))
       // Whole seconds, where `durationText` would count tenths under ten.
@@ -156,9 +156,9 @@ final class ActivityRowView: NSView {
     case .finished(let exitCode, let duration):
       let status = ControlStatus(exitCode: exitCode, duration: duration, wasStopped: run.wasStopped, kind: control.kind)
       let (symbol, color, label): (String, NSColor, String) = switch status.tone {
-      case .succeeded: ("checkmark.circle.fill", .systemGreen, "Succeeded")
-      case .failed: ("xmark.octagon.fill", .systemRed, "Failed")
-      case .stopped: ("stop.circle", .secondaryLabelColor, "Stopped")
+      case .succeeded: ("checkmark.circle.fill", .systemGreen, String(localized: .controlSucceeded))
+      case .failed: ("xmark.octagon.fill", .systemRed, String(localized: .controlFailed))
+      case .stopped: ("stop.circle", .secondaryLabelColor, String(localized: .controlStopped))
       }
 
       spinner.isHidden = true
@@ -192,11 +192,11 @@ final class ActivityRowView: NSView {
     let isRunning = actions.contains(.stop)
 
     switch action {
-    case .page: return "Open \(control.address ?? "")"
-    case .log: return "Show Log"
-    case .restart: return isRunning ? "Restart" : (control.kind == .toggle ? "Start Again" : "Run Again")
-    case .stop: return "Stop"
-    case .dismiss: return "Dismiss"
+    case .page: return String(localized: .controlOpenPage(address: control.address ?? ""))
+    case .log: return String(localized: .controlShowLog)
+    case .restart: return String(localized: isRunning ? .controlRestart : (control.kind == .toggle ? .controlStartAgain : .controlRunAgain))
+    case .stop: return String(localized: .controlStop)
+    case .dismiss: return String(localized: .controlDismiss)
     }
   }
 

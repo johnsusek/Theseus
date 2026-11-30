@@ -53,7 +53,7 @@ final class QuestionForm: NSStackView {
   private var others: [(button: NSButton, field: NSTextField)] = []
   /// Whether each question takes several picks.
   private var multiple: [Bool] = []
-  private let send = NSButton(title: "Answer", target: nil, action: nil)
+  private let send = NSButton(title: String(localized: .requestAnswer), target: nil, action: nil)
   private let decide: ([String: String]?) -> Void
   /// Wrapping labels and how far each sits in from the form's padding.
   private var wrapping: [(label: NSTextField, indent: CGFloat)] = []
@@ -75,13 +75,13 @@ final class QuestionForm: NSStackView {
 
     for question in questions { addArrangedSubview(section(question)) }
 
-    let skip = NSButton(title: "Skip", target: self, action: #selector(pressSkip))
+    let skip = NSButton(title: String(localized: .requestSkip), target: self, action: #selector(pressSkip))
     let row = NSStackView(views: [NSView(), skip, send])
 
     send.target = self
     send.action = #selector(pressAnswer)
     send.keyEquivalent = answersOnReturn ? "\r" : ""
-    skip.toolTip = "Decline to Answer"
+    skip.toolTip = String(localized: .requestSkipTip)
     row.spacing = 8
     addArrangedSubview(row)
     row.widthAnchor.constraint(equalTo: widthAnchor, constant: -32).isActive = true
@@ -124,11 +124,11 @@ final class QuestionForm: NSStackView {
     }
 
     // Other takes an answer in the user's own words, as the CLI's own question form does. Typing in its field picks it.
-    let other = question.multiSelect ? NSButton(checkboxWithTitle: "Other:", target: self, action: #selector(picked)) : NSButton(radioButtonWithTitle: "Other:", target: self, action: #selector(picked))
+    let other = question.multiSelect ? NSButton(checkboxWithTitle: String(localized: .requestOther), target: self, action: #selector(picked)) : NSButton(radioButtonWithTitle: String(localized: .requestOther), target: self, action: #selector(picked))
     let field = NSTextField(string: "")
-    field.placeholderString = "Type your own answer"
+    field.placeholderString = String(localized: .requestOtherPlaceholder)
     field.delegate = self
-    field.setAccessibilityLabel("Other Answer")
+    field.setAccessibilityLabel(String(localized: .requestOtherLabel))
     field.widthAnchor.constraint(greaterThanOrEqualToConstant: 200).isActive = true
     let otherRow = NSStackView(views: [other, field])
     otherRow.spacing = 6

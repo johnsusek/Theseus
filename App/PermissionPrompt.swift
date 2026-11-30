@@ -16,8 +16,8 @@ struct PermissionPrompt: Equatable {
   var body: Body
   /// The label for saving the CLI's suggested rules with the answer. Nil when it suggested none.
   var checkbox: String?
-  var allowTitle = "Allow"
-  var denyTitle = "Deny"
+  var allowTitle = String(localized: .permissionAllow)
+  var denyTitle = String(localized: .permissionDeny)
   var isPlan = false
 
   init(toolName: String, displayName: String?, input: JSONValue, description: String?, suggestions: [PermissionUpdate], projectName: String, fileExists: Bool) {
@@ -26,44 +26,44 @@ struct PermissionPrompt: Equatable {
 
     switch toolName {
     case "ExitPlanMode":
-      title = "Approve this plan?"
+      title = String(localized: .permissionPlanTitle)
       symbol = "list.bullet.clipboard"
       body = .markdown(input["plan"]?.string ?? "")
-      allowTitle = "Approve"
-      denyTitle = "Keep Planning"
+      allowTitle = String(localized: .permissionPlanApprove)
+      denyTitle = String(localized: .permissionPlanKeepPlanning)
       isPlan = true
       // Approving a plan sets the mode to continue in, so there are no suggested rules to save with it.
       checkbox = nil
     case "Edit", "MultiEdit", "NotebookEdit":
       let edits = input["edits"]?.array ?? [input]
-      title = "Edit \(file)?"
+      title = String(localized: .permissionEditTitle(file: file))
       symbol = "pencil.line"
       body = .diff(edits.flatMap { editLines(old: $0["old_string"]?.string ?? "", new: $0["new_string"]?.string ?? $0["new_source"]?.string ?? "") })
     case "Write":
-      title = fileExists ? "Replace \(file)?" : "Create \(file)?"
+      title = String(localized: fileExists ? .permissionWriteReplace(file: file) : .permissionWriteCreate(file: file))
       symbol = "doc.badge.plus"
       body = .code((input["content"]?.string ?? "").trimmingCharacters(in: .newlines))
     case "mcp__theseus__set_permission_mode":
       let mode = input["mode"]?.string.map(PermissionMode.init(rawValue:))
-      title = "Switch to \(mode.map(modeName) ?? "another mode")?"
+      title = String(localized: .permissionModeTitle(mode: mode.map(modeName) ?? String(localized: .permissionModeAnother)))
       symbol = "lock.shield"
       body = .text(input["reason"]?.string ?? "")
-      allowTitle = "Switch"
+      allowTitle = String(localized: .permissionModeSwitch)
       // A saved rule would let the model change its own permissions without asking again.
       checkbox = nil
     case "mcp__theseus__set_control":
       let directory = input["directory"]?.string.map { "cd \($0)\n" } ?? ""
-      title = "Save control \(input["title"]?.string ?? input["id"]?.string ?? "")?"
+      title = String(localized: .permissionControlTitle(control: input["title"]?.string ?? input["id"]?.string ?? ""))
       symbol = "switch.2"
       body = .code(directory + (input["command"]?.string ?? "").trimmingCharacters(in: .newlines))
-      allowTitle = "Save"
+      allowTitle = String(localized: .permissionControlSave)
       checkbox = nil
     case "Bash":
-      title = "Run this command?"
+      title = String(localized: .permissionBashTitle)
       symbol = "terminal"
       body = .code((input["command"]?.string ?? "").trimmingCharacters(in: .newlines))
     default:
-      title = "Allow \(displayName ?? toolDisplayName(toolName))?"
+      title = String(localized: .permissionToolTitle(tool: displayName ?? toolDisplayName(toolName)))
       symbol = "hand.raised"
       body = .text(description ?? readableJSON(input))
     }
@@ -105,29 +105,29 @@ func editLines(old: String, new: String) -> [String] {
 func suggestionLabel(_ suggestions: [PermissionUpdate], projectName: String) -> String? {
   guard !suggestions.isEmpty else { return nil }
 
-  func scoped(_ what: String, _ destination: PermissionUpdate.Destination, verb: String = "allow") -> String {
+  func scoped(_ what: String, _ destination: PermissionUpdate.Destination, verb: String = String(localized: .permissionSuggestionAllow)) -> String {
     switch destination {
-    case .session: "\(verb.capitalized) \(what) this session"
-    case .projectSettings, .localSettings: "Always \(verb) \(what) in \(projectName)"
-    case .userSettings: "Always \(verb) \(what) in every project"
-    case .cliArg: "\(verb.capitalized) \(what)"
+    case .session: String(localized: .permissionSuggestionSession(verb: verb.capitalized, what: what))
+    case .projectSettings, .localSettings: String(localized: .permissionSuggestionProject(verb: verb, what: what, project: projectName))
+    case .userSettings: String(localized: .permissionSuggestionEveryProject(verb: verb, what: what))
+    case .cliArg: String(localized: .permissionSuggestionCliArg(verb: verb.capitalized, what: what))
     }
   }
 
   let phrases = suggestions.map { suggestion in
     switch suggestion {
     case .addRules(let rules, let behavior, let destination):
-      scoped(rules.map(ruleText).joined(separator: " and "), destination, verb: behavior == .allow ? "allow" : behavior == .deny ? "deny" : "ask before")
+      scoped(rules.map(ruleText).joined(separator: " and "), destination, verb: String(localized: behavior == .allow ? .permissionSuggestionAllow : behavior == .deny ? .permissionSuggestionDeny : .permissionSuggestionAskBefore))
     case .setMode(.acceptEdits, _):
-      "Allow all edits this session"
+      String(localized: .permissionSuggestionAllEdits)
     case .setMode(.bypassPermissions, _):
-      "Skip permission prompts this session"
+      String(localized: .permissionSuggestionSkipPrompts)
     case .setMode(let mode, _):
-      "Switch to \(mode.rawValue) mode"
+      String(localized: .permissionSuggestionSwitchMode(mode: mode.rawValue))
     case .addDirectories(let directories, let destination):
-      scoped("access to " + directories.map { URL(filePath: $0).lastPathComponent }.joined(separator: " and "), destination)
+      scoped(String(localized: .permissionSuggestionAccess(folders: directories.map { URL(filePath: $0).lastPathComponent }.joined(separator: " and "))), destination)
     default:
-      "Save the suggested permission change"
+      String(localized: .permissionSuggestionOther)
     }
   }
 
@@ -141,13 +141,13 @@ private func ruleText(_ rule: PermissionRule) -> String {
 
   switch rule.toolName {
   case "Bash":
-    return content.isEmpty ? "all commands" : content.replacing(/:\*$/, with: "")
+    return content.isEmpty ? String(localized: .permissionRuleAllCommands) : content.replacing(/:\*$/, with: "")
   case "Edit", "Write", "MultiEdit", "NotebookEdit":
-    return content.isEmpty ? "all edits" : "edits in \(folder)"
+    return content.isEmpty ? String(localized: .permissionRuleAllEdits) : String(localized: .permissionRuleEditsIn(folder: folder))
   case "Read":
-    return content.isEmpty ? "reading files" : "reading \(folder)"
+    return content.isEmpty ? String(localized: .permissionRuleReadingFiles) : String(localized: .permissionRuleReading(folder: folder))
   case "WebFetch":
-    return content.isEmpty ? "fetching pages" : "fetching \(content.replacing(/^domain:/, with: ""))"
+    return content.isEmpty ? String(localized: .permissionRuleFetchingPages) : String(localized: .permissionRuleFetching(domain: content.replacing(/^domain:/, with: "")))
   default:
     return content.isEmpty ? toolDisplayName(rule.toolName) : "\(toolDisplayName(rule.toolName)) \(content)"
   }

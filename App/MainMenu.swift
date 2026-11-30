@@ -26,14 +26,13 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
 func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, controlMenus: any NSMenuDelegate) -> NSMenu {
-  let name = "Theseus"
-  let services = NSMenu(title: "Services")
-  let recent = NSMenu(title: "Open Recent")
-  let projects = NSMenu(title: "Projects")
-  let session = NSMenu(title: "Session")
-  let controls = NSMenu(title: "Controls")
-  let window = NSMenu(title: "Window")
-  let help = NSMenu(title: "Help")
+  let services = NSMenu(title: String(localized: .menuServices))
+  let recent = NSMenu(title: String(localized: .menuOpenRecent))
+  let projects = NSMenu(title: String(localized: .menuProjects))
+  let session = NSMenu(title: String(localized: .menuSession))
+  let controls = NSMenu(title: String(localized: .menuControls))
+  let window = NSMenu(title: String(localized: .menuWindow))
+  let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
 
   recent.delegate = projectMenus
@@ -42,109 +41,109 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   controls.delegate = controlMenus
 
   main.items = [
-    menu(name, [
-      item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+    menu(.menuApp, [
+      item(.menuAppAbout, #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
       .separator(),
       submenu(services),
       .separator(),
-      item("Hide \(name)", #selector(NSApplication.hide(_:)), "h"),
-      item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
-      item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
+      item(.menuAppHide, #selector(NSApplication.hide(_:)), "h"),
+      item(.menuAppHideOthers, #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+      item(.menuAppShowAll, #selector(NSApplication.unhideAllApplications(_:))),
       .separator(),
-      item("Quit \(name)", #selector(NSApplication.terminate(_:)), "q")
+      item(.menuAppQuit, #selector(NSApplication.terminate(_:)), "q")
     ]),
-    menu("File", [
-      item("New Conversation", #selector(AppDelegate.newConversation(_:)), "n"),
-      item("New Window", #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .shift]),
-      item("Open Project…", #selector(AppDelegate.openProject(_:)), "o"),
+    menu(.menuFile, [
+      item(.menuFileNewConversation, #selector(AppDelegate.newConversation(_:)), "n"),
+      item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .shift]),
+      item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
       submenu(recent),
       .separator(),
-      item("Close", #selector(NSWindow.performClose(_:)), "w")
+      item(.menuFileClose, #selector(NSWindow.performClose(_:)), "w")
     ]),
-    menu("Edit", [
-      item("Undo", Selector(("undo:")), "z"),
-      item("Redo", Selector(("redo:")), "z", [.command, .shift]),
+    menu(.menuEdit, [
+      item(.menuEditUndo, Selector(("undo:")), "z"),
+      item(.menuEditRedo, Selector(("redo:")), "z", [.command, .shift]),
       .separator(),
-      item("Cut", #selector(NSText.cut(_:)), "x"),
-      item("Copy", #selector(NSText.copy(_:)), "c"),
-      item("Paste", #selector(NSText.paste(_:)), "v"),
-      item("Paste and Match Style", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
-      item("Delete", #selector(NSText.delete(_:))),
-      item("Select All", #selector(NSText.selectAll(_:)), "a"),
+      item(.menuEditCut, #selector(NSText.cut(_:)), "x"),
+      item(.menuEditCopy, #selector(NSText.copy(_:)), "c"),
+      item(.menuEditPaste, #selector(NSText.paste(_:)), "v"),
+      item(.menuEditPasteAndMatchStyle, #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
+      item(.menuEditDelete, #selector(NSText.delete(_:))),
+      item(.menuEditSelectAll, #selector(NSText.selectAll(_:)), "a"),
       .separator(),
-      menu("Find", [
-        find("Find…", .showFindInterface, "f"),
-        find("Find and Replace…", .showReplaceInterface, "f", [.command, .option]),
-        find("Find Next", .nextMatch, "g"),
-        find("Find Previous", .previousMatch, "g", [.command, .shift]),
-        find("Use Selection for Find", .setSearchString, "e"),
-        item("Jump to Selection", #selector(NSResponder.centerSelectionInVisibleArea(_:)), "j")
+      menu(.menuEditFind, [
+        find(.menuFindFind, .showFindInterface, "f"),
+        find(.menuFindFindAndReplace, .showReplaceInterface, "f", [.command, .option]),
+        find(.menuFindFindNext, .nextMatch, "g"),
+        find(.menuFindFindPrevious, .previousMatch, "g", [.command, .shift]),
+        find(.menuFindUseSelectionForFind, .setSearchString, "e"),
+        item(.menuFindJumpToSelection, #selector(NSResponder.centerSelectionInVisibleArea(_:)), "j")
       ]),
-      menu("Spelling and Grammar", [
-        item("Show Spelling and Grammar", #selector(NSText.showGuessPanel(_:)), ":"),
-        item("Check Document Now", #selector(NSText.checkSpelling(_:)), ";"),
+      menu(.menuEditSpellingAndGrammar, [
+        item(.menuSpellingShowSpellingAndGrammar, #selector(NSText.showGuessPanel(_:)), ":"),
+        item(.menuSpellingCheckDocumentNow, #selector(NSText.checkSpelling(_:)), ";"),
         .separator(),
-        item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
-        item("Check Grammar With Spelling", #selector(NSTextView.toggleGrammarChecking(_:))),
-        item("Correct Spelling Automatically", #selector(NSTextView.toggleAutomaticSpellingCorrection(_:)))
+        item(.menuSpellingCheckSpellingWhileTyping, #selector(NSTextView.toggleContinuousSpellChecking(_:))),
+        item(.menuSpellingCheckGrammarWithSpelling, #selector(NSTextView.toggleGrammarChecking(_:))),
+        item(.menuSpellingCorrectSpellingAutomatically, #selector(NSTextView.toggleAutomaticSpellingCorrection(_:)))
       ]),
-      menu("Substitutions", [
-        item("Show Substitutions", #selector(NSTextView.orderFrontSubstitutionsPanel(_:))),
+      menu(.menuEditSubstitutions, [
+        item(.menuSubstitutionsShowSubstitutions, #selector(NSTextView.orderFrontSubstitutionsPanel(_:))),
         .separator(),
-        item("Smart Copy/Paste", #selector(NSTextView.toggleSmartInsertDelete(_:))),
-        item("Smart Quotes", #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:))),
-        item("Smart Dashes", #selector(NSTextView.toggleAutomaticDashSubstitution(_:))),
-        item("Smart Links", #selector(NSTextView.toggleAutomaticLinkDetection(_:))),
-        item("Data Detectors", #selector(NSTextView.toggleAutomaticDataDetection(_:))),
-        item("Text Replacement", #selector(NSTextView.toggleAutomaticTextReplacement(_:)))
+        item(.menuSubstitutionsSmartCopyPaste, #selector(NSTextView.toggleSmartInsertDelete(_:))),
+        item(.menuSubstitutionsSmartQuotes, #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:))),
+        item(.menuSubstitutionsSmartDashes, #selector(NSTextView.toggleAutomaticDashSubstitution(_:))),
+        item(.menuSubstitutionsSmartLinks, #selector(NSTextView.toggleAutomaticLinkDetection(_:))),
+        item(.menuSubstitutionsDataDetectors, #selector(NSTextView.toggleAutomaticDataDetection(_:))),
+        item(.menuSubstitutionsTextReplacement, #selector(NSTextView.toggleAutomaticTextReplacement(_:)))
       ]),
-      menu("Transformations", [
-        item("Make Upper Case", #selector(NSResponder.uppercaseWord(_:))),
-        item("Make Lower Case", #selector(NSResponder.lowercaseWord(_:))),
-        item("Capitalize", #selector(NSResponder.capitalizeWord(_:)))
+      menu(.menuEditTransformations, [
+        item(.menuTransformationsMakeUpperCase, #selector(NSResponder.uppercaseWord(_:))),
+        item(.menuTransformationsMakeLowerCase, #selector(NSResponder.lowercaseWord(_:))),
+        item(.menuTransformationsCapitalize, #selector(NSResponder.capitalizeWord(_:)))
       ]),
-      menu("Speech", [
-        item("Start Speaking", #selector(NSTextView.startSpeaking(_:))),
-        item("Stop Speaking", #selector(NSTextView.stopSpeaking(_:)))
+      menu(.menuEditSpeech, [
+        item(.menuSpeechStartSpeaking, #selector(NSTextView.startSpeaking(_:))),
+        item(.menuSpeechStopSpeaking, #selector(NSTextView.stopSpeaking(_:)))
       ])
     ]),
-    menu("View", [
-      item("Show Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
-      menu("Sort By", sidebarMenuItems(.order)),
-      menu("Group By", sidebarMenuItems(.grouping)),
-      menu("Last Message", sidebarMenuItems(.messageAge)),
-      menu("Last Response", (0...5).map { item([0: "None", 1: "1 Line"][$0] ?? "\($0) Lines", #selector(ProjectWindowController.showResponseLines(_:)), tag: $0) }),
-      item("Show Last Prompt", #selector(ProjectWindowController.toggleLastPrompt(_:))),
+    menu(.menuView, [
+      item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+      menu(.menuViewSortBy, sidebarMenuItems(.order)),
+      menu(.menuViewGroupBy, sidebarMenuItems(.grouping)),
+      menu(.menuViewLastMessage, sidebarMenuItems(.messageAge)),
+      menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(ProjectWindowController.showResponseLines(_:)), tag: $0) }),
+      item(.menuViewShowLastPrompt, #selector(ProjectWindowController.toggleLastPrompt(_:))),
       .separator(),
-      item("Show Agents", #selector(ConversationController.showAgents(_:)), "a", [.command, .control]),
-      item("Show Changes", #selector(ConversationController.showChanges(_:)), "c", [.command, .control]),
-      item("Show Verbose Transcript", #selector(ConversationController.toggleVerboseTranscript(_:))),
-      item("Show History", #selector(ConversationController.toggleHistory(_:)), "y"),
+      item(.menuViewShowAgents, #selector(ConversationController.showAgents(_:)), "a", [.command, .control]),
+      item(.menuViewShowChanges, #selector(ConversationController.showChanges(_:)), "c", [.command, .control]),
+      item(.menuViewShowVerboseTranscript, #selector(ConversationController.toggleVerboseTranscript(_:))),
+      item(.menuViewShowHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
       .separator(),
-      item("Show Browser", #selector(Browser.toggleBrowser(_:)), "b", [.command, .option]),
-      item("Detach Browser", #selector(Browser.toggleBrowserDetached(_:))),
-      item("Show Preview", #selector(Preview.togglePreview(_:))),
-      item("Detach Preview", #selector(Preview.togglePreviewDetached(_:))),
-      item("Show Private Desktop", #selector(DesktopPane.togglePrivateDesktop(_:))),
-      item("Detach Private Desktop", #selector(DesktopPane.togglePrivateDesktopDetached(_:))),
-      item("Enter Picture in Picture", #selector(DesktopPane.togglePictureInPicture(_:))),
+      item(.menuViewShowBrowser, #selector(Browser.toggleBrowser(_:)), "b", [.command, .option]),
+      item(.menuViewDetachBrowser, #selector(Browser.toggleBrowserDetached(_:))),
+      item(.menuViewShowPreview, #selector(Preview.togglePreview(_:))),
+      item(.menuViewDetachPreview, #selector(Preview.togglePreviewDetached(_:))),
+      item(.menuViewShowPrivateDesktop, #selector(DesktopPane.togglePrivateDesktop(_:))),
+      item(.menuViewDetachPrivateDesktop, #selector(DesktopPane.togglePrivateDesktopDetached(_:))),
+      item(.menuViewEnterPictureInPicture, #selector(DesktopPane.togglePictureInPicture(_:))),
       .separator(),
-      item("Show Toolbar", #selector(NSWindow.toggleToolbarShown(_:))),
-      item("Customize Toolbar…", #selector(NSWindow.runToolbarCustomizationPalette(_:))),
-      menu("Toolbar Style", ToolbarOption.allCases.map { item($0.title, #selector(AppDelegate.toggleToolbarOption(_:)), tag: $0.rawValue) }),
+      item(.menuViewShowToolbar, #selector(NSWindow.toggleToolbarShown(_:))),
+      item(.menuViewCustomizeToolbar, #selector(NSWindow.runToolbarCustomizationPalette(_:))),
+      menu(.menuViewToolbarStyle, ToolbarOption.allCases.map { item($0.title, #selector(AppDelegate.toggleToolbarOption(_:)), tag: $0.rawValue) }),
       .separator(),
-      item("Show Archived Sessions", #selector(ProjectWindowController.toggleArchivedSessions(_:))),
+      item(.menuViewShowArchivedSessions, #selector(ProjectWindowController.toggleArchivedSessions(_:))),
       .separator(),
-      item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
+      item(.menuViewEnterFullScreen, #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
     ]),
-    menu("Browser", [
-      item("Open Location…", #selector(Browser.openBrowserLocation(_:)), "l"),
-      item("New Tab", #selector(Browser.newBrowserTab(_:)), "t", [.command, .option]),
-      item("Close Tab", #selector(Browser.closeBrowserTab(_:)), "w", [.command, .option]),
+    menu(.menuBrowser, [
+      item(.menuBrowserOpenLocation, #selector(Browser.openBrowserLocation(_:)), "l"),
+      item(.menuBrowserNewTab, #selector(Browser.newBrowserTab(_:)), "t", [.command, .option]),
+      item(.menuBrowserCloseTab, #selector(Browser.closeBrowserTab(_:)), "w", [.command, .option]),
       .separator(),
-      item("Back", #selector(Browser.browserBack(_:)), "["),
-      item("Forward", #selector(Browser.browserForward(_:)), "]"),
-      item("Reload Page", #selector(Browser.reloadBrowserPage(_:)), "r")
+      item(.menuBrowserBack, #selector(Browser.browserBack(_:)), "["),
+      item(.menuBrowserForward, #selector(Browser.browserForward(_:)), "]"),
+      item(.menuBrowserReloadPage, #selector(Browser.reloadBrowserPage(_:)), "r")
     ]),
     submenu(controls),
     submenu(projects),
@@ -154,31 +153,31 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   ]
 
   session.items = [
-    item("Allow", #selector(ConversationController.allowRequest(_:)), "\r"),
-    item("Deny", #selector(ConversationController.denyRequest(_:)), "d"),
+    item(.menuSessionAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
+    item(.menuSessionDeny, #selector(ConversationController.denyRequest(_:)), "d"),
     .separator(),
-    item("Open in New Window", #selector(ProjectWindowController.openInNewWindow(_:))),
-    item("Mark as Read", #selector(ProjectWindowController.markSessionsRead(_:))),
-    item("Pin", #selector(ProjectWindowController.togglePinned(_:))),
-    item("Rename…", #selector(ProjectWindowController.renameSession(_:))),
-    item("Archive", #selector(ProjectWindowController.toggleArchived(_:))),
+    item(.menuSessionOpenInNewWindow, #selector(ProjectWindowController.openInNewWindow(_:))),
+    item(.menuSessionMarkAsRead, #selector(ProjectWindowController.markSessionsRead(_:))),
+    item(.menuSessionPin, #selector(ProjectWindowController.togglePinned(_:))),
+    item(.menuSessionRename, #selector(ProjectWindowController.renameSession(_:))),
+    item(.menuSessionArchive, #selector(ProjectWindowController.toggleArchived(_:))),
     .separator(),
-    item("Stop", #selector(ConversationController.stopSession(_:)), "."),
+    item(.menuSessionStop, #selector(ConversationController.stopSession(_:)), "."),
     .separator(),
-    sessionSubmenu(String(localized: .favoritesMenu), .favorites),
-    sessionSubmenu("Model", .model),
-    sessionSubmenu("Effort", .effort),
-    item("Fast Mode", #selector(ConversationController.toggleFastMode(_:))),
-    sessionSubmenu("Permission Mode", .mode)
+    sessionSubmenu(.favoritesMenu, .favorites),
+    sessionSubmenu(.menuSessionModel, .model),
+    sessionSubmenu(.menuSessionEffort, .effort),
+    item(.menuSessionFastMode, #selector(ConversationController.toggleFastMode(_:))),
+    sessionSubmenu(.menuSessionPermissionMode, .mode)
   ]
 
   window.items = [
-    item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
-    item("Zoom", #selector(NSWindow.performZoom(_:))),
+    item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
+    item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
     .separator(),
-    item("Private Desktop", #selector(AppDelegate.showPrivateDesktop(_:))),
+    item(.menuWindowPrivateDesktop, #selector(AppDelegate.showPrivateDesktop(_:))),
     .separator(),
-    item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))
+    item(.menuWindowBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
   ]
 
   NSApp.servicesMenu = services
@@ -188,8 +187,8 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
 }
 
 @MainActor
-private func item(_ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0) -> NSMenuItem {
-  let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+private func item(_ title: LocalizedStringResource, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0) -> NSMenuItem {
+  let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: key)
   item.keyEquivalentModifierMask = modifiers
   item.tag = tag
   return item
@@ -197,7 +196,7 @@ private func item(_ title: String, _ action: Selector, _ key: String = "", _ mod
 
 /// The text finder reads which command to run from the item's tag.
 @MainActor
-private func find(_ title: String, _ action: NSTextFinder.Action, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+private func find(_ title: LocalizedStringResource, _ action: NSTextFinder.Action, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
   item(title, #selector(NSResponder.performTextFinderAction(_:)), key, modifiers, tag: action.rawValue)
 }
 
@@ -209,15 +208,15 @@ private func submenu(_ menu: NSMenu) -> NSMenuItem {
 }
 
 @MainActor
-private func sessionSubmenu(_ title: String, _ kind: SessionMenu) -> NSMenuItem {
-  let item = submenu(NSMenu(title: title))
+private func sessionSubmenu(_ title: LocalizedStringResource, _ kind: SessionMenu) -> NSMenuItem {
+  let item = submenu(NSMenu(title: String(localized: title)))
   item.tag = kind.rawValue
   return item
 }
 
 @MainActor
-private func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
-  let menu = NSMenu(title: title)
+private func menu(_ title: LocalizedStringResource, _ items: [NSMenuItem]) -> NSMenuItem {
+  let menu = NSMenu(title: String(localized: title))
   menu.items = items
   return submenu(menu)
 }

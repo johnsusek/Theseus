@@ -6,9 +6,9 @@ enum SidebarMenu: CaseIterable {
 
   var title: String {
     switch self {
-    case .messageAge: "Last Message"
-    case .grouping: "Group By"
-    case .order: "Sort By"
+    case .messageAge: String(localized: .menuViewLastMessage)
+    case .grouping: String(localized: .menuViewGroupBy)
+    case .order: String(localized: .menuViewSortBy)
     }
   }
 
@@ -43,8 +43,8 @@ func sidebarMenuItems(_ kind: SidebarMenu) -> [NSMenuItem] {
   switch kind {
   case .messageAge:
     let action = #selector(ProjectWindowController.changeSidebarMessageAge(_:))
-    let custom = item("Custom…", #selector(ProjectWindowController.customSidebarMessageAge(_:)), 0)
-    return [item("Any Time", action, 0), .separator()] + SidebarStyle.messageAges.map { item(SidebarStyle.messageAgeTitle($0), action, $0) } + [.separator(), custom]
+    let custom = item(String(localized: .sidebarMessageAgeCustom), #selector(ProjectWindowController.customSidebarMessageAge(_:)), 0)
+    return [item(String(localized: .sidebarMessageAgeAnyTime), action, 0), .separator()] + SidebarStyle.messageAges.map { item(SidebarStyle.messageAgeTitle($0), action, $0) } + [.separator(), custom]
   case .grouping:
     return SidebarStyle.Grouping.allCases.map { item($0.title, #selector(ProjectWindowController.groupSidebar(_:)), $0.rawValue) }
   case .order:
@@ -77,11 +77,11 @@ extension ProjectWindowController: NSMenuItemValidation {
     let field = NSTextField(string: SidebarSettings.shared.style.messageAge.map(String.init) ?? "")
 
     field.frame = NSRect(x: 0, y: 0, width: 80, height: 22)
-    field.placeholderString = "Hours"
-    alert.messageText = "Show Sessions From the Last"
+    field.placeholderString = String(localized: .sidebarMessageAgeHours)
+    alert.messageText = String(localized: .sidebarMessageAgePrompt)
     alert.accessoryView = field
-    alert.addButton(withTitle: "Show")
-    alert.addButton(withTitle: "Cancel")
+    alert.addButton(withTitle: String(localized: .sidebarMessageAgeShow))
+    alert.addButton(withTitle: String(localized: .commonCancel))
     alert.window.initialFirstResponder = field
 
     alert.beginSheetModal(for: window) { response in
@@ -114,19 +114,19 @@ extension ProjectWindowController: NSMenuItemValidation {
   @objc func markSessionsRead(_ sender: Any?) {
     let sessions = commandSessions(sender)
 
-    perform("Could Not Mark Conversations as Read") {
+    perform(String(localized: .sidebarMarkReadFailed)) {
       for session in sessions { try app.markRead(session) }
     }
   }
 
   /// Session > Pin and the sidebar's context menu.
   @objc func togglePinned(_ sender: Any?) {
-    toggleFlag(sender, \.isPinned, failure: "Could Not Save Pin Changes", set: app.workspace.setPinned)
+    toggleFlag(sender, \.isPinned, failure: String(localized: .sidebarPinFailed), set: app.workspace.setPinned)
   }
 
   /// Session > Archive and the sidebar's context menu.
   @objc func toggleArchived(_ sender: Any?) {
-    toggleFlag(sender, \.isArchived, failure: "Could Not Save Archive Changes", set: app.workspace.setArchived)
+    toggleFlag(sender, \.isArchived, failure: String(localized: .sidebarArchiveFailed), set: app.workspace.setArchived)
   }
 
   /// Session > Rename… and the sidebar's context menu: a sheet with the title to edit. An empty title goes back to the CLI's own.
@@ -139,17 +139,17 @@ extension ProjectWindowController: NSMenuItemValidation {
     let field = NSTextField(string: session.rowTitle)
 
     field.frame = NSRect(x: 0, y: 0, width: 300, height: 22)
-    alert.messageText = "Rename Conversation"
+    alert.messageText = String(localized: .sidebarRenameTitle)
     alert.accessoryView = field
-    alert.addButton(withTitle: "Rename")
-    alert.addButton(withTitle: "Cancel")
+    alert.addButton(withTitle: String(localized: .sidebarRenameConfirm))
+    alert.addButton(withTitle: String(localized: .commonCancel))
     alert.window.initialFirstResponder = field
 
     alert.beginSheetModal(for: window) { [unowned self] response in
       guard response == .alertFirstButtonReturn else { return }
 
       let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-      perform("The Session Could Not Be Renamed") { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
+      perform(String(localized: .sidebarRenameFailed)) { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
     }
   }
 
@@ -189,21 +189,21 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(customSidebarMessageAge(_:)):
       let custom = style.messageAge.flatMap { SidebarStyle.messageAges.contains($0) ? nil : $0 }
       menuItem.state = custom == nil ? .off : .on
-      menuItem.title = custom.map { "Custom (\(SidebarStyle.messageAgeTitle($0)))…" } ?? "Custom…"
-    case #selector(toggleLastPrompt(_:)): menuItem.title = style.showsPrompt ? "Hide Last Prompt" : "Show Last Prompt"
-    case #selector(toggleArchivedSessions(_:)): menuItem.title = style.showsArchived ? "Hide Archived Sessions" : "Show Archived Sessions"
+      menuItem.title = custom.map { String(localized: .sidebarMessageAgeCustomValue(age: SidebarStyle.messageAgeTitle($0))) } ?? String(localized: .sidebarMessageAgeCustom)
+    case #selector(toggleLastPrompt(_:)): menuItem.title = String(localized: style.showsPrompt ? .menuViewHideLastPrompt : .menuViewShowLastPrompt)
+    case #selector(toggleArchivedSessions(_:)): menuItem.title = String(localized: style.showsArchived ? .menuViewHideArchivedSessions : .menuViewShowArchivedSessions)
     case #selector(openInNewWindow(_:)):
       let sessions = commandSessions(menuItem)
-      menuItem.title = sessions.count > 1 ? "Open in New Windows" : "Open in New Window"
+      menuItem.title = String(localized: sessions.count > 1 ? .menuSessionOpenInNewWindows : .menuSessionOpenInNewWindow)
       return !sessions.isEmpty
     case #selector(markSessionsRead(_:)): return commandSessions(menuItem).contains(where: \.isUnread)
     case #selector(togglePinned(_:)):
       let sessions = commandSessions(menuItem)
-      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? "Unpin" : "Pin"
+      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? String(localized: .menuSessionUnpin) : String(localized: .menuSessionPin)
       return !sessions.isEmpty
     case #selector(toggleArchived(_:)):
       let sessions = commandSessions(menuItem)
-      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? "Unarchive" : "Archive"
+      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuSessionUnarchive) : String(localized: .menuSessionArchive)
       return !sessions.isEmpty
     case #selector(renameSession(_:)): return commandSessions(menuItem).count == 1
     default: break

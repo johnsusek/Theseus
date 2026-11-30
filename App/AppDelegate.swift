@@ -106,10 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     if working > 0 {
       let alert = NSAlert()
-      alert.messageText = working == 1 ? "A conversation is still running." : "\(working) conversations are still running."
-      alert.informativeText = "Quitting Theseus stops \(working == 1 ? "its turn" : "their turns") where \(working == 1 ? "it is" : "they are"). You can resume \(working == 1 ? "it" : "them") later."
-      alert.addButton(withTitle: "Quit")
-      alert.addButton(withTitle: "Cancel")
+      alert.messageText = working == 1 ? String(localized: .quitRunningOne) : String(localized: .quitRunningMany(count: working))
+      alert.informativeText = String(localized: working == 1 ? .quitRunningDetailOne : .quitRunningDetailMany)
+      alert.addButton(withTitle: String(localized: .quitConfirm))
+      alert.addButton(withTitle: String(localized: .commonCancel))
 
       if alert.runModal() != .alertFirstButtonReturn { return .terminateCancel }
     }
@@ -317,10 +317,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let listing = self.listing
     let front = (NSApp.mainWindow?.windowController as? ProjectWindowController)?.project
 
-    if menu.title == "Projects" {
+    if menu.title == String(localized: .menuProjects) {
       menu.items = projectItems([listing.shown, listing.recent], current: front, action: #selector(showProject(_:)), target: self)
 
-      if menu.numberOfItems == 0 { menu.addItem(withTitle: "No Projects", action: nil, keyEquivalent: "").isEnabled = false }
+      if menu.numberOfItems == 0 { menu.addItem(withTitle: String(localized: .projectsNone), action: nil, keyEquivalent: "").isEnabled = false }
 
       return
     }
@@ -331,7 +331,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     if menu.numberOfItems > 0 { menu.addItem(.separator()) }
 
-    menu.addItem(withTitle: "Clear Menu", action: #selector(NSDocumentController.clearRecentDocuments(_:)), keyEquivalent: "").target = NSDocumentController.shared
+    menu.addItem(withTitle: String(localized: .menuOpenRecentClear), action: #selector(NSDocumentController.clearRecentDocuments(_:)), keyEquivalent: "").target = NSDocumentController.shared
   }
 
   /// The menus have no shortcuts, so AppKit need not rebuild them to look for one on every key press.
@@ -351,9 +351,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     guard run.needsAttention || tookLong, !isWatched else { return }
 
     let content = UNMutableNotificationContent()
-    content.title = run.failed ? "\(control.title) \(control.kind == .toggle ? "Quit" : "Failed")" : "\(control.title) Finished"
+    content.title = String(localized: run.failed ? (control.kind == .toggle ? .notificationControlQuit(control: control.title) : .notificationControlFailed(control: control.title)) : .notificationControlFinished(control: control.title))
     content.subtitle = project.project.lastPathComponent
-    content.body = run.lastLine ?? "Exit code \(exitCode)"
+    content.body = run.lastLine ?? String(localized: .notificationControlExitCode(code: Int(exitCode)))
     content.sound = .default
     content.userInfo = ["project": project.project.path]
 

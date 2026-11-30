@@ -9,17 +9,17 @@ final class HistoryPage: NSStackView {
     super.init(frame: .zero)
 
     let search = NSSearchField()
-    search.placeholderString = "Search History"
+    search.placeholderString = String(localized: .historySearch)
     search.target = self
     search.action = #selector(searchHistory(_:))
     search.widthAnchor.constraint(equalToConstant: 200).isActive = true
 
-    let hide = NSButton(title: "Hide History", target: nil, action: #selector(ConversationController.toggleHistory(_:)))
+    let hide = NSButton(title: String(localized: .conversationMenuHideHistory), target: nil, action: #selector(ConversationController.toggleHistory(_:)))
     hide.isBordered = false
     hide.contentTintColor = .linkColor
     hide.font = .systemFont(ofSize: 13)
 
-    let heading = NSTextField(labelWithString: "History")
+    let heading = NSTextField(labelWithString: String(localized: .historyTitle))
     heading.font = .systemFont(ofSize: 22, weight: .bold)
     let trailing = NSStackView(views: [search, hide])
     trailing.spacing = 16

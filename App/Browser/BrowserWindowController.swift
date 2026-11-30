@@ -11,7 +11,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     super.init(window: window)
 
-    window.title = "Browser"
+    window.title = String(localized: .browserTitle)
     window.isReleasedWhenClosed = false
     window.tabbingMode = .disallowed
     window.contentMinSize = NSSize(width: 320, height: 240)
