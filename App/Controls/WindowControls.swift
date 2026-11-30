@@ -53,7 +53,7 @@ final class WindowControls: NSObject, NSMenuItemValidation {
       problem: project.problem,
       controls: controls,
       running: Set(project.runs.filter(\.value.isRunning).keys),
-      unapproved: Set(controls.filter { !project.isApproved($0) }.map(\.id)),
+      unapproved: Set(controls.filter { !project.isApproved($0, values: values.values(for: $0, in: project.project)) }.map(\.id)),
       lacking: Set(controls.filter { $0.lacksValues(values.values(for: $0, in: project.project)) }.map(\.id)),
       last: last
     )
@@ -113,6 +113,7 @@ final class WindowControls: NSObject, NSMenuItemValidation {
   func run(_ control: Control, askingOptions: Bool = false) async {
     guard let project else { return }
 
+    let lastKey = lastKey
     var picked = values.values(for: control, in: project.project)
 
     if askingOptions || control.lacksValues(picked) {
@@ -121,16 +122,18 @@ final class WindowControls: NSObject, NSMenuItemValidation {
       picked = chosen
     }
 
-    if !project.isApproved(control) {
-      guard await confirm(control, values: picked) else { return }
-
-      project.approve(control)
-    }
-
-    if let lastKey { UserDefaults.standard.set(control.id, forKey: lastKey) }
-
     do {
-      try await project.start(control.id, values: picked)
+      if !project.isApproved(control, values: picked) {
+        let command = try control.rendered(picked)
+        let directory = try project.workingDirectory(for: control)
+        guard await confirm(control, command: command, directory: directory) else { return }
+
+        project.approve(control, command: command, directory: directory)
+      }
+
+      try await project.start(control, values: picked)
+
+      if let lastKey { UserDefaults.standard.set(control.id, forKey: lastKey) }
     } catch {
       await report("Couldn’t Run \(control.title)", error.localizedDescription)
     }
@@ -143,6 +146,8 @@ final class WindowControls: NSObject, NSMenuItemValidation {
     Task {
       project.stop(control.id)
       _ = await project.wait(for: control.id, limit: .seconds(10))
+      guard self.project === project else { return }
+
       await run(control)
     }
   }
@@ -165,19 +170,9 @@ final class WindowControls: NSObject, NSMenuItemValidation {
     return values.values(for: control, in: project.project)
   }
 
-  private func confirm(_ control: Control, values: [String: String]) async -> Bool {
-    guard let project, let window else { return false }
+  private func confirm(_ control: Control, command: String, directory: URL) async -> Bool {
+    guard let window else { return false }
 
-    let command: String
-
-    do {
-      command = try control.rendered(values)
-    } catch {
-      await report("Couldn’t Run \(control.title)", error.localizedDescription)
-      return false
-    }
-
-    let directory = control.directory.map { project.project.appending(path: $0) } ?? project.project
     let shown = NSTextField(wrappingLabelWithString: command)
     shown.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
     shown.isSelectable = true

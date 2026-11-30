@@ -198,13 +198,18 @@ struct ControlTests {
     defer { try? FileManager.default.removeItem(at: file) }
 
     let project = URL(filePath: "/tmp/project")
-    ControlApprovals(file: file).approve(build, in: project)
+    let command = try build.rendered([:])
+    let approved = build.approvalHash(command: command, directory: project)
+    ControlApprovals(file: file).approve(approved, in: project)
 
     let reread = ControlApprovals(file: file)
     var changed = build
     changed.command = "rm -rf ~"
-    #expect(reread.isApproved(build, in: project))
-    #expect(!reread.isApproved(build, in: URL(filePath: "/tmp/clone")))
-    #expect(!reread.isApproved(changed, in: project))
+    let otherCommand = try build.rendered(["config": "Release"])
+    #expect(reread.isApproved(approved, in: project))
+    #expect(!reread.isApproved(approved, in: URL(filePath: "/tmp/clone")))
+    #expect(!reread.isApproved(changed.approvalHash(command: changed.command, directory: project), in: project))
+    #expect(!reread.isApproved(build.approvalHash(command: otherCommand, directory: project), in: project))
+    #expect(!reread.isApproved(build.approvalHash(command: command, directory: project.appending(path: "subfolder")), in: project))
   }
 }

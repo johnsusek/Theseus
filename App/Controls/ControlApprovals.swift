@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Which control definitions the user allowed, by `Control.approvalHash` per project path. Kept outside the project,
+/// Which rendered commands the user allowed, by hash per project path. Kept outside the project,
 /// so a cloned or pulled controls file cannot carry approvals of its own.
 @MainActor
 @Observable
@@ -25,10 +25,10 @@ final class ControlApprovals {
     }
   }
 
-  func isApproved(_ control: Control, in project: URL) -> Bool { hashes[project.standardizedFileURL.path]?.contains(control.approvalHash) == true }
+  func isApproved(_ hash: String, in project: URL) -> Bool { hashes[project.standardizedFileURL.path]?.contains(hash) == true }
 
-  func approve(_ control: Control, in project: URL) {
-    hashes[project.standardizedFileURL.path, default: []].insert(control.approvalHash)
+  func approve(_ hash: String, in project: URL) {
+    hashes[project.standardizedFileURL.path, default: []].insert(hash)
 
     do {
       let encoder = JSONEncoder()

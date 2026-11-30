@@ -10,6 +10,7 @@ struct ControlRun: Equatable {
   /// How long a run that ended well stays in the window's status and the Activity list.
   static let lingers: TimeInterval = 5
 
+  let id = UUID()
   var state: State
   /// The last line of output with text in it, without terminal escapes, while it runs and after.
   var lastLine: String?

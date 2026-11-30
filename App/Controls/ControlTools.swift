@@ -27,9 +27,8 @@ enum ControlTools {
       hostTool("set_control", "Adds or replaces a project control, a button or toggle in Theseus that runs a shell command for the user, with a param for each of the command's flags.", definition, optional: ["directory", "symbol", "group", "help", "url", "params"], asksPermission: true, check: { _ = try ControlFile.control(from: JSONEncoder().encode($0)) }, for: session) { call, session in
         let control = try ControlFile.control(from: JSONEncoder().encode(call.arguments))
         let project = controls.project(session.workingDirectory)
-        // Only a card the user answered approves the command; auto mode's classifier and allow rules do not.
-        try project.set(control, approved: call.wasAllowed)
-        return project.isApproved(control) ? "Saved \(control.title); the user can run it from Theseus." : "Saved \(control.title); it waits for the user's approval in Theseus before it runs."
+        try project.set(control)
+        return project.isApproved(control, values: [:]) ? "Saved \(control.title); its default command is approved." : "Saved \(control.title); the user can review and approve its command from Theseus's Run menu."
       },
       hostTool("remove_control", "Removes a project control.", ["id": ["type": "string"]], for: session) { call, session in
         let id = try call.string("id")
@@ -47,10 +46,10 @@ enum ControlTools {
 
         switch (action, control.kind) {
         case ("run", .button):
-          try await project.start(control.id, values: values, forAgent: true)
+          try await project.start(control, values: values, forAgent: true)
           return try await result(of: control, in: project, waiting: .seconds(600))
         case ("start", .toggle):
-          try await project.start(control.id, values: values, forAgent: true)
+          try await project.start(control, values: values, forAgent: true)
           return try await result(of: control, in: project, waiting: .seconds(2))
         case ("stop", .toggle):
           guard project.runs[control.id]?.isRunning == true else { throw ToolFailure("\(control.title) is not running.") }

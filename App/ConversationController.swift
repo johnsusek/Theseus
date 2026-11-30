@@ -153,6 +153,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     markReadIfShown()
 
     if isShown {
+      host.controls.show(app.controls.project(browserFolder), for: self)
       host.retitle()
       host.sidebar.current = session
     }

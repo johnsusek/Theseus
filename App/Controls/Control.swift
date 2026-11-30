@@ -211,6 +211,11 @@ extension Control {
     let text = OrderedJSON.fields([("command", .string(command)), ("directory", directory.map(OrderedJSON.string) ?? .null), ("params", .list(unlabeled))]).text()
     return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
   }
+
+  func approvalHash(command: String, directory: URL) -> String {
+    let text = OrderedJSON.list([.string(approvalHash), .string(command), .string(directory.path)]).text()
+    return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+  }
 }
 
 extension Control.Param {

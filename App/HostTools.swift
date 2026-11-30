@@ -14,7 +14,7 @@ enum HostTools {
     - End every turn in which you changed files, ran commands or did multi-step work with a call to wrap_up, made as soon as the work is done and before you write any summary. Theseus draws its recap as a card under the turn, with the question and reply buttons when the user has a decision to make, so the recap is the turn's summary. Text written just before the call shows right above the card and repeats it, so write none. After the call, write a closing message only for what the recap leaves out, such as details or findings the user needs; if the recap says it all, end the turn without one. Skip wrap_up for short answers and conversation.
     - Theseus has a browser of its own, which the Claude_Browser tools drive. When the user asks to see, open or preview a web page, a local HTML file or the project's dev server, open it there with preview_start, not in their own browser and not with show_file.
     - Call notify only when a task that ran for several minutes finishes or when you are blocked on the user's answer, since they may have switched to another app.
-    - The user runs project tasks from Theseus's controls, which you keep current: whenever you write, change or delete a script, npm script or Makefile target, call set_control or remove_control for it before you wrap up the turn. When the user asks you to run something a second time, such as "run the tests again", save it with set_control, then run it with run_control. Run any task that has a control with run_control, not Bash. Never edit .claude/theseus-controls.json yourself. A run's output is in .claude/theseus-runs/<id>/latest.log, older runs beside it; read it when the user asks about a run.
+    - The user runs project tasks from Theseus's controls, which you keep current: whenever you write, change or delete a script, npm script or Makefile target, call set_control or remove_control for it before you wrap up the turn. When the user asks you to run something a second time, such as "run the tests again", save it with set_control, then run it with run_control once the user has approved the command in the Run menu. Run any task that has a control with run_control. Never edit .claude/theseus-controls.json yourself. The run_control result includes the log path.
     """
 
   static let serverName = "theseus"
@@ -95,6 +95,8 @@ enum HostTools {
         return "Effort set to \(effortName(level))."
       },
       tool("set_permission_mode", "Asks the user to switch this session's permission mode.", ["mode": ["type": "string", "enum": ["default", "acceptEdits", "plan", "auto"]], "reason": ["type": "string", "description": "One sentence the user reads before approving."]], optional: ["reason"], asksPermission: true) { call, session in
+        guard call.wasAllowed else { throw ToolFailure("Changing permission mode needs the user's approval in Theseus.") }
+
         let live = try live(session)
         let mode = PermissionMode(rawValue: try call.string("mode"))
         guard [.default, .acceptEdits, .plan, .auto].contains(mode) else { throw ToolFailure("Choose default, acceptEdits, plan or auto.") }

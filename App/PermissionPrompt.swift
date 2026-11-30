@@ -57,7 +57,6 @@ struct PermissionPrompt: Equatable {
       symbol = "switch.2"
       body = .code(directory + (input["command"]?.string ?? "").trimmingCharacters(in: .newlines))
       allowTitle = "Save"
-      // A saved rule would let the model approve any command as a control without asking again.
       checkbox = nil
     case "Bash":
       title = "Run this command?"

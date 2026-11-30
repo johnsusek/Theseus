@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 
@@ -18,12 +19,14 @@ final class ProjectControls {
   private static let keptRuns = 4
 
   var file: URL { project.appending(path: ControlFile.path) }
-  /// Holds `<id>/latest.log` for each control's latest run, with older runs beside it named by their start time. It ignores itself in git.
-  var logs: URL { project.appending(path: ".claude/theseus-runs") }
+  /// Holds each control's logs outside the checkout, where repository files cannot redirect writes or log rotation.
+  let logs: URL
 
   init(project: URL, approvals: ControlApprovals) {
     self.project = project
     self.approvals = approvals
+    let projectHash = SHA256.hash(data: Data(project.path.utf8)).map { String(format: "%02x", $0) }.joined()
+    logs = URL.applicationSupportDirectory.appending(path: "Theseus/control-runs/\(projectHash)")
     reload()
 
     // Picks up hand edits, pulls and agents that edit the file directly.
@@ -54,16 +57,38 @@ final class ProjectControls {
     }
   }
 
-  func isApproved(_ control: Control) -> Bool { approvals.isApproved(control, in: project) }
+  func isApproved(_ control: Control, values: [String: String]) -> Bool {
+    guard let command = try? control.rendered(values), let directory = try? workingDirectory(for: control) else { return false }
 
-  func approve(_ control: Control) { approvals.approve(control, in: project) }
+    return isApproved(control, command: command, directory: directory)
+  }
+
+  private func isApproved(_ control: Control, command: String, directory: URL) -> Bool {
+    approvals.isApproved(control.approvalHash(command: command, directory: directory), in: project)
+  }
+
+  func approve(_ control: Control, command: String, directory: URL) {
+    approvals.approve(control.approvalHash(command: command, directory: directory), in: project)
+  }
+
+  func workingDirectory(for control: Control) throws -> URL {
+    let root = project.resolvingSymlinksInPath()
+    let directory = (control.directory.map { root.appending(path: $0) } ?? root).resolvingSymlinksInPath()
+    var isFolder: ObjCBool = false
+    guard directory.pathComponents.starts(with: root.pathComponents),
+          FileManager.default.fileExists(atPath: directory.path, isDirectory: &isFolder), isFolder.boolValue else {
+      throw ControlError("\(control.title) needs a working directory inside \(project.path).")
+    }
+
+    return directory
+  }
 
   func latestLog(_ id: String) -> URL { logs.appending(path: "\(id)/latest.log") }
 
   // MARK: Definitions
 
-  /// Adds `control`, or replaces the one with its id. `approved` when the user allowed the call that saves it; an approval of the same definition stays either way.
-  func set(_ control: Control, approved: Bool) throws {
+  /// Adds `control`, or replaces the one with its id.
+  func set(_ control: Control) throws {
     try checkFile()
     var updated = controls
 
@@ -71,8 +96,6 @@ final class ProjectControls {
 
     try Control.validate(updated)
     try write(updated)
-
-    if approved { approve(control) }
   }
 
   /// Removes the control and stops its process.
@@ -110,39 +133,41 @@ final class ProjectControls {
 
   /// Starts the control with `values` for its params, and returns once its process runs. `forAgent` when a tool call runs it: a
   /// button's failure is then the call's result, which the user need not see.
-  func start(_ id: String, values: [String: String] = [:], forAgent: Bool = false) async throws {
-    let control = try control(id)
-    let command = try control.rendered(values)
-    guard isApproved(control) else { throw ControlError("\(control.title) needs the user's approval in Theseus before it runs, so run `\(control.directory.map { "cd \(shellQuoted($0)) && " } ?? "")\(command)` with Bash this one time instead.") }
-    guard runs[id]?.isRunning != true else { throw ControlError("\(control.title) is already running; its output is in \(latestLog(id).path).") }
+  func start(_ control: Control, values: [String: String] = [:], forAgent: Bool = false) async throws {
+    try checkFile()
+    let id = control.id
+    guard try self.control(id) == control else { throw ControlError("\(control.title) changed. Choose it again before running it.") }
 
-    let directory = control.directory.map { project.appending(path: $0) } ?? project
-    var isFolder: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isFolder), isFolder.boolValue else { throw ControlError("\(control.title) runs in \(directory.path), which is not a folder.") }
+    let command = try control.rendered(values)
+    let directory = try workingDirectory(for: control)
+    guard isApproved(control, command: command, directory: directory) else { throw ControlError("\(control.title) needs the user's approval for this command in Theseus.") }
+    guard runs[id]?.isRunning != true else { throw ControlError("\(control.title) is already running; its output is in \(latestLog(id).path).") }
 
     let log = try newLog(id)
     let header = Data("# \(control.title), started \(Date.now.formatted(date: .numeric, time: .standard))\n# in \(directory.path)\n$ \(command)\n\n".utf8)
     let started = ContinuousClock.now
     try header.write(to: log)
-    runs[id] = ControlRun(state: .running(since: .now), isDismissed: forAgent && control.kind == .button, log: log, outputOffset: UInt64(header.count))
+    let run = ControlRun(state: .running(since: .now), isDismissed: forAgent && control.kind == .button, log: log, outputOffset: UInt64(header.count))
+    runs[id] = run
 
     do {
-      let processId = try await startLogged(command, in: directory, log: log) { [weak self] outcome in self?.finish(id, started: started, outcome: outcome) }
+      let processId = try await startLogged(command, in: directory, log: log) { [weak self] outcome in self?.finish(id, runId: run.id, started: started, outcome: outcome) }
+      guard runs[id]?.id == run.id, runs[id]?.isRunning == true else { return }
 
-      if runs[id]?.isRunning == true { runs[id]?.processId = processId }
+      runs[id]?.processId = processId
 
       // A stop that came while the process was starting.
       if runs[id]?.wasStopped == true { stop(id) }
     } catch {
       // Finding the login shell's PATH fails before any process exists, so nothing else ends the run.
-      if runs[id]?.isRunning == true { finish(id, started: started, outcome: .failure(error)) }
+      finish(id, runId: run.id, started: started, outcome: .failure(error))
 
       throw error
     }
 
     Task {
-      while runs[id]?.isRunning == true {
-        let line = Self.tail(of: log, from: runs[id]?.outputOffset ?? 0, lines: 1).first
+      while runs[id]?.id == run.id, runs[id]?.isRunning == true {
+        let line = Self.tail(of: log, from: run.outputOffset, lines: 1).first
 
         if line != runs[id]?.lastLine { runs[id]?.lastLine = line }
 
@@ -181,8 +206,8 @@ final class ProjectControls {
   /// The last lines of the run's output, its footer included once it finished.
   func output(of run: ControlRun, lines: Int) -> String { Self.tail(of: run.log, from: run.outputOffset, lines: lines).joined(separator: "\n") }
 
-  private func finish(_ id: String, started: ContinuousClock.Instant, outcome: Result<Int32, Error>) {
-    guard let run = runs[id], run.isRunning else { return }
+  private func finish(_ id: String, runId: UUID, started: ContinuousClock.Instant, outcome: Result<Int32, Error>) {
+    guard let run = runs[id], run.id == runId, run.isRunning else { return }
 
     let log = run.log
 
@@ -216,10 +241,7 @@ final class ProjectControls {
     let manager = FileManager.default
     let latest = latestLog(id)
     let folder = latest.deletingLastPathComponent()
-    let ignore = logs.appending(path: ".gitignore")
     try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-
-    if !manager.fileExists(atPath: ignore.path) { try Data("*\n".utf8).write(to: ignore) }
 
     if let created = try? latest.resourceValues(forKeys: [.creationDateKey]).creationDate {
       let name = created.formatted(.iso8601.year().month().day().dateSeparator(.dash).time(includingFractionalSeconds: false).timeSeparator(.omitted))
