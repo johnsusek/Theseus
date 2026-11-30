@@ -34,25 +34,7 @@ It also:
 
 ### Claude Code support
 
-#### XML tags
-
-##### Common
-
-![Support for common XML tags](docs/parity-xml-common.svg)
-
-##### All
-
-![Support for all XML tags](docs/parity-xml-all.svg)
-
-#### MCP tools
-
-##### Common
-
-![Support for common MCP tools](docs/parity-mcp-common.svg)
-
-##### All
-
-![Support for all MCP tools](docs/parity-mcp-all.svg)
+![Support counts for common and all XML tags and MCP tools](docs/parity.svg)
 
 ## Requirements
 

@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="42" viewBox="0 0 720 42">
-  <svg width="720" height="14" viewBox="0 0 20 1" preserveAspectRatio="none">
-  <rect x="0" width="5" height="1" fill="#27815d"/>
-  <rect x="5" width="5" height="1" fill="#cc923e"/>
-  <rect x="10" width="10" height="1" fill="#ba6575"/>
-  </svg>
-  <style>text { fill: #24292f } @media (prefers-color-scheme: dark) { text { fill: #e6edf3 } }</style>
-  <text x="0" y="34" font-family="Helvetica, Arial, sans-serif" font-size="14">Total: 20 &#183; Yes: 5 &#183; Partial: 5 &#183; No: 10</text>
-</svg>

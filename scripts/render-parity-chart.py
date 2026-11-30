@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Regenerate the README support charts from the two Markdown audit tables."""
+"""Regenerate the README support chart from the two Markdown audit tables."""
 
 import argparse
 from collections import Counter
 from pathlib import Path
 
-COLORS = {
-  "Yes": "#27815d",
-  "Yes, renamed": "#6dac83",
-  "By origin": "#4c86ab",
-  "Partial": "#cc923e",
-  "Transcript only": "#9879b8",
-  "No": "#ba6575",
-  "Unverified": "#929cae",
+INVENTORY_TITLES = {"Tag": "XML tags", "MCP tool": "MCP tools"}
+STATUSES = {
+  "Yes": ("#27815d", 38),
+  "Yes, renamed": ("#6dac83", 94),
+  "By origin": ("#4c86ab", 68),
+  "Partial": ("#cc923e", 59),
+  "Transcript only": ("#9879b8", 105),
+  "No": ("#ba6575", 34),
+  "Unverified": ("#929cae", 74),
 }
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def read_inventories(source):
   inventories = {}
-  headings = {"Tag": "XML tags", "MCP tool": "MCP tools"}
   table = None
 
   for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
@@ -29,8 +29,8 @@ def read_inventories(source):
 
     fields = [cell.strip() for cell in line.strip().strip("|").split("|")]
 
-    if fields[0] in headings:
-      table = headings[fields[0]]
+    if fields[0] in INVENTORY_TITLES:
+      table = INVENTORY_TITLES[fields[0]]
       if table in inventories:
         raise ValueError(f"Line {number}: duplicate {table} table")
       inventories[table] = {}
@@ -45,40 +45,95 @@ def read_inventories(source):
     status = fields[support_column]
     importance = fields[importance_column]
 
-    if not name or name in inventories[table] or status not in COLORS or importance not in {"Common", "Occasional", "Niche"}:
+    if not name or name in inventories[table] or status not in STATUSES or importance not in {"Common", "Occasional", "Niche"}:
       raise ValueError(f"Line {number}: invalid or duplicate inventory row for {name!r}")
 
     inventories[table][name] = (status, importance)
 
-  if not all(inventories.get(table) for table in headings.values()):
+  if not all(inventories.get(table) for table in INVENTORY_TITLES.values()):
     raise ValueError("Expected populated XML tags and MCP tools tables")
 
   return inventories
 
 
-def bar_svg(counts):
-  total = sum(counts.values())
-  legend = " &#183; ".join([f"Total: {total}"] + [f"{status}: {counts[status]}" for status in COLORS if counts[status]])
-  elements = ['<svg xmlns="http://www.w3.org/2000/svg" width="720" height="42" viewBox="0 0 720 42">', f'  <svg width="720" height="14" viewBox="0 0 {total or 1} 1" preserveAspectRatio="none">']
-  offset = 0
+def chart_svg(inventories):
+  rows = [
+    (title, scope, Counter(status for status, importance in inventories[title].values() if scope == "All" or importance == "Common"))
+    for title in INVENTORY_TITLES.values()
+    for scope in ("Common", "All")
+  ]
+  columns = []
+  column_left = 348
 
-  for status, color in COLORS.items():
-    count = counts[status]
+  for status, (color, width) in STATUSES.items():
+    if any(counts[status] for _, _, counts in rows):
+      columns.append((status, color, column_left + width // 2))
+      column_left += width
 
-    if count:
-      elements.append(f'  <rect x="{offset}" width="{count}" height="1" fill="{color}"/>')
-      offset += count
+  width = column_left + 8
+  descriptions = []
+  elements = [
+    f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="140" viewBox="0 0 {width} 140" role="img" aria-labelledby="title description">',
+    '  <title id="title">Claude Code support in Theseus</title>',
+    '  <style>',
+    '    text { fill: #24292f }',
+    '    line { stroke: #d0d7de }',
+    '    .zero { fill: #57606a }',
+    '    @media (prefers-color-scheme: dark) {',
+    '      text { fill: #e6edf3 }',
+    '      line { stroke: #30363d }',
+    '      .zero { fill: #8b949e }',
+    '    }',
+    '  </style>',
+    '  <g font-family="Helvetica, Arial, sans-serif" font-size="13">',
+    '    <g text-anchor="middle">',
+    '      <text x="174" y="17">Total</text>',
+  ]
 
-  elements.extend(['  </svg>', '  <style>text { fill: #24292f } @media (prefers-color-scheme: dark) { text { fill: #e6edf3 } }</style>', f'  <text x="0" y="34" font-family="Helvetica, Arial, sans-serif" font-size="14">{legend}</text>', "</svg>"])
+  for status, color, center in columns:
+    elements.append(f'      <text x="{center}" y="17">{status}</text>')
+    elements.append(f'      <circle cx="{center}" cy="27" r="3" fill="{color}"/>')
+
+  elements.append('    </g>')
+
+  for divider in (36, 85):
+    elements.append(f'    <line x1="12" x2="{width - 12}" y1="{divider}" y2="{divider}"/>')
+
+  for index, (title, scope, counts) in enumerate(rows):
+    baseline = (54, 76, 103, 125)[index]
+    total = sum(counts.values())
+    breakdown = ", ".join(f"{status} {counts[status]}" for status, _, _ in columns if counts[status])
+    descriptions.append(f"{title}, {scope.lower()} ({total} total). {breakdown}." if breakdown else f"{title}, {scope.lower()} (0 total).")
+
+    if scope == "Common":
+      elements.append(f'    <text x="12" y="{baseline + 11}" font-weight="bold">{title}</text>')
+
+    elements.append(f'    <g transform="translate(0 {baseline})">')
+    elements.append(f'      <text x="100">{scope}</text>')
+    elements.append(f'      <text x="174" text-anchor="middle">{total}</text>')
+    elements.append(f'      <svg x="205" y="-10" width="132" height="12" viewBox="0 0 {total or 1} 1" preserveAspectRatio="none">')
+    offset = 0
+
+    for status, color, _ in columns:
+      count = counts[status]
+
+      if count:
+        elements.append(f'        <rect x="{offset}" width="{count}" height="1" fill="{color}"/>')
+        offset += count
+
+    elements.append('      </svg>')
+    elements.append('      <g text-anchor="middle">')
+
+    for status, _, center in columns:
+      count = counts[status]
+      zero_class = ' class="zero"' if not count else ""
+      elements.append(f'        <text x="{center}"{zero_class}>{count}</text>')
+
+    elements.extend(['      </g>', '    </g>'])
+
+  elements.insert(2, f'  <desc id="description">{" ".join(descriptions)}</desc>')
+  elements.extend(['  </g>', '</svg>'])
   return "\n".join(elements) + "\n"
-
-
-def update_charts(inventories):
-  for title, slug in (("XML tags", "xml"), ("MCP tools", "mcp")):
-    for scope in ("Common", "All"):
-      counts = Counter(status for status, importance in inventories[title].values() if scope == "All" or importance == "Common")
-      relative = f"docs/parity-{slug}-{scope.lower()}.svg"
-      (ROOT / relative).write_text(bar_svg(counts), encoding="utf-8")
 
 
 if __name__ == "__main__":
@@ -87,6 +142,7 @@ if __name__ == "__main__":
   arguments = parser.parse_args()
 
   try:
-    update_charts(read_inventories(arguments.audit))
+    chart = chart_svg(read_inventories(arguments.audit))
+    (ROOT / "docs/parity.svg").write_text(chart, encoding="utf-8")
   except (OSError, ValueError, IndexError) as error:
     parser.exit(1, f"{parser.prog}: {error}\n")

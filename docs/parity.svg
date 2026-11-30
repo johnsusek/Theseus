@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="754" height="140" viewBox="0 0 754 140" role="img" aria-labelledby="title description">
+  <title id="title">Claude Code support in Theseus</title>
+  <desc id="description">XML tags, common (20 total). Yes 5, Partial 5, No 10. XML tags, all (92 total). Yes 6, By origin 2, Partial 6, No 78. MCP tools, common (23 total). Yes 14, Yes, renamed 1, Transcript only 5, No 3. MCP tools, all (127 total). Yes 18, Yes, renamed 1, Partial 14, Transcript only 9, No 85.</desc>
+  <style>
+    text { fill: #24292f }
+    line { stroke: #d0d7de }
+    .zero { fill: #57606a }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3 }
+      line { stroke: #30363d }
+      .zero { fill: #8b949e }
+    }
+  </style>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13">
+    <g text-anchor="middle">
+      <text x="174" y="17">Total</text>
+      <text x="367" y="17">Yes</text>
+      <circle cx="367" cy="27" r="3" fill="#27815d"/>
+      <text x="433" y="17">Yes, renamed</text>
+      <circle cx="433" cy="27" r="3" fill="#6dac83"/>
+      <text x="514" y="17">By origin</text>
+      <circle cx="514" cy="27" r="3" fill="#4c86ab"/>
+      <text x="577" y="17">Partial</text>
+      <circle cx="577" cy="27" r="3" fill="#cc923e"/>
+      <text x="659" y="17">Transcript only</text>
+      <circle cx="659" cy="27" r="3" fill="#9879b8"/>
+      <text x="729" y="17">No</text>
+      <circle cx="729" cy="27" r="3" fill="#ba6575"/>
+    </g>
+    <line x1="12" x2="742" y1="36" y2="36"/>
+    <line x1="12" x2="742" y1="85" y2="85"/>
+    <text x="12" y="65" font-weight="bold">XML tags</text>
+    <g transform="translate(0 54)">
+      <text x="100">Common</text>
+      <text x="174" text-anchor="middle">20</text>
+      <svg x="205" y="-10" width="132" height="12" viewBox="0 0 20 1" preserveAspectRatio="none">
+        <rect x="0" width="5" height="1" fill="#27815d"/>
+        <rect x="5" width="5" height="1" fill="#cc923e"/>
+        <rect x="10" width="10" height="1" fill="#ba6575"/>
+      </svg>
+      <g text-anchor="middle">
+        <text x="367">5</text>
+        <text x="433" class="zero">0</text>
+        <text x="514" class="zero">0</text>
+        <text x="577">5</text>
+        <text x="659" class="zero">0</text>
+        <text x="729">10</text>
+      </g>
+    </g>
+    <g transform="translate(0 76)">
+      <text x="100">All</text>
+      <text x="174" text-anchor="middle">92</text>
+      <svg x="205" y="-10" width="132" height="12" viewBox="0 0 92 1" preserveAspectRatio="none">
+        <rect x="0" width="6" height="1" fill="#27815d"/>
+        <rect x="6" width="2" height="1" fill="#4c86ab"/>
+        <rect x="8" width="6" height="1" fill="#cc923e"/>
+        <rect x="14" width="78" height="1" fill="#ba6575"/>
+      </svg>
+      <g text-anchor="middle">
+        <text x="367">6</text>
+        <text x="433" class="zero">0</text>
+        <text x="514">2</text>
+        <text x="577">6</text>
+        <text x="659" class="zero">0</text>
+        <text x="729">78</text>
+      </g>
+    </g>
+    <text x="12" y="114" font-weight="bold">MCP tools</text>
+    <g transform="translate(0 103)">
+      <text x="100">Common</text>
+      <text x="174" text-anchor="middle">23</text>
+      <svg x="205" y="-10" width="132" height="12" viewBox="0 0 23 1" preserveAspectRatio="none">
+        <rect x="0" width="14" height="1" fill="#27815d"/>
+        <rect x="14" width="1" height="1" fill="#6dac83"/>
+        <rect x="15" width="5" height="1" fill="#9879b8"/>
+        <rect x="20" width="3" height="1" fill="#ba6575"/>
+      </svg>
+      <g text-anchor="middle">
+        <text x="367">14</text>
+        <text x="433">1</text>
+        <text x="514" class="zero">0</text>
+        <text x="577" class="zero">0</text>
+        <text x="659">5</text>
+        <text x="729">3</text>
+      </g>
+    </g>
+    <g transform="translate(0 125)">
+      <text x="100">All</text>
+      <text x="174" text-anchor="middle">127</text>
+      <svg x="205" y="-10" width="132" height="12" viewBox="0 0 127 1" preserveAspectRatio="none">
+        <rect x="0" width="18" height="1" fill="#27815d"/>
+        <rect x="18" width="1" height="1" fill="#6dac83"/>
+        <rect x="19" width="14" height="1" fill="#cc923e"/>
+        <rect x="33" width="9" height="1" fill="#9879b8"/>
+        <rect x="42" width="85" height="1" fill="#ba6575"/>
+      </svg>
+      <g text-anchor="middle">
+        <text x="367">18</text>
+        <text x="433">1</text>
+        <text x="514" class="zero">0</text>
+        <text x="577">14</text>
+        <text x="659">9</text>
+        <text x="729">85</text>
+      </g>
+    </g>
+  </g>
+</svg>
