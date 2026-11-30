@@ -2,10 +2,10 @@ import AppKit
 
 /// The Session menu's submenus, whose items come from the conversation in front.
 enum SessionMenu: Int {
-  case model = 1, effort, mode
+  case model = 1, effort, mode, favorites
 }
 
-/// Fills the Session menu's Model, Effort and Permission Mode submenus when the menu opens, and disables the ones with nothing to offer.
+/// Fills the Session menu's Favorites, Model, Effort and Permission Mode submenus when the menu opens, and disables the ones with nothing to offer.
 final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
     // With a popover open the key window is the popover's, and the conversation is the main window.
@@ -165,6 +165,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
     .separator(),
     item("Stop", #selector(ConversationController.stopSession(_:)), "."),
     .separator(),
+    sessionSubmenu(String(localized: .favoritesMenu), .favorites),
     sessionSubmenu("Model", .model),
     sessionSubmenu("Effort", .effort),
     item("Fast Mode", #selector(ConversationController.toggleFastMode(_:))),

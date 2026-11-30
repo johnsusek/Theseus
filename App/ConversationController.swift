@@ -9,7 +9,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private unowned let app: AppDelegate
   /// The window the conversation belongs to, which can change when it moves to a new window.
   unowned var host: ProjectWindowController
-  private let content = ConversationView()
+  let content = ConversationView()
   /// The conversation and its side panes, which the window puts beside its sidebar.
   private(set) lazy var panes = PaneSplitController(content: content)
   private(set) var session: Session?
@@ -76,10 +76,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.prompt.desktop.action = #selector(AppDelegate.showPrivateDesktop(_:))
     content.prompt.settingsItems = { [unowned self] in settingsMenuItems() }
     content.picks.menuItems = { [unowned self] button in
-      if button === content.picks.model { return menuItems(.model) + [.separator(), pickItem("Fast Mode", #selector(toggleFastMode(_:)), nil)] }
+      if button === content.picks.other { return otherMenuItems() }
+
+      if button === content.picks.model { return menuItems(.model) + [.separator(), pickItem("Fast Mode", #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem()] }
 
       return menuItems(button === content.picks.effort ? .effort : .mode)
     }
+    content.picks.favorites.target = self
+    content.picks.favorites.action = #selector(pickFavorite(_:))
+    content.picks.favorites.menu = NSMenu()
+    content.picks.favorites.menu?.items = [editFavoritesItem()]
 
     content.historyPage.history.onOpen = { [unowned self] picked in
       content.showsHistory = false
@@ -192,7 +198,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       let model = modelName(live.modelInfo, id: live.model, among: live.initializeInfo?.models ?? [])
       let effort = live.effort.map(effortName) ?? ""
       let mode = live.permissionMode.map(modeName) ?? "Unknown Mode"
-      content.picks.show(model: model, effort: effort, mode: mode)
+      let favorites = favoriteState(live)
+      content.picks.show(model: model, effort: effort, mode: mode, segments: favorites.segments, selected: favorites.selected)
+      content.picks.favorites.isEnabled = live.initializeInfo != nil
+      content.prompt.prefixes = favorites.prefixes
       content.prompt.showSettings(mode: mode, detail: [model, effort.isEmpty ? "" : effort + " effort", mode + " mode"].filter { !$0.isEmpty }.joined(separator: " \u{B7} "))
       content.prompt.context = ContextMeter(used: live.contextUsage?.totalTokens ?? 0, max: live.contextUsage?.maxTokens ?? 0)
     }
@@ -239,6 +248,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   /// A reply typed while Claude waits on a question answers it in the user's own words, rather than queueing behind it.
   private func send() {
     let text = content.prompt.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    let favorite = content.prompt.prefixFavorite
     guard !text.isEmpty else { return }
 
     content.prompt.draft = ""
@@ -246,13 +256,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     if let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
       let questions = question.questions
       let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: "The user answered in their own words instead of picking options: \(text)")
+      if let favorite { change(String(localized: .favoritesApplyFailed)) { $0.model = favorite.model; $0.effort = favorite.effort } with: { try await $0.apply(favorite) } }
+
       return live.respond(to: question, with: decision)
     }
 
-    send(text)
+    send(text, applying: favorite)
   }
 
-  private func send(_ text: String) {
+  /// A favorite from the draft's prefix code applies before the text goes out. If it fails, nothing is sent and the draft gets its code back.
+  private func send(_ text: String, applying favorite: Favorite? = nil) {
     let prompt = SentPrompt(uuid: UUID().uuidString.lowercased(), text: text)
     sent.append(prompt)
     refresh()
@@ -267,7 +280,20 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
         // A failed start has already put up its own alert.
         guard let session = try? await starting?.value else { return restore(prompt) }
 
-        try await app.workspace.open(session) { $0.enableTaskTools = true }.send(text, uuid: prompt.uuid)
+        let live = try await app.workspace.open(session) { $0.enableTaskTools = true }
+
+        if let favorite {
+          do {
+            try await live.apply(favorite)
+            SessionSettings.lastChosen.model = favorite.model
+            SessionSettings.lastChosen.effort = favorite.effort
+          } catch {
+            restore(prompt, prefix: favorite.code + ": ")
+            return report(error, as: String(localized: .favoritesApplyFailed))
+          }
+        }
+
+        try await live.send(text, uuid: prompt.uuid)
         hasSent = true
       } catch {
         restore(prompt)
@@ -277,10 +303,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   }
 
   /// Puts a prompt that was not sent back in the field, after anything typed since.
-  private func restore(_ prompt: SentPrompt) {
+  private func restore(_ prompt: SentPrompt, prefix: String = "") {
     let draft = content.prompt.draft
     sent.removeAll { $0 == prompt }
-    content.prompt.draft = draft.isEmpty ? prompt.text : draft + "\n" + prompt.text
+    content.prompt.draft = draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text
     refresh()
   }
 
@@ -466,26 +492,23 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       let modes: [PermissionMode] = live.modelInfo?.supportsAutoMode == true ? [.default, .acceptEdits, .plan, .auto] : [.default, .acceptEdits, .plan]
 
       items = modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
+    case .favorites:
+      items = favoriteMenuItems()
     }
 
     return items
   }
 
-  /// The prompt's settings menu: the permission modes, then the model and effort in submenus.
+  /// The prompt's settings menu: the favorites, the permission modes, then the model and effort in submenus.
   private func settingsMenuItems() -> [NSMenuItem] {
-    func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
-      let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-      item.submenu = NSMenu(title: title)
-      item.submenu?.items = items
-      return item
-    }
-
+    let favorites = favoriteItems()
     let efforts = menuItems(.effort)
-    return menuItems(.mode) + [.separator(), submenu("Model", menuItems(.model) + [.separator(), pickItem("Fast Mode", #selector(toggleFastMode(_:)), nil)])] + (efforts.isEmpty ? [] : [submenu("Effort", efforts)])
+    let model = submenu("Model", menuItems(.model) + [.separator(), pickItem("Fast Mode", #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem()])
+    return favorites + (favorites.isEmpty ? [] : [.separator()]) + menuItems(.mode) + [.separator(), model] + (efforts.isEmpty ? [] : [submenu("Effort", efforts)])
   }
 
   /// An item that picks `value` in this conversation, whichever window is key when it is chosen.
-  private func pickItem(_ title: String, _ action: Selector, _ value: String?) -> NSMenuItem {
+  func pickItem(_ title: String, _ action: Selector, _ value: String?) -> NSMenuItem {
     let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
     item.target = self
     item.representedObject = value
@@ -521,7 +544,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
   /// Sends a pick to the session. One that succeeds is what the next new conversation starts with;
   /// one that fails is reported, and the row keeps showing what the session still has.
-  private func change(_ failure: String, remember: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
+  func change(_ failure: String, remember: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
     guard let live = session?.live else { return }
 
     Task {
@@ -530,6 +553,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
         remember(&SessionSettings.lastChosen)
       } catch {
         report(error, as: failure)
+        // A segment already shows the failed pick as selected.
+        refresh()
       }
     }
   }
@@ -539,6 +564,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     let pick = menuItem.representedObject as? String
     // A resumed session has a live process before it has answered `initialize`.
     let canPick = live?.isRunning == true && live?.initializeInfo != nil
+
+    if let valid = validateFavorite(menuItem, canPick: canPick) { return valid }
 
     switch menuItem.action {
     case #selector(showAgents(_:)):

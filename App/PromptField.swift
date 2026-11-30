@@ -7,10 +7,18 @@ final class PromptField: NSView, NSTextViewDelegate {
   let agents = StatusChip()
   let changes = StatusChip()
   let desktop = StatusChip()
+  /// The favorite a draft starts with, in place of its code.
+  let prefix = StatusChip()
   /// Once the conversation has started: its permission mode, with the model, effort and mode to pick from in its menu.
   let settings = NSPopUpButton(frame: .zero, pullsDown: true)
   /// The settings menu's items, asked for when it is about to open.
   var settingsItems: () -> [NSMenuItem] = { [] }
+  /// Favorites whose code a draft can start with, and their chip titles.
+  var prefixes: [Favorite: String] = [:]
+  /// The favorite whose code the draft started with. Sending applies it before the text goes out.
+  private(set) var prefixFavorite: Favorite?
+  /// Backspace turned the chip back into its code, which stays text until the draft is emptied.
+  private var keepsPrefixText = false
   var onSend: () -> Void = {}
   var onStop: () -> Void = {}
 
@@ -52,6 +60,8 @@ final class PromptField: NSView, NSTextViewDelegate {
   var draft: String {
     get { textView.string }
     set {
+      showPrefix(nil)
+      keepsPrefixText = false
       textView.string = newValue
       textView.undoManager?.removeAllActions()
       textView.didChangeText()
@@ -67,6 +77,8 @@ final class PromptField: NSView, NSTextViewDelegate {
   private let button = NSButton()
   private let meter = NSProgressIndicator()
   private lazy var height = heightAnchor.constraint(equalToConstant: Self.oneLineHeight + Self.padding * 2)
+  private lazy var textLeading = scrollView.leadingAnchor.constraint(equalTo: scrollView.superview!.leadingAnchor, constant: 14)
+  private lazy var textAfterPrefix = scrollView.leadingAnchor.constraint(equalTo: prefix.trailingAnchor, constant: 6)
   private var isDraftEmpty: Bool { textView.string.allSatisfy(\.isWhitespace) }
   private var stops: Bool { isBusy && isDraftEmpty }
 
@@ -92,6 +104,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     textView.autoresizingMask = [.width]
     textView.textContainer?.widthTracksTextView = true
     textView.onSubmit = { [unowned self] in onSend() }
+    textView.onDeleteAtStart = { [unowned self] in prefixToText() }
     textView.setAccessibilityLabel("Prompt")
 
     scrollView.documentView = textView
@@ -117,6 +130,11 @@ final class PromptField: NSView, NSTextViewDelegate {
     desktop.setAccessibilityLabel("Private Desktop")
     desktop.toolTip = "Driving the Private Desktop"
 
+    prefix.fill = .quaternarySystemFill
+    prefix.isHidden = true
+    prefix.target = self
+    prefix.action = #selector(clickPrefix)
+
     settings.isBordered = false
     settings.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     settings.contentTintColor = .secondaryLabelColor
@@ -137,7 +155,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     glass.translatesAutoresizingMaskIntoConstraints = false
     addSubview(glass)
 
-    for view in [scrollView, trailing] {
+    for view in [scrollView, prefix, trailing] {
       view.translatesAutoresizingMaskIntoConstraints = false
       content.addSubview(view)
     }
@@ -150,7 +168,9 @@ final class PromptField: NSView, NSTextViewDelegate {
       glass.trailingAnchor.constraint(equalTo: trailingAnchor),
       scrollView.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.padding),
       scrollView.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.padding),
-      scrollView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
+      textLeading,
+      prefix.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
+      prefix.centerYAnchor.constraint(equalTo: content.topAnchor, constant: Self.padding + Self.oneLineHeight / 2),
       scrollView.trailingAnchor.constraint(equalTo: trailing.leadingAnchor, constant: -8),
       trailing.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.padding),
       trailing.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.padding),
@@ -173,6 +193,7 @@ final class PromptField: NSView, NSTextViewDelegate {
   }
 
   func textDidChange(_ notification: Notification) {
+    matchPrefix()
     fitHeight()
     updateButton()
   }
@@ -196,6 +217,52 @@ final class PromptField: NSView, NSTextViewDelegate {
     while menu.numberOfItems > 1 { menu.removeItem(at: 1) }
 
     for item in settingsItems() { menu.addItem(item) }
+  }
+
+  /// A draft that starts with a known `code: ` loses those characters to the chip.
+  private func matchPrefix() {
+    let draft = textView.string
+
+    if draft.isEmpty { keepsPrefixText = false }
+
+    guard prefixFavorite == nil, !keepsPrefixText, let match = Favorite.prefix(of: draft, among: Array(prefixes.keys)) else { return }
+
+    textView.textStorage?.replaceCharacters(in: NSRange(draft.startIndex..<draft.index(draft.startIndex, offsetBy: match.length), in: draft), with: "")
+    textView.undoManager?.removeAllActions()
+    showPrefix(match.favorite)
+  }
+
+  /// Puts the chip's code back as text, caret after its colon, so `fe:` can still be sent as written.
+  private func prefixToText() -> Bool {
+    guard let favorite = prefixFavorite else { return false }
+
+    let code = favorite.code + ":"
+    keepsPrefixText = true
+    showPrefix(nil)
+    textView.textStorage?.replaceCharacters(in: NSRange(location: 0, length: 0), with: code)
+    textView.setSelectedRange(NSRange(location: code.utf16.count, length: 0))
+    textView.undoManager?.removeAllActions()
+    textView.didChangeText()
+    return true
+  }
+
+  @objc private func clickPrefix() {
+    _ = prefixToText()
+    window?.makeFirstResponder(textView)
+  }
+
+  private func showPrefix(_ favorite: Favorite?) {
+    prefixFavorite = favorite
+    prefix.isHidden = favorite == nil
+    textAfterPrefix.isActive = favorite != nil
+    textLeading.isActive = favorite == nil
+    guard let favorite else { return }
+
+    let title = prefixes[favorite] ?? favorite.code
+    prefix.text = NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .medium), .foregroundColor: NSColor.labelColor])
+    prefix.toolTip = title
+    prefix.setAccessibilityLabel(String(localized: .favoritesMenu))
+    prefix.setAccessibilityValue(title)
   }
 
   private func showChips() {

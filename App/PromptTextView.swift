@@ -3,6 +3,8 @@ import AppKit
 /// The draft. Return submits; Shift-Return and Option-Return insert a newline.
 final class PromptTextView: NSTextView {
   var onSubmit: () -> Void = {}
+  /// Backspace with the caret at the very start, before anything else handles it. Returns whether it did.
+  var onDeleteAtStart: () -> Bool = { false }
   /// Find searches the transcript, not the draft.
   weak var finder: NSTextView?
 
@@ -18,6 +20,12 @@ final class PromptTextView: NSTextView {
     if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { return super.insertNewline(sender) }
 
     onSubmit()
+  }
+
+  override func deleteBackward(_ sender: Any?) {
+    if selectedRange() == NSRange(location: 0, length: 0), onDeleteAtStart() { return }
+
+    super.deleteBackward(sender)
   }
 
   override func performTextFinderAction(_ sender: Any?) {
