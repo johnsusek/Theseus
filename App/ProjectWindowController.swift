@@ -12,8 +12,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private(set) var conversations: [ConversationController] = []
   var current: ConversationController? { conversations.last }
   var sidebar: SessionSidebar { split.sidebar }
-  var files: FileSidebar { split.container.files }
-  var sidebarCommandSelection: [Session]? { split.sidebarItem.isCollapsed || split.container.kind != .sessions ? nil : sidebar.commandSelection }
+  var files: FileSidebar { split.filesPanel.files }
+  var sidebarCommandSelection: [Session]? { split.sidebarItem.isCollapsed ? nil : sidebar.commandSelection }
   var panel: BottomPanel { split.slot.panel }
   private var isClosed = false
   private var chrome: WindowChrome?
@@ -246,7 +246,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func closeTerminals() { panel.closeTerminals() }
 
   /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing.
-  func placeViewer() { split.showViewer(current?.viewer.attachedController) }
+  func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer.attachedController) }
 
   /// The breadcrumb names the project and the conversation on screen. The window title joins them for the Window menu and Mission
   /// Control, and shows in the title bar only while the toolbar, and with it the breadcrumb, is hidden.
@@ -335,47 +335,41 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 }
 
-/// A project window's content: the session sidebar, a slot that holds the conversation on screen over the bottom panel, and the
-/// Viewer's panel at the right, full height. Showing or hiding the sidebar is remembered, so new windows start the way it was left.
+/// A project window's content: the session sidebar, a slot that holds the conversation on screen and the Viewer over the bottom
+/// panel, and the files sidebar at the right edge. Showing or hiding either sidebar is remembered, so new windows start the way they
+/// were left.
 final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
-  private static let viewerWidthKey = "ViewerWidth"
-  /// The conversation's width the Viewer takes room from before the window grows.
-  private static let conversationFloor = 920.0
+  private static let showsFilesKey = "ShowsFiles"
   private static let autosaveName = "ProjectPanels"
   let sidebar = SessionSidebar()
   let container: SidebarContainer
   let slot: ConversationSlot
   let sidebarItem: NSSplitViewItem
   let contentItem: NSSplitViewItem
-  private let viewerPanel = ViewerPanel()
-  private let viewerItem: NSSplitViewItem
+  let filesPanel: FilesPanel
+  private let filesItem: NSSplitViewItem
   /// The first window's sidebar starts 300 points wide once the split view has a width; later ones take the last width set.
   private var placesSidebar = false
-  private var hasAppeared = false
-  /// How much wider the window got to make room for the Viewer, given back when the Viewer hides.
-  private var viewerGrowth = 0.0
-  private var viewerWidth: Double { UserDefaults.standard.object(forKey: Self.viewerWidthKey) as? Double ?? 420 }
 
   init(project: URL, servers: WindowServers, runner: PreviewServers) {
     slot = ConversationSlot(servers: servers, runner: runner)
-    container = SidebarContainer(sessions: sidebar, files: FileSidebar(root: project))
+    container = SidebarContainer(sessions: sidebar)
+    filesPanel = FilesPanel(root: project)
     sidebarItem = NSSplitViewItem(sidebarWithViewController: container)
     contentItem = NSSplitViewItem(viewController: slot)
-    viewerItem = NSSplitViewItem(viewController: viewerPanel)
+    filesItem = NSSplitViewItem(inspectorWithViewController: filesPanel)
     super.init(nibName: nil, bundle: nil)
     // Fits the toolbar's sidebar section (window buttons, toggle, and the optional sort and filter), which AppKit otherwise sends to
     // the overflow menu when the sidebar collapses.
     sidebarItem.minimumThickness = 220
     sidebarItem.maximumThickness = 440
-    // A wider window widens the Viewer first, then the conversation, and the sidebar last.
-    contentItem.holdingPriority = .defaultLow + 5
-    viewerItem.minimumThickness = 320
-    viewerItem.canCollapse = true
-    viewerItem.isCollapsed = true
+    filesItem.minimumThickness = 220
+    filesItem.maximumThickness = 440
+    filesItem.allowsFullHeightLayout = true
     addSplitViewItem(sidebarItem)
     addSplitViewItem(contentItem)
-    addSplitViewItem(viewerItem)
+    addSplitViewItem(filesItem)
   }
 
   @available(*, unavailable)
@@ -386,76 +380,17 @@ final class ProjectSplitController: NSSplitViewController {
     splitView.autosaveName = Self.autosaveName
     placesSidebar = UserDefaults.standard.object(forKey: "NSSplitView Subview Frames \(Self.autosaveName)") == nil
     sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
+    filesItem.isCollapsed = !UserDefaults.standard.bool(forKey: Self.showsFilesKey)
+
+    if !filesItem.isCollapsed { filesPanel.files.activate() }
   }
 
   override func viewDidLayout() {
     super.viewDidLayout()
-    // The saved layout can bring the panel back open with no Viewer in it.
-    if viewerPanel.children.isEmpty, !viewerItem.isCollapsed { viewerItem.isCollapsed = true }
-
     guard placesSidebar, splitView.bounds.width > 0 else { return }
 
     placesSidebar = false
     splitView.setPosition(300, ofDividerAt: 0)
-  }
-
-  /// A window that opens with the Viewer shown takes its saved frame after the panel opened, and the panel takes up the difference;
-  /// it goes back to the width last dragged.
-  override func viewDidAppear() {
-    super.viewDidAppear()
-    guard !hasAppeared else { return }
-
-    hasAppeared = true
-    // The saved frame already holds the room the Viewer took.
-    viewerGrowth = 0
-
-    if !viewerItem.isCollapsed { splitView.setPosition(splitView.bounds.width - viewerWidth - splitView.dividerThickness, ofDividerAt: 1) }
-  }
-
-  /// Puts `controller`'s view in the right panel at the width the Viewer was last dragged to, or closes the panel for nil. The
-  /// conversation gives up room down to `conversationFloor`, and the window grows to its right for the rest, as far as its screen
-  /// allows; closing gives that growth back.
-  func showViewer(_ controller: NSViewController?) {
-    guard let controller else { return closeViewer() }
-    guard controller !== viewerPanel.children.first else { return }
-
-    viewerPanel.show(controller)
-    guard viewerItem.isCollapsed else { return }
-
-    let spare = max(0, slot.view.frame.width - Self.conversationFloor)
-
-    if let window = view.window, let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
-      var frame = window.frame
-
-      viewerGrowth = max(0, min(viewerWidth - spare, visible.width - frame.width))
-      frame.size.width += viewerGrowth
-      frame.origin.x = max(visible.minX, min(frame.origin.x, visible.maxX - frame.width))
-      window.setFrame(frame, display: true)
-    }
-
-    viewerItem.isCollapsed = false
-    splitView.layoutSubtreeIfNeeded()
-    splitView.setPosition(splitView.bounds.width - viewerWidth - splitView.dividerThickness, ofDividerAt: 1)
-  }
-
-  private func closeViewer() {
-    guard !viewerItem.isCollapsed else { return }
-
-    viewerPanel.show(nil)
-    viewerItem.isCollapsed = true
-
-    if let window = view.window, viewerGrowth > 0 { window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: window.frame.width - viewerGrowth, height: window.frame.height)), display: true) }
-
-    viewerGrowth = 0
-  }
-
-  /// The Viewer's width is remembered as the user drags its divider. Opening the panel moves the same divider, first to the panel's
-  /// narrowest, which is not a width anyone chose.
-  override func splitViewDidResizeSubviews(_ notification: Notification) {
-    super.splitViewDidResizeSubviews(notification)
-    guard notification.userInfo?["NSSplitViewDividerIndex"] as? Int == 1, NSApp.currentEvent?.type == .leftMouseDragged, !viewerItem.isCollapsed else { return }
-
-    UserDefaults.standard.set(viewerPanel.view.frame.width, forKey: Self.viewerWidthKey)
   }
 
   override func toggleSidebar(_ sender: Any?) {
@@ -463,28 +398,33 @@ final class ProjectSplitController: NSSplitViewController {
     super.toggleSidebar(sender)
   }
 
-  /// View > Sessions and View > Files, which also bring back a hidden sidebar.
-  @objc func showSidebarKind(_ sender: NSMenuItem) {
-    guard let kind = SidebarKind(rawValue: sender.tag) else { return }
+  override func toggleInspector(_ sender: Any?) {
+    UserDefaults.standard.set(filesItem.isCollapsed, forKey: Self.showsFilesKey)
 
-    if sidebarItem.isCollapsed { toggleSidebar(sender) }
+    if filesItem.isCollapsed { filesPanel.files.activate() }
 
-    container.show(kind)
+    super.toggleInspector(sender)
   }
 
-  @objc func toggleModifiedFiles(_ sender: Any?) { FileFilter.shared.modifiedOnly.toggle() }
+  /// Turns on the files filter the item's tag names, or off when it is already on.
+  @objc func showFileScope(_ sender: NSMenuItem) {
+    let scope = FileScope(rawValue: sender.tag) ?? .all
+    FileFilter.shared.scope = FileFilter.shared.scope == scope ? .all : scope
+  }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-    if item.action == #selector(toggleModifiedFiles(_:)) {
-      (item as? NSMenuItem)?.state = FileFilter.shared.modifiedOnly ? .on : .off
-      return !sidebarItem.isCollapsed && container.kind == .files
+    if item.action == #selector(showFileScope(_:)) {
+      (item as? NSMenuItem)?.state = FileFilter.shared.scope.rawValue == item.tag ? .on : .off
+      return !filesItem.isCollapsed
     }
 
-    if item.action == #selector(showSidebarKind(_:)) { (item as? NSMenuItem)?.state = !sidebarItem.isCollapsed && item.tag == container.kind.rawValue ? .on : .off }
+    let isValid = super.validateUserInterfaceItem(item)
 
     if item.action == #selector(toggleSidebar(_:)) { (item as? NSMenuItem)?.title = String(localized: sidebarItem.isCollapsed ? .menuViewShowSidebar : .menuViewHideSidebar) }
 
-    return super.validateUserInterfaceItem(item)
+    if item.action == #selector(toggleInspector(_:)) { (item as? NSMenuItem)?.title = String(localized: filesItem.isCollapsed ? .menuViewShowFiles : .menuViewHideFiles) }
+
+    return isValid
   }
 }
 

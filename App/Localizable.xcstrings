@@ -991,17 +991,6 @@
         }
       }
     },
-    "files.modifiedOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Only Modified Files"
-          }
-        }
-      }
-    },
     "files.moveToTrash": {
       "extractionState": "manual",
       "localizations": {
@@ -1042,6 +1031,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename"
+          }
+        }
+      }
+    },
+    "files.sessionOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Only Changed in Session"
+          }
+        }
+      }
+    },
+    "files.uncommittedOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Only Uncommitted"
           }
         }
       }
@@ -2014,6 +2025,17 @@
         }
       }
     },
+    "menu.view.hideFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Files"
+          }
+        }
+      }
+    },
     "menu.view.hideLastPrompt": {
       "extractionState": "manual",
       "localizations": {
@@ -2164,6 +2186,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Changes"
+          }
+        }
+      }
+    },
+    "menu.view.showFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Files"
           }
         }
       }

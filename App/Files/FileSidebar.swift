@@ -17,14 +17,19 @@ final class FileNode {
   }
 }
 
-/// Whether file trees show only the files Claude changed, with the folders that hold them. Every window follows it, and it is
-/// remembered.
+/// Which files a tree shows, with the folders that hold them: every file, the ones git has uncommitted changes to, or the ones Claude
+/// changed in the session on screen.
+enum FileScope: Int {
+  case all, uncommitted, session
+}
+
+/// The file trees' scope. Every window follows it, and it is remembered.
 @MainActor @Observable
 final class FileFilter {
   static let shared = FileFilter()
 
-  var modifiedOnly = UserDefaults.standard.bool(forKey: "FilesModifiedOnly") {
-    didSet { UserDefaults.standard.set(modifiedOnly, forKey: "FilesModifiedOnly") }
+  var scope = FileScope(rawValue: UserDefaults.standard.integer(forKey: "FilesScope")) ?? .all {
+    didSet { UserDefaults.standard.set(scope.rawValue, forKey: "FilesScope") }
   }
 }
 
@@ -45,7 +50,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       guard changedFiles != oldValue else { return }
 
       marked = markedPaths(changedFiles, root: root)
-      guard modifiedOnly else { return refreshCells() }
+      guard scope == .session else { return refreshCells() }
 
       reloadFiltered()
     }
@@ -54,7 +59,10 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private(set) var listings: [String: [FileNode]] = [:]
   private var watchers: [String: Task<Void, Never>] = [:]
   private var marked: Set<String> = []
-  private var modifiedOnly = false
+  /// Files git has uncommitted changes to and the folders holding them, followed while the tree shows only those.
+  private var uncommitted: Set<String> = []
+  private var gitWatch: Task<Void, Never>?
+  private var scope = FileScope.all
   /// Paths whose name contains the filter field's text, the folders holding them and everything in a matching folder; nil while the
   /// field is empty.
   private var matches: Set<String>?
@@ -90,6 +98,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
     ignoreRefresh?.cancel()
     search?.cancel()
+    gitWatch?.cancel()
   }
 
   override func loadView() {
@@ -112,7 +121,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.setAccessibilityLabel(String(localized: .sidebarFiles))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
-    keepCurrent(self) { $0.filter(modifiedOnly: FileFilter.shared.modifiedOnly) }
+    keepCurrent(self) { $0.filter(FileFilter.shared.scope) }
     outline.registerForDraggedTypes([.fileURL] + DroppedContent.pasteboardTypes)
     outline.setDraggingSourceOperationMask([.copy, .link, .generic], forLocal: false)
     outline.setDraggingSourceOperationMask(.every, forLocal: true)
@@ -219,13 +228,15 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     }
   }
 
-  private var isFiltered: Bool { modifiedOnly || matches != nil }
+  private var isFiltered: Bool { scope != .all || matches != nil }
 
   /// The listed items the tree shows: all of them, or with a filter on, the changed or matching files and the folders holding them.
   private func visible(_ path: String) -> [FileNode] {
     var nodes = listings[path] ?? []
 
-    if modifiedOnly { nodes = nodes.filter { marked.contains($0.path) } }
+    if scope == .session { nodes = nodes.filter { marked.contains($0.path) } }
+
+    if scope == .uncommitted { nodes = nodes.filter { uncommitted.contains($0.path) } }
 
     if let matches { nodes = nodes.filter { matches.contains($0.path) } }
 
@@ -252,11 +263,35 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     }
   }
 
-  private func filter(modifiedOnly: Bool) {
-    guard modifiedOnly != self.modifiedOnly else { return }
+  private func filter(_ scope: FileScope) {
+    guard scope != self.scope else { return }
 
-    self.modifiedOnly = modifiedOnly
+    self.scope = scope
+    gitWatch?.cancel()
+    gitWatch = scope == .uncommitted ? watchGit() : nil
     reloadFiltered()
+  }
+
+  /// Asks git for the uncommitted files now and after every change in the repository, its `.git` included, so a commit counts. The
+  /// status takes no index lock, whose file would set off another change.
+  private func watchGit() -> Task<Void, Never> {
+    Task { [weak self, root] in
+      let git = ["-C", root.path]
+      let found = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["rev-parse", "--show-toplevel", "--show-prefix"]), output: .string(limit: 1 << 16), error: .discarded)
+      let lines = (found?.standardOutput ?? "").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+      guard found?.terminationStatus.isSuccess == true, lines.count >= 2 else { return }
+
+      for await _ in treeChanges(in: URL(filePath: lines[0], directoryHint: .isDirectory)) {
+        let status = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."]), output: .string(limit: 1 << 22), error: .discarded)
+        guard !Task.isCancelled, let self else { return }
+
+        let paths = status?.terminationStatus.isSuccess == true ? markedPaths(uncommittedPaths(status?.standardOutput ?? "", prefix: lines[1], root: root), root: root) : []
+        guard paths != uncommitted else { continue }
+
+        uncommitted = paths
+        reloadFiltered()
+      }
+    }
   }
 
   private func reloadFiltered() {

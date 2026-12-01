@@ -4,6 +4,7 @@ extension NSToolbarItem.Identifier {
   static let newConversation = NSToolbarItem.Identifier("newConversation")
   static let bottomPanelToggle = NSToolbarItem.Identifier("bottomPanelToggle")
   static let viewerToggle = NSToolbarItem.Identifier("viewerToggle")
+  static let filesToggle = NSToolbarItem.Identifier("filesToggle")
   static let planUsage = NSToolbarItem.Identifier("planUsage")
   static let servers = NSToolbarItem.Identifier("servers")
   static let titleBreadcrumb = NSToolbarItem.Identifier("titleBreadcrumb")
@@ -13,21 +14,20 @@ extension NSToolbarItem.Identifier {
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
 /// items in step and saves the order Customize Toolbar leaves. The breadcrumb, centered and fixed, stands in for the window title,
-/// which shows only while the toolbar is hidden. The sidebar's section holds the system sidebar toggle; New Conversation and the
-/// sidebar's sort and filter menus live in its bottom bar and can join the toolbar from Customize Toolbar.
+/// which shows only while the toolbar is hidden. The sidebar's section holds the system sidebar toggle, and the files sidebar's
+/// section its toggle, so both sidebars run full height; New Conversation and the sidebar's sort and filter menus live in its bottom
+/// bar and can join the toolbar from Customize Toolbar, as can the Viewer toggle.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindow")
   let breadcrumb = TitleBreadcrumb()
   private var visibility: NSKeyValueObservation?
-  private let container: SidebarContainer
   private unowned let servers: WindowServers
   private let planMeter: @MainActor () -> PlanMeter
 
   /// `onToolbarChange` runs when the toolbar shows or hides, View > Hide Toolbar included.
   init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, planMeter: @escaping @MainActor () -> PlanMeter, onToolbarChange: @escaping @MainActor () -> Void) {
-    container = split.container
     self.servers = servers
     self.planMeter = planMeter
     super.init()
@@ -40,16 +40,11 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
     split.sidebarItem.allowsFullHeightLayout = true
     split.sidebarItem.automaticallyAdjustsSafeAreaInsets = false
     split.contentItem.automaticallyAdjustsSafeAreaInsets = false
-    split.container.onKindChange = { [weak self] in self?.followKind() }
   }
 
-  private func followKind() {
-    for case let item as NSMenuToolbarItem in toolbar.items where item.itemIdentifier == .sidebarFilter { showFilter(item) }
-  }
-
-  /// The filter menu filters whichever list the sidebar shows. Its symbol fills while a filter is on.
+  /// The sessions filter menu. Its symbol fills while a filter is on.
   private func showFilter(_ item: NSMenuToolbarItem) {
-    let state = container.filterState()
+    let state = SidebarContainer.filterState()
     item.label = state.menu.title
     item.toolTip = state.menu.title
     item.image = NSImage(systemSymbolName: state.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle", accessibilityDescription: state.menu.title)
@@ -60,7 +55,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
 
-  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.newConversation, .sidebarOrder, .sidebarFilter, .space] }
+  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.newConversation, .viewerToggle, .sidebarOrder, .sidebarFilter, .space] }
 
   func toolbarImmovableItemIdentifiers(_ toolbar: NSToolbar) -> Set<NSToolbarItem.Identifier> { [.titleBreadcrumb] }
 
@@ -97,7 +92,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
       .newConversation: (String(localized: .conversationNew), "plus", #selector(ProjectWindowController.newConversation(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),
-      .viewerToggle: (String(localized: .toolbarViewer), "sidebar.right", #selector(Viewer.toggleViewer(_:)))
+      .viewerToggle: (String(localized: .toolbarViewer), "photo.on.rectangle", #selector(Viewer.toggleViewer(_:))),
+      .filesToggle: (String(localized: .sidebarFiles), "sidebar.right", #selector(NSSplitViewController.toggleInspector(_:)))
     ]
     guard let (title, symbol, action) = buttons[itemIdentifier] else { return nil }
 

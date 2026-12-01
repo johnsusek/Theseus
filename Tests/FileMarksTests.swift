@@ -19,6 +19,13 @@ struct FileMarksTests {
     #expect(!isIgnored("/Users/me/project/App/Tree.swift", in: ignored, root: "/Users/me/project"))
   }
 
+  @Test func uncommittedPathsTakeOffThePrefixAndSkipRenameOrigins() {
+    let output = " M Theseus/App/Tree.swift\0R  Theseus/New.swift\0Theseus/Old.swift\0?? Theseus/notes/a.md\0 M Engine/Other.swift\0"
+    let paths = uncommittedPaths(output, prefix: "Theseus/", root: root)
+
+    #expect(paths == ["/Users/me/project/App/Tree.swift", "/Users/me/project/New.swift", "/Users/me/project/notes/a.md"])
+  }
+
   @Test func searchKeepsMatchingFilesTheirFoldersAndMatchingFoldersWhole() throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
     defer { try? FileManager.default.removeItem(at: base) }

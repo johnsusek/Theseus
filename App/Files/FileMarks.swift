@@ -71,3 +71,30 @@ func matchingPaths(_ query: String, root: URL, ignored: Set<String>, skipped: Se
 
   return found
 }
+
+/// The absolute paths under `root` in the output of `git status --porcelain=v1 -z --untracked-files=all -- .` run there: staged,
+/// unstaged and untracked. Status paths start at the repository's top, so `prefix` (from `git rev-parse --show-prefix`) is taken off
+/// each. A rename or copy names its new path, then its old one, which is skipped.
+func uncommittedPaths(_ output: String, prefix: String, root: URL) -> [String] {
+  let base = root.standardizedFileURL
+  var paths: [String] = []
+  var skipsNext = false
+
+  for entry in output.split(separator: "\0") {
+    guard !skipsNext else {
+      skipsNext = false
+      continue
+    }
+
+    guard entry.count > 3 else { continue }
+
+    let status = entry.prefix(2)
+    skipsNext = status.contains("R") || status.contains("C")
+    let path = entry.dropFirst(3)
+    guard path.hasPrefix(prefix) else { continue }
+
+    paths.append(base.appending(path: String(path.dropFirst(prefix.count))).standardizedFileURL.path)
+  }
+
+  return paths
+}

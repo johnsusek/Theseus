@@ -1,6 +1,6 @@
 import AppKit
 
-/// The bar under a sidebar list and in the list popovers: a round + button, a search field that narrows the list to names containing
+/// The bar under a sidebar list and in the list popovers: an optional round + button, a search field that narrows the list to names containing
 /// its text, then the filter and sort pull-downs. The filter symbol fills and takes the accent color while a menu filter is on.
 final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   var onQuery: (String) -> Void = { _ in }
@@ -13,8 +13,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   private var filterState: () -> (menu: NSMenu, isOn: Bool) = { (NSMenu(), false) }
   private var followsFilters = false
 
-  /// `title` and `action` are the + button's; a nil `target` sends the action up the responder chain.
-  init(newTitle title: String, action: Selector, target: AnyObject? = nil) {
+  /// `title` and `action` are the + button's, left out for nil; a nil `target` sends the action up the responder chain.
+  init(newTitle title: String? = nil, action: Selector? = nil, target: AnyObject? = nil) {
     super.init(frame: .zero)
     field.sendsSearchStringImmediately = true
     field.placeholderString = String(localized: .sidebarFilter)
@@ -31,15 +31,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
       button.imagePosition = .imageOnly
     }
 
-    let newButton = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: title) ?? NSImage(), target: target, action: action)
-    newButton.bezelStyle = .circular
-    newButton.controlSize = .large
-    newButton.toolTip = title
-    newButton.translatesAutoresizingMaskIntoConstraints = false
-
-    let row = NSStackView(views: [newButton, field, filterButton, sortButton])
+    let row = NSStackView(views: [field, filterButton, sortButton])
     row.spacing = 0
-    row.setCustomSpacing(8, after: newButton)
     row.setCustomSpacing(8, after: field)
     row.edgeInsets = NSEdgeInsets(top: 8, left: 10, bottom: 10, right: 8)
     row.translatesAutoresizingMaskIntoConstraints = false
@@ -48,7 +41,18 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
       row.topAnchor.constraint(equalTo: topAnchor),
       row.leadingAnchor.constraint(equalTo: leadingAnchor),
       row.trailingAnchor.constraint(equalTo: trailingAnchor),
-      row.bottomAnchor.constraint(equalTo: bottomAnchor),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor)
+    ])
+    guard let title, let action else { return }
+
+    let newButton = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: title) ?? NSImage(), target: target, action: action)
+    newButton.bezelStyle = .circular
+    newButton.controlSize = .large
+    newButton.toolTip = title
+    newButton.translatesAutoresizingMaskIntoConstraints = false
+    row.insertArrangedSubview(newButton, at: 0)
+    row.setCustomSpacing(8, after: newButton)
+    NSLayoutConstraint.activate([
       newButton.heightAnchor.constraint(equalTo: field.heightAnchor),
       newButton.widthAnchor.constraint(equalTo: newButton.heightAnchor)
     ])
