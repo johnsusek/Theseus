@@ -10,6 +10,8 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
   private(set) var url: URL?
   /// The file changed on disk.
   var onChange: (URL) -> Void = { _ in }
+  /// The file's context menu, above WebKit's for Markdown.
+  var menuItems: () -> [NSMenuItem] = { [] }
   private let pages = MarkdownSchemeHandler()
   private lazy var webView = markdownView()
   private lazy var quickLook = QLPreviewView(frame: .zero, style: .normal)!
@@ -25,15 +27,16 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
   var focusView: NSView { isMissing ? self : isMarkdown ? webView : quickLook }
 
   /// The page's own scripts are off; GitHub's additions run in the app's script world.
-  private func markdownView() -> WKWebView {
+  private func markdownView() -> ViewerWebView {
     let configuration = WKWebViewConfiguration()
 
     configuration.setURLSchemeHandler(pages, forURLScheme: MarkdownPage.scheme)
     configuration.defaultWebpagePreferences.allowsContentJavaScript = false
     MarkdownPage.scripts.forEach(configuration.userContentController.addUserScript)
 
-    let webView = WKWebView(frame: .zero, configuration: configuration)
+    let webView = ViewerWebView(frame: .zero, configuration: configuration)
     webView.navigationDelegate = self
+    webView.menuItems = { [unowned self] in menuItems() }
     webView.setAccessibilityLabel(String(localized: .viewerFile))
     return webView
   }
@@ -61,7 +64,8 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
 
     if content.superview !== self {
       subviews.forEach { $0.removeFromSuperview() }
-      content.frame = bounds
+      // Quick Look draws to its edges, so it gets a margin; Markdown has its own.
+      content.frame = content === quickLook ? bounds.insetBy(dx: 16, dy: 16) : bounds
       content.autoresizingMask = [.width, .height]
       addSubview(content)
     }

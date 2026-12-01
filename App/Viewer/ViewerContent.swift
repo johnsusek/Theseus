@@ -14,13 +14,14 @@ final class ViewerContent: NSView {
   let file = ViewerFileView()
   /// A click on a cold page's picture.
   var onLoad: () -> Void = {}
+  /// The selected item's context menu, for a right click on a file or a cold page.
+  var menuItems: () -> [NSMenuItem] = { [] }
   private let placeholder = ViewerPlaceholder()
   private let still = ViewerThumbnailView()
   private var pages: [LivePage] = []
 
   init() {
     super.init(frame: .zero)
-    still.cornerRadius = 0
 
     for view in [file, placeholder, still] as [NSView] {
       view.frame = bounds
@@ -37,6 +38,13 @@ final class ViewerContent: NSView {
   required init?(coder: NSCoder) { fatalError("ViewerContent is built in code") }
 
   @objc private func load() { onLoad() }
+
+  override func menu(for event: NSEvent) -> NSMenu? {
+    let menu = NSMenu()
+
+    menu.items = menuItems()
+    return menu.items.isEmpty ? nil : menu
+  }
 
   func add(_ page: LivePage) {
     pages.append(page)

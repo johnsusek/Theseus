@@ -2355,6 +2355,17 @@
         }
       }
     },
+    "menu.viewer.hideBar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Address Bar"
+          }
+        }
+      }
+    },
     "menu.viewer.newPage": {
       "extractionState": "manual",
       "localizations": {
@@ -2383,7 +2394,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reload Page"
+            "value": "Reload"
           }
         }
       }
@@ -2395,6 +2406,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove from Viewer"
+          }
+        }
+      }
+    },
+    "menu.viewer.showBar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Address Bar"
           }
         }
       }
@@ -4753,17 +4775,6 @@
         }
       }
     },
-    "viewer.iconSize": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thumbnail Size"
-          }
-        }
-      }
-    },
     "viewer.item.copyAddress": {
       "extractionState": "manual",
       "localizations": {
@@ -4837,50 +4848,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pages and Files"
-          }
-        }
-      }
-    },
-    "viewer.mode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Layout"
-          }
-        }
-      }
-    },
-    "viewer.mode.gallery": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gallery"
-          }
-        }
-      }
-    },
-    "viewer.mode.grid": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grid"
-          }
-        }
-      }
-    },
-    "viewer.mode.list": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "List"
           }
         }
       }

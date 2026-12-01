@@ -1,7 +1,7 @@
 import AppKit
 
 /// The bar over the Viewer's content, which adapts to what shows: back, forward, reload and the address for a page; the name, and
-/// Find for Markdown, for a file. The button that detaches the Viewer is at its trailing end.
+/// Find for Markdown, for a file.
 final class ViewerBar: NSView, NSTextFieldDelegate, NSSearchFieldDelegate {
   enum Content {
     /// The address field alone, for an index and for an empty Viewer.
@@ -14,7 +14,7 @@ final class ViewerBar: NSView, NSTextFieldDelegate, NSSearchFieldDelegate {
 
   weak var viewer: Viewer? {
     didSet {
-      for button in [back, forward, reload, placement] { button.target = viewer }
+      for button in [back, forward, reload] { button.target = viewer }
     }
   }
 
@@ -22,20 +22,23 @@ final class ViewerBar: NSView, NSTextFieldDelegate, NSSearchFieldDelegate {
   var onFind: (String, Bool) -> Void = { _, _ in }
   /// Esc in a field: back to what is showing.
   var onCancel: () -> Void = {}
+  /// A field stopped being edited.
+  var onEndEditing: () -> Void = {}
   private let back = barButton("chevron.left", String(localized: .menuViewerBack), #selector(Viewer.viewerBack(_:)))
   private let forward = barButton("chevron.right", String(localized: .menuViewerForward), #selector(Viewer.viewerForward(_:)))
   private let reload = barButton("arrow.clockwise", String(localized: .menuViewerReloadPage), #selector(Viewer.reloadViewerPage(_:)))
-  private let placement = barButton("macwindow.on.rectangle", String(localized: .menuViewDetachViewer), #selector(Viewer.toggleViewerDetached(_:)))
   private let address = NSTextField()
   private let name = NSTextField(labelWithString: "")
   private let search = NSSearchField()
 
   var findText: String { search.stringValue }
+  /// The address or Find field is being typed in.
+  var isEditing: Bool { address.currentEditor() != nil || search.currentEditor() != nil }
 
   init() {
     super.init(frame: .zero)
 
-    let row = NSStackView(views: [back, forward, reload, address, name, search, placement])
+    let row = NSStackView(views: [back, forward, reload, address, name, search])
 
     address.placeholderString = String(localized: .viewerAddress)
     address.bezelStyle = .roundedBezel
@@ -78,9 +81,7 @@ final class ViewerBar: NSView, NSTextFieldDelegate, NSSearchFieldDelegate {
   required init?(coder: NSCoder) { fatalError("ViewerBar is built in code") }
 
   /// Shows what the selection can do. An address being typed is left alone, and one that was typed and left goes back to the page's.
-  func show(_ content: Content, isAttached: Bool) {
-    set(isAttached ? "macwindow.on.rectangle" : "sidebar.right", String(localized: isAttached ? .menuViewDetachViewer : .menuViewAttachViewer), on: placement)
-
+  func show(_ content: Content) {
     var isPage = false
     var isFile = false
 
@@ -136,6 +137,8 @@ final class ViewerBar: NSView, NSTextFieldDelegate, NSSearchFieldDelegate {
     viewer?.openTyped(text)
     onCancel()
   }
+
+  func controlTextDidEndEditing(_ notification: Notification) { Task { onEndEditing() } }
 
   @objc private func findNext(_ sender: Any?) { onFind(search.stringValue, NSApp.currentEvent?.modifierFlags.contains(.shift) == true) }
 

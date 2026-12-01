@@ -16,7 +16,7 @@ enum ViewerTarget {
 final class Viewer: NSObject {
   static let detachedKey = "ViewerDetached"
   static let shownKey = "ViewerShown"
-  /// Posted when the mode, the detached default or the shown default changes, which every Viewer shares.
+  /// Posted when the bar, the detached default or the shown default changes, which every Viewer shares.
   static let settingsChanged = Notification.Name("ViewerSettingsChanged")
 
   private(set) var items: [ViewerItem] = []
@@ -123,21 +123,11 @@ final class Viewer: NSObject {
     viewController.refresh()
   }
 
-  /// Selects an item without loading it, as moving through an index does.
-  func select(_ id: String) {
-    guard id != selectedId, items.contains(where: { $0.id == id }) else { return }
-
-    selectedId = id
-    viewController.refresh()
-  }
-
-  /// Shows an item in Gallery: selects it, and loads its page when that has gone cold.
+  /// Shows an item: selects it, and loads its page when that has gone cold.
   func present(_ id: String) {
     guard let item = items.first(where: { $0.id == id }) else { return }
 
     selectedId = id
-
-    if ViewerMode.current != .gallery { ViewerMode.current = .gallery }
 
     if item.kind == .page { use(livePage(for: id) ?? revive(item)) }
 
@@ -248,7 +238,7 @@ final class Viewer: NSObject {
     return page
   }
 
-  /// Selects a live page's item and shows the page in Gallery.
+  /// Selects a live page's item and shows the page.
   func bring(_ page: LivePage) {
     use(page)
     list()

@@ -1,7 +1,7 @@
 import AppKit
 import FolderKit
 
-/// The collection view under the Viewer's strip and its grid. A click on an item counts even when the item is already selected,
+/// The collection view of the Viewer's grid. A click on an item counts even when the item is already selected,
 /// Return and Space open the selection, and a right click offers the item's menu with that item marked and the selection left alone.
 final class ViewerCollectionView: NSCollectionView {
   var onClick: (IndexPath) -> Void = { _ in }
@@ -77,7 +77,7 @@ final class ViewerCollectionView: NSCollectionView {
   }
 }
 
-/// An item of the strip or the grid: FolderKit's icon cell, as Finder's icon view draws one. The selection puts a gray backdrop
+/// An item of the grid: FolderKit's icon cell, as Finder's icon view draws one. The selection puts a gray backdrop
 /// behind the picture and the selection color behind the name; the item under a context menu gets the backdrop alone.
 final class ViewerIconItem: NSCollectionViewItem {
   static let identifier = NSUserInterfaceItemIdentifier("ViewerIconItem")

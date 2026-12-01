@@ -1,12 +1,20 @@
 import AppKit
 import FolderKit
 
-/// The strip along the bottom of the Gallery: every item as an icon with one line under it, in the order they first appeared, the
-/// selected one marked the way Finder's gallery marks it. Selecting an item shows it.
+/// The grid along the bottom of the Viewer: every item as an icon with one line under it, in the order they first appeared, the
+/// selected one marked the way Finder's gallery marks it. Selecting an item shows it. It is as many rows tall as the user dragged it.
 final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelegate {
-  /// Room for a row of cells, and for the scroller when scrollers always show.
-  static var height: Double { settings.itemHeight + 8 + (NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0) }
-  private static let settings = FolderIconViewSettings(iconSize: 64, iconSpacing: 0, textSize: 11)
+  private static let rowsKey = "ViewerStripRows"
+  private static let settings = FolderIconViewSettings(iconSize: 64, iconSpacing: 25, textSize: 11)
+  static let inset = 8.0
+  static var rowHeight: Double { settings.itemHeight }
+  static var height: Double { inset + rowHeight * Double(rows) }
+
+  /// How many rows show, the same for every Viewer and kept across launches.
+  static var rows: Int {
+    get { max(1, UserDefaults.standard.integer(forKey: rowsKey)) }
+    set { UserDefaults.standard.set(newValue, forKey: rowsKey) }
+  }
 
   var onPresent: (String) -> Void = { _ in }
   var menuForItem: (String) -> NSMenu? = { _ in nil }
@@ -22,9 +30,10 @@ final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDel
 
     let layout = NSCollectionViewFlowLayout()
 
-    layout.scrollDirection = .horizontal
+    layout.scrollDirection = .vertical
     layout.itemSize = NSSize(width: Self.settings.itemWidth, height: Self.settings.itemHeight)
     layout.minimumLineSpacing = 0
+    layout.minimumInteritemSpacing = 0
     layout.sectionInset = NSEdgeInsets(top: 4, left: 6, bottom: 4, right: 6)
     collection.collectionViewLayout = layout
     collection.register(ViewerIconItem.self, forItemWithIdentifier: ViewerIconItem.identifier)
@@ -38,9 +47,9 @@ final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDel
     collection.menuForItem = { [unowned self] index in menuForItem(items[index.item].id) }
     scroll.documentView = collection
     scroll.drawsBackground = false
-    scroll.hasHorizontalScroller = true
+    scroll.hasVerticalScroller = true
     scroll.autohidesScrollers = true
-    scroll.verticalScrollElasticity = .none
+    scroll.horizontalScrollElasticity = .none
     scroll.frame = bounds
     scroll.autoresizingMask = [.width, .height]
     addSubview(scroll)
@@ -63,7 +72,7 @@ final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDel
 
     if moved, let index = collection.selectionIndexPaths.first {
       collection.layoutSubtreeIfNeeded()
-      collection.scrollToItems(at: [index], scrollPosition: .nearestVerticalEdge)
+      collection.scrollToItems(at: [index], scrollPosition: .nearestHorizontalEdge)
     }
   }
 

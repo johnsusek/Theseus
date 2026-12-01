@@ -1,86 +1,89 @@
 import AppKit
 
-/// The Viewer's view, the same in the window's right panel and in its own window. Gallery is the bar, the selected page or file, and
-/// the strip of every item along the bottom; Grid and List are indexes that fill the view under the bar. The button at the bottom
-/// left picks between them, and in Grid a slider at the bottom right sizes the thumbnails.
+/// The Viewer's view, the same in the window's right panel and in its own window: the selected page or file over a grid of every item.
+/// The bar over them shows when the user turns it on, and while its address or Find field is in use. Dragging the rule above the
+/// grid gives it more rows.
 final class ViewerViewController: NSViewController, NSMenuItemValidation {
+  private static let showsBarKey = "ViewerShowsBar"
+  /// The least height the page or file keeps while the grid grows.
+  private static let contentMinHeight = 80.0
+
   weak var viewer: Viewer? { didSet { bar.viewer = viewer } }
   private let bar = ViewerBar()
+  private let barRule = NSBox()
   private let content = ViewerContent()
   private let strip = ViewerStrip()
-  private let grid = ViewerGrid()
-  private let list = ViewerList()
-  private let modeButton = panelButton(ViewerMode.gallery.symbol, String(localized: .viewerMode), target: nil, action: #selector(pickMode(_:)))
-  private let sizeSlider = NSSlider(value: ViewerGrid.iconSize, minValue: ViewerGrid.iconSizes.lowerBound, maxValue: ViewerGrid.iconSizes.upperBound, target: nil, action: #selector(resizeIcons(_:)))
   private let stripRule = NSBox()
-  private let indexRule = NSBox()
+  private let divider = ViewerDivider()
+  private var contentBelowBar = NSLayoutConstraint()
+  private var contentAtTop = NSLayoutConstraint()
   private var contentToStrip = NSLayoutConstraint()
   private var contentToBottom = NSLayoutConstraint()
   private var stripHeight = NSLayoutConstraint()
+  private var dragStartHeight = 0.0
+
+  /// Whether every Viewer shows its bar, kept across launches.
+  static var showsBar: Bool {
+    get { UserDefaults.standard.bool(forKey: showsBarKey) }
+    set {
+      UserDefaults.standard.set(newValue, forKey: showsBarKey)
+      NotificationCenter.default.post(name: Viewer.settingsChanged, object: nil)
+    }
+  }
 
   override func loadView() {
-    let barRule = NSBox()
-
     view = NSView()
-    modeButton.target = self
-    modeButton.setAccessibilityLabel(String(localized: .viewerMode))
-    sizeSlider.target = self
-    sizeSlider.controlSize = .small
-    sizeSlider.toolTip = String(localized: .viewerIconSize)
-    sizeSlider.setAccessibilityLabel(String(localized: .viewerIconSize))
 
-    for rule in [barRule, stripRule, indexRule] { rule.boxType = .separator }
+    for rule in [barRule, stripRule] { rule.boxType = .separator }
 
-    for subview in [bar, barRule, content, stripRule, strip, grid, list, indexRule, modeButton, sizeSlider] as [NSView] {
+    for subview in [bar, barRule, content, stripRule, strip, divider] as [NSView] {
       subview.translatesAutoresizingMaskIntoConstraints = false
       view.addSubview(subview)
     }
 
+    contentBelowBar = content.topAnchor.constraint(equalTo: barRule.bottomAnchor)
+    contentAtTop = content.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
     contentToStrip = content.bottomAnchor.constraint(equalTo: stripRule.topAnchor)
     contentToBottom = content.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     stripHeight = strip.heightAnchor.constraint(equalToConstant: ViewerStrip.height)
+    // A short Viewer takes rows from the grid before it squeezes the page.
+    stripHeight.priority = .defaultHigh
 
     NSLayoutConstraint.activate([
       view.widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
       view.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
+      content.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.contentMinHeight),
       bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
       barRule.topAnchor.constraint(equalTo: bar.bottomAnchor),
       barRule.heightAnchor.constraint(equalToConstant: 1),
-      content.topAnchor.constraint(equalTo: barRule.bottomAnchor),
       contentToStrip,
       stripRule.heightAnchor.constraint(equalToConstant: 1),
       stripRule.bottomAnchor.constraint(equalTo: strip.topAnchor),
       stripHeight,
       strip.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-      // The strip starts clear of the mode button.
-      strip.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 34),
-      strip.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      indexRule.heightAnchor.constraint(equalToConstant: 1),
-      indexRule.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -30),
-      modeButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
-      modeButton.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4),
-      sizeSlider.widthAnchor.constraint(equalToConstant: 96),
-      sizeSlider.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
-      sizeSlider.centerYAnchor.constraint(equalTo: modeButton.centerYAnchor)
-    ] + [bar, barRule, content, stripRule, grid, list, indexRule].flatMap { [$0.leadingAnchor.constraint(equalTo: view.leadingAnchor), $0.trailingAnchor.constraint(equalTo: view.trailingAnchor)] }
-      + [grid, list].flatMap { [$0.topAnchor.constraint(equalTo: barRule.bottomAnchor), $0.bottomAnchor.constraint(equalTo: indexRule.topAnchor)] })
+      divider.centerYAnchor.constraint(equalTo: stripRule.centerYAnchor),
+      divider.heightAnchor.constraint(equalToConstant: 7)
+    ] + [bar, barRule, content, stripRule, strip, divider].flatMap { [$0.leadingAnchor.constraint(equalTo: view.leadingAnchor), $0.trailingAnchor.constraint(equalTo: view.trailingAnchor)] })
 
     bar.onFind = { [unowned self] text, backwards in content.file.find(text, backwards: backwards) }
     bar.onCancel = { [unowned self] in
       refresh()
       focusContent()
     }
+    bar.onEndEditing = { [unowned self] in refresh() }
+    divider.onBegin = { [unowned self] in dragStartHeight = strip.frame.height }
+    divider.onDrag = { [unowned self] rise in resizeStrip(to: dragStartHeight + rise) }
     content.onLoad = { [unowned self] in viewer?.selectedId.map { viewer?.present($0) } }
+    content.menuItems = { [unowned self] in selectedMenuItems() }
+    content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
     strip.onPresent = { [unowned self] id in viewer?.present(id) }
-    strip.menuForItem = { [unowned self] id in viewer?.menu(for: id) }
+    strip.menuForItem = { [unowned self] id in
+      let menu = NSMenu()
 
-    grid.onPresent = { [unowned self] id in viewer?.present(id) }
-    grid.onSelect = { [unowned self] id in viewer?.select(id) }
-    grid.menuForItem = { [unowned self] id in viewer?.menu(for: id) }
-    list.onPresent = { [unowned self] id in viewer?.present(id) }
-    list.onSelect = { [unowned self] id in viewer?.select(id) }
-    list.menuForItem = { [unowned self] id in viewer?.menu(for: id) }
+      menu.items = viewer?.menuItems(for: id) ?? []
+      return menu
+    }
 
     refresh()
   }
@@ -94,49 +97,51 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   func stop() { content.file.stop() }
 
-  /// Brings the view in line with the Viewer: its mode, its items and what is selected.
+  /// Brings the view in line with the Viewer: its items, what is selected and whether the bar shows.
   func refresh() {
     guard isViewLoaded, let viewer else { return }
 
     let items = viewer.items
-    let mode = items.isEmpty ? .gallery : ViewerMode.current
-    let showsStrip = mode == .gallery && !items.isEmpty
+    let showsStrip = !items.isEmpty
+    let showsBar = Self.showsBar || bar.isEditing
     let selected = viewer.selected
-    let isAttached = view.window?.windowController is ProjectWindowController
 
-    content.isHidden = mode != .gallery
     strip.isHidden = !showsStrip
     stripRule.isHidden = !showsStrip
-    grid.isHidden = mode != .grid
-    list.isHidden = mode != .list
-    indexRule.isHidden = mode == .gallery
-    modeButton.isHidden = items.isEmpty
-    sizeSlider.isHidden = mode != .grid
-    sizeSlider.doubleValue = ViewerGrid.iconSize
-    modeButton.image = NSImage(systemSymbolName: ViewerMode.current.symbol, accessibilityDescription: String(localized: .viewerMode))
+    divider.isHidden = !showsStrip
+    bar.isHidden = !showsBar
+    barRule.isHidden = !showsBar
 
     if stripHeight.constant != ViewerStrip.height { stripHeight.constant = ViewerStrip.height }
 
-    if contentToStrip.isActive != showsStrip {
-      NSLayoutConstraint.deactivate([contentToStrip, contentToBottom])
-      (showsStrip ? contentToStrip : contentToBottom).isActive = true
-    }
+    swap(contentToStrip, contentToBottom, to: showsStrip)
+    swap(contentBelowBar, contentAtTop, to: showsBar)
+    strip.show(items, selected: viewer.selectedId, thumbnails: viewer.thumbnails)
+    content.show(showing(selected, in: viewer))
+    bar.show(barContent(selected, in: viewer))
 
-    switch mode {
-    case .gallery:
-      strip.show(items, selected: viewer.selectedId, thumbnails: viewer.thumbnails)
-      content.show(showing(selected, in: viewer))
-      bar.show(barContent(selected, in: viewer), isAttached: isAttached)
-    case .grid:
-      grid.show(items, selected: viewer.selectedId, thumbnails: viewer.thumbnails)
-      bar.show(.address, isAttached: isAttached)
-    case .list:
-      list.show(items, selected: viewer.selectedId, thumbnails: viewer.thumbnails)
-      bar.show(.address, isAttached: isAttached)
-    }
-
-    if !isAttached { view.window?.title = selected?.label ?? String(localized: .viewerTitle) }
+    if view.window?.windowController is ViewerWindowController { view.window?.title = selected?.label ?? String(localized: .viewerTitle) }
   }
+
+  /// Activates `first` when `isFirst`, and `second` otherwise.
+  private func swap(_ first: NSLayoutConstraint, _ second: NSLayoutConstraint, to isFirst: Bool) {
+    guard first.isActive != isFirst || second.isActive == isFirst else { return }
+
+    NSLayoutConstraint.deactivate([first, second])
+    (isFirst ? first : second).isActive = true
+  }
+
+  /// Sizes the grid to the whole number of rows nearest `height`, leaving the page or file its least height.
+  private func resizeStrip(to height: Double) {
+    let most = strip.frame.height + content.frame.height - Self.contentMinHeight
+    let rows = Int(((height - ViewerStrip.inset) / ViewerStrip.rowHeight).rounded())
+    let fitting = Int(((most - ViewerStrip.inset) / ViewerStrip.rowHeight).rounded(.down))
+
+    ViewerStrip.rows = max(1, min(rows, fitting))
+    refresh()
+  }
+
+  private func selectedMenuItems() -> [NSMenuItem] { viewer.flatMap { viewer in viewer.selectedId.map(viewer.menuItems) } ?? [] }
 
   private func showing(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerContent.Showing {
     guard let selected else { return .nothing }
@@ -158,55 +163,35 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     return .page(address: page.isBlank ? "" : page.url?.absoluteString ?? "", canGoBack: page.webView.canGoBack, canGoForward: page.webView.canGoForward, isLoading: page.webView.isLoading)
   }
 
-  @objc private func pickMode(_ sender: NSButton) {
-    let menu = NSMenu()
-
-    for mode in ViewerMode.allCases {
-      let item = NSMenuItem(title: String(localized: mode.title), action: #selector(Viewer.pickViewerMode(_:)), keyEquivalent: "")
-
-      item.target = viewer
-      item.tag = mode.rawValue
-      item.image = NSImage(systemSymbolName: mode.symbol, accessibilityDescription: nil)
-      menu.addItem(item)
-    }
-
-    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
-  }
-
-  @objc private func resizeIcons(_ sender: NSSlider) {
-    ViewerGrid.iconSize = sender.doubleValue.rounded()
+  /// Shows the bar, also while it is turned off, and puts the keyboard in its address field.
+  func focusAddress() {
+    loadViewIfNeeded()
+    bar.isHidden = false
+    bar.focusAddress()
     refresh()
   }
 
-  func focusAddress() {
-    loadViewIfNeeded()
-    bar.focusAddress()
-  }
-
-  /// Gives the keyboard to the page or file showing, or to the index.
+  /// Gives the keyboard to the page or file showing.
   private func focusContent() {
     guard let viewer else { return }
 
-    switch viewer.items.isEmpty ? .gallery : ViewerMode.current {
-    case .gallery:
-      if let page = viewer.shownPage { view.window?.makeFirstResponder(page.webView) } else if viewer.selected?.kind == .file { view.window?.makeFirstResponder(content.file.focusView) }
-    case .grid:
-      view.window?.makeFirstResponder(grid.collection)
-    case .list:
-      view.window?.makeFirstResponder(list.table)
-    }
+    if let page = viewer.shownPage { view.window?.makeFirstResponder(page.webView) } else if viewer.selected?.kind == .file { view.window?.makeFirstResponder(content.file.focusView) }
   }
 
   // MARK: Find
 
-  private var findsInFile: Bool { viewer?.selected?.kind == .file && !content.isHidden && content.file.isMarkdown }
+  private var findsInFile: Bool { viewer?.selected?.kind == .file && content.file.isMarkdown }
 
-  /// WKWebView has no find bar of its own, so the menu's find items drive the field in the bar while a Markdown file shows.
+  /// WKWebView has no find bar of its own, so the menu's find items drive the field in the bar while a Markdown file shows. The bar
+  /// shows for it while it is turned off.
   override func performTextFinderAction(_ sender: Any?) {
     guard findsInFile, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
 
     switch action {
-    case .showFindInterface: _ = bar.focusFind()
+    case .showFindInterface:
+      bar.isHidden = false
+      _ = bar.focusFind()
+      refresh()
     case .nextMatch: content.file.find(bar.findText, backwards: false)
     case .previousMatch: content.file.find(bar.findText, backwards: true)
     case .hideFindInterface: focusContent()

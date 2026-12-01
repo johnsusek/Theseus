@@ -11,7 +11,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   private static let captureScript = script("page-main")
 
   let id: String
-  let webView: WKWebView
+  let webView: ViewerWebView
   private unowned let viewer: Viewer
   /// The Viewer item the page shows under: its site's once a load has finished there, and its own while it is blank.
   var itemId: String
@@ -42,7 +42,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     self.id = id
     self.viewer = viewer
     self.itemId = itemId ?? Self.blankItemId(id)
-    webView = WKWebView(frame: .zero, configuration: configuration ?? Self.configuration())
+    webView = ViewerWebView(frame: .zero, configuration: configuration ?? Self.configuration())
     super.init()
 
     webView.navigationDelegate = self
@@ -50,6 +50,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     webView.allowsBackForwardNavigationGestures = true
     webView.isInspectable = true
     webView.setAccessibilityLabel(String(localized: .viewerPage))
+    webView.menuItems = { [weak self] in self.map { $0.viewer.menuItems(for: $0) } ?? [] }
 
     let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self.map { $0.viewer.pageChanged($0) } } }
 

@@ -1,6 +1,6 @@
 import AppKit
 
-/// The Viewer's menu commands, the bar's buttons and an item's context menu. They reach the Viewer of the conversation on screen
+/// The Viewer's menu commands, the bar's buttons and the context menus of an item and of a page. They reach the Viewer of the conversation on screen
 /// through its window, or through the Viewer's own window.
 extension Viewer: NSMenuItemValidation {
   @objc func toggleViewer(_ sender: Any?) {
@@ -37,14 +37,13 @@ extension Viewer: NSMenuItemValidation {
 
   @objc func showPreviousViewerItem(_ sender: Any?) { step(-1) }
 
-  /// Moves the selection, around the ends. In Gallery the item shows; an index only moves its selection.
+  /// Moves the selection, around the ends, and shows the item.
   private func step(_ offset: Int) {
     guard !items.isEmpty else { return }
 
     let place = items.firstIndex { $0.id == selectedId }
-    let next = place.map { ($0 + offset + items.count) % items.count } ?? (offset > 0 ? 0 : items.count - 1)
 
-    if ViewerMode.current == .gallery { present(items[next].id) } else { select(items[next].id) }
+    present(items[place.map { ($0 + offset + items.count) % items.count } ?? (offset > 0 ? 0 : items.count - 1)].id)
   }
 
   @objc func viewerBack(_ sender: Any?) { shownPage?.webView.goBack() }
@@ -62,20 +61,35 @@ extension Viewer: NSMenuItemValidation {
     if webView.isLoading { webView.stopLoading() } else { webView.reload() }
   }
 
-  @objc func pickViewerMode(_ sender: NSMenuItem) {
-    guard let mode = ViewerMode(rawValue: sender.tag) else { return }
+  @objc func toggleViewerBar(_ sender: Any?) { ViewerViewController.showsBar.toggle() }
 
-    ViewerMode.current = mode
-    wantsShown = true
+  // MARK: Context menus
+
+  /// A live page's context menu: its address, which cannot be picked, the page's navigation, then its item's menu.
+  func menuItems(for page: LivePage) -> [NSMenuItem] {
+    var entries: [NSMenuItem] = []
+
+    if !page.isBlank, let address = page.url?.absoluteString {
+      let shown = NSMenuItem(title: address, action: nil, keyEquivalent: "")
+
+      shown.isEnabled = false
+      entries += [shown, .separator()]
+    }
+
+    for (title, action) in [(LocalizedStringResource.menuViewerBack, #selector(viewerBack(_:))), (.menuViewerForward, #selector(viewerForward(_:))), (.menuViewerReloadPage, #selector(reloadViewerPage(_:)))] {
+      let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+
+      entry.target = self
+      entries.append(entry)
+    }
+
+    return entries + [.separator()] + menuItems(for: page.itemId)
   }
 
-  // MARK: Item menu
+  /// An item's context menu, the same on its icon and on the item showing. Remove is only for a page the user opened.
+  func menuItems(for id: String) -> [NSMenuItem] {
+    guard let item = items.first(where: { $0.id == id }) else { return [] }
 
-  /// An item's context menu, the same in every mode. Remove is only for a page the user opened.
-  func menu(for id: String) -> NSMenu? {
-    guard let item = items.first(where: { $0.id == id }) else { return nil }
-
-    let menu = NSMenu()
     let isFile = item.kind == .file
     var entries: [(LocalizedStringResource, Selector)] = [
       (isFile ? .viewerItemCopyPath : .viewerItemCopyAddress, #selector(copyItemAddress(_:))),
@@ -85,15 +99,13 @@ extension Viewer: NSMenuItemValidation {
 
     if item.source == .user { entries.append((.viewerItemRemove, #selector(removeFromViewer(_:)))) }
 
-    for (title, action) in entries {
+    return entries.map { title, action in
       let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
 
       entry.target = self
       entry.representedObject = id
-      menu.addItem(entry)
+      return entry
     }
-
-    return menu
   }
 
   /// The item a context menu was opened on, or the selection for a menu bar command.
@@ -140,8 +152,8 @@ extension Viewer: NSMenuItemValidation {
     case #selector(reloadViewerPage(_:)):
       menuItem.title = String(localized: shownPage?.webView.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
       return selected?.kind == .page
-    case #selector(pickViewerMode(_:)):
-      menuItem.state = menuItem.tag == ViewerMode.current.rawValue ? .on : .off
+    case #selector(toggleViewerBar(_:)):
+      menuItem.title = String(localized: ViewerViewController.showsBar ? .menuViewerHideBar : .menuViewerShowBar)
       return true
     case #selector(showItemInConversation(_:)):
       return item(menuItem)?.turn != nil

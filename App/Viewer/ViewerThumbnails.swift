@@ -14,7 +14,7 @@ final class ViewerThumbnails {
   private var files: [String: NSImage] = [:]
   private var requested: Set<String> = []
 
-  /// The picture as an icon `width` wide for the strip and the grid: a file's thumbnail as Quick Look made it, or a card with the
+  /// The picture as an icon `width` wide for the grid: a file's thumbnail as Quick Look made it, or a card with the
   /// top of a page, or with a symbol while there is no picture.
   func icon(for item: ViewerItem, width: Double) -> NSImage {
     let image = image(for: item)
@@ -100,47 +100,20 @@ final class ViewerThumbnails {
   }
 }
 
-/// An item's picture: the top of a page, filling the frame, or a file's thumbnail fitted inside it. A symbol stands in until there is one.
+/// The last picture of a cold page, its top filling the view.
 final class ViewerThumbnailView: NSView {
   var image: NSImage? { didSet { needsDisplay = true } }
-  var kind = ViewerItem.Kind.page { didSet { needsDisplay = true } }
-  /// Rounds the corners of a page's picture, for a thumbnail; the picture of a cold page fills the content square.
-  var cornerRadius = 4.0
 
   override var isFlipped: Bool { true }
 
   override func draw(_ dirtyRect: NSRect) {
-    guard let image, image.size.width > 0, image.size.height > 0, bounds.width > 0, bounds.height > 0 else { return drawSymbol() }
+    guard let image, image.size.width > 0, image.size.height > 0, bounds.width > 0, bounds.height > 0 else { return }
 
-    guard kind == .page else {
-      let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
-      let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
-
-      return image.draw(in: NSRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-    }
-
-    let frame = bounds.insetBy(dx: 0.5, dy: 0.5)
-    let outline = NSBezierPath(roundedRect: frame, xRadius: cornerRadius, yRadius: cornerRadius)
     let scale = max(bounds.width / image.size.width, bounds.height / image.size.height)
     let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
 
-    NSGraphicsContext.saveGraphicsState()
-    outline.addClip()
     NSColor.textBackgroundColor.setFill()
     bounds.fill()
     image.draw(in: NSRect(x: (bounds.width - size.width) / 2, y: 0, width: size.width, height: size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-    NSGraphicsContext.restoreGraphicsState()
-
-    guard cornerRadius > 0 else { return }
-
-    NSColor.separatorColor.setStroke()
-    outline.stroke()
-  }
-
-  private func drawSymbol() {
-    let configuration = NSImage.SymbolConfiguration(pointSize: max(12, min(bounds.width, bounds.height) * 0.4), weight: .regular).applying(.init(paletteColors: [.tertiaryLabelColor]))
-    guard let symbol = NSImage(systemSymbolName: kind == .page ? "globe" : "doc", accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { return }
-
-    symbol.draw(in: NSRect(x: (bounds.width - symbol.size.width) / 2, y: (bounds.height - symbol.size.height) / 2, width: symbol.size.width, height: symbol.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
   }
 }

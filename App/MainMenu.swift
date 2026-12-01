@@ -175,8 +175,9 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuViewerBack, #selector(Viewer.viewerBack(_:)), "["),
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:)), "]"),
       item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r"),
-      .separator()
-    ] + ViewerMode.allCases.map { item($0.title, #selector(Viewer.pickViewerMode(_:)), tag: $0.rawValue) }),
+      .separator(),
+      item(.menuViewerShowBar, #selector(Viewer.toggleViewerBar(_:)))
+    ]),
     submenu(servers),
     submenu(projects),
     submenu(session),
