@@ -6,6 +6,12 @@ Theseus is the best native Mac app for [Claude Code](https://code.claude.com). I
 
 ![A conversation where Claude explains two failing tests, edits scaler.py and asks to run the tests again](docs/screenshots/conversation.png)
 
+## Parity tracker
+
+Progress on transcript rendering and tooling compared to the official Claude Code app.
+
+![Support counts for common and all XML tags and MCP tools](docs/parity.svg)
+
 ## Why
 
 > Why not just use the official app? 
@@ -31,10 +37,6 @@ It also:
 - Provides tools to Claude the same way the official app does: attached file previews, and a browser.
 - Reads the same session files as the official app, so conversations started there show up in our sidebar, with streaming updates.
 - Has near parity with the official app's transcript rendering. 
-
-### Claude Code support
-
-![Support counts for common and all XML tags and MCP tools](docs/parity.svg)
 
 ## Requirements
 
