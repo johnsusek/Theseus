@@ -1,10 +1,12 @@
 import AppKit
+import FolderKit
 
-/// The strip along the bottom of the Gallery: every item as a thumbnail with one line under it, in the order they first appeared,
-/// the selected one marked the way Finder's gallery marks it. Selecting an item shows it.
+/// The strip along the bottom of the Gallery: every item as an icon with one line under it, in the order they first appeared, the
+/// selected one marked the way Finder's gallery marks it. Selecting an item shows it.
 final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelegate {
   /// Room for a row of cells, and for the scroller when scrollers always show.
-  static var height: Double { StripCell.size.height + 8 + (NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0) }
+  static var height: Double { settings.itemHeight + 8 + (NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0) }
+  private static let settings = FolderIconViewSettings(iconSize: 64, iconSpacing: 0, textSize: 11)
 
   var onPresent: (String) -> Void = { _ in }
   var menuForItem: (String) -> NSMenu? = { _ in nil }
@@ -21,11 +23,11 @@ final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDel
     let layout = NSCollectionViewFlowLayout()
 
     layout.scrollDirection = .horizontal
-    layout.itemSize = StripCell.size
-    layout.minimumLineSpacing = 2
+    layout.itemSize = NSSize(width: Self.settings.itemWidth, height: Self.settings.itemHeight)
+    layout.minimumLineSpacing = 0
     layout.sectionInset = NSEdgeInsets(top: 4, left: 6, bottom: 4, right: 6)
     collection.collectionViewLayout = layout
-    collection.register(StripCell.self, forItemWithIdentifier: StripCell.identifier)
+    collection.register(ViewerIconItem.self, forItemWithIdentifier: ViewerIconItem.identifier)
     collection.dataSource = self
     collection.delegate = self
     collection.isSelectable = true
@@ -70,61 +72,16 @@ final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDel
   func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { items.count }
 
   func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
-    let cell = collectionView.makeItem(withIdentifier: StripCell.identifier, for: indexPath)
+    let cell = collectionView.makeItem(withIdentifier: ViewerIconItem.identifier, for: indexPath)
     let item = items[indexPath.item]
 
-    (cell as? StripCell)?.show(item, image: thumbnails?.image(for: item))
+    if let thumbnails { (cell as? ViewerIconItem)?.show(item, icon: thumbnails.icon(for: item, width: Self.settings.iconSize), settings: Self.settings) }
+
     return cell
   }
 
   /// The arrow keys move the selection, and what is selected shows.
   func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
     if let index = indexPaths.first { onPresent(items[index.item].id) }
-  }
-}
-
-/// A thumbnail over its label. Selected, the thumbnail sits on a gray tile and the label on the selection color.
-final class StripCell: ViewerCell {
-  static let identifier = NSUserInterfaceItemIdentifier("StripCell")
-  static let size = NSSize(width: 96, height: 88)
-  private static let pictureFrame = NSRect(x: 12, y: 8, width: 72, height: 54)
-  private let label = NSTextField(labelWithString: "")
-
-  override func loadView() {
-    let root = ViewerCellView(frame: NSRect(origin: .zero, size: Self.size))
-
-    label.font = .systemFont(ofSize: 11)
-    label.alignment = .center
-    label.frame = NSRect(x: 4, y: 68, width: Self.size.width - 8, height: 14)
-    picture.frame = Self.pictureFrame
-    root.addSubview(picture)
-    root.addSubview(label)
-    root.onDraw = { [unowned self] bounds in draw(in: bounds) }
-    view = root
-  }
-
-  override func show(_ item: ViewerItem, image: NSImage?) {
-    super.show(item, image: image)
-    label.stringValue = item.label
-    label.lineBreakMode = item.kind == .file ? .byTruncatingMiddle : .byTruncatingTail
-    view.needsDisplay = true
-  }
-
-  private func draw(in bounds: NSRect) {
-    let color: NSColor = isSelected && isEmphasized ? .alternateSelectedControlTextColor : .labelColor
-
-    if label.textColor != color { label.textColor = color }
-
-    if isSelected {
-      NSColor.unemphasizedSelectedContentBackgroundColor.setFill()
-      NSBezierPath(roundedRect: Self.pictureFrame.insetBy(dx: -5, dy: -5), xRadius: 6, yRadius: 6).fill()
-      // The label's tile hugs its text, up to the cell's width.
-      let width = min(ceil(label.intrinsicContentSize.width) + 8, bounds.width - 2)
-
-      (isEmphasized ? NSColor.selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor).setFill()
-      NSBezierPath(roundedRect: NSRect(x: (bounds.width - width) / 2, y: label.frame.minY - 1, width: width, height: label.frame.height + 2), xRadius: 4, yRadius: 4).fill()
-    }
-
-    drawMenuRing(in: bounds, radius: 7)
   }
 }

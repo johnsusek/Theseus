@@ -14,6 +14,37 @@ final class ViewerThumbnails {
   private var files: [String: NSImage] = [:]
   private var requested: Set<String> = []
 
+  /// The picture as an icon `width` wide for the strip and the grid: a file's thumbnail as Quick Look made it, or a card with the
+  /// top of a page, or with a symbol while there is no picture.
+  func icon(for item: ViewerItem, width: Double) -> NSImage {
+    let image = image(for: item)
+
+    if item.kind == .file, let image { return image }
+
+    return NSImage(size: NSSize(width: width, height: (width * 0.75).rounded()), flipped: true) { rect in
+      let outline = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 4, yRadius: 4)
+
+      NSGraphicsContext.saveGraphicsState()
+      outline.addClip()
+      NSColor.textBackgroundColor.setFill()
+      rect.fill()
+
+      if let image, image.size.width > 0, image.size.height > 0 {
+        let scale = max(rect.width / image.size.width, rect.height / image.size.height)
+        let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
+
+        image.draw(in: NSRect(x: (rect.width - size.width) / 2, y: 0, width: size.width, height: size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      } else if let symbol = NSImage(systemSymbolName: item.kind == .page ? "globe" : "doc", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: rect.height * 0.4, weight: .regular).applying(.init(paletteColors: [.tertiaryLabelColor]))) {
+        symbol.draw(in: NSRect(x: (rect.width - symbol.size.width) / 2, y: (rect.height - symbol.size.height) / 2, width: symbol.size.width, height: symbol.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+      }
+
+      NSGraphicsContext.restoreGraphicsState()
+      NSColor.separatorColor.setStroke()
+      outline.stroke()
+      return true
+    }
+  }
+
   /// Nil while there is none, which draws as a symbol.
   func image(for item: ViewerItem) -> NSImage? {
     if item.kind == .file { return fileImage(item.address) }

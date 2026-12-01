@@ -4753,6 +4753,17 @@
         }
       }
     },
+    "viewer.iconSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thumbnail Size"
+          }
+        }
+      }
+    },
     "viewer.item.copyAddress": {
       "extractionState": "manual",
       "localizations": {

@@ -2,7 +2,7 @@ import AppKit
 
 /// The Viewer's view, the same in the window's right panel and in its own window. Gallery is the bar, the selected page or file, and
 /// the strip of every item along the bottom; Grid and List are indexes that fill the view under the bar. The button at the bottom
-/// left picks between them.
+/// left picks between them, and in Grid a slider at the bottom right sizes the thumbnails.
 final class ViewerViewController: NSViewController, NSMenuItemValidation {
   weak var viewer: Viewer? { didSet { bar.viewer = viewer } }
   private let bar = ViewerBar()
@@ -11,6 +11,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   private let grid = ViewerGrid()
   private let list = ViewerList()
   private let modeButton = panelButton(ViewerMode.gallery.symbol, String(localized: .viewerMode), target: nil, action: #selector(pickMode(_:)))
+  private let sizeSlider = NSSlider(value: ViewerGrid.iconSize, minValue: ViewerGrid.iconSizes.lowerBound, maxValue: ViewerGrid.iconSizes.upperBound, target: nil, action: #selector(resizeIcons(_:)))
   private let stripRule = NSBox()
   private let indexRule = NSBox()
   private var contentToStrip = NSLayoutConstraint()
@@ -23,10 +24,14 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     view = NSView()
     modeButton.target = self
     modeButton.setAccessibilityLabel(String(localized: .viewerMode))
+    sizeSlider.target = self
+    sizeSlider.controlSize = .small
+    sizeSlider.toolTip = String(localized: .viewerIconSize)
+    sizeSlider.setAccessibilityLabel(String(localized: .viewerIconSize))
 
     for rule in [barRule, stripRule, indexRule] { rule.boxType = .separator }
 
-    for subview in [bar, barRule, content, stripRule, strip, grid, list, indexRule, modeButton] as [NSView] {
+    for subview in [bar, barRule, content, stripRule, strip, grid, list, indexRule, modeButton, sizeSlider] as [NSView] {
       subview.translatesAutoresizingMaskIntoConstraints = false
       view.addSubview(subview)
     }
@@ -53,7 +58,10 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
       indexRule.heightAnchor.constraint(equalToConstant: 1),
       indexRule.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -30),
       modeButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
-      modeButton.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4)
+      modeButton.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4),
+      sizeSlider.widthAnchor.constraint(equalToConstant: 96),
+      sizeSlider.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
+      sizeSlider.centerYAnchor.constraint(equalTo: modeButton.centerYAnchor)
     ] + [bar, barRule, content, stripRule, grid, list, indexRule].flatMap { [$0.leadingAnchor.constraint(equalTo: view.leadingAnchor), $0.trailingAnchor.constraint(equalTo: view.trailingAnchor)] }
       + [grid, list].flatMap { [$0.topAnchor.constraint(equalTo: barRule.bottomAnchor), $0.bottomAnchor.constraint(equalTo: indexRule.topAnchor)] })
 
@@ -103,6 +111,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     list.isHidden = mode != .list
     indexRule.isHidden = mode == .gallery
     modeButton.isHidden = items.isEmpty
+    sizeSlider.isHidden = mode != .grid
+    sizeSlider.doubleValue = ViewerGrid.iconSize
     modeButton.image = NSImage(systemSymbolName: ViewerMode.current.symbol, accessibilityDescription: String(localized: .viewerMode))
 
     if stripHeight.constant != ViewerStrip.height { stripHeight.constant = ViewerStrip.height }
@@ -161,6 +171,11 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     }
 
     menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+  }
+
+  @objc private func resizeIcons(_ sender: NSSlider) {
+    ViewerGrid.iconSize = sender.doubleValue.rounded()
+    refresh()
   }
 
   func focusAddress() {

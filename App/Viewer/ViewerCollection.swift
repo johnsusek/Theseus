@@ -1,7 +1,8 @@
 import AppKit
+import FolderKit
 
 /// The collection view under the Viewer's strip and its grid. A click on an item counts even when the item is already selected,
-/// Return and Space open the selection, and a right click offers the item's menu with a ring on that item and the selection left alone.
+/// Return and Space open the selection, and a right click offers the item's menu with that item marked and the selection left alone.
 final class ViewerCollectionView: NSCollectionView {
   var onClick: (IndexPath) -> Void = { _ in }
   var onOpen: () -> Void = {}
@@ -44,18 +45,18 @@ final class ViewerCollectionView: NSCollectionView {
   }
 
   private func mark(_ index: IndexPath?) {
-    (menuTarget.flatMap(item(at:)) as? ViewerCell)?.isMenuTarget = false
+    (menuTarget.flatMap(item(at:)) as? ViewerIconItem)?.isMenuTarget = false
     menuTarget = index
-    (index.flatMap(item(at:)) as? ViewerCell)?.isMenuTarget = true
+    (index.flatMap(item(at:)) as? ViewerIconItem)?.isMenuTarget = true
   }
 
   override func becomeFirstResponder() -> Bool {
-    defer { redrawSelection() }
+    defer { updateMarks() }
     return super.becomeFirstResponder()
   }
 
   override func resignFirstResponder() -> Bool {
-    defer { redrawSelection() }
+    defer { updateMarks() }
     return super.resignFirstResponder()
   }
 
@@ -66,58 +67,44 @@ final class ViewerCollectionView: NSCollectionView {
 
     keyObservers = window.map { window in
       [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification].map { name in
-        NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.redrawSelection() } }
+        NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.updateMarks() } }
       }
     } ?? []
   }
 
-  private func redrawSelection() {
-    for item in visibleItems() { item.view.needsDisplay = true }
+  private func updateMarks() {
+    for item in visibleItems() { (item as? ViewerIconItem)?.updateMark() }
   }
 }
 
-/// An item of the strip or the grid: its picture and its text, which a subclass lays out.
-class ViewerCell: NSCollectionViewItem {
-  let picture = ViewerThumbnailView()
-  /// The item under a context menu, which draws a ring.
-  var isMenuTarget = false { didSet { view.needsDisplay = true } }
+/// An item of the strip or the grid: FolderKit's icon cell, as Finder's icon view draws one. The selection puts a gray backdrop
+/// behind the picture and the selection color behind the name; the item under a context menu gets the backdrop alone.
+final class ViewerIconItem: NSCollectionViewItem {
+  static let identifier = NSUserInterfaceItemIdentifier("ViewerIconItem")
+  private let cell = FolderIconItemView()
 
-  override var isSelected: Bool { didSet { view.needsDisplay = true } }
+  var isMenuTarget = false { didSet { updateMark() } }
 
-  var isEmphasized: Bool { (collectionView as? ViewerCollectionView)?.isEmphasized == true }
+  override var isSelected: Bool { didSet { updateMark() } }
 
-  func show(_ item: ViewerItem, image: NSImage?) {
-    picture.kind = item.kind
-    picture.image = image
-    view.toolTip = item.address
-    view.setAccessibilityElement(true)
-    view.setAccessibilityRole(.button)
-    view.setAccessibilityLabel(item.label)
+  override func loadView() { view = cell }
+
+  func show(_ item: ViewerItem, icon: NSImage, settings: FolderIconViewSettings) {
+    cell.configure(name: item.label, icon: icon, iconViewSettings: settings, selectionStyle: .icon)
+    cell.toolTip = item.address
+    cell.setAccessibilityElement(true)
+    cell.setAccessibilityRole(.button)
+    cell.setAccessibilityLabel(item.label)
+    updateMark()
   }
 
-  /// The ring a right click draws around the item it is on.
-  func drawMenuRing(in rect: NSRect, radius: Double) {
-    guard isMenuTarget else { return }
+  func updateMark() {
+    cell.isEmphasized = (collectionView as? ViewerCollectionView)?.isEmphasized == true
 
-    let ring = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 1), xRadius: radius, yRadius: radius)
-
-    ring.lineWidth = 2
-    NSColor.controlAccentColor.setStroke()
-    ring.stroke()
-  }
-}
-
-/// A flipped view that hands its drawing to its cell.
-final class ViewerCellView: NSView {
-  var onDraw: (NSRect) -> Void = { _ in }
-  var onLayout: (NSRect) -> Void = { _ in }
-
-  override var isFlipped: Bool { true }
-
-  override func draw(_ dirtyRect: NSRect) { onDraw(bounds) }
-
-  override func layout() {
-    super.layout()
-    onLayout(bounds)
+    if isSelected {
+      cell.mark = .selected
+    } else {
+      cell.mark = isMenuTarget ? .focused : .plain
+    }
   }
 }

@@ -32,7 +32,7 @@ packages:
     branch: main
   FolderKit:
     url: https://github.com/johnsusek/FolderKit
-    exactVersion: 0.1.0
+    exactVersion: 0.2.0
 schemes:
   Theseus:
     build:
