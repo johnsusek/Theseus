@@ -65,7 +65,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.commandTarget = self
     files.onPreview = { [unowned self] url in current?.showInViewer(.file(url)) }
-    chrome = WindowChrome(window: window, split: split, servers: servers, planMeter: { [unowned self] in planMeter }) { [unowned self] in retitle() }
+    chrome = WindowChrome(window: window, split: split, servers: servers, planMeter: { [unowned self] in planMeter })
     projectPopover.onClose = { [unowned self] in chrome?.breadcrumb.project.isOpen = false }
     sessionPopover.onClose = { [unowned self] in chrome?.breadcrumb.session.isOpen = false }
     keepCurrent(self) { $0.refreshSidebar() }
@@ -249,12 +249,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer.attachedController) }
 
   /// The breadcrumb names the project and the conversation on screen. The window title joins them for the Window menu and Mission
-  /// Control, and shows in the title bar only while the breadcrumb is not on screen: the toolbar is hidden or the breadcrumb was
-  /// removed from it.
+  /// Control.
   func retitle() {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let title = String(localized: .windowTitle(project: projectName, conversation: conversation))
-    let visibility: NSWindow.TitleVisibility = window?.toolbar?.isVisible == true && chrome?.breadcrumb.window != nil ? .hidden : .visible
     let projects = app.workspace.projects
     let others = projects.filter { $0.path.standardizedFileURL.path != project.path }
     let sessions = projects.first { $0.path.standardizedFileURL.path == project.path }?.sessions.filter { $0 !== current?.session } ?? []
@@ -263,8 +261,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     chrome?.breadcrumb.show(project: projectName, icon: folderIcon(project), othersWaiting: others.contains { projectMarks($0.sessions).waiting > 0 }, session: conversation, marks: marks)
 
     if window?.title != title { window?.title = title }
-
-    if window?.titleVisibility != visibility { window?.titleVisibility = visibility }
   }
 
   /// The sidebar lists the project's sessions as the sidebar style says, subsessions under their parent, and the sessions popover
