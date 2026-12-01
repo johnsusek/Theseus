@@ -51,15 +51,27 @@ private let toolPhrases: [String: ToolPhrase] = [
   "TodoWrite": ToolPhrase("Updated the task list", "Updating the task list", "Could not update the task list", "updated the task list", "updated the task list %d times"),
   "Skill": skillPhrase,
   "ToolSearch": ToolPhrase("Loaded tools", "Loading tools", "Could not load tools", "loaded tools", "loaded tools %d times"),
+  "EnterPlanMode": ToolPhrase("Entered plan mode", "Entering plan mode", "Could not enter plan mode", "entered plan mode", "entered plan mode %d times"),
   "ExitPlanMode": ToolPhrase("Proposed a plan", "Proposing a plan", "Proposed a plan", "proposed a plan", "proposed %d plans"),
   "AskUserQuestion": ToolPhrase("Asked a question", "Asking a question", "Could not ask a question", "asked a question", "asked %d questions"),
   "SendMessage": ToolPhrase("Sent a message", "Sending a message", "Could not send a message", "sent a message", "sent %d messages"),
+  "Monitor": ToolPhrase("Started monitor", "Starting monitor", "Could not start monitor", "started a monitor", "started %d monitors"),
+  "TaskOutput": ToolPhrase("Read task output", "Reading task output", "Could not read task output", "read task output", "read task output %d times"),
+  "TaskStop": ToolPhrase("Stopped a task", "Stopping a task", "Could not stop a task", "stopped a task", "stopped %d tasks"),
+  "mcp__visualize__read_me": ToolPhrase("Read widget guide", "Reading widget guide", "Could not read widget guide", "read widget guide", "read widget guide %d times"),
+  "mcp__visualize__show_widget": ToolPhrase("Showed widget", "Showing widget", "Could not show widget", "showed a widget", "showed %d widgets"),
+  "mcp__ccd_session__mark_chapter": ToolPhrase("Started chapter", "Starting chapter", "Could not start chapter", "started a chapter", "started %d chapters"),
   // The desktop app's tools for the sessions a session starts.
   "mcp__ccd_session__start_session": ToolPhrase("Started session", "Starting session", "Could not start session", "started a session", "started %d sessions"),
   "mcp__ccd_session_mgmt__list_events": ToolPhrase("Read session transcript", "Reading session transcript", "Could not read session transcript", "read session transcript", "read session transcript %d times"),
   "mcp__ccd_session_mgmt__get_session": ToolPhrase("Checked session", "Checking session", "Could not check session", "checked a session", "checked %d sessions"),
   "mcp__ccd_session_mgmt__list_sessions": ToolPhrase("Listed sessions", "Listing sessions", "Could not list sessions", "listed sessions", "listed sessions %d times"),
-  "mcp__ccd_session_mgmt__search_session_transcripts": ToolPhrase("Searched sessions", "Searching sessions", "Could not search sessions", "searched sessions", "searched sessions %d times")
+  "mcp__ccd_session_mgmt__search_session_transcripts": ToolPhrase("Searched sessions", "Searching sessions", "Could not search sessions", "searched sessions", "searched sessions %d times"),
+  // Theseus's own tools.
+  "mcp__theseus__show_file": ToolPhrase("Showed", "Showing", "Could not show", "showed %@", "showed %d files"),
+  "mcp__theseus__reveal_in_finder": ToolPhrase("Revealed", "Revealing", "Could not reveal", "revealed %@", "revealed %d files"),
+  "mcp__theseus__open_file": ToolPhrase("Opened", "Opening", "Could not open", "opened %@", "opened %d files"),
+  "mcp__theseus__notify": ToolPhrase("Sent a notification", "Sending a notification", "Could not send a notification", "sent a notification", "sent %d notifications")
 ]
 
 /// The desktop app's browser tools, keyed by tool name, or by name and action for its `computer` tool.
@@ -79,6 +91,7 @@ private let browserPhrases: [String: ToolPhrase] = [
   "tabs_select": ToolPhrase("Switched tab", "Switching tab", "Could not switch tab", "switched tab", "switched tab"),
   "tabs_close": ToolPhrase("Closed tab", "Closing tab", "Could not close tab", "closed tab", "closed %d tabs"),
   "navigate": ToolPhrase("Opened page", "Opening page", "Could not open page", "opened page", "opened %d pages"),
+  "resize_window": ToolPhrase("Resized window", "Resizing window", "Could not resize window", "resized window", "resized window"),
   "javascript_tool": ToolPhrase("Ran page script", "Running page script", "Could not run page script", "ran page script", "ran %d page scripts"),
   "find": ToolPhrase("Found", "Finding", "Could not find", "found", "found"),
   "read_page": readPagePhrase,
@@ -170,12 +183,14 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   switch name {
   case "Bash": return commandName(input["command"]?.string ?? "")
   case "Grep", "Glob": return oneLine(input["pattern"]?.string ?? "", limit: 60)
-  case "Agent", "Task": return oneLine(input["description"]?.string ?? "", limit: 80)
+  case "Agent", "Task", "Monitor": return oneLine(input["description"]?.string ?? "", limit: 80)
   case "WebFetch": return input["url"]?.string.flatMap { URL(string: $0)?.host() } ?? oneLine(input["url"]?.string ?? "", limit: 60)
   case "WebSearch": return oneLine(input["query"]?.string ?? "", limit: 60)
   case "TaskCreate": return oneLine(input["subject"]?.string ?? "", limit: 60)
   case "Skill": return input["skill"]?.string ?? ""
-  case "mcp__ccd_session__start_session": return oneLine(input["title"]?.string ?? "", limit: 80)
+  case "mcp__ccd_session__start_session", "mcp__ccd_session__mark_chapter": return oneLine(input["title"]?.string ?? "", limit: 80)
+  case "mcp__visualize__show_widget": return (input["title"]?.string ?? "").replacingOccurrences(of: "_", with: " ")
+  case "mcp__theseus__show_file", "mcp__theseus__reveal_in_finder", "mcp__theseus__open_file": return input["path"]?.string.map { URL(filePath: $0).lastPathComponent } ?? ""
   // "select:mcp__ccd_session_mgmt__get_session" reads "ccd session mgmt: get session".
   case "ToolSearch":
     guard let query = input["query"]?.string, query.hasPrefix("select:") else { return oneLine(input["query"]?.string ?? "", limit: 60) }
@@ -210,7 +225,7 @@ func toolActivity(_ name: String, input: JSONValue) -> String {
   return [toolPhrase(for: name).present, toolTarget(name, input: input)].filter { !$0.isEmpty }.joined(separator: " ")
 }
 
-private let pastForms = ["run": "ran", "rerun": "reran", "build": "built", "rebuild": "rebuilt", "make": "made", "find": "found", "read": "read", "write": "wrote", "rewrite": "rewrote", "get": "got", "set": "set", "put": "put", "send": "sent", "take": "took", "give": "gave", "keep": "kept", "do": "did", "undo": "undid", "go": "went", "begin": "began", "split": "split", "commit": "committed", "submit": "submitted", "fetch": "fetched", "quit": "quit", "reset": "reset", "let": "let", "shut": "shut", "cut": "cut", "shrink": "shrank", "see": "saw", "hold": "held", "leave": "left", "bring": "brought", "choose": "chose", "draw": "drew", "drive": "drove", "hide": "hid", "sleep": "slept", "spend": "spent", "stick": "stuck", "tell": "told", "throw": "threw", "win": "won", "bind": "bound", "dig": "dug", "hang": "hung", "catch": "caught", "teach": "taught", "think": "thought", "feed": "fed", "lead": "led", "forget": "forgot", "sell": "sold", "spin": "spun", "understand": "understood"]
+private let pastForms = ["run": "ran", "rerun": "reran", "build": "built", "rebuild": "rebuilt", "make": "made", "find": "found", "read": "read", "write": "wrote", "rewrite": "rewrote", "get": "got", "set": "set", "put": "put", "send": "sent", "take": "took", "give": "gave", "keep": "kept", "do": "did", "undo": "undid", "go": "went", "begin": "began", "split": "split", "commit": "committed", "submit": "submitted", "fetch": "fetched", "quit": "quit", "reset": "reset", "let": "let", "shut": "shut", "cut": "cut", "shrink": "shrank", "see": "saw", "hold": "held", "leave": "left", "bring": "brought", "choose": "chose", "draw": "drew", "drive": "drove", "hide": "hid", "sleep": "slept", "spend": "spent", "stick": "stuck", "tell": "told", "throw": "threw", "win": "won", "bind": "bound", "dig": "dug", "hang": "hung", "catch": "caught", "teach": "taught", "think": "thought", "feed": "fed", "lead": "led", "forget": "forgot", "sell": "sold", "say": "said", "pay": "paid", "lay": "laid", "spin": "spun", "understand": "understood"]
 
 /// A description written as a command, "List files", in the tense a row needs: "Listed files" when done, "Listing files" while running.
 /// A description that does not start with a plain verb stays as it is. So does a finished one whose verb ends like a participle, "Open" or "Strengthen", as in the desktop app.
@@ -245,13 +260,15 @@ func conjugated(_ description: String, isRunning: Bool) -> String {
 
   var rest = String(description.dropFirst(first.count))
 
-  // "Generate the files and preview the crop": a second verb is taken as one when an object or nothing follows it.
+  // "Generate the files and preview the crop": a second verb is taken as one when an object follows it,
+  // or nothing does and the first verb has no object of its own, as in "Build and test" but not "Show branch and folder".
   if let range = rest.range(of: " and ") {
     let words = rest[range.upperBound...].split(separator: " ", maxSplits: 2)
     let next = words.count > 1 ? words[1].lowercased() : nil
+    let endsBare = rest[..<range.lowerBound].allSatisfy(\.isWhitespace)
 
     // A plural noun ends in "s"; a verb seldom does.
-    if let second = words.first, second.allSatisfy(\.isLowercase), !second.hasSuffix("s") || second.hasSuffix("ss"), next.map({ objectWords.contains($0) || $0.hasSuffix("'s") || $0.hasSuffix("\u{2019}s") }) ?? true {
+    if let second = words.first, second.allSatisfy(\.isLowercase), !second.hasSuffix("s") || second.hasSuffix("ss"), next.map({ objectWords.contains($0) || $0.hasSuffix("'s") || $0.hasSuffix("\u{2019}s") }) ?? endsBare {
       rest = rest[..<range.upperBound] + conjugated(String(rest[range.upperBound...]), isRunning: isRunning)
     }
   }

@@ -6,7 +6,18 @@ struct ToolPhraseTests {
     #expect(toolDisplayName("mcp__SafariPilot__get_page_text") == "SafariPilot get page text")
     #expect(toolDisplayName("mcp__1a59c906-04da-521d-bda7-7f71b9f9e01c__batch") == "batch")
     #expect(toolDisplayName("WebFetch") == "WebFetch")
-    #expect(toolPhrase(for: "mcp__ccd_session__mark_chapter").past == "Used ccd session mark chapter")
+    #expect(toolPhrase(for: "mcp__ccd_sidebar__set_pinned").past == "Used ccd sidebar set pinned")
+  }
+
+  @Test func backgroundBrowserChapterAndWidgetToolsHavePhrases() {
+    #expect(toolActivity("Monitor", input: ["description": "Requests to the dev server"]) == "Starting monitor Requests to the dev server")
+    #expect(toolSummary([("TaskOutput", ""), ("TaskStop", ""), ("TaskStop", "")]) == "Read task output, stopped 2 tasks")
+    #expect(toolActivity("mcp__ccd_session__mark_chapter", input: ["title": "Rounding helper"]) == "Starting chapter Rounding helper")
+    #expect(toolTarget("mcp__visualize__show_widget", input: ["title": "cli_to_scaler_flow"]) == "cli to scaler flow")
+    #expect(toolPhrase(for: "mcp__visualize__read_me").past == "Read widget guide")
+    #expect(toolSummary([("EnterPlanMode", ""), ("ExitPlanMode", "")]) == "Entered plan mode, proposed a plan")
+    #expect(toolPhrase(for: "mcp__Claude_Browser__resize_window").past == "Resized window")
+    #expect(toolSummary([("mcp__theseus__show_file", toolTarget("mcp__theseus__show_file", input: ["path": "docs/README.md"]))]) == "Showed README.md")
   }
 
   @Test func targetsAreFileNamesCommandsAndPatterns() {
@@ -34,6 +45,9 @@ struct ToolPhraseTests {
     #expect(conjugated("Build and test", isRunning: false) == "Built and tested")
     #expect(conjugated("Compare light and dark mode", isRunning: false) == "Compared light and dark mode")
     #expect(conjugated("List files and folders", isRunning: false) == "Listed files and folders")
+    #expect(conjugated("Show branch and folder", isRunning: false) == "Showed branch and folder")
+    #expect(conjugated("Say yes", isRunning: false) == "Said yes")
+    #expect(conjugated("Pay the invoice", isRunning: true) == "Paying the invoice")
     #expect(conjugated("git: status", isRunning: false) == "git: status")
     #expect(toolActivity("Bash", input: ["command": "ls", "description": "List files"]) == "Listing files")
   }
