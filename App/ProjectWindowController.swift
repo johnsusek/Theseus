@@ -204,7 +204,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// Hangs `popover` from the breadcrumb `segment`, or from the top middle of the window while the toolbar hides it.
+  /// Hangs `popover` from the breadcrumb `segment`, or from the top middle of the window while the breadcrumb is not on screen.
   private func present(_ popover: NSPopover, at segment: BreadcrumbSegment?) {
     guard let window, let content = window.contentView else { return }
 
@@ -249,11 +249,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer.attachedController) }
 
   /// The breadcrumb names the project and the conversation on screen. The window title joins them for the Window menu and Mission
-  /// Control, and shows in the title bar only while the toolbar, and with it the breadcrumb, is hidden.
+  /// Control, and shows in the title bar only while the breadcrumb is not on screen: the toolbar is hidden or the breadcrumb was
+  /// removed from it.
   func retitle() {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let title = String(localized: .windowTitle(project: projectName, conversation: conversation))
-    let visibility: NSWindow.TitleVisibility = window?.toolbar?.isVisible == true ? .hidden : .visible
+    let visibility: NSWindow.TitleVisibility = window?.toolbar?.isVisible == true && chrome?.breadcrumb.window != nil ? .hidden : .visible
     let projects = app.workspace.projects
     let others = projects.filter { $0.path.standardizedFileURL.path != project.path }
     let sessions = projects.first { $0.path.standardizedFileURL.path == project.path }?.sessions.filter { $0 !== current?.session } ?? []

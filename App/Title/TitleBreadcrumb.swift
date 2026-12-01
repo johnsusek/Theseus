@@ -1,6 +1,6 @@
 import AppKit
 
-/// The window's place, centered in the toolbar: the project's folder icon and name, a chevron, then the conversation on screen. Each
+/// The window's place, a toolbar item: the project's folder icon and name, a chevron, then the conversation on screen. Each
 /// half opens its popover and stays lit while it is open. A half's status strip marks what needs you outside it: another project that
 /// needs input, or another session of this project that needs input, failed or is unread. The text dims while the window is not main.
 final class TitleBreadcrumb: NSView {

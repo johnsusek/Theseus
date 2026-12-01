@@ -13,29 +13,30 @@ extension NSToolbarItem.Identifier {
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
-/// items in step and saves the order Customize Toolbar leaves. The breadcrumb, centered and fixed, stands in for the window title,
-/// which shows only while the toolbar is hidden. The sidebar's section holds the system sidebar toggle, and the files sidebar's
+/// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
+/// edge, stands in for the window title, which shows only while the breadcrumb is not on screen. The sidebar's section holds the system sidebar toggle, and the files sidebar's
 /// section its toggle, so both sidebars run full height; New Conversation and the sidebar's sort and filter menus live in its bottom
 /// bar and can join the toolbar from Customize Toolbar, as can the Viewer toggle.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
-  private let toolbar = NSToolbar(identifier: "ProjectWindow")
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   private var visibility: NSKeyValueObservation?
   private unowned let servers: WindowServers
   private let planMeter: @MainActor () -> PlanMeter
+  private let onToolbarChange: @MainActor () -> Void
 
-  /// `onToolbarChange` runs when the toolbar shows or hides, View > Hide Toolbar included.
+  /// `onToolbarChange` runs when the toolbar shows or hides, View > Hide Toolbar included, and when an item joins or leaves it.
   init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, planMeter: @escaping @MainActor () -> PlanMeter, onToolbarChange: @escaping @MainActor () -> Void) {
     self.servers = servers
     self.planMeter = planMeter
+    self.onToolbarChange = onToolbarChange
     super.init()
     visibility = toolbar.observe(\.isVisible) { _, _ in MainActor.assumeIsolated { onToolbarChange() } }
     toolbar.delegate = self
     toolbar.autosavesConfiguration = true
     toolbar.allowsUserCustomization = true
-    toolbar.centeredItemIdentifiers = [.titleBreadcrumb]
     window.toolbar = toolbar
     split.sidebarItem.allowsFullHeightLayout = true
     split.sidebarItem.automaticallyAdjustsSafeAreaInsets = false
@@ -57,7 +58,10 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.newConversation, .viewerToggle, .sidebarOrder, .sidebarFilter, .space] }
 
-  func toolbarImmovableItemIdentifiers(_ toolbar: NSToolbar) -> Set<NSToolbarItem.Identifier> { [.titleBreadcrumb] }
+  /// The item's view joins or leaves the window after these run, so the title catches up on the next pass.
+  func toolbarWillAddItem(_ notification: Notification) { DispatchQueue.main.async { [weak self] in self?.onToolbarChange() } }
+
+  func toolbarDidRemoveItem(_ notification: Notification) { DispatchQueue.main.async { [weak self] in self?.onToolbarChange() } }
 
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
     if itemIdentifier == .titleBreadcrumb {
