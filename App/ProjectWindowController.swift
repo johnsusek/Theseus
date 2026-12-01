@@ -246,7 +246,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func closeTerminals() { panel.closeTerminals() }
 
   /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing.
-  func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer.attachedController) }
+  func placeViewer() { split.viewer.show(current?.viewer.attachedController) }
 
   /// The breadcrumb names the project and the conversation on screen. The window title joins them for the Window menu and Mission
   /// Control.
@@ -332,18 +332,20 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 }
 
-/// A project window's content: the session sidebar, a slot that holds the conversation on screen and the Viewer over the bottom
-/// panel, and the files sidebar at the right edge. Showing or hiding either sidebar is remembered, so new windows start the way they
-/// were left.
+/// A project window's columns: the session sidebar, a slot that holds the conversation on screen over the bottom panel, the Viewer,
+/// and the files sidebar at the right edge. Showing or hiding either sidebar is remembered, so new windows start the way they were
+/// left. A window too narrow for every column hides the files sidebar first and then the Viewer, and widening brings them back; the
+/// session sidebar and the conversation stay.
 final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let showsFilesKey = "ShowsFiles"
-  private static let autosaveName = "ProjectPanels"
+  private static let autosaveName = "ProjectColumns"
   let sidebar = SessionSidebar()
   let container: SidebarContainer
   let slot: ConversationSlot
   let sidebarItem: NSSplitViewItem
   let contentItem: NSSplitViewItem
+  let viewer: ViewerColumn
   let filesPanel: FilesPanel
   private let filesItem: NSSplitViewItem
   /// The first window's sidebar starts 300 points wide once the split view has a width; later ones take the last width set.
@@ -355,6 +357,7 @@ final class ProjectSplitController: NSSplitViewController {
     filesPanel = FilesPanel(root: project)
     sidebarItem = NSSplitViewItem(sidebarWithViewController: container)
     contentItem = NSSplitViewItem(viewController: slot)
+    viewer = ViewerColumn(beside: slot)
     filesItem = NSSplitViewItem(inspectorWithViewController: filesPanel)
     super.init(nibName: nil, bundle: nil)
     // Fits the toolbar's sidebar section (window buttons, toggle, and the optional sort and filter), which AppKit otherwise sends to
@@ -364,8 +367,19 @@ final class ProjectSplitController: NSSplitViewController {
     filesItem.minimumThickness = 220
     filesItem.maximumThickness = 440
     filesItem.allowsFullHeightLayout = true
+    contentItem.minimumThickness = 420
+    // AppKit hides columns for a narrow window in an order of its own: with these, the files sidebar before the Viewer. The holding
+    // priorities have a wider window widen the Viewer before the conversation.
+    sidebarItem.canCollapseFromWindowResize = false
+    contentItem.canCollapseFromWindowResize = false
+    viewer.item.canCollapseFromWindowResize = true
+    filesItem.canCollapseFromWindowResize = true
+    sidebarItem.holdingPriority = .defaultLow + 10
+    filesItem.holdingPriority = .defaultLow + 5
+    viewer.item.holdingPriority = .defaultLow - 10
     addSplitViewItem(sidebarItem)
     addSplitViewItem(contentItem)
+    addSplitViewItem(viewer.item)
     addSplitViewItem(filesItem)
   }
 
@@ -375,11 +389,23 @@ final class ProjectSplitController: NSSplitViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
     splitView.autosaveName = Self.autosaveName
+    viewer.splitView = splitView
+    viewer.item.isCollapsed = true
     placesSidebar = UserDefaults.standard.object(forKey: "NSSplitView Subview Frames \(Self.autosaveName)") == nil
     sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
     filesItem.isCollapsed = !UserDefaults.standard.bool(forKey: Self.showsFilesKey)
 
     if !filesItem.isCollapsed { filesPanel.files.activate() }
+  }
+
+  override func viewDidAppear() {
+    super.viewDidAppear()
+    viewer.appear()
+  }
+
+  override func splitViewDidResizeSubviews(_ notification: Notification) {
+    super.splitViewDidResizeSubviews(notification)
+    viewer.dividerMoved(notification)
   }
 
   override func viewDidLayout() {
