@@ -2,28 +2,16 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 
-/// A conversation's favorites: the blank conversation's segments, the menu items that pick, save and edit them, and the prompt's prefix codes.
+/// A conversation's favorites: the menu items that pick, save and edit them, and the prompt's prefix codes.
 extension ConversationController {
   private var favorites: [Favorite] { FavoriteStore.shared.favorites }
 
-  /// The segments and prompt prefixes for `live`, and which favorite it already runs. Nothing can be picked before `initialize` answers.
-  func favoriteState(_ live: LiveSession) -> (segments: [NewConversationView.Segment], selected: Int?, prefixes: [Favorite: String]) {
-    let models = live.initializeInfo?.models ?? []
-    let isReady = live.initializeInfo != nil
-    var prefixes: [Favorite: String] = [:]
+  /// The favorites a draft can start with the code of, and their chip titles. None before `initialize` answers.
+  func favoritePrefixes(_ live: LiveSession) -> [Favorite: String] {
+    guard let models = live.initializeInfo?.models else { return [:] }
 
-    let segments = favorites.enumerated().map { index, favorite in
-      let problem = isReady ? favorite.problem(among: models) : nil
-      let title = favorite.title(among: models)
-
-      if isReady, problem == nil, !favorite.code.isEmpty { prefixes[favorite] = title }
-
-      let tooltip = [index < 9 ? "\u{2318}\(index + 1)" : "", favorite.code.isEmpty ? "" : favorite.code + ":"].filter { !$0.isEmpty }.joined(separator: " \u{B7} ")
-      return NewConversationView.Segment(title: title, tooltip: tooltip, problem: problem.map(problemText))
-    }
-
-    let selected = favorites.firstIndex { $0.isApplied(model: live.model, effort: live.effort, among: models) }
-    return (segments, selected, prefixes)
+    let usable = favorites.filter { !$0.code.isEmpty && $0.problem(among: models) == nil }
+    return Dictionary(usable.map { ($0, $0.title(among: models)) }) { first, _ in first }
   }
 
   /// Session > Favorites: each favorite, the first nine on Command-1 to Command-9, then Save and Edit.
@@ -33,6 +21,12 @@ extension ConversationController {
     for (index, item) in items.prefix(9).enumerated() { item.keyEquivalent = String(index + 1) }
 
     return items + [.separator(), saveFavoriteItem(), editFavoritesItem()]
+  }
+
+  /// The favorites under their own header, for a menu that lists other picks after them. Empty without favorites.
+  func favoriteSection() -> [NSMenuItem] {
+    let items = favoriteItems()
+    return items.isEmpty ? [] : [.sectionHeader(title: String(localized: .favoritesMenu))] + items + [.separator()]
   }
 
   /// One item per favorite, picked by its tag.
@@ -59,21 +53,11 @@ extension ConversationController {
     return item
   }
 
-  /// The Other menu beside the favorites: every model and effort, then Save and Edit.
-  func otherMenuItems() -> [NSMenuItem] {
-    let efforts = menuItems(.effort)
-    let model = submenu(String(localized: .menuSessionModel), menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil)])
-    return [model] + (efforts.isEmpty ? [] : [submenu(String(localized: .menuSessionEffort), efforts)]) + [.separator(), saveFavoriteItem(), editFavoritesItem()]
-  }
+  @objc func pickFavorite(_ sender: NSMenuItem) {
+    guard favorites.indices.contains(sender.tag) else { return }
 
-  /// Picks the favorite a segment or menu item stands for, then puts the caret in the prompt.
-  @objc func pickFavorite(_ sender: Any?) {
-    let index = (sender as? NSSegmentedControl)?.selectedSegment ?? (sender as? NSMenuItem)?.tag ?? -1
-    guard favorites.indices.contains(index) else { return }
-
-    let favorite = favorites[index]
+    let favorite = favorites[sender.tag]
     change(String(localized: .favoritesApplyFailed)) { $0.model = favorite.model; $0.effort = favorite.effort } with: { try await $0.apply(favorite) }
-    window?.makeFirstResponder(focusView)
   }
 
   /// Saves the session's model and effort. The `default` entry names no model of its own, so the favorite keeps the model it resolves to.
@@ -103,7 +87,7 @@ extension ConversationController {
 
       let problem = favorites[menuItem.tag].problem(among: models)
       menuItem.state = menuItem.tag == applied ? .on : .off
-      menuItem.toolTip = problem.map(problemText)
+      menuItem.toolTip = problem.map(problemText) ?? (favorites[menuItem.tag].code.isEmpty ? nil : favorites[menuItem.tag].code + ":")
       return canPick && problem == nil
     case #selector(saveFavorite(_:)):
       return canPick && live?.modelInfo != nil && applied == nil

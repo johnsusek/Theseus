@@ -27,9 +27,15 @@ packages:
   Subprocess:
     url: https://github.com/swiftlang/swift-subprocess.git
     from: 1.0.2
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm.git
+    exactVersion: 1.99.4
   stagehand:
     url: https://github.com/johnsusek/stagehand
     branch: main
+  FolderKit:
+    url: https://github.com/johnsusek/FolderKit
+    exactVersion: 0.1.0
 schemes:
   Theseus:
     build:
@@ -53,7 +59,7 @@ targets:
           - "*.plist"
           - "**/*.js"
           - MarkdownPage
-      # The scripts the browser injects into pages, built from SafariPilot by scripts/update-page-scripts.sh.
+      # The scripts the Viewer injects into its pages, built from SafariPilot by scripts/update-page-scripts.sh.
       - path: App/Browser/page-content.js
         buildPhase: resources
       - path: App/Browser/page-main.js
@@ -73,8 +79,11 @@ targets:
         product: cmark-gfm-extensions
       - package: Subprocess
         product: Subprocess
+      - package: SwiftTerm
+        product: SwiftTerm
       - package: stagehand
         product: StagehandShared
+      - package: FolderKit
     info:
       path: App/Info.plist
       properties:
@@ -83,7 +92,7 @@ targets:
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: © 2026 John Susek
         NSPrincipalClass: NSApplication
-        # The browser loads any site, and dev servers on this Mac and the local network over plain http.
+        # The Viewer loads any site, and dev servers on this Mac and the local network over plain http.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
           NSAllowsLocalNetworking: true
@@ -107,12 +116,15 @@ targets:
       - path: App/Browser/BrowserKeys.swift
       - path: App/Favorites.swift
       - path: App/FilePaths.swift
+      - path: App/Files/FileMarks.swift
       - path: App/Localizable.xcstrings
       - path: App/Log.swift
+      - path: App/Panel/PanelRows.swift
       - path: App/Markdown.swift
       - path: App/MarkdownPage.swift
       - path: App/CodeHighlighter.swift
       - path: App/Desktop/DesktopChecks.swift
+      - path: App/Desktop/DesktopPictureFrame.swift
       - path: App/Desktop/DesktopScreenView.swift
       - path: App/Desktop/PrivateDesktop.swift
       - path: App/PermissionPrompt.swift
@@ -128,8 +140,11 @@ targets:
       - path: App/ToolPhrases.swift
       - path: App/TranscriptElement.swift
       - path: App/TranscriptRenderer.swift
+      - path: App/TranscriptSettings.swift
       - path: App/TranscriptStyle.swift
       - path: App/ToolFailure.swift
+      - path: App/Viewer/ViewerCooling.swift
+      - path: App/Viewer/ViewerItems.swift
     dependencies:
       - package: ClaudeEngine
         product: ClaudeEngine

@@ -1,0 +1,18 @@
+/// Which live pages a Viewer lets go of. A live page holds a web view and its process, so only a few stay.
+enum ViewerCooling {
+  static let limit = 4
+
+  struct Page: Equatable {
+    var id: String
+    /// A count that grows each time a page is shown or driven.
+    var lastUsed: Int
+  }
+
+  /// The pages to cool so that at most `limit` stay live, the least recently used first. The page on screen and the pages a tool
+  /// used in the running turn stay, even when that leaves more than `limit`.
+  static func pagesToCool(_ live: [Page], shown: String?, driven: Set<String>, limit: Int = limit) -> [String] {
+    let spare = live.filter { $0.id != shown && !driven.contains($0.id) }.sorted { $0.lastUsed < $1.lastUsed }
+
+    return spare.prefix(max(0, live.count - limit)).map(\.id)
+  }
+}

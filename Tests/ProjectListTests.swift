@@ -9,11 +9,11 @@ struct ProjectListTests {
   let scratch = URL(filePath: "/tmp/records/Scratch", directoryHint: .isDirectory)
 
   /// A project whose sessions have the given states: "waiting", "running", "failed", "unread" or "read".
-  func project(_ name: String, _ states: [String]) throws -> Project {
+  func project(_ name: String, _ states: [String], hoursAgo: Double = 0) throws -> Project {
     let project = Project(path: URL(filePath: "/tmp/\(name)", directoryHint: .isDirectory))
 
     project.sessions = try states.enumerated().map { index, state in
-      let session = Session(id: "\(name)-\(index)", workingDirectory: project.path, updatedAt: now)
+      let session = Session(id: "\(name)-\(index)", workingDirectory: project.path, updatedAt: now.addingTimeInterval(-hoursAgo * 3600))
       session.project = project
 
       switch state {
@@ -85,5 +85,50 @@ struct ProjectListTests {
     #expect(markSlots(listing.shown + listing.recent) == 2)
     #expect(markSlots(listing.shown.filter { $0.name != "app" }) == 1)
     #expect(markSlots(listing.shown.filter { $0.name == "doc" }) == 0)
+  }
+
+  func sections(_ projects: [Project], open: [URL] = [], recent: [URL] = [], style: ProjectListStyle = ProjectListStyle(), query: String = "", missing: Set<String> = []) -> [ProjectSection] {
+    projectSections(projects, open: open, recent: recent, scratch: scratch, style: style, query: query, now: now) { !missing.contains($0.lastPathComponent) }
+  }
+
+  @Test func attentionPutsNeedsInputFirstThenTheNewest() throws {
+    let projects = [try project("old", ["read"], hoursAgo: 30), try project("new", ["read"], hoursAgo: 1), try project("asks", ["waiting"], hoursAgo: 50), try project("runs", ["running"], hoursAgo: 40)]
+    let listed = sections(projects)
+
+    #expect(listed.map(\.title) == [nil])
+    #expect(listed.flatMap(\.entries).map(\.name) == ["asks", "runs", "new", "old"])
+  }
+
+  @Test func listsWindowsAndRecentFoldersButNotMissingOnes() throws {
+    let projects = [try project("app", ["read"]), try project("gone", ["read"])]
+    let listed = sections(projects, open: [folder("shown")], recent: [folder("recent"), folder("lost")], style: ProjectListStyle(order: .name), missing: ["gone", "lost", "shown"])
+
+    #expect(listed.flatMap(\.entries).map(\.name) == ["app", "recent", "shown"])
+    #expect(listed.flatMap(\.entries).map(\.isOpen) == [false, false, true])
+  }
+
+  @Test func filtersByWindowAgeAndName() throws {
+    let projects = [try project("alpha", ["read"], hoursAgo: 1), try project("beta", ["read"], hoursAgo: 30), try project("alphabet", ["read"], hoursAgo: 2)]
+
+    #expect(sections(projects, open: [folder("beta")], style: ProjectListStyle(inWindowOnly: true)).flatMap(\.entries).map(\.name) == ["beta"])
+    #expect(sections(projects, style: ProjectListStyle(order: .name, activeAge: 24)).flatMap(\.entries).map(\.name) == ["alpha", "alphabet"])
+    #expect(sections(projects, style: ProjectListStyle(order: .name), query: "ALPHAB").flatMap(\.entries).map(\.name) == ["alphabet"])
+    #expect(sections(projects, query: "zzz").isEmpty)
+  }
+
+  @Test func groupsByEnclosingFolderWithScratchLast() throws {
+    let projects = [try project("Repos/kit", ["read"]), try project("Code/app", ["read"]), try project("Code/lib", ["read"])]
+    let listed = sections(projects, open: [scratch], style: ProjectListStyle(order: .name, grouping: .location))
+
+    #expect(listed.map(\.title) == ["/tmp/Code", "/tmp/Repos", "Scratch"])
+    #expect(listed.map { $0.entries.map(\.name) } == [["app", "lib"], ["kit"], ["Scratch"]])
+  }
+
+  @Test func groupsByStatus() throws {
+    let projects = [try project("asks", ["waiting", "running"]), try project("runs", ["running", "unread"]), try project("rests", ["failed"])]
+    let listed = sections(projects, style: ProjectListStyle(grouping: .status))
+
+    #expect(listed.map(\.title) == SidebarStatus.allCases.map(\.title))
+    #expect(listed.map { $0.entries.map(\.name) } == [["asks"], ["runs"], ["rests"]])
   }
 }

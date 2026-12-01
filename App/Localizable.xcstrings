@@ -111,61 +111,6 @@
         }
       }
     },
-    "browser.address": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Address"
-          }
-        }
-      }
-    },
-    "browser.dialog.thisPage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This Page"
-          }
-        }
-      }
-    },
-    "browser.page": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Page"
-          }
-        }
-      }
-    },
-    "browser.pageNotLoaded": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Page Not Loaded"
-          }
-        }
-      }
-    },
-    "browser.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Browser"
-          }
-        }
-      }
-    },
     "card.close": {
       "extractionState": "manual",
       "localizations": {
@@ -216,7 +161,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open %(page)@ in the Browser"
+            "value": "Show %(page)@ in the Viewer"
           }
         }
       }
@@ -327,6 +272,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "context.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context"
+          }
+        }
+      }
+    },
+    "context.value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(used)@ of %(max)@ (%(percent)lld%%)"
           }
         }
       }
@@ -569,17 +536,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude Could Not Be Stopped"
-          }
-        }
-      }
-    },
-    "conversation.terminalFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not run the code in Terminal"
           }
         }
       }
@@ -848,17 +804,6 @@
         }
       }
     },
-    "desktop.handBack": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hand Back"
-          }
-        }
-      }
-    },
     "desktop.screen": {
       "extractionState": "manual",
       "localizations": {
@@ -870,35 +815,13 @@
         }
       }
     },
-    "desktop.takeOver": {
+    "desktop.setup.title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Take Over"
-          }
-        }
-      }
-    },
-    "desktop.takeOverTip": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stops Claude from driving the Private Desktop until you hand it back"
-          }
-        }
-      }
-    },
-    "desktop.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Private Desktop"
+            "value": "Private Desktop Setup"
           }
         }
       }
@@ -1035,17 +958,6 @@
         }
       }
     },
-    "favorites.other": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Other"
-          }
-        }
-      }
-    },
     "favorites.save": {
       "extractionState": "manual",
       "localizations": {
@@ -1053,6 +965,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save as Favorite"
+          }
+        }
+      }
+    },
+    "files.duplicate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate"
+          }
+        }
+      }
+    },
+    "files.edited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edited"
+          }
+        }
+      }
+    },
+    "files.modifiedOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Only Modified Files"
+          }
+        }
+      }
+    },
+    "files.moveToTrash": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Trash"
+          }
+        }
+      }
+    },
+    "files.newFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Folder"
+          }
+        }
+      }
+    },
+    "files.quickLook": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick Look"
+          }
+        }
+      }
+    },
+    "files.rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        }
+      }
+    },
+    "files.untitledFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "untitled folder"
           }
         }
       }
@@ -1163,94 +1163,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show All"
-          }
-        }
-      }
-    },
-    "menu.browser": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Browser"
-          }
-        }
-      }
-    },
-    "menu.browser.back": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back"
-          }
-        }
-      }
-    },
-    "menu.browser.closeTab": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close Tab"
-          }
-        }
-      }
-    },
-    "menu.browser.forward": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forward"
-          }
-        }
-      }
-    },
-    "menu.browser.newTab": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Tab"
-          }
-        }
-      }
-    },
-    "menu.browser.openLocation": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Location…"
-          }
-        }
-      }
-    },
-    "menu.browser.reloadPage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reload Page"
-          }
-        }
-      }
-    },
-    "menu.browser.stopLoading": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop Loading"
           }
         }
       }
@@ -1970,35 +1882,13 @@
         }
       }
     },
-    "menu.view.attachBrowser": {
+    "menu.view.attachViewer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attach Browser"
-          }
-        }
-      }
-    },
-    "menu.view.attachPreview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attach Preview"
-          }
-        }
-      }
-    },
-    "menu.view.attachPrivateDesktop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attach Private Desktop"
+            "value": "Attach Viewer"
           }
         }
       }
@@ -2014,35 +1904,13 @@
         }
       }
     },
-    "menu.view.detachBrowser": {
+    "menu.view.detachViewer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detach Browser"
-          }
-        }
-      }
-    },
-    "menu.view.detachPreview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detach Preview"
-          }
-        }
-      }
-    },
-    "menu.view.detachPrivateDesktop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detach Private Desktop"
+            "value": "Detach Viewer"
           }
         }
       }
@@ -2058,24 +1926,46 @@
         }
       }
     },
-    "menu.view.enterPictureInPicture": {
+    "menu.view.fontSize": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter Picture in Picture"
+            "value": "Font Size"
           }
         }
       }
     },
-    "menu.view.exitPictureInPicture": {
+    "menu.view.fontSize.decrease": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exit Picture in Picture"
+            "value": "Decrease"
+          }
+        }
+      }
+    },
+    "menu.view.fontSize.increase": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Increase"
+          }
+        }
+      }
+    },
+    "menu.view.fontSize.reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
           }
         }
       }
@@ -2091,6 +1981,17 @@
         }
       }
     },
+    "menu.view.handBackPrivateDesktop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hand Back Private Desktop"
+          }
+        }
+      }
+    },
     "menu.view.hideArchivedSessions": {
       "extractionState": "manual",
       "localizations": {
@@ -2102,13 +2003,13 @@
         }
       }
     },
-    "menu.view.hideBrowser": {
+    "menu.view.hideBottomPanel": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Browser"
+            "value": "Hide Bottom Panel"
           }
         }
       }
@@ -2120,17 +2021,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hide Last Prompt"
-          }
-        }
-      }
-    },
-    "menu.view.hidePreview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Preview"
           }
         }
       }
@@ -2153,6 +2043,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hide Sidebar"
+          }
+        }
+      }
+    },
+    "menu.view.hideViewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Viewer"
           }
         }
       }
@@ -2212,6 +2113,17 @@
         }
       }
     },
+    "menu.view.newTerminal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Terminal"
+          }
+        }
+      }
+    },
     "menu.view.showAgents": {
       "extractionState": "manual",
       "localizations": {
@@ -2234,13 +2146,13 @@
         }
       }
     },
-    "menu.view.showBrowser": {
+    "menu.view.showBottomPanel": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Browser"
+            "value": "Show Bottom Panel"
           }
         }
       }
@@ -2274,17 +2186,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Last Prompt"
-          }
-        }
-      }
-    },
-    "menu.view.showPreview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Preview"
           }
         }
       }
@@ -2333,6 +2234,17 @@
         }
       }
     },
+    "menu.view.showViewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Viewer"
+          }
+        }
+      }
+    },
     "menu.view.sortBy": {
       "extractionState": "manual",
       "localizations": {
@@ -2344,13 +2256,145 @@
         }
       }
     },
-    "menu.view.toolbarStyle": {
+    "menu.view.switchProject": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toolbar Style"
+            "value": "Switch Project…"
+          }
+        }
+      }
+    },
+    "menu.view.switchSession": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Session…"
+          }
+        }
+      }
+    },
+    "menu.view.takeOverPrivateDesktop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take Over Private Desktop"
+          }
+        }
+      }
+    },
+    "menu.viewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viewer"
+          }
+        }
+      }
+    },
+    "menu.viewer.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
+    "menu.viewer.forward": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward"
+          }
+        }
+      }
+    },
+    "menu.viewer.newPage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Page"
+          }
+        }
+      }
+    },
+    "menu.viewer.openLocation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Location…"
+          }
+        }
+      }
+    },
+    "menu.viewer.reloadPage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload Page"
+          }
+        }
+      }
+    },
+    "menu.viewer.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Viewer"
+          }
+        }
+      }
+    },
+    "menu.viewer.showNextItem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Next Item"
+          }
+        }
+      }
+    },
+    "menu.viewer.showPreviousItem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Previous Item"
+          }
+        }
+      }
+    },
+    "menu.viewer.stopLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Loading"
           }
         }
       }
@@ -2384,17 +2428,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Minimize"
-          }
-        }
-      }
-    },
-    "menu.window.privateDesktop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Private Desktop"
           }
         }
       }
@@ -2538,6 +2571,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "VS Code"
+          }
+        }
+      }
+    },
+    "panel.sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servers and Terminals"
+          }
+        }
+      }
+    },
+    "panel.state.exited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exited"
+          }
+        }
+      }
+    },
+    "panel.state.quit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit"
+          }
+        }
+      }
+    },
+    "panel.state.running": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running"
           }
         }
       }
@@ -2894,35 +2971,112 @@
         }
       }
     },
-    "preview.find": {
+    "planUsage.fiveHour": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find"
+            "value": "5-hour limit"
           }
         }
       }
     },
-    "preview.title": {
+    "planUsage.header": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preview"
+            "value": "Plan usage limits"
           }
         }
       }
     },
-    "preview.unreadable": {
+    "planUsage.headerPlan": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not read %(path)@"
+            "value": "Plan usage limits · %(plan)@"
+          }
+        }
+      }
+    },
+    "planUsage.percent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(percent)lld%%"
+          }
+        }
+      }
+    },
+    "planUsage.resets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets %(time)@"
+          }
+        }
+      }
+    },
+    "planUsage.resetsAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resets at %(time)@"
+          }
+        }
+      }
+    },
+    "planUsage.seeAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See all"
+          }
+        }
+      }
+    },
+    "planUsage.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(limit)@ %(percent)lld%%"
+          }
+        }
+      }
+    },
+    "planUsage.weeklyAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly · all models"
+          }
+        }
+      }
+    },
+    "planUsage.weeklyScoped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly · %(model)@"
           }
         }
       }
@@ -2949,6 +3103,50 @@
         }
       }
     },
+    "projects.filter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter Projects"
+          }
+        }
+      }
+    },
+    "projects.filter.inWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In a Window"
+          }
+        }
+      }
+    },
+    "projects.filter.lastActive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last Active"
+          }
+        }
+      }
+    },
+    "projects.grouping.location": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location"
+          }
+        }
+      }
+    },
     "projects.none": {
       "extractionState": "manual",
       "localizations": {
@@ -2956,6 +3154,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "No Projects"
+          }
+        }
+      }
+    },
+    "projects.order.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
           }
         }
       }
@@ -3279,6 +3488,17 @@
         }
       }
     },
+    "server.copyAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Address"
+          }
+        }
+      }
+    },
     "server.failed": {
       "extractionState": "manual",
       "localizations": {
@@ -3290,13 +3510,35 @@
         }
       }
     },
-    "server.hideLog": {
+    "server.log.all": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Log"
+            "value": "All Output"
+          }
+        }
+      }
+    },
+    "server.log.errors": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Errors Only"
+          }
+        }
+      }
+    },
+    "server.log.filter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
           }
         }
       }
@@ -3323,17 +3565,6 @@
         }
       }
     },
-    "server.log.picker": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Server"
-          }
-        }
-      }
-    },
     "server.none": {
       "extractionState": "manual",
       "localizations": {
@@ -3356,6 +3587,17 @@
         }
       }
     },
+    "server.openPageCommand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Page"
+          }
+        }
+      }
+    },
     "server.problem.menu": {
       "extractionState": "manual",
       "localizations": {
@@ -3374,6 +3616,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can’t Read launch.json"
+          }
+        }
+      }
+    },
+    "server.restart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart"
           }
         }
       }
@@ -3422,6 +3675,17 @@
         }
       }
     },
+    "server.runningCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(count)lld Running"
+          }
+        }
+      }
+    },
     "server.showLog": {
       "extractionState": "manual",
       "localizations": {
@@ -3433,6 +3697,17 @@
         }
       }
     },
+    "server.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
     "server.startFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -3440,6 +3715,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t Start %(server)@"
+          }
+        }
+      }
+    },
+    "server.starting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting…"
           }
         }
       }
@@ -3477,6 +3763,17 @@
         }
       }
     },
+    "server.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
     "server.stopAll": {
       "extractionState": "manual",
       "localizations": {
@@ -3484,6 +3781,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stop All"
+          }
+        }
+      }
+    },
+    "server.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
           }
         }
       }
@@ -3550,6 +3858,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could Not Save Archive Changes"
+          }
+        }
+      }
+    },
+    "sidebar.files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files"
+          }
+        }
+      }
+    },
+    "sidebar.filter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        }
+      }
+    },
+    "sidebar.filterFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter Files"
           }
         }
       }
@@ -3840,6 +4181,17 @@
         }
       }
     },
+    "sidebar.sortAndGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort and Group"
+          }
+        }
+      }
+    },
     "sidebar.status.idle": {
       "extractionState": "manual",
       "localizations": {
@@ -4082,13 +4434,90 @@
         }
       }
     },
-    "toolbar.project": {
+    "terminal.close": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Project"
+            "value": "Close Terminal"
+          }
+        }
+      }
+    },
+    "terminal.ended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[Process ended]"
+          }
+        }
+      }
+    },
+    "terminal.exited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "[Process exited with status %(status)lld]"
+          }
+        }
+      }
+    },
+    "terminal.shellMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not find your login shell."
+          }
+        }
+      }
+    },
+    "terminal.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal"
+          }
+        }
+      }
+    },
+    "toolbar.bottomPanel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom Panel"
+          }
+        }
+      }
+    },
+    "toolbar.breadcrumb": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project and Session"
+          }
+        }
+      }
+    },
+    "toolbar.planUsage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage"
           }
         }
       }
@@ -4100,17 +4529,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Servers"
-          }
-        }
-      }
-    },
-    "toolbar.sidebar": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sidebar"
           }
         }
       }
@@ -4137,35 +4555,24 @@
         }
       }
     },
-    "toolbarStyle.bordered": {
+    "toolbar.switchSession": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bordered Buttons"
+            "value": "Switch Session"
           }
         }
       }
     },
-    "toolbarStyle.compact": {
+    "toolbar.viewer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compact"
-          }
-        }
-      }
-    },
-    "toolbarStyle.prominent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prominent Buttons"
+            "value": "Viewer"
           }
         }
       }
@@ -4214,6 +4621,17 @@
         }
       }
     },
+    "transcript.showInViewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Viewer"
+          }
+        }
+      }
+    },
     "transcript.toggleSentence": {
       "extractionState": "manual",
       "localizations": {
@@ -4221,6 +4639,237 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show or Hide “%(sentence)@”"
+          }
+        }
+      }
+    },
+    "viewer.address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Address"
+          }
+        }
+      }
+    },
+    "viewer.dialog.thisPage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Page"
+          }
+        }
+      }
+    },
+    "viewer.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Pages or Files"
+          }
+        }
+      }
+    },
+    "viewer.file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File"
+          }
+        }
+      }
+    },
+    "viewer.file.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File Not Found"
+          }
+        }
+      }
+    },
+    "viewer.file.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read %(path)@"
+          }
+        }
+      }
+    },
+    "viewer.find": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find"
+          }
+        }
+      }
+    },
+    "viewer.item.copyAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Address"
+          }
+        }
+      }
+    },
+    "viewer.item.copyPath": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Path"
+          }
+        }
+      }
+    },
+    "viewer.item.openInBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Browser"
+          }
+        }
+      }
+    },
+    "viewer.item.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "viewer.item.revealInFinder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal in Finder"
+          }
+        }
+      }
+    },
+    "viewer.item.showInConversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Conversation"
+          }
+        }
+      }
+    },
+    "viewer.items": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages and Files"
+          }
+        }
+      }
+    },
+    "viewer.mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Layout"
+          }
+        }
+      }
+    },
+    "viewer.mode.gallery": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gallery"
+          }
+        }
+      }
+    },
+    "viewer.mode.grid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grid"
+          }
+        }
+      }
+    },
+    "viewer.mode.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List"
+          }
+        }
+      }
+    },
+    "viewer.page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page"
+          }
+        }
+      }
+    },
+    "viewer.pageNotLoaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page Not Loaded"
+          }
+        }
+      }
+    },
+    "viewer.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viewer"
           }
         }
       }

@@ -7,6 +7,8 @@ final class PromptTextView: NSTextView {
   var onDeleteAtStart: () -> Bool = { false }
   /// Find searches the transcript, not the draft.
   weak var finder: NSTextView?
+  /// The folder dropped files are written relative to.
+  var pathBase: () -> URL? = { nil }
 
   var placeholder = "" {
     didSet {
@@ -38,7 +40,27 @@ final class PromptTextView: NSTextView {
     return finder?.validateMenuItem(menuItem) ?? false
   }
 
-  override func didChangeText() {
+  override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.fileURL] + super.readablePasteboardTypes.filter { $0 != .fileURL } }
+
+  /// Dropped files go in as their paths, relative to `pathBase` when inside it, separated by spaces.
+  override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+    guard type == .fileURL, let urls = pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else {
+      return super.readSelection(from: pboard, type: type)
+    }
+
+    let base = pathBase()?.standardizedFileURL.path
+    let paths = urls.map { url in
+      let path = url.standardizedFileURL.path
+      guard let base, path.hasPrefix(base + "/") else { return path }
+
+      return String(path.dropFirst(base.count + 1))
+    }
+
+    insertText(paths.joined(separator: " "), replacementRange: selectedRange())
+    return true
+  }
+
+    override func didChangeText() {
     super.didChangeText()
     needsDisplay = true
   }

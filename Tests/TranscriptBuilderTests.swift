@@ -29,6 +29,31 @@ struct TranscriptBuilderTests {
     ])
   }
 
+  @Test func promptImagesShowAlsoWithoutText() throws {
+    let image: JSONValue = ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="]]
+    func pasted(_ content: [JSONValue], at time: String) -> JSONValue {
+      ["type": "user", "isReplay": true, "uuid": .string("u-" + time), "timestamp": .string("2026-11-20T\(time).000Z"), "message": ["content": .array(content)], "parent_tool_use_id": nil]
+    }
+
+    let shown = shapes(try transcript([
+      pasted([image, image, ["type": "text", "text": "Which fits?"]], at: "10:00:00"), said("The first."), finished(),
+      pasted([image], at: "10:05:00"), said("A gradient."), finished()
+    ]))
+
+    #expect(shown == ["prompt(Which fits? +2 images)", "reply(The first.)", "footer(1m 52s)", "prompt( +1 images)", "reply(A gradient.)", "footer(1m 52s)"])
+  }
+
+  @Test func compactionLeavesAMarker() throws {
+    let boundary: JSONValue = ["type": "system", "subtype": "compact_boundary", "uuid": "c1", "compact_metadata": ["trigger": "manual", "pre_tokens": 182000]]
+    let auto: JSONValue = ["type": "system", "subtype": "compact_boundary", "uuid": "c2", "compact_metadata": ["trigger": "auto"]]
+    let shown = shapes(try transcript([prompt("/compact"), boundary, finished(), prompt("Go on", at: "10:05:00"), auto, said("Going."), finished()]))
+
+    #expect(shown == [
+      "prompt(/compact)", "notice(arrow.down.right.and.arrow.up.left, Conversation compacted)", "footer(1m 52s)",
+      "prompt(Go on)", "notice(arrow.down.right.and.arrow.up.left, Conversation compacted automatically)", "reply(Going.)", "footer(1m 52s)"
+    ])
+  }
+
   @Test func wrapUpBecomesACardAfterTheTurnsReplies() throws {
     let wrapUp: JSONValue = ["recap": "Preview added.", "ask": "Commit it?", "actions": ["Commit", "Not yet", "Later"]]
     let frames = [prompt("Add a preview"), call("t1", wrapUpToolName, wrapUp), returned("t1", "Shown."), said("Added the preview."), finished()]

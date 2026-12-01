@@ -23,9 +23,10 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   }
 }
 
-/// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
+/// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them,
+/// except the Private Desktop's: the app has one, whichever window is in front.
 @MainActor
-func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, desktop: DesktopPresenter) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let projects = NSMenu(title: String(localized: .menuProjects))
@@ -34,7 +35,11 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   let window = NSMenu(title: String(localized: .menuWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
+  let showDesktop = item(.menuViewShowPrivateDesktop, #selector(DesktopPresenter.togglePrivateDesktop(_:)))
+  let takeOverDesktop = item(.menuViewTakeOverPrivateDesktop, #selector(DesktopPresenter.toggleDesktopTakeOver(_:)))
 
+  showDesktop.target = desktop
+  takeOverDesktop.target = desktop
   recent.delegate = projectMenus
   projects.delegate = projectMenus
   session.delegate = sessionMenus
@@ -57,6 +62,15 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .shift]),
       item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
       submenu(recent),
+      .separator(),
+      item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
+      item(.changesOpen, #selector(FileSidebar.openFiles(_:))),
+      item(.filesQuickLook, #selector(FileSidebar.quickLookFiles(_:))),
+      item(.changesReveal, #selector(FileSidebar.revealFiles(_:))),
+      item(.changesCopyPath, #selector(FileSidebar.copyFilePaths(_:)), "c", [.command, .option]),
+      item(.filesRename, #selector(FileSidebar.renameFile(_:))),
+      item(.filesDuplicate, #selector(FileSidebar.duplicateFiles(_:))),
+      item(.filesMoveToTrash, #selector(FileSidebar.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
       item(.menuFileClose, #selector(NSWindow.performClose(_:)), "w")
     ]),
@@ -108,43 +122,60 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       ])
     ]),
     menu(.menuView, [
+      item(.menuViewSwitchProject, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),
+      item(.menuViewSwitchSession, #selector(ProjectWindowController.switchSession(_:)), "0", [.control, .shift]),
+      .separator(),
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
-      menu(.menuViewSortBy, sidebarMenuItems(.order)),
-      menu(.menuViewGroupBy, sidebarMenuItems(.grouping)),
-      menu(.menuViewLastMessage, sidebarMenuItems(.messageAge)),
-      menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(ProjectWindowController.showResponseLines(_:)), tag: $0) }),
-      item(.menuViewShowLastPrompt, #selector(ProjectWindowController.toggleLastPrompt(_:))),
+      item(.sidebarSessions, #selector(ProjectSplitController.showSidebarKind(_:)), "1", [.command, .option], tag: SidebarKind.sessions.rawValue),
+      item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", [.command, .option], tag: SidebarKind.files.rawValue),
+      item(.filesModifiedOnly, #selector(ProjectSplitController.toggleModifiedFiles(_:))),
+      menu(.menuViewSortBy, sidebarMenuItems(.order, .sidebar)),
+      menu(.menuViewGroupBy, sidebarMenuItems(.grouping, .sidebar)),
+      menu(.menuViewLastMessage, sidebarMenuItems(.messageAge, .sidebar)),
+      menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(SessionListCommands.showResponseLines(_:)), tag: $0, target: SessionListCommands.sidebar) }),
+      item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:)), target: SessionListCommands.sidebar),
       .separator(),
       item(.menuViewShowAgents, #selector(ConversationController.showAgents(_:)), "a", [.command, .control]),
       item(.menuViewShowChanges, #selector(ConversationController.showChanges(_:)), "c", [.command, .control]),
       item(.menuViewShowVerboseTranscript, #selector(ConversationController.toggleVerboseTranscript(_:))),
+      menu(.menuViewFontSize, [
+        item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseTranscriptFontSize(_:)), "+"),
+        hidden(item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseTranscriptFontSize(_:)), "=")),
+        item(.menuViewFontSizeDecrease, #selector(AppDelegate.decreaseTranscriptFontSize(_:)), "-"),
+        .separator(),
+        item(.menuViewFontSizeReset, #selector(AppDelegate.resetTranscriptFontSize(_:)), "0")
+      ]),
       item(.menuViewShowHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
       .separator(),
-      item(.menuViewShowBrowser, #selector(Browser.toggleBrowser(_:)), "b", [.command, .option]),
-      item(.menuViewDetachBrowser, #selector(Browser.toggleBrowserDetached(_:))),
-      item(.menuViewShowPreview, #selector(Preview.togglePreview(_:))),
-      item(.menuViewDetachPreview, #selector(Preview.togglePreviewDetached(_:))),
-      item(.menuViewShowPrivateDesktop, #selector(DesktopPane.togglePrivateDesktop(_:))),
-      item(.menuViewDetachPrivateDesktop, #selector(DesktopPane.togglePrivateDesktopDetached(_:))),
-      item(.menuViewEnterPictureInPicture, #selector(DesktopPane.togglePictureInPicture(_:))),
+      item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "y", [.command, .shift]),
+      item(.menuViewNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
+      item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
+      item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "b", [.command, .option]),
+      item(.menuViewDetachViewer, #selector(Viewer.toggleViewerDetached(_:))),
+      showDesktop,
+      takeOverDesktop,
       .separator(),
       item(.menuViewShowToolbar, #selector(NSWindow.toggleToolbarShown(_:))),
       item(.menuViewCustomizeToolbar, #selector(NSWindow.runToolbarCustomizationPalette(_:))),
-      menu(.menuViewToolbarStyle, ToolbarOption.allCases.map { item($0.title, #selector(AppDelegate.toggleToolbarOption(_:)), tag: $0.rawValue) }),
       .separator(),
-      item(.menuViewShowArchivedSessions, #selector(ProjectWindowController.toggleArchivedSessions(_:))),
+      item(.menuViewShowArchivedSessions, #selector(SessionListCommands.toggleArchivedSessions(_:)), target: SessionListCommands.sidebar),
       .separator(),
       item(.menuViewEnterFullScreen, #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
     ]),
-    menu(.menuBrowser, [
-      item(.menuBrowserOpenLocation, #selector(Browser.openBrowserLocation(_:)), "l"),
-      item(.menuBrowserNewTab, #selector(Browser.newBrowserTab(_:)), "t", [.command, .option]),
-      item(.menuBrowserCloseTab, #selector(Browser.closeBrowserTab(_:)), "w", [.command, .option]),
+    menu(.menuViewer, [
+      item(.menuViewerOpenLocation, #selector(Viewer.openViewerLocation(_:)), "l"),
+      item(.menuViewerNewPage, #selector(Viewer.newViewerPage(_:)), "t", [.command, .option]),
+      item(.menuViewerRemove, #selector(Viewer.removeFromViewer(_:)), "w", [.command, .option]),
       .separator(),
-      item(.menuBrowserBack, #selector(Browser.browserBack(_:)), "["),
-      item(.menuBrowserForward, #selector(Browser.browserForward(_:)), "]"),
-      item(.menuBrowserReloadPage, #selector(Browser.reloadBrowserPage(_:)), "r")
-    ]),
+      // Shift-Command-] and Shift-Command-[, which type } and {.
+      item(.menuViewerShowNextItem, #selector(Viewer.showNextViewerItem(_:)), "}"),
+      item(.menuViewerShowPreviousItem, #selector(Viewer.showPreviousViewerItem(_:)), "{"),
+      .separator(),
+      item(.menuViewerBack, #selector(Viewer.viewerBack(_:)), "["),
+      item(.menuViewerForward, #selector(Viewer.viewerForward(_:)), "]"),
+      item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r"),
+      .separator()
+    ] + ViewerMode.allCases.map { item($0.title, #selector(Viewer.pickViewerMode(_:)), tag: $0.rawValue) }),
     submenu(servers),
     submenu(projects),
     submenu(session),
@@ -175,8 +206,6 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
     item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
     item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
     .separator(),
-    item(.menuWindowPrivateDesktop, #selector(AppDelegate.showPrivateDesktop(_:))),
-    .separator(),
     item(.menuWindowBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
   ]
 
@@ -187,10 +216,19 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
 }
 
 @MainActor
-private func item(_ title: LocalizedStringResource, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0) -> NSMenuItem {
+private func item(_ title: LocalizedStringResource, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0, target: AnyObject? = nil) -> NSMenuItem {
   let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: key)
   item.keyEquivalentModifierMask = modifiers
   item.tag = tag
+  item.target = target
+  return item
+}
+
+/// An item that answers its shortcut without showing, so Cmd-= works beside Cmd-+ without Shift.
+@MainActor
+private func hidden(_ item: NSMenuItem) -> NSMenuItem {
+  item.isHidden = true
+  item.allowsKeyEquivalentWhenHidden = true
   return item
 }
 
@@ -219,4 +257,10 @@ private func menu(_ title: LocalizedStringResource, _ items: [NSMenuItem]) -> NS
   let menu = NSMenu(title: String(localized: title))
   menu.items = items
   return submenu(menu)
+}
+
+extension AppDelegate {
+  @objc func increaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: 1) }
+  @objc func decreaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: -1) }
+  @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
 }

@@ -3,7 +3,7 @@ import ClaudeEngine
 import WebKit
 
 /// Reading a tab's page: requests to the page script, code run in the page, and pictures of it.
-extension BrowserTab {
+extension LivePage {
   /// The widest picture a tool hands the model; a wider page is scaled down to it.
   static let widestPicture = 1568.0
 

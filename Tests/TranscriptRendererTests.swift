@@ -19,7 +19,7 @@ struct TranscriptRendererTests {
   }
 
   @Test func promptIsABubbleThatHugsTheRightEdge() {
-    let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Short\n\nprompt"), spacing: 22))
+    let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Short\n\nprompt", images: []), spacing: 22))
     let decorations = [0, 6, 7].map { (text.attribute(.decoration, at: $0, effectiveRange: nil) as? DecorationValue)?.decoration }
     let width = text.attribute(.bubbleWidth, at: 0, effectiveRange: nil) as? CGFloat ?? 0
     let style = paragraphStyle(text)
@@ -34,8 +34,21 @@ struct TranscriptRendererTests {
     #expect(style?.paragraphSpacingBefore == CGFloat(30))
   }
 
+  @Test func promptImagesSitAboveTheBubbleAtTheRightEdge() {
+    let image = Thumbnail(id: "p/0", data: Data())
+    let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Which?", images: [image, image]), spacing: 22))
+    let alone = renderer.attributedString(for: TranscriptElement(id: "q", kind: .prompt("", images: [image])))
+    let images = paragraphStyle(text)?.headIndent ?? 0
+
+    #expect(text.string == "\u{FFFC} \u{FFFC}\nWhich?\n")
+    #expect(images > 500 && images + 2 * TranscriptStyle.promptImageSize.width < 720)
+    #expect(text.attribute(.decoration, at: 0, effectiveRange: nil) == nil)
+    #expect((text.attribute(.decoration, at: 4, effectiveRange: nil) as? DecorationValue)?.decoration.fill == .bubble)
+    #expect(alone.string == "\u{FFFC}\n")
+  }
+
   @Test func longPromptStartsAfterTheLead() {
-    let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt(String(repeating: "word ", count: 80))))
+    let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt(String(repeating: "word ", count: 80), images: [])))
 
     #expect(paragraphStyle(text)?.headIndent == CGFloat(Decoration.bubbleLead + Decoration.bubbleInset))
     #expect(paragraphStyle(text)?.tailIndent == CGFloat(-Decoration.bubbleInset))

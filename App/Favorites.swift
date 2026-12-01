@@ -2,7 +2,7 @@ import ClaudeEngine
 import Foundation
 import Observation
 
-/// A model and effort picked with one click, a Command-digit shortcut, or a prefix code at the start of a message, such as `fe: `.
+/// A model and effort picked from a menu, with a Command-digit shortcut, or by a prefix code at the start of a message, such as `fe: `.
 struct Favorite: Codable, Hashable {
   /// A `value` from `InitializeInfo.models`, such as `opus`, so it follows that model's latest version.
   var model: String

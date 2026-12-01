@@ -20,6 +20,11 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
   private let outline = SidebarOutlineView()
   private var style = SidebarStyle()
+  private var roots: [Session] = []
+  /// Text from the filter field; only sessions whose title or last prompt contains it list.
+  var query = "" {
+    didSet { if query != oldValue { show(roots, style: style) } }
+  }
   private var rows: [AnyObject] = []
   private var subsessions: [ObjectIdentifier: [Session]] = [:]
   private var headers: [String: SidebarHeader] = [:]
@@ -67,7 +72,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// cells refresh in place. While the list has focus its selection stays where the arrows put it.
   func show(_ roots: [Session], style: SidebarStyle) {
     var rows: [AnyObject] = []
-    let layout = sidebarLayout(roots, style: style, now: .now)
+    self.roots = roots
+    let layout = sidebarLayout(roots, style: style, query: query, now: .now)
     let subsessions = layout.children
 
     for section in layout.sections {
@@ -125,7 +131,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     }
   }
 
-  private func selectCurrent() {
+  func selectCurrent() {
     guard isViewLoaded else { return }
 
     guard let current else { return outline.deselectAll(nil) }
@@ -157,7 +163,22 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     openSelection()
   }
 
-  private func openSelection() {
+  /// Moves the selection to the session row `step` rows away, for arrows typed in a filter field.
+  func moveSelection(by step: Int) {
+    let rows = (0..<outline.numberOfRows).filter { outline.item(atRow: $0) is Session }
+
+    guard let first = rows.first, let last = rows.last else { return }
+
+    let index = rows.firstIndex(of: outline.selectedRow).map { $0 + step }
+    let row = index.map { rows[min(max($0, 0), rows.count - 1)] } ?? (step > 0 ? first : last)
+    outline.selectRowIndexes([row], byExtendingSelection: false)
+    outline.scrollRowToVisible(row)
+  }
+
+  /// The height of every row, for a popover that fits them.
+  var rowsHeight: Double { outline.numberOfRows == 0 ? 0 : outline.rect(ofRow: outline.numberOfRows - 1).maxY }
+
+  func openSelection() {
     guard outline.numberOfSelectedRows == 1, let session = selectedSessions.first else { return }
 
     onOpen(session)
@@ -215,7 +236,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
     if let header = item as? SidebarHeader {
-      let cell = outlineView.makeView(withIdentifier: HeaderCell.identifier, owner: nil) as? HeaderCell ?? HeaderCell()
+      let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
       cell.textField?.stringValue = header.title
       return cell
     }
@@ -310,9 +331,9 @@ private final class SidebarOutlineView: NSOutlineView {
   }
 }
 
-/// A section header; the source list styles its label.
-private final class HeaderCell: NSTableCellView {
-  static let identifier = NSUserInterfaceItemIdentifier("HeaderCell")
+/// A section header of a sidebar or list popover; the source list styles its label.
+final class SidebarHeaderCell: NSTableCellView {
+  static let identifier = NSUserInterfaceItemIdentifier("SidebarHeaderCell")
 
   init() {
     super.init(frame: .zero)
@@ -328,7 +349,7 @@ private final class HeaderCell: NSTableCellView {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("HeaderCell is built in code") }
+  required init?(coder: NSCoder) { fatalError("SidebarHeaderCell is built in code") }
 }
 
 /// A session's row. The style picks its parts: the title after its status dot, with a worktree symbol and, while hovered, the time beside it, then the
@@ -567,122 +588,4 @@ private func sidebarLabel(_ color: NSColor = .labelColor) -> NSTextField {
   label.textColor = color
   label.cell?.truncatesLastVisibleLine = true
   return label
-}
-
-/// A side pane of a conversation window, in the order the panes sit left to right.
-enum SidePane: String, CaseIterable {
-  case preview = "Preview", browser = "Browser", desktop = "Desktop"
-
-  /// The width the pane opens at: the last one it was dragged to.
-  var width: Double { UserDefaults.standard.object(forKey: "\(rawValue)PaneWidth") as? Double ?? defaultWidth }
-
-  private var defaultWidth: Double {
-    switch self {
-    case .preview: 480
-    case .browser: 520
-    case .desktop: 560
-    }
-  }
-
-  func save(width: Double) { UserDefaults.standard.set(width, forKey: "\(rawValue)PaneWidth") }
-}
-
-/// A conversation and the side panes shown attached beside it. A wider window widens the panes, not the transcript.
-final class PaneSplitController: NSSplitViewController {
-  private let side = NSViewController()
-  private let sideSplit = NSSplitView()
-  private let sideItem: NSSplitViewItem
-  private var shown: [SidePane: NSViewController] = [:]
-  /// Panes opened while the conversation was off screen are placed when it comes back, once the split view has a width.
-  private var arrangesOnAppear = false
-
-  func isShowing(_ pane: SidePane) -> Bool { shown[pane] != nil }
-
-  init(content: NSView) {
-    sideSplit.isVertical = true
-    sideSplit.dividerStyle = .thin
-    side.view = sideSplit
-    sideItem = NSSplitViewItem(viewController: side)
-    super.init(nibName: nil, bundle: nil)
-    let conversation = NSViewController()
-    conversation.view = content
-    let conversationItem = NSSplitViewItem(viewController: conversation)
-    conversationItem.holdingPriority = .defaultLow + 10
-    sideItem.minimumThickness = 320
-    sideItem.canCollapse = true
-    sideItem.isCollapsed = true
-    addSplitViewItem(conversationItem)
-    addSplitViewItem(sideItem)
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("PaneSplitController is built in code") }
-
-  /// View > Show Sidebar belongs to the window's split, which comes after this one in the responder chain.
-  override func responds(to selector: Selector!) -> Bool { selector != #selector(toggleSidebar(_:)) && super.responds(to: selector) }
-
-  override func viewDidAppear() {
-    super.viewDidAppear()
-    guard arrangesOnAppear else { return }
-
-    arrangesOnAppear = false
-    arrange()
-  }
-
-  /// Opens `pane` on `controller`'s view at the pane's last width, keeping the other pane's width.
-  func show(_ controller: NSViewController, in pane: SidePane) {
-    guard shown[pane] !== controller else { return }
-
-    saveWidths()
-    controller.removeFromParent()
-    controller.view.removeFromSuperview()
-    controller.view.translatesAutoresizingMaskIntoConstraints = true
-    side.addChild(controller)
-    shown[pane] = controller
-    arrange()
-  }
-
-  /// Closes `pane` and remembers how wide it was dragged.
-  func hide(_ pane: SidePane) {
-    guard let controller = shown[pane] else { return }
-
-    saveWidths()
-    controller.view.removeFromSuperview()
-    controller.removeFromParent()
-    shown[pane] = nil
-    arrange()
-  }
-
-  private func saveWidths() {
-    for (pane, controller) in shown where controller.view.frame.width > 0 { pane.save(width: controller.view.frame.width) }
-  }
-
-  private func arrange() {
-    let panes = SidePane.allCases.filter { shown[$0] != nil }
-
-    for (index, pane) in panes.enumerated() where sideSplit.arrangedSubviews.firstIndex(of: shown[pane]!.view) != index {
-      sideSplit.insertArrangedSubview(shown[pane]!.view, at: index)
-    }
-
-    sideItem.isCollapsed = panes.isEmpty
-    guard !panes.isEmpty else { return }
-
-    guard view.window != nil else {
-      arrangesOnAppear = true
-      return
-    }
-
-    let width = panes.reduce(0) { $0 + $1.width } + Double(panes.count - 1) * sideSplit.dividerThickness
-
-    splitView.layoutSubtreeIfNeeded()
-    splitView.setPosition(splitView.bounds.width - width - splitView.dividerThickness, ofDividerAt: 0)
-    sideSplit.layoutSubtreeIfNeeded()
-    var position = 0.0
-
-    for (index, pane) in panes.dropLast().enumerated() {
-      position += pane.width
-      sideSplit.setPosition(position, ofDividerAt: index)
-      position += sideSplit.dividerThickness
-    }
-  }
 }

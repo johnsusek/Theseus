@@ -1,0 +1,255 @@
+import AppKit
+import FolderKit
+
+/// The file tree's commands. The menu bar's act on the selection; the context menu's act on the clicked row, or on the whole
+/// selection when the clicked row is part of it. Renames, new folders, duplicates and trashing undo with the tree's own undo stack.
+extension FileSidebar: NSMenuItemValidation {
+  private static let contextItems: [(LocalizedStringResource, Selector)?] = [
+    (.changesOpen, #selector(openFiles(_:))),
+    (.filesQuickLook, #selector(quickLookFiles(_:))),
+    nil,
+    (.changesReveal, #selector(revealFiles(_:))),
+    (.changesCopyPath, #selector(copyFilePaths(_:))),
+    nil,
+    (.filesRename, #selector(renameFile(_:))),
+    (.filesDuplicate, #selector(duplicateFiles(_:))),
+    (.filesNewFolder, #selector(newFolder(_:))),
+    nil,
+    (.filesMoveToTrash, #selector(moveFilesToTrash(_:)))
+  ]
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    menu.items = Self.contextItems.map { entry in
+      guard let (title, action) = entry else { return .separator() }
+
+      return NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+    }
+
+    for item in menu.items { item.target = self }
+  }
+
+  /// The items `sender` acts on.
+  private func targets(_ sender: Any?) -> [FileNode] {
+    let clicked = outline.clickedRow
+    guard (sender as? NSMenuItem)?.menu === outline.menu, clicked >= 0 else { return selectedNodes }
+    guard outline.selectedRowIndexes.contains(clicked) else { return node(at: clicked).map { [$0] } ?? [] }
+
+    return selectedNodes
+  }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    let count = targets(menuItem).count
+
+    switch menuItem.action {
+    case #selector(undo(_:)):
+      menuItem.title = undoStack.undoMenuItemTitle
+      return undoStack.canUndo
+    case #selector(redo(_:)):
+      menuItem.title = undoStack.redoMenuItemTitle
+      return undoStack.canRedo
+    case #selector(newFolder(_:)): return true
+    case #selector(renameFile(_:)), #selector(quickLookFiles(_:)): return count == 1
+    default: return count > 0
+    }
+  }
+
+  @objc func undo(_ sender: Any?) { undoStack.undo() }
+
+  @objc func redo(_ sender: Any?) { undoStack.redo() }
+
+  @objc func openFiles(_ sender: Any?) { openItems(targets(sender)) }
+
+  /// Opens files in their apps; a lone folder expands or collapses instead.
+  func openItems(_ nodes: [FileNode]) {
+    if nodes.count == 1, let folder = nodes.first, folder.isFolder {
+      if outline.isItemExpanded(folder) { outline.collapseItem(folder) } else { outline.expandItem(folder) }
+      return
+    }
+
+    for node in nodes { NSWorkspace.shared.open(node.url) }
+  }
+
+  @objc func quickLookFiles(_ sender: Any?) {
+    guard let node = targets(sender).first else { return }
+
+    let row = outline.row(forItem: node)
+    guard row >= 0 else { return }
+
+    quickLook.show(url: node.url, relativeTo: outline.rect(ofRow: row), of: outline)
+  }
+
+  @objc func revealFiles(_ sender: Any?) { NSWorkspace.shared.activateFileViewerSelecting(targets(sender).map(\.url)) }
+
+  @objc func copyFilePaths(_ sender: Any?) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(targets(sender).map(\.path).joined(separator: "\n"), forType: .string)
+  }
+
+  @objc func renameFile(_ sender: Any?) {
+    guard let node = targets(sender).first else { return }
+
+    beginRename(node)
+  }
+
+  /// Edits the row's name in place, with the name selected up to its extension.
+  func beginRename(_ node: FileNode) {
+    let row = outline.row(forItem: node)
+    guard row >= 0, let field = (outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? FileCell)?.textField else { return }
+
+    outline.scrollRowToVisible(row)
+    field.isEditable = true
+    guard view.window?.makeFirstResponder(field) == true else { return }
+
+    let stem = node.isFolder ? node.name : (node.name as NSString).deletingPathExtension
+    field.currentEditor()?.selectedRange = NSRange(location: 0, length: (stem as NSString).length)
+  }
+
+  func controlTextDidEndEditing(_ notification: Notification) {
+    guard let field = notification.object as? NSTextField else { return }
+
+    field.isEditable = false
+    let row = outline.row(for: field)
+    let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    view.window?.makeFirstResponder(outline)
+    guard let node = node(at: row) else { return }
+
+    field.stringValue = node.name
+    guard !name.isEmpty, name != node.name else { return }
+    guard !name.contains("/"), !name.contains(":"), name != ".", name != ".." else {
+      return showError(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteInvalidFileNameError), .rename, names: [node.name])
+    }
+
+    move(node.url, to: node.url.deletingLastPathComponent().appending(path: name), action: .filesRename)
+  }
+
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+    guard selector == #selector(cancelOperation(_:)), let node = node(at: outline.row(for: control)) else { return false }
+
+    (control as? NSTextField)?.stringValue = node.name
+    view.window?.makeFirstResponder(outline)
+    return true
+  }
+
+  /// Renames or moves an item back and forth, selecting it where it lands.
+  private func move(_ source: URL, to destination: URL, action: LocalizedStringResource) {
+    do {
+      try FileManager.default.moveItem(at: source, to: destination)
+    } catch {
+      return showError(error, .rename, names: [source.lastPathComponent])
+    }
+
+    pendingSelection = (destination.standardizedFileURL.path, false)
+    undoStack.registerUndo(withTarget: self) { sidebar in sidebar.move(destination, to: source, action: action) }
+    undoStack.setActionName(String(localized: action))
+  }
+
+  @objc func duplicateFiles(_ sender: Any?) {
+    let sources = targets(sender).map(\.url)
+
+    FileOperations.run { FileOperations.each(sources) { _ = try FileOperations.duplicate($0) } } completion: { [weak self] result in
+      guard let self, case .success(let outcome) = result else { return }
+
+      if let failure = outcome.failures.first { showError(failure.error, .duplicate, names: outcome.failures.map(\.url.lastPathComponent)) }
+    }
+  }
+
+  @objc func newFolder(_ sender: Any?) {
+    let anchor = targets(sender).last
+    var folder = anchor?.url.deletingLastPathComponent() ?? root
+
+    if let anchor, anchor.isFolder, outline.isItemExpanded(anchor) { folder = anchor.url }
+
+    createFolder(UniqueDestination.url(forFilename: String(localized: .filesUntitledFolder), in: folder), renames: true)
+  }
+
+  private func createFolder(_ url: URL, renames: Bool) {
+    do {
+      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+    } catch {
+      return showError(error, .createFolder, names: [url.lastPathComponent])
+    }
+
+    let parent = url.deletingLastPathComponent().standardizedFileURL.path
+
+    if parent != rootPath, let node = node(forPath: parent) { outline.expandItem(node) }
+
+    pendingSelection = (url.standardizedFileURL.path, renames)
+    undoStack.registerUndo(withTarget: self) { sidebar in sidebar.trash([url], action: .filesNewFolder) }
+    undoStack.setActionName(String(localized: .filesNewFolder))
+  }
+
+  @objc func moveFilesToTrash(_ sender: Any?) { trash(targets(sender).map(\.url), action: .filesMoveToTrash) }
+
+  /// Moves `urls` to the Trash; undo puts back the ones that went.
+  private func trash(_ urls: [URL], action: LocalizedStringResource) {
+    var trashed: [(from: URL, to: URL)] = []
+    var failed: [(URL, any Error)] = []
+
+    for url in urls {
+      do {
+        var resulting: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+
+        if let resulting { trashed.append((url, resulting as URL)) }
+      } catch {
+        failed.append((url, error))
+      }
+    }
+
+    FileOperations.didRemove(trashed.map(\.from))
+
+    if let (_, error) = failed.first { showError(error, .moveToTrash, names: failed.map(\.0.lastPathComponent)) }
+
+    guard !trashed.isEmpty else { return }
+
+    undoStack.registerUndo(withTarget: self) { sidebar in sidebar.putBack(trashed, action: action) }
+    undoStack.setActionName(String(localized: action))
+  }
+
+  private func putBack(_ items: [(from: URL, to: URL)], action: LocalizedStringResource) {
+    var restored: [URL] = []
+
+    for item in items {
+      do {
+        try FileManager.default.moveItem(at: item.to, to: item.from)
+        restored.append(item.from)
+      } catch {
+        showError(error, .move, names: [item.from.lastPathComponent])
+      }
+    }
+
+    undoStack.registerUndo(withTarget: self) { sidebar in sidebar.trash(restored, action: action) }
+    undoStack.setActionName(String(localized: action))
+  }
+
+  func showError(_ error: any Error, _ action: FileAction, names: [String]) {
+    let alert = NSAlert(error: error)
+    alert.messageText = action.failureTitle(names: names)
+    alert.informativeText = error.localizedDescription
+
+    guard let window = view.window else {
+      alert.runModal()
+      return
+    }
+
+    alert.beginSheetModal(for: window)
+  }
+
+  // MARK: Drag and drop
+
+  func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? { (item as? FileNode)?.url as NSURL? }
+
+  /// Drops land in a folder: on a folder row, or in the folder holding the row or gap under the pointer.
+  func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
+    var folder = item as? FileNode
+
+    if let node = folder, !node.isFolder { folder = outlineView.parent(forItem: node) as? FileNode }
+
+    outlineView.setDropItem(folder, dropChildIndex: NSOutlineViewDropOnItemIndex)
+    return drops.validateDrop(info, on: folder?.url ?? root)
+  }
+
+  func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+    drops.acceptDrop(info, on: (item as? FileNode)?.url ?? root)
+  }
+}

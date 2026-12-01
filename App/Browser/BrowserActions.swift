@@ -2,7 +2,7 @@ import AppKit
 import ClaudeEngine
 
 /// What the browser tools do to a tab's page, each answering in text the model reads.
-extension BrowserTab {
+extension LivePage {
   /// Runs an input and says what it did to the page: the page it loaded, or the lines of the page that differ once it is still.
   func acting(_ input: () async throws -> String) async throws -> String {
     driving += 1

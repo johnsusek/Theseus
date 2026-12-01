@@ -2,15 +2,16 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 
-/// The browser's tools, served under the names the Claude desktop app gives its own browser's, which the model has used before and
-/// `ToolPhrases` already words.
+/// The tools that drive the Viewer's pages, served under the names the Claude desktop app gives its own browser's, which the model
+/// has used before and `ToolPhrases` already words. A tab is a page that is loaded now.
 @MainActor
 enum BrowserTools {
   static let serverName = "Claude_Browser"
 
   static let instructions = """
-    Theseus has a browser of its own beside the conversation: a pane of the conversation window, or a window when the user detaches it. It is apart from the user's Safari and keeps its own logins. Use it to show the user a page, to preview this project's dev servers, and to check web work you did.
-    - preview_start with a name runs that configuration from .claude/launch.json, waits for it to answer and opens it. The file reads {"version": "0.0.1", "configurations": [{"name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173}]}; write it when the project has none. A configuration may also set cwd, env, url (to attach to a server already running) and autoPort (false to fail when the port is taken instead of moving to a free one). Start dev servers this way and not with Bash, so they show in the browser and in the Servers menu, and stop with the app. preview_start with a url opens a page that needs no server.
+    Theseus has a browser of its own in its Viewer: the panel at the right of the conversation window, or a window when the user detaches it. It is apart from the user's Safari and keeps its own logins. Use it to show the user a page, to preview this project's dev servers, and to check web work you did.
+    - preview_start with a name runs that configuration from .claude/launch.json, waits for it to answer and opens it. The file reads {"version": "0.0.1", "configurations": [{"name": "dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173}]}; write it when the project has none. A configuration may also set cwd, env, url (to attach to a server already running) and autoPort (false to fail when the port is taken instead of moving to a free one). Start dev servers this way and not with Bash, so they show in the Viewer and in the Servers menu, and stop with the app. preview_start with a url opens a page that needs no server.
+    - The Viewer keeps every page preview_start opened as an item the user can come back to, one per site. A tab is a page that is loaded now: only a few stay loaded, and a tab left unused is closed for you, after which its tabId is gone and preview_start or navigate loads the page again.
     - read_page and find print a [ref=N] for each element; pass N as ref to computer and form_input. Refs last until the page loads another document.
     - Read with read_page, find and get_page_text before reaching for a screenshot. Coordinates are page px, which are a screenshot's pixels unless its reply says it was scaled.
     - Clicks and keys reach the page as real input. Every action replies with what it changed on the page, so read the page again only when that is not enough.
@@ -30,7 +31,7 @@ enum BrowserTools {
   private static let coordinate: JSONValue = ["type": "array", "items": ["type": "number"], "description": "[x, y] in page px from the page's top left corner as shown."]
 
   private static let definitions = [
-    Definition(name: "preview_start", description: "Starts a dev server by its name in .claude/launch.json and opens it in the browser, or opens `url` when no server is needed.", properties: [
+    Definition(name: "preview_start", description: "Starts a dev server by its name in .claude/launch.json and opens it in the Viewer, or opens `url` when no server is needed.", properties: [
       "name": ["type": "string", "description": "A configuration's name in .claude/launch.json."],
       "url": ["type": "string", "description": "An address or a file path to open instead, absolute or relative to the working directory."]
     ], optional: ["name", "url"]),
@@ -42,7 +43,7 @@ enum BrowserTools {
       "level": ["type": "string", "enum": ["all", "error"], "description": "error keeps only lines containing error, exception, failed or fatal."],
       "search": ["type": "string", "description": "Keeps only lines containing this text."]
     ], optional: ["lines", "level", "search"]),
-    Definition(name: "navigate", description: "Loads an address or a file path in a tab, or goes `back` or `forward` in its history, and opens the browser when it has no tab.", properties: [
+    Definition(name: "navigate", description: "Loads an address or a file path in a tab, or goes `back` or `forward` in its history, and opens a tab when none is loaded.", properties: [
       "url": ["type": "string", "description": "An address, a file path absolute or relative to the working directory, or back or forward."], "tabId": tabId
     ], optional: ["tabId"]),
     Definition(name: "read_page", description: "Returns the page as an indented tree of its elements, each with a [ref=N] the other tools act on.", properties: [
@@ -84,10 +85,10 @@ enum BrowserTools {
       "urlPattern": ["type": "string", "description": "Text the URL must contain."],
       "requestId": ["type": "string", "description": "A requestId from the list."], "tabId": tabId
     ], optional: ["limit", "urlPattern", "requestId", "tabId"]),
-    Definition(name: "tabs_context", description: "Lists the browser's tabs with their ids, titles and addresses, and says whether the browser is on screen."),
-    Definition(name: "tabs_create", description: "Opens a new tab in front, shows the browser and returns the tab's id.", properties: ["url": ["type": "string", "description": "An address to load in it."]], optional: ["url"]),
-    Definition(name: "tabs_select", description: "Brings a tab to the front and shows the browser.", properties: ["tabId": ["type": "string"]]),
-    Definition(name: "tabs_close", description: "Closes a tab.", properties: ["tabId": ["type": "string"]]),
+    Definition(name: "tabs_context", description: "Lists the loaded tabs with their ids, titles and addresses, and says whether the Viewer is on screen."),
+    Definition(name: "tabs_create", description: "Opens a new tab in front, shows the Viewer and returns the tab's id.", properties: ["url": ["type": "string", "description": "An address to load in it."]], optional: ["url"]),
+    Definition(name: "tabs_select", description: "Brings a tab to the front and shows the Viewer.", properties: ["tabId": ["type": "string"]]),
+    Definition(name: "tabs_close", description: "Unloads a tab, which leaves a page preview_start opened in the Viewer for the user.", properties: ["tabId": ["type": "string"]]),
     Definition(name: "browser_batch", description: "Runs several browser tool calls in order in one round trip and stops at the first that fails.", properties: [
       "actions": ["type": "array", "items": ["type": "object", "properties": ["name": ["type": "string", "description": "A browser tool's name, such as navigate or computer."], "input": ["type": "object", "description": "That tool's input."]], "required": ["name", "input"]]]
     ])
@@ -102,7 +103,7 @@ enum BrowserTools {
   }
 }
 
-/// Runs the browser tools for one session, against the browser of the conversation window that session is open in.
+/// Runs the browser tools for one session, against the Viewer of the conversation that session is open in.
 @MainActor
 final class BrowserToolbox {
   private weak var session: Session?
@@ -114,48 +115,50 @@ final class BrowserToolbox {
   }
 
   func run(_ name: String, _ input: JSONValue) async throws -> HostToolResult {
-    guard let session, let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed, and its browser with it.") }
+    guard let session, let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed, and its Viewer with it.") }
 
-    let browser = conversation.browser
+    let viewer = conversation.viewer
     let tabId = input["tabId"]?.string ?? input["tabId"]?.int.map(String.init)
 
     switch name {
     case "preview_start", "preview_stop", "preview_list", "preview_logs":
-      return try await preview(name, input, browser: browser, servers: app.previewServers, project: conversation.browserFolder)
+      return try await preview(name, input, viewer: viewer, servers: app.previewServers, project: conversation.folder)
     case "browser_batch":
       return try await batch(input["actions"]?.array ?? [])
     case "tabs_context":
-      let lines = browser.tabs.map { "\($0.id)\($0 === browser.active ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" }
-      return HostToolResult("The browser is \(browser.isShown ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
+      let lines = viewer.pages.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" }
+      return HostToolResult("The Viewer is \(viewer.isOnScreen ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case "tabs_create":
-      let tab = browser.openTab()
+      let tab = viewer.openPage()
 
-      browser.show()
+      viewer.drive(tab)
+      viewer.show()
       guard let address = input["url"]?.string else { return "Opened tab \(tab.id)." }
 
-      return HostToolResult("Opened tab \(tab.id). " + (try await load(address, in: tab, browser: browser)))
+      return HostToolResult("Opened tab \(tab.id). " + (try await load(address, in: tab, viewer: viewer)))
     case "tabs_select":
-      browser.select(try browser.tab(tabId))
-      browser.show()
+      viewer.bring(try viewer.page(tabId))
+      viewer.show()
       return "Tab \(tabId ?? "") is in front."
     case "tabs_close":
-      browser.close(try browser.tab(tabId))
+      viewer.close(try viewer.page(tabId))
       return "Closed tab \(tabId ?? "")."
     case "navigate":
-      // The browser comes on screen with its first tab; after that the user decides whether it shows.
-      let isFirst = browser.tabs.isEmpty
-      let tab = isFirst ? browser.openTab() : try browser.tab(tabId)
+      // The Viewer comes on screen with its first tab; after that the user decides whether it shows.
+      let isFirst = viewer.pages.isEmpty
+      let tab = isFirst ? viewer.openPage() : try viewer.page(tabId)
 
-      if isFirst { browser.show() }
+      if isFirst { viewer.show() }
 
-      return HostToolResult(try await load(try input.text("url"), in: tab, browser: browser))
+      return HostToolResult(try await load(try input.text("url"), in: tab, viewer: viewer))
     default:
-      return try await page(name, input, in: try browser.tab(tabId))
+      return try await page(name, input, in: try viewer.page(tabId), viewer: viewer)
     }
   }
 
   /// Loads an address, or moves through the tab's history, and waits for the page.
-  private func load(_ address: String, in tab: BrowserTab, browser: Browser) async throws -> String {
+  private func load(_ address: String, in tab: LivePage, viewer: Viewer) async throws -> String {
+    viewer.drive(tab)
     tab.driving += 1
     defer { tab.driving -= 1 }
 
@@ -167,18 +170,20 @@ final class BrowserToolbox {
       guard tab.webView.canGoForward else { throw ToolFailure("The tab has no page to go forward to.") }
       tab.webView.goForward()
     default:
-      try browser.open(address, in: tab)
+      try viewer.load(address, in: tab)
     }
 
     try await tab.loaded()
     return (["Loaded \(tab.url?.absoluteString ?? address) (\(tab.title))."] + tab.takeDialogNotes()).joined(separator: "\n")
   }
 
-  private func page(_ name: String, _ input: JSONValue, in tab: BrowserTab) async throws -> HostToolResult {
+  private func page(_ name: String, _ input: JSONValue, in tab: LivePage, viewer: Viewer) async throws -> HostToolResult {
+    viewer.drive(tab)
+
     switch name {
     case "read_page":
       let limit = input["max_chars"]?.int ?? 50000
-      let result = try await tab.ask(["op": "readPage", "filter": input["filter"]?.string ?? "all", "maxChars": limit, "ref": try input["ref_id"].map { try BrowserTab.ref($0) } ?? NSNull(), "depth": input["depth"]?.int ?? NSNull(), "prefix": "", "viewport": false, "clip": NSNull()])
+      let result = try await tab.ask(["op": "readPage", "filter": input["filter"]?.string ?? "all", "maxChars": limit, "ref": try input["ref_id"].map { try LivePage.ref($0) } ?? NSNull(), "depth": input["depth"]?.int ?? NSNull(), "prefix": "", "viewport": false, "clip": NSNull()])
 
       return HostToolResult("\(tab.title)  \(tab.url?.absoluteString ?? "")\n\(result["text"]?.string ?? "")\(result["truncated"]?.bool == true ? "\n(cut at \(limit) characters; read a part with ref_id or raise max_chars)" : "")")
     case "find":
@@ -195,7 +200,7 @@ final class BrowserToolbox {
 
       return HostToolResult("\(tab.title)  \(tab.url?.absoluteString ?? "")\n\(result["text"]?.string ?? "")\(result["truncated"]?.bool == true ? "\n(cut at \(limit) characters)" : "")")
     case "form_input":
-      let ref = try BrowserTab.ref(input["ref"])
+      let ref = try LivePage.ref(input["ref"])
       guard let value = input["value"] else { throw ToolFailure("form_input needs a value.") }
 
       return HostToolResult(try await tab.acting { try await tab.setControl(ref, to: value) })
@@ -217,7 +222,7 @@ final class BrowserToolbox {
     }
   }
 
-  private func computer(_ input: JSONValue, in tab: BrowserTab) async throws -> HostToolResult {
+  private func computer(_ input: JSONValue, in tab: LivePage) async throws -> HostToolResult {
     let action = try input.text("action")
 
     switch action {
@@ -241,8 +246,8 @@ final class BrowserToolbox {
         return "Pressed \(input["text"]?.string ?? "")\(times > 1 ? " \(times) times" : "")."
       })
     case "left_click_drag":
-      let start = try BrowserTab.point(input["start_coordinate"], "start_coordinate")
-      let end = try BrowserTab.point(input["coordinate"])
+      let start = try LivePage.point(input["start_coordinate"], "start_coordinate")
+      let end = try LivePage.point(input["coordinate"])
 
       return HostToolResult(try await tab.acting {
         try await tab.drag(from: start, to: end)
@@ -251,7 +256,7 @@ final class BrowserToolbox {
     case "scroll":
       return HostToolResult(try await tab.scroll(input))
     case "scroll_to":
-      let ref = try BrowserTab.ref(input["ref"])
+      let ref = try LivePage.ref(input["ref"])
 
       try await tab.ask(["op": "scrollIntoView", "ref": ref])
       return "Scrolled ref \(ref) into view."
@@ -274,7 +279,7 @@ final class BrowserToolbox {
     }
   }
 
-  private func preview(_ name: String, _ input: JSONValue, browser: Browser, servers: PreviewServers, project: URL) async throws -> HostToolResult {
+  private func preview(_ name: String, _ input: JSONValue, viewer: Viewer, servers: PreviewServers, project: URL) async throws -> HostToolResult {
     switch name {
     case "preview_start":
       var started = ""
@@ -289,19 +294,19 @@ final class BrowserToolbox {
         address = try input.text("url")
       }
 
-      // A page of the same site is reloaded where it is; anything else gets a tab of its own unless the one in front is blank.
-      let target = BrowserAddress.url(from: address, in: project)
-      let blank = browser.active.flatMap { $0.url == nil || $0.url?.absoluteString == "about:blank" ? $0 : nil }
-      let tab = browser.tabs.first { $0.url?.host() == target?.host() && $0.url?.port == target?.port && target?.isFileURL == false } ?? blank ?? browser.openTab()
+      // A page of the same site is loaded where that site shows; anything else gets a tab of its own unless the one in front is blank.
+      guard let target = BrowserAddress.url(from: address, in: project) else { throw ToolFailure("\(address) is not an address.") }
 
-      browser.select(tab)
-      browser.show()
+      let tab = viewer.page(showing: target)
 
-      let loaded = try await load(address, in: tab, browser: browser)
+      viewer.bring(tab)
+      viewer.show()
+
+      let loaded = try await load(address, in: tab, viewer: viewer)
       // Sharp at the width the transcript's card draws it.
       let thumbnail = try await tab.picture(scale: min(2, 840 / max(tab.webView.bounds.width, 1)))
 
-      return HostToolResult("\(started)\(loaded)\nThe user sees it in the browser.", images: [thumbnail.image])
+      return HostToolResult("\(started)\(loaded)\nThe user sees it in the Viewer.", images: [thumbnail.image])
     case "preview_stop":
       let server = try servers.server(try input.text("serverId"))
 

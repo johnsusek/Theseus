@@ -149,11 +149,15 @@ extension [Paragraph] {
 
 @MainActor
 enum TranscriptStyle {
-  static let font = NSFont.systemFont(ofSize: 15, weight: .light)
+  static var font: NSFont { TranscriptSettings.shared.font }
+  static var digits: NSFont { TranscriptSettings.shared.digits }
+  /// The space between the lines of a body paragraph.
+  static var lineSpacing: CGFloat { TranscriptSettings.shared.lineSpacing }
   static let callout = NSFont.systemFont(ofSize: 12)
-  static let digits = NSFont.monospacedDigitSystemFont(ofSize: 15, weight: .light)
   /// An image a tool call returned, at the right edge of its row.
   static let thumbnailSize = NSSize(width: 34, height: 20)
+  /// An image pasted into a prompt, above its bubble.
+  static let promptImageSize = NSSize(width: 64, height: 64)
   static let calloutDigits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
   static let code = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
   static let codeLineSpacing = 3.0
@@ -176,7 +180,7 @@ enum TranscriptStyle {
 
   /// A gray SF Symbol set in a line of `font`. The attachment is shared, so re-rendered text compares equal to what the view holds.
   static func symbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight = .regular, in font: NSFont = font) -> NSAttributedString {
-    let key = "\(name) \(pointSize) \(weight.rawValue) \(font.pointSize)"
+    let key = "\(name) \(pointSize) \(weight.rawValue) \(font.fontName) \(font.pointSize)"
 
     if let attachment = symbols[key] { return NSAttributedString(attachment: attachment) }
 

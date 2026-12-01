@@ -3,7 +3,7 @@ import WebKit
 
 /// Mouse and key input for a tab's page. The events go straight to the web view, which works in a window that is hidden or not key
 /// and with focus elsewhere, and the page receives them as trusted input.
-extension BrowserTab {
+extension LivePage {
   /// A page point in CSS px as a point in the window, for an event.
   private func windowPoint(_ point: CGPoint) throws -> NSPoint {
     let inView = NSPoint(x: point.x * webView.pageZoom, y: point.y * webView.pageZoom)

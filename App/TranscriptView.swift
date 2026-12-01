@@ -13,6 +13,8 @@ final class TranscriptView: NSView {
   var onReply: (String) -> Void = { _ in }
   /// A page card's Open button, with the page's address.
   var onOpenPage: (String) -> Void = { _ in }
+  /// A sent image's click and a file row's Show in Viewer, with the file's path as the call gave it.
+  var onOpenFile: (String) -> Void = { _ in }
 
   /// Off while another process has the session open, which turns off the next-step card's buttons.
   var canReply = true {
@@ -56,6 +58,7 @@ final class TranscriptView: NSView {
   private var requests: [PermissionRequest] = []
   private var cardStates: [String: PermissionCardState] = [:]
   private var text = TranscriptText()
+  private var fontSize = TranscriptSettings.shared.size
   /// The view follows new text while it sits at the bottom; scrolling up lets go.
   private var isPinned = true
   private var isScrollingToBottom = false
@@ -94,11 +97,13 @@ final class TranscriptView: NSView {
       ViewAttachment(size: NSSize(width: 18, height: 14)) { [state = layoutDelegate.state] in StatusMarkView(isActive: state.isActive) }
     }
     renderer.clock = { since, chevron in ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
-    renderer.thumbnail = { thumbnail in ViewAttachment(size: TranscriptStyle.thumbnailSize) { ThumbnailView(thumbnail) } }
+    renderer.thumbnail = { thumbnail, size in ViewAttachment(size: size) { ThumbnailView(thumbnail, size: size) } }
     renderer.picture = { image, width in
       let size = SentImageView.size(of: image, columnWidth: width)
-      return ViewAttachment(size: size) { SentImageView(image, size: size) }
+      return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in onOpenFile($0) } }
     }
+
+    keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size) }
 
     scrollView.documentView = textView
     scrollView.drawsBackground = false
@@ -121,10 +126,10 @@ final class TranscriptView: NSView {
     windowActiveChanged()
   }
 
-  /// The text sits in a centered column at most 720 pt wide, at least 20 pt from the edges of what a legacy scroller leaves.
+  /// The text sits in a centered column at most 920 pt wide, at least 20 pt from the edges of what a legacy scroller leaves.
   override func layout() {
     super.layout()
-    let inset = NSSize(width: max(20, floor((scrollView.contentSize.width - 720) / 2)), height: 20)
+    let inset = NSSize(width: max(20, floor((scrollView.contentSize.width - 920) / 2)), height: 20)
 
     if textView.textContainerInset != inset { textView.textContainerInset = inset }
 
@@ -233,6 +238,16 @@ final class TranscriptView: NSView {
     }
   }
 
+  /// Renders every element again at the font size View > Font Size set.
+  private func restyle(_ fontSize: Double) {
+    guard fontSize != self.fontSize, let content = textView.textContentStorage, let storage = content.textStorage else { return }
+
+    self.fontSize = fontSize
+    content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
+    text = TranscriptText()
+    update(keepsPosition: !isPinned)
+  }
+
   /// A bubble starts where its widest line ends at the column's edge, which moves when the column's width does, and tables wrap to fit it.
   private func fitColumn() {
     let width = textView.bounds.width - textView.textContainerInset.width * 2
@@ -329,20 +344,32 @@ final class TranscriptView: NSView {
 
   private func contextItems(at offset: Int) -> [NSMenuItem] {
     var source: CopySource?
+    var file: String?
 
     switch text.element(at: offset)?.kind {
-    case .prompt(let text), .notice(_, _, let text): source = CopySource(title: "Copy Prompt", text: text)
+    case .prompt(let text, _): source = CopySource(title: "Copy Prompt", text: text)
+    case .notice(_, _, let text) where !text.isEmpty: source = CopySource(title: "Copy Prompt", text: text)
     case .reply(let text): source = CopySource(title: "Copy Reply", text: text)
-    case .tool(let row): source = row.copy
+    case .tool(let row):
+      source = row.copy
+      file = row.file
     default: break
     }
 
-    guard let source else { return [] }
+    let entries = [(String(localized: .transcriptShowInViewer), #selector(showFile(_:)), file), (source?.title ?? "", #selector(copySource(_:)), source?.text)]
 
-    let item = NSMenuItem(title: source.title, action: #selector(copySource(_:)), keyEquivalent: "")
-    item.target = self
-    item.representedObject = source.text
-    return [item]
+    return entries.compactMap { title, action, text in
+      guard let text else { return nil }
+
+      let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+      item.target = self
+      item.representedObject = text
+      return item
+    }
+  }
+
+  @objc private func showFile(_ sender: NSMenuItem) {
+    if let path = sender.representedObject as? String { onOpenFile(path) }
   }
 
   @objc private func copySource(_ sender: NSMenuItem) {
@@ -356,8 +383,21 @@ final class TranscriptView: NSView {
 
   /// Scrolls an element into view when the pinned bottom does not already show it.
   private func reveal(_ id: String) {
-    guard let layout = textView.textLayoutManager, let content = textView.textContentStorage, let range = text.range(of: id, in: textView.textStorage?.length ?? 0) else { return }
-    guard let start = content.location(content.documentRange.location, offsetBy: range.location), let end = content.location(start, offsetBy: range.length), let textRange = NSTextRange(location: start, end: end) else { return }
+    if let frame = frame(of: id), frame.minY < scrollView.contentView.bounds.minY { textView.scroll(NSPoint(x: 0, y: frame.minY - 8)) }
+  }
+
+  /// Puts a turn's first line at the top and lets go of the bottom, for a Viewer item's Show in Conversation.
+  func showTurn(_ turn: Int) {
+    guard let frame = text.firstElement(of: turn).flatMap({ frame(of: $0.id) }) else { return NSSound.beep() }
+
+    isPinned = false
+    textView.scroll(NSPoint(x: 0, y: max(0, frame.minY - 8)))
+  }
+
+  /// Where an element's text is in the text view.
+  private func frame(of id: String) -> CGRect? {
+    guard let layout = textView.textLayoutManager, let content = textView.textContentStorage, let range = text.range(of: id, in: textView.textStorage?.length ?? 0) else { return nil }
+    guard let start = content.location(content.documentRange.location, offsetBy: range.location), let end = content.location(start, offsetBy: range.length), let textRange = NSTextRange(location: start, end: end) else { return nil }
 
     var frame = CGRect.null
     layout.ensureLayout(for: textRange)
@@ -366,11 +406,7 @@ final class TranscriptView: NSView {
       return true
     }
 
-    guard !frame.isNull else { return }
-
-    let inView = frame.offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
-
-    if inView.minY < scrollView.contentView.bounds.minY { textView.scroll(NSPoint(x: 0, y: inView.minY - 8)) }
+    return frame.isNull ? nil : frame.offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
   }
 
   private func scrollToBottom() {

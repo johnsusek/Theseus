@@ -1,5 +1,5 @@
+import AppKit
 import ClaudeEngine
-import Foundation
 
 /// What the agents badge and the changes chip in the prompt show, as plain values.
 struct ChipCounts: Equatable {
@@ -16,6 +16,30 @@ struct ChipCounts: Equatable {
   var changesTooltip: String { changedFiles == 1 ? String(localized: .statusChangesOne) : String(localized: .statusChangesMany(count: changedFiles)) }
 }
 
+/// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
+struct MeterRow: Equatable {
+  /// How close a limit is, which colors its bar and the toolbar ring.
+  enum Level: Comparable {
+    case normal, warning, critical
+
+    init(severity: String) { self = severity == "critical" ? .critical : severity == "warning" ? .warning : .normal }
+
+    var color: NSColor {
+      switch self {
+      case .normal: .controlAccentColor
+      case .warning: .systemOrange
+      case .critical: .systemRed
+      }
+    }
+  }
+
+  var title: String
+  var value: String
+  var fraction: Double?
+  var detail: String?
+  var level = Level.normal
+}
+
 /// How full the context is, shown in the prompt next to Send.
 struct ContextMeter: Equatable {
   var used = 0
@@ -26,6 +50,54 @@ struct ContextMeter: Equatable {
   /// "Context: 54.8k of 200k tokens (27%)"
   func tooltip(locale: Locale = .current) -> String {
     String(localized: .statusContext(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded())))
+  }
+
+  /// The popover's rows: how full the context is, then what fills it.
+  func rows(_ categories: [ContextUsage.Category], locale: Locale = .current) -> [MeterRow] {
+    let total = MeterRow(title: String(localized: .contextTitle), value: String(localized: .contextValue(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded()))), fraction: fraction)
+    return [total] + categories.filter { $0.tokens > 0 }.map { MeterRow(title: $0.name, value: shortCount($0.tokens, locale: locale)) }
+  }
+}
+
+/// The plan limits as the toolbar's ring and its popover show them. A limit scoped to one model, such as Weekly Fable, shows only
+/// while the conversation on screen runs that model. Empty when the account has no limits or none were read yet.
+struct PlanMeter {
+  let plan: String?
+  let limits: [PlanUsage.Limit]
+
+  /// `model` is the resolved id the session runs, such as `claude-fable-5-2`.
+  init(_ usage: PlanUsage?, model: String?) {
+    let all = usage?.rateLimitsAvailable == true ? usage?.limits ?? [] : []
+    plan = usage?.subscriptionType?.capitalized
+    limits = all.filter { limit in limit.scopeName.map { model?.lowercased().contains($0.lowercased()) == true } ?? true }
+  }
+
+  /// How full the fullest limit is.
+  var fraction: Double { min((limits.map(\.percent).max() ?? 0) / 100, 1) }
+  var level: MeterRow.Level { limits.map { MeterRow.Level(severity: $0.severity) }.max() ?? .normal }
+  var header: String { plan.map { String(localized: .planUsageHeaderPlan(plan: $0)) } ?? String(localized: .planUsageHeader) }
+
+  /// "5-hour limit 76%, Weekly all models 29%"
+  var summary: String? {
+    limits.isEmpty ? nil : limits.map { String(localized: .planUsageSummary(limit: Self.title($0), percent: Int($0.percent.rounded()))) }.formatted(.list(type: .and, width: .narrow))
+  }
+
+  func rows(now: Date = .now) -> [MeterRow] {
+    limits.map { limit in
+      let resets = limit.resetsAt.flatMap { try? Date($0, strategy: .iso8601) }
+      let detail = resets.map { date in
+        Calendar.current.isDate(date, inSameDayAs: now) ? String(localized: .planUsageResetsAt(time: date.formatted(date: .omitted, time: .shortened))) : String(localized: .planUsageResets(time: date.formatted(.dateTime.weekday(.abbreviated).hour().minute())))
+      }
+      return MeterRow(title: Self.title(limit), value: String(localized: .planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity))
+    }
+  }
+
+  private static func title(_ limit: PlanUsage.Limit) -> String {
+    if limit.group == "session" { return String(localized: .planUsageFiveHour) }
+
+    if let model = limit.scopeName { return String(localized: .planUsageWeeklyScoped(model: model)) }
+
+    return limit.group == "weekly" ? String(localized: .planUsageWeeklyAll) : limit.kind
   }
 }
 

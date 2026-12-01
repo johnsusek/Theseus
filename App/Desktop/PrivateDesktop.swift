@@ -20,7 +20,7 @@ final class PrivateDesktop {
   private(set) var isChecking = false
   /// Every item passed at the last check. Sessions launched while it holds get the tools.
   private(set) var isOn = false
-  /// The user took it from Claude in the Private Desktop window.
+  /// The user took it from Claude, with View > Take Over Private Desktop or the picture's pause button.
   var isTakenByUser = false {
     didSet { lease = nil }
   }
@@ -102,7 +102,7 @@ final class PrivateDesktop {
 
   /// Sends one command for `session`'s turn, taking the lease when no other turn holds it.
   func send(_ command: String, _ args: [String] = [], for session: Session) async throws -> Response {
-    if let item = failing { throw DesktopFailure("The Private Desktop is off because \"\(item.title)\" failed its check. Ask the user to open Window > Private Desktop.") }
+    if let item = failing { throw DesktopFailure("The Private Desktop is off because \"\(item.title)\" failed its check. Ask the user to choose View > Show Private Desktop, which lists what to fix.") }
     if isTakenByUser { throw DesktopFailure("The user has taken over the Private Desktop. Wait, or ask them to hand it back.") }
     if let holder, holder !== session { throw DesktopFailure("Private Desktop is in use by \(holder.title ?? "another conversation").") }
 

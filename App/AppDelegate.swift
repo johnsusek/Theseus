@@ -6,15 +6,18 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
   let previewServers = PreviewServers()
+  private(set) lazy var openedPages = OpenedPages(file: workspace.recordsURL.deletingLastPathComponent().appending(path: "viewer-pages.json"))
   let privateDesktop = PrivateDesktop(accounts: DesktopTools.readAccounts)
-  private(set) lazy var desktopPane = DesktopPane(desktop: privateDesktop)
+  private(set) lazy var desktopPresenter = DesktopPresenter(desktop: privateDesktop)
   private var windows: [ProjectWindowController] = []
   private var conversations: [ConversationController] { windows.flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private var projectPanel: NSOpenPanel?
   /// The projects the project menus list, with their status.
-  var listing: ProjectListing { projectListing(workspace.projects, open: windows.map(\.project), recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory) }
+  var listing: ProjectListing { projectListing(workspace.projects, open: openProjects, recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory) }
+  /// The projects shown in a window.
+  var openProjects: [URL] { windows.map(\.project) }
 
   /// A headless check passes a workspace that runs a stand-in CLI and keeps its records elsewhere.
   init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"))) {
@@ -31,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   func applicationWillFinishLaunching(_ notification: Notification) {
-    NSApp.mainMenu = makeMainMenu(projectMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus)
+    NSApp.mainMenu = makeMainMenu(projectMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus, desktop: desktopPresenter)
   }
 
   /// Launch opens only the windows state restoration brings back.
@@ -129,8 +132,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return .terminateLater
   }
 
-  /// Dev servers end with the app.
   func applicationWillTerminate(_ notification: Notification) {
+    for window in windows { window.closeTerminals() }
+
     previewServers.stopAll()
   }
 
@@ -254,16 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func closed(_ host: ProjectWindowController) {
     windows.removeAll { $0 === host }
 
-    for conversation in host.conversations {
-      if let session = conversation.session { privateDesktop.release(session) }
-      desktopPane.closed(conversation)
-    }
-  }
-
-  /// Window > Private Desktop and a conversation's desktop chip: in the sender's window's conversation, or the front one.
-  @objc func showPrivateDesktop(_ sender: Any?) {
-    let window = (sender as? NSView)?.window ?? NSApp.mainWindow
-    desktopPane.show(in: (window?.windowController as? ProjectWindowController)?.current)
+    for session in host.conversations.compactMap(\.session) { privateDesktop.release(session) }
   }
 
   /// File > New Conversation with no project window in front: the last project, or the Open Project panel.
@@ -299,9 +294,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     openConversation(in: url)
   }
 
-  /// Every project menu item, in the toolbar, the Projects menu and the Dock menu: brings the project's front window forward, or opens one.
+  /// Every project menu item, in the Projects menu and the Dock menu.
   @objc func showProject(_ sender: NSMenuItem) {
     guard let url = sender.representedObject as? URL else { return }
+
+    showProject(at: url)
+  }
+
+  /// Brings the project's front window forward, or opens one.
+  func showProject(at url: URL) {
     guard let host = window(for: url) else { return openConversation(in: url) }
 
     host.window?.makeKeyAndOrderFront(nil)

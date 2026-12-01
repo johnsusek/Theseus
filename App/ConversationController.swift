@@ -10,8 +10,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   /// The window the conversation belongs to, which can change when it moves to a new window.
   unowned var host: ProjectWindowController
   let content = ConversationView()
-  /// The conversation and its side panes, which the window puts beside its sidebar.
-  private(set) lazy var panes = PaneSplitController(content: content)
   private(set) var session: Session?
   private var starting: Task<Session, any Error>?
   private var startFailed = false
@@ -25,16 +23,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private var generation = 0
   /// When the session last went from idle to busy, which the activity timer counts from until the turn has a date.
   private var busySince: Date?
+  private let contextPopover = ControlPopover()
   private var agentsPopover: NSPopover?
   private var changesPopover: NSPopover?
   /// The click that closed a popover, and that popover's chip. The same click on that chip must not open it again.
   private var closingClick: (chip: NSView, event: Int)?
   /// How many of the session's issues are already in the log.
   private var loggedIssues = 0
-  private(set) lazy var preview = Preview(conversation: self)
-  private(set) lazy var browser = Browser(conversation: self)
-  /// How much wider the window got to make room for each side pane, given back when the pane closes.
-  private var paneGrowth: [SidePane: Double] = [:]
+  private(set) lazy var viewer = Viewer(conversation: self, store: app.openedPages)
+  /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
+  private var isLoadingHistory = false
   private var linkPopover: NSPopover?
   /// Counts the times the history started watching the workspace, so only the newest pass runs.
   private var historyWatch = 0
@@ -63,29 +61,26 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     content.prompt.textView.placeholder = String(localized: .conversationPlaceholderNew)
     content.prompt.onSend = { [unowned self] in send() }
+    content.prompt.textView.pathBase = { [unowned self] in folder }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
     content.transcript.onLink = { [unowned self] link, rect in openLink(link, at: rect) }
     content.transcript.onReply = { [unowned self] text in send(text) }
-    content.transcript.onOpenPage = { [unowned self] address in browser.reveal(address) }
+    content.transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
+    content.transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
     content.prompt.agents.target = self
     content.prompt.agents.action = #selector(showAgents(_:))
     content.prompt.changes.target = self
     content.prompt.changes.action = #selector(showChanges(_:))
-    content.prompt.desktop.target = app
-    content.prompt.desktop.action = #selector(AppDelegate.showPrivateDesktop(_:))
+    content.prompt.desktop.target = app.desktopPresenter
+    content.prompt.desktop.action = #selector(DesktopPresenter.showPrivateDesktop(_:))
     content.prompt.settingsItems = { [unowned self] in settingsMenuItems() }
+    content.prompt.meter.onClick = { [unowned self] in showContext() }
     content.picks.menuItems = { [unowned self] button in
-      if button === content.picks.other { return otherMenuItems() }
-
-      if button === content.picks.model { return menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem()] }
+      if button === content.picks.model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
 
       return menuItems(button === content.picks.effort ? .effort : .mode)
     }
-    content.picks.favorites.target = self
-    content.picks.favorites.action = #selector(pickFavorite(_:))
-    content.picks.favorites.menu = NSMenu()
-    content.picks.favorites.menu?.items = [editFavoritesItem()]
 
     content.historyPage.history.onOpen = { [unowned self] picked in
       content.showsHistory = false
@@ -134,6 +129,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     self.session = session
     hasSent = true
     starting = Task { session }
+    isLoadingHistory = true
 
     keepCurrent(self) { $0.refresh() }
 
@@ -143,12 +139,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       } catch {
         report(error, as: String(localized: .conversationLoadFailed))
       }
+
+      isLoadingHistory = false
+      refresh()
     }
   }
 
   /// Pushes the session's state into the window. Runs again whenever something it read changes.
   /// A conversation opened from its history has no process until its first send.
-  private func refresh() {
+  func refresh() {
     guard let session else { return }
 
     let live = session.live
@@ -158,8 +157,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     markReadIfShown()
 
+    if !isLoadingHistory { viewer.follow(session, isBusy: isBusy) }
+
     if isShown {
-      host.servers.show(browserFolder, for: self)
+      host.servers.show(folder, for: self)
+      host.shownModel.show(live?.model)
       host.retitle()
       host.sidebar.current = session
     }
@@ -198,12 +200,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       let model = modelName(live.modelInfo, id: live.model, among: live.initializeInfo?.models ?? [])
       let effort = live.effort.map(effortName) ?? ""
       let mode = live.permissionMode.map(modeName) ?? String(localized: .conversationUnknownMode)
-      let favorites = favoriteState(live)
-      content.picks.show(model: model, effort: effort, mode: mode, segments: favorites.segments, selected: favorites.selected)
-      content.picks.favorites.isEnabled = live.initializeInfo != nil
-      content.prompt.prefixes = favorites.prefixes
+
+      content.picks.show(model: model, effort: effort, mode: mode)
+      content.prompt.prefixes = favoritePrefixes(live)
       content.prompt.showSettings(mode: mode, detail: [model, effort.isEmpty ? "" : String(localized: .conversationSettingsEffort(effort: effort)), String(localized: .conversationSettingsMode(mode: mode))].filter { !$0.isEmpty }.joined(separator: " \u{B7} "))
-      content.prompt.context = ContextMeter(used: live.contextUsage?.totalTokens ?? 0, max: live.contextUsage?.maxTokens ?? 0)
+      let context = ContextMeter(used: live.contextUsage?.totalTokens ?? 0, max: live.contextUsage?.maxTokens ?? 0)
+      content.prompt.context = context
+      (contextPopover.popover?.contentViewController as? MeterListController)?.rows = context.rows(live.contextUsage?.categories ?? [])
     }
 
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
@@ -231,6 +234,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     chips.added = transcript.changedFiles.reduce(0) { $0 + $1.lineDelta.added }
     chips.removed = transcript.changedFiles.reduce(0) { $0 + $1.lineDelta.removed }
     chips.drivesDesktop = app.privateDesktop.holder === session
+
+    if isShown { host.files.changedFiles = transcript.changedFiles.map(\.path) }
 
     agentList?.rows = agentRows(transcript)
     changeList?.rows = changeRows(transcript.changedFiles, base: session.workingDirectory)
@@ -320,32 +325,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     }
   }
 
-  private func report(_ error: any Error, as title: String) {
+  func report(_ error: any Error, as title: String) {
     showError(error, as: title, on: isClosed ? nil : window)
   }
 
   // MARK: Commands
 
-  /// A shell code block's Run button: the code runs in a new Terminal window, in the session's folder.
   @objc func runInTerminal(_ sender: CodeButtonsView) {
-    let directory = (session?.workingDirectory ?? project).path
-    let script = FileManager.default.temporaryDirectory.appending(path: "Theseus-\(UUID().uuidString.prefix(8)).command")
-    let quoted = "'" + directory.replacingOccurrences(of: "'", with: "'\\''") + "'"
-
-    do {
-      try "cd \(quoted)\n\(sender.code)\n".write(to: script, atomically: true, encoding: .utf8)
-      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-    } catch {
-      return report(error, as: String(localized: .conversationTerminalFailed))
-    }
-
-    Task {
-      do {
-        try await NSWorkspace.shared.open([script], withApplicationAt: URL(filePath: "/System/Applications/Utilities/Terminal.app"), configuration: NSWorkspace.OpenConfiguration())
-      } catch {
-        report(error, as: String(localized: .conversationTerminalFailed))
-      }
-    }
+    host.runInTerminal(sender.code, in: folder)
   }
 
   @objc func stopSession(_ sender: Any?) {
@@ -415,6 +402,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     let list = AgentListController()
     list.onStop = { [unowned self] rows in stop(rows) }
     present(list, under: content.prompt.agents, as: \.agentsPopover)
+  }
+
+  /// The context ring's popover: how full the context is and what fills it.
+  private func showContext() {
+    let ring = content.prompt.meter
+
+    contextPopover.open(MeterListController()) { popover in
+      refresh()
+      popover.show(relativeTo: ring.bounds, of: ring, preferredEdge: .minY)
+    }
   }
 
   @objc func showChanges(_ sender: Any?) {
@@ -501,10 +498,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
   /// The prompt's settings menu: the favorites, the permission modes, then the model and effort in submenus.
   private func settingsMenuItems() -> [NSMenuItem] {
-    let favorites = favoriteItems()
     let efforts = menuItems(.effort)
     let model = submenu(String(localized: .menuSessionModel), menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem()])
-    return favorites + (favorites.isEmpty ? [] : [.separator()]) + menuItems(.mode) + [.separator(), model] + (efforts.isEmpty ? [] : [submenu(String(localized: .menuSessionEffort), efforts)])
+    return favoriteSection() + menuItems(.mode) + [.separator(), model] + (efforts.isEmpty ? [] : [submenu(String(localized: .menuSessionEffort), efforts)])
   }
 
   /// An item that picks `value` in this conversation, whichever window is key when it is chosen.
@@ -553,8 +549,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
         remember(&SessionSettings.lastChosen)
       } catch {
         report(error, as: failure)
-        // A segment already shows the failed pick as selected.
-        refresh()
       }
     }
   }
@@ -655,50 +649,31 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     linkPopover = popover
   }
 
-  // MARK: Side panes
+  // MARK: Viewer
 
-  /// The folder a file page may read, and relative addresses resolve in.
-  var browserFolder: URL { session?.workingDirectory ?? project }
+  /// The folder relative addresses and paths resolve in, and a file page may read.
+  var folder: URL { session?.workingDirectory ?? project }
 
-  /// Opens a side pane. On screen the window grows to its right by the pane's width, as far as its screen allows, so the transcript keeps
-  /// its width; a conversation behind another opens the pane without moving the window.
-  func showPane(_ controller: NSViewController, in pane: SidePane) {
-    guard let window, !panes.isShowing(pane) else { return }
+  /// Shows a page or a file in the conversation's Viewer. The transcript's cards, `show_file`, the file browser and the Servers menu
+  /// all come through here.
+  func showInViewer(_ target: ViewerTarget) { viewer.show(target) }
 
-    if isShown, let visible = window.screen?.visibleFrame {
-      var frame = window.frame
-      let growth = max(0, min(pane.width, visible.width - frame.width))
-
-      paneGrowth[pane] = growth
-      frame.size.width += growth
-      frame.origin.x = max(visible.minX, min(frame.origin.x, visible.maxX - frame.width))
-      window.setFrame(frame, display: true)
-    }
-
-    panes.show(controller, in: pane)
+  /// Scrolls the transcript to a turn and brings the conversation's window forward, for a Viewer item's Show in Conversation.
+  func showTurn(_ turn: Int) {
+    content.showsHistory = false
+    content.transcript.showTurn(turn)
+    window?.makeKeyAndOrderFront(nil)
   }
 
-  func hidePane(_ pane: SidePane) {
-    guard let window, panes.isShowing(pane) else { return }
-
-    panes.hide(pane)
-
-    if isShown, let growth = paneGrowth[pane] { window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: window.frame.width - growth, height: window.frame.height)), display: true) }
-
-    paneGrowth[pane] = nil
-  }
-
-  /// What takes a menu command or a targetless button's action while this conversation is on screen: the conversation, or its browser,
-  /// preview or the Private Desktop.
+  /// What takes a menu command or a targetless button's action while this conversation is on screen: the conversation, or its Viewer.
   func target(forAction action: Selector) -> AnyObject? {
-    [self, browser, preview, app.desktopPane].first { $0.responds(to: action) }
+    [self, viewer].first { $0.responds(to: action) }
   }
 
   /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.
   func close() {
     isClosed = true
-    preview.close()
-    browser.close()
+    viewer.close(discarding: !hasSent)
 
     Task {
       await sending?.value

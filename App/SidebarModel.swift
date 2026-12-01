@@ -77,32 +77,52 @@ var systemSidebar: (textPoints: Double, rowHeight: Double) {
   }
 }
 
-/// The sidebar style every window draws, kept in UserDefaults.
+/// The list styles, kept in UserDefaults: the session sidebar's, which every window draws, the sessions popover's own sort, grouping
+/// and filters, and the projects popover's.
 @MainActor @Observable
 final class SidebarSettings {
   static let shared = SidebarSettings()
-  private static let key = "SidebarStyle"
 
   var style: SidebarStyle {
-    didSet { UserDefaults.standard.set(try? JSONEncoder().encode(style), forKey: Self.key) }
+    didSet { storeSetting(style, "SidebarStyle") }
+  }
+  var pickerStyle: SidebarStyle {
+    didSet { storeSetting(pickerStyle, "SessionPickerStyle") }
+  }
+  var projectStyle: ProjectListStyle {
+    didSet { storeSetting(projectStyle, "ProjectListStyle") }
   }
   /// Sessions marked read while the app is active keep their unread rank until the app moves to the background.
   var readInView: Set<String> = []
 
-  private init() {
-    guard let data = UserDefaults.standard.data(forKey: Self.key) else {
-      style = SidebarStyle()
-      return
-    }
+  /// The sessions popover draws its rows as the sidebar does.
+  var shownPickerStyle: SidebarStyle {
+    var shown = pickerStyle
+    shown.showsPrompt = style.showsPrompt
+    shown.responseLines = style.responseLines
+    return shown
+  }
 
-    do {
-      style = try JSONDecoder().decode(SidebarStyle.self, from: data)
-    } catch {
-      log.error("Saved sidebar style unreadable, using the default: \(error)")
-      style = SidebarStyle()
-    }
+  private init() {
+    style = storedSetting("SidebarStyle") ?? SidebarStyle()
+    pickerStyle = storedSetting("SessionPickerStyle") ?? SidebarStyle()
+    projectStyle = storedSetting("ProjectListStyle") ?? ProjectListStyle()
   }
 }
+
+/// A setting saved as JSON under `key`, nil when there is none or it cannot be read.
+func storedSetting<Value: Decodable>(_ key: String) -> Value? {
+  guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+
+  do {
+    return try JSONDecoder().decode(Value.self, from: data)
+  } catch {
+    log.error("Saved setting \(key) unreadable, using the default: \(error)")
+    return nil
+  }
+}
+
+func storeSetting(_ value: some Encodable, _ key: String) { UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key) }
 
 /// A run of sidebar rows under an optional header.
 struct SidebarSection {
@@ -142,9 +162,10 @@ func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Sessio
 }
 
 /// The sessions a sidebar lists: any with a transcript or a turn, archived ones only when the style asks, and every waiting or running one.
-/// A matching subsession keeps its eligible ancestors in the list.
+/// With a message age or a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its
+/// eligible ancestors in the list.
 @MainActor
-func sidebarLayout(_ roots: [Session], style: SidebarStyle, now: Date, calendar: Calendar = .current, messageDate: (Session) -> Date? = { SidebarMessageDates.shared.date(for: $0) }) -> SidebarLayout {
+func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current, messageDate: (Session) -> Date? = { SidebarMessageDates.shared.date(for: $0) }) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
   let cutoff = style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) }
@@ -155,7 +176,9 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, now: Date, calendar:
     let id = ObjectIdentifier(session)
     let status = SidebarStatus(session)
     let shown = sidebarOrder(session.children.filter(includes), style.order)
-    let matches = cutoff.map { start in messageDate(session).map { $0 >= start } ?? false } ?? true
+    let recent = cutoff.map { start in messageDate(session).map { $0 >= start } ?? false } ?? true
+    let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true
+    let matches = recent && found
 
     if !matches {
       guard let childStatus = shown.compactMap({ groups[ObjectIdentifier($0)] }).min(by: { $0.rawValue < $1.rawValue }) else { return false }

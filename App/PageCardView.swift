@@ -1,6 +1,6 @@
 import AppKit
 
-/// A page the browser opened: the picture of it its call returned, over its title and site, with a button that brings the page up in the browser.
+/// A page `preview_start` opened: the picture of it its call returned, over its title and site, with a button that shows the page in the Viewer.
 final class PageCardView: NSView, CardContent {
   private static let widest = 420.0
   private static let footer = 54.0

@@ -15,15 +15,17 @@ func durationText(_ duration: Duration) -> String {
   return "\(whole / 3600)h \(whole / 60 % 60)m"
 }
 
+/// How long a server has run, in whole seconds where `durationText` would count tenths under ten.
+func uptimeText(since started: Date, now: Date) -> String {
+  let uptime = max(Int(now.timeIntervalSince(started)), 0)
+
+  return uptime < 10 ? "\(uptime)s" : durationText(.seconds(uptime))
+}
+
 extension PreviewServers.Server {
   /// How the server reads under its name in a Servers menu: how long it has run, or how it failed. Nil once stopped.
   func menuStatus(now: Date) -> String? {
-    if isRunning {
-      let uptime = Int(now.timeIntervalSince(started))
-
-      // Whole seconds, where `durationText` would count tenths under ten.
-      return String(localized: .serverResultRunning(time: uptime < 10 ? "\(uptime)s" : durationText(.seconds(uptime))))
-    }
+    if isRunning { return String(localized: .serverResultRunning(time: uptimeText(since: started, now: now))) }
 
     guard failed, let ended else { return nil }
 

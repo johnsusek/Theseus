@@ -1,9 +1,10 @@
 import AppKit
 import WebKit
 
-/// One page of a conversation's browser: its web view, how its loads end, and the dialogs the page raises.
+/// A page of a conversation's Viewer that is loaded now: its web view, how its loads end, and the dialogs the page raises. Claude's
+/// browser tools call it a tab.
 @MainActor
-final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   /// The content world the page scripts answer in, apart from the page's own scripts.
   static let world = WKContentWorld.world(name: "Theseus")
   private static let contentScript = script("page-content")
@@ -11,7 +12,13 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   let id: String
   let webView: WKWebView
-  private unowned let browser: Browser
+  private unowned let viewer: Viewer
+  /// The Viewer item the page shows under: its site's once a load has finished there, and its own while it is blank.
+  var itemId: String
+  /// A count that orders the live pages by when each was last shown or driven.
+  var lastUsed = 0
+  /// The user asked for the address being loaded, so the page it lands on is kept.
+  var opensForUser = false
   private var observations: [NSKeyValueObservation] = []
   /// Why the last load failed, until the next one starts.
   private var loadFailure: String?
@@ -22,12 +29,19 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
   private var dismissedDialogs: [String] = []
 
   var url: URL? { webView.url }
-  var title: String { webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? webView.url?.host() ?? String(localized: .menuBrowserNewTab) }
+  var title: String { webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? webView.url?.host() ?? String(localized: .menuViewerNewPage) }
+  /// A page with nothing loaded yet reports no address or about:blank.
+  var isBlank: Bool { url == nil || url?.absoluteString == "about:blank" }
+  /// The item of a page with nothing loaded, which is the page's own.
+  var blankItemId: String { Self.blankItemId(id) }
+  /// The page says why its load failed, in place of what it was asked for.
+  var showsFailure: Bool { loadFailure != nil }
 
-  /// `configuration` is the one WebKit hands over for a window the page opens; nil makes the browser's own.
-  init(id: String, browser: Browser, configuration: WKWebViewConfiguration? = nil) {
+  /// `configuration` is the one WebKit hands over for a window the page opens; nil makes the Viewer's own.
+  init(id: String, viewer: Viewer, itemId: String?, configuration: WKWebViewConfiguration? = nil) {
     self.id = id
-    self.browser = browser
+    self.viewer = viewer
+    self.itemId = itemId ?? Self.blankItemId(id)
     webView = WKWebView(frame: .zero, configuration: configuration ?? Self.configuration())
     super.init()
 
@@ -35,9 +49,9 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
     webView.uiDelegate = self
     webView.allowsBackForwardNavigationGestures = true
     webView.isInspectable = true
-    webView.setAccessibilityLabel(String(localized: .browserPage))
+    webView.setAccessibilityLabel(String(localized: .viewerPage))
 
-    let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self?.browser.refresh() } }
+    let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self.map { $0.viewer.pageChanged($0) } } }
 
     observations = [
       webView.observe(\.title, changeHandler: changed), webView.observe(\.url, changeHandler: changed), webView.observe(\.isLoading, changeHandler: changed),
@@ -55,6 +69,8 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
     configuration.userContentController.addUserScript(WKUserScript(source: contentScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
     return configuration
   }
+
+  private static func blankItemId(_ id: String) -> String { "page:blank:\(id)" }
 
   private static func script(_ name: String) -> String {
     guard let url = Bundle.main.url(forResource: name, withExtension: "js"), let source = try? String(contentsOf: url, encoding: .utf8) else {
@@ -96,6 +112,9 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
     if navigation !== failurePage { loadFailure = nil }
   }
 
+  /// A finished load says which site the page is on. The page that reports a failed load does not count as one.
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { viewer.pageLoaded(self, isFailure: navigation === failurePage) }
+
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { failed(error) }
 
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { failed(error) }
@@ -110,7 +129,7 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
     let escaped = { (text: String) in text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
 
     loadFailure = "\(address) did not load: \(error.localizedDescription)"
-    let heading = escaped(String(localized: .browserPageNotLoaded))
+    let heading = escaped(String(localized: .viewerPageNotLoaded))
     failurePage = webView.loadHTMLString("""
       <!doctype html><meta name="color-scheme" content="light dark"><title>\(heading)</title>
       <body style="font: 13px -apple-system; margin: 22vh auto 0; max-width: 420px; padding: 0 24px; text-align: center">
@@ -125,12 +144,12 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   // MARK: Windows and dialogs
 
-  /// A window the page opens becomes a tab.
+  /// A window the page opens becomes a page of its own.
   func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-    browser.openTab(configuration: configuration).webView
+    viewer.openPage(configuration: configuration).webView
   }
 
-  func webViewDidClose(_ webView: WKWebView) { browser.close(self) }
+  func webViewDidClose(_ webView: WKWebView) { viewer.close(self) }
 
   /// The window to put a sheet on: only when someone can see it and no tool call is waiting on the page.
   private var sheetWindow: NSWindow? { driving == 0 && webView.window?.isVisible == true ? webView.window : nil }
@@ -138,7 +157,7 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
   private func dialog(_ message: String, cancel: Bool) -> NSAlert {
     let alert = NSAlert()
 
-    alert.messageText = webView.url?.host() ?? String(localized: .browserDialogThisPage)
+    alert.messageText = webView.url?.host() ?? String(localized: .viewerDialogThisPage)
     alert.informativeText = message
     alert.addButton(withTitle: String(localized: .commonOk))
     if cancel { alert.addButton(withTitle: String(localized: .commonCancel)) }
@@ -192,5 +211,18 @@ final class BrowserTab: NSObject, WKNavigationDelegate, WKUIDelegate {
   func takeDialogNotes() -> [String] {
     defer { dismissedDialogs = [] }
     return dismissedDialogs.map { "The page showed \($0)." }
+  }
+
+  /// A picture of the page as shown, for its item's thumbnail.
+  func snapshot() async -> NSImage? {
+    let configuration = WKSnapshotConfiguration()
+    configuration.snapshotWidth = 480
+
+    do {
+      return try await webView.takeSnapshot(configuration: configuration)
+    } catch {
+      log.error("Could not take a picture of \(self.url?.absoluteString ?? "a blank page", privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
   }
 }

@@ -200,6 +200,9 @@ struct TranscriptText {
     return written
   }
 
+  /// The first element of a turn that renders something.
+  func firstElement(of turn: Int) -> TranscriptElement? { entries.first { $0.element.turn == turn && $0.length > 0 }?.element }
+
   /// Where an element's text is in a storage of `length` characters.
   func range(of id: String, in length: Int) -> NSRange? {
     var location = 0

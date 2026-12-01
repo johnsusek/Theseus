@@ -90,9 +90,9 @@ final class StatusMarkView: NSImageView, ActiveAppearing {
 /// The running turn's timer, which counts up by itself so the transcript's text does not change every second.
 /// Heading a group, it draws the group's chevron after its text, which changes width.
 final class ClockView: NSTextField {
-  static let font = TranscriptStyle.digits
+  static var font: NSFont { TranscriptStyle.digits }
   /// Room for "10h 59m" and a chevron, so the view keeps its size as the time grows.
-  static let size = NSSize(width: ceil(NSAttributedString(string: "10h 59m  ", attributes: [.font: font]).size().width) + 14, height: 17)
+  static var size: NSSize { NSSize(width: ceil(NSAttributedString(string: "10h 59m  ", attributes: [.font: font]).size().width) + 14, height: ceil(font.ascender - font.descender) - 1) }
 
   private let since: Date
   private let chevron: Bool?
@@ -135,12 +135,12 @@ final class ClockView: NSTextField {
   }
 }
 
-/// An image a tool call returned, cropped to fill a small rounded frame.
+/// An image a tool call returned or a prompt holds, cropped to fill a small rounded frame.
 final class ThumbnailView: NSView {
   private static let images = NSCache<NSString, CGImage>()
 
-  init(_ thumbnail: Thumbnail) {
-    super.init(frame: NSRect(origin: .zero, size: TranscriptStyle.thumbnailSize))
+  init(_ thumbnail: Thumbnail, size: NSSize) {
+    super.init(frame: NSRect(origin: .zero, size: size))
     wantsLayer = true
     layer?.cornerRadius = 4
     layer?.masksToBounds = true
@@ -174,10 +174,11 @@ final class ThumbnailView: NSView {
   }
 }
 
-/// An image SendUserFile showed the user, at half its pixel size, fit to at most 520 x 400 points. A click opens the file.
+/// An image SendUserFile showed the user, at half its pixel size, fit to at most 520 x 400 points. A click shows the file in the Viewer.
 final class SentImageView: NSView {
   private static let sizes = NSCache<NSString, NSValue>()
   private let path: String
+  private let open: (String) -> Void
 
   /// The size the image draws at, or a line's size for a file that cannot be read.
   static func size(of image: SentImage, columnWidth: CGFloat) -> NSSize {
@@ -193,8 +194,9 @@ final class SentImageView: NSView {
     return NSSize(width: floor(pixels.width / 2 * scale), height: floor(pixels.height / 2 * scale))
   }
 
-  init(_ image: SentImage, size: NSSize) {
+  init(_ image: SentImage, size: NSSize, open: @escaping (String) -> Void) {
     path = image.path
+    self.open = open
     super.init(frame: NSRect(origin: .zero, size: size))
     toolTip = image.path
 
@@ -223,5 +225,5 @@ final class SentImageView: NSView {
 
   override func updateLayer() { layer?.borderColor = NSColor.separatorColor.cgColor }
 
-  override func mouseDown(with event: NSEvent) { NSWorkspace.shared.open(URL(filePath: path)) }
+  override func mouseDown(with event: NSEvent) { open(path) }
 }

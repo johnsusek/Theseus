@@ -75,7 +75,8 @@ final class PromptField: NSView, NSTextViewDelegate {
   private static let padding = 6.0
   private let scrollView = NSScrollView()
   private let button = NSButton()
-  private let meter = NSProgressIndicator()
+  /// How full the context is. A click opens its popover.
+  let meter = ContextRing()
   private lazy var height = heightAnchor.constraint(equalToConstant: Self.oneLineHeight + Self.padding * 2)
   private lazy var textLeading = scrollView.leadingAnchor.constraint(equalTo: scrollView.superview!.leadingAnchor, constant: 14)
   private lazy var textAfterPrefix = scrollView.leadingAnchor.constraint(equalTo: prefix.trailingAnchor, constant: 6)
@@ -124,6 +125,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     meter.maxValue = 1
     meter.isHidden = true
     meter.setAccessibilityLabel(String(localized: .promptContext))
+    meter.setAccessibilityRole(.button)
 
     agents.setAccessibilityLabel(String(localized: .promptAgents))
     changes.setAccessibilityLabel(String(localized: .promptChanges))
@@ -324,5 +326,17 @@ final class PromptField: NSView, NSTextViewDelegate {
 
     clip.scroll(to: .zero)
     scrollView.reflectScrolledClipView(clip)
+  }
+}
+
+/// The context ring beside Send. A spinning-style indicator has no action of its own, so the click is passed on here.
+final class ContextRing: NSProgressIndicator {
+  var onClick: () -> Void = {}
+
+  override func mouseDown(with event: NSEvent) { onClick() }
+
+  override func accessibilityPerformPress() -> Bool {
+    onClick()
+    return true
   }
 }

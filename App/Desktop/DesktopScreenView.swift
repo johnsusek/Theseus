@@ -1,8 +1,8 @@
 import AppKit
 import AVFoundation
 
-/// The Private Desktop's screen, drawn by a sample buffer display layer so that picture in picture can take it over. Frames scale to
-/// fit, and the view has no size of its own.
+/// The Private Desktop's screen, drawn by a sample buffer display layer so that picture in picture can show it. Frames scale to fit,
+/// and the view has no size of its own.
 final class DesktopScreenView: NSView {
   let displayLayer = AVSampleBufferDisplayLayer()
 

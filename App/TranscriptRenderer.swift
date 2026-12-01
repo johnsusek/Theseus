@@ -5,14 +5,14 @@ import ClaudeEngine
 @MainActor
 struct TranscriptRenderer {
   /// The text container's width, which decides where prompt bubbles start and how wide tables can be.
-  var columnWidth = 720.0
+  var columnWidth = 920.0
   /// Makes the view attachment for a task list or a permission request.
   var card: (TranscriptElement) -> NSTextAttachment = { _ in NSTextAttachment() }
   /// The moving ellipsis of something running.
   var mark: () -> NSTextAttachment = { NSTextAttachment() }
   /// The running turn's timer, with a chevron after it when it heads a group that is open (true) or closed (false).
   var clock: (Date, Bool?) -> NSTextAttachment = { _, _ in NSTextAttachment() }
-  var thumbnail: (Thumbnail) -> NSTextAttachment = { _ in NSTextAttachment() }
+  var thumbnail: (Thumbnail, NSSize) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   /// An image SendUserFile showed, drawn no wider than the column.
   var picture: (SentImage, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
 
@@ -60,14 +60,20 @@ struct TranscriptRenderer {
     let inset = element.box == nil ? 0 : Decoration.boxInset
 
     switch element.kind {
-    case .prompt(let text):
-      return bubble(text)
+    case .prompt(let text, let images):
+      guard !images.isEmpty else { return bubble(text) }
+
+      var bubble = text.isEmpty ? [] : bubble(text)
+
+      if !bubble.isEmpty { bubble[0].restyle { $0.paragraphSpacingBefore += 6 } }
+
+      return [promptImages(images)] + bubble
     case .notice(let symbol, let text, _):
       let content = NSMutableAttributedString(attributedString: TranscriptStyle.symbol(symbol, pointSize: 11, in: TranscriptStyle.callout))
       content.append(TranscriptStyle.text("  " + text, font: TranscriptStyle.callout, color: .secondaryLabelColor))
       return [line(content)]
     case .reply(let text), .thought(let text):
-      return Markdown.paragraphs(text, style: MarkdownStyle(width: columnWidth))
+      return Markdown.paragraphs(text, style: MarkdownStyle(font: TranscriptStyle.font, lineSpacing: TranscriptStyle.lineSpacing, width: columnWidth))
     case .activity(let text, let since):
       let content = NSMutableAttributedString(attachment: mark())
       content.append(NSAttributedString(string: " \(text)  ", attributes: secondary))
@@ -142,11 +148,27 @@ struct TranscriptRenderer {
   }
 
   private func line(_ content: NSAttributedString, indent: CGFloat = 0, toggle: String? = nil) -> Paragraph {
-    var base: [NSAttributedString.Key: Any] = [.paragraphStyle: TranscriptStyle.paragraph(indent: indent, tail: indent, lineSpacing: 3), .font: TranscriptStyle.font]
+    var base: [NSAttributedString.Key: Any] = [.paragraphStyle: TranscriptStyle.paragraph(indent: indent, tail: indent, lineSpacing: TranscriptStyle.lineSpacing), .font: TranscriptStyle.font]
 
     if let toggle { base[.toggle] = toggle }
 
     return Paragraph(content: content, base: base)
+  }
+
+  /// A prompt's images in a row that ends at the column's right edge, where its bubble ends.
+  private func promptImages(_ images: [Thumbnail]) -> Paragraph {
+    let size = TranscriptStyle.promptImageSize
+    let gap = NSAttributedString(string: " ", attributes: secondary)
+    let content = NSMutableAttributedString()
+
+    for (index, image) in images.enumerated() {
+      if index > 0 { content.append(gap) }
+
+      content.append(NSAttributedString(attachment: thumbnail(image, size)))
+    }
+
+    let width = CGFloat(images.count) * size.width + CGFloat(images.count - 1) * ceil(gap.size().width)
+    return Paragraph(content: content, base: [.paragraphStyle: TranscriptStyle.paragraph(indent: max(columnWidth - width - 1, 0)), .font: TranscriptStyle.font, .fitsColumn: true])
   }
 
   /// A prompt's lines share one rounded fill that hugs the column's right edge. Each line is a paragraph, drawn as a slice of the fill.
@@ -155,7 +177,7 @@ struct TranscriptRenderer {
     let width = lines.map { $0.size().width }.max() ?? 0
     let indent = TranscriptStyle.bubbleIndent(textWidth: width, columnWidth: columnWidth)
     let padding = Decoration.Fill.bubble.padding
-    let lineSpacing = 4.0
+    let lineSpacing = TranscriptStyle.lineSpacing + 1
 
     return lines.enumerated().map { index, text in
       let isFirst = index == 0
@@ -294,7 +316,7 @@ struct TranscriptRenderer {
     for (index, thumbnail) in thumbnails.enumerated() {
       if index > 0 { content.append(gap) }
 
-      content.append(NSAttributedString(attachment: self.thumbnail(thumbnail)))
+      content.append(NSAttributedString(attachment: self.thumbnail(thumbnail, TranscriptStyle.thumbnailSize)))
     }
 
     // A right tab measures a view attachment by its placeholder image, so a left tab starts the images their own width from the edge.

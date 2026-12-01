@@ -1,0 +1,426 @@
+import AppKit
+import FolderKit
+import Subprocess
+
+/// One item in the file tree. Nodes keep their identity across relistings, so expansion and selection survive a change on disk.
+@MainActor
+final class FileNode {
+  let url: URL
+  var entry: DirectoryEntry
+  var path: String { url.path }
+  var name: String { url.lastPathComponent }
+  var isFolder: Bool { entry.isCascadable }
+
+  init(_ entry: DirectoryEntry) {
+    url = entry.url.standardizedFileURL
+    self.entry = entry
+  }
+}
+
+/// Whether file trees show only the files Claude changed, with the folders that hold them. Every window follows it, and it is
+/// remembered.
+@MainActor @Observable
+final class FileFilter {
+  static let shared = FileFilter()
+
+  var modifiedOnly = UserDefaults.standard.bool(forKey: "FilesModifiedOnly") {
+    didSet { UserDefaults.standard.set(modifiedOnly, forKey: "FilesModifiedOnly") }
+  }
+}
+
+/// The project's files as an outline. Folders list when first expanded and follow their changes on disk; expanded folders are
+/// remembered per project. Selecting a file previews it, Return or a double-click opens it and Space shows Quick Look. Files
+/// Claude changed in the shown session carry a dot, as do the folders holding them, and git-ignored and hidden items are dimmed.
+final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
+  static let skippedNames: Set<String> = [".git", ".DS_Store"]
+  let root: URL
+  let rootPath: String
+  let outline = FileOutlineView()
+  let quickLook = FolderQuickLookController()
+  let undoStack = UndoManager()
+  var onPreview: (URL) -> Void = { _ in }
+  /// Paths of files Claude changed in the shown session.
+  var changedFiles: [String] = [] {
+    didSet {
+      guard changedFiles != oldValue else { return }
+
+      marked = markedPaths(changedFiles, root: root)
+      guard modifiedOnly else { return refreshCells() }
+
+      reloadFiltered()
+    }
+  }
+
+  private(set) var listings: [String: [FileNode]] = [:]
+  private var watchers: [String: Task<Void, Never>] = [:]
+  private var marked: Set<String> = []
+  private var modifiedOnly = false
+  /// Paths whose name contains the filter field's text, the folders holding them and everything in a matching folder; nil while the
+  /// field is empty.
+  private var matches: Set<String>?
+  private var search: Task<Void, Never>?
+  var query = "" {
+    didSet { if query != oldValue { find(query) } }
+  }
+  private var ignored: Set<String> = []
+  private var ignoreRefresh: Task<Void, Never>?
+  private var isActive = false
+  /// True while a relisting reloads rows, so the selection it restores doesn't preview.
+  private var isReloading = false
+  /// A folder or file to select once it lists, and whether to start renaming it.
+  var pendingSelection: (path: String, renames: Bool)?
+  lazy var drops = FileDropController(directoryURL: root, allowsDrops: true) { [weak self] error, action, name in self?.showError(error, action, names: name.map { [$0] } ?? []) }
+  private var expandedKey: String { "FilesExpanded \(rootPath)" }
+  private var expanded: Set<String> {
+    get { Set(UserDefaults.standard.stringArray(forKey: expandedKey) ?? []) }
+    set { UserDefaults.standard.set(newValue.sorted(), forKey: expandedKey) }
+  }
+
+  init(root: URL) {
+    self.root = root.standardizedFileURL
+    rootPath = self.root.path
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("FileSidebar is built in code") }
+
+  isolated deinit {
+    for watcher in watchers.values { watcher.cancel() }
+
+    ignoreRefresh?.cancel()
+    search?.cancel()
+  }
+
+  override func loadView() {
+    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("file"))
+    column.resizingMask = .autoresizingMask
+    outline.addTableColumn(column)
+    outline.outlineTableColumn = column
+    outline.headerView = nil
+    outline.style = .sourceList
+    outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
+    outline.allowsMultipleSelection = true
+    outline.allowsEmptySelection = true
+    outline.dataSource = self
+    outline.delegate = self
+    outline.target = self
+    outline.doubleAction = #selector(openClicked(_:))
+    outline.onReturn = { [unowned self] in openItems(selectedNodes) }
+    outline.onSpace = { [unowned self] in toggleQuickLook() }
+    outline.onCancel = { [unowned self] in quickLook.close() }
+    outline.setAccessibilityLabel(String(localized: .sidebarFiles))
+    outline.menu = NSMenu()
+    outline.menu?.delegate = self
+    keepCurrent(self) { $0.filter(modifiedOnly: FileFilter.shared.modifiedOnly) }
+    outline.registerForDraggedTypes([.fileURL] + DroppedContent.pasteboardTypes)
+    outline.setDraggingSourceOperationMask([.copy, .link, .generic], forLocal: false)
+    outline.setDraggingSourceOperationMask(.every, forLocal: true)
+
+    let scroll = NSScrollView()
+    scroll.documentView = outline
+    scroll.drawsBackground = false
+    scroll.hasVerticalScroller = true
+    scroll.autohidesScrollers = true
+    view = scroll
+  }
+
+  /// Starts listing the first time the files show.
+  func activate() {
+    guard !isActive else { return }
+
+    isActive = true
+    watch(rootPath)
+  }
+
+  // MARK: Listing
+
+  func node(at row: Int) -> FileNode? { outline.item(atRow: row) as? FileNode }
+  var selectedNodes: [FileNode] { outline.selectedRowIndexes.compactMap(node(at:)) }
+  func folderPath(of item: Any?) -> String { (item as? FileNode)?.path ?? rootPath }
+  func node(forPath path: String) -> FileNode? { listings[(path as NSString).deletingLastPathComponent]?.first { $0.path == path } }
+
+  /// Lists `path` now and again on every change to it, until the folder goes away.
+  private func watch(_ path: String) {
+    guard watchers[path] == nil else { return }
+
+    let folder = URL(filePath: path, directoryHint: .isDirectory)
+    watchers[path] = Task { [weak self] in
+      for await _ in FolderWatcher.changes(in: folder) {
+        let entries = await Task.detached { DirectoryEntry.enumerate(directory: folder, order: ListingOrder(), showsHiddenFiles: true) }.value
+        guard !Task.isCancelled, let self else { return }
+
+        apply(entries, to: path)
+      }
+    }
+  }
+
+  private func apply(_ entries: [DirectoryEntry], to path: String) {
+    let old = Dictionary((listings[path] ?? []).map { ($0.path, $0) }) { first, _ in first }
+    let fresh = entries.filter { !Self.skippedNames.contains($0.url.lastPathComponent) }.map { entry in
+      let node = old[entry.url.standardizedFileURL.path] ?? FileNode(entry)
+      node.entry = entry
+      return node
+    }
+    let kept = Set(fresh.map(\.path))
+
+    for gone in old.keys where !kept.contains(gone) { forget(gone) }
+
+    listings[path] = fresh
+    isReloading = true
+    outline.reloadItem(path == rootPath ? nil : node(forPath: path), reloadChildren: true)
+    isReloading = false
+    let remembered = expanded
+
+    for child in fresh where child.isFolder && remembered.contains(child.path) && !outline.isItemExpanded(child) { outline.expandItem(child) }
+
+    if isFiltered { expandShown(in: path) }
+
+    selectPending(in: fresh)
+    scheduleIgnoreRefresh()
+  }
+
+  /// Stops following a folder that went away, and everything listed under it.
+  private func forget(_ path: String) {
+    for listed in Array(listings.keys) where listed == path || listed.hasPrefix(path + "/") {
+      watchers.removeValue(forKey: listed)?.cancel()
+      listings[listed] = nil
+    }
+  }
+
+  private func selectPending(in nodes: [FileNode]) {
+    guard let pending = pendingSelection, let node = nodes.first(where: { $0.path == pending.path }) else { return }
+
+    pendingSelection = nil
+    let row = outline.row(forItem: node)
+    guard row >= 0 else { return }
+
+    outline.selectRowIndexes([row], byExtendingSelection: false)
+    outline.scrollRowToVisible(row)
+
+    if pending.renames { beginRename(node) }
+  }
+
+  /// Asks git which items it ignores, shortly after the last change, so a build that writes many files asks once.
+  private func scheduleIgnoreRefresh() {
+    ignoreRefresh?.cancel()
+    ignoreRefresh = Task { [weak self, root] in
+      try? await Task.sleep(for: .milliseconds(400))
+      guard !Task.isCancelled else { return }
+
+      let result = try? await run(.path("/usr/bin/git"), arguments: ["-C", root.path, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory"], output: .string(limit: 1 << 22), error: .discarded)
+      guard !Task.isCancelled, let self else { return }
+
+      let found = result?.terminationStatus.isSuccess == true ? ignoredPaths(result?.standardOutput ?? "", root: root) : []
+      guard found != ignored else { return }
+
+      ignored = found
+      refreshCells()
+    }
+  }
+
+  private var isFiltered: Bool { modifiedOnly || matches != nil }
+
+  /// The listed items the tree shows: all of them, or with a filter on, the changed or matching files and the folders holding them.
+  private func visible(_ path: String) -> [FileNode] {
+    var nodes = listings[path] ?? []
+
+    if modifiedOnly { nodes = nodes.filter { marked.contains($0.path) } }
+
+    if let matches { nodes = nodes.filter { matches.contains($0.path) } }
+
+    return nodes
+  }
+
+  /// Walks the project for names containing `query` shortly after the last keystroke, skipping what git ignores.
+  private func find(_ query: String) {
+    search?.cancel()
+    guard !query.isEmpty else {
+      matches = nil
+      return reloadFiltered()
+    }
+
+    search = Task { [weak self, root, ignored, skipped = Self.skippedNames] in
+      try? await Task.sleep(for: .milliseconds(150))
+      guard !Task.isCancelled else { return }
+
+      let found = await Task.detached { matchingPaths(query, root: root, ignored: ignored, skipped: skipped) }.value
+      guard !Task.isCancelled, let self else { return }
+
+      matches = found
+      reloadFiltered()
+    }
+  }
+
+  private func filter(modifiedOnly: Bool) {
+    guard modifiedOnly != self.modifiedOnly else { return }
+
+    self.modifiedOnly = modifiedOnly
+    reloadFiltered()
+  }
+
+  private func reloadFiltered() {
+    isReloading = true
+    outline.reloadData()
+    isReloading = false
+
+    if isFiltered { expandShown(in: rootPath) }
+  }
+
+  /// Opens every shown folder under `path`, so each changed or matching file is in view; folders not listed yet open as their
+  /// listings arrive.
+  private func expandShown(in path: String) {
+    for folder in visible(path) where folder.isFolder {
+      outline.expandItem(folder)
+      expandShown(in: folder.path)
+    }
+  }
+
+  private func refreshCells() {
+    guard isViewLoaded else { return }
+
+    for row in 0..<outline.numberOfRows {
+      guard let node = node(at: row), let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? FileCell else { continue }
+
+      show(node, in: cell)
+    }
+  }
+
+  private func show(_ node: FileNode, in cell: FileCell) {
+    let dimmed = node.entry.isHidden || node.name.hasPrefix(".") || isIgnored(node.path, in: ignored, root: rootPath)
+    cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, marked: marked.contains(node.path))
+  }
+
+  // MARK: Outline
+
+  func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { visible(folderPath(of: item)).count }
+
+  func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { visible(folderPath(of: item))[index] }
+
+  func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { (item as? FileNode)?.isFolder ?? false }
+
+  func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+    guard let node = item as? FileNode else { return nil }
+
+    let cell = outlineView.makeView(withIdentifier: FileCell.identifier, owner: nil) as? FileCell ?? FileCell()
+    show(node, in: cell)
+    cell.textField?.delegate = self
+    return cell
+  }
+
+  func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? FileNode)?.name }
+
+  func outlineViewItemDidExpand(_ notification: Notification) {
+    guard let node = notification.userInfo?["NSObject"] as? FileNode else { return }
+
+    expanded.insert(node.path)
+    watch(node.path)
+  }
+
+  func outlineViewItemDidCollapse(_ notification: Notification) {
+    guard let node = notification.userInfo?["NSObject"] as? FileNode else { return }
+
+    expanded.remove(node.path)
+  }
+
+  func outlineViewSelectionDidChange(_ notification: Notification) {
+    guard !isReloading else { return }
+
+    let nodes = selectedNodes
+    guard nodes.count == 1, let node = nodes.first else { return }
+
+    if quickLook.isShowing { showQuickLook(node) }
+
+    guard !node.isFolder else { return }
+
+    onPreview(node.url)
+  }
+
+  @objc private func openClicked(_ sender: Any?) {
+    guard let node = node(at: outline.clickedRow) else { return }
+
+    openItems([node])
+  }
+
+  func toggleQuickLook() {
+    guard !quickLook.isShowing, let node = selectedNodes.last else { return quickLook.close() }
+
+    showQuickLook(node)
+  }
+
+  private func showQuickLook(_ node: FileNode) {
+    let row = outline.row(forItem: node)
+    guard row >= 0 else { return }
+
+    quickLook.show(url: node.url, relativeTo: outline.rect(ofRow: row), of: outline)
+  }
+}
+
+/// A file row: icon, name, and a dot when Claude changed the file or something inside the folder.
+final class FileCell: NSTableCellView {
+  static let identifier = NSUserInterfaceItemIdentifier("FileCell")
+  private let mark = NSImageView(image: NSImage(systemSymbolName: "circle.fill", accessibilityDescription: String(localized: .filesEdited)) ?? NSImage())
+
+  init() {
+    super.init(frame: .zero)
+    identifier = Self.identifier
+    let icon = NSImageView()
+    let name = NSTextField(labelWithString: "")
+    name.lineBreakMode = .byTruncatingMiddle
+    name.cell?.isScrollable = false
+    name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    mark.symbolConfiguration = .init(pointSize: 6, weight: .regular)
+    mark.contentTintColor = .systemOrange
+    mark.toolTip = String(localized: .filesEdited)
+    mark.setContentHuggingPriority(.required, for: .horizontal)
+    imageView = icon
+    textField = name
+
+    for view in [icon, name, mark] as [NSView] {
+      view.translatesAutoresizingMaskIntoConstraints = false
+      addSubview(view)
+    }
+
+    NSLayoutConstraint.activate([
+      icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+      icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+      icon.widthAnchor.constraint(equalToConstant: 16),
+      icon.heightAnchor.constraint(equalToConstant: 16),
+      name.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 5),
+      name.centerYAnchor.constraint(equalTo: centerYAnchor),
+      mark.leadingAnchor.constraint(greaterThanOrEqualTo: name.trailingAnchor, constant: 4),
+      mark.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+      mark.centerYAnchor.constraint(equalTo: centerYAnchor)
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("FileCell is built in code") }
+
+  func show(name: String, icon: NSImage, dimmed: Bool, marked: Bool) {
+    guard textField?.currentEditor() == nil else { return }
+
+    textField?.stringValue = name
+    textField?.textColor = dimmed ? .tertiaryLabelColor : .labelColor
+    imageView?.image = icon
+    imageView?.alphaValue = dimmed ? 0.5 : 1
+    mark.isHidden = !marked
+  }
+}
+
+/// The file tree's outline: Return opens, Space toggles Quick Look and Escape closes it.
+final class FileOutlineView: NSOutlineView {
+  var onReturn: () -> Void = {}
+  var onSpace: () -> Void = {}
+  var onCancel: () -> Void = {}
+
+  override func keyDown(with event: NSEvent) {
+    switch event.keyCode {
+    case 36, 76: onReturn()
+    case 49 where event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty: onSpace()
+    default: super.keyDown(with: event)
+    }
+  }
+
+  override func cancelOperation(_ sender: Any?) { onCancel() }
+}

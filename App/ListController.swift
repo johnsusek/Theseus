@@ -15,7 +15,6 @@ final class ListTableView: NSTableView {
 /// A popover's content: one column of rows, tall enough for `visibleRows` of them before it scrolls.
 /// Subclasses hold the rows and make the row views.
 class ListController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
-  static let width = 420.0
   let tableView = ListTableView()
   /// The rows' ids, in the order shown.
   private(set) var ids: [String] = []
@@ -25,9 +24,11 @@ class ListController: NSViewController, NSTableViewDataSource, NSTableViewDelega
 
   var selectedIds: [String] { tableView.selectedRowIndexes.filter { $0 < ids.count }.map { ids[$0] } }
   private let visibleRows: Int
+  private let width: CGFloat
 
-  init(rowHeight: CGFloat, visibleRows: Int, label: String) {
+  init(rowHeight: CGFloat, visibleRows: Int, label: String, width: CGFloat = 420) {
     self.visibleRows = visibleRows
+    self.width = width
     super.init(nibName: nil, bundle: nil)
     let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("row"))
 
@@ -72,7 +73,7 @@ class ListController: NSViewController, NSTableViewDataSource, NSTableViewDelega
   /// A popover follows its content's preferred size. An inset table pads its rows above and below, by the same amount.
   private func fitHeight() {
     let padding = ids.isEmpty ? 10 : tableView.rect(ofRow: 0).minY
-    preferredContentSize = NSSize(width: Self.width, height: tableView.rowHeight * CGFloat(min(max(ids.count, 1), visibleRows)) + padding * 2)
+    preferredContentSize = NSSize(width: width, height: tableView.rowHeight * CGFloat(min(max(ids.count, 1), visibleRows)) + padding * 2)
   }
 
   /// The table takes the keyboard when the list opens, so the arrow keys work at once.

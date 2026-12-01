@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Rebuilds the page scripts the browser injects from the SafariPilot checkout and copies them into App/Browser.
+# Rebuilds the page scripts the Viewer injects into its pages from the SafariPilot checkout and copies them into App/Browser.
 set -euo pipefail
 
 root="${0:A:h:h}"

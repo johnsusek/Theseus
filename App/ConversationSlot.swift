@@ -1,16 +1,19 @@
 import AppKit
 
-/// Holds the conversation on screen, filling the space beside the sidebar, with the dev servers' log pane under it while that shows.
+/// Holds the conversation, and the bottom panel under it, beside the sidebar.
 final class ConversationSlot: NSViewController, NSSplitViewDelegate {
-  private static let logHeightKey = "ServerLogHeight"
-  private let servers: WindowServers
+  private static let panelHeightKey = "BottomPanelHeight"
+  let panel: BottomPanel
+  /// Runs when the panel hides while it has the keyboard.
+  var onPanelFocusLost: () -> Void = {}
   private let split = NSSplitView()
   private let holder = NSView()
-  private let log: ServerLogPane
+  private let panelView: PanelView
 
   init(servers: WindowServers, runner: PreviewServers) {
-    self.servers = servers
-    log = ServerLogPane(servers: servers, runner: runner)
+    panel = BottomPanel(servers: servers, runner: runner)
+    panelView = PanelView(panel: panel)
+    servers.panel = panel
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -22,50 +25,62 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
     split.dividerStyle = .thin
     split.delegate = self
     split.addArrangedSubview(holder)
-    // The conversation takes the window's growth and the log keeps its height.
+    // The conversation takes the window's growth and the panel keeps its height.
     split.setHoldingPriority(.defaultLow - 1, forSubviewAt: 0)
-    log.heightAnchor.constraint(greaterThanOrEqualToConstant: 80).isActive = true
+    panelView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
     view = split
-    keepCurrent(self) { $0.followLog() }
+    keepCurrent(self) { $0.followPanel() }
   }
 
-  /// The log pane is in the split view only while it shows, at the height it was last dragged to: a split view keeps the divider of a
-  /// hidden pane on screen.
-  private func followLog() {
-    let shows = servers.showsLog
-    guard shows != (log.superview != nil) else { return }
-    guard shows else { return log.removeFromSuperview() }
+  /// The panel is in the split view only while it shows, at the height it was last dragged to: a split view keeps the divider of a
+  /// hidden pane on screen. It is laid out before it shows its rows, so a new terminal's shell starts at the size it has on screen.
+  private func followPanel() {
+    let shows = panel.isShown
+    guard shows != (panelView.superview != nil) else { return }
 
-    split.addArrangedSubview(log)
-    let height = UserDefaults.standard.object(forKey: Self.logHeightKey) as? Double ?? 180
+    guard shows else {
+      let hadFocus = (view.window?.firstResponder as? NSView)?.isDescendant(of: panelView) == true
+
+      panelView.removeFromSuperview()
+
+      if hadFocus { onPanelFocusLost() }
+
+      return
+    }
+
+    split.addArrangedSubview(panelView)
+    let height = UserDefaults.standard.object(forKey: Self.panelHeightKey) as? Double ?? 210
     split.setPosition(split.bounds.height - height - split.dividerThickness, ofDividerAt: 0)
+    split.layoutSubtreeIfNeeded()
+    panelView.refresh()
+  }
+
+  /// Brings the panel in line with its model now, where a command would otherwise wait a turn, and gives a selected terminal the keyboard.
+  func focusPanel() {
+    followPanel()
+    panelView.focusOutput()
   }
 
   /// Only a drag of the divider carries its index.
   func splitViewDidResizeSubviews(_ notification: Notification) {
-    guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, log.superview != nil else { return }
+    guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, panelView.superview != nil else { return }
 
-    UserDefaults.standard.set(log.frame.height, forKey: Self.logHeightKey)
+    UserDefaults.standard.set(panelView.frame.height, forKey: Self.panelHeightKey)
   }
 
-  func show(_ child: NSViewController) {
-    for old in children where old !== child {
-      old.view.removeFromSuperview()
-      old.removeFromParent()
-    }
-
-    guard child.parent !== self else { return }
+  func show(_ content: NSView) {
+    guard content.superview !== holder else { return }
 
     _ = view
-    addChild(child)
-    child.view.translatesAutoresizingMaskIntoConstraints = false
-    child.view.frame = holder.bounds
-    holder.addSubview(child.view)
+    holder.subviews.forEach { $0.removeFromSuperview() }
+    content.translatesAutoresizingMaskIntoConstraints = false
+    content.frame = holder.bounds
+    holder.addSubview(content)
     NSLayoutConstraint.activate([
-      child.view.topAnchor.constraint(equalTo: holder.topAnchor),
-      child.view.bottomAnchor.constraint(equalTo: holder.bottomAnchor),
-      child.view.leadingAnchor.constraint(equalTo: holder.leadingAnchor),
-      child.view.trailingAnchor.constraint(equalTo: holder.trailingAnchor)
+      content.topAnchor.constraint(equalTo: holder.topAnchor),
+      content.bottomAnchor.constraint(equalTo: holder.bottomAnchor),
+      content.leadingAnchor.constraint(equalTo: holder.leadingAnchor),
+      content.trailingAnchor.constraint(equalTo: holder.trailingAnchor)
     ])
   }
 }

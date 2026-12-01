@@ -1,17 +1,17 @@
 import AppKit
 
-/// The browser's own window. It holds the browser's view whenever the conversation's pane does not, and is on screen only while the
-/// browser is shown detached; its close button hides the browser and keeps the tabs.
-final class BrowserWindowController: NSWindowController, NSWindowDelegate {
-  private static let frameName = "Browser"
-  private unowned let browser: Browser
+/// A Viewer's own window. It holds the Viewer's view whenever the conversation's window does not, and is on screen only while the
+/// Viewer is shown detached; its close button hides the Viewer and keeps its items.
+final class ViewerWindowController: NSWindowController, NSWindowDelegate {
+  private static let frameName = "Viewer"
+  private unowned let viewer: Viewer
 
-  init(browser: Browser) {
-    self.browser = browser
+  init(viewer: Viewer) {
+    self.viewer = viewer
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     super.init(window: window)
 
-    window.title = String(localized: .browserTitle)
+    window.title = String(localized: .viewerTitle)
     window.isReleasedWhenClosed = false
     window.tabbingMode = .disallowed
     window.contentMinSize = NSSize(width: 320, height: 240)
@@ -21,9 +21,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("BrowserWindowController is built in code") }
+  required init?(coder: NSCoder) { fatalError("ViewerWindowController is built in code") }
 
-  /// Takes the browser's view from wherever it was.
+  /// Takes the Viewer's view from wherever it was.
   func host(_ controller: NSViewController) {
     guard let content = window?.contentView, controller.view.superview !== content else { return }
 
@@ -35,13 +35,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     content.addSubview(controller.view)
   }
 
-  /// Browser commands from the menu bar and the bar's buttons reach the browser from this window.
+  /// The Viewer's commands, from the menu bar and the keyboard, reach the Viewer from this window.
   override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
-    browser.responds(to: action) ? browser : super.supplementalTarget(forAction: action, sender: sender)
+    viewer.responds(to: action) ? viewer : super.supplementalTarget(forAction: action, sender: sender)
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    browser.hide()
+    viewer.hide()
     return false
   }
 

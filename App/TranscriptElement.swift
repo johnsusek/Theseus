@@ -22,6 +22,8 @@ struct ToolRow: Equatable {
   var opens = true
   var tooltip = ""
   var copy: CopySource?
+  /// The file the row's call showed the user, which the row's menu shows again in the Viewer.
+  var file: String?
   /// Images the call returned, drawn small at the row's right edge.
   var thumbnails: [Thumbnail] = []
 }
@@ -95,8 +97,9 @@ struct BoxSlot: Equatable {
 /// and replaces only the elements that changed.
 struct TranscriptElement: Equatable, Identifiable {
   enum Kind: Equatable {
-    case prompt(String)
-    /// A turn something other than a person started.
+    /// A prompt's text and the images pasted into it.
+    case prompt(String, images: [Thumbnail])
+    /// A turn something other than a person started, or a line about the conversation itself, such as its compaction, with no `source`.
     case notice(symbol: String, text: String, source: String)
     /// Markdown.
     case reply(String)
@@ -115,7 +118,7 @@ struct TranscriptElement: Equatable, Identifiable {
     case image(SentImage)
     /// ReportFindings' findings in a bordered card.
     case review(ReviewCard)
-    /// A page the browser opened, with a button that brings it up.
+    /// A page `preview_start` opened, with a button that shows it in the Viewer.
     case page(PageCard)
     /// An earlier turn's next-step question, which opens to show its recap.
     case ask(String, isExpanded: Bool)
@@ -166,7 +169,7 @@ struct SentImage: Equatable {
   var path: String
 }
 
-/// A page the browser's `preview_start` opened: its title, its address, and the picture of it the call returned.
+/// A page `preview_start` opened: its title, its address, and the picture of it the call returned.
 struct PageCard: Equatable {
   var title: String
   var address: String
@@ -219,7 +222,7 @@ struct TurnFooter: Equatable {
 /// The model's `wrap_up` call, which the transcript draws as a card under its turn instead of a tool row.
 let wrapUpToolName = "mcp__theseus__wrap_up"
 
-/// The browser tool that opens a page for the user, which gets a card above the calls it ran with.
+/// The tool that opens a page for the user in the Viewer, which gets a card above the calls it ran with.
 let previewToolName = "mcp__Claude_Browser__preview_start"
 
 /// The desktop app's own turn tools, in sessions it ran: its `wrap_up` reads as a card like Theseus's, and its task list call has no row.
@@ -343,7 +346,9 @@ struct TranscriptBuilder {
   private enum Entry {
     case reply(id: String, text: String)
     case thought(id: String, text: String)
-    case prompt(id: String, text: String, origin: String?)
+    case prompt(id: String, text: String, images: [Thumbnail], origin: String?)
+    /// The CLI compacted the conversation here, on its own when `trigger` is `auto`.
+    case compaction(id: String, trigger: String?)
     case tool(id: String, name: String, input: JSONValue, call: ToolCall?)
     /// An answered AskUserQuestion.
     case question(id: String, call: ToolCall)
@@ -468,7 +473,7 @@ struct TranscriptBuilder {
 
     if let activity, isQueuedBehind { elements.append(activity) }
 
-    for prompt in input.sent { elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text), spacing: 22)) }
+    for prompt in input.sent { elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: []), spacing: 22)) }
 
     if let activity, !isQueuedBehind { elements.append(activity) }
 
@@ -606,8 +611,8 @@ struct TranscriptBuilder {
     if let run = ShellRun(prompt: turn.prompt?.text) {
       if !key.isAttached { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22)) }
     } else if let prompt = turn.prompt?.text, !messages(id: "", text: prompt, context: context).isEmpty {
-      leading = [.prompt(id: "\(turn.id)/prompt", text: prompt, origin: turn.origin)]
-    } else if let prompt = turn.prompt?.text, !prompt.allSatisfy(\.isWhitespace), let kind = promptKind(prompt, origin: turn.origin) {
+      leading = [.prompt(id: "\(turn.id)/prompt", text: prompt, images: [], origin: turn.origin)]
+    } else if let prompt = turn.prompt, let kind = promptKind(prompt.text, images: thumbnails(prompt, id: "\(turn.id)/prompt"), origin: turn.origin) {
       built.elements.append(TranscriptElement(id: "\(turn.id)/prompt", kind: kind, spacing: 22))
     }
 
@@ -702,15 +707,15 @@ struct TranscriptBuilder {
   }
 
   /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude.
-  private func promptKind(_ prompt: String, origin: String?) -> TranscriptElement.Kind? {
+  private func promptKind(_ prompt: String, images: [Thumbnail], origin: String?) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
     let prompt = prompt.replacing(/<system-reminder>[\s\S]*?<\/system-reminder>/, with: "")
 
-    guard !prompt.allSatisfy(\.isWhitespace) else { return nil }
+    guard !prompt.allSatisfy(\.isWhitespace) || !images.isEmpty else { return nil }
 
     let symbols = ["scheduled": "clock", "peer": "arrow.left.arrow.right"]
-    guard let symbol = origin.flatMap({ symbols[$0] }) else { return .prompt(prompt.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    guard let symbol = origin.flatMap({ symbols[$0] }) else { return .prompt(prompt.trimmingCharacters(in: .whitespacesAndNewlines), images: images) }
 
     var line = prompt
 
@@ -749,9 +754,12 @@ struct TranscriptBuilder {
         }
       case .prompt(let blocks, let origin):
         // Of the task notices only a subagent's finishing shows; the others would split the calls around them.
-        guard !blocks.text.allSatisfy(\.isWhitespace), origin != "task_notification" || !messages(id: id, text: blocks.text, context: context).isEmpty else { break }
+        let images = thumbnails(blocks, id: id)
+        guard !blocks.text.allSatisfy(\.isWhitespace) || !images.isEmpty, origin != "task_notification" || !messages(id: id, text: blocks.text, context: context).isEmpty else { break }
 
-        entries.append(.prompt(id: id, text: blocks.text, origin: origin))
+        entries.append(.prompt(id: id, text: blocks.text, images: images, origin: origin))
+      case .compaction(let trigger):
+        entries.append(.compaction(id: id, trigger: trigger))
       }
     }
 
@@ -828,7 +836,7 @@ struct TranscriptBuilder {
 
   /// A tool call folds into a group unless it waits on a permission card, which shows under its own row. So does a subagent's message.
   private func folds(_ entry: Entry, context: Context) -> Bool {
-    if case .prompt(let id, let text, _) = entry { return !messages(id: id, text: text, context: context).isEmpty }
+    if case .prompt(let id, let text, _, _) = entry { return !messages(id: id, text: text, context: context).isEmpty }
 
     guard case .tool(let id, _, _, _) = entry else { return false }
 
@@ -859,7 +867,7 @@ struct TranscriptBuilder {
       if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieces == 0 ? id : "\(id)/\(pieces)", kind: .reply(piece))) }
     case .thought(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines))))
-    case .prompt(let id, let text, let origin):
+    case .prompt(let id, let text, let images, let origin):
       let messages = messages(id: id, text: text, context: context)
 
       for message in messages {
@@ -870,13 +878,15 @@ struct TranscriptBuilder {
 
       guard messages.isEmpty else { return }
 
-      guard let kind = promptKind(text, origin: origin) else { break }
+      guard let kind = promptKind(text, images: images, origin: origin) else { break }
 
       var isBubble = false
 
       if case .prompt = kind { isBubble = true }
 
       built.elements.append(TranscriptElement(id: id, kind: kind, spacing: isBubble ? 22 : 18))
+    case .compaction(let id, let trigger):
+      built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "arrow.down.right.and.arrow.up.left", text: trigger == "auto" ? "Conversation compacted automatically" : "Conversation compacted", source: "")))
     case .question(let id, let call):
       question(id: id, call: call, into: &built, context: context)
     case .review(let id, let call):
@@ -892,6 +902,7 @@ struct TranscriptBuilder {
           row.verb = "Sent"
           row.target = URL(filePath: path).lastPathComponent
           row.copy = CopySource(title: "Copy Path", text: path)
+          row.file = path
           row.tooltip = path
           built.elements.append(TranscriptElement(id: row.id, kind: .tool(row)))
         }
@@ -928,7 +939,7 @@ struct TranscriptBuilder {
     var calls: [(name: String, target: String)] = []
 
     for entry in run {
-      if case .prompt(let id, let text, _) = entry {
+      if case .prompt(let id, let text, _, _) = entry {
         for message in messages(id: id, text: text, context: context) {
           rows.append((message.row, message.row.isExpanded ? message.detail : []))
 
@@ -1080,6 +1091,10 @@ struct TranscriptBuilder {
     } else if let path = toolPath(name, input: input) {
       row.copy = CopySource(title: "Copy Path", text: path)
       tips.append(path)
+    } else if name == ViewerItems.showFileToolName, let path = input["path"]?.string {
+      row.copy = CopySource(title: "Copy Path", text: path)
+      row.file = path
+      tips.append(path)
     } else if !target.isEmpty {
       tips.append(target)
     }
@@ -1107,12 +1122,17 @@ struct TranscriptBuilder {
     row.tooltip = tips.joined(separator: "\n")
     row.added = call?.lineDelta?.added ?? 0
     row.removed = call?.lineDelta?.removed ?? 0
-    row.thumbnails = (call?.result ?? []).enumerated().compactMap { index, block in
+    row.thumbnails = thumbnails(call?.result ?? [], id: id)
+    return row
+  }
+
+  /// The images among a prompt's or a result's blocks.
+  private func thumbnails(_ blocks: [ContentBlock], id: String) -> [Thumbnail] {
+    blocks.enumerated().compactMap { index, block in
       guard case .image(.base64(let data, _)) = block else { return nil }
 
       return Thumbnail(id: "\(id)/\(index)", data: data)
     }
-    return row
   }
 
   /// A Write whose file already existed, which the CLI reports as an update.

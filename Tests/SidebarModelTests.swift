@@ -129,6 +129,16 @@ struct SidebarModelTests {
     #expect(layout(sessions([("beta", 5), ("Alpha", 10), ("gamma", 1)]), style) == ["-: Alpha beta gamma"])
   }
 
+  @Test func queryMatchesTitlesAndKeepsParentsOfMatchingSubsessions() {
+    let rows = sessions([("Fix login", 5), ("Write docs", 10), ("Ship it", 15)])
+    let child = sessions([("login helper", 1)])[0]
+    rows[2].children = [child]
+    let shown = sidebarLayout(rows, style: SidebarStyle(), query: "LOGIN", now: now, calendar: calendar)
+
+    #expect(shown.sections.map { $0.sessions.map(\.id) } == [["Fix login", "Ship it"]])
+    #expect(shown.children[ObjectIdentifier(rows[2])]?.map(\.id) == ["login helper"])
+  }
+
   @Test func stylesRoundTripThroughJSON() throws {
     let style = SidebarStyle(grouping: .status, order: .title, showsPrompt: false, responseLines: 0, showsArchived: true, messageAge: 8)
     let data = try JSONEncoder().encode(style)

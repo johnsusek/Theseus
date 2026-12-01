@@ -47,7 +47,8 @@ final class ConversationView: NSView {
       historyPage.leadingAnchor.constraint(equalTo: leadingAnchor),
       historyPage.trailingAnchor.constraint(equalTo: trailingAnchor),
       historyPage.bottomAnchor.constraint(equalTo: bottomAnchor),
-      picks.centerXAnchor.constraint(equalTo: centerXAnchor),
+      picks.leadingAnchor.constraint(equalTo: prompt.leadingAnchor, constant: 8),
+      picks.trailingAnchor.constraint(equalTo: prompt.trailingAnchor, constant: -8),
       picks.bottomAnchor.constraint(equalTo: prompt.topAnchor, constant: -10)
     ])
   }
