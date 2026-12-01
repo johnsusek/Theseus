@@ -75,8 +75,8 @@ struct CopySource: Equatable {
 /// A piece of what an expanded tool row shows under it.
 enum DetailBlock: Equatable {
   case command(String)
-  /// Monospaced lines.
-  case output(String)
+  /// Monospaced lines, colored as `language`.
+  case output(String, language: String? = nil)
   /// Patch lines, each starting with a space, `+` or `-`, under the name of the `file` they change and colored as its language.
   case diff([String], file: String? = nil)
   /// Markdown, for an agent's report.
@@ -1155,7 +1155,7 @@ struct TranscriptBuilder {
 
       if !json.isEmpty {
         let shown = bounded(json)
-        blocks.append(.output(shown.text))
+        blocks.append(.output(shown.text, language: "json"))
         blocks += shown.trailer
       }
     }
@@ -1178,7 +1178,7 @@ struct TranscriptBuilder {
       blocks += shown.trailer
     } else if !result.isEmpty {
       let shown = capped(result.components(separatedBy: "\n"), id: id)
-      blocks.append(.output(shown.lines.joined(separator: "\n")))
+      blocks.append(.output(shown.lines.joined(separator: "\n"), language: CodeHighlighter.language(ofOutput: result)))
       blocks += shown.trailer
     }
 

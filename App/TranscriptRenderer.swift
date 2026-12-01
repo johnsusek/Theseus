@@ -45,10 +45,10 @@ struct TranscriptRenderer {
   /// What a permission card shows of the tool call it asks about.
   func permissionBody(_ body: PermissionPrompt.Body) -> NSAttributedString {
     switch body {
-    case .diff(let lines):
-      diffLines(lines, language: nil, inset: 0).joined(terminated: false)
-    case .code(let text):
-      codeLines(text.components(separatedBy: "\n"), inset: 0, color: .labelColor).joined(terminated: false)
+    case .diff(let lines, let language):
+      diffLines(lines, language: language, inset: 0).joined(terminated: false)
+    case .code(let text, let language):
+      codeLines(text.components(separatedBy: "\n"), language: language, inset: 0, color: .labelColor).joined(terminated: false)
     case .markdown(let text):
       Markdown.paragraphs(text, style: MarkdownStyle(font: NSFont.systemFont(ofSize: 13), lineSpacing: 3)).joined(terminated: false)
     case .text(let text):
@@ -108,12 +108,13 @@ struct TranscriptRenderer {
       return detail(blocks, inset: inset)
     case .shell(let command, let output):
       var lines = output.isEmpty ? ["No output"] : output.components(separatedBy: "\n")
+      let language = output.isEmpty ? nil : CodeHighlighter.language(ofOutput: output)
 
       if lines.count > 16 { lines = lines.prefix(16) + ["\u{2026} \((lines.count - 16).formatted()) more lines"] }
 
       let commandLines = command.map { Markdown.codeLines($0, language: "bash", left: 0, right: 0, before: 0, width: columnWidth) } ?? []
       let badge = TranscriptStyle.symbol("apple.terminal", pointSize: 12, in: TranscriptStyle.code)
-      return commandLines + Markdown.codeLines(lines.joined(separator: "\n"), left: 0, right: 0, before: commandLines.isEmpty ? 0 : 6, color: .secondaryLabelColor, width: columnWidth, badge: badge)
+      return commandLines + Markdown.codeLines(lines.joined(separator: "\n"), language: language, left: 0, right: 0, before: commandLines.isEmpty ? 0 : 6, color: .secondaryLabelColor, width: columnWidth, badge: badge)
     case .question(let questions):
       var paragraphs: [Paragraph] = []
 
@@ -352,8 +353,8 @@ struct TranscriptRenderer {
       switch block {
       case .command(let text):
         added = Markdown.codeLines(text, language: "bash", left: inset, right: inset, before: before)
-      case .output(let text):
-        added = codeLines(text.components(separatedBy: "\n"), inset: inset, color: .labelColor)
+      case .output(let text, let language):
+        added = codeLines(text.components(separatedBy: "\n"), language: language, inset: inset, color: .labelColor)
       case .diff(let lines, let file):
         added = diffLines(lines, language: file.flatMap(CodeHighlighter.language(ofFile:)), inset: inset)
 
@@ -383,10 +384,10 @@ struct TranscriptRenderer {
     return paragraphs
   }
 
-  /// Monospaced lines.
-  private func codeLines(_ lines: [String], inset: CGFloat, color: NSColor) -> [Paragraph] {
-    lines.map { text in
-      Paragraph(content: TranscriptStyle.text(text, font: TranscriptStyle.code, color: color), base: [.paragraphStyle: TranscriptStyle.paragraph(indent: inset + 10, tail: inset + 4, lineSpacing: TranscriptStyle.codeLineSpacing), .font: TranscriptStyle.code, .foregroundColor: color])
+  /// Monospaced lines, colored as `language`.
+  private func codeLines(_ lines: [String], language: String?, inset: CGFloat, color: NSColor) -> [Paragraph] {
+    CodeHighlighter.lines(lines, language: language, font: TranscriptStyle.code, color: color).map { text in
+      Paragraph(content: text, base: [.paragraphStyle: TranscriptStyle.paragraph(indent: inset + 10, tail: inset + 4, lineSpacing: TranscriptStyle.codeLineSpacing), .font: TranscriptStyle.code, .foregroundColor: color])
     }
   }
 
@@ -426,7 +427,15 @@ struct TranscriptRenderer {
     let digits = rows.compactMap(\.number).max().map { String($0).count } ?? 0
     let gutter = digits == 0 ? 0 : ceil(TranscriptStyle.text(String(repeating: "0", count: digits), font: TranscriptStyle.code).size().width) + 12
     let start = inset + 10
-    let texts = CodeHighlighter.lines(rows.map(\.text), language: language, font: TranscriptStyle.code, color: .labelColor)
+    var texts = rows.map { _ in NSMutableAttributedString() }
+
+    // The old side, then the new, is highlighted on its own, so a string or comment opened on a removed line cannot run into the added ones.
+    // Unchanged lines take the new side's colors.
+    for leftOut in [Decoration.Fill.added, .removed] {
+      let indices = rows.indices.filter { rows[$0].fill != leftOut }
+
+      for (index, text) in zip(indices, CodeHighlighter.lines(indices.map { rows[$0].text }, language: language, font: TranscriptStyle.code, color: .labelColor)) { texts[index] = text }
+    }
 
     return rows.enumerated().map { index, row in
       let style = TranscriptStyle.paragraph(indent: start + gutter, tail: inset + 4, lineSpacing: TranscriptStyle.codeLineSpacing)

@@ -147,7 +147,7 @@ func dayTitle(_ day: Date, now: Date, calendar: Calendar = .current) -> String {
 /// and anything else says what its card's title says.
 func requestSummary(_ request: PermissionRequest, projectName: String) -> String {
   let prompt = PermissionPrompt(request, projectName: projectName)
-  guard request.toolName == "Bash", case .code(let command) = prompt.body, !command.isEmpty else { return prompt.title }
+  guard request.toolName == "Bash", case .code(let command, _) = prompt.body, !command.isEmpty else { return prompt.title }
 
   let line = command.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? command
   let shown = line.count > 80 ? line.prefix(79) + "\u{2026}" : line + (command.contains("\n") ? " \u{2026}" : "")

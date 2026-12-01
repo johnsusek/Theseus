@@ -155,7 +155,7 @@ struct TranscriptBuilderTests {
 
     #expect(elements.map(\.shape) == ["prompt(Go)", "group(Read A.swift, ran a command)", "tool(Read A.swift)", "tool(Ran swift\u{2026})", "detail"])
     #expect(elements.map(\.box) == [nil, nil, BoxSlot(isFirst: true), BoxSlot(), BoxSlot(isLast: true)])
-    #expect(elements[4].kind == .detail([.command("$ swift test"), .output("6 tests passed")]))
+    #expect(elements[4].kind == .detail([.command("$ swift test"), .output("6 tests passed", language: "output")]))
 
     builder.toggle("group/t1")
     #expect(builder.elements(for: TranscriptInput(transcript: transcript)).count == 2)
@@ -182,10 +182,10 @@ struct TranscriptBuilderTests {
 
     #expect(details()[0] == [.diff(["@@ -1,2 +1,3 @@", " keep", "-old", "+new", "+more"], file: "A.swift")])
     #expect(details()[1] == [.diff(["+one", "+two"], file: "B.swift")])
-    #expect(details()[2] == [.command("$ seq 40"), .output((1...16).map { "line \($0)" }.joined(separator: "\n")), .more(id: "t3/more", hidden: 24)])
+    #expect(details()[2] == [.command("$ seq 40"), .output((1...16).map { "line \($0)" }.joined(separator: "\n"), language: "output"), .more(id: "t3/more", hidden: 24)])
 
     builder.toggle("t3/more")
-    #expect(details()[2] == [.command("$ seq 40"), .output(output), .less(id: "t3/more")])
+    #expect(details()[2] == [.command("$ seq 40"), .output(output, language: "output"), .less(id: "t3/more")])
   }
 
   @Test func streamedBlocksKeepTheirPlaceWhenTheirFrameArrives() throws {

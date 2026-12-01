@@ -14,7 +14,7 @@ enum MarkdownPage {
   private static let extensions = ["table", "strikethrough", "autolink", "tagfilter", "tasklist"]
 
   private static let styles = ["github-markdown.css", "markdown-page.css"].map { resource($0) }.joined(separator: "\n")
-    + "@media (prefers-color-scheme: light) {\(resource("hljs-light.css"))}\n@media (prefers-color-scheme: dark) {\(resource("hljs-dark.css"))}"
+    + "@media (prefers-color-scheme: light) {\(resource("github.css"))}\n@media (prefers-color-scheme: dark) {\(resource("github-dark.css"))}"
 
   /// The scripts run in the app's own world, since the page's scripts are off.
   static let scripts = ["highlight.min.js", "markdown-page.js"].map { WKUserScript(source: resource($0), injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient) }

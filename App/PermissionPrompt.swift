@@ -4,9 +4,9 @@ import Foundation
 /// What a permission card says: a title, what the tool would do, and the words for its checkbox and buttons.
 struct PermissionPrompt: Equatable {
   enum Body: Equatable {
-    /// Patch lines, each starting with a space, `+` or `-`.
-    case diff([String])
-    case code(String)
+    /// Patch lines, each starting with a space, `+` or `-`, colored as `language`.
+    case diff([String], language: String? = nil)
+    case code(String, language: String? = nil)
     case markdown(String)
     case text(String)
   }
@@ -22,6 +22,7 @@ struct PermissionPrompt: Equatable {
 
   init(toolName: String, displayName: String?, input: JSONValue, description: String?, suggestions: [PermissionUpdate], projectName: String, fileExists: Bool) {
     let file = toolPath(toolName, input: input).map { URL(filePath: $0).lastPathComponent } ?? ""
+    let language = CodeHighlighter.language(ofFile: file)
     checkbox = suggestionLabel(suggestions, projectName: projectName)
 
     switch toolName {
@@ -38,11 +39,11 @@ struct PermissionPrompt: Equatable {
       let edits = input["edits"]?.array ?? [input]
       title = String(localized: .permissionEditTitle(file: file))
       symbol = "pencil.line"
-      body = .diff(edits.flatMap { editLines(old: $0["old_string"]?.string ?? "", new: $0["new_string"]?.string ?? $0["new_source"]?.string ?? "") })
+      body = .diff(edits.flatMap { editLines(old: $0["old_string"]?.string ?? "", new: $0["new_string"]?.string ?? $0["new_source"]?.string ?? "") }, language: language)
     case "Write":
       title = String(localized: fileExists ? .permissionWriteReplace(file: file) : .permissionWriteCreate(file: file))
       symbol = "doc.badge.plus"
-      body = .code((input["content"]?.string ?? "").trimmingCharacters(in: .newlines))
+      body = .code((input["content"]?.string ?? "").trimmingCharacters(in: .newlines), language: language)
     case "mcp__theseus__set_permission_mode":
       let mode = input["mode"]?.string.map(PermissionMode.init(rawValue:))
       title = String(localized: .permissionModeTitle(mode: mode.map(modeName) ?? String(localized: .permissionModeAnother)))
@@ -54,11 +55,11 @@ struct PermissionPrompt: Equatable {
     case "Bash":
       title = String(localized: .permissionBashTitle)
       symbol = "terminal"
-      body = .code((input["command"]?.string ?? "").trimmingCharacters(in: .newlines))
+      body = .code((input["command"]?.string ?? "").trimmingCharacters(in: .newlines), language: "bash")
     default:
       title = String(localized: .permissionToolTitle(tool: displayName ?? toolDisplayName(toolName)))
       symbol = "hand.raised"
-      body = .text(description ?? readableJSON(input))
+      body = description.map { .text($0) } ?? .code(readableJSON(input), language: "json")
     }
   }
 }

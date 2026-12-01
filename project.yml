@@ -18,9 +18,6 @@ packages:
   ClaudeEngine:
     url: https://github.com/johnsusek/ClaudeEngine
     exactVersion: 0.2.0
-  Highlightr:
-    url: https://github.com/raspu/Highlightr
-    from: 2.2.0
   cmark-gfm:
     url: https://github.com/swiftlang/swift-cmark.git
     from: 0.9.0
@@ -59,20 +56,23 @@ targets:
           - "*.plist"
           - "**/*.js"
           - MarkdownPage
+          - Highlight
       # The scripts the Viewer injects into its pages, built from SafariPilot by scripts/update-page-scripts.sh.
       - path: App/Browser/page-content.js
         buildPhase: resources
       - path: App/Browser/page-main.js
         buildPhase: resources
-      # The markdown preview's page: GitHub's stylesheet, highlight.js and GitHub's additions to cmark-gfm.
+      # The markdown preview's page: GitHub's stylesheet and GitHub's additions to cmark-gfm.
       - path: App/MarkdownPage
+        buildPhase: resources
+      # highlight.js with every grammar, built by scripts/update-highlight.sh, for the transcript and the markdown preview.
+      - path: App/Highlight
         buildPhase: resources
     dependencies:
       - package: ClaudeEngine
         product: ClaudeEngine
       - package: ClaudeEngine
         product: ClaudeWorkspace
-      - package: Highlightr
       - package: cmark-gfm
         product: cmark-gfm
       - package: cmark-gfm
@@ -123,6 +123,8 @@ targets:
       - path: App/Markdown.swift
       - path: App/MarkdownPage.swift
       - path: App/CodeHighlighter.swift
+      - path: App/Highlight
+        buildPhase: resources
       - path: App/Desktop/DesktopChecks.swift
       - path: App/Desktop/DesktopPictureFrame.swift
       - path: App/Desktop/DesktopScreenView.swift
@@ -150,7 +152,6 @@ targets:
         product: ClaudeEngine
       - package: ClaudeEngine
         product: ClaudeWorkspace
-      - package: Highlightr
       - package: cmark-gfm
         product: cmark-gfm
       - package: cmark-gfm

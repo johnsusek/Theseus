@@ -15,10 +15,12 @@ struct PermissionPromptTests {
   }
 
   @Test func bodiesShowWhatWouldHappen() {
-    #expect(prompt("Bash", ["command": "swift test"]).body == .code("swift test"))
+    #expect(prompt("Bash", ["command": "swift test"]).body == .code("swift test", language: "bash"))
     #expect(prompt("Write", ["file_path": "/tmp/a", "content": "one\ntwo"]).body == .code("one\ntwo"))
     #expect(prompt("Edit", ["file_path": "/tmp/a", "old_string": "keep\nold\nend", "new_string": "keep\nnew\nmore\nend"]).body == .diff([" keep", "-old", "+new", "+more", " end"]))
     #expect(prompt("WebFetch", ["url": "https://example.com"], description: "Fetch example.com").body == .text("Fetch example.com"))
+    #expect(prompt("mcp__x__y", ["a": 1]).body == .code("{\n  \"a\" : 1\n}", language: "json"))
+    #expect(prompt("Write", ["file_path": "/tmp/a.py", "content": "x"]).body == .code("x", language: "py"))
   }
 
   @Test func modeSwitchNamesTheModeAndOffersNoRule() {
