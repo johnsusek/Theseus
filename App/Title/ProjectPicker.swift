@@ -17,6 +17,7 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
   var onDone: () -> Void = {}
   private let table = NSTableView()
   private lazy var bar = SidebarFilterBar(newTitle: String(localized: .projectOpen), action: #selector(openFolder(_:)), target: self)
+  private let grip = PopoverHeightGrip(key: "ProjectPickerHeight")
   private var sections: [ProjectSection]?
   private var rows: [Row] = []
   private var slots = 0
@@ -69,6 +70,8 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
       bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       bar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
+    grip.attach(to: view)
+    grip.onChange = { [unowned self] in fit() }
 
     bar.show(query: "", sortMenu: ProjectListCommands.shared.sortMenu) { (ProjectListCommands.shared.filterMenu, SidebarSettings.shared.projectStyle.isFiltered) }
     bar.onQuery = { [unowned self] query in
@@ -121,8 +124,21 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
       table.scrollRowToVisible(row)
     }
 
-    let height = rows.isEmpty ? 0 : table.rect(ofRow: rows.count - 1).maxY
-    preferredContentSize = NSSize(width: 320, height: min(max(height + 16, 120) + bar.fittingSize.height, 560))
+    fit()
+  }
+
+  override func viewDidLayout() {
+    super.viewDidLayout()
+    fit()
+  }
+
+  /// As tall as the rows, up to the grip's limit.
+  private func fit() {
+    guard let scroll = table.enclosingScrollView else { return }
+
+    let rowsHeight = rows.isEmpty ? 0 : table.rect(ofRow: rows.count - 1).maxY
+    let size = NSSize(width: 320, height: grip.height(rows: rowsHeight, in: scroll))
+    if size != preferredContentSize { preferredContentSize = size }
   }
 
   private func entry(at row: Int) -> ProjectEntry? {

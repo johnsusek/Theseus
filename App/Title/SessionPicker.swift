@@ -8,6 +8,7 @@ final class SessionPicker: NSViewController {
   var onNew: () -> Void = {}
   var onDone: () -> Void = {}
   private lazy var bar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(newConversation(_:)), target: self)
+  private let grip = PopoverHeightGrip(key: "SessionPickerHeight")
 
   override func loadView() {
     view = NSView()
@@ -27,6 +28,8 @@ final class SessionPicker: NSViewController {
       bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       bar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
+    grip.attach(to: view)
+    grip.onChange = { [unowned self] in fit() }
 
     bar.show(query: "", sortMenu: SidebarMenu.order.menu(.picker)) { (SidebarMenu.messageAge.menu(.picker), SidebarSettings.shared.pickerStyle.messageAge != nil) }
     bar.onQuery = { [unowned self] query in
@@ -69,10 +72,17 @@ final class SessionPicker: NSViewController {
     view.window?.makeFirstResponder(bar.field)
   }
 
-  /// As tall as the rows, within limits.
+  override func viewDidLayout() {
+    super.viewDidLayout()
+    fit()
+  }
+
+  /// As tall as the rows, up to the grip's limit.
   private func fit() {
-    let height = min(max(list.rowsHeight + 16, 120) + bar.fittingSize.height, 560)
-    preferredContentSize = NSSize(width: 360, height: height)
+    guard let scroll = list.view as? NSScrollView else { return }
+
+    let size = NSSize(width: 360, height: grip.height(rows: list.rowsHeight, in: scroll))
+    if size != preferredContentSize { preferredContentSize = size }
   }
 
   @objc private func newConversation(_ sender: Any?) { onNew() }
