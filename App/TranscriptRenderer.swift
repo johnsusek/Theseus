@@ -160,7 +160,6 @@ struct TranscriptRenderer {
 
   /// A prompt's images in a row that ends at the column's right edge, where its bubble ends.
   private func promptImages(_ images: [Thumbnail]) -> Paragraph {
-    let size = TranscriptStyle.promptImageSize
     let gap = NSAttributedString(string: " ", attributes: secondary)
     let content = NSMutableAttributedString()
 
@@ -170,7 +169,7 @@ struct TranscriptRenderer {
       content.append(NSAttributedString(attachment: promptImage(images, index)))
     }
 
-    let width = CGFloat(images.count) * size.width + CGFloat(images.count - 1) * ceil(gap.size().width)
+    let width = images.reduce(0) { $0 + TranscriptStyle.promptImageSize($1).width } + CGFloat(images.count - 1) * ceil(gap.size().width)
     return Paragraph(content: content, base: [.paragraphStyle: TranscriptStyle.paragraph(indent: max(columnWidth - width - 1, 0)), .font: TranscriptStyle.font, .fitsColumn: true])
   }
 

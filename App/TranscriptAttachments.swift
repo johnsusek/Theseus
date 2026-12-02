@@ -163,11 +163,11 @@ final class ThumbnailView: NSView {
 
   override func mouseDown(with event: NSEvent) { onClick?() }
 
-  /// Decoded once per image, at a size for the frame.
-  private static func image(_ thumbnail: Thumbnail) -> CGImage? {
+  /// Decoded once per image, at a size for the widest frame.
+  static func image(_ thumbnail: Thumbnail) -> CGImage? {
     if let image = images.object(forKey: thumbnail.id as NSString) { return image }
 
-    let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 160, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
+    let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 320, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
     guard let source = CGImageSourceCreateWithData(thumbnail.data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
       log.error("Could not decode the image of \(thumbnail.id, privacy: .public)")
       return nil

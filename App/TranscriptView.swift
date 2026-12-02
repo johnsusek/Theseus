@@ -100,7 +100,7 @@ final class TranscriptView: NSView {
     renderer.clock = { since, chevron in ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
     renderer.thumbnail = { thumbnail, size in ViewAttachment(size: size) { ThumbnailView(thumbnail, size: size) } }
     renderer.promptImage = { images, index in
-      let size = TranscriptStyle.promptImageSize
+      let size = TranscriptStyle.promptImageSize(images[index])
       return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.compactMap(previewFile), at: index) } }
     }
     renderer.picture = { image, width in

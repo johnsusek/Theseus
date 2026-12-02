@@ -156,8 +156,13 @@ enum TranscriptStyle {
   static let callout = NSFont.systemFont(ofSize: 12)
   /// An image a tool call returned, at the right edge of its row.
   static let thumbnailSize = NSSize(width: 34, height: 20)
-  /// An image pasted into a prompt, above its bubble.
-  static let promptImageSize = NSSize(width: 64, height: 64)
+  /// An image pasted into a prompt, above its bubble: 64 points high, and as wide as its shape allows between 64 and 160 points.
+  static func promptImageSize(_ thumbnail: Thumbnail) -> NSSize {
+    guard let image = ThumbnailView.image(thumbnail), image.height > 0 else { return NSSize(width: 64, height: 64) }
+
+    let width = (CGFloat(image.width) / CGFloat(image.height) * 64).rounded()
+    return NSSize(width: min(max(width, 64), 160), height: 64)
+  }
   static let calloutDigits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
   static let code = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
   static let codeLineSpacing = 3.0
