@@ -2157,17 +2157,6 @@
         }
       }
     },
-    "menu.view.showChanges": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Changes"
-          }
-        }
-      }
-    },
     "menu.view.showFiles": {
       "extractionState": "manual",
       "localizations": {
@@ -3209,28 +3198,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Agents"
-          }
-        }
-      }
-    },
-    "prompt.changes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes"
-          }
-        }
-      }
-    },
-    "prompt.changesValue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(summary)@, %(added)lld lines added, %(removed)lld removed"
           }
         }
       }
@@ -4342,28 +4309,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 Agent Running"
-          }
-        }
-      }
-    },
-    "status.changes.many": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(count)lld Changed Files"
-          }
-        }
-      }
-    },
-    "status.changes.one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 Changed File"
           }
         }
       }

@@ -24,7 +24,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private var busySince: Date?
   private let contextPopover = ControlPopover()
   private var agentsPopover: NSPopover?
-  private var changesPopover: NSPopover?
   /// The click that closed a popover, and that popover's chip. The same click on that chip must not open it again.
   private var closingClick: (chip: NSView, event: Int)?
   /// How many of the session's issues are already in the log.
@@ -47,7 +46,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   /// The other process reports busy while background agents run after its turn, so a turn its transcript shows ended counts as idle.
   private var isOwnerBusy: Bool { session?.owner?.isBusy == true && session?.transcript.turns.last?.status == .running }
   private var agentList: AgentListController? { agentsPopover?.contentViewController as? AgentListController }
-  private var changeList: ChangeListController? { changesPopover?.contentViewController as? ChangeListController }
 
   var conversationTitle: String { session?.rowTitle ?? String(localized: .conversationNew) }
 
@@ -70,8 +68,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
     content.prompt.agents.target = self
     content.prompt.agents.action = #selector(showAgents(_:))
-    content.prompt.changes.target = self
-    content.prompt.changes.action = #selector(showChanges(_:))
     content.prompt.desktop.target = app.desktopPresenter
     content.prompt.desktop.action = #selector(DesktopPresenter.showPrivateDesktop(_:))
     content.prompt.meter.onClick = { [unowned self] in showContext() }
@@ -232,21 +228,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     showChips(session, live)
   }
 
-  /// Fills the prompt's agents badge and changes chip and whichever of their popovers is open.
+  /// Fills the prompt's agents badge and desktop chip, and the agents popover when it is open.
   private func showChips(_ session: Session, _ live: LiveSession?) {
     let transcript = session.transcript
     var chips = ChipCounts()
     chips.runningAgents = transcript.tasks.count { $0.kind == .agent && $0.status.isActive }
     chips.showsAgents = chips.runningAgents > 0 || agentsPopover != nil
-    chips.changedFiles = transcript.changedFiles.count
-    chips.added = transcript.changedFiles.reduce(0) { $0 + $1.lineDelta.added }
-    chips.removed = transcript.changedFiles.reduce(0) { $0 + $1.lineDelta.removed }
     chips.drivesDesktop = app.privateDesktop.holder === session
 
     if isShown { host.files.changedFiles = transcript.changedFiles.map(\.path) }
 
     agentList?.rows = agentRows(transcript)
-    changeList?.rows = changeRows(transcript.changedFiles, base: session.workingDirectory)
 
     content.prompt.chips = chips
     guard let live else { return }
@@ -405,7 +397,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     app.showConversation(picked, in: host)
   }
 
-  // MARK: Agents and changes
+  // MARK: Agents
 
   @objc func showAgents(_ sender: Any?) {
     guard agentsPopover == nil, !isClosingClick(on: content.prompt.agents) else { return }
@@ -423,12 +415,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       refresh()
       popover.show(relativeTo: ring.bounds, of: ring, preferredEdge: .minY)
     }
-  }
-
-  @objc func showChanges(_ sender: Any?) {
-    guard changesPopover == nil, !isClosingClick(on: content.prompt.changes) else { return }
-
-    present(ChangeListController(), under: content.prompt.changes, as: \.changesPopover)
   }
 
   /// A click on a chip whose popover is open closes the popover, as any click outside it does, and the chip's action follows.
@@ -454,13 +440,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   }
 
   func popoverWillClose(_ notification: Notification) {
-    let chip = notification.object as? NSPopover === agentsPopover ? content.prompt.agents : content.prompt.changes
-
-    closingClick = NSApp.currentEvent.flatMap { $0.type == .leftMouseDown ? (chip, $0.eventNumber) : nil }
+    closingClick = NSApp.currentEvent.flatMap { $0.type == .leftMouseDown ? (content.prompt.agents, $0.eventNumber) : nil }
   }
 
   func popoverDidClose(_ notification: Notification) {
-    if notification.object as? NSPopover === agentsPopover { agentsPopover = nil } else { changesPopover = nil }
+    agentsPopover = nil
 
     // The badge leaves with its popover when no agent is running.
     refresh()
@@ -618,8 +602,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     switch menuItem.action {
     case #selector(showAgents(_:)):
       return session?.transcript.tasks.contains { $0.kind == .agent } ?? false
-    case #selector(showChanges(_:)):
-      return !(session?.transcript.changedFiles.isEmpty ?? true)
     case #selector(pickModel(_:)):
       menuItem.state = pick == pickedModel?.value ? .on : .off
       return canPick

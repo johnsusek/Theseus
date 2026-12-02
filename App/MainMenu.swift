@@ -133,7 +133,6 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:)), target: SessionListCommands.sidebar),
       .separator(),
       item(.menuViewShowAgents, #selector(ConversationController.showAgents(_:)), "a", [.command, .control]),
-      item(.menuViewShowChanges, #selector(ConversationController.showChanges(_:)), "c", [.command, .control]),
       item(.menuViewShowVerboseTranscript, #selector(ConversationController.toggleVerboseTranscript(_:))),
       menu(.menuViewFontSize, [
         item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseTranscriptFontSize(_:)), "+"),

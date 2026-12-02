@@ -1,13 +1,12 @@
 import AppKit
 
-/// The prompt, in a glass capsule: a text view that grows from one line to eight, then the agents badge, the changes chip,
+/// The prompt, in a glass capsule: a text view that grows from one line to eight, then the agents badge,
 /// how full the context is, and the Send or Stop button.
 final class PromptField: NSView, NSTextViewDelegate {
   let textView = PromptTextView(usingTextLayoutManager: true)
   /// Files and images dropped or pasted into the draft, sent with it.
   let attachmentStrip = PromptAttachmentStrip()
   let agents = StatusChip()
-  let changes = StatusChip()
   let desktop = StatusChip()
   /// The favorite a draft starts with, in place of its code.
   let prefix = StatusChip()
@@ -87,7 +86,6 @@ final class PromptField: NSView, NSTextViewDelegate {
   }
 
   private static let font = NSFont.systemFont(ofSize: 14)
-  private static let digits = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
   private static let lineHeight = ceil(font.ascender - font.descender + font.leading)
   private static let oneLineHeight = 30.0
   private static let padding = 6.0
@@ -152,7 +150,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     meter.setAccessibilityRole(.button)
 
     agents.setAccessibilityLabel(String(localized: .promptAgents))
-    changes.setAccessibilityLabel(String(localized: .promptChanges))
     desktop.setAccessibilityLabel(String(localized: .promptPrivateDesktop))
     desktop.toolTip = String(localized: .promptPrivateDesktopTip)
 
@@ -164,7 +161,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     menus.isHidden = true
 
     // A stack lets the text take the room of whatever is hidden.
-    let trailing = NSStackView(views: [menus, agents, changes, desktop, meter, button])
+    let trailing = NSStackView(views: [menus, agents, desktop, meter, button])
     trailing.spacing = 10
     trailing.alignment = .centerY
 
@@ -282,11 +279,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     agents.fill = isActive ? .controlAccentColor : .systemGray
     agents.toolTip = chips.agentsTooltip
     agents.setAccessibilityValue(chips.agentsTooltip)
-
-    changes.isHidden = chips.changedFiles == 0
-    changes.text = lineDeltaText(added: chips.added, removed: chips.removed, font: Self.digits, isActive: isActive)
-    changes.toolTip = chips.changesTooltip
-    changes.setAccessibilityValue(String(localized: .promptChangesValue(summary: chips.changesTooltip, added: chips.added, removed: chips.removed)))
 
     desktop.isHidden = !chips.drivesDesktop
     let tint: NSColor = isActive ? .controlAccentColor : .secondaryLabelColor

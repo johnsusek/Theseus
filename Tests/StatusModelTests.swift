@@ -14,15 +14,12 @@ struct StatusModelTests {
   }
 
   @Test func tooltipsCountOneAndMany() {
-    var state = ChipCounts(runningAgents: 1, changedFiles: 1)
+    var state = ChipCounts(runningAgents: 1)
 
     #expect(state.agentsTooltip == "1 Agent Running")
-    #expect(state.changesTooltip == "1 Changed File")
 
     state.runningAgents = 3
-    state.changedFiles = 12
     #expect(state.agentsTooltip == "3 Agents Running")
-    #expect(state.changesTooltip == "12 Changed Files")
   }
 
   @Test func contextTooltipShortensCounts() {
@@ -100,19 +97,5 @@ struct StatusModelTests {
     transcript.stopActiveTasks()
     #expect(agentRows(transcript).map(\.state) == [.done, .failed, .stopped, .stopped])
     #expect(agentRows(transcript).last?.detail == "Explore \u{B7} Stopped")
-  }
-
-  @Test func changeRowsNameTheFolderBelowTheProject() throws {
-    func write(_ id: String, _ path: String, lines: [String]) -> [JSONValue] {
-      [call(id, "Edit", ["file_path": .string(path)]), returned(id, "ok", output: ["filePath": .string(path), "structuredPatch": [["lines": .array(lines.map(JSONValue.string))]]])]
-    }
-
-    let transcript = try transcript([prompt("Go")] + write("e1", "/tmp/repo/Sources/Theme/TerminalTheme.swift", lines: ["+a", "+b", "-c"]) + write("e2", "/tmp/repo/README.md", lines: ["+a"]) + write("e3", "/tmp/elsewhere/notes.txt", lines: ["-a"]) + write("e4", "/tmp/repo/README.md", lines: ["-b"]))
-    let rows = changeRows(transcript.changedFiles, base: URL(filePath: "/tmp/repo/"))
-
-    #expect(rows.map(\.name) == ["TerminalTheme.swift", "README.md", "notes.txt"])
-    #expect(rows.map(\.folder) == ["Sources/Theme", "", "/tmp/elsewhere"])
-    #expect(rows.map(\.added) == [2, 1, 0])
-    #expect(rows.map(\.removed) == [1, 1, 1])
   }
 }

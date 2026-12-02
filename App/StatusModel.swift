@@ -1,19 +1,15 @@
 import AppKit
 import ClaudeEngine
 
-/// What the agents badge and the changes chip in the prompt show, as plain values.
+/// What the agents badge and the desktop chip in the prompt show, as plain values.
 struct ChipCounts: Equatable {
   var runningAgents = 0
   /// The badge also stays while its popover is open, where it can read zero.
   var showsAgents = false
-  var changedFiles = 0
-  var added = 0
-  var removed = 0
   /// This conversation's turn holds the Private Desktop.
   var drivesDesktop = false
 
   var agentsTooltip: String { runningAgents == 1 ? String(localized: .statusAgentsOne) : String(localized: .statusAgentsMany(count: runningAgents)) }
-  var changesTooltip: String { changedFiles == 1 ? String(localized: .statusChangesOne) : String(localized: .statusChangesMany(count: changedFiles)) }
 }
 
 /// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
@@ -120,18 +116,6 @@ struct AgentRow: Equatable, Identifiable {
   let tokens: String
 }
 
-/// One changed file in the changes list.
-struct ChangeRow: Equatable, Identifiable {
-  let path: String
-  let name: String
-  /// The file's folder below the session's working directory. Empty for a file at its top.
-  let folder: String
-  let added: Int
-  let removed: Int
-
-  var id: String { path }
-}
-
 /// Every agent of the session, running ones first.
 func agentRows(_ transcript: Transcript, locale: Locale = .current) -> [AgentRow] {
   let rows = transcript.tasks.filter { $0.kind == .agent }.map { task in
@@ -173,26 +157,6 @@ func agentRows(_ transcript: Transcript, locale: Locale = .current) -> [AgentRow
   return rows.filter { $0.state == .running } + rows.filter { $0.state != .running }
 }
 
-/// The changed files in the order they were first changed, with each folder relative to `base`.
-func changeRows(_ files: [ChangedFile], base: URL) -> [ChangeRow] {
-  let root = base.standardizedFileURL.path
-
-  return files.map { file in
-    let url = URL(filePath: file.path)
-    var folder = url.deletingLastPathComponent().standardizedFileURL.path
-
-    if folder == root {
-      folder = ""
-    } else if folder.hasPrefix(root + "/") {
-      folder = String(folder.dropFirst(root.count + 1))
-    } else {
-      folder = (folder as NSString).abbreviatingWithTildeInPath
-    }
-
-    return ChangeRow(path: file.path, name: url.lastPathComponent, folder: folder, added: file.lineDelta.added, removed: file.lineDelta.removed)
-  }
-}
-
 /// What the running turn is doing: waiting on a permission request, else the CLI's own summary, else the running tool call,
 /// else the agents it waits for, else "Thinking". A session whose reply has ended stays busy while its background agents run.
 func activityLine(summary: String?, isWaiting: Bool, transcript: Transcript) -> String {
@@ -201,6 +165,7 @@ func activityLine(summary: String?, isWaiting: Bool, transcript: Transcript) -> 
   if let summary, !summary.isEmpty { return summary }
 
   let running = transcript.turns.last?.toolCallIds.reversed().lazy.compactMap { transcript.toolCall($0) }.first { $0.status == .running }
+
 
   if let running { return toolActivity(running.name, input: running.input) }
 
