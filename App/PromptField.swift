@@ -127,7 +127,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     textView.drawsBackground = false
     textView.textContainerInset = NSSize(width: 0, height: (Self.oneLineHeight - Self.lineHeight) / 2)
     textView.isContinuousSpellCheckingEnabled = true
-    textView.isAutomaticSpellingCorrectionEnabled = NSSpellChecker.isAutomaticSpellingCorrectionEnabled
+    textView.isAutomaticSpellingCorrectionEnabled = false
     textView.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
     textView.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
     textView.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
