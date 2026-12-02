@@ -1063,10 +1063,11 @@ struct TranscriptBuilder {
     case .failed:
       // The CLI wraps a call it refused before running in tool_use_error, and words a denial as below.
       let result = call?.result?.text ?? ""
-      let isDenied = result.hasPrefix("The user denied") || result.hasPrefix("Permission for this")
+      let refusal = Refusal(result: result)
+      let isDenied = refusal?.isStop == false || result.hasPrefix("Permission for this")
 
-      row.state = .failed
-      row.verb = isDenied || result.hasPrefix("<tool_use_error>") ? phrase.failed : phrase.past
+      row.state = refusal?.isStop == true ? .stopped : .failed
+      row.verb = refusal?.isStop == true ? phrase.present : isDenied || result.hasPrefix("<tool_use_error>") ? phrase.failed : phrase.past
 
       if isDenied { notes.append("Denied") }
     default:
@@ -1174,6 +1175,9 @@ struct TranscriptBuilder {
 
     guard let call, call.result != nil else { return blocks }
 
+    // The words the CLI gives Claude for a call the user refused or stopped are for Claude; the row already says what happened.
+    if call.isError, let refusal = Refusal(result: result) { return blocks + (refusal.said.map { [.report($0)] } ?? []) }
+
     let patch = call.isError ? [] : patchLines(call.output) ?? []
 
     if !patch.isEmpty {
@@ -1238,6 +1242,27 @@ struct TranscriptBuilder {
     if duration < .seconds(10) { return duration.formatted(.units(allowed: [.seconds], width: .narrow, fractionalPart: .show(length: 1)).locale(locale)) }
 
     return duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow).locale(locale))
+  }
+}
+
+/// A call the user denied or stopped, read from the text the CLI gives Claude in place of its result, with what the user said when denying it.
+struct Refusal: Equatable {
+  var isStop: Bool
+  var said: String?
+
+  init?(result: String) {
+    let stops = ["The user doesn't want to take this action right now", "[Request interrupted by user", "The tool call was interrupted before a result was received", "[Tool call interrupted"]
+    let denials = ["The user doesn't want to proceed with this tool use", "The user denied"]
+
+    // A call stopped while it ran gets the denial's words with a correction after them.
+    if result.contains("this call was stopped while running") || stops.contains(where: result.hasPrefix) {
+      isStop = true
+    } else if denials.contains(where: result.hasPrefix) {
+      isStop = false
+      said = result.firstRange(of: "the user said:\n").map { String(result[$0.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines) }
+    } else {
+      return nil
+    }
   }
 }
 

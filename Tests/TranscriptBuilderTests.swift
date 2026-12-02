@@ -158,6 +158,32 @@ struct TranscriptBuilderTests {
     #expect(rows[2].copy == CopySource(title: "Copy Command", text: "sleep 60"))
   }
 
+  @Test func refusedCallsShowTheirStateInsteadOfTheHarnessText() throws {
+    let denied = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed."
+    let reason = "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\nUse the other folder"
+    let stopped = denied + "\n\nCorrection to the text above: this call was stopped while running."
+    let transcript = try transcript([
+      prompt("Go"),
+      call("t1", "Bash", ["command": "rm -rf build"]), returned("t1", denied, isError: true),
+      call("t2", "Bash", ["command": "rm -rf dist"]), returned("t2", reason, isError: true),
+      call("t3", "Bash", ["command": "sleep 60"]), returned("t3", stopped, isError: true)
+    ])
+    var builder = makeBuilder()
+    ["group/t1", "t1", "t2", "t3"].forEach { builder.toggle($0) }
+    let elements = builder.elements(for: TranscriptInput(transcript: transcript))
+    let rows = elements.compactMap { element -> ToolRow? in
+      if case .tool(let row) = element.kind { row } else { nil }
+    }
+    let details = elements.compactMap { element -> [DetailBlock]? in
+      if case .detail(let blocks) = element.kind { blocks } else { nil }
+    }
+
+    #expect(rows.map(\.state) == [.failed, .failed, .stopped])
+    #expect(rows.map(\.note) == ["Denied", "Denied", ""])
+    #expect(details.allSatisfy { blocks in !blocks.contains { "\($0)".contains("doesn't want to proceed") } })
+    #expect(details.contains { $0.contains(.report("Use the other folder")) })
+  }
+
   @Test func expandedGroupListsItsRowsInABox() throws {
     let transcript = try transcript([
       prompt("Go"),
