@@ -172,8 +172,8 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuViewerShowPreviousItem, #selector(Viewer.showPreviousViewerItem(_:)), "{"),
       item(.menuViewerHideThumbnails, #selector(Viewer.toggleViewerThumbnails(_:))),
       .separator(),
-      item(.menuViewerBack, #selector(Viewer.viewerBack(_:)), "["),
-      item(.menuViewerForward, #selector(Viewer.viewerForward(_:)), "]"),
+      item(.menuViewerBack, #selector(Viewer.viewerBack(_:))),
+      item(.menuViewerForward, #selector(Viewer.viewerForward(_:))),
       item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r")
     ]),
     submenu(servers),
@@ -184,6 +184,10 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   ]
 
   session.items = [
+    // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
+    item(.menuSessionBack, #selector(ProjectWindowController.goBack(_:)), "["),
+    item(.menuSessionForward, #selector(ProjectWindowController.goForward(_:)), "]"),
+    .separator(),
     item(.menuSessionAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
     item(.menuSessionDeny, #selector(ConversationController.denyRequest(_:)), "d"),
     .separator(),

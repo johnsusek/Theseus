@@ -122,6 +122,7 @@ targets:
       - path: App/Panel/PanelRows.swift
       - path: App/Markdown.swift
       - path: App/MarkdownPage.swift
+      - path: App/NavigationHistory.swift
       - path: App/CodeHighlighter.swift
       - path: App/Highlight
         buildPhase: resources

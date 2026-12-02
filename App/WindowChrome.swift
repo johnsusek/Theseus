@@ -8,30 +8,38 @@ extension NSToolbarItem.Identifier {
   static let planUsage = NSToolbarItem.Identifier("planUsage")
   static let servers = NSToolbarItem.Identifier("servers")
   static let titleBreadcrumb = NSToolbarItem.Identifier("titleBreadcrumb")
+  static let sessionBack = NSToolbarItem.Identifier("sessionBack")
+  static let sessionForward = NSToolbarItem.Identifier("sessionForward")
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let sidebarFilter = NSToolbarItem.Identifier("sidebarFilter")
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
 /// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
-/// edge, stands in for the window title, which never shows. The sidebar's section holds the system sidebar toggle, and the files sidebar's
+/// edge, stands in for the window title, which never shows, with Back and Forward before it. The sidebar's section holds the system sidebar toggle, and the files sidebar's
 /// section its toggle, so both sidebars run full height; New Conversation and the sidebar's sort and filter menus live in its bottom
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's section, over the Viewer while it is open, holds its address, navigation and Find.
 @MainActor
-final class WindowChrome: NSObject, NSToolbarDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind, .viewerThumbnails, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind, .viewerThumbnails, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   private unowned let servers: WindowServers
   private unowned let split: ProjectSplitController
+  private unowned let host: ProjectWindowController
+  private let backMenu = NSMenu()
+  private let forwardMenu = NSMenu()
   private let planMeter: @MainActor () -> PlanMeter
   private var toolbarShown: NSKeyValueObservation?
 
-  init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, planMeter: @escaping @MainActor () -> PlanMeter) {
+  init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, host: ProjectWindowController, planMeter: @escaping @MainActor () -> PlanMeter) {
     self.servers = servers
     self.split = split
+    self.host = host
     self.planMeter = planMeter
     super.init()
+    backMenu.delegate = self
+    forwardMenu.delegate = self
     toolbar.delegate = self
     toolbar.autosavesConfiguration = true
     toolbar.allowsUserCustomization = true
@@ -55,6 +63,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
     item.menu = state.menu
   }
 
+  /// A long press on Back or Forward lists the conversations in that direction.
+  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = host.historyItems(forward: menu === forwardMenu) }
+
   // MARK: Toolbar
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
@@ -72,6 +83,20 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
       item.view = breadcrumb
       item.paletteLabel = String(localized: .toolbarBreadcrumb)
       item.visibilityPriority = .high
+      return item
+    }
+
+    if itemIdentifier == .sessionBack || itemIdentifier == .sessionForward {
+      let isBack = itemIdentifier == .sessionBack
+      let title = String(localized: isBack ? .menuSessionBack : .menuSessionForward)
+      let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
+      item.label = title
+      item.toolTip = title
+      item.image = NSImage(systemSymbolName: isBack ? "chevron.left" : "chevron.right", accessibilityDescription: title)
+      item.showsIndicator = false
+      item.menu = isBack ? backMenu : forwardMenu
+      item.target = host
+      item.action = isBack ? #selector(ProjectWindowController.goBack(_:)) : #selector(ProjectWindowController.goForward(_:))
       return item
     }
 

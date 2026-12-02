@@ -1,16 +1,22 @@
 import AppKit
 import ClaudeWorkspace
+import WebKit
 
 /// A project's window: the session sidebar, one conversation beside it, and that conversation's Viewer at the right. Picking a session
-/// in the sidebar swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers, until the window closes.
+/// in the sidebar swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers, until the window
+/// closes. Back and Forward move through the conversations the window has shown.
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   let project: URL
   unowned let app: AppDelegate
   lazy var servers = WindowServers(runner: app.previewServers)
   private lazy var split = ProjectSplitController(project: project, servers: servers, runner: app.previewServers)
-  /// The window's conversations, the one on screen last. A blank one, at most one per window, is what New Conversation returns to.
-  private(set) var conversations: [ConversationController] = []
-  var current: ConversationController? { conversations.last }
+  /// The conversations the window has shown. A blank one, at most one per window, is what New Conversation returns to.
+  private var history = NavigationHistory<ConversationController>()
+  /// The conversation on screen, which can trail `current` while a removal picks the next one.
+  private weak var shown: ConversationController?
+  private var inputMonitor: Any?
+  var conversations: [ConversationController] { history.unique }
+  var current: ConversationController? { history.current }
   var sidebar: SessionSidebar { split.sidebar }
   var files: FileSidebar { split.filesPanel.files }
   var sidebarCommandSelection: [Session]? { split.sidebarItem.isCollapsed ? nil : sidebar.commandSelection }
@@ -65,11 +71,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.commandTarget = self
     files.onPreview = { [unowned self] url in current?.showInViewer(.file(url)) }
-    chrome = WindowChrome(window: window, split: split, servers: servers, planMeter: { [unowned self] in planMeter })
+    chrome = WindowChrome(window: window, split: split, servers: servers, host: self, planMeter: { [unowned self] in planMeter })
     projectPopover.onClose = { [unowned self] in chrome?.breadcrumb.project.isOpen = false }
     sessionPopover.onClose = { [unowned self] in chrome?.breadcrumb.session.isOpen = false }
     keepCurrent(self) { $0.refreshSidebar() }
     keepCurrent(self) { $0.retitle() }
+    inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
+      // Local monitors run on the main thread.
+      nonisolated(unsafe) let incoming = event
+      let handled = MainActor.assumeIsolated { self?.navigate(incoming) ?? false }
+      return handled ? nil : event
+    }
   }
 
   @available(*, unavailable)
@@ -102,14 +114,19 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.makeKeyAndOrderFront(nil)
   }
 
-  /// Shows `conversation`, adding it to the window when it is new here. Focus stays in the sidebar when a pick there made the swap.
+  /// Shows `conversation` as the newest entry in the window's history, adding it to the window when it is new here.
   func show(_ conversation: ConversationController) {
-    let previous = current
+    history.visit(conversation)
+    present(conversation)
+  }
+
+  /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
+  private func present(_ conversation: ConversationController) {
+    let previous = shown
     let keepsFocus = window?.firstResponder.map { ($0 as? NSView)?.isDescendant(of: sidebar.view) == true } ?? false
 
-    conversations.removeAll { $0 === conversation }
-    conversations.append(conversation)
     conversation.host = self
+    shown = conversation
 
     guard conversation !== previous else { return }
 
@@ -129,16 +146,117 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if !keepsFocus { window?.makeFirstResponder(conversation.focusView) }
   }
 
-  /// Takes `conversation` out of the window, which shows the one before it, or a blank one when it was the last.
+  /// Takes `conversation` out of the window and its history.
   func remove(_ conversation: ConversationController) {
     let wasCurrent = conversation === current
-    conversations.removeAll { $0 === conversation }
+    history.remove(conversation)
 
-    guard wasCurrent else { return }
+    if wasCurrent { leave() }
+  }
 
-    if let next = conversations.popLast() { return show(next) }
+  /// Shows the nearest listed conversation behind the one on screen, else ahead of it, else the blank one.
+  func leave() {
+    guard let position = history.back(isListed).first ?? history.forward(isListed).first else { return newConversation(nil) }
 
-    newConversation(nil)
+    go(to: position)
+  }
+
+  /// The sidebar lists the conversation's session, or it has none yet. Back and Forward pass over the rest.
+  private func isListed(_ conversation: ConversationController) -> Bool { conversation.session?.isArchived != true || SidebarSettings.shared.style.showsArchived }
+
+  private func go(to position: Int) {
+    history.move(to: position)
+
+    if let current { present(current) }
+  }
+
+  var canGoBack: Bool { !history.back(isListed).isEmpty }
+  var canGoForward: Bool { !history.forward(isListed).isEmpty }
+
+  /// Session > Back and the toolbar's Back. Cmd-[ reaches a web page instead while it has focus.
+  @objc func goBack(_ sender: Any?) {
+    if let position = history.back(isListed).first { go(to: position) }
+  }
+
+  @objc func goForward(_ sender: Any?) {
+    if let position = history.forward(isListed).first { go(to: position) }
+  }
+
+  /// An item of the Back or Forward button's menu.
+  @objc func goToHistoryEntry(_ sender: NSMenuItem) { go(to: sender.tag) }
+
+  /// The conversations a press on Back or Forward lists, nearest first.
+  func historyItems(forward: Bool) -> [NSMenuItem] {
+    let positions = forward ? history.forward(isListed) : history.back(isListed)
+
+    return positions.map { position in
+      let item = NSMenuItem(title: history.entries[position].conversationTitle, action: #selector(goToHistoryEntry(_:)), keyEquivalent: "")
+      item.target = self
+      item.tag = position
+      return item
+    }
+  }
+
+  /// The mouse's back and forward buttons, and swipes over the conversation, which the window takes when this returns true. Over a
+  /// web page the buttons go back and forward in it.
+  private func navigate(_ event: NSEvent) -> Bool {
+    guard event.window === window, let content = window?.contentView, let hit = content.hitTest(event.locationInWindow) else { return false }
+
+    switch event.type {
+    case .otherMouseUp:
+      guard event.buttonNumber == 3 || event.buttonNumber == 4 else { return false }
+
+      let back = event.buttonNumber == 3
+      var view: NSView? = hit
+
+      while let candidate = view, !(candidate is WKWebView) { view = candidate.superview }
+
+      if let page = view as? WKWebView {
+        if back { page.goBack() } else { page.goForward() }
+      } else if back {
+        goBack(nil)
+      } else {
+        goForward(nil)
+      }
+
+      return true
+    case .swipe:
+      guard let current, hit.isDescendant(of: current.content), event.deltaX != 0 else { return false }
+
+      if event.deltaX > 0 { goBack(nil) } else { goForward(nil) }
+
+      return true
+    case .scrollWheel:
+      return trackSwipe(event, over: hit)
+    default:
+      return false
+    }
+  }
+
+  /// Follows a horizontal two-finger swipe over the conversation, when the system setting allows it and nothing under the pointer
+  /// scrolls sideways, and goes back or forward once the swipe completes.
+  private func trackSwipe(_ event: NSEvent, over hit: NSView) -> Bool {
+    guard event.phase == .began, NSEvent.isSwipeTrackingFromScrollEventsEnabled, abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else { return false }
+
+    guard let current, hit.isDescendant(of: current.content), canGoBack || canGoForward else { return false }
+
+    var view: NSView? = hit
+
+    while let candidate = view, candidate !== current.content {
+      if let scroll = candidate as? NSScrollView, let document = scroll.documentView, document.frame.width > scroll.contentView.bounds.width { return false }
+
+      view = candidate.superview
+    }
+
+    event.trackSwipeEvent(options: [.lockDirection, .clampGestureAmount], dampenAmountThresholdMin: canGoForward ? -1 : 0, max: canGoBack ? 1 : 0) { [weak self] amount, _, isComplete, _ in
+      guard isComplete else { return }
+
+      MainActor.assumeIsolated {
+        if amount >= 1 { self?.goBack(nil) } else if amount <= -1 { self?.goForward(nil) }
+      }
+    }
+
+    return true
   }
 
   /// File > New Conversation: the window's blank conversation, made when it has none.
@@ -329,7 +447,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     for conversation in conversations { conversation.close() }
 
     app.closed(self)
-    conversations = []
+    history = NavigationHistory()
+
+    if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
+
+    inputMonitor = nil
   }
 }
 

@@ -1530,6 +1530,17 @@
         }
       }
     },
+    "menu.session.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
     "menu.session.deny": {
       "extractionState": "manual",
       "localizations": {
@@ -1559,6 +1570,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fast Mode"
+          }
+        }
+      }
+    },
+    "menu.session.forward": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward"
           }
         }
       }
