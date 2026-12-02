@@ -158,6 +158,8 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.filesSessionOnly, #selector(ProjectSplitController.showFileScope(_:)), tag: FileScope.session.rawValue),
       .separator(),
       item(.menuViewShowToolbar, #selector(NSWindow.toggleToolbarShown(_:))),
+      item(.menuViewShowTabBar, #selector(NSWindow.toggleTabBar(_:))),
+      item(.menuViewShowAllTabs, #selector(NSWindow.toggleTabOverview(_:)), "\\", [.command, .shift]),
       item(.menuViewCustomizeToolbar, #selector(NSWindow.runToolbarCustomizationPalette(_:))),
       .separator(),
       item(.menuViewShowArchivedSessions, #selector(SessionListCommands.toggleArchivedSessions(_:)), target: SessionListCommands.sidebar),
@@ -206,6 +208,9 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   window.items = [
     item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
     item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
+    .separator(),
+    item(.menuWindowMoveTabToNewWindow, #selector(NSWindow.moveTabToNewWindow(_:))),
+    item(.menuWindowMergeAllWindows, #selector(NSWindow.mergeAllWindows(_:))),
     .separator(),
     item(.menuWindowBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
   ]
