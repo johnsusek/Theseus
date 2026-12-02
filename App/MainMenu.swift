@@ -174,9 +174,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       .separator(),
       item(.menuViewerBack, #selector(Viewer.viewerBack(_:)), "["),
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:)), "]"),
-      item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r"),
-      .separator(),
-      item(.menuViewerShowBar, #selector(Viewer.toggleViewerBar(_:)))
+      item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r")
     ]),
     submenu(servers),
     submenu(projects),

@@ -16,7 +16,7 @@ enum ViewerTarget {
 final class Viewer: NSObject {
   static let detachedKey = "ViewerDetached"
   static let shownKey = "ViewerShown"
-  /// Posted when the bar, the detached default or the shown default changes, which every Viewer shares.
+  /// Posted when the detached default or the shown default changes, which every Viewer shares.
   static let settingsChanged = Notification.Name("ViewerSettingsChanged")
 
   private(set) var items: [ViewerItem] = []

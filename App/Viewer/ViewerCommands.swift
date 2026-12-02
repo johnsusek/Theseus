@@ -1,6 +1,6 @@
 import AppKit
 
-/// The Viewer's menu commands, the bar's buttons and the context menus of an item and of a page. They reach the Viewer of the conversation on screen
+/// The Viewer's menu commands, its toolbar buttons and the context menus of an item and of a page. They reach the Viewer of the conversation on screen
 /// through its window, or through the Viewer's own window.
 extension Viewer: NSMenuItemValidation {
   @objc func toggleViewer(_ sender: Any?) {
@@ -60,8 +60,6 @@ extension Viewer: NSMenuItemValidation {
 
     if webView.isLoading { webView.stopLoading() } else { webView.reload() }
   }
-
-  @objc func toggleViewerBar(_ sender: Any?) { ViewerViewController.showsBar.toggle() }
 
   // MARK: Context menus
 
@@ -152,9 +150,6 @@ extension Viewer: NSMenuItemValidation {
     case #selector(reloadViewerPage(_:)):
       menuItem.title = String(localized: shownPage?.webView.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
       return selected?.kind == .page
-    case #selector(toggleViewerBar(_:)):
-      menuItem.title = String(localized: ViewerViewController.showsBar ? .menuViewerHideBar : .menuViewerShowBar)
-      return true
     case #selector(showItemInConversation(_:)):
       return item(menuItem)?.turn != nil
     default:

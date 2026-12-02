@@ -16,17 +16,19 @@ extension NSToolbarItem.Identifier {
 /// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
 /// edge, stands in for the window title, which never shows. The sidebar's section holds the system sidebar toggle, and the files sidebar's
 /// section its toggle, so both sidebars run full height; New Conversation and the sidebar's sort and filter menus live in its bottom
-/// bar and can join the toolbar from Customize Toolbar, as can the Viewer toggle.
+/// bar and can join the toolbar from Customize Toolbar. The Viewer's section, over the Viewer while it is open, holds its address, navigation and Find.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   private unowned let servers: WindowServers
+  private unowned let split: ProjectSplitController
   private let planMeter: @MainActor () -> PlanMeter
 
   init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, planMeter: @escaping @MainActor () -> PlanMeter) {
     self.servers = servers
+    self.split = split
     self.planMeter = planMeter
     super.init()
     toolbar.delegate = self
@@ -52,7 +54,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
 
-  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.newConversation, .viewerToggle, .sidebarOrder, .sidebarFilter, .space] }
+  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.newConversation, .sidebarOrder, .sidebarFilter, .space] }
+
+  private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
 
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
     if itemIdentifier == .titleBreadcrumb {
@@ -62,6 +66,14 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
       item.visibilityPriority = .high
       return item
     }
+
+    if itemIdentifier == .viewerTrackingSeparator {
+      let item = NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: split.slot.viewerSplit.splitView, dividerIndex: 0)
+
+      return flag ? viewerToolbar.adopt(item) : item
+    }
+
+    if let item = viewerToolbar.item(itemIdentifier, forToolbar: flag) { return item }
 
     if itemIdentifier == .servers { return serversItem() }
 
@@ -87,7 +99,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
       .newConversation: (String(localized: .conversationNew), "plus", #selector(ProjectWindowController.newConversation(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),
-      .viewerToggle: (String(localized: .toolbarViewer), "photo.on.rectangle", #selector(Viewer.toggleViewer(_:))),
+      .viewerToggle: (String(localized: .toolbarViewer), "rectangle.rightthird.inset.filled", #selector(Viewer.toggleViewer(_:))),
       .filesToggle: (String(localized: .sidebarFiles), "sidebar.right", #selector(NSSplitViewController.toggleInspector(_:)))
     ]
     guard let (title, symbol, action) = buttons[itemIdentifier] else { return nil }

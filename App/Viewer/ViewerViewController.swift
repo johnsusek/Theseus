@@ -1,48 +1,33 @@
 import AppKit
 
 /// The Viewer's view, the same in the window's right panel and in its own window: the selected page or file over a grid of every item.
-/// The bar over them shows when the user turns it on, and while its address or Find field is in use. Dragging the rule above the
-/// grid gives it more rows.
+/// The window's toolbar holds its address, navigation and Find. Dragging the rule above the grid gives it more rows.
 final class ViewerViewController: NSViewController, NSMenuItemValidation {
-  private static let showsBarKey = "ViewerShowsBar"
   /// The least height the page or file keeps while the grid grows.
   private static let contentMinHeight = 80.0
 
-  weak var viewer: Viewer? { didSet { bar.viewer = viewer } }
-  private let bar = ViewerBar()
-  private let barRule = NSBox()
+  weak var viewer: Viewer?
+  /// The toolbar items of the window that holds the view.
+  weak var toolbar: ViewerToolbar?
   private let content = ViewerContent()
   private let strip = ViewerStrip()
   private let stripRule = NSBox()
   private let divider = ViewerDivider()
-  private var contentBelowBar = NSLayoutConstraint()
-  private var contentAtTop = NSLayoutConstraint()
   private var contentToStrip = NSLayoutConstraint()
   private var contentToBottom = NSLayoutConstraint()
   private var stripHeight = NSLayoutConstraint()
   private var dragStartHeight = 0.0
 
-  /// Whether every Viewer shows its bar, kept across launches.
-  static var showsBar: Bool {
-    get { UserDefaults.standard.bool(forKey: showsBarKey) }
-    set {
-      UserDefaults.standard.set(newValue, forKey: showsBarKey)
-      NotificationCenter.default.post(name: Viewer.settingsChanged, object: nil)
-    }
-  }
-
   override func loadView() {
     view = NSView()
 
-    for rule in [barRule, stripRule] { rule.boxType = .separator }
+    stripRule.boxType = .separator
 
-    for subview in [bar, barRule, content, stripRule, strip, divider] as [NSView] {
+    for subview in [content, stripRule, strip, divider] as [NSView] {
       subview.translatesAutoresizingMaskIntoConstraints = false
       view.addSubview(subview)
     }
 
-    contentBelowBar = content.topAnchor.constraint(equalTo: barRule.bottomAnchor)
-    contentAtTop = content.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
     contentToStrip = content.bottomAnchor.constraint(equalTo: stripRule.topAnchor)
     contentToBottom = content.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     stripHeight = strip.heightAnchor.constraint(equalToConstant: ViewerStrip.height)
@@ -53,9 +38,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
       view.widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
       view.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
       content.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.contentMinHeight),
-      bar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-      barRule.topAnchor.constraint(equalTo: bar.bottomAnchor),
-      barRule.heightAnchor.constraint(equalToConstant: 1),
+      content.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
       contentToStrip,
       stripRule.heightAnchor.constraint(equalToConstant: 1),
       stripRule.bottomAnchor.constraint(equalTo: strip.topAnchor),
@@ -63,20 +46,15 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
       strip.bottomAnchor.constraint(equalTo: view.bottomAnchor),
       divider.centerYAnchor.constraint(equalTo: stripRule.centerYAnchor),
       divider.heightAnchor.constraint(equalToConstant: 7)
-    ] + [bar, barRule, content, stripRule, strip, divider].flatMap { [$0.leadingAnchor.constraint(equalTo: view.leadingAnchor), $0.trailingAnchor.constraint(equalTo: view.trailingAnchor)] })
+    ] + [content, stripRule, strip, divider].flatMap { [$0.leadingAnchor.constraint(equalTo: view.leadingAnchor), $0.trailingAnchor.constraint(equalTo: view.trailingAnchor)] })
 
-    bar.onFind = { [unowned self] text, backwards in content.file.find(text, backwards: backwards) }
-    bar.onCancel = { [unowned self] in
-      refresh()
-      focusContent()
-    }
-    bar.onEndEditing = { [unowned self] in refresh() }
     divider.onBegin = { [unowned self] in dragStartHeight = strip.frame.height }
     divider.onDrag = { [unowned self] rise in resizeStrip(to: dragStartHeight + rise) }
     content.onLoad = { [unowned self] in viewer?.selectedId.map { viewer?.present($0) } }
     content.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
+    content.file.onLink = { [unowned self] target in viewer?.show(target) }
     strip.onPresent = { [unowned self] id in viewer?.present(id) }
     strip.menuForItem = { [unowned self] id in
       let menu = NSMenu()
@@ -97,28 +75,25 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   func stop() { content.file.stop() }
 
-  /// Brings the view in line with the Viewer: its items, what is selected and whether the bar shows.
+  /// Brings the view in line with the Viewer: its items and what is selected, in the view and in its window's toolbar.
   func refresh() {
     guard isViewLoaded, let viewer else { return }
 
     let items = viewer.items
     let showsStrip = !items.isEmpty
-    let showsBar = Self.showsBar || bar.isEditing
     let selected = viewer.selected
 
     strip.isHidden = !showsStrip
     stripRule.isHidden = !showsStrip
     divider.isHidden = !showsStrip
-    bar.isHidden = !showsBar
-    barRule.isHidden = !showsBar
 
     if stripHeight.constant != ViewerStrip.height { stripHeight.constant = ViewerStrip.height }
 
     swap(contentToStrip, contentToBottom, to: showsStrip)
-    swap(contentBelowBar, contentAtTop, to: showsBar)
     strip.show(items, selected: viewer.selectedId, thumbnails: viewer.thumbnails)
     content.show(showing(selected, in: viewer))
-    bar.show(barContent(selected, in: viewer))
+
+    if let toolbar, toolbar.controller === self { toolbar.content = toolbarContent(selected, in: viewer) }
 
     if view.window?.windowController is ViewerWindowController { view.window?.title = selected?.label ?? String(localized: .viewerTitle) }
   }
@@ -153,7 +128,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     return .still(selected, viewer.thumbnails.image(for: selected))
   }
 
-  private func barContent(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerBar.Content {
+  private func toolbarContent(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerToolbar.Content {
     guard let selected else { return .address }
 
     if selected.kind == .file { return .file(name: selected.label, path: selected.address, isMarkdown: ViewerFileView.isMarkdown(URL(filePath: selected.address))) }
@@ -163,16 +138,16 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     return .page(address: page.isBlank ? "" : page.url?.absoluteString ?? "", canGoBack: page.webView.canGoBack, canGoForward: page.webView.canGoForward, isLoading: page.webView.isLoading)
   }
 
-  /// Shows the bar, also while it is turned off, and puts the keyboard in its address field.
+  /// Puts the keyboard in the window's address field.
   func focusAddress() {
     loadViewIfNeeded()
-    bar.isHidden = false
-    bar.focusAddress()
-    refresh()
+    toolbar?.focusAddress()
   }
 
+  func find(_ text: String, backwards: Bool) { content.file.find(text, backwards: backwards) }
+
   /// Gives the keyboard to the page or file showing.
-  private func focusContent() {
+  func focusContent() {
     guard let viewer else { return }
 
     if let page = viewer.shownPage { view.window?.makeFirstResponder(page.webView) } else if viewer.selected?.kind == .file { view.window?.makeFirstResponder(content.file.focusView) }
@@ -182,18 +157,14 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   private var findsInFile: Bool { viewer?.selected?.kind == .file && content.file.isMarkdown }
 
-  /// WKWebView has no find bar of its own, so the menu's find items drive the field in the bar while a Markdown file shows. The bar
-  /// shows for it while it is turned off.
+  /// WKWebView has no find bar of its own, so the menu's find items drive the toolbar's Find field while a Markdown file shows.
   override func performTextFinderAction(_ sender: Any?) {
     guard findsInFile, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
 
     switch action {
-    case .showFindInterface:
-      bar.isHidden = false
-      _ = bar.focusFind()
-      refresh()
-    case .nextMatch: content.file.find(bar.findText, backwards: false)
-    case .previousMatch: content.file.find(bar.findText, backwards: true)
+    case .showFindInterface: _ = toolbar?.focusFind()
+    case .nextMatch: find(toolbar?.findText ?? "", backwards: false)
+    case .previousMatch: find(toolbar?.findText ?? "", backwards: true)
     case .hideFindInterface: focusContent()
     default: break
     }

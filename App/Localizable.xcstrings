@@ -2355,17 +2355,6 @@
         }
       }
     },
-    "menu.viewer.hideBar": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Address Bar"
-          }
-        }
-      }
-    },
     "menu.viewer.newPage": {
       "extractionState": "manual",
       "localizations": {
@@ -2406,17 +2395,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove from Viewer"
-          }
-        }
-      }
-    },
-    "menu.viewer.showBar": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Address Bar"
           }
         }
       }

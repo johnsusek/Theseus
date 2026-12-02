@@ -15,7 +15,7 @@ extension Viewer {
   /// On screen in the panel or in its own window.
   var isOnScreen: Bool { isPlaced && wantsShown && conversation.isShown }
   /// The view for the window's right panel, while the Viewer is shown attached.
-  var attachedController: NSViewController? { isPlaced && wantsShown && !isDetached ? viewController : nil }
+  var attachedController: ViewerViewController? { isPlaced && wantsShown && !isDetached ? viewController : nil }
 
   /// Brings the Viewer on screen where it was last kept, without taking the keyboard. A conversation off screen, such as one whose
   /// browser tools run in the background, leaves the panel as the user set it.

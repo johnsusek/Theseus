@@ -1,14 +1,13 @@
 import AppKit
 
-/// Holds the conversation on screen, and the bottom panel under it.
+/// Holds the conversation and the Viewer, and the bottom panel under both, between the sidebars.
 final class ConversationSlot: NSViewController, NSSplitViewDelegate {
   private static let panelHeightKey = "BottomPanelHeight"
   let panel: BottomPanel
   /// Runs when the panel hides while it has the keyboard.
   var onPanelFocusLost: () -> Void = {}
   private let split = NSSplitView()
-  /// Holds the conversation on screen.
-  private let holder = NSView()
+  let viewerSplit = ViewerSplit()
   private let panelView: PanelView
 
   init(servers: WindowServers, runner: PreviewServers) {
@@ -25,8 +24,9 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
     split.isVertical = false
     split.dividerStyle = .thin
     split.delegate = self
-    split.addArrangedSubview(holder)
-    // The conversation takes the window's growth and the panel keeps its height.
+    addChild(viewerSplit)
+    split.addArrangedSubview(viewerSplit.view)
+    // The conversation and Viewer take the window's growth and the panel keeps its height.
     split.setHoldingPriority(.defaultLow - 1, forSubviewAt: 0)
     panelView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
     view = split
@@ -70,6 +70,7 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
   }
 
   func show(_ content: NSView) {
+    let holder = viewerSplit.holder
     guard content.superview !== holder else { return }
 
     _ = view
