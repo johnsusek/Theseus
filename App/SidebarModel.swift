@@ -77,8 +77,8 @@ var systemSidebar: (textPoints: Double, rowHeight: Double) {
   }
 }
 
-/// The list styles, kept in UserDefaults: the session sidebar's, which every window draws, the sessions popover's own sort, grouping
-/// and filters, and the projects popover's.
+/// The list styles, kept in UserDefaults: the session sidebar's, which every window draws apart from its filters, the sessions
+/// popover's own sort, grouping and filters, and the projects popover's.
 @MainActor @Observable
 final class SidebarSettings {
   static let shared = SidebarSettings()

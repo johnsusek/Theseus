@@ -6,8 +6,8 @@ final class FilesPanel: NSViewController {
   let files: FileSidebar
   private let filterBar = SidebarFilterBar()
 
-  init(root: URL) {
-    files = FileSidebar(root: root)
+  init(root: URL, filters: WindowFilters) {
+    files = FileSidebar(root: root, filters: filters)
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -31,14 +31,14 @@ final class FilesPanel: NSViewController {
       filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       filterBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
-    filterBar.show(query: files.query, sortMenu: nil) {
+    filterBar.show(query: files.query, sortMenu: nil) { [unowned self] in
       let menu = NSMenu(title: String(localized: .sidebarFilterFiles))
 
       for (title, scope) in [(String(localized: .filesUncommittedOnly), FileScope.uncommitted), (String(localized: .filesSessionOnly), .session)] {
         menu.addItem(withTitle: title, action: #selector(ProjectSplitController.showFileScope(_:)), keyEquivalent: "").tag = scope.rawValue
       }
 
-      return (menu, FileFilter.shared.scope != .all)
+      return (menu, files.filters.fileScope != .all)
     }
   }
 }

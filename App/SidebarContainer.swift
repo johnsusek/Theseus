@@ -1,12 +1,23 @@
 import AppKit
+import Observation
+
+/// A project window's own filters for its two sidebars, kept with the window's restorable state.
+@MainActor @Observable
+final class WindowFilters {
+  /// Hours since a session's last message, nil for any time.
+  var messageAge: Int?
+  var fileScope = FileScope.all
+}
 
 /// A project window's left sidebar: the session list over the filter bar.
 final class SidebarContainer: NSViewController {
   let sessions: SessionSidebar
+  let commands: SessionListCommands
   private let filterBar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
 
-  init(sessions: SessionSidebar) {
+  init(sessions: SessionSidebar, commands: SessionListCommands) {
     self.sessions = sessions
+    self.commands = commands
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -21,7 +32,7 @@ final class SidebarContainer: NSViewController {
     stack.alignment = .width
     stack.spacing = 0
     view = stack
-    filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(.sidebar)) { Self.filterState() }
+    filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in filterState() }
     keepCurrent(self) { $0.followFilterBar() }
   }
 
@@ -37,5 +48,5 @@ final class SidebarContainer: NSViewController {
   }
 
   /// The sessions filter menu, by message age, and whether it is on. Read inside `keepCurrent`, so a caller follows the setting.
-  static func filterState() -> (menu: NSMenu, isOn: Bool) { (SidebarMenu.messageAge.menu(.sidebar), SidebarSettings.shared.style.messageAge != nil) }
+  func filterState() -> (menu: NSMenu, isOn: Bool) { (SidebarMenu.messageAge.menu(commands), commands.style.messageAge != nil) }
 }

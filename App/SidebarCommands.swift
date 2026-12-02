@@ -25,8 +25,9 @@ enum SidebarMenu: CaseIterable {
 }
 
 /// Items for the View menu, the sidebar's bar, the toolbar's sidebar menus and the sessions popover, aimed at the list `commands` changes.
+/// With no `commands`, as in the View menu, they reach the front window's sidebar.
 @MainActor
-func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands) -> [NSMenuItem] {
+func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> [NSMenuItem] {
   let item = { (title: String, action: Selector, tag: Int) in
     let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
     item.tag = tag
@@ -46,21 +47,37 @@ func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands) -> [
   }
 }
 
-/// Sort, grouping, filter and row commands for one session list: the sidebar, which every project window draws, or the sessions
-/// popover, which has its own. They apply while a project window is in front.
+/// Sort, grouping, filter and row commands for one session list: a project window's sidebar, whose filter is its own and the rest
+/// shared by every window, or the sessions popover, which has its own. They apply while a project window is in front.
 @MainActor
 final class SessionListCommands: NSObject, NSMenuItemValidation {
-  static let sidebar = SessionListCommands(\.style)
-  static let picker = SessionListCommands(\.pickerStyle)
-  private let path: ReferenceWritableKeyPath<SidebarSettings, SidebarStyle>
+  static let picker = SessionListCommands(get: { SidebarSettings.shared.pickerStyle }, set: { SidebarSettings.shared.pickerStyle = $0 })
+  private let get: () -> SidebarStyle
+  private let set: (SidebarStyle) -> Void
 
-  private var style: SidebarStyle {
-    get { SidebarSettings.shared[keyPath: path] }
-    set { SidebarSettings.shared[keyPath: path] = newValue }
+  var style: SidebarStyle {
+    get { get() }
+    set { set(newValue) }
   }
 
-  private init(_ path: ReferenceWritableKeyPath<SidebarSettings, SidebarStyle>) {
-    self.path = path
+  private init(get: @escaping () -> SidebarStyle, set: @escaping (SidebarStyle) -> Void) {
+    self.get = get
+    self.set = set
+  }
+
+  /// A window's sidebar: the shared style with the window's message age.
+  convenience init(sidebar filters: WindowFilters) {
+    self.init(get: {
+      var style = SidebarSettings.shared.style
+      style.messageAge = filters.messageAge
+      return style
+    }, set: { style in
+      var shared = style
+      shared.messageAge = nil
+      filters.messageAge = style.messageAge
+
+      if shared != SidebarSettings.shared.style { SidebarSettings.shared.style = shared }
+    })
   }
 
   @objc func sortSidebar(_ sender: NSMenuItem) {

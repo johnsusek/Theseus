@@ -76,6 +76,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sessionPopover.onClose = { [unowned self] in chrome?.breadcrumb.session.isOpen = false }
     keepCurrent(self) { $0.refreshSidebar() }
     keepCurrent(self) { $0.retitle() }
+    keepCurrent(self) { host in
+      _ = (host.split.filters.messageAge, host.split.filters.fileScope)
+      host.window?.invalidateRestorableState()
+    }
     inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
       // Local monitors run on the main thread.
       nonisolated(unsafe) let incoming = event
@@ -389,7 +393,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private func refreshSidebar() {
     guard !isClosed else { return }
 
-    let style = SidebarSettings.shared.style
+    let style = split.container.commands.style
     let pickerStyle = SidebarSettings.shared.shownPickerStyle
 
     if style.messageAge == nil, pickerStyle.messageAge == nil {
@@ -409,6 +413,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
     if let current, let target = current.target(forAction: action) { return target }
 
+    if split.container.commands.responds(to: action) { return split.container.commands }
+
     return super.supplementalTarget(forAction: action, sender: sender)
   }
 
@@ -427,6 +433,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     state.encode(project.path as NSString, forKey: ProjectWindowRestoration.projectKey)
 
     if let id = current?.restorableSessionId { state.encode(id as NSString, forKey: ProjectWindowRestoration.sessionKey) }
+
+    state.encode(split.filters.messageAge ?? 0, forKey: ProjectWindowRestoration.messageAgeKey)
+    state.encode(split.filters.fileScope.rawValue, forKey: ProjectWindowRestoration.fileScopeKey)
+  }
+
+  func window(_ window: NSWindow, didDecodeRestorableState state: NSCoder) {
+    let hours = state.decodeInteger(forKey: ProjectWindowRestoration.messageAgeKey)
+    split.filters.messageAge = hours > 0 ? hours : nil
+    split.filters.fileScope = FileScope(rawValue: state.decodeInteger(forKey: ProjectWindowRestoration.fileScopeKey)) ?? .all
   }
 
   func windowDidMove(_ notification: Notification) {
@@ -466,6 +481,7 @@ final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
   let sidebar = SessionSidebar()
+  let filters = WindowFilters()
   let container: SidebarContainer
   let slot: ConversationSlot
   let sidebarItem: NSSplitViewItem
@@ -479,8 +495,8 @@ final class ProjectSplitController: NSSplitViewController {
 
   init(project: URL, servers: WindowServers, runner: PreviewServers) {
     slot = ConversationSlot(servers: servers, runner: runner)
-    container = SidebarContainer(sessions: sidebar)
-    filesPanel = FilesPanel(root: project)
+    container = SidebarContainer(sessions: sidebar, commands: SessionListCommands(sidebar: filters))
+    filesPanel = FilesPanel(root: project, filters: filters)
     sidebarItem = NSSplitViewItem(sidebarWithViewController: container)
     contentItem = NSSplitViewItem(viewController: slot)
     filesItem = NSSplitViewItem(inspectorWithViewController: filesPanel)
@@ -558,12 +574,12 @@ final class ProjectSplitController: NSSplitViewController {
   /// Turns on the files filter the item's tag names, or off when it is already on.
   @objc func showFileScope(_ sender: NSMenuItem) {
     let scope = FileScope(rawValue: sender.tag) ?? .all
-    FileFilter.shared.scope = FileFilter.shared.scope == scope ? .all : scope
+    filters.fileScope = filters.fileScope == scope ? .all : scope
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
     if item.action == #selector(showFileScope(_:)) {
-      (item as? NSMenuItem)?.state = FileFilter.shared.scope.rawValue == item.tag ? .on : .off
+      (item as? NSMenuItem)?.state = filters.fileScope.rawValue == item.tag ? .on : .off
       return !filesItem.isCollapsed
     }
 
@@ -592,6 +608,8 @@ final class ShownModel {
 final class ProjectWindowRestoration: NSObject, NSWindowRestoration {
   static let projectKey = "project"
   static let sessionKey = "session"
+  static let messageAgeKey = "messageAge"
+  static let fileScopeKey = "fileScope"
 
   static func restoreWindow(withIdentifier identifier: NSUserInterfaceItemIdentifier, state: NSCoder, completionHandler: @escaping (NSWindow?, (any Error)?) -> Void) {
     let path = state.decodeObject(of: NSString.self, forKey: projectKey) as String?

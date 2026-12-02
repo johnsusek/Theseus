@@ -56,7 +56,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
   /// The sessions filter menu. Its symbol fills while a filter is on.
   private func showFilter(_ item: NSMenuToolbarItem) {
-    let state = SidebarContainer.filterState()
+    let state = split.container.filterState()
     item.label = state.menu.title
     item.toolTip = state.menu.title
     item.image = NSImage(systemSymbolName: state.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle", accessibilityDescription: state.menu.title)
@@ -123,7 +123,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
         item.label = title
         item.toolTip = title
         item.image = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: title)
-        item.menu = SidebarMenu.order.menu(.sidebar)
+        item.menu = SidebarMenu.order.menu(split.container.commands)
       }
 
       return item

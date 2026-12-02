@@ -23,16 +23,6 @@ enum FileScope: Int {
   case all, uncommitted, session
 }
 
-/// The file trees' scope. Every window follows it, and it is remembered.
-@MainActor @Observable
-final class FileFilter {
-  static let shared = FileFilter()
-
-  var scope = FileScope(rawValue: UserDefaults.standard.integer(forKey: "FilesScope")) ?? .all {
-    didSet { UserDefaults.standard.set(scope.rawValue, forKey: "FilesScope") }
-  }
-}
-
 /// The project's files as an outline. Folders list when first expanded and follow their changes on disk; expanded folders are
 /// remembered per project, and filtering leaves them as they were. Selecting a file previews it, Return or a double-click opens it
 /// and Space shows Quick Look. Files Claude changed in the shown session carry a dot, as do the folders holding them, and
@@ -41,6 +31,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   static let skippedNames: Set<String> = [".git", ".DS_Store"]
   let root: URL
   let rootPath: String
+  let filters: WindowFilters
   let outline = FileOutlineView()
   let quickLook = FolderQuickLookController()
   let undoStack = UndoManager()
@@ -85,7 +76,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     set { UserDefaults.standard.set(newValue.sorted(), forKey: expandedKey) }
   }
 
-  init(root: URL) {
+  init(root: URL, filters: WindowFilters) {
+    self.filters = filters
     self.root = root.standardizedFileURL
     rootPath = self.root.path
     super.init(nibName: nil, bundle: nil)
@@ -122,7 +114,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.setAccessibilityLabel(String(localized: .sidebarFiles))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
-    keepCurrent(self) { $0.filter(FileFilter.shared.scope) }
+    keepCurrent(self) { $0.filter($0.filters.fileScope) }
     outline.registerForDraggedTypes([.fileURL] + DroppedContent.pasteboardTypes)
     outline.setDraggingSourceOperationMask([.copy, .link, .generic], forLocal: false)
     outline.setDraggingSourceOperationMask(.every, forLocal: true)
