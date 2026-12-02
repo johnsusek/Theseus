@@ -42,8 +42,9 @@ struct SidebarModelTests {
     var style = SidebarStyle()
     style.grouping = .date
 
-    // Now is 08:00 UTC, so 20 hours back is yesterday.
-    #expect(layout(sessions([("today", 60), ("yesterday", 20 * 60), ("week", 3 * 1440), ("old", 30 * 1440)]), style) == ["Today: today", "Yesterday: yesterday", "Previous 7 Days: week", "Older: old"])
+    // Now is 08:00 UTC, so 20 hours back is yesterday. Sessions active within the last 8 hours go in hour groups.
+    let roots = sessions([("hour", 30), ("two", 90), ("four", 3 * 60), ("eight", 7 * 60), ("yesterday", 20 * 60), ("week", 3 * 1440), ("old", 30 * 1440)])
+    #expect(layout(roots, style) == ["Last Hour: hour", "Last 2 Hours: two", "Last 4 Hours: four", "Last 8 Hours: eight", "Yesterday: yesterday", "Previous 7 Days: week", "Older: old"])
   }
 
   @Test func groupsByStatusWithUnreadInsideIdle() {

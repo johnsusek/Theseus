@@ -206,8 +206,9 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
     sections.append(SidebarSection(title: pinned.isEmpty ? nil : String(localized: .sidebarSessions), sessions: rest))
   case .date:
     let today = calendar.startOfDay(for: now)
-    let starts = [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
-    let titles = [String(localized: .dateToday), String(localized: .dateYesterday), String(localized: .sidebarSectionPreviousWeek), String(localized: .sidebarSectionOlder)]
+    let hours = [1, 2, 4, 8]
+    let starts = hours.map { now.addingTimeInterval(Double(-$0) * 3600) } + [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
+    let titles = hours.map(SidebarStyle.messageAgeTitle) + [String(localized: .dateToday), String(localized: .dateYesterday), String(localized: .sidebarSectionPreviousWeek), String(localized: .sidebarSectionOlder)]
 
     for (index, title) in titles.enumerated() {
       sections.append(SidebarSection(title: title, sessions: rest.filter { session in starts.firstIndex { session.lastActive >= $0 } == index }))
