@@ -1365,17 +1365,6 @@
         }
       }
     },
-    "menu.file.newTab": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Tab"
-          }
-        }
-      }
-    },
     "menu.file.newWindow": {
       "extractionState": "manual",
       "localizations": {
@@ -2168,17 +2157,6 @@
         }
       }
     },
-    "menu.view.showAllTabs": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show All Tabs"
-          }
-        }
-      }
-    },
     "menu.view.showArchivedSessions": {
       "extractionState": "manual",
       "localizations": {
@@ -2263,17 +2241,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Sidebar"
-          }
-        }
-      }
-    },
-    "menu.view.showTabBar": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Tab Bar"
           }
         }
       }
@@ -2487,17 +2454,6 @@
         }
       }
     },
-    "menu.window.mergeAllWindows": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Merge All Windows"
-          }
-        }
-      }
-    },
     "menu.window.minimize": {
       "extractionState": "manual",
       "localizations": {
@@ -2505,17 +2461,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Minimize"
-          }
-        }
-      }
-    },
-    "menu.window.moveTabToNewWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move Tab to New Window"
           }
         }
       }

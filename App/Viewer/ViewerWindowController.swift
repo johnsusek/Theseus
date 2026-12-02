@@ -23,7 +23,6 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSTool
     window.titleVisibility = .hidden
     window.title = String(localized: .viewerTitle)
     window.isReleasedWhenClosed = false
-    window.tabbingMode = .disallowed
     window.contentMinSize = NSSize(width: 320, height: 240)
     window.delegate = self
     window.center()

@@ -19,7 +19,6 @@ final class DesktopSetupWindowController: NSWindowController {
     window.title = String(localized: .desktopSetupTitle)
     window.isReleasedWhenClosed = false
     window.isRestorable = false
-    window.tabbingMode = .disallowed
     window.contentView = checklist
     window.layoutIfNeeded()
     window.center()

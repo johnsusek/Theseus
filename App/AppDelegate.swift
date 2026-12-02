@@ -156,19 +156,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     NSDocumentController.shared.noteNewRecentDocumentURL(project)
   }
 
-  /// A new project window or an explicit tab, showing the session's conversation or a blank one.
-  func openWindow(for project: URL, session: Session? = nil, tabOf parent: NSWindow? = nil) {
+  /// A new window of `project`, showing `session`'s conversation or a blank one.
+  func openWindow(for project: URL, session: Session? = nil) {
     let host = ProjectWindowController(app: self, project: project.standardizedFileURL)
 
     windows.append(host)
     host.show(ConversationController(app: self, host: host, session: session))
-
-    if let parent, let tab = host.window {
-      parent.addTabbedWindow(tab, ordered: .above)
-      tab.makeKeyAndOrderFront(nil)
-    } else {
-      host.open()
-    }
+    host.open()
   }
 
   /// The frontmost window showing the project.
