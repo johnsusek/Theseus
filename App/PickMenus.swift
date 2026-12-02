@@ -1,6 +1,6 @@
 import AppKit
 
-/// The model, effort and permission mode menus in a row: large above a blank conversation's prompt, small inside the prompt once it has started.
+/// The model, effort and permission mode menus in a row inside the prompt.
 final class PickMenus: NSStackView {
   let model = NSPopUpButton(frame: .zero, pullsDown: true)
   let effort = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -8,23 +8,20 @@ final class PickMenus: NSStackView {
   /// The items of a menu, asked for when it is about to open.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
 
-  init(isSmall: Bool) {
+  init() {
     super.init(frame: .zero)
-    spacing = isSmall ? 10 : 12
+    spacing = 10
 
     for (menu, kind, label) in [(model, SessionMenu.model, String(localized: .menuSessionModel)), (effort, .effort, String(localized: .menuSessionEffort)), (mode, .mode, String(localized: .menuSessionPermissionMode))] {
       menu.tag = kind.rawValue
       menu.isBordered = false
-      menu.font = .systemFont(ofSize: isSmall ? NSFont.smallSystemFontSize : NSFont.systemFontSize)
+      menu.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
       menu.toolTip = label
       menu.setAccessibilityLabel(label)
       menu.addItem(withTitle: "")
-      (menu.cell as? NSPopUpButtonCell)?.arrowPosition = isSmall ? .arrowAtBottom : .noArrow
-
-      if isSmall {
-        menu.contentTintColor = .secondaryLabelColor
-        menu.setContentCompressionResistancePriority(.required, for: .horizontal)
-      }
+      (menu.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
+      menu.contentTintColor = .secondaryLabelColor
+      menu.setContentCompressionResistancePriority(.required, for: .horizontal)
 
       NotificationCenter.default.addObserver(self, selector: #selector(fillMenu(_:)), name: NSPopUpButton.willPopUpNotification, object: menu)
       addArrangedSubview(menu)

@@ -75,12 +75,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.prompt.desktop.action = #selector(DesktopPresenter.showPrivateDesktop(_:))
     content.prompt.meter.onClick = { [unowned self] in showContext() }
 
-    for menus in [content.picks.menus, content.prompt.menus] {
-      menus.menuItems = { [unowned self] kind in
-        if kind == .model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
+    content.prompt.menus.menuItems = { [unowned self] kind in
+      if kind == .model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
 
-        return menuItems(kind)
-      }
+      return menuItems(kind)
     }
 
     content.historyPage.history.onOpen = { [unowned self] picked in
@@ -205,10 +203,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       content.prompt.textView.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
     }
 
-    content.picks.isHidden = !isBlank || live == nil
-    // Past the first prompt the picks move into the prompt, so the model, effort and mode a conversation runs in always show,
-    // before its first send too, when they are the settings its next launch passes.
-    content.prompt.menus.isHidden = isBlank || owner != nil
+    content.prompt.menus.isHidden = owner != nil
 
     if let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
 
@@ -219,7 +214,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     let effortTitle = pickedModel?.supportedEffortLevels?.isEmpty == false ? pickedEffort.map(effortName) ?? "" : ""
     let modeTitle = pickedMode.map(modeName) ?? (awaitsLaunch ? "" : String(localized: .conversationUnknownMode))
 
-    for menus in [content.picks.menus, content.prompt.menus] { menus.show(model: modelTitle, effort: effortTitle, mode: modeTitle, isFast: pickedFast) }
+    content.prompt.menus.show(model: modelTitle, effort: effortTitle, mode: modeTitle, isFast: pickedFast)
 
     content.prompt.prefixes = favoritePrefixes()
 
@@ -565,9 +560,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     guard let mode = (sender.representedObject as? String).map(PermissionMode.init(rawValue:)) else { return }
 
     // A mode picked for a new conversation is what the next one starts in; one picked partway through, say Plan for one question, is not.
-    let isSetup = !content.picks.isHidden
-
-    change(String(localized: .conversationModeFailed), remembers: isSetup) { $0.permissionMode = mode } with: { try await $0.setPermissionMode(mode) }
+    change(String(localized: .conversationModeFailed), remembers: isBlank) { $0.permissionMode = mode } with: { try await $0.setPermissionMode(mode) }
   }
 
   @objc func toggleFastMode(_ sender: Any?) {

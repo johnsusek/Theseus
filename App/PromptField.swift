@@ -11,8 +11,8 @@ final class PromptField: NSView, NSTextViewDelegate {
   let desktop = StatusChip()
   /// The favorite a draft starts with, in place of its code.
   let prefix = StatusChip()
-  /// Once the conversation has started: its model, effort and permission mode.
-  let menus = PickMenus(isSmall: true)
+  /// The conversation's model, effort and permission mode.
+  let menus = PickMenus()
   /// Favorites whose code a draft can start with, and their chip titles.
   var prefixes: [Favorite: String] = [:]
   /// The favorite whose code the draft started with. Sending applies it before the text goes out.
@@ -192,6 +192,8 @@ final class PromptField: NSView, NSTextViewDelegate {
       scrollView.trailingAnchor.constraint(equalTo: trailing.leadingAnchor, constant: -8),
       trailing.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.padding),
       trailing.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.padding),
+      // One line tall even with Send hidden, so the menus center on the text's first line.
+      trailing.heightAnchor.constraint(equalToConstant: Self.oneLineHeight),
       button.widthAnchor.constraint(equalToConstant: Self.oneLineHeight),
       button.heightAnchor.constraint(equalToConstant: Self.oneLineHeight)
     ])

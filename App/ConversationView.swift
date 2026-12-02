@@ -1,12 +1,11 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// A conversation window's content: the transcript and the prompt field floating over its bottom edge, with a blank conversation's picks just above the prompt.
+/// A conversation window's content: the transcript and the prompt field floating over its bottom edge.
 /// The history covers it all on the window's own background.
 final class ConversationView: NSView {
   let transcript = TranscriptView()
   let prompt = PromptField()
-  let picks = NewConversationView()
   let historyPage = HistoryPage()
   private let backdrop = NSBox()
   private let dropFrame = NSBox()
@@ -32,7 +31,7 @@ final class ConversationView: NSView {
     showsHistory = false
     registerForDraggedTypes([.fileURL, .png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier)])
 
-    for view in [transcript, picks, prompt, backdrop, historyPage, dropFrame] {
+    for view in [transcript, prompt, backdrop, historyPage, dropFrame] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -58,10 +57,7 @@ final class ConversationView: NSView {
       dropFrame.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 4),
       dropFrame.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
       dropFrame.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-      dropFrame.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
-      picks.leadingAnchor.constraint(equalTo: prompt.leadingAnchor, constant: 8),
-      picks.trailingAnchor.constraint(equalTo: prompt.trailingAnchor, constant: -8),
-      picks.bottomAnchor.constraint(equalTo: prompt.topAnchor, constant: -10)
+      dropFrame.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4)
     ])
   }
 
