@@ -124,7 +124,7 @@ enum DesktopTools {
         try FileManager.default.copyItem(at: source, to: copy)
         return "Installed and launched \(try await send("install", [copy.path], session))."
       },
-      tool("desktop_run", "Runs a zsh command as the Private Desktop's account and returns its output; never send Apple events (osascript, tell application) to other apps, since nobody there can answer the Automation prompt and each one is saved as a denial.", ["command": ["type": "string"]], asksPermission: true) { call, session in
+      tool("desktop_run", "Runs a zsh command as the Private Desktop's account and returns its output, killing it after 60 seconds (start servers with `nohup COMMAND > LOG 2>&1 &`); never send Apple events (osascript, tell application) to other apps, since nobody there can answer the Automation prompt and each one is saved as a denial.", ["command": ["type": "string"]], asksPermission: true) { call, session in
         let output = try await send("run", [try call.string("command")], session)
         return HostToolResult(output.isEmpty ? "Done, no output." : output)
       }
