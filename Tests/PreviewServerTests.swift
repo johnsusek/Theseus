@@ -10,6 +10,17 @@ import Testing
     return folder
   }
 
+  private func records() -> URL { FileManager.default.temporaryDirectory.appending(path: "PreviewServerTests-records-\(UUID().uuidString)") }
+
+  /// Whether the group is gone within `limit`: a killed leader stays a zombie until the runner reaps it.
+  private func groupEnds(_ group: pid_t, limit: Duration = .seconds(5)) async -> Bool {
+    let deadline = ContinuousClock.now + limit
+
+    while kill(-group, 0) == 0, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(50)) }
+
+    return kill(-group, 0) != 0
+  }
+
   @Test func readsTheDesktopAppsFieldsAndComments() throws {
     let folder = try project("""
       {
@@ -45,7 +56,7 @@ import Testing
         {"name": "files", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "48212"], "port": 48212}
       ]}
       """)
-    let runner = PreviewServers()
+    let runner = PreviewServers(records: records())
     var failures: [String] = []
     runner.onFailure = { failures.append($0.name) }
 
@@ -63,7 +74,7 @@ import Testing
     let broken = try #require(runner.server(named: "broken", in: folder))
     #expect(broken.failed && broken.needsAttention && broken.exitCode == 3)
     #expect(broken.menuStatus(now: .now)?.hasPrefix("Exit 3 after") == true)
-    #expect(runner.logText(broken, lines: 1, onlyErrors: false, search: nil) == "boom")
+    #expect(runner.logText(broken, lines: 3, onlyErrors: false, search: nil) == "boom\n\n# broken exited (3) before http://localhost:48211 answered.")
     #expect(failures == ["broken"])
 
     async let firstStart = runner.start("files", in: folder)
@@ -92,5 +103,102 @@ import Testing
     #expect(durationText(.seconds(10)) == "10s")
     #expect(durationText(.seconds(3599)) == "59m 59s")
     #expect(durationText(.seconds(7384)) == "2h 3m")
+  }
+
+  @Test func aStartThatFailsSaysWhyInItsLog() async throws {
+    let folder = try project("""
+      {"configurations": [
+        {"name": "taken", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "48215"], "port": 48216, "autoPort": false},
+        {"name": "holder", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "48216"], "port": 48216}
+      ]}
+      """)
+    let runner = PreviewServers(records: records())
+    let holder = try await runner.start("holder", in: folder)
+
+    await #expect(throws: ToolFailure.self) { try await runner.start("taken", in: folder) }
+
+    let taken = try #require(runner.server(named: "taken", in: folder))
+    #expect(taken.failed && !taken.isRunning && taken.processId == nil)
+    #expect(taken.startFailure?.contains("already answers") == true)
+    #expect(runner.logText(taken, lines: 1, onlyErrors: false, search: nil).contains("already answers"))
+
+    runner.stop(holder)
+    await runner.wait(for: holder, limit: .seconds(10))
+    #expect(!holder.failed)
+  }
+
+  @Test func stoppingAGroupKillsWhatIgnoresTheSignal() async throws {
+    let directory = records()
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+    // An ignored signal stays ignored across exec, so the shell and both sleeps shrug off SIGTERM.
+    let stubborn = try await startLogged("trap '' TERM; sleep 60 & sleep 60", in: directory, log: directory.appending(path: "stubborn.log")) { _ in }
+    let polite = try await startLogged("sleep 60 & sleep 60", in: directory, log: directory.appending(path: "polite.log")) { _ in }
+
+    #expect(getpgid(stubborn) == stubborn && getpgid(polite) == polite)
+
+    let mark = try #require(ProcessMark(stubborn))
+    #expect(mark.isAlive && mark.groupIsAlive)
+    var older = mark
+    older.started -= 1
+    #expect(!older.isAlive)
+
+    let clock = ContinuousClock()
+    let politeTime = await clock.measure { await stopProcessGroups([polite], grace: .seconds(5)) }
+    #expect(politeTime < .seconds(2))
+    #expect(await groupEnds(polite))
+
+    await stopProcessGroups([stubborn], grace: .milliseconds(300))
+    #expect(await groupEnds(stubborn))
+    #expect(!mark.groupIsAlive)
+  }
+
+  @Test func quittingKillsEveryServerAndClearsTheRecord() async throws {
+    let folder = try project("""
+      {"configurations": [{"name": "stubborn", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "trap '' TERM; python3 -m http.server 48213"], "port": 48213}]}
+      """)
+    let directory = records()
+    let runner = PreviewServers(records: directory)
+    let server = try await runner.start("stubborn", in: folder)
+    let group = try #require(server.processId)
+    let record = directory.appending(path: "\(getpid()).json")
+
+    #expect(FileManager.default.fileExists(atPath: record.path))
+
+    let clock = ContinuousClock()
+    let quitTime = await clock.measure { await runner.stopForQuit(grace: .milliseconds(500)) }
+
+    #expect(quitTime < .seconds(2))
+    #expect(await groupEnds(group))
+    #expect(!FileManager.default.fileExists(atPath: record.path))
+    await runner.wait(for: server, limit: .seconds(5))
+    #expect(!server.isRunning && !server.failed)
+  }
+
+  @Test func aLaterLaunchStopsWhatACrashedRunLeft() async throws {
+    let folder = try project("""
+      {"configurations": [{"name": "files", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "48214"], "port": 48214}]}
+      """)
+    let directory = records()
+    let crashed = PreviewServers(records: directory)
+    let server = try await crashed.start("files", in: folder)
+    let group = try #require(server.processId)
+    let record = directory.appending(path: "\(getpid()).json")
+
+    // A record whose owner still runs is another Theseus's, and is left alone.
+    PreviewServers(records: directory).stopLeftovers()
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(kill(-group, 0) == 0)
+
+    // Its owner's start time no longer matches, as when that run is gone and a new process has its id.
+    var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: record)) as? [String: Any])
+    var owner = try #require(json["owner"] as? [String: Any])
+    owner["started"] = 0
+    json["owner"] = owner
+    try JSONSerialization.data(withJSONObject: json).write(to: record)
+
+    PreviewServers(records: directory).stopLeftovers()
+    #expect(await groupEnds(group))
+    #expect(!FileManager.default.fileExists(atPath: record.path))
   }
 }

@@ -7,7 +7,7 @@ import System
 @MainActor private var loginSearchPath: String?
 
 /// Runs `script` with zsh in `directory`, on the login shell's PATH, with both of its outputs appended to `log`, whose path the script also gets as `THESEUS_LOG`.
-/// The process leads a session of its own, so `stopProcessGroup` reaches everything it spawned. Returns its process id once it runs;
+/// The process leads a session of its own, so `stopProcessGroups` reaches everything it spawned. Returns its process id once it runs;
 /// `ended` gets its exit code, a signal counted as 128 plus its number as shells do, or the error that kept it from starting.
 @MainActor
 func startLogged(_ script: String, arguments: [String] = [], in directory: URL, log: URL, environment: [Environment.Key: String?] = [:], ended: @escaping @MainActor (Result<Int32, Error>) -> Void) async throws -> pid_t {
@@ -44,13 +44,42 @@ func startLogged(_ script: String, arguments: [String] = [], in directory: URL, 
   throw ToolFailure("zsh did not start.")
 }
 
-/// Sends SIGTERM to a process group, then SIGKILL to whatever of it is left after `grace`.
-func stopProcessGroup(_ processId: pid_t, grace: Duration = .seconds(3)) {
-  kill(-processId, SIGTERM)
+/// Sends SIGTERM to each process group, waits until every one has exited or `grace` passes, then sends SIGKILL to what is left.
+func stopProcessGroups(_ groups: [pid_t], grace: Duration) async {
+  var left = groups.filter { kill(-$0, SIGTERM) == 0 }
+  let deadline = ContinuousClock.now + grace
 
-  Task {
-    try? await Task.sleep(for: grace)
+  while !left.isEmpty, ContinuousClock.now < deadline {
+    try? await Task.sleep(for: .milliseconds(50))
+    left = left.filter { kill(-$0, 0) == 0 }
+  }
 
-    if kill(-processId, 0) == 0 { kill(-processId, SIGKILL) }
+  for group in left { kill(-group, SIGKILL) }
+}
+
+/// A process, told apart from a later one given the same id by when it started.
+struct ProcessMark: Codable, Hashable {
+  var id: pid_t
+  /// Microseconds since 1970.
+  var started: Int64
+
+  /// The process running as `id` now; nil when there is none.
+  init?(_ id: pid_t) {
+    var info = proc_bsdinfo()
+    let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+    guard proc_pidinfo(id, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+
+    self.id = id
+    started = Int64(info.pbi_start_tvsec) * 1_000_000 + Int64(info.pbi_start_tvusec)
+  }
+
+  var isAlive: Bool { ProcessMark(id) == self }
+
+  /// Whether the process group this process led still has members: the leader runs, or it is gone and others remain. The system
+  /// gives no new process the id of a group that still has members, so such a group is still this one.
+  var groupIsAlive: Bool {
+    guard let current = ProcessMark(id) else { return kill(-id, 0) == 0 }
+
+    return current == self
   }
 }

@@ -5,7 +5,7 @@ import UserNotifications
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
-  let previewServers = PreviewServers()
+  private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
   private(set) lazy var openedPages = OpenedPages(file: workspace.recordsURL.deletingLastPathComponent().appending(path: "viewer-pages.json"))
   let privateDesktop = PrivateDesktop(accounts: DesktopTools.readAccounts)
   private(set) lazy var desktopPresenter = DesktopPresenter(desktop: privateDesktop)
@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     UNUserNotificationCenter.current().delegate = self
     Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
     previewServers.onFailure = { [unowned self] server in announce(server) }
+    previewServers.stopLeftovers()
     privateDesktop.start()
 
     // The Dock badge counts the sessions that need input.
@@ -103,7 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     for url in folders { openConversation(in: url) }
   }
 
-  /// Closes every `claude` process before the app exits, so none is orphaned. Quitting mid-turn stops that turn, so it asks first.
+  /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. Quitting mid-turn stops
+  /// that turn, so it asks first.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     let running = workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning)
     let working = running.filter { $0.state != .idle }.count
@@ -119,15 +121,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     let engines = running.map(\.engine)
-    guard !engines.isEmpty else { return .terminateNow }
 
     Task {
+      async let servers: Void = previewServers.stopForQuit(grace: .seconds(1.5))
+
       await withTaskGroup(of: Void.self) { group in
         for engine in engines {
           group.addTask { await engine.close(timeout: .seconds(2)) }
         }
       }
 
+      await servers
       sender.reply(toApplicationShouldTerminate: true)
     }
 
@@ -136,8 +140,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     for window in windows { window.closeTerminals() }
-
-    previewServers.stopAll()
   }
 
   // MARK: Projects

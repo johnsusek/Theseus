@@ -4,7 +4,7 @@ import Subprocess
 
 /// Dev servers started from a project's `.claude/launch.json`, the file the Claude desktop app reads too, from the Servers menu or by
 /// the agent's preview tools. They are children of Theseus, each in a session of its own so the whole tree can be signaled, and they
-/// stop when Theseus quits.
+/// stop when Theseus quits. Each one's process group is recorded on disk, so a launch after a crash stops what the last run left.
 @MainActor
 @Observable
 final class PreviewServers {
@@ -51,6 +51,12 @@ final class PreviewServers {
     var configurations: [Configuration]
   }
 
+  /// The process groups one run of Theseus started, in `records/<its pid>.json`.
+  private struct GroupRecord: Codable {
+    var owner: ProcessMark
+    var groups: [ProcessMark]
+  }
+
   /// What a project's launch.json offers: its configurations, or why it cannot be read.
   struct Offer: Equatable {
     var configurations: [Configuration] = []
@@ -63,7 +69,8 @@ final class PreviewServers {
     let id: String
     let name: String
     let project: URL
-    let url: URL
+    /// Moves to a free port when the configured one is taken.
+    fileprivate(set) var url: URL
     let log: URL
     fileprivate let runsCommand: Bool
     let started = Date.now
@@ -76,11 +83,13 @@ final class PreviewServers {
     /// Nil while it runs, and when no process of its own ran or started.
     fileprivate(set) var exitCode: Int32?
     fileprivate(set) var isStopping = false
+    /// Why its start failed; nil when it answered, or was stopped before it did.
+    fileprivate(set) var startFailure: String?
     /// The user has seen how it ended.
     fileprivate(set) var isDismissed = false
 
     var isRunning: Bool { ending == nil }
-    var failed: Bool { ending != nil && !isStopping }
+    var failed: Bool { ending != nil && (!isStopping || startFailure != nil) }
     /// A failure the user has not seen yet.
     var needsAttention: Bool { failed && !isDismissed }
 
@@ -105,6 +114,13 @@ final class PreviewServers {
   @ObservationIgnored private var starting: [StartKey: Task<Server, any Error>] = [:]
   @ObservationIgnored private var watching: Task<Void, Never>?
   @ObservationIgnored private let logs = FileManager.default.temporaryDirectory.appending(path: "Theseus-previews")
+  /// Where each run of Theseus records the process groups it started.
+  @ObservationIgnored private let records: URL
+  @ObservationIgnored private var groups: [ProcessMark] = []
+  /// Stopping what an earlier run left; starts wait for it, since a leftover may hold the port.
+  @ObservationIgnored private var leftovers: Task<Void, Never>?
+
+  init(records: URL) { self.records = records }
 
   static func file(in project: URL) -> URL { project.appending(path: ".claude/launch.json") }
 
@@ -192,76 +208,108 @@ final class PreviewServers {
     }
   }
 
+  /// Once the configuration is found, a start that fails leaves a failed server whose log says why.
   private func start(_ configuration: Configuration, in project: URL, approve: Approval?) async throws -> Server {
     let name = configuration.name
-    let command = configuration.command
-    let directory = configuration.directory(in: project)
-    var address = configuration.address
-    var environment = configuration.env ?? [:]
-
-    if command != nil, let taken = URL(string: address), await Self.answers(taken) {
-      guard configuration.autoPort != false, let free = Self.freePort() else {
-        throw ToolFailure("\(taken.absoluteString) already answers, so another process holds the port. Stop it, or open that address with navigate.")
-      }
-
-      address = "http://localhost:\(free)"
-      environment["PORT"] = String(free)
-    }
-
+    let address = configuration.address
     guard let url = URL(string: address) else { throw ToolFailure("Configuration \(name) has a url that is not an address: \(address).") }
-    try Task.checkCancellation()
 
-    if let command { try await approve?(name, command, directory, environment) }
-
+    await leftovers?.value
     try Task.checkCancellation()
 
     started += 1
     try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
 
-    let server = Server(id: "server-\(started)", name: name, project: project, url: url, log: logs.appending(path: "\(ProcessInfo.processInfo.processIdentifier)-\(started).log"), runsCommand: command != nil)
+    let server = Server(id: "server-\(started)", name: name, project: project, url: url, log: logs.appending(path: "\(ProcessInfo.processInfo.processIdentifier)-\(started).log"), runsCommand: configuration.command != nil)
 
     servers.append(server)
 
-    if let command {
-      do {
-        try await launch(command, in: directory, environment: environment, for: server)
-      } catch {
-        end(server, server.isStopping ? "stopped" : "could not start: \(error.localizedDescription)")
-        throw error
-      }
-    }
-
-    let deadline = ContinuousClock.now + .seconds(60)
-
     do {
-      while true {
-        let answered = await Self.answers(url)
-        try Task.checkCancellation()
+      if let command = configuration.command { try await launch(command, of: configuration, in: project, approve: approve, for: server) }
 
-        if let ending = server.ending { throw ToolFailure("\(name) \(ending) before \(address) answered.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))") }
-        if server.isStopping { throw ToolFailure("\(name) was stopped before \(address) answered.") }
-        if answered { break }
-
-        guard ContinuousClock.now < deadline else {
-          stop(server)
-          throw ToolFailure("\(name) did not answer at \(address) within 60 s, so it was stopped.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))")
-        }
-
-        try await Task.sleep(for: .milliseconds(250))
-      }
+      try await waitForAnswer(server)
     } catch is CancellationError {
       stop(server)
+
+      if server.processId == nil { end(server, "stopped") }
+
       throw CancellationError()
+    } catch {
+      if !server.isStopping {
+        fail(server, error)
+      } else if server.processId == nil {
+        end(server, "stopped")
+      }
+
+      throw error
     }
 
     server.isReady = true
     return server
   }
 
-  /// Runs the command through a shell that sends both of its outputs to the server's log file.
-  private func launch(_ command: [String], in directory: URL, environment: [String: String], for server: Server) async throws {
+  private func waitForAnswer(_ server: Server) async throws {
+    let deadline = ContinuousClock.now + .seconds(60)
+
+    while true {
+      let answered = await Self.answers(server.url)
+      try Task.checkCancellation()
+
+      if let ending = server.ending { throw ToolFailure("\(server.name) \(ending) before \(server.url.absoluteString) answered.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))") }
+      if server.isStopping { throw ToolFailure("\(server.name) was stopped before \(server.url.absoluteString) answered.") }
+      if answered { return }
+
+      guard ContinuousClock.now < deadline else {
+        let failure = ToolFailure("\(server.name) did not answer at \(server.url.absoluteString) within 60 s, so it was stopped.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))")
+        fail(server, failure)
+        stop(server)
+        throw failure
+      }
+
+      try await Task.sleep(for: .milliseconds(250))
+    }
+  }
+
+  /// Marks a start as failed and adds why to the end of its log, which is all the log holds when nothing ran.
+  private func fail(_ server: Server, _ error: Error) {
+    guard server.startFailure == nil else { return }
+
+    let reason = error.localizedDescription.split(separator: "\n").first.map(String.init) ?? error.localizedDescription
+
+    server.startFailure = reason
+
+    if !FileManager.default.fileExists(atPath: server.log.path) { FileManager.default.createFile(atPath: server.log.path, contents: nil) }
+
+    if let file = try? FileHandle(forWritingTo: server.log) {
+      _ = try? file.seekToEnd()
+      try? file.write(contentsOf: Data("\n# \(reason)\n".utf8))
+      try? file.close()
+    }
+
+    if server.processId == nil { end(server, "could not start") }
+  }
+
+  /// Runs the command through a shell that sends both of its outputs to the server's log file, on a free port when the configured
+  /// one is taken and the configuration allows it.
+  private func launch(_ command: [String], of configuration: Configuration, in project: URL, approve: Approval?, for server: Server) async throws {
+    let directory = configuration.directory(in: project)
+    var environment = configuration.env ?? [:]
     let header = "# \(server.name), started \(server.started.formatted(date: .numeric, time: .standard))\n# in \(directory.path)\n$ \(command.joined(separator: " "))\n\n"
+
     try Data(header.utf8).write(to: server.log)
+
+    if await Self.answers(server.url) {
+      guard configuration.autoPort != false, let free = Self.freePort(), let moved = URL(string: "http://localhost:\(free)") else {
+        throw ToolFailure("\(server.url.absoluteString) already answers, so another process holds the port. Stop it, or open that address with navigate.")
+      }
+
+      server.url = moved
+      environment["PORT"] = String(free)
+    }
+
+    try Task.checkCancellation()
+    try await approve?(server.name, command, directory, environment)
+    try Task.checkCancellation()
 
     // Wait for the PID even if the request is cancelled during process creation.
     let launch = Task {
@@ -277,9 +325,14 @@ final class PreviewServers {
 
     server.processId = processId
 
+    if let group = ProcessMark(processId) {
+      groups.append(group)
+      saveGroups()
+    }
+
     if server.isStopping || Task.isCancelled {
       server.isStopping = true
-      stopProcessGroup(processId)
+      Task { await stopProcessGroups([processId], grace: .seconds(3)) }
     }
   }
 
@@ -290,6 +343,7 @@ final class PreviewServers {
     server.exitCode = exitCode
     server.ended = .now
     server.processId = nil
+    saveGroups()
 
     if server.failed { onFailure?(server) }
   }
@@ -300,14 +354,67 @@ final class PreviewServers {
 
     server.isStopping = true
     if let processId = server.processId {
-      stopProcessGroup(processId)
+      Task { await stopProcessGroups([processId], grace: .seconds(3)) }
     } else if !server.runsCommand {
       end(server, "detached")
     }
   }
 
-  func stopAll(in project: URL? = nil) {
-    for server in servers where project.map({ server.project == $0.standardizedFileURL }) ?? true { stop(server) }
+  /// For quitting: stops every process group this run started, killing what has not exited after `grace`.
+  func stopForQuit(grace: Duration) async {
+    for server in servers where server.isRunning { server.isStopping = true }
+
+    await stopProcessGroups(groups.filter(\.groupIsAlive).map(\.id), grace: grace)
+    groups = []
+    saveGroups()
+  }
+
+  /// Stops the process groups that earlier runs of Theseus recorded and that still run, leaving those of a Theseus still running.
+  func stopLeftovers() {
+    let records = records
+
+    leftovers = Task {
+      let files = (try? FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: nil)) ?? []
+      var stale: [pid_t] = []
+
+      for file in files where file.pathExtension == "json" {
+        do {
+          let record = try JSONDecoder().decode(GroupRecord.self, from: Data(contentsOf: file))
+          if record.owner.isAlive { continue }
+
+          stale += record.groups.filter(\.groupIsAlive).map(\.id)
+        } catch {
+          log.error("Unreadable server record \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+
+        try? FileManager.default.removeItem(at: file)
+      }
+
+      await stopProcessGroups(stale, grace: .seconds(2))
+    }
+  }
+
+  /// Writes the groups that still run to this run's record, or removes the record when none do.
+  private func saveGroups() {
+    groups = groups.filter(\.groupIsAlive)
+
+    let file = records.appending(path: "\(getpid()).json")
+
+    guard let owner = ProcessMark(getpid()), !groups.isEmpty else {
+      try? FileManager.default.removeItem(at: file)
+      return
+    }
+
+    do {
+      try FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
+      try JSONEncoder().encode(GroupRecord(owner: owner, groups: groups)).write(to: file, options: .atomic)
+    } catch {
+      log.error("Could not record server groups: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  func stopAll(in project: URL) {
+    for server in servers where server.project == project.standardizedFileURL { stop(server) }
   }
 
   /// Returns once the server has ended, or when `limit` passes.
