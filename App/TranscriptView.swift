@@ -132,8 +132,12 @@ final class TranscriptView: NSView {
   }
 
   /// The text sits in a centered column at most 920 pt wide, at least 20 pt from the edges of what a legacy scroller leaves.
+  /// The transcript runs up to the window's top edge and scrolls under the toolbar, or the title bar while the toolbar is hidden.
   override func layout() {
     super.layout()
+
+    if scrollView.contentInsets.top != safeAreaInsets.top { scrollView.contentInsets.top = safeAreaInsets.top }
+
     let inset = NSSize(width: max(20, floor((scrollView.contentSize.width - 920) / 2)), height: 20)
 
     if textView.textContainerInset != inset { textView.textContainerInset = inset }
@@ -388,7 +392,7 @@ final class TranscriptView: NSView {
 
   /// Scrolls an element into view when the pinned bottom does not already show it.
   private func reveal(_ id: String) {
-    if let frame = frame(of: id), frame.minY < scrollView.contentView.bounds.minY { textView.scroll(NSPoint(x: 0, y: frame.minY - 8)) }
+    if let frame = frame(of: id), frame.minY < scrollView.contentView.bounds.minY + scrollView.contentInsets.top { textView.scroll(NSPoint(x: 0, y: frame.minY - 8 - scrollView.contentInsets.top)) }
   }
 
   /// Puts a turn's first line at the top and lets go of the bottom, for a Viewer item's Show in Conversation.
@@ -396,7 +400,7 @@ final class TranscriptView: NSView {
     guard let frame = text.firstElement(of: turn).flatMap({ frame(of: $0.id) }) else { return NSSound.beep() }
 
     isPinned = false
-    textView.scroll(NSPoint(x: 0, y: max(0, frame.minY - 8)))
+    textView.scroll(NSPoint(x: 0, y: max(0, frame.minY - 8) - scrollView.contentInsets.top))
   }
 
   /// Where an element's text is in the text view.
@@ -416,7 +420,7 @@ final class TranscriptView: NSView {
 
   private func scrollToBottom() {
     let clip = scrollView.contentView
-    let bottom = max(textView.frame.maxY + scrollView.contentInsets.bottom - clip.bounds.height, 0)
+    let bottom = max(textView.frame.maxY + scrollView.contentInsets.bottom - clip.bounds.height, -scrollView.contentInsets.top)
     guard abs(clip.bounds.minY - bottom) > 0.5 else { return }
 
     isScrollingToBottom = true

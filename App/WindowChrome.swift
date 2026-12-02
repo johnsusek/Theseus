@@ -25,6 +25,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
   private unowned let servers: WindowServers
   private unowned let split: ProjectSplitController
   private let planMeter: @MainActor () -> PlanMeter
+  private var toolbarShown: NSKeyValueObservation?
 
   init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, planMeter: @escaping @MainActor () -> PlanMeter) {
     self.servers = servers
@@ -36,6 +37,10 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
     window.titleVisibility = .hidden
+    // With the toolbar hidden, the title bar draws nothing, so the sidebar and transcript reach the window's top edge.
+    toolbarShown = toolbar.observe(\.isVisible, options: [.initial, .new]) { [weak window] toolbar, _ in
+      MainActor.assumeIsolated { window?.titlebarAppearsTransparent = !toolbar.isVisible }
+    }
     split.sidebarItem.allowsFullHeightLayout = true
     split.sidebarItem.automaticallyAdjustsSafeAreaInsets = false
     split.contentItem.automaticallyAdjustsSafeAreaInsets = false

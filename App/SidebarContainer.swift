@@ -22,7 +22,7 @@ final class SidebarContainer: NSViewController {
     sessions.view.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(sessions.view)
     NSLayoutConstraint.activate([
-      sessions.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      sessions.view.topAnchor.constraint(equalTo: view.topAnchor),
       sessions.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       sessions.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       sessions.view.bottomAnchor.constraint(equalTo: filterBar.topAnchor),
