@@ -50,7 +50,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
     divider.onBegin = { [unowned self] in dragStartHeight = strip.frame.height }
     divider.onDrag = { [unowned self] rise in resizeStrip(to: dragStartHeight + rise) }
-    content.onLoad = { [unowned self] in viewer?.selectedId.map { viewer?.present($0) } }
     content.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
@@ -125,7 +124,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
     if let page = viewer.shownPage { return .page(page) }
 
-    return .still(selected, viewer.thumbnails.image(for: selected))
+    return .cold(selected)
   }
 
   private func toolbarContent(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerToolbar.Content {

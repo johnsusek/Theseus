@@ -99,21 +99,3 @@ final class ViewerThumbnails {
     }
   }
 }
-
-/// The last picture of a cold page, its top filling the view.
-final class ViewerThumbnailView: NSView {
-  var image: NSImage? { didSet { needsDisplay = true } }
-
-  override var isFlipped: Bool { true }
-
-  override func draw(_ dirtyRect: NSRect) {
-    guard let image, image.size.width > 0, image.size.height > 0, bounds.width > 0, bounds.height > 0 else { return }
-
-    let scale = max(bounds.width / image.size.width, bounds.height / image.size.height)
-    let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
-
-    NSColor.textBackgroundColor.setFill()
-    bounds.fill()
-    image.draw(in: NSRect(x: (bounds.width - size.width) / 2, y: 0, width: size.width, height: size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-  }
-}

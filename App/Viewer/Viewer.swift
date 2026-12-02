@@ -120,6 +120,9 @@ final class Viewer: NSObject {
 
     if selectedId == nil, wantsShown { selectedId = items.last?.id }
 
+    // A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
+    if isOnScreen, let selectedId, selected?.kind == .page, shownPage == nil { return present(selectedId) }
+
     viewController.refresh()
   }
 
