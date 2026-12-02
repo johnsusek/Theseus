@@ -9,10 +9,8 @@ final class PromptField: NSView, NSTextViewDelegate {
   let desktop = StatusChip()
   /// The favorite a draft starts with, in place of its code.
   let prefix = StatusChip()
-  /// Once the conversation has started: its permission mode, with the model, effort and mode to pick from in its menu.
-  let settings = NSPopUpButton(frame: .zero, pullsDown: true)
-  /// The settings menu's items, asked for when it is about to open.
-  var settingsItems: () -> [NSMenuItem] = { [] }
+  /// Once the conversation has started: its model, effort and permission mode.
+  let menus = PickMenus(isSmall: true)
   /// Favorites whose code a draft can start with, and their chip titles.
   var prefixes: [Favorite: String] = [:]
   /// The favorite whose code the draft started with. Sending applies it before the text goes out.
@@ -139,18 +137,10 @@ final class PromptField: NSView, NSTextViewDelegate {
     prefix.target = self
     prefix.action = #selector(clickPrefix)
 
-    settings.isBordered = false
-    settings.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-    settings.contentTintColor = .secondaryLabelColor
-    settings.addItem(withTitle: "")
-    settings.isHidden = true
-    settings.setAccessibilityLabel(String(localized: .promptSettings))
-    (settings.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
-    settings.setContentCompressionResistancePriority(.required, for: .horizontal)
-    NotificationCenter.default.addObserver(self, selector: #selector(fillSettings), name: NSPopUpButton.willPopUpNotification, object: settings)
+    menus.isHidden = true
 
     // A stack lets the text take the room of whatever is hidden.
-    let trailing = NSStackView(views: [settings, agents, changes, desktop, meter, button])
+    let trailing = NSStackView(views: [menus, agents, changes, desktop, meter, button])
     trailing.spacing = 10
     trailing.alignment = .centerY
 
@@ -207,21 +197,6 @@ final class PromptField: NSView, NSTextViewDelegate {
   func windowActiveChanged() {
     updateButton()
     showChips()
-  }
-
-  /// The settings menu's title is the permission mode; its tooltip names the model and effort too.
-  func showSettings(mode: String, detail: String) {
-    settings.menu?.items.first?.title = mode
-    settings.toolTip = detail
-    settings.setAccessibilityValue(detail)
-  }
-
-  @objc private func fillSettings() {
-    guard let menu = settings.menu else { return }
-
-    while menu.numberOfItems > 1 { menu.removeItem(at: 1) }
-
-    for item in settingsItems() { menu.addItem(item) }
   }
 
   /// A draft that starts with a known `code: ` loses those characters to the chip.

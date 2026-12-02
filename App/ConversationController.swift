@@ -74,12 +74,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.prompt.changes.action = #selector(showChanges(_:))
     content.prompt.desktop.target = app.desktopPresenter
     content.prompt.desktop.action = #selector(DesktopPresenter.showPrivateDesktop(_:))
-    content.prompt.settingsItems = { [unowned self] in settingsMenuItems() }
     content.prompt.meter.onClick = { [unowned self] in showContext() }
-    content.picks.menuItems = { [unowned self] button in
-      if button === content.picks.model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
 
-      return menuItems(button === content.picks.effort ? .effort : .mode)
+    for menus in [content.picks.menus, content.prompt.menus] {
+      menus.menuItems = { [unowned self] kind in
+        if kind == .model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
+
+        return menuItems(kind)
+      }
     }
 
     content.historyPage.history.onOpen = { [unowned self] picked in
@@ -205,17 +207,24 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     }
 
     content.picks.isHidden = !isBlank || live == nil
-    // Past the first prompt the picks move into the prompt, so the mode a conversation runs in always shows.
-    content.prompt.settings.isHidden = isBlank || live?.isRunning != true
+    // Past the first prompt the picks move into the prompt, so the model, effort and mode a conversation runs in always show,
+    // before its first send too, when they are the settings its next launch passes.
+    content.prompt.menus.isHidden = isBlank || owner != nil
+
+    if let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
+
+    // Before launch a menu shows only what the settings saved. A model without effort levels hides the effort menu, whatever level an earlier model left.
+    let pickedModel = pickedModel
+    let modelId = awaitsLaunch ? session.settings.model : live?.model
+    let modelTitle = modelId == nil ? "" : modelName(pickedModel, id: modelId, among: models)
+    let effortTitle = pickedModel?.supportedEffortLevels?.isEmpty == false ? pickedEffort.map(effortName) ?? "" : ""
+    let modeTitle = pickedMode.map(modeName) ?? (awaitsLaunch ? "" : String(localized: .conversationUnknownMode))
+
+    for menus in [content.picks.menus, content.prompt.menus] { menus.show(model: modelTitle, effort: effortTitle, mode: modeTitle, isFast: pickedFast) }
+
+    content.prompt.prefixes = favoritePrefixes()
 
     if let live {
-      let model = modelName(live.modelInfo, id: live.model, among: live.initializeInfo?.models ?? [])
-      let effort = live.effort.map(effortName) ?? ""
-      let mode = live.permissionMode.map(modeName) ?? String(localized: .conversationUnknownMode)
-
-      content.picks.show(model: model, effort: effort, mode: mode)
-      content.prompt.prefixes = favoritePrefixes(live)
-      content.prompt.showSettings(mode: mode, detail: [model, effort.isEmpty ? "" : String(localized: .conversationSettingsEffort(effort: effort)), String(localized: .conversationSettingsMode(mode: mode))].filter { !$0.isEmpty }.joined(separator: " \u{B7} "))
       let context = ContextMeter(used: live.contextUsage?.totalTokens ?? 0, max: live.contextUsage?.maxTokens ?? 0)
       content.prompt.context = context
       (contextPopover.popover?.contentViewController as? MeterListController)?.rows = context.rows(live.contextUsage?.categories ?? [])
@@ -481,24 +490,46 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
   // MARK: Model, effort and permission mode
 
-  /// The items of a session menu, for a blank conversation's pickers and the menu bar's. `validateMenuItem` checks the current one.
+  /// No process runs this conversation, so its picks are the settings its next launch passes.
+  private var awaitsLaunch: Bool { session?.live?.isRunning != true }
+  /// The models to pick from: the running process's, else the list the last one reported.
+  var models: [InitializeInfo.Model] { session?.live?.initializeInfo?.models ?? InitializeInfo.Model.lastReported }
+  var pickedEffort: String? { awaitsLaunch ? session?.settings.effort : session?.live?.effort }
+  var pickedFast: Bool { awaitsLaunch ? session?.settings.fastMode == true : session?.live?.fastMode == true }
+  var pickedMode: PermissionMode? { awaitsLaunch ? session?.settings.permissionMode : session?.live?.permissionMode }
+
+  /// The model in force, or the one the next launch asks for.
+  var pickedModel: InitializeInfo.Model? {
+    guard awaitsLaunch else { return session?.live?.modelInfo }
+
+    return models.first { $0.value == session?.settings.model }
+  }
+
+  /// A running process takes picks once it has answered `initialize`. A stopped one takes them until a prompt is on its way, since its launch reads them then.
+  var canPick: Bool {
+    guard let session, session.owner == nil else { return false }
+
+    return awaitsLaunch ? sent.isEmpty : session.live?.initializeInfo != nil
+  }
+
+  /// The items of a session menu, for the conversation's pickers and the menu bar's. `validateMenuItem` checks the current one.
   func menuItems(_ kind: SessionMenu) -> [NSMenuItem] {
-    guard let live = session?.live else { return [] }
+    guard session != nil else { return [] }
 
     let items: [NSMenuItem]
 
     switch kind {
     case .model:
-      items = (live.initializeInfo?.models ?? []).map { model in
+      items = models.map { model in
         let item = pickItem(model.displayName, #selector(pickModel(_:)), model.value)
         item.toolTip = model.description
         return item
       }
     case .effort:
-      items = (live.modelInfo?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
+      items = (pickedModel?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
     case .mode:
       // The CLI refuses to enter bypassPermissions in a session launched without it, so it is not offered.
-      let modes: [PermissionMode] = live.modelInfo?.supportsAutoMode == true ? [.default, .acceptEdits, .plan, .auto] : [.default, .acceptEdits, .plan]
+      let modes: [PermissionMode] = pickedModel?.supportsAutoMode == true ? [.default, .acceptEdits, .plan, .auto] : [.default, .acceptEdits, .plan]
 
       items = modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .favorites:
@@ -506,13 +537,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     }
 
     return items
-  }
-
-  /// The prompt's settings menu: the favorites, the permission modes, then the model and effort in submenus.
-  private func settingsMenuItems() -> [NSMenuItem] {
-    let efforts = menuItems(.effort)
-    let model = submenu(String(localized: .menuSessionModel), menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem()])
-    return favoriteSection() + menuItems(.mode) + [.separator(), model] + (efforts.isEmpty ? [] : [submenu(String(localized: .menuSessionEffort), efforts)])
   }
 
   /// An item that picks `value` in this conversation, whichever window is key when it is chosen.
@@ -541,24 +565,34 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     // A mode picked for a new conversation is what the next one starts in; one picked partway through, say Plan for one question, is not.
     let isSetup = !content.picks.isHidden
 
-    change(String(localized: .conversationModeFailed)) { if isSetup { $0.permissionMode = mode } } with: { try await $0.setPermissionMode(mode) }
+    change(String(localized: .conversationModeFailed), remembers: isSetup) { $0.permissionMode = mode } with: { try await $0.setPermissionMode(mode) }
   }
 
   @objc func toggleFastMode(_ sender: Any?) {
-    guard let isOn = session?.live.map({ !$0.fastMode }) else { return }
-
+    let isOn = !pickedFast
     change(String(localized: .conversationFastModeFailed)) { $0.fastMode = isOn } with: { try await $0.setFastMode(isOn) }
   }
 
   /// Sends a pick to the session. One that succeeds is what the next new conversation starts with;
   /// one that fails is reported, and the row keeps showing what the session still has.
-  func change(_ failure: String, remember: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
-    guard let live = session?.live else { return }
+  /// Applies a pick to the running process, or saves it for the next launch when none runs. Either way `edit` also becomes what a new conversation starts with, unless `remembers` is false.
+  func change(_ failure: String, remembers: Bool = true, _ edit: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
+    guard let session else { return }
+
+    guard !awaitsLaunch, let live = session.live else {
+      do {
+        try app.workspace.changeSettings(of: session, edit)
+        if remembers { edit(&SessionSettings.lastChosen) }
+      } catch {
+        report(error, as: failure)
+      }
+      return
+    }
 
     Task {
       do {
         try await apply(live)
-        remember(&SessionSettings.lastChosen)
+        if remembers { edit(&SessionSettings.lastChosen) }
       } catch {
         report(error, as: failure)
       }
@@ -566,10 +600,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    let live = session?.live
     let pick = menuItem.representedObject as? String
-    // A resumed session has a live process before it has answered `initialize`.
-    let canPick = live?.isRunning == true && live?.initializeInfo != nil
+    let canPick = canPick
 
     if let valid = validateFavorite(menuItem, canPick: canPick) { return valid }
 
@@ -579,18 +611,18 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     case #selector(showChanges(_:)):
       return !(session?.transcript.changedFiles.isEmpty ?? true)
     case #selector(pickModel(_:)):
-      menuItem.state = pick == live?.modelInfo?.value ? .on : .off
+      menuItem.state = pick == pickedModel?.value ? .on : .off
       return canPick
     case #selector(pickEffort(_:)):
-      menuItem.state = pick == live?.effort ? .on : .off
+      menuItem.state = pick == pickedEffort ? .on : .off
       return canPick
     case #selector(pickPermissionMode(_:)):
-      menuItem.state = pick == live?.permissionMode?.rawValue ? .on : .off
+      menuItem.state = pick == pickedMode?.rawValue ? .on : .off
       return canPick
     case #selector(toggleFastMode(_:)):
       // A model without fast mode can still turn off the flag an earlier model set.
-      menuItem.state = live?.fastMode == true ? .on : .off
-      return canPick && (live?.fastMode == true || live?.modelInfo?.supportsFastMode == true)
+      menuItem.state = pickedFast ? .on : .off
+      return canPick && (pickedFast || pickedModel?.supportsFastMode == true)
     case #selector(stopSession(_:)):
       return isBusy
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):
@@ -695,6 +727,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
       discard(session)
     }
+  }
+}
+
+extension InitializeInfo.Model {
+  /// The models the last process reported, so a conversation with none running still offers them.
+  @MainActor static var lastReported = UserDefaults.standard.data(forKey: "LastModels").flatMap { try? JSONDecoder().decode([Self].self, from: $0) } ?? [] {
+    didSet { UserDefaults.standard.set(try? JSONEncoder().encode(lastReported), forKey: "LastModels") }
   }
 }
 

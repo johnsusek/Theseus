@@ -7,9 +7,7 @@ extension ConversationController {
   private var favorites: [Favorite] { FavoriteStore.shared.favorites }
 
   /// The favorites a draft can start with the code of, and their chip titles. None before `initialize` answers.
-  func favoritePrefixes(_ live: LiveSession) -> [Favorite: String] {
-    guard let models = live.initializeInfo?.models else { return [:] }
-
+  func favoritePrefixes() -> [Favorite: String] {
     let usable = favorites.filter { !$0.code.isEmpty && $0.problem(among: models) == nil }
     return Dictionary(usable.map { ($0, $0.title(among: models)) }) { first, _ in first }
   }
@@ -31,8 +29,6 @@ extension ConversationController {
 
   /// One item per favorite, picked by its tag.
   func favoriteItems() -> [NSMenuItem] {
-    let models = session?.live?.initializeInfo?.models ?? []
-
     return favorites.enumerated().map { index, favorite in
       let item = NSMenuItem(title: favorite.title(among: models), action: #selector(pickFavorite(_:)), keyEquivalent: "")
       item.target = self
@@ -62,24 +58,23 @@ extension ConversationController {
 
   /// Saves the session's model and effort. The `default` entry names no model of its own, so the favorite keeps the model it resolves to.
   @objc func saveFavorite(_ sender: Any?) {
-    guard let live = session?.live, let info = live.modelInfo else { return }
+    guard let info = pickedModel else { return }
 
-    let models = live.initializeInfo?.models ?? []
     let model = info.value == "default" ? models.first { $0.value != "default" && $0.resolvedModel == info.resolvedModel } ?? info : info
-    FavoriteStore.shared.add(model: model, effort: model.supportedEffortLevels?.isEmpty == false ? live.effort : nil)
+    FavoriteStore.shared.add(model: model, effort: model.supportedEffortLevels?.isEmpty == false ? pickedEffort : nil)
   }
 
   @objc func editFavorites(_ sender: Any?) {
     guard let window else { return }
 
-    FavoritesEditor.show(on: window, models: session?.live?.initializeInfo?.models ?? [])
+    FavoritesEditor.show(on: window, models: models)
   }
 
   /// Checks the favorite in force and disables the ones the session cannot apply. Nil for items that are not about favorites.
   func validateFavorite(_ menuItem: NSMenuItem, canPick: Bool) -> Bool? {
-    let live = session?.live
-    let models = live?.initializeInfo?.models ?? []
-    let applied = favorites.firstIndex { $0.isApplied(model: live?.model, effort: live?.effort, among: models) }
+    let models = models
+    let modelId = pickedModel.map { $0.resolvedModel ?? $0.value }
+    let applied = favorites.firstIndex { $0.isApplied(model: modelId, effort: pickedEffort, among: models) }
 
     switch menuItem.action {
     case #selector(pickFavorite(_:)):
@@ -90,7 +85,7 @@ extension ConversationController {
       menuItem.toolTip = problem.map(problemText) ?? (favorites[menuItem.tag].code.isEmpty ? nil : favorites[menuItem.tag].code + ":")
       return canPick && problem == nil
     case #selector(saveFavorite(_:)):
-      return canPick && live?.modelInfo != nil && applied == nil
+      return canPick && pickedModel != nil && applied == nil
     case #selector(editFavorites(_:)):
       return !favorites.isEmpty
     default:
@@ -113,11 +108,4 @@ extension LiveSession {
 
     if let effort = favorite.effort { try await setEffort(effort) }
   }
-}
-
-func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
-  let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-  item.submenu = NSMenu(title: title)
-  item.submenu?.items = items
-  return item
 }

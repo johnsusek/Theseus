@@ -496,28 +496,6 @@
         }
       }
     },
-    "conversation.settings.effort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(effort)@ effort"
-          }
-        }
-      }
-    },
-    "conversation.settings.mode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(mode)@ mode"
-          }
-        }
-      }
-    },
     "conversation.startFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -3308,17 +3286,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Send"
-          }
-        }
-      }
-    },
-    "prompt.settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Model, Effort and Permission Mode"
           }
         }
       }
