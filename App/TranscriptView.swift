@@ -87,6 +87,8 @@ final class TranscriptView: NSView {
     textView.linkTextAttributes = [.cursor: NSCursor.pointingHand]
     textView.delegate = self
     textView.onToggle = { [unowned self] id in
+      if id.hasPrefix(openFilePrefix) { return onOpenFile(String(id.dropFirst(openFilePrefix.count))) }
+
       builder.toggle(id)
       update(keepsPosition: true)
     }
@@ -98,7 +100,9 @@ final class TranscriptView: NSView {
       ViewAttachment(size: NSSize(width: 18, height: 14)) { [state = layoutDelegate.state] in StatusMarkView(isActive: state.isActive) }
     }
     renderer.clock = { since, chevron in ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
-    renderer.thumbnail = { thumbnail, size in ViewAttachment(size: size) { ThumbnailView(thumbnail, size: size) } }
+    renderer.thumbnail = { [unowned self] thumbnail, size in
+      ViewAttachment(size: size) { [unowned self] in ThumbnailView(thumbnail, size: size) { [unowned self] in previewFile(thumbnail).map { onOpenFile($0.path) } } }
+    }
     renderer.promptImage = { images, index in
       let size = TranscriptStyle.promptImageSize(images[index])
       return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.compactMap(previewFile), at: index) } }
@@ -461,10 +465,10 @@ final class TranscriptView: NSView {
     if isPinned { scrollToBottom() }
   }
 
-  /// A prompt image's data as a file Quick Look can open, written once per image to the temporary folder.
+  /// An image's data as a file Quick Look and the Viewer can open, written once per image to the temporary folder.
   private func previewFile(_ image: Thumbnail) -> URL? {
     let type = CGImageSourceCreateWithData(image.data as CFData, nil).flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
-    let folder = FileManager.default.temporaryDirectory.appending(path: "Prompt Images")
+    let folder = FileManager.default.temporaryDirectory.appending(path: "Transcript Images")
     let url = folder.appending(path: image.id.replacingOccurrences(of: "/", with: "-")).appendingPathExtension(type?.preferredFilenameExtension ?? "png")
 
     if FileManager.default.fileExists(atPath: url.path) { return url }

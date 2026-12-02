@@ -135,13 +135,11 @@ final class ClockView: NSTextField {
   }
 }
 
-/// An image a tool call returned or a prompt holds, cropped to fill a small rounded frame.
+/// An image a tool call returned or a prompt holds, cropped to fill a small rounded frame, which shows the image larger when clicked.
 final class ThumbnailView: NSView {
-  private static let images = NSCache<NSString, CGImage>()
-  private let onClick: (() -> Void)?
+  private let onClick: () -> Void
 
-  /// Without `onClick`, a click goes to the transcript, which opens or closes the row.
-  init(_ thumbnail: Thumbnail, size: NSSize, onClick: (() -> Void)? = nil) {
+  init(_ thumbnail: Thumbnail, size: NSSize, onClick: @escaping () -> Void) {
     self.onClick = onClick
     super.init(frame: NSRect(origin: .zero, size: size))
     wantsLayer = true
@@ -149,7 +147,7 @@ final class ThumbnailView: NSView {
     layer?.masksToBounds = true
     layer?.borderWidth = 0.5
     layer?.contentsGravity = .resizeAspectFill
-    layer?.contents = Self.image(thumbnail)
+    layer?.contents = thumbnail.image
   }
 
   @available(*, unavailable)
@@ -159,23 +157,7 @@ final class ThumbnailView: NSView {
 
   override func updateLayer() { layer?.borderColor = NSColor.separatorColor.cgColor }
 
-  override func hitTest(_ point: NSPoint) -> NSView? { onClick == nil ? nil : super.hitTest(point) }
-
-  override func mouseDown(with event: NSEvent) { onClick?() }
-
-  /// Decoded once per image, at a size for the widest frame.
-  static func image(_ thumbnail: Thumbnail) -> CGImage? {
-    if let image = images.object(forKey: thumbnail.id as NSString) { return image }
-
-    let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 320, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
-    guard let source = CGImageSourceCreateWithData(thumbnail.data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
-      log.error("Could not decode the image of \(thumbnail.id, privacy: .public)")
-      return nil
-    }
-
-    images.setObject(image, forKey: thumbnail.id as NSString)
-    return image
-  }
+  override func mouseDown(with event: NSEvent) { onClick() }
 }
 
 /// An image SendUserFile showed the user, at half its pixel size, fit to at most 520 x 400 points. A click shows the file in the Viewer.

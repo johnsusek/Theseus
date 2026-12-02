@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 
 extension NSAttributedString.Key {
   /// A `DecorationValue`, on a paragraph the layout draws something behind.
@@ -158,7 +159,7 @@ enum TranscriptStyle {
   static let thumbnailSize = NSSize(width: 34, height: 20)
   /// An image pasted into a prompt, above its bubble: 64 points high, and as wide as its shape allows between 64 and 160 points.
   static func promptImageSize(_ thumbnail: Thumbnail) -> NSSize {
-    guard let image = ThumbnailView.image(thumbnail), image.height > 0 else { return NSSize(width: 64, height: 64) }
+    guard let image = thumbnail.image, image.height > 0 else { return NSSize(width: 64, height: 64) }
 
     let width = (CGFloat(image.width) / CGFloat(image.height) * 64).rounded()
     return NSSize(width: min(max(width, 64), 160), height: 64)
@@ -223,4 +224,22 @@ func lineDeltaText(added: Int, removed: Int, font: NSFont, isActive: Bool) -> NS
   if removed > 0 { result.append(NSAttributedString(string: "-\(removed)", attributes: [.font: font, .foregroundColor: isActive ? NSColor.systemRed : .secondaryLabelColor, .activeTint: NSColor.systemRed])) }
 
   return result
+}
+
+/// Thumbnails decoded once per image, at a size for the widest frame.
+@MainActor private let decodedThumbnails = NSCache<NSString, CGImage>()
+
+extension Thumbnail {
+  @MainActor var image: CGImage? {
+    if let image = decodedThumbnails.object(forKey: id as NSString) { return image }
+
+    let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 320, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
+      log.error("Could not decode the image of \(id, privacy: .public)")
+      return nil
+    }
+
+    decodedThumbnails.setObject(image, forKey: id as NSString)
+    return image
+  }
 }

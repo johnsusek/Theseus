@@ -220,7 +220,7 @@ struct TranscriptRenderer {
 
     if row.opens { content.append(chevron(isOpen: row.isExpanded)) }
 
-    var paragraph = thumbnails(row.thumbnails, after: content, inset: inset, toggle: row.opens ? row.id : nil)
+    var paragraph = thumbnails(row.thumbnails, after: content, inset: inset, toggle: row.opens ? row.id : row.file.map { openFilePrefix + $0 })
 
     if !row.tooltip.isEmpty { paragraph.base[.toolTip] = row.tooltip }
 
@@ -462,6 +462,9 @@ struct TranscriptRenderer {
     }
   }
 }
+
+/// Starts the toggle id of a row whose click shows its file in the Viewer, before the file's path.
+let openFilePrefix = "open-file:"
 
 /// The room between a row's verb and what it acted on, past the space between them.
 private let targetGap: CGFloat = 3

@@ -41,7 +41,7 @@ struct TranscriptRendererTests {
     let images = paragraphStyle(text)?.headIndent ?? 0
 
     #expect(text.string == "\u{FFFC} \u{FFFC}\nWhich?\n")
-    #expect(images > 500 && images + 2 * TranscriptStyle.promptImageSize.width < 720)
+    #expect(images > 500 && images + 2 * TranscriptStyle.promptImageSize(image).width < 720)
     #expect(text.attribute(.decoration, at: 0, effectiveRange: nil) == nil)
     #expect((text.attribute(.decoration, at: 4, effectiveRange: nil) as? DecorationValue)?.decoration.fill == .bubble)
     #expect(alone.string == "\u{FFFC}\n")

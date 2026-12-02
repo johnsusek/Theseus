@@ -19,6 +19,7 @@ struct ToolRow: Equatable {
   var state = State.completed
   var isExpanded = false
   /// A background agent's row has nothing to open: its report comes back as a message of its own.
+  /// A row with a `file` and nothing to open shows that file in the Viewer when clicked.
   var opens = true
   var tooltip = ""
   var copy: CopySource?
@@ -907,6 +908,8 @@ struct TranscriptBuilder {
           row.target = URL(filePath: path).lastPathComponent
           row.copy = CopySource(title: "Copy Path", text: path)
           row.file = path
+          row.opens = false
+          row.isExpanded = false
           row.tooltip = path
           built.elements.append(TranscriptElement(id: row.id, kind: .tool(row)))
         }
@@ -1099,6 +1102,8 @@ struct TranscriptBuilder {
     } else if name == ViewerItems.showFileToolName, let path = input["path"]?.string {
       row.copy = CopySource(title: "Copy Path", text: path)
       row.file = path
+      row.opens = false
+      row.isExpanded = false
       tips.append(path)
     } else if !target.isEmpty {
       tips.append(target)
