@@ -62,6 +62,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.prompt.onSend = { [unowned self] in send() }
     content.prompt.textView.pathBase = { [unowned self] in folder }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
+    content.prompt.onDraftChange = { [unowned self] text in Drafts.set(text, for: draftId) }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
     content.transcript.onLink = { [unowned self] link in openLink(link) }
     content.transcript.onReply = { [unowned self] text in send(text) }
@@ -92,6 +93,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     } else {
       start()
     }
+
+    content.prompt.draft = Drafts.text(for: draftId)
+  }
+
+  /// A conversation keeps its draft under its session's id once it has sent a prompt; before that, under its project's.
+  private var draftId: String {
+    guard !isBlank || !sent.isEmpty, let id = session?.id else { return "new " + project.path }
+
+    return id
   }
 
   // MARK: Session

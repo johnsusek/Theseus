@@ -21,6 +21,8 @@ final class PromptField: NSView, NSTextViewDelegate {
   private var keepsPrefixText = false
   var onSend: () -> Void = {}
   var onStop: () -> Void = {}
+  /// The draft changed, with a favorite's chip written back as its code.
+  var onDraftChange: (String) -> Void = { _ in }
 
   /// A turn is running, so an empty draft offers Stop where Send would be.
   var isBusy = false {
@@ -196,6 +198,7 @@ final class PromptField: NSView, NSTextViewDelegate {
 
   func textDidChange(_ notification: Notification) {
     matchPrefix()
+    onDraftChange((prefixFavorite.map { $0.code + ": " } ?? "") + textView.string)
     fitHeight()
     updateButton()
   }
