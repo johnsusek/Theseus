@@ -142,6 +142,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
         .separator(),
         item(.menuViewFontSizeReset, #selector(AppDelegate.resetTranscriptFontSize(_:)), "0")
       ]),
+      item(.menuViewShowSendButton, #selector(AppDelegate.toggleSendButton(_:))),
       item(.menuViewShowHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "y", [.command, .shift]),
@@ -268,4 +269,15 @@ extension AppDelegate {
   @objc func increaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: 1) }
   @objc func decreaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: -1) }
   @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
+  @objc func toggleSendButton(_ sender: Any?) { PromptSettings.shared.showsSendButton.toggle() }
+}
+
+extension AppDelegate: NSMenuItemValidation {
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if menuItem.action == #selector(toggleSendButton(_:)) {
+      menuItem.title = String(localized: PromptSettings.shared.showsSendButton ? .menuViewHideSendButton : .menuViewShowSendButton)
+    }
+
+    return true
+  }
 }

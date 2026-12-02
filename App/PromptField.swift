@@ -1,5 +1,16 @@
 import AppKit
 
+/// Whether the prompt shows its Send button, kept in UserDefaults and changed from the View menu. Stop shows either way.
+@MainActor @Observable
+final class PromptSettings {
+  static let shared = PromptSettings()
+  private static let key = "ShowsSendButton"
+
+  var showsSendButton = UserDefaults.standard.bool(forKey: key) {
+    didSet { UserDefaults.standard.set(showsSendButton, forKey: Self.key) }
+  }
+}
+
 /// The prompt, in a glass capsule: a text view that grows from one line to eight, then the agents badge,
 /// how full the context is, and the Send or Stop button.
 final class PromptField: NSView, NSTextViewDelegate {
@@ -203,6 +214,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     NotificationCenter.default.addObserver(self, selector: #selector(fitHeight), name: NSView.frameDidChangeNotification, object: textView)
     NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
     windowActiveChanged()
+    keepCurrent(self) { $0.updateButton() }
   }
 
   @available(*, unavailable)
@@ -299,6 +311,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     button.toolTip = label
     button.setAccessibilityLabel(label)
     button.isEnabled = !isLocked && (stops || !isDraftEmpty)
+    button.isHidden = !stops && !PromptSettings.shared.showsSendButton
   }
 
   @objc private func pressButton() {

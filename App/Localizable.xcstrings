@@ -2069,6 +2069,17 @@
         }
       }
     },
+    "menu.view.hideSendButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Send Button"
+          }
+        }
+      }
+    },
     "menu.view.hideSidebar": {
       "extractionState": "manual",
       "localizations": {
@@ -2241,6 +2252,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Private Desktop"
+          }
+        }
+      }
+    },
+    "menu.view.showSendButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Send Button"
           }
         }
       }
