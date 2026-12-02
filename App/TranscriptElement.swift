@@ -1333,3 +1333,23 @@ func fencedBlocks(_ text: String) -> [(code: String, end: String.Index)] {
 
   return blocks
 }
+
+extension Transcript {
+  /// Where forks of a finished turn end, as message uuids the CLI's `--resume-session-at` takes: `before`, the last message ahead of
+  /// the turn's prompt, for sending the prompt again edited; `after`, the turn's last message, for going on from its reply.
+  /// Only main-thread prompts and replies count, because result frames and subagents' messages are not in the session's chain.
+  func forkPoints(of turnId: Int) -> (before: String?, after: String?) {
+    guard let turn = turns.first(where: { $0.id == turnId }), turn.status != .running else { return (nil, nil) }
+
+    let chain = { (message: Message) -> String? in
+      guard message.raw["parent_tool_use_id"]?.string == nil else { return nil }
+
+      switch message.kind {
+      case .user, .assistant: return message.uuid
+      default: return nil
+      }
+    }
+
+    return (messages[..<turn.messageRange.lowerBound].reversed().lazy.compactMap(chain).first, messages[turn.messageRange].reversed().lazy.compactMap(chain).first)
+  }
+}

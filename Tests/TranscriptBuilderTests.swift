@@ -184,6 +184,19 @@ struct TranscriptBuilderTests {
     #expect(details.contains { $0.contains(.report("Use the other folder")) })
   }
 
+  @Test func forkPointsEndBeforeAndAfterATurn() throws {
+    let transcript = try transcript([
+      prompt("One"), said("First.", uuid: "a1"), finished(),
+      prompt("Two", at: "10:01:00"), call("t1", "Read", ["file_path": "/tmp/A.swift"]), returned("t1", "a"), said("Second.", uuid: "a2"), finished(),
+      prompt("Three", at: "10:02:00")
+    ])
+    let ids = transcript.turns.map(\.id)
+
+    #expect(transcript.forkPoints(of: ids[0]) == (nil, "a1"))
+    #expect(transcript.forkPoints(of: ids[1]) == ("a1", "a2"))
+    #expect(transcript.forkPoints(of: ids[2]) == (nil, nil))
+  }
+
   @Test func expandedGroupListsItsRowsInABox() throws {
     let transcript = try transcript([
       prompt("Go"),

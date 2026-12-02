@@ -107,3 +107,41 @@ final class TurnFooterView: NSView, CardContent {
 
   @objc private func copyReplies(_ sender: NSButton) { copyShowingCheck(replies, from: sender) }
 }
+
+/// The buttons under the prompt bubble the pointer is on: Copy, Edit to send it again in a fork that ends before it, and Fork from Here to fork after its turn.
+final class PromptActionsView: NSView {
+  let elementId: String
+  private let text: String
+  private let onEdit: (() -> Void)?
+  private let onFork: (() -> Void)?
+
+  init(elementId: String, text: String, onEdit: (() -> Void)?, onFork: (() -> Void)?) {
+    self.elementId = elementId
+    self.text = text
+    self.onEdit = onEdit
+    self.onFork = onFork
+    super.init(frame: .zero)
+
+    let buttons = [
+      symbolButton("doc.on.doc", label: String(localized: .transcriptCopy), target: self, action: #selector(copyPrompt(_:))),
+      onEdit.map { _ in symbolButton("pencil", label: String(localized: .transcriptEditPrompt), target: self, action: #selector(edit)) },
+      onFork.map { _ in symbolButton("arrow.triangle.branch", label: String(localized: .transcriptForkFromHere), target: self, action: #selector(fork)) },
+    ].compactMap { $0 }
+
+    for (index, button) in buttons.enumerated() {
+      button.frame.origin = NSPoint(x: Double(index) * 26, y: 0)
+      addSubview(button)
+    }
+
+    frame.size = NSSize(width: Double(buttons.count) * 26 - 4, height: 18)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("PromptActionsView is built in code") }
+
+  @objc private func copyPrompt(_ sender: NSButton) { copyShowingCheck(text, from: sender) }
+
+  @objc private func edit() { onEdit?() }
+
+  @objc private func fork() { onFork?() }
+}

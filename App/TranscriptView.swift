@@ -16,6 +16,8 @@ final class TranscriptView: NSView {
   var onOpenPage: (String) -> Void = { _ in }
   /// A sent image's click and a file row's Show in Viewer, with the file's path as the call gave it.
   var onOpenFile: (String) -> Void = { _ in }
+  /// A prompt's Edit or Fork from Here: fork the conversation after the message with this uuid, with the prompt to edit for Edit.
+  var onFork: (_ messageId: String, _ draft: String?) -> Void = { _, _ in }
 
   /// Off while another process has the session open, which turns off the next-step card's buttons.
   var canReply = true {
@@ -66,6 +68,8 @@ final class TranscriptView: NSView {
   private var clipSize = NSSize.zero
   /// The turn under the pointer, whose footer shows.
   private var hoveredTurn: Int?
+  /// The buttons under the prompt bubble the pointer is on.
+  private var promptActions: PromptActionsView?
 
   private var isActive: Bool { layoutDelegate.state.isActive }
   private var isAtBottom: Bool { scrollView.contentView.bounds.maxY >= textView.frame.maxY + scrollView.contentInsets.bottom - 4 }
@@ -93,7 +97,11 @@ final class TranscriptView: NSView {
       update(keepsPosition: true)
     }
     textView.contextItems = { [unowned self] offset in contextItems(at: offset) }
-    textView.onHover = { [unowned self] offset in hover(offset.flatMap { text.element(at: $0)?.turn }) }
+    textView.onHover = { [unowned self] offset in
+      let element = offset.flatMap { text.element(at: $0) }
+      hover(element?.turn)
+      hoverPrompt(element)
+    }
 
     renderer.card = { [unowned self] element in card(for: element) }
     renderer.mark = { [unowned self] in
@@ -243,6 +251,8 @@ final class TranscriptView: NSView {
     }
 
     layoutSubtreeIfNeeded()
+    // The prompt can move or go; the next pointer move puts the buttons back.
+    hoverPrompt(nil)
 
     if keepsPosition {
       isPinned = isAtBottom
@@ -359,6 +369,31 @@ final class TranscriptView: NSView {
     hoveredTurn = turn
 
     for footer in views(TurnFooterView.self) { footer.animator().alphaValue = footer.turn == turn ? 1 : 0 }
+  }
+
+  /// Shows the buttons under a prompt bubble while the pointer is on the bubble or on the buttons, and hides them otherwise.
+  private func hoverPrompt(_ element: TranscriptElement?) {
+    if let element, element.id == promptActions?.elementId { return }
+
+    let pointer = window.map { textView.convert($0.mouseLocationOutsideOfEventStream, from: nil) }
+
+    if let promptActions, let pointer, let bubble = frame(of: promptActions.elementId), bubble.union(promptActions.frame).insetBy(dx: -4, dy: -4).contains(pointer), element != nil {
+      return
+    }
+
+    promptActions?.removeFromSuperview()
+    promptActions = nil
+
+    guard let element, case .prompt(let prompt, _, _) = element.kind, let bubble = frame(of: element.id) else { return }
+
+    // Only a turn's opening prompt has a place in the session to fork from; a prompt taken mid-turn or still being sent offers Copy alone.
+    let turn = element.id.hasSuffix("/prompt") ? element.turn : nil
+    let points = turn.map { input.transcript.forkPoints(of: $0) }
+    let actions = PromptActionsView(elementId: element.id, text: prompt, onEdit: points?.before.map { messageId in { [unowned self] in onFork(messageId, prompt) } }, onFork: points?.after.map { messageId in { [unowned self] in onFork(messageId, nil) } })
+    // The bubble pads its text by `bubbleInset` on the right and 12 points below; the buttons sit 4 points under it, flush with its right edge.
+    actions.frame.origin = NSPoint(x: bubble.maxX + Decoration.bubbleInset - actions.frame.width, y: bubble.maxY + 16)
+    textView.addSubview(actions)
+    promptActions = actions
   }
 
   /// The cards of one kind now in the text view.

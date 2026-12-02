@@ -66,6 +66,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.transcript.onReply = { [unowned self] text in send(text) }
     content.transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
     content.transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
+    content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     content.prompt.agents.target = self
     content.prompt.agents.action = #selector(showAgents(_:))
     content.prompt.desktop.target = app.desktopPresenter
@@ -332,6 +333,21 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
   func report(_ error: any Error, as title: String) {
     showError(error, as: title, on: isClosed ? nil : window)
+  }
+
+  /// Opens a new conversation holding this one up to the message `messageId`, with `draft` in its prompt field to edit and send.
+  private func fork(at messageId: String, editing draft: String?) {
+    guard let session else { return }
+
+    Task {
+      do {
+        let forked = try await app.workspace.fork(session, at: messageId)
+        if let draft { Drafts.set(draft, for: forked.id) }
+        app.showConversation(forked, in: host)
+      } catch {
+        report(error, as: String(localized: .conversationForkFailed))
+      }
+    }
   }
 
   // MARK: Commands

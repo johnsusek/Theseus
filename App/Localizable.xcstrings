@@ -331,6 +331,17 @@
         }
       }
     },
+    "conversation.forkFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Conversation Could Not Be Forked"
+          }
+        }
+      }
+    },
     "conversation.loadFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -4694,6 +4705,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copy Reply"
+          }
+        }
+      }
+    },
+    "transcript.editPrompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
+    "transcript.forkFromHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fork from Here"
           }
         }
       }
