@@ -98,8 +98,8 @@ struct BoxSlot: Equatable {
 /// and replaces only the elements that changed.
 struct TranscriptElement: Equatable, Identifiable {
   enum Kind: Equatable {
-    /// A prompt's text and the images pasted into it.
-    case prompt(String, images: [Thumbnail])
+    /// A prompt's text and the images pasted into it. A long one shows only its start until it is expanded.
+    case prompt(String, images: [Thumbnail], isExpanded: Bool = false)
     /// A turn something other than a person started, or a line about the conversation itself, such as its compaction, with no `source`.
     case notice(symbol: String, text: String, source: String)
     /// Markdown.
@@ -287,7 +287,7 @@ struct TranscriptBuilder {
   var isVerbose = false { didSet { cache = [:] } }
   /// Rows and groups the user opened.
   var expanded: Set<String> = [] { didSet { cache = [:] } }
-  /// Tool calls whose capped output is shown in full.
+  /// Tool calls whose capped output is shown in full, and long prompts shown in full.
   var unfolded: Set<String> = [] { didSet { cache = [:] } }
   /// Next-step cards the user closed, which show as an earlier turn's question row.
   var dismissed: Set<String> = [] { didSet { cache = [:] } }
@@ -374,7 +374,7 @@ struct TranscriptBuilder {
     var outcomes: [String: String] = [:]
   }
 
-  /// Opens or closes a row or group, or shows or hides the rest of a capped output.
+  /// Opens or closes a row or group, or shows or hides the rest of a capped output or a long prompt.
   mutating func toggle(_ id: String) {
     if id.hasSuffix("/more") {
       unfolded.formSymmetricDifference([String(id.dropLast(5))])
@@ -477,7 +477,7 @@ struct TranscriptBuilder {
 
     for prompt in input.sent {
       let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
-      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images), spacing: 22))
+      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
     }
 
     if let activity, !isQueuedBehind { elements.append(activity) }
@@ -617,7 +617,7 @@ struct TranscriptBuilder {
       if !key.isAttached { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22)) }
     } else if let prompt = turn.prompt?.text, !messages(id: "", text: prompt, context: context).isEmpty {
       leading = [.prompt(id: "\(turn.id)/prompt", text: prompt, images: [], origin: turn.origin)]
-    } else if let prompt = turn.prompt, let kind = promptKind(prompt.text, images: thumbnails(prompt, id: "\(turn.id)/prompt"), origin: turn.origin) {
+    } else if let prompt = turn.prompt, let kind = promptKind(prompt.text, images: thumbnails(prompt, id: "\(turn.id)/prompt"), origin: turn.origin, id: "\(turn.id)/prompt") {
       built.elements.append(TranscriptElement(id: "\(turn.id)/prompt", kind: kind, spacing: 22))
     }
 
@@ -712,7 +712,7 @@ struct TranscriptBuilder {
   }
 
   /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude.
-  private func promptKind(_ prompt: String, images: [Thumbnail], origin: String?) -> TranscriptElement.Kind? {
+  private func promptKind(_ prompt: String, images: [Thumbnail], origin: String?, id: String) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
     let prompt = prompt.replacing(/<system-reminder>[\s\S]*?<\/system-reminder>/, with: "").withoutPasteTags
@@ -720,7 +720,7 @@ struct TranscriptBuilder {
     guard !prompt.allSatisfy(\.isWhitespace) || !images.isEmpty else { return nil }
 
     let symbols = ["scheduled": "clock", "peer": "arrow.left.arrow.right"]
-    guard let symbol = origin.flatMap({ symbols[$0] }) else { return .prompt(prompt.trimmingCharacters(in: .whitespacesAndNewlines), images: images) }
+    guard let symbol = origin.flatMap({ symbols[$0] }) else { return .prompt(prompt.trimmingCharacters(in: .whitespacesAndNewlines), images: images, isExpanded: unfolded.contains(id)) }
 
     var line = prompt
 
@@ -883,7 +883,7 @@ struct TranscriptBuilder {
 
       guard messages.isEmpty else { return }
 
-      guard let kind = promptKind(text, images: images, origin: origin) else { break }
+      guard let kind = promptKind(text, images: images, origin: origin, id: id) else { break }
 
       var isBubble = false
 

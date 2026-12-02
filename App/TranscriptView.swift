@@ -360,7 +360,7 @@ final class TranscriptView: NSView {
     var file: String?
 
     switch text.element(at: offset)?.kind {
-    case .prompt(let text, _): source = CopySource(title: "Copy Prompt", text: text)
+    case .prompt(let text, _, _): source = CopySource(title: "Copy Prompt", text: text)
     case .notice(_, _, let text) where !text.isEmpty: source = CopySource(title: "Copy Prompt", text: text)
     case .reply(let text): source = CopySource(title: "Copy Reply", text: text)
     case .tool(let row):

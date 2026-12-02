@@ -62,10 +62,10 @@ struct TranscriptRenderer {
     let inset = element.box == nil ? 0 : Decoration.boxInset
 
     switch element.kind {
-    case .prompt(let text, let images):
-      guard !images.isEmpty else { return bubble(text) }
+    case .prompt(let text, let images, let isExpanded):
+      guard !images.isEmpty else { return bubble(text, id: element.id, isExpanded: isExpanded) }
 
-      var bubble = text.isEmpty ? [] : bubble(text)
+      var bubble = text.isEmpty ? [] : bubble(text, id: element.id, isExpanded: isExpanded)
 
       if !bubble.isEmpty { bubble[0].restyle { $0.paragraphSpacingBefore += 6 } }
 
@@ -174,20 +174,94 @@ struct TranscriptRenderer {
   }
 
   /// A prompt's lines share one rounded fill that hugs the column's right edge. Each line is a paragraph, drawn as a slice of the fill.
-  private func bubble(_ text: String) -> [Paragraph] {
-    let lines = text.components(separatedBy: "\n").map { Markdown.codeSpans($0, font: TranscriptStyle.font, color: .labelColor) }
-    let width = lines.map { $0.size().width }.max() ?? 0
+  /// A prompt longer than `foldedLines` wrapped lines shows its first ones, the last two fading, and "Show more", as the desktop app does.
+  private func bubble(_ text: String, id: String, isExpanded: Bool) -> [Paragraph] {
+    var lines = text.components(separatedBy: "\n").map { Markdown.codeSpans($0, font: TranscriptStyle.font, color: .labelColor) }
+    let textWidth = columnWidth - Decoration.bubbleLead - 2 * Decoration.bubbleInset - 1
+    let wrapped = lines.map { wrappedLines($0, width: textWidth) }
+    let isLong = wrapped.reduce(0) { $0 + $1.count } > Self.foldsAfter
+    var more: NSAttributedString?
+
+    if isLong, !isExpanded {
+      var kept: [NSMutableAttributedString] = []
+      // Where each shown piece sits: its paragraph and its range there.
+      var pieces: [(paragraph: Int, range: NSRange)] = []
+
+      // Whole lines while they fit, then the start of the line the fold cuts.
+      for line in wrapped where pieces.count < Self.foldedLines {
+        let joined = NSMutableAttributedString()
+
+        for piece in line.prefix(Self.foldedLines - pieces.count) {
+          pieces.append((kept.count, NSRange(location: joined.length, length: piece.length)))
+          joined.append(piece)
+        }
+
+        kept.append(joined)
+      }
+
+      // The last two lines fade into the fold.
+      for (piece, alpha) in zip(pieces.suffix(2), [0.6, 0.25]) { fade(kept[piece.paragraph], in: piece.range, alpha: alpha) }
+
+      lines = kept
+      more = TranscriptStyle.text(String(localized: .transcriptShowMore))
+    } else if isLong {
+      more = TranscriptStyle.text(String(localized: .transcriptShowLess))
+    }
+
+    let all = lines + (more.map { [$0] } ?? [])
+    let width = all.map { $0.size().width }.max() ?? 0
     let indent = TranscriptStyle.bubbleIndent(textWidth: width, columnWidth: columnWidth)
     let padding = Decoration.Fill.bubble.padding
     let lineSpacing = TranscriptStyle.lineSpacing + 1
 
-    return lines.enumerated().map { index, text in
+    return all.enumerated().map { index, text in
       let isFirst = index == 0
-      let isLast = index == lines.count - 1
+      let isLast = index == all.count - 1
+      let isMore = more != nil && isLast
       // TextKit 2 puts the line spacing above each line, the first included.
-      let style = TranscriptStyle.paragraph(before: isFirst ? padding - lineSpacing : 0, after: isLast ? padding : 0, indent: indent, tail: Decoration.bubbleInset, lineSpacing: lineSpacing)
+      let style = TranscriptStyle.paragraph(before: isFirst ? padding - lineSpacing : isMore ? 8 : 0, after: isLast ? padding : 0, indent: indent, tail: Decoration.bubbleInset, lineSpacing: lineSpacing)
       let decoration = Decoration(fill: .bubble, roundsTop: isFirst, roundsBottom: isLast)
-      return Paragraph(content: text, base: [.paragraphStyle: style, .decoration: DecorationValue(decoration), .bubbleWidth: width, .font: TranscriptStyle.font, .foregroundColor: NSColor.labelColor])
+      var base: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .decoration: DecorationValue(decoration), .bubbleWidth: width, .font: TranscriptStyle.font, .foregroundColor: NSColor.labelColor]
+
+      // Where the fold falls depends on how the lines wrap.
+      if isLong { base[.fitsColumn] = true }
+
+      if isMore { base[.toggle] = "\(id)/more" }
+
+      return Paragraph(content: text, base: base)
+    }
+  }
+
+  /// A prompt folds once it runs past this many wrapped lines, and then shows `foldedLines` of them.
+  private static let foldsAfter = 12
+  private static let foldedLines = 9
+
+  /// A line's pieces as it wraps at `width`.
+  private func wrappedLines(_ line: NSAttributedString, width: CGFloat) -> [NSAttributedString] {
+    guard line.length > 0, ceil(line.size().width) > width else { return [line] }
+
+    let typesetter = CTTypesetterCreateWithAttributedString(line)
+    var pieces: [NSAttributedString] = []
+    var start = 0
+
+    while start < line.length {
+      var count = CTTypesetterSuggestLineBreak(typesetter, start, Double(width))
+
+      if count == 0 { count = max(CTTypesetterSuggestClusterBreak(typesetter, start, Double(width)), 1) }
+
+      pieces.append(line.attributedSubstring(from: NSRange(location: start, length: count)))
+      start += count
+    }
+
+    return pieces
+  }
+
+  /// Fades the text colors in `range` to `alpha`.
+  private func fade(_ text: NSMutableAttributedString, in range: NSRange, alpha: CGFloat) {
+    guard range.location != NSNotFound else { return }
+
+    text.enumerateAttribute(.foregroundColor, in: range) { value, subrange, _ in
+      text.addAttribute(.foregroundColor, value: (value as? NSColor ?? .labelColor).withAlphaComponent(alpha), range: subrange)
     }
   }
 

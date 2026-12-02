@@ -48,7 +48,7 @@ extension TranscriptElement {
   /// A short name for the element's kind, for comparing a transcript's shape.
   var shape: String {
     switch kind {
-    case .prompt(let text, let images): images.isEmpty ? "prompt(\(text))" : "prompt(\(text) +\(images.count) images)"
+    case .prompt(let text, let images, _): images.isEmpty ? "prompt(\(text))" : "prompt(\(text) +\(images.count) images)"
     case .notice(let symbol, let text, _): "notice(\(symbol), \(text))"
     case .reply(let text): "reply(\(text))"
     case .thought(let text): "thought(\(text))"
