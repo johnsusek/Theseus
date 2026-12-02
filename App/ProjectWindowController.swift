@@ -259,9 +259,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     return true
   }
 
-  /// File > New Conversation: the window's blank conversation, made when it has none.
+  /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus.
   @objc func newConversation(_ sender: Any?) {
-    show(conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil))
+    let conversation = conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
+    show(conversation)
+    window?.makeFirstResponder(conversation.focusView)
   }
 
   /// The toolbar's plan usage popover. Opening it reads the limits again.
