@@ -3598,17 +3598,6 @@
         }
       }
     },
-    "server.log.all": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All Output"
-          }
-        }
-      }
-    },
     "server.log.errors": {
       "extractionState": "manual",
       "localizations": {
@@ -3616,17 +3605,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Errors Only"
-          }
-        }
-      }
-    },
-    "server.log.filter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter"
           }
         }
       }

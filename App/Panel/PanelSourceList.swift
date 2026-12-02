@@ -1,7 +1,7 @@
 import AppKit
 
-/// The bottom panel's rows as a list: servers, then terminals. Picking a row shows its output; a click or Return on a terminal's row
-/// also gives its shell the keyboard, so the arrow keys can pass over terminals.
+/// The bottom panel's rows as a list: servers, then terminals, then a row that opens a new terminal. Picking a row shows its output;
+/// a click or Return on a terminal's row also gives its shell the keyboard, so the arrow keys can pass over terminals.
 final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
   let table = ListTableView()
   /// Runs after the user picks another row.
@@ -74,18 +74,30 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
 
   // MARK: Table
 
-  func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
+  func numberOfRows(in tableView: NSTableView) -> Int { shown.count + 1 }
 
   func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+    guard shown.indices.contains(row) else { return tableView.makeView(withIdentifier: PanelAddCell.identifier, owner: nil) ?? PanelAddCell() }
+
     let identifier = NSUserInterfaceItemIdentifier("source")
     let cell = tableView.makeView(withIdentifier: identifier, owner: nil) as? PanelRowCell ?? PanelRowCell()
+    let id = shown[row].id
 
     cell.identifier = identifier
     cell.show(shown[row])
+    cell.onButton = { [unowned self] in
+      guard case .terminal = id else { return panel.toggleServer(id) }
+
+      panel.closeTerminal(id)
+    }
     return cell
   }
 
-  func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? { shown[row].name }
+  func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { PanelRowView() }
+
+  func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { shown.indices.contains(row) }
+
+  func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? { shown.indices.contains(row) ? shown[row].name : nil }
 
   /// A click below the last row empties the table's selection, which the model does not allow, so its row is selected again.
   func tableViewSelectionDidChange(_ notification: Notification) {
@@ -115,6 +127,11 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
       run.target = self
       run.tag = row.isRunning ? 1 : 0
       menu.addItem(withTitle: String(localized: .serverLogOpenFile), action: #selector(openLogFile), keyEquivalent: "").target = self
+
+      let errors = menu.addItem(withTitle: String(localized: .serverLogErrors), action: #selector(toggleErrors), keyEquivalent: "")
+
+      errors.target = self
+      errors.state = panel.onlyErrors ? .on : .off
     } else if row != nil {
       menu.addItem(withTitle: String(localized: .terminalClose), action: #selector(closeTerminal), keyEquivalent: "").target = self
     }
@@ -134,6 +151,8 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
   @objc private func openLogFile() {
     if let menuRow { panel.openLogFile(menuRow) }
   }
+
+  @objc private func toggleErrors() { panel.onlyErrors.toggle() }
 
   @objc private func closeTerminal() {
     if let menuRow { panel.closeTerminal(menuRow) }
