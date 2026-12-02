@@ -32,13 +32,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private(set) lazy var viewer = Viewer(conversation: self, store: app.openedPages)
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
   private var isLoadingHistory = false
+  private var historyLoading: Task<Void, Never>?
   /// Counts the times the history started watching the workspace, so only the newest pass runs.
   private var historyWatch = 0
   /// The session id the window's restorable state holds: a conversation is worth restoring by its id once it has a turn.
   private(set) var restorableSessionId: String?
 
-  var window: NSWindow? { host.window }
-  var isShown: Bool { host.current === self }
+  var window: NSWindow? { isClosed ? nil : host.window }
+  var isShown: Bool { !isClosed && host.current === self }
   /// A conversation that has not sent a prompt, which New Conversation returns to.
   var isBlank: Bool { !hasSent && session?.transcript.turns.isEmpty != false }
   var focusView: NSView { content.prompt.textView }
@@ -131,14 +132,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     keepCurrent(self) { $0.refresh() }
 
-    Task {
+    historyLoading = Task { [weak self, workspace = app.workspace] in
       do {
-        try await app.workspace.loadHistory(session)
+        try await workspace.loadHistory(session)
       } catch {
-        report(error, as: String(localized: .conversationLoadFailed))
+        if !Task.isCancelled { self?.report(error, as: String(localized: .conversationLoadFailed)) }
       }
 
+      guard let self, !Task.isCancelled else { return }
+
       isLoadingHistory = false
+      historyLoading = nil
       refresh()
     }
   }
@@ -146,7 +150,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   /// Pushes the session's state into the window. Runs again whenever something it read changes.
   /// A conversation opened from its history has no process until its first send.
   func refresh() {
-    guard let session else { return }
+    guard !isClosed, let session else { return }
 
     let live = session.live
     let owner = session.owner
@@ -671,6 +675,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.
   func close() {
     isClosed = true
+    historyLoading?.cancel()
+    historyLoading = nil
     viewer.close(discarding: !hasSent)
 
     Task {

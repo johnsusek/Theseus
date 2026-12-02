@@ -44,6 +44,7 @@ final class Viewer: NSObject {
   private var uses = 0
   /// The view has a window: the conversation's, or the Viewer's own.
   var isPlaced = false
+  private(set) var isClosed = false
 
   var selected: ViewerItem? { items.first { $0.id == selectedId } }
   /// The selected item's live page, which the tools call the tab in front.
@@ -99,6 +100,8 @@ final class Viewer: NSObject {
   /// Rebuilds the list from the kept items, the live pages and the browsed file. A selection that left the list moves to its neighbor,
   /// and a Viewer that is shown always has one.
   func list() {
+    guard !isClosed else { return }
+
     var kept = kept
 
     for index in kept.indices {
@@ -386,6 +389,7 @@ final class Viewer: NSObject {
 
   /// The conversation is closing. A blank conversation that is discarded takes its opened pages with it.
   func close(discarding: Bool) {
+    isClosed = true
     for page in pages { viewController.remove(page) }
 
     pages = []

@@ -13,7 +13,7 @@ extension Viewer {
     }
   }
   /// On screen in the panel or in its own window.
-  var isOnScreen: Bool { isPlaced && wantsShown && conversation.isShown }
+  var isOnScreen: Bool { !isClosed && isPlaced && wantsShown && conversation.isShown }
   /// The view for the window's right panel, while the Viewer is shown attached.
   var attachedController: ViewerViewController? { isPlaced && wantsShown && !isDetached ? viewController : nil }
 
@@ -35,6 +35,8 @@ extension Viewer {
   /// Puts the view where it belongs now. Runs when the Viewer shows or hides, when its conversation comes on screen or leaves it, and
   /// when the detached default changes. A conversation on screen while the Viewer shows gets its Viewer placed, with an item selected.
   func place() {
+    guard !isClosed else { return }
+
     let isCurrent = conversation.isShown
 
     if wantsShown, isCurrent {
