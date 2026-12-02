@@ -68,6 +68,7 @@ extension TranscriptElement {
     case .permission(let requestId): "permission(\(requestId))"
     case .nextStep(let step): "next(\(step.recap) | \(step.ask ?? "") \(step.actions))"
     // The date's wording follows the year the test runs in, so only the duration is compared here.
+    case .sendNow: "sendNow"
     case .footer(let footer): "footer(\(footer.text.components(separatedBy: " \u{B7} ").last ?? ""))"
     }
   }

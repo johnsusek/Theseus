@@ -115,8 +115,8 @@ struct TranscriptBuilderTests {
     let running = try transcript([prompt("First"), said("Working.")])
     let elements = builder.elements(for: TranscriptInput(transcript: running, isLive: true, sent: [SentPrompt(uuid: "q", text: "Queued")]))
 
-    #expect(elements.map(\.shape) == ["prompt(First)", "reply(Working.)", "prompt(Queued)"])
-    #expect(elements.last?.id == "sent/q")
+    #expect(elements.map(\.shape) == ["prompt(First)", "reply(Working.)", "prompt(Queued)", "sendNow"])
+    #expect(elements.last?.id == "sendNow")
   }
 
   @Test func footerGivesTheStartAndTheDuration() throws {
@@ -267,7 +267,7 @@ struct TranscriptBuilderTests {
     var builder = makeBuilder()
     let input = TranscriptInput(transcript: transcript, isLive: true, sent: [SentPrompt(uuid: "u1", text: "Next")], activity: Activity(text: "Thinking", since: .now))
 
-    #expect(builder.elements(for: input).map(\.shape) == ["prompt(Go)", "reply(Looking.)", "activity(Thinking)", "prompt(Next)"])
+    #expect(builder.elements(for: input).map(\.shape) == ["prompt(Go)", "reply(Looking.)", "activity(Thinking)", "prompt(Next)", "sendNow"])
   }
 
   @Test func activityFollowsAFirstPromptNotEchoedYet() throws {

@@ -67,6 +67,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
     content.transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
+    // Stopping the turn keeps the queued prompts, which the CLI then runs.
+    content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
     content.prompt.agents.target = self
     content.prompt.agents.action = #selector(showAgents(_:))
     content.prompt.desktop.target = app.desktopPresenter

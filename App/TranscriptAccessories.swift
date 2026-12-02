@@ -145,3 +145,32 @@ final class PromptActionsView: NSView {
 
   @objc private func fork() { onFork?() }
 }
+
+/// Under the prompts queued behind the running turn, flush with their bubbles' right edge: Send Now, which stops the turn so they run.
+final class SendNowView: NSView, CardContent {
+  private let onSend: () -> Void
+  private lazy var button = NSButton(title: String(localized: .transcriptSendNow), target: self, action: #selector(send))
+
+  override var isFlipped: Bool { true }
+
+  init(onSend: @escaping () -> Void) {
+    self.onSend = onSend
+    super.init(frame: .zero)
+    button.controlSize = .small
+    button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    button.sizeToFit()
+    addSubview(button)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("SendNowView is built in code") }
+
+  func height(for width: CGFloat) -> CGFloat { button.frame.height }
+
+  override func layout() {
+    super.layout()
+    button.frame.origin = NSPoint(x: bounds.width - button.frame.width, y: 0)
+  }
+
+  @objc private func send() { onSend() }
+}

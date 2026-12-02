@@ -18,6 +18,8 @@ final class TranscriptView: NSView {
   var onOpenFile: (String) -> Void = { _ in }
   /// A prompt's Edit or Fork from Here: fork the conversation after the message with this uuid, with the prompt to edit for Edit.
   var onFork: (_ messageId: String, _ draft: String?) -> Void = { _, _ in }
+  /// Send Now under the queued prompts.
+  var onSendNow: () -> Void = {}
 
   /// Off while another process has the session open, which turns off the next-step card's buttons.
   var canReply = true {
@@ -315,6 +317,8 @@ final class TranscriptView: NSView {
           if !onLink(url) { NSWorkspace.shared.open(url) }
         }, onResize: { [unowned self] in relayout(element.id) })
       }
+    case .sendNow:
+      return ViewAttachment { [unowned self] in SendNowView { [unowned self] in onSendNow() } }
     case .footer(let footer):
       guard let turn = element.turn else { return NSTextAttachment() }
 

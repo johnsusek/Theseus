@@ -131,6 +131,8 @@ struct TranscriptElement: Equatable, Identifiable {
     case permission(requestId: String)
     case nextStep(NextStep)
     case footer(TurnFooter)
+    /// Under the prompts queued behind the running turn: a button that stops the turn so they run now.
+    case sendNow
   }
 
   let id: String
@@ -493,6 +495,8 @@ struct TranscriptBuilder {
       let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
       elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
     }
+
+    if isQueuedBehind, !input.sent.isEmpty { elements.append(TranscriptElement(id: "sendNow", kind: .sendNow, spacing: 6)) }
 
     if let activity, !isQueuedBehind { elements.append(activity) }
 

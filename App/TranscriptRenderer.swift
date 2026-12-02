@@ -145,7 +145,7 @@ struct TranscriptRenderer {
       let content = NSMutableAttributedString(attributedString: TranscriptStyle.text(text))
       content.append(chevron(isOpen: isExpanded))
       return [line(content, toggle: element.id)]
-    case .tasks, .permission, .nextStep, .footer, .page, .widget:
+    case .tasks, .permission, .nextStep, .footer, .page, .widget, .sendNow:
       return [line(NSAttributedString(attachment: card(element)))]
     }
   }
