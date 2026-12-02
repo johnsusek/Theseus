@@ -2,14 +2,14 @@ import AppKit
 
 /// The last turn's recap from the model's `wrap_up` call, with its question, where each button sends its title as the reply,
 /// and a close button that folds the card into a question row.
-/// The buttons have no key equivalents, since Return belongs to the prompt field.
+/// The buttons have no key equivalents, since Return belongs to the prompt field, so none is drawn as the default.
 final class NextStepCardView: NSView, CardContent {
   private static let padding = 14.0
   private static let spacing = 10.0
   private let recap: NSTextField
   private let ask: NSTextField?
-  /// The recommended answer first, in the accent color.
-  private let buttons: [NSButton]
+  /// The recommended answer first.
+  private let buttons: [CapsuleButton]
   private let closeButton = NSButton()
   private let reply: (String) -> Void
   private let close: () -> Void
@@ -27,7 +27,7 @@ final class NextStepCardView: NSView, CardContent {
   init(step: NextStep, canReply: Bool, reply: @escaping (String) -> Void, close: @escaping () -> Void) {
     recap = NSTextField(wrappingLabelWithString: step.recap)
     ask = step.ask.map { NSTextField(wrappingLabelWithString: $0) }
-    buttons = step.ask != nil ? step.actions.map { NSButton(title: $0, target: nil, action: nil) } : []
+    buttons = step.ask != nil ? step.actions.map(CapsuleButton.init) : []
     self.reply = reply
     self.close = close
     self.canReply = canReply
@@ -61,11 +61,8 @@ final class NextStepCardView: NSView, CardContent {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("NextStepCardView is built in code") }
 
-  /// A tinted button keeps its tint when disabled and only fades its title, so the tint goes with the reply.
   private func updateButtons() {
     for button in buttons { button.isEnabled = canReply }
-
-    buttons.first?.bezelColor = canReply ? .controlAccentColor : nil
   }
 
   @objc private func pressed(_ sender: NSButton) { reply(sender.title) }
@@ -100,13 +97,12 @@ final class NextStepCardView: NSView, CardContent {
       top = ask.frame.maxY + Self.spacing
     }
 
-    var left = Self.padding - 6
+    var left = Self.padding
 
-    // A push button's bezel sits 6 pt inside its frame, so the first one is pulled out to line up with the text.
     for button in buttons {
       let size = button.fittingSize
       button.frame = NSRect(origin: NSPoint(x: left, y: top), size: size)
-      left += size.width
+      left += size.width + 8
     }
   }
 
@@ -114,5 +110,52 @@ final class NextStepCardView: NSView, CardContent {
     let border = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12)
     NSColor.separatorColor.setStroke()
     border.stroke()
+  }
+}
+
+/// An outlined capsule with its title in the text color: a reply that reads as a choice, not as the default button Return would press.
+final class CapsuleButton: NSButton {
+  private static let font = NSFont.systemFont(ofSize: 13)
+
+  init(title: String) {
+    super.init(frame: .zero)
+    self.title = title
+    isBordered = false
+    setButtonType(.momentaryChange)
+    retitle()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("CapsuleButton is built in code") }
+
+  override var intrinsicContentSize: NSSize { NSSize(width: ceil(attributedTitle.size().width) + 28, height: 26) }
+
+  override var fittingSize: NSSize { intrinsicContentSize }
+
+  override var isHighlighted: Bool {
+    didSet { needsDisplay = true }
+  }
+
+  override var isEnabled: Bool {
+    didSet { retitle() }
+  }
+
+  /// A borderless button draws its title in the accent color when it is pressed, and fades it when disabled, so the title sets its own color.
+  private func retitle() {
+    attributedTitle = NSAttributedString(string: title, attributes: [.font: Self.font, .foregroundColor: isEnabled ? NSColor.labelColor : NSColor.tertiaryLabelColor])
+    attributedAlternateTitle = attributedTitle
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    let capsule = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: (bounds.height - 1) / 2, yRadius: (bounds.height - 1) / 2)
+
+    if isHighlighted {
+      NSColor.quaternarySystemFill.setFill()
+      capsule.fill()
+    }
+
+    NSColor.separatorColor.setStroke()
+    capsule.stroke()
+    super.draw(dirtyRect)
   }
 }
