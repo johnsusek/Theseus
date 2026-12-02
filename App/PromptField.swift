@@ -66,8 +66,9 @@ final class PromptField: NSView, NSTextViewDelegate {
     didSet {
       guard context != oldValue else { return }
 
+      let wasHidden = meter.isHidden
       meter.isHidden = context.max == 0
-      meter.doubleValue = context.fraction
+      meter.show(context.fraction, animated: !wasHidden && context.fraction > meter.doubleValue)
       meter.toolTip = context.tooltip()
       meter.setAccessibilityValue(meter.toolTip)
     }
@@ -346,6 +347,39 @@ final class PromptField: NSView, NSTextViewDelegate {
 /// The context ring beside Send. A spinning-style indicator has no action of its own, so the click is passed on here.
 final class ContextRing: NSProgressIndicator {
   var onClick: () -> Void = {}
+  private var link: CADisplayLink?
+  private var start = 0.0
+  private var target = 0.0
+  private var began: CFTimeInterval = 0
+  private let duration: CFTimeInterval = 0.6
+
+  /// Growth eases in over `duration`; drops (a new session, compaction) jump straight to the value.
+  func show(_ value: Double, animated: Bool) {
+    link?.invalidate()
+    link = nil
+
+    guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+      doubleValue = value
+      return
+    }
+
+    start = doubleValue
+    target = value
+    began = CACurrentMediaTime()
+    link = displayLink(target: self, selector: #selector(step))
+    link?.add(to: .main, forMode: .common)
+  }
+
+  @objc private func step(_ link: CADisplayLink) {
+    let progress = min((link.targetTimestamp - began) / duration, 1)
+    let eased = 1 - pow(1 - progress, 3)
+    doubleValue = start + (target - start) * eased
+
+    guard progress >= 1 else { return }
+
+    link.invalidate()
+    self.link = nil
+  }
 
   override func mouseDown(with event: NSEvent) { onClick() }
 
