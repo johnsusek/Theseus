@@ -13,6 +13,8 @@ struct TranscriptRenderer {
   /// The running turn's timer, with a chevron after it when it heads a group that is open (true) or closed (false).
   var clock: (Date, Bool?) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   var thumbnail: (Thumbnail, NSSize) -> NSTextAttachment = { _, _ in NSTextAttachment() }
+  /// Makes the view attachment for a prompt's image at an index among its images.
+  var promptImage: ([Thumbnail], Int) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   /// An image SendUserFile showed, drawn no wider than the column.
   var picture: (SentImage, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
 
@@ -162,10 +164,10 @@ struct TranscriptRenderer {
     let gap = NSAttributedString(string: " ", attributes: secondary)
     let content = NSMutableAttributedString()
 
-    for (index, image) in images.enumerated() {
+    for index in images.indices {
       if index > 0 { content.append(gap) }
 
-      content.append(NSAttributedString(attachment: thumbnail(image, size)))
+      content.append(NSAttributedString(attachment: promptImage(images, index)))
     }
 
     let width = CGFloat(images.count) * size.width + CGFloat(images.count - 1) * ceil(gap.size().width)

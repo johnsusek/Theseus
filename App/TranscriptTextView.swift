@@ -1,4 +1,5 @@
 import AppKit
+import Quartz
 
 /// The transcript's text. A click on a tool sentence opens or closes it, a right-click offers Copy for what is under it,
 /// and Copy leaves out the characters that stand in for attached views.
@@ -8,6 +9,8 @@ final class TranscriptTextView: NSTextView {
   var contextItems: (Int) -> [NSMenuItem] = { _ in [] }
   /// The character offset of the paragraph under the pointer, or nil once it leaves the text.
   var onHover: (Int?) -> Void = { _ in }
+  /// The prompt images the Quick Look panel shows while this view controls it.
+  fileprivate var previewURLs: [URL] = []
 
   /// The tracking loop inside `super` returns at mouse up. A click that neither moved nor selected anything is a toggle,
   /// so dragging across a tool sentence still selects it.
@@ -200,4 +203,35 @@ final class TranscriptTextView: NSTextView {
 
     return content.offset(from: content.documentRange.location, to: hit.fragment.rangeInElement.location)
   }
+}
+
+/// Prompt images open in the Quick Look panel, which takes its items from the first responder that accepts it.
+extension TranscriptTextView: @preconcurrency QLPreviewPanelDataSource {
+  func quickLook(_ urls: [URL], at index: Int) {
+    guard !urls.isEmpty, let panel = QLPreviewPanel.shared() else { return }
+
+    previewURLs = urls
+    window?.makeFirstResponder(self)
+
+    if panel.isVisible, panel.dataSource === self {
+      panel.reloadData()
+    } else {
+      panel.makeKeyAndOrderFront(nil)
+    }
+
+    panel.currentPreviewItemIndex = min(index, urls.count - 1)
+  }
+
+  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { !previewURLs.isEmpty }
+
+  override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { panel.dataSource = self }
+
+  override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+    panel.dataSource = nil
+    previewURLs = []
+  }
+
+  func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURLs.count }
+
+  func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! { previewURLs[index] as NSURL }
 }

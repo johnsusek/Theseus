@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import UniformTypeIdentifiers
 
 /// The conversation as one read-only text view, so selection and Find span all of it.
 /// The text is a list of elements; an update replaces only the ranges of the elements that changed.
@@ -98,6 +99,10 @@ final class TranscriptView: NSView {
     }
     renderer.clock = { since, chevron in ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
     renderer.thumbnail = { thumbnail, size in ViewAttachment(size: size) { ThumbnailView(thumbnail, size: size) } }
+    renderer.promptImage = { images, index in
+      let size = TranscriptStyle.promptImageSize
+      return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.compactMap(previewFile), at: index) } }
+    }
     renderer.picture = { image, width in
       let size = SentImageView.size(of: image, columnWidth: width)
       return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in onOpenFile($0) } }
@@ -444,6 +449,24 @@ final class TranscriptView: NSView {
     if textView.bounds.width - textView.textContainerInset.width * 2 != renderer.columnWidth { needsLayout = true }
 
     if isPinned { scrollToBottom() }
+  }
+
+  /// A prompt image's data as a file Quick Look can open, written once per image to the temporary folder.
+  private func previewFile(_ image: Thumbnail) -> URL? {
+    let type = CGImageSourceCreateWithData(image.data as CFData, nil).flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
+    let folder = FileManager.default.temporaryDirectory.appending(path: "Prompt Images")
+    let url = folder.appending(path: image.id.replacingOccurrences(of: "/", with: "-")).appendingPathExtension(type?.preferredFilenameExtension ?? "png")
+
+    if FileManager.default.fileExists(atPath: url.path) { return url }
+
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try image.data.write(to: url)
+      return url
+    } catch {
+      log.error("Could not write the prompt image \(image.id, privacy: .public): \(error, privacy: .public)")
+      return nil
+    }
   }
 }
 

@@ -138,8 +138,11 @@ final class ClockView: NSTextField {
 /// An image a tool call returned or a prompt holds, cropped to fill a small rounded frame.
 final class ThumbnailView: NSView {
   private static let images = NSCache<NSString, CGImage>()
+  private let onClick: (() -> Void)?
 
-  init(_ thumbnail: Thumbnail, size: NSSize) {
+  /// Without `onClick`, a click goes to the transcript, which opens or closes the row.
+  init(_ thumbnail: Thumbnail, size: NSSize, onClick: (() -> Void)? = nil) {
+    self.onClick = onClick
     super.init(frame: NSRect(origin: .zero, size: size))
     wantsLayer = true
     layer?.cornerRadius = 4
@@ -156,8 +159,9 @@ final class ThumbnailView: NSView {
 
   override func updateLayer() { layer?.borderColor = NSColor.separatorColor.cgColor }
 
-  /// A click goes to the transcript, which opens or closes the row.
-  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override func hitTest(_ point: NSPoint) -> NSView? { onClick == nil ? nil : super.hitTest(point) }
+
+  override func mouseDown(with event: NSEvent) { onClick?() }
 
   /// Decoded once per image, at a size for the frame.
   private static func image(_ thumbnail: Thumbnail) -> CGImage? {
