@@ -14,6 +14,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func toggleViewerDetached(_ sender: Any?) {
     UserDefaults.standard.set(!isDetached, forKey: Self.detachedKey)
     wantsShown = true
+    NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
 
     if isDetached { windowController.window?.makeKeyAndOrderFront(nil) }
   }

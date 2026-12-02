@@ -60,6 +60,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.contentViewController = split
     window.delegate = self
     servers.window = window
+    split.sessionId = { [unowned self] in current?.session?.id }
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.commandTarget = self
@@ -116,6 +117,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     previous?.viewer.place()
     conversation.viewer.place()
     files.changedFiles = conversation.session?.transcript.changedFiles.map(\.path) ?? []
+    split.showFiles(SessionPanels.isShown(.files, session: conversation.session?.id))
     servers.show(conversation.folder, for: conversation)
     shownModel.show(conversation.session?.live?.model)
     sidebar.current = conversation.session
@@ -332,12 +334,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 }
 
 /// A project window's content: the session sidebar, a slot that holds the conversation on screen and the Viewer over the bottom
-/// panel, and the files sidebar at the right edge. Showing or hiding either sidebar is remembered, so new windows start the way they
-/// were left. A window too narrow for everything hides the files sidebar and the Viewer, and widening brings them back; the session
-/// sidebar and the conversation stay.
+/// panel, and the files sidebar at the right edge. Showing or hiding the session sidebar is remembered for every window, the files
+/// sidebar for each session, and the window grows and shrinks with the files sidebar so the conversation keeps its width. A window too
+/// narrow for everything hides the files sidebar and the Viewer, and widening brings them back; the session sidebar and the
+/// conversation stay.
 final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
-  private static let showsFilesKey = "ShowsFiles"
   private static let autosaveName = "ProjectPanels"
   let sidebar = SessionSidebar()
   let container: SidebarContainer
@@ -346,6 +348,8 @@ final class ProjectSplitController: NSSplitViewController {
   let contentItem: NSSplitViewItem
   let filesPanel: FilesPanel
   private let filesItem: NSSplitViewItem
+  /// The session on screen, whose files sidebar the toggle opens or closes.
+  var sessionId: () -> String? = { nil }
   /// The first window's sidebar starts 300 points wide once the split view has a width; later ones take the last width set.
   private var placesSidebar = false
 
@@ -383,9 +387,7 @@ final class ProjectSplitController: NSSplitViewController {
     splitView.autosaveName = Self.autosaveName
     placesSidebar = UserDefaults.standard.object(forKey: "NSSplitView Subview Frames \(Self.autosaveName)") == nil
     sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
-    filesItem.isCollapsed = !UserDefaults.standard.bool(forKey: Self.showsFilesKey)
-
-    if !filesItem.isCollapsed { filesPanel.files.activate() }
+    filesItem.isCollapsed = true
   }
 
   override func viewDidLayout() {
@@ -402,11 +404,31 @@ final class ProjectSplitController: NSSplitViewController {
   }
 
   override func toggleInspector(_ sender: Any?) {
-    UserDefaults.standard.set(filesItem.isCollapsed, forKey: Self.showsFilesKey)
+    SessionPanels.set(.files, shown: filesItem.isCollapsed, session: sessionId())
+    showFiles(filesItem.isCollapsed)
+  }
 
-    if filesItem.isCollapsed { filesPanel.files.activate() }
+  /// Opens or closes the files sidebar. In a window on screen the window grows or shrinks by the sidebar's width; one still opening
+  /// takes its saved frame afterwards.
+  func showFiles(_ shown: Bool) {
+    guard shown == filesItem.isCollapsed else { return }
 
-    super.toggleInspector(sender)
+    if shown { filesPanel.files.activate() }
+
+    guard let window = view.window, window.isVisible else {
+      filesItem.isCollapsed = !shown
+      return
+    }
+
+    if !shown {
+      let width = filesPanel.view.frame.width + splitView.dividerThickness
+      filesItem.isCollapsed = true
+      return window.widen(by: -width)
+    }
+
+    filesItem.isCollapsed = false
+    splitView.layoutSubtreeIfNeeded()
+    window.widen(by: filesPanel.view.frame.width + splitView.dividerThickness)
   }
 
   /// Turns on the files filter the item's tag names, or off when it is already on.

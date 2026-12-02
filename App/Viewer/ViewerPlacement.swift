@@ -4,12 +4,12 @@ import AppKit
 /// screen; otherwise it is in the Viewer's own window, which is on screen only for a Viewer shown detached, so pages always have a size.
 extension Viewer {
   var isDetached: Bool { UserDefaults.standard.bool(forKey: Self.detachedKey) }
-  /// Whether the Viewer shows, the same for every conversation and kept across launches. Setting it places every Viewer.
+  /// Whether the Viewer shows, kept for its session across launches. Setting it places the Viewer.
   var wantsShown: Bool {
-    get { UserDefaults.standard.bool(forKey: Self.shownKey) }
+    get { SessionPanels.isShown(.viewer, session: conversation.session?.id) }
     set {
-      UserDefaults.standard.set(newValue, forKey: Self.shownKey)
-      NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
+      SessionPanels.set(.viewer, shown: newValue, session: conversation.session?.id)
+      place()
     }
   }
   /// On screen in the panel or in its own window.
@@ -18,9 +18,9 @@ extension Viewer {
   var attachedController: ViewerViewController? { isPlaced && wantsShown && !isDetached ? viewController : nil }
 
   /// Brings the Viewer on screen where it was last kept, without taking the keyboard. A conversation off screen, such as one whose
-  /// browser tools run in the background, leaves the panel as the user set it.
+  /// browser tools run in the background, has it shown when it comes on screen.
   func show() {
-    if conversation.isShown { wantsShown = true }
+    wantsShown = true
   }
 
   /// A Viewer that held the keyboard hands it back to the prompt.
