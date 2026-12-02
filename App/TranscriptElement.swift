@@ -633,8 +633,8 @@ struct TranscriptBuilder {
     }.first
 
     let step = wrapUp.map { NextStep(input: $0.input) }
-    // The desktop app draws no box for a recap that leaves the user nothing to answer; its closing message says the rest.
-    let hasCard = wrapUp?.name == wrapUpToolName || step?.ask != nil || step?.actions.isEmpty == false
+    // No box for a recap that leaves the user nothing to answer, as in the desktop app; the closing message says the rest.
+    let hasCard = step?.ask != nil || step?.actions.isEmpty == false
 
     if let wrapUp, context.isLatest, hasCard, !dismissed.contains("\(turn.id)/next") {
       built.elements.append(TranscriptElement(id: "\(turn.id)/next", kind: .nextStep(NextStep(input: wrapUp.input))))

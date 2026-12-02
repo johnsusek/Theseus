@@ -71,9 +71,9 @@ struct TranscriptBuilderTests {
     let unlabeled: JSONValue = ["recap": "Done.", "ask": "Commit?", "actions": [["action": "commit"], ["action": "archive"]]]
     #expect(shapes(try transcript([prompt("Go"), call("t1", "mcp__ccd_turn__wrap_up", unlabeled), returned("t1", "ok"), finished()])).contains("next(Done. | Commit? [\"Commit changes\"])"))
 
-    // The desktop app draws no box for a recap alone; Theseus's own recap is the turn's summary, so it keeps its card.
+    // A recap alone draws no box.
     #expect(!shapes(try transcript([prompt("Go"), call("t1", "mcp__ccd_turn__wrap_up", ["recap": "Done."]), returned("t1", "ok"), finished()])).contains { $0.hasPrefix("next(") })
-    #expect(shapes(try transcript([prompt("Go"), call("t1", wrapUpToolName, ["recap": "Done."]), returned("t1", "ok"), finished()])).contains("next(Done. |  [])"))
+    #expect(!shapes(try transcript([prompt("Go"), call("t1", wrapUpToolName, ["recap": "Done."]), returned("t1", "ok"), finished()])).contains { $0.hasPrefix("next(") })
   }
 
   @Test func onlyTheLastTurnShowsItsRecap() throws {
