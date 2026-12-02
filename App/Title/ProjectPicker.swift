@@ -2,8 +2,9 @@ import AppKit
 import ClaudeWorkspace
 
 /// The projects popover: every project with its folder icon, status strip and needs-input count, a check on the window's own, sorted,
-/// grouped and filtered by its own settings. The filter field keeps the keyboard: arrows move the selection, Return or a click brings
-/// the project's window forward or opens one, Esc closes. The + button opens a folder. One is made per opening, so it stops following
+/// grouped and filtered by its own settings, its rows acting like a menu's items. The filter field keeps the keyboard: arrows move the
+/// selection, Return or a click brings the project's window forward or opens one, Esc closes, and Tab moves on to the bar's buttons.
+/// The + button opens a folder. One is made per opening, so it stops following
 /// the workspace once it closes.
 final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
   private enum Row {
@@ -21,6 +22,7 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
   private var sections: [ProjectSection]?
   private var rows: [Row] = []
   private var slots = 0
+  private var pointer: PointerSelection?
   private var query = ""
   /// Whether each folder exists, read once per opening.
   private var folders: [String: Bool] = [:]
@@ -48,6 +50,9 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
     table.target = self
     table.action = #selector(clickRow(_:))
     table.setAccessibilityLabel(String(localized: .menuProjects))
+    pointer = PointerSelection(table) { [unowned self] row in
+      if entry(at: row) != nil { table.selectRowIndexes([row], byExtendingSelection: false) }
+    }
 
     let scroll = NSScrollView()
     scroll.documentView = table
@@ -71,6 +76,7 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
       bar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
     grip.attach(to: view)
+    bar.loopKeyViews()
     grip.onChange = { [unowned self] in fit() }
 
     bar.show(query: "", sortMenu: ProjectListCommands.shared.sortMenu) { (ProjectListCommands.shared.filterMenu, SidebarSettings.shared.projectStyle.isFiltered) }
@@ -176,6 +182,8 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
   func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
   func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool { entry(at: row) == nil }
+
+  func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { entry(at: row) == nil ? nil : MenuRowView() }
 
   func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { entry(at: row) != nil }
 

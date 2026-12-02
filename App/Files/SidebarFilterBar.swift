@@ -7,8 +7,9 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   /// Commands typed in the field, such as `moveDown:`; true when the list handled one.
   var onCommand: (Selector) -> Bool = { _ in false }
   let field = NSSearchField()
-  private let filterButton = NSPopUpButton(frame: .zero, pullsDown: true)
-  private let sortButton = NSPopUpButton(frame: .zero, pullsDown: true)
+  private let filterButton = TabStopPopUp(frame: .zero, pullsDown: true)
+  private let sortButton = TabStopPopUp(frame: .zero, pullsDown: true)
+  private var newButton: NSButton?
   /// The filter menu for the list on screen, and whether one of its filters is on.
   private var filterState: () -> (menu: NSMenu, isOn: Bool) = { (NSMenu(), false) }
   private var followsFilters = false
@@ -46,7 +47,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     ])
     guard let title, let action else { return }
 
-    let newButton = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: title) ?? NSImage(), target: target, action: action)
+    let newButton = TabStopButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: title) ?? NSImage(), target: target, action: action)
+    self.newButton = newButton
     newButton.bezelStyle = .circular
     newButton.controlSize = .large
     newButton.toolTip = title
@@ -92,7 +94,28 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     button.contentTintColor = color
   }
 
+  /// Tab goes from the field through the menus and the + button, then back to the field. For a popover, whose window has no key view
+  /// loop of its own.
+  func loopKeyViews() {
+    var views: [NSView] = [field, filterButton, sortButton]
+
+    if let newButton { views.append(newButton) }
+
+    for (index, view) in views.enumerated() { view.nextKeyView = views[(index + 1) % views.count] }
+  }
+
   @objc private func queryChanged(_ sender: NSSearchField) { onQuery(sender.stringValue) }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool { onCommand(commandSelector) }
+}
+
+/// The bar's buttons take Tab from its field even while keyboard navigation is off in System Settings.
+private final class TabStopButton: NSButton {
+  override var acceptsFirstResponder: Bool { isEnabled }
+  override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
+}
+
+private final class TabStopPopUp: NSPopUpButton {
+  override var acceptsFirstResponder: Bool { isEnabled }
+  override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
 }

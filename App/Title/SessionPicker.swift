@@ -2,7 +2,8 @@ import AppKit
 import ClaudeWorkspace
 
 /// The sessions popover: the window's sessions drawn as the sidebar draws them, with the popover's own sort, grouping and filters.
-/// The filter field keeps the keyboard: arrows move the selection, Return or a click shows the session, Esc closes.
+/// Its rows act like a menu's items. The filter field keeps the keyboard: arrows move the selection, Return or a click shows the
+/// session, Esc closes, and Tab moves on to the bar's buttons.
 final class SessionPicker: NSViewController {
   let list = SessionSidebar()
   var onNew: () -> Void = {}
@@ -12,6 +13,7 @@ final class SessionPicker: NSViewController {
 
   override func loadView() {
     view = NSView()
+    list.isMenu = true
     addChild(list)
 
     for child in [list.view, bar] {
@@ -29,6 +31,7 @@ final class SessionPicker: NSViewController {
       bar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
     grip.attach(to: view)
+    bar.loopKeyViews()
     grip.onChange = { [unowned self] in fit() }
 
     bar.show(query: "", sortMenu: SidebarMenu.order.menu(.picker)) { (SidebarMenu.messageAge.menu(.picker), SidebarSettings.shared.pickerStyle.messageAge != nil) }

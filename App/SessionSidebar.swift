@@ -31,6 +31,9 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// Parents the user closed; every other parent opens when the rows are rebuilt.
   private var collapsed: Set<String> = []
   private var isReloading = false
+  /// Set before the view loads for a popover whose rows act like a menu's items.
+  var isMenu = false
+  private var pointer: PointerSelection?
 
   private var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
 
@@ -59,6 +62,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.setAccessibilityLabel(String(localized: .sidebarSessions))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
+
+    if isMenu {
+      pointer = PointerSelection(outline) { [unowned self] row in
+        if outline.item(atRow: row) is Session { outline.selectRowIndexes([row], byExtendingSelection: false) }
+      }
+    }
 
     let scroll = NSScrollView()
     scroll.documentView = outline
@@ -248,7 +257,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     return cell
   }
 
-  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: style.responseLines > 0) : nil }
+  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: style.responseLines > 0, isMenu: isMenu) : nil }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
     guard !isReloading, let session = notification.userInfo?["NSObject"] as? Session else { return }
@@ -264,8 +273,10 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 }
 
 /// A row with Mail's separator when the style shows the last response: a hairline under the row from the title's leading edge, left out beside a selected row.
+/// A menu's row is highlighted as `MenuRowView` is.
 private final class SidebarRowView: NSTableRowView {
   private let separators: Bool
+  private let isMenu: Bool
 
   override var isSelected: Bool {
     didSet { needsDisplay = true }
@@ -274,8 +285,14 @@ private final class SidebarRowView: NSTableRowView {
     didSet { needsDisplay = true }
   }
 
-  init(separators: Bool) {
+  override var isEmphasized: Bool {
+    get { isMenu || super.isEmphasized }
+    set { super.isEmphasized = newValue }
+  }
+
+  init(separators: Bool, isMenu: Bool) {
     self.separators = separators
+    self.isMenu = isMenu
     super.init(frame: .zero)
   }
 
