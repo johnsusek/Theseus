@@ -134,6 +134,22 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
       default: item.isHidden = !isShown
       }
     }
+
+    hideSpaces()
+  }
+
+  /// Spaces in the section over the Viewer hide with it, or they would take a share of the width the rest of the toolbar gets.
+  func hideSpaces() {
+    guard let toolbar = items[.viewerTrackingSeparator]?.toolbar else { return }
+
+    let all = toolbar.items
+    guard let start = all.firstIndex(where: { $0.itemIdentifier == .viewerTrackingSeparator }) else { return }
+
+    let end = all[start...].firstIndex { $0.itemIdentifier == .inspectorTrackingSeparator } ?? all.endIndex
+
+    for item in all[start..<end] where item.itemIdentifier == .flexibleSpace || item.itemIdentifier == .space {
+      item.isHidden = !isShown
+    }
   }
 
   /// Puts the keyboard in the address field, which joins the window once a hidden section shows.

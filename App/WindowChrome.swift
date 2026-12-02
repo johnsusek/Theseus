@@ -58,6 +58,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate {
 
   private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
 
+  /// A space added to the Viewer's section, by the window's setup or Customize Toolbar, joins the toolbar after this returns.
+  func toolbarWillAddItem(_ notification: Notification) { Task { viewerToolbar.hideSpaces() } }
+
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
     if itemIdentifier == .titleBreadcrumb {
       let item = NSToolbarItem(itemIdentifier: itemIdentifier)
