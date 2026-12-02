@@ -43,9 +43,8 @@ func isIgnored(_ path: String, in ignored: Set<String>, root: String) -> Bool {
 }
 
 /// The paths under `root` whose name contains `query`, every folder between each and `root`, and everything inside a matching folder.
-/// Ignored and skipped items are left out, and the walk stops at `limit` paths.
-func matchingPaths(_ query: String, root: URL, ignored: Set<String>, skipped: Set<String>, limit: Int = 5000) -> Set<String> {
-  let rootPath = root.standardizedFileURL.path
+/// Skipped items are left out, and the walk stops at `limit` paths.
+func matchingPaths(_ query: String, root: URL, skipped: Set<String>, limit: Int = 5000) -> Set<String> {
   var found: Set<String> = []
   var matchedFolder: String?
   guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { return found }
@@ -53,7 +52,7 @@ func matchingPaths(_ query: String, root: URL, ignored: Set<String>, skipped: Se
   for case let url as URL in walk {
     let path = url.standardizedFileURL.path
 
-    if skipped.contains(url.lastPathComponent) || isIgnored(path, in: ignored, root: rootPath) {
+    if skipped.contains(url.lastPathComponent) {
       walk.skipDescendants()
       continue
     }

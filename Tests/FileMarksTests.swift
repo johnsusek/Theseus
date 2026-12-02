@@ -36,8 +36,8 @@ struct FileMarksTests {
       try Data().write(to: file)
     }
 
-    let found = matchingPaths("login", root: base, ignored: [base.appending(path: "build").path], skipped: [".git"])
+    let found = matchingPaths("login", root: base, skipped: [".git"])
 
-    #expect(found == Set(["App", "App/Login", "App/Login/View.swift", "Docs", "Docs/login.md"].map { base.appending(path: $0).path }))
+    #expect(found == Set(["App", "App/Login", "App/Login/View.swift", "Docs", "Docs/login.md", "build", "build/Login.o"].map { base.appending(path: $0).path }))
   }
 }

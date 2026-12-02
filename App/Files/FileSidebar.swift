@@ -34,8 +34,9 @@ final class FileFilter {
 }
 
 /// The project's files as an outline. Folders list when first expanded and follow their changes on disk; expanded folders are
-/// remembered per project. Selecting a file previews it, Return or a double-click opens it and Space shows Quick Look. Files
-/// Claude changed in the shown session carry a dot, as do the folders holding them, and git-ignored and hidden items are dimmed.
+/// remembered per project, and filtering leaves them as they were. Selecting a file previews it, Return or a double-click opens it
+/// and Space shows Quick Look. Files Claude changed in the shown session carry a dot, as do the folders holding them, and
+/// git-ignored and hidden items are dimmed.
 final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   static let skippedNames: Set<String> = [".git", ".DS_Store"]
   let root: URL
@@ -243,7 +244,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     return nodes
   }
 
-  /// Walks the project for names containing `query` shortly after the last keystroke, skipping what git ignores.
+  /// Walks the project, git-ignored items included, for names containing `query` shortly after the last keystroke.
   private func find(_ query: String) {
     search?.cancel()
     guard !query.isEmpty else {
@@ -251,11 +252,11 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       return reloadFiltered()
     }
 
-    search = Task { [weak self, root, ignored, skipped = Self.skippedNames] in
+    search = Task { [weak self, root, skipped = Self.skippedNames] in
       try? await Task.sleep(for: .milliseconds(150))
       guard !Task.isCancelled else { return }
 
-      let found = await Task.detached { matchingPaths(query, root: root, ignored: ignored, skipped: skipped) }.value
+      let found = await Task.detached { matchingPaths(query, root: root, skipped: skipped) }.value
       guard !Task.isCancelled, let self else { return }
 
       matches = found
@@ -294,12 +295,26 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     }
   }
 
+  /// Reloads the rows, opening every shown folder while filtered and going back to the remembered folders once the filter is off.
   private func reloadFiltered() {
     isReloading = true
     outline.reloadData()
-    isReloading = false
 
-    if isFiltered { expandShown(in: rootPath) }
+    if isFiltered {
+      expandShown(in: rootPath)
+    } else {
+      outline.collapseItem(nil, collapseChildren: true)
+      expandRemembered(in: rootPath, remembered: expanded)
+    }
+
+    isReloading = false
+  }
+
+  private func expandRemembered(in path: String, remembered: Set<String>) {
+    for folder in listings[path] ?? [] where folder.isFolder && remembered.contains(folder.path) {
+      outline.expandItem(folder)
+      expandRemembered(in: folder.path, remembered: remembered)
+    }
   }
 
   /// Opens every shown folder under `path`, so each changed or matching file is in view; folders not listed yet open as their
@@ -348,12 +363,14 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   func outlineViewItemDidExpand(_ notification: Notification) {
     guard let node = notification.userInfo?["NSObject"] as? FileNode else { return }
 
-    expanded.insert(node.path)
     watch(node.path)
+    guard !isFiltered, !isReloading else { return }
+
+    expanded.insert(node.path)
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
-    guard let node = notification.userInfo?["NSObject"] as? FileNode else { return }
+    guard let node = notification.userInfo?["NSObject"] as? FileNode, !isFiltered, !isReloading else { return }
 
     expanded.remove(node.path)
   }
