@@ -28,6 +28,7 @@ import Testing
     #expect(configurations.map(\.command) == [["npm", "run", "dev"], ["node", "server.js", "--watch"], nil])
     #expect(configurations.map(\.address) == ["http://localhost:5173", "http://localhost:3000", "https://app.localhost:3000"])
     #expect(configurations[0].env == ["MODE": "dev"])
+    #expect(configurations[0].directory(in: folder).path == folder.appending(path: "site").resolvingSymlinksInPath().path)
   }
 
   @Test func namesTheFileWhenItIsMissingOrBroken() throws {
@@ -40,7 +41,7 @@ import Testing
   @Test func aServerThatQuitsReadsAsFailedAndOneStoppedDoesNot() async throws {
     let folder = try project("""
       {"configurations": [
-        {"name": "broken", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "echo boom; exit 3"], "port": 48211},
+        {"name": "broken", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "echo boom; exit 3"], "cwd": "${workspaceFolder}", "port": 48211},
         {"name": "files", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "48212"], "port": 48212}
       ]}
       """)
@@ -48,7 +49,16 @@ import Testing
     var failures: [String] = []
     runner.onFailure = { failures.append($0.name) }
 
-    await #expect(throws: ToolFailure.self) { try await runner.start("broken", in: folder) }
+    await #expect(throws: ToolFailure.self) {
+      try await runner.start("broken", in: folder) { name, command, directory, _ in
+        #expect(name == "broken")
+        #expect(command == ["sh", "-c", "echo boom; exit 3"])
+        #expect(directory.path == folder.resolvingSymlinksInPath().path)
+        let file = PreviewServers.file(in: folder)
+        let changed = try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: "echo boom", with: "echo changed")
+        try Data(changed.utf8).write(to: file)
+      }
+    }
 
     let broken = try #require(runner.server(named: "broken", in: folder))
     #expect(broken.failed && broken.needsAttention && broken.exitCode == 3)
@@ -56,9 +66,14 @@ import Testing
     #expect(runner.logText(broken, lines: 1, onlyErrors: false, search: nil) == "boom")
     #expect(failures == ["broken"])
 
-    let files = try await runner.start("files", in: folder)
+    async let firstStart = runner.start("files", in: folder)
+    async let secondStart = runner.start("files", in: folder)
+    let (files, sameServer) = try await (firstStart, secondStart)
     #expect(files.isReady && files.isRunning)
+    #expect(files === sameServer)
     #expect(try await runner.start("files", in: folder) === files)
+    #expect(try runner.server(files.id, in: folder) === files)
+    #expect(throws: ToolFailure.self) { try runner.server(files.id, in: folder.appending(path: "other-project")) }
     #expect(ServerActivity(servers: [broken, files]).runningCount == 1)
     #expect(ServerActivity(servers: [broken, files]).status == "broken quit")
 

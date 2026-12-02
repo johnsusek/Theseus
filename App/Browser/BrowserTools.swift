@@ -122,7 +122,7 @@ final class BrowserToolbox {
 
     switch name {
     case "preview_start", "preview_stop", "preview_list", "preview_logs":
-      return try await preview(name, input, viewer: viewer, servers: app.previewServers, project: conversation.folder)
+      return try await preview(name, input, in: conversation, servers: app.previewServers)
     case "browser_batch":
       return try await batch(input["actions"]?.array ?? [])
     case "tabs_context":
@@ -279,14 +279,18 @@ final class BrowserToolbox {
     }
   }
 
-  private func preview(_ name: String, _ input: JSONValue, viewer: Viewer, servers: PreviewServers, project: URL) async throws -> HostToolResult {
+  private func preview(_ name: String, _ input: JSONValue, in conversation: ConversationController, servers: PreviewServers) async throws -> HostToolResult {
+    let project = conversation.folder
+
     switch name {
     case "preview_start":
       var started = ""
       let address: String
 
       if let configuration = input["name"]?.string {
-        let server = try await servers.start(configuration, in: project)
+        let server = try await servers.start(configuration, in: project) { name, command, directory, environment in
+          try await self.approvePreview(name, command: command, directory: directory, environment: environment, in: conversation)
+        }
 
         started = "\(configuration) is running as \(server.id). "
         address = server.url.absoluteString
@@ -295,8 +299,10 @@ final class BrowserToolbox {
       }
 
       // A page of the same site is loaded where that site shows; anything else gets a tab of its own unless the one in front is blank.
+      guard conversation.window != nil else { throw ToolFailure("This conversation's window is closed.") }
       guard let target = BrowserAddress.url(from: address, in: project) else { throw ToolFailure("\(address) is not an address.") }
 
+      let viewer = conversation.viewer
       let tab = viewer.page(showing: target)
 
       viewer.bring(tab)
@@ -308,20 +314,49 @@ final class BrowserToolbox {
 
       return HostToolResult("\(started)\(loaded)\nThe user sees it in the Viewer.", images: [thumbnail.image])
     case "preview_stop":
-      let server = try servers.server(try input.text("serverId"))
+      let server = try servers.server(try input.text("serverId"), in: project)
 
       servers.stop(server)
       return "Stopped \(server.name)."
     case "preview_list":
-      let lines = servers.servers.filter { $0.project == project }.map { "\($0.id)  \($0.name)  \($0.url.absoluteString)  \($0.ending ?? "running")" }
+      let lines = servers.servers.filter { $0.project == project.standardizedFileURL }.map { "\($0.id)  \($0.name)  \($0.url.absoluteString)  \($0.ending ?? "running")" }
       let offered = (try? PreviewServers.configurations(in: project).map(\.name)) ?? []
 
       return HostToolResult((lines.isEmpty ? ["No servers started."] : ["serverId  name  address  state"] + lines).joined(separator: "\n") + "\nlaunch.json offers: \(offered.isEmpty ? "nothing" : offered.joined(separator: ", "))")
     default:
-      let server = try servers.server(try input.text("serverId"))
+      let server = try servers.server(try input.text("serverId"), in: project)
+      let count = input["lines"] ?? 50
+      guard let lines = count.int, lines >= 0 else { throw ToolFailure("lines must be a nonnegative integer.") }
 
-      return HostToolResult(servers.logText(server, lines: input["lines"]?.int ?? 50, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
+      return HostToolResult(servers.logText(server, lines: lines, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
     }
+  }
+
+  private func approvePreview(_ name: String, command: [String], directory: URL, environment: [String: String], in conversation: ConversationController) async throws {
+    guard let window = conversation.window else { throw ToolFailure("This conversation's window is closed.") }
+
+    let alert = NSAlert()
+    alert.messageText = String(localized: .serverApproveStart(server: name))
+    alert.informativeText = command.map { String(reflecting: $0) }.joined(separator: " ") + "\n\n" + directory.path
+
+    if !environment.isEmpty {
+      alert.informativeText += "\n\n" + String(localized: .serverEnvironmentOverrides(keys: environment.keys.sorted().joined(separator: ", ")))
+    }
+
+    alert.addButton(withTitle: String(localized: .serverStart))
+    let cancel = alert.addButton(withTitle: String(localized: .commonCancel))
+    cancel.keyEquivalent = "\u{1b}"
+    window.makeKeyAndOrderFront(nil)
+    let answer = try await withTaskCancellationHandler {
+      try Task.checkCancellation()
+      return await alert.beginSheetModal(for: window)
+    } onCancel: {
+      Task { @MainActor in
+        if alert.window.sheetParent === window { window.endSheet(alert.window, returnCode: .abort) }
+      }
+    }
+
+    guard answer == .alertFirstButtonReturn else { throw ToolFailure("The user did not approve starting \(name).") }
   }
 
   /// Runs each action in turn. A failure ends the batch there, and what the earlier actions returned still reaches the model.

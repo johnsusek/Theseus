@@ -32,6 +32,19 @@ final class PreviewServers {
 
     /// The page it serves, `http://localhost:3000` when it names neither.
     var address: String { url ?? "http://localhost:\(port ?? 3000)" }
+
+    func directory(in project: URL) -> URL {
+      let path = cwd?.replacing("${workspaceFolder}", with: project.path)
+      let directory = path.map { $0.hasPrefix("/") ? URL(filePath: $0) : project.appending(path: $0) } ?? project
+      return directory.resolvingSymlinksInPath().standardizedFileURL
+    }
+  }
+
+  typealias Approval = @MainActor (String, [String], URL, [String: String]) async throws -> Void
+
+  private struct StartKey: Hashable {
+    let project: URL
+    let name: String
   }
 
   private struct LaunchFile: Decodable {
@@ -52,6 +65,7 @@ final class PreviewServers {
     let project: URL
     let url: URL
     let log: URL
+    fileprivate let runsCommand: Bool
     let started = Date.now
     fileprivate(set) var processId: pid_t?
     /// Whether its URL answered.
@@ -70,12 +84,13 @@ final class PreviewServers {
     /// A failure the user has not seen yet.
     var needsAttention: Bool { failed && !isDismissed }
 
-    fileprivate init(id: String, name: String, project: URL, url: URL, log: URL) {
+    fileprivate init(id: String, name: String, project: URL, url: URL, log: URL, runsCommand: Bool) {
       self.id = id
       self.name = name
       self.project = project
       self.url = url
       self.log = log
+      self.runsCommand = runsCommand
     }
 
     func dismiss() { isDismissed = true }
@@ -87,6 +102,7 @@ final class PreviewServers {
   /// Runs when a server stops without being asked to.
   @ObservationIgnored var onFailure: ((Server) -> Void)?
   @ObservationIgnored private var started = 0
+  @ObservationIgnored private var starting: [StartKey: Task<Server, any Error>] = [:]
   @ObservationIgnored private var watching: Task<Void, Never>?
   @ObservationIgnored private let logs = FileManager.default.temporaryDirectory.appending(path: "Theseus-previews")
 
@@ -144,19 +160,46 @@ final class PreviewServers {
   }
 
   /// Starts the named configuration and returns once its URL answers. A server of that name already running for the project is returned as it is.
-  func start(_ name: String, in folder: URL) async throws -> Server {
+  func start(_ name: String, in folder: URL, approve: Approval? = nil) async throws -> Server {
     let project = folder.standardizedFileURL
+    let key = StartKey(project: project, name: name)
+
+    if let startup = starting[key] {
+      let server = try await startup.value
+      try Task.checkCancellation()
+      return server
+    }
+
+    if let running = server(named: name, in: project), running.isRunning {
+      guard !running.isStopping else { throw ToolFailure("\(name) is stopping.") }
+
+      return running
+    }
+
     let configurations = try Self.configurations(in: project)
     guard let configuration = configurations.first(where: { $0.name == name }) else {
       throw ToolFailure("launch.json has no configuration named \(name). It has: \(configurations.map(\.name).joined(separator: ", ")).")
     }
 
-    if let running = server(named: name, in: project), running.isRunning { return running }
+    let startup = Task { try await start(configuration, in: project, approve: approve) }
+    starting[key] = startup
+    defer { starting[key] = nil }
 
+    return try await withTaskCancellationHandler {
+      try await startup.value
+    } onCancel: {
+      startup.cancel()
+    }
+  }
+
+  private func start(_ configuration: Configuration, in project: URL, approve: Approval?) async throws -> Server {
+    let name = configuration.name
+    let command = configuration.command
+    let directory = configuration.directory(in: project)
     var address = configuration.address
     var environment = configuration.env ?? [:]
 
-    if configuration.command != nil, let taken = URL(string: address), await Self.answers(taken) {
+    if command != nil, let taken = URL(string: address), await Self.answers(taken) {
       guard configuration.autoPort != false, let free = Self.freePort() else {
         throw ToolFailure("\(taken.absoluteString) already answers, so another process holds the port. Stop it, or open that address with navigate.")
       }
@@ -166,36 +209,49 @@ final class PreviewServers {
     }
 
     guard let url = URL(string: address) else { throw ToolFailure("Configuration \(name) has a url that is not an address: \(address).") }
+    try Task.checkCancellation()
+
+    if let command { try await approve?(name, command, directory, environment) }
+
+    try Task.checkCancellation()
 
     started += 1
     try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
 
-    let server = Server(id: "server-\(started)", name: name, project: project, url: url, log: logs.appending(path: "\(ProcessInfo.processInfo.processIdentifier)-\(started).log"))
+    let server = Server(id: "server-\(started)", name: name, project: project, url: url, log: logs.appending(path: "\(ProcessInfo.processInfo.processIdentifier)-\(started).log"), runsCommand: command != nil)
 
     servers.append(server)
 
-    if let command = configuration.command {
-      let directory = configuration.cwd.map { project.appending(path: $0.replacing("${workspaceFolder}", with: project.path).replacing(/^\//, with: "")) } ?? project
-
+    if let command {
       do {
         try await launch(command, in: directory, environment: environment, for: server)
       } catch {
-        end(server, "could not start: \(error.localizedDescription)")
+        end(server, server.isStopping ? "stopped" : "could not start: \(error.localizedDescription)")
         throw error
       }
     }
 
     let deadline = ContinuousClock.now + .seconds(60)
 
-    while !(await Self.answers(url)) {
-      if let ending = server.ending { throw ToolFailure("\(name) \(ending) before \(address) answered.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))") }
+    do {
+      while true {
+        let answered = await Self.answers(url)
+        try Task.checkCancellation()
 
-      guard ContinuousClock.now < deadline else {
-        stop(server)
-        throw ToolFailure("\(name) did not answer at \(address) within 60 s, so it was stopped.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))")
+        if let ending = server.ending { throw ToolFailure("\(name) \(ending) before \(address) answered.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))") }
+        if server.isStopping { throw ToolFailure("\(name) was stopped before \(address) answered.") }
+        if answered { break }
+
+        guard ContinuousClock.now < deadline else {
+          stop(server)
+          throw ToolFailure("\(name) did not answer at \(address) within 60 s, so it was stopped.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))")
+        }
+
+        try await Task.sleep(for: .milliseconds(250))
       }
-
-      try await Task.sleep(for: .milliseconds(250))
+    } catch is CancellationError {
+      stop(server)
+      throw CancellationError()
     }
 
     server.isReady = true
@@ -207,11 +263,23 @@ final class PreviewServers {
     let header = "# \(server.name), started \(server.started.formatted(date: .numeric, time: .standard))\n# in \(directory.path)\n$ \(command.joined(separator: " "))\n\n"
     try Data(header.utf8).write(to: server.log)
 
-    server.processId = try await startLogged("exec \"$0\" \"$@\"", arguments: command, in: directory, log: server.log, environment: Dictionary(uniqueKeysWithValues: environment.map { (Environment.Key(stringLiteral: $0.key), $0.value) })) { [weak self] outcome in
-      switch outcome {
-      case .success(let code): self?.end(server, server.isStopping ? "stopped" : "exited (\(code))", exitCode: code)
-      case .failure(let error): self?.end(server, "could not start: \(error.localizedDescription)")
+    // Wait for the PID even if the request is cancelled during process creation.
+    let launch = Task {
+      try await startLogged("exec \"$0\" \"$@\"", arguments: command, in: directory, log: server.log, environment: Dictionary(uniqueKeysWithValues: environment.map { (Environment.Key(stringLiteral: $0.key), $0.value) })) { [weak self] outcome in
+        switch outcome {
+        case .success(let code): self?.end(server, server.isStopping ? "stopped" : "exited (\(code))", exitCode: code)
+        case .failure(let error): self?.end(server, server.isStopping ? "stopped" : "could not start: \(error.localizedDescription)")
+        }
       }
+    }
+    let processId = try await launch.value
+    guard server.isRunning else { return }
+
+    server.processId = processId
+
+    if server.isStopping || Task.isCancelled {
+      server.isStopping = true
+      stopProcessGroup(processId)
     }
   }
 
@@ -228,12 +296,14 @@ final class PreviewServers {
 
   /// Signals the server's whole process group.
   func stop(_ server: Server) {
-    guard server.ending == nil else { return }
+    guard server.isRunning, !server.isStopping else { return }
 
     server.isStopping = true
-    guard let processId = server.processId else { return end(server, "detached") }
-
-    stopProcessGroup(processId)
+    if let processId = server.processId {
+      stopProcessGroup(processId)
+    } else if !server.runsCommand {
+      end(server, "detached")
+    }
   }
 
   func stopAll(in project: URL? = nil) {
@@ -247,8 +317,11 @@ final class PreviewServers {
     while server.isRunning, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(200)) }
   }
 
-  func server(_ id: String) throws -> Server {
-    guard let server = servers.first(where: { $0.id == id }) else { throw ToolFailure("No server has id \(id); preview_list shows them.") }
+  func server(_ id: String, in project: URL) throws -> Server {
+    let key = project.standardizedFileURL
+    guard let server = servers.first(where: { $0.project == key && $0.id == id }) else {
+      throw ToolFailure("No server in this project has id \(id); preview_list shows them.")
+    }
 
     return server
   }

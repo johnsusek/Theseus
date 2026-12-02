@@ -3741,6 +3741,28 @@
         }
       }
     },
+    "server.approveStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start %(server)@?"
+          }
+        }
+      }
+    },
+    "server.environmentOverrides": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environment overrides: %(keys)@"
+          }
+        }
+      }
+    },
     "server.start": {
       "extractionState": "manual",
       "localizations": {
