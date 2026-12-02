@@ -275,6 +275,26 @@ enum Markdown {
 
     let right = width.isFinite && badge == nil ? max(right, width - left - widest - 2 * Decoration.codeInset - 1) : right
 
+    // A first line too long for the block wraps, and the buttons would end its last wrapped line, so they end its first one instead.
+    var buttonsAt = colored[0].length
+
+    if let buttons, width.isFinite {
+      let room = width - left - right - 2 * Decoration.codeInset - gap - buttons.width
+      let first = colored[0]
+
+      if ceil(first.size().width) > room, room > 0 {
+        let typesetter = CTTypesetterCreateWithAttributedString(first)
+        var count = CTTypesetterSuggestLineBreak(typesetter, 0, Double(room))
+
+        if count == 0 { count = max(CTTypesetterSuggestClusterBreak(typesetter, 0, Double(room)), 1) }
+
+        if count < first.length {
+          first.insert(NSAttributedString(string: "\u{2028}", attributes: [.font: TranscriptStyle.code]), at: count)
+          buttonsAt = count
+        }
+      }
+    }
+
     return colored.enumerated().map { index, content in
       let isFirst = index == 0
       let isLast = index == lines.count - 1
@@ -286,11 +306,12 @@ enum Markdown {
 
       if width.isFinite { base[.fitsColumn] = true }
 
-      // A tab stop at the text's right edge puts the buttons there.
+      // A tab stop at the text's right edge puts the buttons there, before the break a wrapping first line got above.
       if isFirst, width.isFinite, let trailing {
+        let tabbed = NSMutableAttributedString(string: "\t", attributes: [.font: TranscriptStyle.code])
+        tabbed.append(trailing)
         style.tabStops = [NSTextTab(textAlignment: .right, location: width - right - Decoration.codeInset)]
-        content.append(NSAttributedString(string: "\t", attributes: [.font: TranscriptStyle.code]))
-        content.append(trailing)
+        content.insert(tabbed, at: buttons == nil ? content.length : buttonsAt)
       }
 
       return Paragraph(content: content, base: base)
