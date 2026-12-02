@@ -201,7 +201,7 @@ extension LivePage {
 
     if let checked = after["checked"]?.bool { return "The \(kind) is now \(checked ? "checked" : "unchecked")." }
 
-    if let index = after["selectedIndex"]?.int, let label = after["options"]?.array?[index]["label"]?.string { return "Selected \(label)." }
+    if let index = after["selectedIndex"]?.int, let options = after["options"]?.array, options.indices.contains(index), let label = options[index]["label"]?.string { return "Selected \(label)." }
 
     return "The control now holds \"\(after["value"]?.string ?? "")\"."
   }
