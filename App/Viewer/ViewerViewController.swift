@@ -130,7 +130,11 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   private func toolbarContent(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerToolbar.Content {
     guard let selected else { return .address }
 
-    if selected.kind == .file { return .file(name: selected.label, path: selected.address, isMarkdown: ViewerFileView.isMarkdown(URL(filePath: selected.address))) }
+    if selected.kind == .file {
+      let url = URL(filePath: selected.address)
+
+      return .file(url, isMarkdown: ViewerFileView.isMarkdown(url))
+    }
 
     guard let page = viewer.shownPage else { return .page(address: selected.address, canGoBack: false, canGoForward: false, isLoading: false) }
 

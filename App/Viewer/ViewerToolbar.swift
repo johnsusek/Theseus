@@ -10,15 +10,14 @@ extension NSToolbarItem.Identifier {
 }
 
 /// The Viewer's toolbar items in one window, the section over the Viewer in a project window or the Viewer's own window. They adapt
-/// to what shows: back, forward, reload and the address for a page; the name, and Find for Markdown, for a file. The address reads as
-/// a label until it is clicked.
+/// to what shows: back, forward, reload and the address for a page; the file's proxy, and Find for Markdown, for a file.
 @MainActor
 final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate {
   enum Content {
     /// The address field alone, for an index and for an empty Viewer.
     case address
     case page(address: String, canGoBack: Bool, canGoForward: Bool, isLoading: Bool)
-    case file(name: String, path: String, isMarkdown: Bool)
+    case file(URL, isMarkdown: Bool)
   }
 
   static let identifiers: [NSToolbarItem.Identifier] = [.viewerBack, .viewerForward, .viewerReload, .viewerAddress, .viewerFind]
@@ -30,16 +29,14 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
   var isShown = false { didSet { apply() } }
   private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
   private let address = NSTextField()
+  private let proxy = FileProxyView()
 
   var findText: String { (items[.viewerFind] as? NSSearchToolbarItem)?.searchField.stringValue ?? "" }
 
   override init() {
     super.init()
-    address.isBordered = false
-    address.isBezeled = false
-    address.drawsBackground = false
-    address.focusRingType = .none
-    address.textColor = .secondaryLabelColor
+    address.isBezeled = true
+    address.bezelStyle = .roundedBezel
     address.lineBreakMode = .byTruncatingMiddle
     address.usesSingleLineMode = true
     address.cell?.sendsActionOnEndEditing = false
@@ -122,15 +119,13 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
       if address.currentEditor() == nil { address.stringValue = shown }
 
       address.toolTip = shown
-    case .file(let name, let path, let markdown):
+    case .file(let url, let markdown):
       isFile = true
       isMarkdown = markdown
-      address.abortEditing()
-      address.stringValue = name
-      address.toolTip = path
+      proxy.url = url
     }
 
-    address.isEditable = !isFile
+    if address.currentEditor() == nil { items[.viewerAddress]?.view = isFile ? proxy : address }
 
     for (identifier, item) in items {
       switch identifier {
@@ -143,6 +138,9 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
 
   /// Puts the keyboard in the address field, which joins the window once a hidden section shows.
   func focusAddress() {
+    if items[.viewerAddress]?.view === proxy { address.stringValue = "" }
+
+    items[.viewerAddress]?.view = address
     items[.viewerAddress]?.isHidden = false
     Task { address.window?.makeFirstResponder(address) }
   }
