@@ -299,6 +299,12 @@ final class TranscriptView: NSView {
       return ViewAttachment { TaskCardView(steps: tasks) }
     case .page(let page):
       return ViewAttachment { [unowned self] in PageCardView(page: page) { [unowned self] in onOpenPage(page.address) } }
+    case .widget(let widget):
+      return ViewAttachment { [unowned self] in
+        WidgetView(widget, onReply: { [unowned self] in onReply($0) }, onLink: { [unowned self] url in
+          if !onLink(url) { NSWorkspace.shared.open(url) }
+        }, onResize: { [unowned self] in relayout(element.id) })
+      }
     case .footer(let footer):
       guard let turn = element.turn else { return NSTextAttachment() }
 
@@ -333,6 +339,17 @@ final class TranscriptView: NSView {
     default:
       return NSTextAttachment()
     }
+  }
+
+  /// Lays an element out again after a card in it changed its height.
+  private func relayout(_ id: String) {
+    guard let layout = textView.textLayoutManager, let content = textView.textContentStorage, let range = text.range(of: id, in: textView.textStorage?.length ?? 0) else { return }
+    guard let start = content.location(content.documentRange.location, offsetBy: range.location), let end = content.location(start, offsetBy: range.length), let textRange = NSTextRange(location: start, end: end) else { return }
+
+    layout.invalidateLayout(for: textRange)
+    layout.ensureLayout(for: textRange)
+    textView.needsLayout = true
+    textView.needsDisplay = true
   }
 
   /// Shows the footer of the turn under the pointer and hides the rest.

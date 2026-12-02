@@ -1,0 +1,134 @@
+import AppKit
+import WebKit
+
+/// A widget the model drew with `show_widget`: its HTML or SVG in a page that gives it the desktop app's widget host,
+/// at most 680 points wide, as tall as its content. The page's `sendPrompt(text)` sends the text as the user's reply
+/// when a click calls it, and its links go to `onLink`.
+final class WidgetView: NSView, CardContent, WKNavigationDelegate {
+  static let widest = 680.0
+  /// Each widget's height as its page last measured it, so a widget drawn again starts at its size.
+  private static var heights: [String: CGFloat] = [:]
+  private static let stylesheet = Bundle.main.url(forResource: "widget-host", withExtension: "css").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+  private let widget: Widget
+  private let webView: WidgetWebView
+  private let onResize: () -> Void
+
+  override var isFlipped: Bool { true }
+
+  init(_ widget: Widget, onReply: @escaping (String) -> Void, onLink: @escaping (URL) -> Void, onResize: @escaping () -> Void) {
+    self.widget = widget
+    self.onResize = onResize
+    let configuration = WKWebViewConfiguration()
+    let messages = WidgetMessages()
+    configuration.userContentController.add(messages, name: "widget")
+    configuration.userContentController.addUserScript(WKUserScript(source: Self.hostScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    configuration.userContentController.addUserScript(WKUserScript(source: Self.sizeScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+    webView = WidgetWebView(frame: .zero, configuration: configuration)
+    super.init(frame: .zero)
+
+    messages.onMessage = { [weak self] body in
+      guard let self, let kind = body["kind"] as? String else { return }
+
+      switch kind {
+      case "height": (body["height"] as? Double).map { resized(to: CGFloat($0)) }
+      case "prompt": (body["text"] as? String).map(onReply)
+      case "link": (body["url"] as? String).flatMap(URL.init(string:)).map(onLink)
+      default: break
+      }
+    }
+
+    webView.navigationDelegate = self
+    webView.setValue(false, forKey: "drawsBackground")
+    webView.setAccessibilityLabel(widget.title)
+    addSubview(webView)
+
+    if Self.stylesheet == nil { log.error("widget-host.css is missing; widgets show without the host's styles") }
+
+    webView.loadHTMLString(page, baseURL: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("WidgetView is built in code") }
+
+  /// The guide `show_widget` follows allows scripts, styles and fonts from these hosts only.
+  private static let allowed = "https://cdnjs.cloudflare.com https://esm.sh https://cdn.jsdelivr.net https://unpkg.com"
+
+  private var mode: String { effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? "dark" : "light" }
+
+  private var page: String {
+    let policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' \(Self.allowed); style-src 'unsafe-inline' \(Self.allowed) https://fonts.googleapis.com; font-src data: \(Self.allowed) https://fonts.gstatic.com; img-src data: blob: \(Self.allowed); connect-src \(Self.allowed)"
+
+    return """
+    <!doctype html><html data-mode="\(mode)"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="\(policy)">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
+    <style>\(Self.stylesheet ?? "")</style></head><body>\(widget.code)</body></html>
+    """
+  }
+
+  /// The host's functions, and links that leave the page.
+  private static let hostScript = """
+  window.sendPrompt = (text) => {
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    webkit.messageHandlers.widget.postMessage({kind: "prompt", text: String(text)});
+  };
+  window.openLink = (url) => webkit.messageHandlers.widget.postMessage({kind: "link", url: String(new URL(url, location.href))});
+  document.addEventListener("click", (event) => {
+    let link = event.target.closest && event.target.closest("a[href]");
+    if (!link) return;
+    event.preventDefault();
+    openLink(link.href);
+  }, true);
+  """
+
+  /// Reports the content's height whenever it changes.
+  private static let sizeScript = """
+  let reportHeight = () => webkit.messageHandlers.widget.postMessage({kind: "height", height: Math.ceil(document.body.getBoundingClientRect().height)});
+  new ResizeObserver(reportHeight).observe(document.body);
+  reportHeight();
+  """
+
+  /// The height to draw at before the page has measured itself: an SVG's from its view box, or a guess.
+  private func estimatedHeight(width: CGFloat) -> CGFloat {
+    guard let box = widget.code.firstMatch(of: /viewBox="0 0 ([\d.]+) ([\d.]+)"/), let boxWidth = Double(box.1), let boxHeight = Double(box.2), boxWidth > 0 else { return 200 }
+
+    return ceil(boxHeight * width / boxWidth)
+  }
+
+  func height(for width: CGFloat) -> CGFloat { Self.heights[widget.id] ?? estimatedHeight(width: min(width, Self.widest)) }
+
+  private func resized(to height: CGFloat) {
+    guard height > 0, Self.heights[widget.id] != height else { return }
+
+    Self.heights[widget.id] = height
+    onResize()
+  }
+
+  override func layout() {
+    super.layout()
+    webView.frame = NSRect(x: 0, y: 0, width: min(bounds.width, Self.widest), height: bounds.height)
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    webView.evaluateJavaScript("document.documentElement.dataset.mode = '\(mode)'")
+  }
+
+  /// Only the page itself loads in the view; a link goes to `onLink` through the page's script.
+  func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+    navigationAction.targetFrame?.isMainFrame == false || navigationAction.request.url?.scheme == "about" ? .allow : .cancel
+  }
+}
+
+/// The scroll wheel moves the transcript: a widget sizes itself to its content, so it has nothing of its own to scroll.
+private final class WidgetWebView: WKWebView {
+  override func scrollWheel(with event: NSEvent) { nextResponder?.scrollWheel(with: event) }
+}
+
+/// Takes the page's messages without the content controller keeping the view alive.
+private final class WidgetMessages: NSObject, WKScriptMessageHandler {
+  var onMessage: ([String: Any]) -> Void = { _ in }
+
+  func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+    (message.body as? [String: Any]).map(onMessage)
+  }
+}

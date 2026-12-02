@@ -121,6 +121,8 @@ struct TranscriptElement: Equatable, Identifiable {
     case review(ReviewCard)
     /// A page `preview_start` opened, with a button that shows it in the Viewer.
     case page(PageCard)
+    /// HTML or SVG the model showed with `show_widget`, drawn live in the transcript.
+    case widget(Widget)
     /// An earlier turn's next-step question, which opens to show its recap.
     case ask(String, isExpanded: Bool)
     case tasks([PlanStep])
@@ -196,6 +198,13 @@ extension PageCard {
   }
 }
 
+/// What `show_widget` showed: an HTML fragment or an SVG, by its call's id.
+struct Widget: Equatable {
+  var id: String
+  var title: String
+  var code: String
+}
+
 /// A code review's findings: "High effort, 6 findings", then each finding, grouped by file in the order the files first come up.
 struct ReviewCard: Equatable {
   var heading: String
@@ -225,6 +234,9 @@ let wrapUpToolName = "mcp__theseus__wrap_up"
 
 /// The tool that opens a page for the user in the Viewer, which gets a card above the calls it ran with.
 let previewToolName = "mcp__Claude_Browser__preview_start"
+
+/// The desktop app's tool that draws HTML or SVG in the conversation, which the transcript draws in place of its row.
+let widgetToolName = "mcp__visualize__show_widget"
 
 /// The desktop app's own turn tools, in sessions it ran: its `wrap_up` reads as a card like Theseus's, and its task list call has no row.
 /// An earlier turn's `wrap_up` leaves its question as a row.
@@ -358,6 +370,8 @@ struct TranscriptBuilder {
     case sentFile(id: String, call: ToolCall)
     /// A finished ReportFindings.
     case review(id: String, call: ToolCall)
+    /// A finished `show_widget`.
+    case widget(id: String, call: ToolCall)
   }
 
   private struct Context {
@@ -754,6 +768,8 @@ struct TranscriptBuilder {
           entries.append(.sentFile(id: callId, call: call))
         } else if call.name == "ReportFindings", call.status == .completed {
           entries.append(.review(id: callId, call: call))
+        } else if call.name == widgetToolName, call.status == .completed, call.input["widget_code"]?.string != nil {
+          entries.append(.widget(id: callId, call: call))
         } else {
           entries.append(.tool(id: callId, name: call.name, input: call.input, call: call))
         }
@@ -896,6 +912,9 @@ struct TranscriptBuilder {
       question(id: id, call: call, into: &built, context: context)
     case .review(let id, let call):
       review(id: id, call: call, into: &built, context: context)
+    case .widget(let id, let call):
+      let title = (call.input["title"]?.string ?? "").replacingOccurrences(of: "_", with: " ")
+      built.elements.append(TranscriptElement(id: "\(id)/widget", kind: .widget(Widget(id: id, title: title, code: call.input["widget_code"]?.string ?? ""))))
     case .sentFile(let id, let call):
       if let caption = call.input["caption"]?.string, !caption.allSatisfy(\.isWhitespace) { built.elements.append(TranscriptElement(id: "\(id)/caption", kind: .reply(caption))) }
 
