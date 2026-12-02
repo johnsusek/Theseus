@@ -352,7 +352,7 @@ final class SidebarHeaderCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("SidebarHeaderCell is built in code") }
 }
 
-/// A session's row. The style picks its parts: the title after its status dot, with a worktree symbol and, while hovered, the time beside it, then the
+/// A session's row. The style picks its parts: the title after its status dot, with a worktree symbol beside it, then the
 /// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height.
 private final class SidebarCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
@@ -377,7 +377,6 @@ private final class SidebarCell: NSTableCellView {
   /// The title's first-line indent, the dot's room.
   private var titleIndent = 0.0
   private let worktree = NSImageView()
-  private let date = sidebarLabel(.secondaryLabelColor)
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
   private var style = SidebarStyle()
@@ -400,19 +399,7 @@ private final class SidebarCell: NSTableCellView {
     title.lineBreakMode = .byTruncatingTail
     dot.wantsLayer = true
 
-    date.isHidden = true
-    addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
-
-    for view in [title, dot, worktree, date, prompt, preview] { addSubview(view) }
-  }
-
-  override func mouseEntered(with event: NSEvent) { showDate(true) }
-
-  override func mouseExited(with event: NSEvent) { showDate(false) }
-
-  private func showDate(_ shown: Bool) {
-    date.isHidden = !shown
-    needsLayout = true
+    for view in [title, dot, worktree, prompt, preview] { addSubview(view) }
   }
 
   @available(*, unavailable)
@@ -484,12 +471,10 @@ private final class SidebarCell: NSTableCellView {
     let leading = 2.0
     let trailing = bounds.width - 4
     var top = Self.top(style)
-    let dateWidth = date.isHidden ? 0 : ceil(date.fittingSize.width)
-    let titleRight = trailing - (dateWidth > 0 ? dateWidth + 6 : 0) - (worktree.isHidden ? 0 : 15)
+    let titleRight = trailing - (worktree.isHidden ? 0 : 15)
     // A label's fitting width leaves out the first line's indent, which makes room for the dot.
     let titleWidth = min(ceil(title.fittingSize.width + titleIndent), titleRight - leading)
 
-    date.frame = NSRect(x: trailing - dateWidth, y: top, width: dateWidth, height: lineHeight)
     title.frame = NSRect(x: leading, y: top, width: max(0, titleWidth), height: lineHeight)
     let font = title.font ?? .systemFont(ofSize: style.textPoints)
     let baseline = top + (lineHeight - font.ascender + font.descender) / 2 + font.ascender
@@ -510,23 +495,21 @@ private final class SidebarCell: NSTableCellView {
     let size = style.textPoints
     let font = NSFont.systemFont(ofSize: size)
     let text = Self.previewText(session)
+    let lastPrompt = Self.promptText(session)
 
-    for label in [date, preview] { label.font = font }
+    preview.font = font
 
     worktree.isHidden = session.worktree == nil
     worktree.toolTip = session.worktree.map { String(localized: .sidebarWorktreeNamed(name: $0)) }
-    date.stringValue = updatedText(session.lastActive, now: .now)
-    // A reused cell may land under the pointer, or leave it, without an enter or exit.
-    date.isHidden = !(window.map { bounds.contains(convert($0.mouseLocationOutsideOfEventStream, from: nil)) } ?? false)
 
     prompt.isHidden = !style.showsPrompt
     prompt.font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
-    prompt.stringValue = Self.promptText(session)
+    prompt.stringValue = lastPrompt
     preview.isHidden = style.responseLines == 0
     preview.maximumNumberOfLines = style.responseLines
     preview.lineBreakMode = style.responseLines == 1 ? .byTruncatingTail : .byWordWrapping
     preview.stringValue = text
-    toolTip = text.isEmpty ? session.rowTitle : session.rowTitle + "\n" + text
+    toolTip = [updatedText(session.lastActive, now: .now), session.rowTitle, lastPrompt.isEmpty ? "" : "> " + lastPrompt, text].filter { !$0.isEmpty }.joined(separator: "\n\n")
     showTitle()
     needsLayout = true
   }
