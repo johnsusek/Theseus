@@ -4,7 +4,7 @@ import AppKit
 /// Viewer is shown detached; its close button hides the Viewer and keeps its items. Its toolbar holds the Viewer's items.
 final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
   private static let frameName = "Viewer"
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind, .viewerThumbnails]
   private unowned let viewer: Viewer
   private let viewerToolbar = ViewerToolbar()
 

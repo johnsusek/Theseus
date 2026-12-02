@@ -171,6 +171,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       // Shift-Command-] and Shift-Command-[, which type } and {.
       item(.menuViewerShowNextItem, #selector(Viewer.showNextViewerItem(_:)), "}"),
       item(.menuViewerShowPreviousItem, #selector(Viewer.showPreviousViewerItem(_:)), "{"),
+      item(.menuViewerHideThumbnails, #selector(Viewer.toggleViewerThumbnails(_:))),
       .separator(),
       item(.menuViewerBack, #selector(Viewer.viewerBack(_:)), "["),
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:)), "]"),

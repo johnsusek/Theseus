@@ -7,10 +7,12 @@ extension NSToolbarItem.Identifier {
   static let viewerReload = NSToolbarItem.Identifier("viewerReload")
   static let viewerAddress = NSToolbarItem.Identifier("viewerAddress")
   static let viewerFind = NSToolbarItem.Identifier("viewerFind")
+  static let viewerThumbnails = NSToolbarItem.Identifier("viewerThumbnails")
 }
 
 /// The Viewer's toolbar items in one window, the section over the Viewer in a project window or the Viewer's own window. They adapt
-/// to what shows: back, forward, reload and the address for a page; the file's proxy, and Find for Markdown, for a file.
+/// to what shows: back, forward, reload and the address for a page; the file's proxy, and Find for Markdown, for a file. The thumbnails
+/// toggle sits at the right end.
 @MainActor
 final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate {
   enum Content {
@@ -20,7 +22,7 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
     case file(URL, isMarkdown: Bool)
   }
 
-  static let identifiers: [NSToolbarItem.Identifier] = [.viewerBack, .viewerForward, .viewerReload, .viewerAddress, .viewerFind]
+  static let identifiers: [NSToolbarItem.Identifier] = [.viewerBack, .viewerForward, .viewerReload, .viewerAddress, .viewerFind, .viewerThumbnails]
 
   /// The Viewer's view the window holds, which the items act on.
   weak var controller: ViewerViewController?
@@ -55,7 +57,8 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
       .viewerBack: (String(localized: .menuViewerBack), "chevron.left", #selector(Viewer.viewerBack(_:))),
       .viewerForward: (String(localized: .menuViewerForward), "chevron.right", #selector(Viewer.viewerForward(_:))),
-      .viewerReload: (String(localized: .menuViewerReloadPage), "arrow.clockwise", #selector(Viewer.reloadViewerPage(_:)))
+      .viewerReload: (String(localized: .menuViewerReloadPage), "arrow.clockwise", #selector(Viewer.reloadViewerPage(_:))),
+      .viewerThumbnails: (String(localized: .toolbarViewerThumbnails), "rectangle.grid.3x1", #selector(Viewer.toggleViewerThumbnails(_:)))
     ]
     let item: NSToolbarItem
 

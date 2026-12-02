@@ -16,7 +16,7 @@ enum ViewerTarget {
 final class Viewer: NSObject {
   static let detachedKey = "ViewerDetached"
   static let shownKey = "ViewerShown"
-  /// Posted when the detached default or the shown default changes, which every Viewer shares.
+  /// Posted when the detached, shown or thumbnails default changes, which every Viewer shares.
   static let settingsChanged = Notification.Name("ViewerSettingsChanged")
 
   private(set) var items: [ViewerItem] = []
@@ -60,7 +60,10 @@ final class Viewer: NSObject {
     NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged), name: Self.settingsChanged, object: nil)
   }
 
-  @objc private func settingsChanged() { place() }
+  @objc private func settingsChanged() {
+    place()
+    viewController.refresh()
+  }
 
   func livePage(for id: String) -> LivePage? { pages.filter { $0.itemId == id }.max { $0.lastUsed < $1.lastUsed } }
 

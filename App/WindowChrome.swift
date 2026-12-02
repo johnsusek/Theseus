@@ -19,7 +19,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's section, over the Viewer while it is open, holds its address, navigation and Find.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind, .viewerThumbnails, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   private unowned let servers: WindowServers

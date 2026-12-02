@@ -5,6 +5,7 @@ import FolderKit
 /// selected one marked the way Finder's gallery marks it. Selecting an item shows it. It is as many rows tall as the user dragged it.
 final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelegate {
   private static let rowsKey = "ViewerStripRows"
+  private static let offKey = "ViewerThumbnailsOff"
   private static let settings = FolderIconViewSettings(iconSize: 64, iconSpacing: 25, textSize: 11)
   static let inset = 8.0
   static var rowHeight: Double { settings.itemHeight }
@@ -14,6 +15,12 @@ final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDel
   static var rows: Int {
     get { max(1, UserDefaults.standard.integer(forKey: rowsKey)) }
     set { UserDefaults.standard.set(newValue, forKey: rowsKey) }
+  }
+
+  /// The user hid the grid, in every Viewer and across launches.
+  static var isOff: Bool {
+    get { UserDefaults.standard.bool(forKey: offKey) }
+    set { UserDefaults.standard.set(newValue, forKey: offKey) }
   }
 
   var onPresent: (String) -> Void = { _ in }

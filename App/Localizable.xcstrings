@@ -2355,6 +2355,17 @@
         }
       }
     },
+    "menu.viewer.hideThumbnails": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Thumbnails"
+          }
+        }
+      }
+    },
     "menu.viewer.newPage": {
       "extractionState": "manual",
       "localizations": {
@@ -2417,6 +2428,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Previous Item"
+          }
+        }
+      }
+    },
+    "menu.viewer.showThumbnails": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Thumbnails"
           }
         }
       }
@@ -4628,6 +4650,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Viewer"
+          }
+        }
+      }
+    },
+    "toolbar.viewerThumbnails": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thumbnails"
           }
         }
       }

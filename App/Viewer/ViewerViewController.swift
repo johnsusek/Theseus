@@ -79,7 +79,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     guard isViewLoaded, let viewer else { return }
 
     let items = viewer.items
-    let showsStrip = !items.isEmpty
+    let showsStrip = !items.isEmpty && !ViewerStrip.isOff
     let selected = viewer.selected
 
     strip.isHidden = !showsStrip

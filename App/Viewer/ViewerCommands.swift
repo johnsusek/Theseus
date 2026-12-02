@@ -18,6 +18,11 @@ extension Viewer: NSMenuItemValidation {
     if isDetached { windowController.window?.makeKeyAndOrderFront(nil) }
   }
 
+  @objc func toggleViewerThumbnails(_ sender: Any?) {
+    ViewerStrip.isOff.toggle()
+    NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
+  }
+
   @objc func openViewerLocation(_ sender: Any?) {
     show()
     viewController.focusAddress()
@@ -138,6 +143,9 @@ extension Viewer: NSMenuItemValidation {
       return true
     case #selector(toggleViewerDetached(_:)):
       menuItem.title = String(localized: isDetached ? .menuViewAttachViewer : .menuViewDetachViewer)
+      return true
+    case #selector(toggleViewerThumbnails(_:)):
+      menuItem.title = String(localized: ViewerStrip.isOff ? .menuViewerShowThumbnails : .menuViewerHideThumbnails)
       return true
     case #selector(removeFromViewer(_:)):
       return item(menuItem)?.source == .user
