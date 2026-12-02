@@ -131,6 +131,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       menu(.menuViewLastMessage, sidebarMenuItems(.messageAge, .sidebar)),
       menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(SessionListCommands.showResponseLines(_:)), tag: $0, target: SessionListCommands.sidebar) }),
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:)), target: SessionListCommands.sidebar),
+      item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:)), target: SessionListCommands.sidebar),
       .separator(),
       item(.menuViewShowAgents, #selector(ConversationController.showAgents(_:)), "a", [.command, .control]),
       item(.menuViewShowVerboseTranscript, #selector(ConversationController.toggleVerboseTranscript(_:))),

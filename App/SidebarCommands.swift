@@ -105,6 +105,8 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
 
   @objc func toggleArchivedSessions(_ sender: Any?) { style.showsArchived.toggle() }
 
+  @objc func toggleFilterBar(_ sender: Any?) { SidebarSettings.shared.showsFilterBar.toggle() }
+
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
@@ -116,6 +118,7 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
       menuItem.state = custom == nil ? .off : .on
       menuItem.title = custom.map { String(localized: .sidebarMessageAgeCustomValue(age: SidebarStyle.messageAgeTitle($0))) } ?? String(localized: .sidebarMessageAgeCustom)
     case #selector(toggleLastPrompt(_:)): menuItem.title = String(localized: style.showsPrompt ? .menuViewHideLastPrompt : .menuViewShowLastPrompt)
+    case #selector(toggleFilterBar(_:)): menuItem.title = String(localized: SidebarSettings.shared.showsFilterBar ? .menuViewHideFilterBar : .menuViewShowFilterBar)
     case #selector(toggleArchivedSessions(_:)): menuItem.title = String(localized: style.showsArchived ? .menuViewHideArchivedSessions : .menuViewShowArchivedSessions)
     default: break
     }

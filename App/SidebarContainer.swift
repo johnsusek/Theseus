@@ -14,23 +14,26 @@ final class SidebarContainer: NSViewController {
   required init?(coder: NSCoder) { fatalError("SidebarContainer is built in code") }
 
   override func loadView() {
-    view = NSView()
-    filterBar.translatesAutoresizingMaskIntoConstraints = false
-    filterBar.onQuery = { [unowned self] query in sessions.query = query }
-    view.addSubview(filterBar)
     addChild(sessions)
-    sessions.view.translatesAutoresizingMaskIntoConstraints = false
-    view.addSubview(sessions.view)
-    NSLayoutConstraint.activate([
-      sessions.view.topAnchor.constraint(equalTo: view.topAnchor),
-      sessions.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      sessions.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      sessions.view.bottomAnchor.constraint(equalTo: filterBar.topAnchor),
-      filterBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      filterBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-    ])
+    filterBar.onQuery = { [unowned self] query in sessions.query = query }
+    let stack = NSStackView(views: [sessions.view, filterBar])
+    stack.orientation = .vertical
+    stack.alignment = .width
+    stack.spacing = 0
+    view = stack
     filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(.sidebar)) { Self.filterState() }
+    keepCurrent(self) { $0.followFilterBar() }
+  }
+
+  /// Hiding the bar also clears its query, so no hidden search narrows the list.
+  private func followFilterBar() {
+    let shows = SidebarSettings.shared.showsFilterBar
+    filterBar.isHidden = !shows
+
+    guard !shows, !sessions.query.isEmpty else { return }
+
+    filterBar.field.stringValue = ""
+    sessions.query = ""
   }
 
   /// The sessions filter menu, by message age, and whether it is on. Read inside `keepCurrent`, so a caller follows the setting.

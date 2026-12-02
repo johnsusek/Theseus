@@ -92,6 +92,9 @@ final class SidebarSettings {
   var projectStyle: ProjectListStyle {
     didSet { storeSetting(projectStyle, "ProjectListStyle") }
   }
+  var showsFilterBar = UserDefaults.standard.object(forKey: "ShowsSidebarFilterBar") as? Bool ?? true {
+    didSet { UserDefaults.standard.set(showsFilterBar, forKey: "ShowsSidebarFilterBar") }
+  }
   /// Sessions marked read while the app is active keep their unread rank until the app moves to the background.
   var readInView: Set<String> = []
 

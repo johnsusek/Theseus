@@ -2036,6 +2036,17 @@
         }
       }
     },
+    "menu.view.hideFilterBar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Filter Bar"
+          }
+        }
+      }
+    },
     "menu.view.hideLastPrompt": {
       "extractionState": "manual",
       "localizations": {
@@ -2197,6 +2208,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show History"
+          }
+        }
+      }
+    },
+    "menu.view.showFilterBar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Filter Bar"
           }
         }
       }
