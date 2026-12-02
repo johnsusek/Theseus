@@ -456,7 +456,7 @@ private final class SidebarCell: NSTableCellView {
   private static func promptText(_ session: Session) -> String {
     guard session.appTitle != nil || session.customTitle != nil else { return "" }
 
-    return session.lastPrompt?.split(whereSeparator: \.isNewline).joined(separator: " ") ?? ""
+    return session.lastPrompt?.withoutPasteTags.split(whereSeparator: \.isNewline).joined(separator: " ") ?? ""
   }
 
   static func height(_ style: SidebarStyle) -> Double {

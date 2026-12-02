@@ -710,7 +710,7 @@ struct TranscriptBuilder {
   private func promptKind(_ prompt: String, images: [Thumbnail], origin: String?) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
-    let prompt = prompt.replacing(/<system-reminder>[\s\S]*?<\/system-reminder>/, with: "")
+    let prompt = prompt.replacing(/<system-reminder>[\s\S]*?<\/system-reminder>/, with: "").withoutPasteTags
 
     guard !prompt.allSatisfy(\.isWhitespace) || !images.isEmpty else { return nil }
 
@@ -1240,6 +1240,11 @@ struct TranscriptBuilder {
 /// Matches a finding in a later report to the same finding in an earlier one.
 private func findingKey(_ finding: JSONValue) -> String {
   "\(finding["file"]?.string ?? "")|\(finding["short_summary"]?.string ?? finding["summary"]?.string ?? "")"
+}
+
+extension String {
+  /// The desktop app wraps pasted text in `<pasted_content id="...">` and repeats the id on the closing tag.
+  var withoutPasteTags: String { replacing(/<\/?pasted[_-]content(?:\s[^>]*)?>\n?/, with: "") }
 }
 
 /// Files SendUserFile shows as an image.

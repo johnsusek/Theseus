@@ -43,6 +43,12 @@ struct TranscriptBuilderTests {
     #expect(shown == ["prompt(Which fits? +2 images)", "reply(The first.)", "footer(1m 52s)", "prompt( +1 images)", "reply(A gradient.)", "footer(1m 52s)"])
   }
 
+  @Test func pastedTextLosesItsWrapper() throws {
+    let text = "clean these up:\n\n<pasted_content id=\"2bf1\">\n* Forks\n</pasted_content id=\"2bf1\">\n<pasted_content>Old</pasted_content>"
+
+    #expect(shapes(try transcript([prompt(text), said("Done."), finished()])).first == "prompt(clean these up:\n\n* Forks\nOld)")
+  }
+
   @Test func compactionLeavesAMarker() throws {
     let boundary: JSONValue = ["type": "system", "subtype": "compact_boundary", "uuid": "c1", "compact_metadata": ["trigger": "manual", "pre_tokens": 182000]]
     let auto: JSONValue = ["type": "system", "subtype": "compact_boundary", "uuid": "c2", "compact_metadata": ["trigger": "auto"]]
