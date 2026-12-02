@@ -65,6 +65,9 @@ struct StatusModelTests {
     #expect(activityLine(summary: "Running the tests", isWaiting: false, transcript: reading) == "Running the tests")
     #expect(activityLine(summary: "Running the tests", isWaiting: true, transcript: reading) == "Waiting for approval")
     #expect(activityLine(summary: "", isWaiting: false, transcript: reading) == "Running swift\u{2026}")
+
+    let described = try transcript([prompt("Go"), call("t1", "Bash", ["command": "cd /tmp/project && sed -n 1,40p a.swift", "description": "Read the header"])])
+    #expect(activityLine(summary: "Running cd /tmp/project && sed -n 1,40p a.swift", isWaiting: false, transcript: described) == "Reading the header")
   }
 
   @Test func agentRowsPutRunningFirstAndSayWhatEachIsDoing() throws {

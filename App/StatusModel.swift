@@ -157,15 +157,17 @@ func agentRows(_ transcript: Transcript, locale: Locale = .current) -> [AgentRow
   return rows.filter { $0.state == .running } + rows.filter { $0.state != .running }
 }
 
-/// What the running turn is doing: waiting on a permission request, else the CLI's own summary, else the running tool call,
+/// What the running turn is doing: waiting on a permission request, else the CLI's own summary unless it quotes the running command, else the running tool call,
 /// else the agents it waits for, else "Thinking". A session whose reply has ended stays busy while its background agents run.
 func activityLine(summary: String?, isWaiting: Bool, transcript: Transcript) -> String {
   if isWaiting { return String(localized: .activityWaitingForApproval) }
 
-  if let summary, !summary.isEmpty { return summary }
-
   let running = transcript.turns.last?.toolCallIds.reversed().lazy.compactMap { transcript.toolCall($0) }.first { $0.status == .running }
 
+  // The CLI's summary sometimes quotes the running command verbatim; the call's own line reads better then.
+  let quoted = String((running?.input["command"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
+
+  if let summary, !summary.isEmpty, quoted.count < 8 || !summary.contains(quoted) { return summary }
 
   if let running { return toolActivity(running.name, input: running.input) }
 
