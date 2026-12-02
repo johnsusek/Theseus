@@ -265,6 +265,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: "The user answered in their own words instead of picking options: \(text)")
       if let favorite { change(String(localized: .favoritesApplyFailed)) { $0.model = favorite.model; $0.effort = favorite.effort } with: { try await $0.apply(favorite) } }
 
+      content.transcript.followBottom()
       return live.respond(to: question, with: decision)
     }
 
@@ -275,6 +276,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private func send(_ text: String, attachments: [PromptAttachment] = [], applying favorite: Favorite? = nil) {
     let prompt = SentPrompt(uuid: UUID().uuidString.lowercased(), text: text, attachments: attachments)
     sent.append(prompt)
+    content.transcript.followBottom()
     refresh()
 
     // A process that exited before its first prompt left nothing to resume, so it starts over like a failed start.

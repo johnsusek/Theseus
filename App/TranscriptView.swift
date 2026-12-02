@@ -403,6 +403,12 @@ final class TranscriptView: NSView {
     textView.scroll(NSPoint(x: 0, y: max(0, frame.minY - 8) - scrollView.contentInsets.top))
   }
 
+  /// Pins the view to the bottom again, for a prompt the user just sent.
+  func followBottom() {
+    isPinned = true
+    scrollToBottom()
+  }
+
   /// Where an element's text is in the text view.
   private func frame(of id: String) -> CGRect? {
     guard let layout = textView.textLayoutManager, let content = textView.textContentStorage, let range = text.range(of: id, in: textView.textStorage?.length ?? 0) else { return nil }
