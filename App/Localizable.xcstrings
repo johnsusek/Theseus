@@ -1365,6 +1365,17 @@
         }
       }
     },
+    "menu.file.newTab": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Tab"
+          }
+        }
+      }
+    },
     "menu.file.newWindow": {
       "extractionState": "manual",
       "localizations": {

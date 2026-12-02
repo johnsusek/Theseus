@@ -50,7 +50,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     super.init(window: window)
 
     window.isReleasedWhenClosed = false
-    window.tabbingMode = .disallowed
+    window.tabbingIdentifier = "Project"
     // A relaunch brings the window back with its conversation.
     window.isRestorable = true
     window.restorationClass = ProjectWindowRestoration.self
@@ -220,6 +220,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// File > New Window: another window of this project.
   @objc func newWindow(_ sender: Any?) {
     app.openWindow(for: project)
+  }
+
+  override func newWindowForTab(_ sender: Any?) { newProjectTab(sender) }
+
+  @objc func newProjectTab(_ sender: Any?) {
+    guard let window else { return }
+
+    app.openWindow(for: project, tabOf: window)
   }
 
   /// A new terminal row in the bottom panel, running `code` when it is given some. Its shell takes the keyboard.

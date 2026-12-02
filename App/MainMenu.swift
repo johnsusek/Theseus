@@ -60,6 +60,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
     menu(.menuFile, [
       item(.menuFileNewConversation, #selector(AppDelegate.newConversation(_:)), "n"),
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .shift]),
+      item(.menuFileNewTab, #selector(ProjectWindowController.newProjectTab(_:)), "t"),
       item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
       submenu(recent),
       .separator(),
