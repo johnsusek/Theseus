@@ -62,6 +62,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.prompt.onSend = { [unowned self] in send() }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in Drafts.set(text, for: draftId) }
+    content.prompt.onPrefixChange = { [unowned self] in showPicks() }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
     content.transcript.onLink = { [unowned self] link in openLink(link) }
     content.transcript.onReply = { [unowned self] text in send(text) }
@@ -207,15 +208,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     if let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
 
-    // Before launch a menu shows only what the settings saved. A model without effort levels hides the effort menu, whatever level an earlier model left.
-    let pickedModel = pickedModel
-    let modelId = awaitsLaunch ? session.settings.model : live?.model
-    let modelTitle = modelId == nil ? "" : modelName(pickedModel, id: modelId, among: models)
-    let effortTitle = pickedModel?.supportedEffortLevels?.isEmpty == false ? pickedEffort.map(effortName) ?? "" : ""
-    let modeTitle = pickedMode.map(modeName) ?? (awaitsLaunch ? "" : String(localized: .conversationUnknownMode))
-
-    content.prompt.menus.show(model: modelTitle, effort: effortTitle, mode: modeTitle, isFast: pickedFast)
-
+    showPicks()
     content.prompt.prefixes = favoritePrefixes()
 
     if let live {
@@ -507,6 +500,28 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     guard let session, session.owner == nil else { return false }
 
     return awaitsLaunch ? sent.isEmpty : session.live?.initializeInfo != nil
+  }
+
+  /// The pickers' titles. Before launch a menu shows only what the settings saved. A model without effort levels hides the effort menu,
+  /// whatever level an earlier model left. A favorite's chip in the draft shows the model and effort its send applies.
+  func showPicks() {
+    guard let session else { return }
+
+    var model = pickedModel
+    var modelId = awaitsLaunch ? session.settings.model : session.live?.model
+    var effort = pickedEffort
+
+    if let favorite = content.prompt.prefixFavorite {
+      model = models.first { $0.value == favorite.model }
+      modelId = favorite.model
+      effort = favorite.effort
+    }
+
+    let modelTitle = modelId == nil ? "" : modelName(model, id: modelId, among: models)
+    let effortTitle = model?.supportedEffortLevels?.isEmpty == false ? effort.map(effortName) ?? "" : ""
+    let modeTitle = pickedMode.map(modeName) ?? (awaitsLaunch ? "" : String(localized: .conversationUnknownMode))
+
+    content.prompt.menus.show(model: modelTitle, effort: effortTitle, mode: modeTitle, isFast: pickedFast)
   }
 
   /// The items of a session menu, for the conversation's pickers and the menu bar's. `validateMenuItem` checks the current one.

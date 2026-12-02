@@ -16,13 +16,17 @@ final class PromptField: NSView, NSTextViewDelegate {
   /// Favorites whose code a draft can start with, and their chip titles.
   var prefixes: [Favorite: String] = [:]
   /// The favorite whose code the draft started with. Sending applies it before the text goes out.
-  private(set) var prefixFavorite: Favorite?
+  private(set) var prefixFavorite: Favorite? {
+    didSet { if prefixFavorite != oldValue { onPrefixChange() } }
+  }
   /// Backspace turned the chip back into its code, which stays text until the draft is emptied.
   private var keepsPrefixText = false
   var onSend: () -> Void = {}
   var onStop: () -> Void = {}
   /// The draft changed, with a favorite's chip written back as its code.
   var onDraftChange: (String) -> Void = { _ in }
+  /// A favorite's chip appeared or went away.
+  var onPrefixChange: () -> Void = {}
 
   /// A turn is running, so an empty draft offers Stop where Send would be.
   var isBusy = false {
