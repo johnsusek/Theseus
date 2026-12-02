@@ -4,6 +4,8 @@ import AppKit
 /// how full the context is, and the Send or Stop button.
 final class PromptField: NSView, NSTextViewDelegate {
   let textView = PromptTextView(usingTextLayoutManager: true)
+  /// Files and images dropped or pasted into the draft, sent with it.
+  let attachmentStrip = PromptAttachmentStrip()
   let agents = StatusChip()
   let changes = StatusChip()
   let desktop = StatusChip()
@@ -57,6 +59,18 @@ final class PromptField: NSView, NSTextViewDelegate {
     }
   }
 
+  var attachments: [PromptAttachment] {
+    get { attachmentStrip.attachments }
+    set {
+      attachmentStrip.attachments = newValue
+      attachmentStrip.isHidden = newValue.isEmpty
+      textBelowStrip.isActive = !newValue.isEmpty
+      textAtTop.isActive = newValue.isEmpty
+      fitHeight()
+      updateButton()
+    }
+  }
+
   var draft: String {
     get { textView.string }
     set {
@@ -80,7 +94,10 @@ final class PromptField: NSView, NSTextViewDelegate {
   private lazy var height = heightAnchor.constraint(equalToConstant: Self.oneLineHeight + Self.padding * 2)
   private lazy var textLeading = scrollView.leadingAnchor.constraint(equalTo: scrollView.superview!.leadingAnchor, constant: 14)
   private lazy var textAfterPrefix = scrollView.leadingAnchor.constraint(equalTo: prefix.trailingAnchor, constant: 6)
-  private var isDraftEmpty: Bool { textView.string.allSatisfy(\.isWhitespace) }
+  private lazy var textAtTop = scrollView.topAnchor.constraint(equalTo: scrollView.superview!.topAnchor, constant: Self.padding)
+  private lazy var textBelowStrip = scrollView.topAnchor.constraint(equalTo: attachmentStrip.bottomAnchor, constant: Self.stripGap)
+  private static let stripGap = 4.0
+  private var isDraftEmpty: Bool { textView.string.allSatisfy(\.isWhitespace) && attachments.isEmpty }
   private var stops: Bool { isBusy && isDraftEmpty }
 
   init() {
@@ -106,6 +123,9 @@ final class PromptField: NSView, NSTextViewDelegate {
     textView.textContainer?.widthTracksTextView = true
     textView.onSubmit = { [unowned self] in onSend() }
     textView.onDeleteAtStart = { [unowned self] in prefixToText() }
+    textView.onAttach = { [unowned self] in if !isLocked { attachments += $0 } }
+    attachmentStrip.onRemove = { [unowned self] id in attachments.removeAll { $0.id == id } }
+    attachmentStrip.isHidden = true
     textView.setAccessibilityLabel(String(localized: .promptLabel))
 
     scrollView.documentView = textView
@@ -149,7 +169,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     glass.translatesAutoresizingMaskIntoConstraints = false
     addSubview(glass)
 
-    for view in [scrollView, prefix, trailing] {
+    for view in [attachmentStrip, scrollView, prefix, trailing] {
       view.translatesAutoresizingMaskIntoConstraints = false
       content.addSubview(view)
     }
@@ -160,11 +180,15 @@ final class PromptField: NSView, NSTextViewDelegate {
       glass.bottomAnchor.constraint(equalTo: bottomAnchor),
       glass.leadingAnchor.constraint(equalTo: leadingAnchor),
       glass.trailingAnchor.constraint(equalTo: trailingAnchor),
-      scrollView.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.padding),
+      textAtTop,
+      attachmentStrip.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.padding + 6),
+      attachmentStrip.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
+      attachmentStrip.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+      attachmentStrip.heightAnchor.constraint(equalToConstant: PromptAttachmentStrip.tileSize),
       scrollView.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.padding),
       textLeading,
       prefix.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
-      prefix.centerYAnchor.constraint(equalTo: content.topAnchor, constant: Self.padding + Self.oneLineHeight / 2),
+      prefix.centerYAnchor.constraint(equalTo: scrollView.topAnchor, constant: Self.oneLineHeight / 2),
       scrollView.trailingAnchor.constraint(equalTo: trailing.leadingAnchor, constant: -8),
       trailing.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.padding),
       trailing.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.padding),
@@ -291,7 +315,8 @@ final class PromptField: NSView, NSTextViewDelegate {
     layout.ensureLayout(for: layout.documentRange)
     let inset = textView.textContainerInset.height * 2
     let text = min(max(layout.usageBoundsForTextContainer.height + inset, Self.oneLineHeight), Self.lineHeight * 8 + inset)
-    let wanted = ceil(text) + Self.padding * 2
+    let strip = attachments.isEmpty ? 0 : 6 + PromptAttachmentStrip.tileSize + Self.stripGap
+    let wanted = ceil(text) + Self.padding * 2 + strip
 
     if height.constant != wanted { height.constant = wanted }
   }

@@ -7,8 +7,7 @@ final class PromptTextView: NSTextView {
   var onDeleteAtStart: () -> Bool = { false }
   /// Find searches the transcript, not the draft.
   weak var finder: NSTextView?
-  /// The folder dropped files are written relative to.
-  var pathBase: () -> URL? = { nil }
+  var onAttach: ([PromptAttachment]) -> Void = { _ in }
 
   var placeholder = "" {
     didSet {
@@ -40,27 +39,42 @@ final class PromptTextView: NSTextView {
     return finder?.validateMenuItem(menuItem) ?? false
   }
 
-  override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.fileURL] + super.readablePasteboardTypes.filter { $0 != .fileURL } }
+  /// Copied files, or a copied image with no text, become attachments.
+  override func paste(_ sender: Any?) {
+    let attachments = PromptAttachment.read(from: .general, textWins: true)
+    guard !attachments.isEmpty else { return super.paste(sender) }
 
-  /// Dropped files go in as their paths, relative to `pathBase` when inside it, separated by spaces.
-  override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
-    guard type == .fileURL, let urls = pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else {
-      return super.readSelection(from: pboard, type: type)
-    }
+    onAttach(attachments)
+  }
 
-    let base = pathBase()?.standardizedFileURL.path
-    let paths = urls.map { url in
-      let path = url.standardizedFileURL.path
-      guard let base, path.hasPrefix(base + "/") else { return path }
+  /// Dropped files and images become attachments rather than text at the caret.
+  override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+    PromptAttachment.canRead(sender.draggingPasteboard) ? .copy : super.draggingEntered(sender)
+  }
 
-      return String(path.dropFirst(base.count + 1))
-    }
+  override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+    PromptAttachment.canRead(sender.draggingPasteboard) ? .copy : super.draggingUpdated(sender)
+  }
 
-    insertText(paths.joined(separator: " "), replacementRange: selectedRange())
+  override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+    PromptAttachment.canRead(sender.draggingPasteboard) || super.prepareForDragOperation(sender)
+  }
+
+  override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+    let attachments = PromptAttachment.read(from: sender.draggingPasteboard, textWins: false)
+    guard !attachments.isEmpty else { return super.performDragOperation(sender) }
+
+    onAttach(attachments)
     return true
   }
 
-    override func didChangeText() {
+  override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
+    if let sender, PromptAttachment.canRead(sender.draggingPasteboard) { return }
+
+    super.concludeDragOperation(sender)
+  }
+
+  override func didChangeText() {
     super.didChangeText()
     needsDisplay = true
   }

@@ -60,7 +60,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     content.prompt.textView.placeholder = String(localized: .conversationPlaceholderNew)
     content.prompt.onSend = { [unowned self] in send() }
-    content.prompt.textView.pathBase = { [unowned self] in folder }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in Drafts.set(text, for: draftId) }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
@@ -274,12 +273,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   /// A reply typed while Claude waits on a question answers it in the user's own words, rather than queueing behind it.
   private func send() {
     let text = content.prompt.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    let attachments = content.prompt.attachments
     let favorite = content.prompt.prefixFavorite
-    guard !text.isEmpty else { return }
+    guard !text.isEmpty || !attachments.isEmpty else { return }
 
     content.prompt.draft = ""
+    content.prompt.attachments = []
 
-    if let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
+    if attachments.isEmpty, let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
       let questions = question.questions
       let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: "The user answered in their own words instead of picking options: \(text)")
       if let favorite { change(String(localized: .favoritesApplyFailed)) { $0.model = favorite.model; $0.effort = favorite.effort } with: { try await $0.apply(favorite) } }
@@ -287,12 +288,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       return live.respond(to: question, with: decision)
     }
 
-    send(text, applying: favorite)
+    send(text, attachments: attachments, applying: favorite)
   }
 
   /// A favorite from the draft's prefix code applies before the text goes out. If it fails, nothing is sent and the draft gets its code back.
-  private func send(_ text: String, applying favorite: Favorite? = nil) {
-    let prompt = SentPrompt(uuid: UUID().uuidString.lowercased(), text: text)
+  private func send(_ text: String, attachments: [PromptAttachment] = [], applying favorite: Favorite? = nil) {
+    let prompt = SentPrompt(uuid: UUID().uuidString.lowercased(), text: text, attachments: attachments)
     sent.append(prompt)
     refresh()
 
@@ -319,7 +320,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
           }
         }
 
-        try await live.send(text, uuid: prompt.uuid)
+        try await live.send(PromptAttachment.blocks(text: text, attachments: attachments, base: folder), uuid: prompt.uuid)
         hasSent = true
       } catch {
         restore(prompt)
@@ -333,6 +334,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     let draft = content.prompt.draft
     sent.removeAll { $0 == prompt }
     content.prompt.draft = draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text
+    content.prompt.attachments = prompt.attachments + content.prompt.attachments
     refresh()
   }
 

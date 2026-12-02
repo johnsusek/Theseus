@@ -3257,6 +3257,17 @@
         }
       }
     },
+    "prompt.pastedImage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasted Image"
+          }
+        }
+      }
+    },
     "prompt.privateDesktop": {
       "extractionState": "manual",
       "localizations": {
@@ -3275,6 +3286,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Driving the Private Desktop"
+          }
+        }
+      }
+    },
+    "prompt.removeAttachment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
           }
         }
       }

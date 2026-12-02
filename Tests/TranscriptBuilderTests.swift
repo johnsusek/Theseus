@@ -49,6 +49,16 @@ struct TranscriptBuilderTests {
     #expect(shapes(try transcript([prompt(text), said("Done."), finished()])).first == "prompt(clean these up:\n\n* Forks\nOld)")
   }
 
+  @Test func sentPromptShowsItsImagesUntilEchoed() {
+    var image = PromptAttachment(url: URL(filePath: "/tmp/missing.png"))
+    image.content = .image(Data([1]), mediaType: "image/png")
+    let prompt = SentPrompt(uuid: "s1", text: "Which?", attachments: [image, PromptAttachment(url: URL(filePath: "/tmp/notes.txt"))])
+    var builder = makeBuilder()
+    let shown = builder.elements(for: TranscriptInput(sent: [prompt])).map(\.shape)
+
+    #expect(shown == ["prompt(Which? +1 images)"])
+  }
+
   @Test func compactionLeavesAMarker() throws {
     let boundary: JSONValue = ["type": "system", "subtype": "compact_boundary", "uuid": "c1", "compact_metadata": ["trigger": "manual", "pre_tokens": 182000]]
     let auto: JSONValue = ["type": "system", "subtype": "compact_boundary", "uuid": "c2", "compact_metadata": ["trigger": "auto"]]

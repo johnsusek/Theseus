@@ -130,6 +130,7 @@ targets:
       - path: App/Desktop/DesktopScreenView.swift
       - path: App/Desktop/PrivateDesktop.swift
       - path: App/PermissionPrompt.swift
+      - path: App/PromptAttachment.swift
       - path: App/ProjectList.swift
       - path: App/Servers/LoggedProcess.swift
       - path: App/Servers/PreviewServers.swift

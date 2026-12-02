@@ -259,6 +259,7 @@ struct PendingRequest: Equatable {
 struct SentPrompt: Equatable {
   var uuid: String
   var text: String
+  var attachments: [PromptAttachment] = []
 }
 
 struct TranscriptInput {
@@ -473,7 +474,10 @@ struct TranscriptBuilder {
 
     if let activity, isQueuedBehind { elements.append(activity) }
 
-    for prompt in input.sent { elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: []), spacing: 22)) }
+    for prompt in input.sent {
+      let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
+      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images), spacing: 22))
+    }
 
     if let activity, !isQueuedBehind { elements.append(activity) }
 
