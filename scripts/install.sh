@@ -27,9 +27,10 @@ if ! xcodebuild -workspace build/Dev.xcworkspace -scheme Theseus -configuration 
   exit 1
 fi
 
-pkill -U "$(id -u)" -x Theseus 2>/dev/null || true
+# -a includes ancestors, which pkill skips by default, so a session running inside Theseus can relaunch it.
+pkill -a -U "$(id -u)" -x Theseus 2>/dev/null || true
 # Opening the app while the old copy is still quitting fails with error -600.
-while pgrep -U "$(id -u)" -x Theseus >/dev/null; do sleep 0.1; done
+while pgrep -a -U "$(id -u)" -x Theseus >/dev/null; do sleep 0.1; done
 rm -rf "$installed"
 ditto "$app" "$installed"
 open "$installed"
