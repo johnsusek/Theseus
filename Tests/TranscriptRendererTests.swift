@@ -3,7 +3,7 @@ import Testing
 
 @MainActor
 struct TranscriptRendererTests {
-  let renderer = TranscriptRenderer()
+  let renderer = TranscriptRenderer(columnWidth: 720)
 
   func paragraphStyle(_ text: NSAttributedString, at location: Int = 0) -> NSParagraphStyle? { text.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle }
 
