@@ -24,7 +24,10 @@ class ListController: NSViewController, NSTableViewDataSource, NSTableViewDelega
 
   var selectedIds: [String] { tableView.selectedRowIndexes.filter { $0 < ids.count }.map { ids[$0] } }
   private let visibleRows: Int
-  private let width: CGFloat
+  /// The popover's width.
+  var width: CGFloat {
+    didSet { if width != oldValue { fitHeight() } }
+  }
 
   init(rowHeight: CGFloat, visibleRows: Int, label: String, width: CGFloat = 420) {
     self.visibleRows = visibleRows

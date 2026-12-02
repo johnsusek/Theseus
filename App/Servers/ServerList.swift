@@ -7,8 +7,6 @@ struct ServerListRow: Equatable, Identifiable {
   var name: String
   var address: String
   var state: State
-  /// When a running server started, for its uptime.
-  var started: Date?
   /// How a failed server ended.
   var ending: String?
   /// Whether it has run, so the bottom panel has its log.
@@ -29,22 +27,23 @@ struct ServerListRow: Equatable, Identifiable {
 
       let address = server.flatMap { $0.isRunning ? $0.url.absoluteString : nil } ?? configuration.address
 
-      return ServerListRow(name: configuration.name, address: address.replacing(/^[a-z]+:\/\//, with: ""), state: state, started: server?.isRunning == true ? server?.started : nil, ending: server?.failed == true ? server?.menuStatus(now: .now) : nil, hasLog: server != nil)
+      return ServerListRow(name: configuration.name, address: address.replacing(/^[a-z]+:\/\//, with: ""), state: state, ending: server?.failed == true ? server?.menuStatus(now: .now) : nil, hasLog: server != nil)
     }
   }
 }
 
-/// The toolbar's servers popover: every launch.json configuration with its address and how it is going, a button that opens its
-/// log in the bottom panel and one that starts or stops it. Return or a double-click opens a running server's page.
+/// The toolbar's servers popover, as wide as its longest name: every launch.json configuration with how it is going, a button that
+/// opens its log in the bottom panel and one that starts or stops it. Return or a double-click opens a running server's page.
 final class ServerListController: ListController, NSMenuItemValidation {
   private unowned let servers: WindowServers
   private let onShowLog: (String) -> Void
-  private var ticker: Task<Void, Never>?
 
   var rows: [ServerListRow] = [] {
     didSet {
       guard rows != oldValue else { return }
 
+      let names = rows.map { ($0.name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width }
+      width = min(ServerCellView.chrome + ceil(names.max() ?? 0), 480)
       reload(rows.map(\.id))
     }
   }
@@ -54,7 +53,7 @@ final class ServerListController: ListController, NSMenuItemValidation {
   init(servers: WindowServers, onShowLog: @escaping (String) -> Void) {
     self.servers = servers
     self.onShowLog = onShowLog
-    super.init(rowHeight: 26, visibleRows: 12, label: String(localized: .toolbarServers), width: 560)
+    super.init(rowHeight: 26, visibleRows: 12, label: String(localized: .toolbarServers), width: 200)
     tableView.onReturn = { [unowned self] in openPages(selectedIds) }
     tableView.target = self
     tableView.doubleAction = #selector(openClickedPage(_:))
@@ -71,20 +70,6 @@ final class ServerListController: ListController, NSMenuItemValidation {
     ])
     tableView.menu?.insertItem(.separator(), at: 4)
     tableView.menu?.insertItem(.separator(), at: 2)
-  }
-
-  /// Uptimes count up once a second while the popover is on screen.
-  override func viewDidAppear() {
-    super.viewDidAppear()
-    ticker = everySecond(self) { list in
-      for row in 0..<list.tableView.numberOfRows { (list.tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? ServerCellView)?.showStatus() }
-    }
-  }
-
-  override func viewDidDisappear() {
-    super.viewDidDisappear()
-    ticker?.cancel()
-    ticker = nil
   }
 
   func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
@@ -176,8 +161,11 @@ final class ServerRowView: NSTableRowView {
   }
 }
 
-/// One server: its status mark and name, its address, its uptime or how it ended, then Show Log and Start or Stop.
+/// One server: its status mark and name, then Show Log and Start or Stop. How a failed server ended is its tooltip.
 final class ServerCellView: NSTableCellView {
+  /// The row's width around the name: the mark, the buttons and the inset table's margins.
+  static let chrome = 30.0 + 12 + 22 + 6 + 22 + 4 + 24
+
   var row: ServerListRow? {
     didSet {
       if row != oldValue { show() }
@@ -189,8 +177,6 @@ final class ServerCellView: NSTableCellView {
 
   private let mark = NSImageView()
   private let name = NSTextField(labelWithString: "")
-  private let address = NSTextField(labelWithString: "")
-  private let status = NSTextField(labelWithString: "")
   private let logButton = NSButton()
   private let runButton = NSButton()
 
@@ -198,9 +184,6 @@ final class ServerCellView: NSTableCellView {
     super.init(frame: .zero)
     name.lineBreakMode = .byTruncatingMiddle
     name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    address.lineBreakMode = .byTruncatingTail
-    status.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-    status.lineBreakMode = .byTruncatingTail
     logButton.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: String(localized: .serverShowLog))
     logButton.toolTip = String(localized: .serverShowLog)
     logButton.action = #selector(showLog)
@@ -214,7 +197,7 @@ final class ServerCellView: NSTableCellView {
     runButton.action = #selector(toggle)
     textField = name
 
-    for view in [mark, name, address, status, logButton, runButton] {
+    for view in [mark, name, logButton, runButton] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -224,13 +207,7 @@ final class ServerCellView: NSTableCellView {
       mark.centerYAnchor.constraint(equalTo: centerYAnchor),
       name.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 30),
       name.centerYAnchor.constraint(equalTo: centerYAnchor),
-      name.trailingAnchor.constraint(lessThanOrEqualTo: address.leadingAnchor, constant: -12),
-      address.leadingAnchor.constraint(equalTo: trailingAnchor, constant: -300),
-      address.widthAnchor.constraint(equalToConstant: 140),
-      address.centerYAnchor.constraint(equalTo: centerYAnchor),
-      status.leadingAnchor.constraint(equalTo: address.trailingAnchor, constant: 8),
-      status.trailingAnchor.constraint(equalTo: logButton.leadingAnchor, constant: -8),
-      status.centerYAnchor.constraint(equalTo: centerYAnchor),
+      name.trailingAnchor.constraint(lessThanOrEqualTo: logButton.leadingAnchor, constant: -12),
       logButton.trailingAnchor.constraint(equalTo: runButton.leadingAnchor, constant: -6),
       logButton.centerYAnchor.constraint(equalTo: centerYAnchor),
       runButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
@@ -258,25 +235,10 @@ final class ServerCellView: NSTableCellView {
     mark.image = NSImage(systemSymbolName: state.symbol, accessibilityDescription: state.label)?.withSymbolConfiguration(small)
     mark.contentTintColor = state.color
     name.stringValue = row.name
-    address.stringValue = row.address
-    address.textColor = row.state == .running ? .labelColor : .secondaryLabelColor
-    status.textColor = row.state == .failed ? .systemRed : .secondaryLabelColor
+    toolTip = row.ending
     logButton.isEnabled = row.hasLog
     runButton.image = NSImage(systemSymbolName: row.isRunning ? "stop.fill" : "play.fill", accessibilityDescription: String(localized: row.isRunning ? .serverStop : .serverStart))
     runButton.toolTip = String(localized: row.isRunning ? .serverStop : .serverStart)
-    showStatus()
-  }
-
-  /// A running server's uptime, "Starting…" until its address answers, or how a failed one ended.
-  func showStatus() {
-    guard let row else { return }
-
-    switch row.state {
-    case .running: status.stringValue = row.started.map { uptimeText(since: $0, now: .now) } ?? ""
-    case .starting: status.stringValue = String(localized: .serverStarting)
-    case .failed: status.stringValue = row.ending ?? ""
-    case .stopped: status.stringValue = ""
-    }
   }
 
   @objc private func showLog() {
