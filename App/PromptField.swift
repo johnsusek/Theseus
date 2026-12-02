@@ -101,11 +101,13 @@ final class PromptField: NSView, NSTextViewDelegate {
   private static let lineHeight = ceil(font.ascender - font.descender + font.leading)
   private static let oneLineHeight = 30.0
   private static let padding = 6.0
+  /// The field's height with one line of draft.
+  static let restingHeight = oneLineHeight + padding * 2
   private let scrollView = NSScrollView()
   private let button = NSButton()
   /// How full the context is. A click opens its popover.
   let meter = ContextRing()
-  private lazy var height = heightAnchor.constraint(equalToConstant: Self.oneLineHeight + Self.padding * 2)
+  private lazy var height = heightAnchor.constraint(equalToConstant: Self.restingHeight)
   private lazy var textLeading = scrollView.leadingAnchor.constraint(equalTo: scrollView.superview!.leadingAnchor, constant: 14)
   private lazy var textAfterPrefix = scrollView.leadingAnchor.constraint(equalTo: prefix.trailingAnchor, constant: 6)
   private lazy var textAtTop = scrollView.topAnchor.constraint(equalTo: scrollView.superview!.topAnchor, constant: Self.padding)

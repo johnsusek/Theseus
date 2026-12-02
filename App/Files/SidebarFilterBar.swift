@@ -13,8 +13,9 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   private var filterState: () -> (menu: NSMenu, isOn: Bool) = { (NSMenu(), false) }
   private var followsFilters = false
 
-  /// `title` and `action` are the + button's, left out for nil; a nil `target` sends the action up the responder chain.
-  init(newTitle title: String? = nil, action: Selector? = nil, target: AnyObject? = nil) {
+  /// `title` and `action` are the + button's, left out for nil; a nil `target` sends the action up the responder chain. The controls
+  /// center in `height`.
+  init(newTitle title: String? = nil, action: Selector? = nil, target: AnyObject? = nil, height: CGFloat = 46) {
     super.init(frame: .zero)
     field.sendsSearchStringImmediately = true
     field.placeholderString = String(localized: .sidebarFilter)
@@ -34,14 +35,14 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     let row = NSStackView(views: [field, filterButton, sortButton])
     row.spacing = 0
     row.setCustomSpacing(8, after: field)
-    row.edgeInsets = NSEdgeInsets(top: 8, left: 10, bottom: 10, right: 8)
+    row.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 8)
     row.translatesAutoresizingMaskIntoConstraints = false
     addSubview(row)
     NSLayoutConstraint.activate([
-      row.topAnchor.constraint(equalTo: topAnchor),
+      heightAnchor.constraint(equalToConstant: height),
+      row.centerYAnchor.constraint(equalTo: centerYAnchor),
       row.leadingAnchor.constraint(equalTo: leadingAnchor),
-      row.trailingAnchor.constraint(equalTo: trailingAnchor),
-      row.bottomAnchor.constraint(equalTo: bottomAnchor)
+      row.trailingAnchor.constraint(equalTo: trailingAnchor)
     ])
     guard let title, let action else { return }
 

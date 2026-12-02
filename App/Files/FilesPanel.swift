@@ -4,7 +4,7 @@ import AppKit
 /// or to those the session on screen changed.
 final class FilesPanel: NSViewController {
   let files: FileSidebar
-  private let filterBar = SidebarFilterBar()
+  private let filterBar = SidebarFilterBar(height: ConversationView.promptBand)
 
   init(root: URL, filters: WindowFilters) {
     files = FileSidebar(root: root, filters: filters)

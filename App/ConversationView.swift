@@ -8,6 +8,11 @@ final class ConversationView: NSView {
   let prompt = PromptField()
   let historyPage = HistoryPage()
   private let backdrop = NSBox()
+  /// How far the prompt field sits above the bottom edge.
+  static let promptMargin = 8.0
+  /// Twice the height of a one-line prompt field's middle above the bottom edge, so a bar this tall at a sidebar's bottom centers on
+  /// the same line.
+  static let promptBand = (promptMargin + PromptField.restingHeight / 2) * 2
   private let dropFrame = NSBox()
   var showsHistory: Bool {
     get { !historyPage.isHidden }
@@ -40,7 +45,7 @@ final class ConversationView: NSView {
       widthAnchor.constraint(greaterThanOrEqualToConstant: 500),
       heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
       transcript.topAnchor.constraint(equalTo: topAnchor),
-      transcript.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+      transcript.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.promptMargin),
       transcript.leadingAnchor.constraint(equalTo: leadingAnchor),
       transcript.trailingAnchor.constraint(equalTo: trailingAnchor),
       backdrop.topAnchor.constraint(equalTo: topAnchor),
@@ -89,6 +94,6 @@ final class ConversationView: NSView {
   /// The transcript's last lines scroll clear of the field, however tall the draft makes it.
   override func layout() {
     super.layout()
-    transcript.bottomInset = prompt.frame.height + 8
+    transcript.bottomInset = prompt.frame.height + Self.promptMargin
   }
 }
