@@ -145,7 +145,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuViewShowSendButton, #selector(AppDelegate.toggleSendButton(_:))),
       item(.menuViewShowHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
       .separator(),
-      item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "y", [.command, .shift]),
+      item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
       item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "b", [.command, .option]),
