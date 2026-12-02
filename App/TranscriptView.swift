@@ -8,7 +8,7 @@ final class TranscriptView: NSView {
   /// Answers a permission request from its card or from the Session menu.
   var onDecision: (PermissionRequest, PermissionDecision) -> Void = { _, _ in }
   /// A click on a link. Returns false to let the text view open it as usual.
-  var onLink: (Any, NSRect) -> Bool = { _, _ in false }
+  var onLink: (Any) -> Bool = { _ in false }
   /// A next-step card's button, whose title is the reply.
   var onReply: (String) -> Void = { _ in }
   /// A page card's Open button, with the page's address.
@@ -448,12 +448,5 @@ final class TranscriptView: NSView {
 }
 
 extension TranscriptView: NSTextViewDelegate {
-  /// Passes the clicked link's first line rect, in the text view's coordinates, so a popover can point at it.
-  func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
-    var range = NSRange(location: charIndex, length: 1)
-    _ = textView.textStorage?.attribute(.link, at: charIndex, effectiveRange: &range)
-    let screen = textView.firstRect(forCharacterRange: range, actualRange: nil)
-    let local = textView.window.map { textView.convert($0.convertFromScreen(screen), from: nil) } ?? .zero
-    return onLink(link, local)
-  }
+  func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool { onLink(link) }
 }

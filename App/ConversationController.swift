@@ -1,7 +1,6 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
-import Quartz
 
 /// One conversation, shown in its project's window beside the sidebar while it is the window's current one.
 final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDelegate, RowRequestActions {
@@ -33,7 +32,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private(set) lazy var viewer = Viewer(conversation: self, store: app.openedPages)
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
   private var isLoadingHistory = false
-  private var linkPopover: NSPopover?
   /// Counts the times the history started watching the workspace, so only the newest pass runs.
   private var historyWatch = 0
   /// The session id the window's restorable state holds: a conversation is worth restoring by its id once it has a turn.
@@ -64,7 +62,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.prompt.textView.pathBase = { [unowned self] in folder }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
-    content.transcript.onLink = { [unowned self] link, rect in openLink(link, at: rect) }
+    content.transcript.onLink = { [unowned self] link in openLink(link) }
     content.transcript.onReply = { [unowned self] text in send(text) }
     content.transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
     content.transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
@@ -615,9 +613,22 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.transcript.windowActiveChanged()
   }
 
-  /// A path link shows its file in a Quick Look popover pointing at the link, and a folder opens in Finder; web links open as usual.
-  private func openLink(_ link: Any, at rect: NSRect) -> Bool {
-    guard let url = FilePaths.target(ofLink: link, in: session?.workingDirectory ?? project) else { return false }
+  /// A web link shows its page in the Viewer and a path link its file; a folder opens in Finder. Command-click opens the link in its
+  /// default app instead.
+  private func openLink(_ link: Any) -> Bool {
+    let isCommand = NSApp.currentEvent?.modifierFlags.contains(.command) == true
+
+    guard let url = FilePaths.target(ofLink: link, in: folder) else {
+      guard let web = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else { return false }
+
+      if isCommand || !["http", "https"].contains(web.scheme?.lowercased()) {
+        NSWorkspace.shared.open(web)
+      } else {
+        showInViewer(.page(web.absoluteString))
+      }
+
+      return true
+    }
 
     var isFolder: ObjCBool = false
 
@@ -627,26 +638,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       alert.messageText = String(localized: .conversationMissingLink(name: url.lastPathComponent))
       alert.informativeText = url.path
       alert.beginSheetModal(for: window)
-    } else if isFolder.boolValue {
+    } else if isFolder.boolValue || isCommand {
       NSWorkspace.shared.open(url)
     } else {
-      quickLook(url, at: rect)
+      showInViewer(.file(url))
     }
 
     return true
-  }
-
-  private func quickLook(_ url: URL, at rect: NSRect) {
-    linkPopover?.close()
-    let view = QLPreviewView(frame: NSRect(x: 0, y: 0, width: 560, height: 420), style: .normal)!
-    view.previewItem = url as NSURL
-    let controller = NSViewController()
-    controller.view = view
-    let popover = NSPopover()
-    popover.behavior = .transient
-    popover.contentViewController = controller
-    popover.show(relativeTo: rect, of: content.transcript.textView, preferredEdge: .maxY)
-    linkPopover = popover
   }
 
   // MARK: Viewer

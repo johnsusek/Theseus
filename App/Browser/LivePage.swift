@@ -145,9 +145,23 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   // MARK: Windows and dialogs
 
-  /// A window the page opens becomes a page of its own.
+  /// A window the page opens becomes a page of its own, unless a Command-click opened it.
   func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-    viewer.openPage(configuration: configuration).webView
+    guard opensOutside(navigationAction) else { return viewer.openPage(configuration: configuration).webView }
+
+    return nil
+  }
+
+  /// Command-click opens the link in the user's browser.
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+    opensOutside(action) ? .cancel : .allow
+  }
+
+  private func opensOutside(_ action: WKNavigationAction) -> Bool {
+    guard action.navigationType == .linkActivated, action.modifierFlags.contains(.command), let url = action.request.url else { return false }
+
+    NSWorkspace.shared.open(url)
+    return true
   }
 
   func webViewDidClose(_ webView: WKWebView) { viewer.close(self) }

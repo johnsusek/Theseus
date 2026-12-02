@@ -10,6 +10,8 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
   private(set) var url: URL?
   /// The file changed on disk.
   var onChange: (URL) -> Void = { _ in }
+  /// A link to show in the Viewer.
+  var onLink: (ViewerTarget) -> Void = { _ in }
   /// The file's context menu, above WebKit's for Markdown.
   var menuItems: () -> [NSMenuItem] = { [] }
   private let pages = MarkdownSchemeHandler()
@@ -125,23 +127,35 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
     }
   }
 
-  /// In-page anchors scroll; a path link opens its file in the file's default app, resolved against the shown file's folder; a web link opens in the user's browser.
+  /// In-page anchors scroll. A web link shows in the Viewer, and so does a path link, resolved against the shown file's folder; a folder
+  /// opens in Finder. Command-click opens the link in its default app instead.
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
     guard let link = action.request.url else { return .cancel }
     guard action.navigationType == .linkActivated else { return link.scheme == MarkdownPage.scheme ? .allow : .cancel }
 
+    let isCommand = action.modifierFlags.contains(.command)
     let string = link.scheme == MarkdownPage.scheme ? link.path(percentEncoded: false) : link.absoluteString
+
     guard let url, let target = FilePaths.target(ofLink: string, in: url.deletingLastPathComponent()) else {
-      NSWorkspace.shared.open(link)
+      if isCommand || !["http", "https"].contains(link.scheme?.lowercased()) {
+        NSWorkspace.shared.open(link)
+      } else {
+        onLink(.page(link.absoluteString))
+      }
+
       return .cancel
     }
 
     if target == url.standardizedFileURL { return .allow }
 
-    if FileManager.default.fileExists(atPath: target.path) {
+    var isFolder: ObjCBool = false
+
+    if !FileManager.default.fileExists(atPath: target.path, isDirectory: &isFolder) {
+      NSSound.beep()
+    } else if isFolder.boolValue || isCommand {
       NSWorkspace.shared.open(target)
     } else {
-      NSSound.beep()
+      onLink(.file(target))
     }
 
     return .cancel
