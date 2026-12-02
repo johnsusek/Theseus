@@ -3,7 +3,7 @@ import WebKit
 
 /// A widget the model drew with `show_widget`: its HTML or SVG in a page that gives it the desktop app's widget host,
 /// at most 680 points wide, as tall as its content. The page's `sendPrompt(text)` sends the text as the user's reply
-/// when a click calls it, and its links go to `onLink`.
+/// and its http, https and mailto links go to `onLink`, both only within a second of a click or key press the view saw.
 final class WidgetView: NSView, CardContent, WKNavigationDelegate {
   static let widest = 680.0
   /// Each widget's height as its page last measured it, so a widget drawn again starts at its size.
@@ -29,12 +29,20 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
     messages.onMessage = { [weak self] body in
       guard let self, let kind = body["kind"] as? String else { return }
 
-      switch kind {
-      case "height": (body["height"] as? Double).map { resized(to: CGFloat($0)) }
-      case "prompt": (body["text"] as? String).map(onReply)
-      case "link": (body["url"] as? String).flatMap(URL.init(string:)).map(onLink)
-      default: break
+      if kind == "height" {
+        (body["height"] as? Double).map { resized(to: CGFloat($0)) }
+        return
       }
+
+      // The page's script is the model's code, so a prompt or link needs input the view itself saw.
+      guard webView.lastInput.timeIntervalSinceNow > -1 else { return log.error("widget \(kind, privacy: .public) without a click was ignored") }
+
+      if kind == "prompt" { (body["text"] as? String).map(onReply) }
+
+      guard kind == "link", let url = (body["url"] as? String).flatMap(URL.init(string:)) else { return }
+      guard ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") else { return log.error("widget link with scheme \(url.scheme ?? "none", privacy: .public) was ignored") }
+
+      onLink(url)
     }
 
     webView.navigationDelegate = self
@@ -120,8 +128,21 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
 }
 
 /// The scroll wheel moves the transcript: a widget sizes itself to its content, so it has nothing of its own to scroll.
+/// It also notes when the user last clicked or typed in it, which gates the page's prompts and links.
 private final class WidgetWebView: WKWebView {
+  var lastInput = Date.distantPast
+
   override func scrollWheel(with event: NSEvent) { nextResponder?.scrollWheel(with: event) }
+
+  override func mouseDown(with event: NSEvent) {
+    lastInput = Date()
+    super.mouseDown(with: event)
+  }
+
+  override func keyDown(with event: NSEvent) {
+    lastInput = Date()
+    super.keyDown(with: event)
+  }
 }
 
 /// Takes the page's messages without the content controller keeping the view alive.
