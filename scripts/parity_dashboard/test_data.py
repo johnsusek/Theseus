@@ -1,10 +1,40 @@
 import unittest
+from collections import Counter
 from pathlib import Path
 
-from parity_dashboard import data
+from parity_dashboard import data, exports
+from parity_dashboard.capabilities import capability
 
 
 class PublicScanTests(unittest.TestCase):
+  def test_capabilities_group_tools_across_servers_and_keep_preview_separate(self):
+    self.assertEqual(capability("tool:mcp__computer-use__screenshot"), "Computer control")
+    self.assertEqual(capability("tool:mcp__remote-devices__computer"), "Computer control")
+    self.assertEqual(capability("tool:mcp__Claude_Browser__navigate"), "Browser automation")
+    self.assertEqual(capability("tool:mcp__Claude_Browser__preview_start"), "Local previews")
+    self.assertEqual(capability("tool:mcp__new_server__new_tool"), "Uncategorized")
+
+  def test_public_report_counts_each_tool_and_tag_once_without_listing_names(self):
+    payload, _ = data.model()
+    markdown = exports.official(payload)
+
+    for page, prefix in (("xml", "tag:"), ("tools", "tool:")):
+      entries = [entry for entry in payload["inventory"] if entry["id"].startswith(prefix)]
+
+      for scope in ("All", "Common"):
+        totals = Counter()
+
+        for row in payload["capabilityCoverage"][page]:
+          if row["scope"] == scope:
+            totals.update(row["counts"])
+
+        self.assertEqual(totals, Counter(entry["status"] for entry in entries if scope == "All" or entry["importance"] == "common"))
+
+    self.assertIn("| Computer control |", markdown)
+    self.assertIn("| Commands and shell output |", markdown)
+    self.assertNotIn("| `mcp__computer-use__screenshot` |", markdown)
+    self.assertNotIn("| `bash-stdout` |", markdown)
+
   def test_coverage_keeps_categories_visible_with_no_common_items(self):
     entries = [
       {"category": "XML tags", "status": "handled", "importance": "common"},

@@ -17,22 +17,10 @@ let props = defineProps<{
 let common = ref(true);
 let category = ref("");
 let status = ref("");
-let pageByPrefix: Record<string, "xml" | "tools"> = {
-  tag: "xml",
-  tool: "tools",
-};
-let categoryPages = new Map(
-  dashboard.inventory.map((entry) => [
-    entry.category,
-    pageByPrefix[entry.id.split(":", 1)[0]] ?? "transcript",
-  ]),
+let transcript = dashboard.inventory.filter(
+  (entry) => entry.capability === null,
 );
-let categories = computed(() =>
-  [...categoryPages]
-    .filter(([, page]) => page === props.selected)
-    .map(([item]) => item)
-    .sort(),
-);
+let categories = [...new Set(transcript.map((entry) => entry.category))].sort();
 
 watch(
   () => props.selected,
@@ -46,11 +34,14 @@ let chartStatuses = Object.keys(
 ) as InventoryItem["status"][];
 let chart = computed(() => {
   let scope = common.value ? "Common" : "All";
+  let selected = props.selected;
+  let coverage =
+    selected === "transcript"
+      ? dashboard.coverage.filter((row) => categories.includes(row.category))
+      : dashboard.capabilityCoverage[selected];
 
-  return dashboard.coverage
-    .filter(
-      (row) => row.scope === scope && categories.value.includes(row.category),
-    )
+  return coverage
+    .filter((row) => row.scope === scope)
     .map((row) => ({
       ...row,
       total: Object.values(row.counts).reduce((sum, count) => sum + count, 0),
@@ -61,9 +52,8 @@ let chart = computed(() => {
     }));
 });
 let inventory = computed(() =>
-  dashboard.inventory.filter(
+  transcript.filter(
     (entry) =>
-      categories.value.includes(entry.category) &&
       (!category.value || entry.category === category.value) &&
       (!common.value || entry.importance === "common"),
   ),
@@ -150,64 +140,67 @@ function inventorySource(entry: InventoryItem) {
         </div>
       </div>
       <p v-if="selected === 'tools'" class="subtle chart-note">
-        Live MCP availability can vary by session.
+        Handled includes tools with their own label in the transcript. Live MCP
+        availability can vary by session.
       </p>
     </div>
 
-    <div class="filters">
-      <label v-if="categories.length > 1"
-        >Category<select v-model="category">
-          <option value="">All categories</option>
-          <option v-for="item in categories" :key="item">{{ item }}</option>
-        </select></label
-      >
-      <div class="result-count" role="status">{{ matches.length }} items</div>
-    </div>
-    <StatusTabs v-model="status" label="Theseus status" :tabs="tabs" />
-    <div class="panel">
-      <div v-if="rows.length" class="table-scroll">
-        <table class="inventory-table">
-          <thead>
-            <tr>
-              <SortHeading
-                :direction="directionFor('name')"
-                @sort="sortBy('name')"
-                >Item</SortHeading
-              >
-              <SortHeading
-                :direction="directionFor('category')"
-                @sort="sortBy('category')"
-                >Category</SortHeading
-              >
-              <SortHeading
-                :direction="directionFor('status')"
-                @sort="sortBy('status')"
-                >Theseus</SortHeading
-              >
-              <SortHeading
-                :direction="directionFor('source')"
-                @sort="sortBy('source')"
-                >Source</SortHeading
-              >
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="entry in rows" :key="entry.id">
-              <th scope="row">
-                <code>{{ entry.name }}</code>
-              </th>
-              <td>{{ entry.category }}</td>
-              <td>
-                <span class="status" :data-tone="entry.status">{{
-                  statusLabels[entry.status]
-                }}</span>
-              </td>
-              <td>{{ inventorySource(entry) }}</td>
-            </tr>
-          </tbody>
-        </table>
+    <template v-if="selected === 'transcript'">
+      <div class="filters">
+        <label v-if="categories.length > 1"
+          >Category<select v-model="category">
+            <option value="">All categories</option>
+            <option v-for="item in categories" :key="item">{{ item }}</option>
+          </select></label
+        >
+        <div class="result-count" role="status">{{ matches.length }} items</div>
       </div>
-      <p v-else class="empty">No inventory items match these filters.</p>
-    </div>
+      <StatusTabs v-model="status" label="Theseus status" :tabs="tabs" />
+      <div class="panel">
+        <div v-if="rows.length" class="table-scroll">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <SortHeading
+                  :direction="directionFor('name')"
+                  @sort="sortBy('name')"
+                  >Item</SortHeading
+                >
+                <SortHeading
+                  :direction="directionFor('category')"
+                  @sort="sortBy('category')"
+                  >Category</SortHeading
+                >
+                <SortHeading
+                  :direction="directionFor('status')"
+                  @sort="sortBy('status')"
+                  >Theseus</SortHeading
+                >
+                <SortHeading
+                  :direction="directionFor('source')"
+                  @sort="sortBy('source')"
+                  >Source</SortHeading
+                >
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="entry in rows" :key="entry.id">
+                <th scope="row">
+                  <code>{{ entry.name }}</code>
+                </th>
+                <td>{{ entry.category }}</td>
+                <td>
+                  <span class="status" :data-tone="entry.status">{{
+                    statusLabels[entry.status]
+                  }}</span>
+                </td>
+                <td>{{ inventorySource(entry) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-else class="empty">No inventory items match these filters.</p>
+      </div>
+    </template>
   </section>
 </template>
