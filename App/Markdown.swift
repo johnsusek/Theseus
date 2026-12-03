@@ -45,9 +45,14 @@ enum Markdown {
       cachedBytes = 0
     }
 
-    for (index, text) in chunks.enumerated() {
+    // A reference link's definition can sit in another chunk, so each chunk that may use one is parsed with all of them.
+    let definitions = chunks.flatMap { $0.split(separator: "\n").filter { $0.wholeMatch(of: /\s{0,3}\[[^\]]+\]:\s*\S.*/) != nil } }.joined(separator: "\n")
+
+    for (index, chunk) in chunks.enumerated() {
       var chunkStyle = style
       chunkStyle.endsInOpenFence = endsInOpenFence && index == chunks.count - 1
+      let usesDefinitions = !definitions.isEmpty && !chunkStyle.endsInOpenFence && chunk.contains("]")
+      let text = usesDefinitions ? chunk + "\n\n" + definitions : chunk
       let key = Chunk(text: text, style: chunkStyle)
       var parsed = cache[key] ?? parse(text, style: chunkStyle)
 
