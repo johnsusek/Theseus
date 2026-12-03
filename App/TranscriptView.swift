@@ -458,6 +458,10 @@ final class TranscriptView: NSView {
     let actions = PromptActionsView(elementId: element.id, text: prompt, onEdit: points?.before.map { messageId in { [unowned self] in onFork(messageId, prompt) } }, onFork: points?.after.map { messageId in { [unowned self] in onFork(messageId, nil) } })
     // The bubble pads its text by `bubbleInset` on the right and 12 points below; the buttons sit 4 points under it, flush with its right edge.
     actions.frame.origin = NSPoint(x: bubble.maxX + Decoration.bubbleInset - actions.frame.width, y: bubble.maxY + 16)
+
+    // Send Now sits under the last queued prompt, where the buttons would cover it.
+    if let sendNow = frame(of: "sendNow"), sendNow.intersects(actions.frame) { return }
+
     textView.addSubview(actions)
     promptActions = actions
   }

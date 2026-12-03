@@ -140,7 +140,9 @@ final class SendNowView: NSView, CardContent {
     self.onSend = onSend
     super.init(frame: .zero)
     button.controlSize = .small
-    button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    button.isBordered = false
+    button.contentTintColor = .controlAccentColor
+    button.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium)
     button.sizeToFit()
     addSubview(button)
   }
