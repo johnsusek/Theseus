@@ -423,7 +423,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     Task {
       do {
-        let forked = try await app.workspace.fork(session, at: messageId)
+        let forked = try await app.workspace.fork(session, at: messageId) { $0.enableTaskTools = true }
         if let draft { Drafts.set(draft, for: forked.id) }
 
         // The window may have closed during the fork, which leaves `host` unusable.
