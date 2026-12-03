@@ -1,0 +1,3702 @@
+{
+  "desktop": "18.19841.1",
+  "cli": "2.1.335",
+  "scanned": "2026-12-02",
+  "items": {
+    "attachment:agent_listing_delta": [
+      "cli",
+      "local"
+    ],
+    "attachment:auto_mode": [
+      "cli",
+      "local"
+    ],
+    "attachment:auto_mode_exit": [
+      "cli",
+      "local"
+    ],
+    "attachment:batching_reminder_sent": [
+      "cli",
+      "local"
+    ],
+    "attachment:command_permissions": [
+      "cli",
+      "local"
+    ],
+    "attachment:compact_file_reference": [
+      "cli",
+      "local"
+    ],
+    "attachment:credential_org": [
+      "cli",
+      "local"
+    ],
+    "attachment:critical_system_reminder": [
+      "cli",
+      "local"
+    ],
+    "attachment:date": [
+      "cli",
+      "local"
+    ],
+    "attachment:date_change": [
+      "cli",
+      "local"
+    ],
+    "attachment:deferred_tools_delta": [
+      "cli",
+      "local"
+    ],
+    "attachment:deferred_tools_record": [
+      "cli",
+      "local"
+    ],
+    "attachment:directory": [
+      "cli",
+      "local"
+    ],
+    "attachment:edited_text_file": [
+      "cli",
+      "local"
+    ],
+    "attachment:environment": [
+      "cli",
+      "local"
+    ],
+    "attachment:file": [
+      "cli",
+      "local"
+    ],
+    "attachment:hook_additional_context": [
+      "cli",
+      "local"
+    ],
+    "attachment:hook_success": [
+      "cli",
+      "local"
+    ],
+    "attachment:instructions": [
+      "cli",
+      "local"
+    ],
+    "attachment:invoked_skills": [
+      "cli",
+      "local"
+    ],
+    "attachment:mcp_instructions_delta": [
+      "cli",
+      "local"
+    ],
+    "attachment:model": [
+      "cli",
+      "local"
+    ],
+    "attachment:output_style": [
+      "cli",
+      "local"
+    ],
+    "attachment:output_style_instructions": [
+      "cli",
+      "local"
+    ],
+    "attachment:pdf_reference": [
+      "cli",
+      "local"
+    ],
+    "attachment:plan_mode": [
+      "cli",
+      "local"
+    ],
+    "attachment:plan_mode_exit": [
+      "cli",
+      "local"
+    ],
+    "attachment:prompt_snapshot": [
+      "cli",
+      "local"
+    ],
+    "attachment:queued_command": [
+      "cli",
+      "local"
+    ],
+    "attachment:read_truncation_notice": [
+      "cli",
+      "local"
+    ],
+    "attachment:remote_session_change": [
+      "cli",
+      "local"
+    ],
+    "attachment:session_context": [
+      "cli",
+      "local"
+    ],
+    "attachment:silent_turn_reminder": [
+      "cli",
+      "local"
+    ],
+    "attachment:skill_listing": [
+      "cli",
+      "local"
+    ],
+    "attachment:task_reminder": [
+      "cli",
+      "local"
+    ],
+    "attachment:task_status": [
+      "cli",
+      "local"
+    ],
+    "attachment:thinking_drop": [
+      "cli",
+      "local"
+    ],
+    "attachment:total_tokens_reminder": [
+      "cli",
+      "local"
+    ],
+    "attachment:ultra_effort_enter": [
+      "cli",
+      "local"
+    ],
+    "attachment:ultra_effort_exit": [
+      "cli",
+      "local"
+    ],
+    "attachment:unknown_command_fallback": [
+      "cli",
+      "local"
+    ],
+    "control:apply_flag_settings": [
+      "cli"
+    ],
+    "control:background_tasks": [
+      "cli"
+    ],
+    "control:can_use_tool": [
+      "cli"
+    ],
+    "control:cancel_async_message": [
+      "cli"
+    ],
+    "control:claim_session": [
+      "cli"
+    ],
+    "control:comparison_fork": [
+      "cli"
+    ],
+    "control:decide_held_peer_message": [
+      "cli"
+    ],
+    "control:dictate": [
+      "cli"
+    ],
+    "control:elicitation": [
+      "cli"
+    ],
+    "control:export_conversation": [
+      "cli"
+    ],
+    "control:file_suggestions": [
+      "cli"
+    ],
+    "control:get_binary_version": [
+      "cli"
+    ],
+    "control:get_chrome_browsers": [
+      "cli"
+    ],
+    "control:get_chrome_dialog": [
+      "cli"
+    ],
+    "control:get_cloud_session": [
+      "cli"
+    ],
+    "control:get_cloud_session_transcript": [
+      "cli"
+    ],
+    "control:get_context_usage": [
+      "cli"
+    ],
+    "control:get_hooks_listing": [
+      "cli"
+    ],
+    "control:get_memory_dialog": [
+      "cli"
+    ],
+    "control:get_plan": [
+      "cli"
+    ],
+    "control:get_sandbox_dialog": [
+      "cli"
+    ],
+    "control:get_session_cost": [
+      "cli"
+    ],
+    "control:get_settings": [
+      "cli"
+    ],
+    "control:get_skills_dialog": [
+      "cli"
+    ],
+    "control:get_status": [
+      "cli"
+    ],
+    "control:get_task_output": [
+      "cli"
+    ],
+    "control:get_usage": [
+      "cli"
+    ],
+    "control:get_workspace_diff": [
+      "cli"
+    ],
+    "control:hook_callback": [
+      "cli"
+    ],
+    "control:host_auth_token_refresh": [
+      "cli"
+    ],
+    "control:initialize": [
+      "cli"
+    ],
+    "control:interrupt": [
+      "cli"
+    ],
+    "control:list_cloud_sessions": [
+      "cli"
+    ],
+    "control:list_directory": [
+      "cli"
+    ],
+    "control:list_models": [
+      "cli"
+    ],
+    "control:list_permission_rules": [
+      "cli"
+    ],
+    "control:log_host_events": [
+      "cli"
+    ],
+    "control:mcp_call": [
+      "cli"
+    ],
+    "control:mcp_message": [
+      "cli"
+    ],
+    "control:mcp_read_resource": [
+      "cli"
+    ],
+    "control:mcp_reconnect": [
+      "cli"
+    ],
+    "control:mcp_set_servers": [
+      "cli"
+    ],
+    "control:mcp_status": [
+      "cli"
+    ],
+    "control:mcp_toggle": [
+      "cli"
+    ],
+    "control:message_rated": [
+      "cli"
+    ],
+    "control:oauth_token_refresh": [
+      "cli"
+    ],
+    "control:prompt_draft_activity": [
+      "cli"
+    ],
+    "control:read_file": [
+      "cli"
+    ],
+    "control:register_device_hooks": [
+      "cli"
+    ],
+    "control:register_repo_root": [
+      "cli"
+    ],
+    "control:reload_connectors": [
+      "cli"
+    ],
+    "control:reload_output_styles": [
+      "cli"
+    ],
+    "control:reload_plugins": [
+      "cli"
+    ],
+    "control:reload_skills": [
+      "cli"
+    ],
+    "control:remote_control_work_secret": [
+      "cli"
+    ],
+    "control:remote_plumbing_call": [
+      "cli"
+    ],
+    "control:remote_tool_call": [
+      "cli"
+    ],
+    "control:remote_tools_announce": [
+      "cli"
+    ],
+    "control:remote_tools_probe": [
+      "cli"
+    ],
+    "control:remote_tools_reannounce": [
+      "cli"
+    ],
+    "control:rename_session": [
+      "cli"
+    ],
+    "control:request_user_dialog": [
+      "cli"
+    ],
+    "control:rewind_files": [
+      "cli"
+    ],
+    "control:seed_read_state": [
+      "cli"
+    ],
+    "control:select_chrome_browser": [
+      "cli"
+    ],
+    "control:set_chrome_browser_hints": [
+      "cli"
+    ],
+    "control:set_color": [
+      "cli"
+    ],
+    "control:set_cwd": [
+      "cli"
+    ],
+    "control:set_has_subscribers": [
+      "cli"
+    ],
+    "control:set_host_prompt_open": [
+      "cli"
+    ],
+    "control:set_max_thinking_tokens": [
+      "cli"
+    ],
+    "control:set_mcp_permission_mode_override": [
+      "cli"
+    ],
+    "control:set_message_waiting": [
+      "cli"
+    ],
+    "control:set_model": [
+      "cli"
+    ],
+    "control:set_peer_delivery": [
+      "cli"
+    ],
+    "control:set_permission_mode": [
+      "cli"
+    ],
+    "control:set_prompt_suggestions_paused": [
+      "cli"
+    ],
+    "control:start_shell_task": [
+      "cli"
+    ],
+    "control:stop_task": [
+      "cli"
+    ],
+    "control:submit_feedback": [
+      "cli"
+    ],
+    "control:submit_survey_feedback": [
+      "cli"
+    ],
+    "control:terminated": [
+      "cli"
+    ],
+    "control:turn_handoff": [
+      "cli"
+    ],
+    "control:ui_attach": [
+      "cli"
+    ],
+    "control:ui_client_fault": [
+      "cli"
+    ],
+    "control:ui_client_module": [
+      "cli"
+    ],
+    "control:ui_client_press": [
+      "cli"
+    ],
+    "control:ui_close": [
+      "cli"
+    ],
+    "control:ui_copy": [
+      "cli"
+    ],
+    "control:ui_detach": [
+      "cli"
+    ],
+    "control:ui_input": [
+      "cli"
+    ],
+    "control:ui_message": [
+      "cli"
+    ],
+    "control:ui_pane_focus": [
+      "cli"
+    ],
+    "control:ui_pane_show": [
+      "cli"
+    ],
+    "control:ui_press": [
+      "cli"
+    ],
+    "control:ui_prompt_autocomplete": [
+      "cli"
+    ],
+    "control:ui_prompt_edit": [
+      "cli"
+    ],
+    "control:ui_prompt_fill": [
+      "cli"
+    ],
+    "control:ui_prompt_paint": [
+      "cli"
+    ],
+    "control:ui_prompt_read": [
+      "cli"
+    ],
+    "control:ui_prompt_suggest": [
+      "cli"
+    ],
+    "control:ui_read_selection": [
+      "cli"
+    ],
+    "control:ui_render": [
+      "cli"
+    ],
+    "control:ui_select": [
+      "cli"
+    ],
+    "control:ui_view": [
+      "cli"
+    ],
+    "control:update_cloud_session": [
+      "cli"
+    ],
+    "control:update_settings": [
+      "cli"
+    ],
+    "control:upload_device_hook_template": [
+      "cli"
+    ],
+    "denial:automode-blocked": [
+      "cli",
+      "local"
+    ],
+    "denial:automode-parsing-error": [
+      "cli"
+    ],
+    "denial:automode-unavailable": [
+      "cli",
+      "local"
+    ],
+    "denial:cancelled": [
+      "cli",
+      "local"
+    ],
+    "denial:interrupted": [
+      "cli",
+      "local"
+    ],
+    "denial:permission-rule": [
+      "cli",
+      "local"
+    ],
+    "denial:user-rejected": [
+      "cli",
+      "local"
+    ],
+    "env:ANTHROPIC_API_KEY": [
+      "desktop"
+    ],
+    "env:ANTHROPIC_AUTH_TOKEN": [
+      "desktop"
+    ],
+    "env:ANTHROPIC_BASE_URL": [
+      "desktop"
+    ],
+    "env:ANTHROPIC_BEDROCK_BASE_URL": [
+      "desktop"
+    ],
+    "env:ANTHROPIC_BEDROCK_SERVICE_TIER": [
+      "desktop"
+    ],
+    "env:ANTHROPIC_BETAS": [
+      "desktop"
+    ],
+    "env:ANTHROPIC_CUSTOM_HEADERS": [
+      "desktop"
+    ],
+    "env:ANTHROPIC_FOUNDRY_AUTH_TOKEN": [
+      "desktop"
+    ],
+    "env:ANTHROPIC_UNIX_SOCKET": [
+      "desktop"
+    ],
+    "env:API_FORCE_IDLE_TIMEOUT": [
+      "desktop"
+    ],
+    "env:API_TIMEOUT_MS": [
+      "desktop"
+    ],
+    "env:API_VERSION": [
+      "desktop"
+    ],
+    "env:CLAUDE_AGENT_SDK_MCP_NO_PREFIX": [
+      "desktop"
+    ],
+    "env:CLAUDE_AGENT_SDK_VERSION": [
+      "desktop"
+    ],
+    "env:CLAUDE_AI_AUTHORIZE_URL": [
+      "desktop"
+    ],
+    "env:CLAUDE_AI_ORIGIN": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ATTRIBUTION_HEADER": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_AUTO_COMPACT_WINDOW": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_AUTO_MODE_MODEL": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_AUTO_MODE_SERVER": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_BRIEF": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_BRIEF_UPLOAD": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_CLASSIFIER_SUMMARY": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_CONFIG_PROBE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_COORDINATOR_MODE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_COWORK_FRAME_ARTIFACTS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DESKTOP_SKILL_SWITCHES": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_ATTACHMENTS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_AUTO_MEMORY": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_CRON": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_FAST_MODE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_FILE_MENTIONS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_POWERSHELL_LIBRARY_LOAD_GUARD": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_SHIP": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_DISABLE_TERMINAL_TITLE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_EAGER_FLUSH": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ENABLE_APPEND_SUBAGENT_PROMPT": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ENABLE_FUNCTION_HOOKS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ENABLE_TASKS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ENABLE_TELEMETRY": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ENHANCED_TELEMETRY_BETA": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ENTRYPOINT": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_FORCE_WINDOWS_CREDMAN": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_HARBOR_KITE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_HIDE_SETTINGS_HINT": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_HOST_AUTH_ENV_VAR": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_HOST_FIRST_TURN_PLUGIN_FETCH_TIMEOUT_MS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_HOST_GUARDS_ARTIFACTS_MCP": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_HOST_SCHEDULED_RUN": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_HOST_WORKTREE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_HOST_WORKTREE_FENCE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_INLINE_TOOLS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_IS_COWORK": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_LANTERN_PRISM": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_MAX_CONTEXT_TOKENS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_MAX_RETRIES": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_MCP_APPS_HOST": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_MODEL_CATALOG": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_OAUTH_TOKEN": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_OTEL_CONTENT_MAX_LENGTH": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_OVERLOADED_RETRY_MAX_DELAY_MS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_OVERLOADED_RETRY_MAX_WAIT_MS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_PLUGIN_PREFER_HTTPS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_PROMPT_CACHE_TTL": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_QUESTION_EXTENDED": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_RESULT_NONCE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_RESUME_INTERRUPTED_TURN": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_RESUME_SOURCE_ALIVE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SDK_HAS_OAUTH_REFRESH": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SDK_MCP_TOOL_IDLE_TIMEOUT": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SESSIONS_OAUTH_TOKEN": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SESSION_BEGAN_AS_COPY": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SIMPLE": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SKIP_PLUGIN_LOCAL_MCP_SERVERS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SKIP_PLUGIN_MCP_BUNDLES": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SKIP_PLUGIN_MCP_SERVERS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SKIP_PLUGIN_MCP_SERVERS_EXCEPT": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SKIP_VERTEX_AUTH": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_STARTUP_FAILURE_RESULTS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_STREAM_EVENT_HOLD_MS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SUBAGENT_PROMPT_SNAPSHOT": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SYNC_PLUGIN_INSTALL": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_TAGS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_UPFRONT_TOOLS": [
+      "desktop"
+    ],
+    "env:CLAUDE_CODE_USE_GATEWAY": [
+      "desktop"
+    ],
+    "env:CLAUDE_IMPORT_CONVERSATIONS": [
+      "desktop"
+    ],
+    "env:CLAUDE_SSH_DAEMON_CHILD": [
+      "desktop"
+    ],
+    "env:CLAUDE_SSH_RUN_DIR": [
+      "desktop"
+    ],
+    "env:CLAUDE_STREAM_IDLE_TIMEOUT_MS": [
+      "desktop"
+    ],
+    "env:DISABLE_AUTOUPDATER": [
+      "desktop"
+    ],
+    "env:DISABLE_BRIEF_MODE_STOP_HOOK": [
+      "desktop"
+    ],
+    "env:DISABLE_ERROR_REPORTING": [
+      "desktop"
+    ],
+    "env:DISABLE_FEEDBACK_COMMAND": [
+      "desktop"
+    ],
+    "env:DISABLE_GROWTHBOOK": [
+      "desktop"
+    ],
+    "env:DISABLE_TELEMETRY": [
+      "desktop"
+    ],
+    "env:ENABLE_BETA_TRACING_DETAILED": [
+      "desktop"
+    ],
+    "env:ENABLE_PROMPT_CACHING_1H": [
+      "desktop"
+    ],
+    "env:ENABLE_TOOL_SEARCH": [
+      "desktop"
+    ],
+    "env:MCP_CONNECTION_NONBLOCKING": [
+      "desktop"
+    ],
+    "env:MCP_CONNECT_TIMEOUT_MS": [
+      "desktop"
+    ],
+    "env:MCP_PROXY_PATH": [
+      "desktop"
+    ],
+    "env:MCP_PROXY_URL": [
+      "desktop"
+    ],
+    "env:MCP_TOOL_TIMEOUT": [
+      "desktop"
+    ],
+    "field:attachment": [
+      "cli",
+      "local"
+    ],
+    "field:compactMetadata": [
+      "cli",
+      "local"
+    ],
+    "field:customTitle": [
+      "cli",
+      "local"
+    ],
+    "field:cwd": [
+      "cli",
+      "local"
+    ],
+    "field:gitBranch": [
+      "cli",
+      "local"
+    ],
+    "field:isCompactSummary": [
+      "cli",
+      "local"
+    ],
+    "field:isMeta": [
+      "cli",
+      "local"
+    ],
+    "field:isSidechain": [
+      "cli",
+      "local"
+    ],
+    "field:lastPrompt": [
+      "cli",
+      "local"
+    ],
+    "field:mcpMeta": [
+      "cli",
+      "local"
+    ],
+    "field:message": [
+      "cli",
+      "local"
+    ],
+    "field:origin": [
+      "cli",
+      "local"
+    ],
+    "field:subtype": [
+      "cli",
+      "local"
+    ],
+    "field:timestamp": [
+      "cli",
+      "local"
+    ],
+    "field:toolDenialKind": [
+      "cli",
+      "local"
+    ],
+    "field:toolUseResult": [
+      "cli",
+      "local"
+    ],
+    "field:turnOrigin": [
+      "cli",
+      "local"
+    ],
+    "field:turnPosition": [
+      "cli",
+      "local"
+    ],
+    "field:type": [
+      "cli",
+      "local"
+    ],
+    "field:uuid": [
+      "cli",
+      "local"
+    ],
+    "flag:--add-dir": [
+      "desktop"
+    ],
+    "flag:--agent": [
+      "desktop"
+    ],
+    "flag:--allow-dangerously-skip-permissions": [
+      "desktop"
+    ],
+    "flag:--args": [
+      "desktop"
+    ],
+    "flag:--await-claim": [
+      "desktop"
+    ],
+    "flag:--await-initialize": [
+      "desktop"
+    ],
+    "flag:--background": [
+      "desktop"
+    ],
+    "flag:--betas": [
+      "desktop"
+    ],
+    "flag:--branch": [
+      "desktop"
+    ],
+    "flag:--channels": [
+      "desktop"
+    ],
+    "flag:--continue": [
+      "desktop"
+    ],
+    "flag:--debug": [
+      "desktop"
+    ],
+    "flag:--debug-file": [
+      "desktop"
+    ],
+    "flag:--effort": [
+      "desktop"
+    ],
+    "flag:--fallback-model": [
+      "desktop"
+    ],
+    "flag:--fork-session": [
+      "desktop"
+    ],
+    "flag:--header": [
+      "desktop"
+    ],
+    "flag:--include-hook-events": [
+      "desktop"
+    ],
+    "flag:--include-partial-messages": [
+      "desktop"
+    ],
+    "flag:--initialize-fields": [
+      "desktop"
+    ],
+    "flag:--input": [
+      "desktop"
+    ],
+    "flag:--input-format": [
+      "desktop"
+    ],
+    "flag:--json-schema": [
+      "desktop"
+    ],
+    "flag:--managed-settings-in-initialize": [
+      "desktop"
+    ],
+    "flag:--max-budget-usd": [
+      "desktop"
+    ],
+    "flag:--max-thinking-tokens": [
+      "desktop"
+    ],
+    "flag:--max-turns": [
+      "desktop"
+    ],
+    "flag:--method": [
+      "desktop"
+    ],
+    "flag:--model": [
+      "desktop"
+    ],
+    "flag:--new": [
+      "desktop"
+    ],
+    "flag:--no-checkout": [
+      "desktop"
+    ],
+    "flag:--no-session-persistence": [
+      "desktop"
+    ],
+    "flag:--no-verify": [
+      "desktop"
+    ],
+    "flag:--output-format": [
+      "desktop"
+    ],
+    "flag:--permission-mode": [
+      "desktop"
+    ],
+    "flag:--permission-prompt-tool": [
+      "desktop"
+    ],
+    "flag:--permission-prompts": [
+      "desktop"
+    ],
+    "flag:--project-config-root": [
+      "desktop"
+    ],
+    "flag:--replay-user-messages": [
+      "desktop"
+    ],
+    "flag:--resume": [
+      "desktop"
+    ],
+    "flag:--resume-drops-turn": [
+      "desktop"
+    ],
+    "flag:--resume-session-at": [
+      "desktop"
+    ],
+    "flag:--scope": [
+      "desktop"
+    ],
+    "flag:--session-id": [
+      "desktop"
+    ],
+    "flag:--session-mirror": [
+      "desktop"
+    ],
+    "flag:--setting-sources": [
+      "desktop"
+    ],
+    "flag:--strict-mcp-config": [
+      "desktop"
+    ],
+    "flag:--task-budget": [
+      "desktop"
+    ],
+    "flag:--thinking": [
+      "desktop"
+    ],
+    "flag:--thinking-display": [
+      "desktop"
+    ],
+    "flag:--token-file": [
+      "desktop"
+    ],
+    "flag:--tools": [
+      "desktop"
+    ],
+    "flag:--verbose": [
+      "desktop"
+    ],
+    "flag:--wait-apps": [
+      "desktop"
+    ],
+    "init:agentProgressSummaries": [
+      "cli",
+      "desktop"
+    ],
+    "init:agents": [
+      "cli",
+      "desktop"
+    ],
+    "init:appendSubagentSystemPrompt": [
+      "cli",
+      "desktop"
+    ],
+    "init:appendSystemPrompt": [
+      "cli",
+      "desktop"
+    ],
+    "init:attachServeRequest": [
+      "cli"
+    ],
+    "init:cloudEchoBeforeInit": [
+      "cli"
+    ],
+    "init:cloudStatusBeforeInit": [
+      "cli"
+    ],
+    "init:codeRunningMcpTools": [
+      "cli",
+      "desktop"
+    ],
+    "init:disallowedTools": [
+      "cli",
+      "desktop"
+    ],
+    "init:excludeDynamicSections": [
+      "cli",
+      "desktop"
+    ],
+    "init:forwardNestedSubagentToolCalls": [
+      "cli",
+      "desktop"
+    ],
+    "init:forwardSubagentText": [
+      "cli",
+      "desktop"
+    ],
+    "init:hooks": [
+      "cli",
+      "desktop"
+    ],
+    "init:ignored_count": [
+      "cli"
+    ],
+    "init:jsonSchema": [
+      "cli",
+      "desktop"
+    ],
+    "init:keepsBypassHeld": [
+      "cli",
+      "desktop"
+    ],
+    "init:managedSettings": [
+      "cli",
+      "desktop"
+    ],
+    "init:mcpServers": [
+      "cli",
+      "desktop"
+    ],
+    "init:offersBypassSwitchBack": [
+      "cli",
+      "desktop"
+    ],
+    "init:outcome": [
+      "cli"
+    ],
+    "init:perTaskStopAffordance": [
+      "cli",
+      "desktop"
+    ],
+    "init:planModeInstructions": [
+      "cli",
+      "desktop"
+    ],
+    "init:plugins": [
+      "cli",
+      "desktop"
+    ],
+    "init:promptSuggestions": [
+      "cli",
+      "desktop"
+    ],
+    "init:rapidFollowupPreempt": [
+      "cli",
+      "desktop"
+    ],
+    "init:rendersChromeSetupOffer": [
+      "cli"
+    ],
+    "init:sdkMcpServerConfigs": [
+      "cli",
+      "desktop"
+    ],
+    "init:sdkMcpServerManifests": [
+      "cli",
+      "desktop"
+    ],
+    "init:sdkMcpServerManifestsOrigin": [
+      "cli"
+    ],
+    "init:sdkMcpServers": [
+      "cli",
+      "desktop"
+    ],
+    "init:settings": [
+      "cli",
+      "desktop"
+    ],
+    "init:skills": [
+      "cli",
+      "desktop"
+    ],
+    "init:supportedDialogKinds": [
+      "cli",
+      "desktop"
+    ],
+    "init:systemPrompt": [
+      "cli",
+      "desktop"
+    ],
+    "init:systemPromptSnapshot": [
+      "cli",
+      "desktop"
+    ],
+    "init:title": [
+      "cli",
+      "desktop"
+    ],
+    "init:toolAliases": [
+      "cli",
+      "desktop"
+    ],
+    "init:trigger": [
+      "cli",
+      "desktop"
+    ],
+    "init:webSearchIsolationExemptMcpServers": [
+      "cli",
+      "desktop"
+    ],
+    "init:workspaceTrust": [
+      "cli",
+      "desktop"
+    ],
+    "origin-key:body": [
+      "cli",
+      "local"
+    ],
+    "origin-key:fireReason": [
+      "cli",
+      "local"
+    ],
+    "origin-key:from": [
+      "cli",
+      "local"
+    ],
+    "origin-key:fromMode": [
+      "cli",
+      "local"
+    ],
+    "origin-key:handback": [
+      "cli",
+      "local"
+    ],
+    "origin-key:handbackNote": [
+      "cli",
+      "local"
+    ],
+    "origin-key:handbackReportText": [
+      "cli",
+      "local"
+    ],
+    "origin-key:handbackToolUseId": [
+      "cli",
+      "local"
+    ],
+    "origin-key:hostInjected": [
+      "cli",
+      "local"
+    ],
+    "origin-key:kind": [
+      "cli",
+      "local"
+    ],
+    "origin-key:msg_id": [
+      "cli",
+      "local"
+    ],
+    "origin-key:name": [
+      "cli",
+      "local"
+    ],
+    "origin-key:producer": [
+      "cli",
+      "local"
+    ],
+    "origin-key:runId": [
+      "cli",
+      "local"
+    ],
+    "origin-key:senderTaskId": [
+      "cli",
+      "local"
+    ],
+    "origin-key:subkind": [
+      "cli",
+      "local"
+    ],
+    "origin-key:verifiedPeerPid": [
+      "cli",
+      "local"
+    ],
+    "origin:auto-continuation": [
+      "cli"
+    ],
+    "origin:channel": [
+      "cli"
+    ],
+    "origin:composer": [
+      "cli"
+    ],
+    "origin:coordinator": [
+      "cli",
+      "local"
+    ],
+    "origin:human": [
+      "cli",
+      "local"
+    ],
+    "origin:observer-activity": [
+      "cli"
+    ],
+    "origin:peer": [
+      "cli",
+      "local"
+    ],
+    "origin:person": [
+      "cli"
+    ],
+    "origin:plugin": [
+      "cli"
+    ],
+    "origin:remote": [
+      "cli"
+    ],
+    "origin:suggestion": [
+      "cli"
+    ],
+    "origin:task-notification": [
+      "cli",
+      "local"
+    ],
+    "origin:tool": [
+      "cli"
+    ],
+    "origin:unclassified": [
+      "cli"
+    ],
+    "origin:voice-call": [
+      "cli"
+    ],
+    "record:agent-name": [
+      "cli",
+      "local"
+    ],
+    "record:ai-title": [
+      "cli",
+      "local"
+    ],
+    "record:api-request": [
+      "cli",
+      "local"
+    ],
+    "record:api-request-blob": [
+      "cli",
+      "local"
+    ],
+    "record:api-request-shape": [
+      "cli",
+      "local"
+    ],
+    "record:artifact-autoreact-ledger": [
+      "cli",
+      "local"
+    ],
+    "record:artifact-comment-monitor": [
+      "cli",
+      "local"
+    ],
+    "record:assistant": [
+      "cli",
+      "local"
+    ],
+    "record:atis-latch": [
+      "cli",
+      "local"
+    ],
+    "record:attachment": [
+      "cli",
+      "local"
+    ],
+    "record:cost-state": [
+      "cli",
+      "local"
+    ],
+    "record:custom-title": [
+      "cli",
+      "local"
+    ],
+    "record:data-flow-incomplete": [
+      "cli",
+      "local"
+    ],
+    "record:data-flow-records": [
+      "cli",
+      "local"
+    ],
+    "record:derived-from": [
+      "cli",
+      "local"
+    ],
+    "record:failed": [
+      "cli",
+      "local"
+    ],
+    "record:file-history-delta": [
+      "cli",
+      "local"
+    ],
+    "record:file-history-snapshot": [
+      "cli",
+      "local"
+    ],
+    "record:fork-context-ref": [
+      "cli",
+      "local"
+    ],
+    "record:frame-link": [
+      "cli",
+      "local"
+    ],
+    "record:last-prompt": [
+      "cli",
+      "local"
+    ],
+    "record:launched": [
+      "cli",
+      "local"
+    ],
+    "record:mode": [
+      "cli",
+      "local"
+    ],
+    "record:permission-mode": [
+      "cli",
+      "local"
+    ],
+    "record:pr-link": [
+      "cli",
+      "local"
+    ],
+    "record:queue-operation": [
+      "cli",
+      "local"
+    ],
+    "record:relocated": [
+      "cli",
+      "local"
+    ],
+    "record:result": [
+      "cli",
+      "local"
+    ],
+    "record:session-owner": [
+      "cli",
+      "local"
+    ],
+    "record:started": [
+      "cli",
+      "local"
+    ],
+    "record:system": [
+      "cli",
+      "local"
+    ],
+    "record:tools-used": [
+      "cli",
+      "local"
+    ],
+    "record:user": [
+      "cli",
+      "local"
+    ],
+    "record:worktree-state": [
+      "cli",
+      "local"
+    ],
+    "sentence:finishedSessions": [
+      "desktop"
+    ],
+    "sentence:isInterruption": [
+      "cli"
+    ],
+    "sentence:isStopWhileRunning": [
+      "cli"
+    ],
+    "sentence:isUnanswered": [
+      "cli"
+    ],
+    "sentence:isWaitingOnBackgroundWork": [
+      "cli"
+    ],
+    "sentence:linkedSessions": [
+      "desktop"
+    ],
+    "sentence:refusalComment": [
+      "cli"
+    ],
+    "sentence:startedSessionId": [
+      "desktop"
+    ],
+    "system:agents_killed": [
+      "cli"
+    ],
+    "system:api_error": [
+      "cli",
+      "local"
+    ],
+    "system:api_retry": [
+      "cli"
+    ],
+    "system:away_summary": [
+      "cli"
+    ],
+    "system:background_tasks_changed": [
+      "cli"
+    ],
+    "system:cloud_session_delta": [
+      "cli"
+    ],
+    "system:code_change_published": [
+      "cli"
+    ],
+    "system:commands_changed": [
+      "cli"
+    ],
+    "system:compact_boundary": [
+      "cli",
+      "local"
+    ],
+    "system:control_request_progress": [
+      "cli"
+    ],
+    "system:dev_intent": [
+      "cli"
+    ],
+    "system:elicitation_complete": [
+      "cli"
+    ],
+    "system:feedback_draft_queued": [
+      "cli"
+    ],
+    "system:file_attachments_missing": [
+      "cli"
+    ],
+    "system:file_snapshot": [
+      "cli"
+    ],
+    "system:files_persisted": [
+      "cli"
+    ],
+    "system:hook_progress": [
+      "cli"
+    ],
+    "system:hook_response": [
+      "cli"
+    ],
+    "system:hook_started": [
+      "cli"
+    ],
+    "system:informational": [
+      "cli",
+      "local"
+    ],
+    "system:inherited_asks_settled": [
+      "cli"
+    ],
+    "system:init": [
+      "cli"
+    ],
+    "system:instruction_size_warning": [
+      "cli"
+    ],
+    "system:late_allow_not_run": [
+      "cli"
+    ],
+    "system:local_command": [
+      "cli",
+      "local"
+    ],
+    "system:local_command_output": [
+      "cli"
+    ],
+    "system:memory_recall": [
+      "cli"
+    ],
+    "system:memory_saved": [
+      "cli"
+    ],
+    "system:mirror_error": [
+      "cli"
+    ],
+    "system:model_consent_fallback": [
+      "cli"
+    ],
+    "system:model_fallback": [
+      "cli"
+    ],
+    "system:model_refusal_fallback": [
+      "cli"
+    ],
+    "system:model_refusal_no_fallback": [
+      "cli"
+    ],
+    "system:notification": [
+      "cli"
+    ],
+    "system:peer_message_hold": [
+      "cli"
+    ],
+    "system:per_turn_effort_changed": [
+      "cli"
+    ],
+    "system:permission_check_status": [
+      "cli"
+    ],
+    "system:permission_denied": [
+      "cli"
+    ],
+    "system:permission_retry": [
+      "cli"
+    ],
+    "system:plugin_install": [
+      "cli"
+    ],
+    "system:post_turn_summary": [
+      "cli"
+    ],
+    "system:scheduled_task_fire": [
+      "cli"
+    ],
+    "system:session_metadata": [
+      "cli"
+    ],
+    "system:session_state_changed": [
+      "cli"
+    ],
+    "system:session_title_changed": [
+      "cli"
+    ],
+    "system:session_writes_lost": [
+      "cli"
+    ],
+    "system:shell_cwd": [
+      "cli"
+    ],
+    "system:status": [
+      "cli"
+    ],
+    "system:stop_hook_summary": [
+      "cli",
+      "local"
+    ],
+    "system:task_list_statuses": [
+      "cli"
+    ],
+    "system:task_notification": [
+      "cli"
+    ],
+    "system:task_progress": [
+      "cli"
+    ],
+    "system:task_started": [
+      "cli"
+    ],
+    "system:task_summary": [
+      "cli"
+    ],
+    "system:task_updated": [
+      "cli"
+    ],
+    "system:thinking": [
+      "cli"
+    ],
+    "system:thinking_tokens": [
+      "cli"
+    ],
+    "system:turn_duration": [
+      "cli",
+      "local"
+    ],
+    "system:turn_handoff_available": [
+      "cli"
+    ],
+    "system:turn_preempted": [
+      "cli"
+    ],
+    "system:ui_focus": [
+      "cli"
+    ],
+    "system:ui_invalidate": [
+      "cli"
+    ],
+    "system:ui_log": [
+      "cli"
+    ],
+    "system:ui_notify": [
+      "cli"
+    ],
+    "system:ui_notify_cancel": [
+      "cli"
+    ],
+    "system:ui_panes": [
+      "cli"
+    ],
+    "system:ui_placed": [
+      "cli"
+    ],
+    "system:ui_scroll": [
+      "cli"
+    ],
+    "system:ui_status": [
+      "cli"
+    ],
+    "system:ui_toast": [
+      "cli"
+    ],
+    "system:upgrade_relay_marker": [
+      "cli"
+    ],
+    "system:vcs_state_changed": [
+      "cli"
+    ],
+    "system:worker_shutting_down": [
+      "cli"
+    ],
+    "tag:agent-message": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:agent_count": [
+      "cli",
+      "local"
+    ],
+    "tag:agents_done": [
+      "cli",
+      "local"
+    ],
+    "tag:agents_empty_result": [
+      "cli",
+      "local"
+    ],
+    "tag:agents_error": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:agents_skipped": [
+      "cli",
+      "local"
+    ],
+    "tag:amd-dependency": [
+      "cli",
+      "desktop"
+    ],
+    "tag:amd-module": [
+      "cli",
+      "desktop"
+    ],
+    "tag:antArtifact": [
+      "desktop"
+    ],
+    "tag:application_details": [
+      "desktop"
+    ],
+    "tag:artifact-content-authored-by-others": [
+      "cli",
+      "desktop"
+    ],
+    "tag:artifact-file-content": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:artifact-start-context": [
+      "desktop"
+    ],
+    "tag:artifact-type-instructions": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:artifact-view-context": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:aside_instructions": [
+      "desktop"
+    ],
+    "tag:available_skills": [
+      "desktop"
+    ],
+    "tag:bash-exit-code": [
+      "cli",
+      "desktop"
+    ],
+    "tag:bash-input": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:bash-stderr": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:bash-stdout": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:browser_surfaces": [
+      "desktop"
+    ],
+    "tag:cc-memory": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:cc_automode": [
+      "cli",
+      "desktop"
+    ],
+    "tag:cc_automode_permissions": [
+      "cli"
+    ],
+    "tag:cc_automode_session_rules": [
+      "cli"
+    ],
+    "tag:cell_type": [
+      "cli",
+      "desktop"
+    ],
+    "tag:channel": [
+      "cli",
+      "desktop"
+    ],
+    "tag:channel_activity": [
+      "desktop"
+    ],
+    "tag:ci-monitor-event": [
+      "desktop",
+      "local"
+    ],
+    "tag:claude_behavior": [
+      "desktop"
+    ],
+    "tag:claude_md": [
+      "cli"
+    ],
+    "tag:claude_restart_nudge": [
+      "desktop"
+    ],
+    "tag:claudeai_review_comments": [
+      "desktop"
+    ],
+    "tag:cloud-session-mentions": [
+      "desktop"
+    ],
+    "tag:code-stats": [
+      "desktop"
+    ],
+    "tag:column": [
+      "cli",
+      "desktop"
+    ],
+    "tag:command-args": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:command-message": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:command-name": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:comment-anchor-context": [
+      "desktop",
+      "local"
+    ],
+    "tag:commit_analysis": [
+      "cli"
+    ],
+    "tag:connected_office_files": [
+      "desktop"
+    ],
+    "tag:coordinator-relay": [
+      "cli",
+      "desktop"
+    ],
+    "tag:coordinator-task": [
+      "cli"
+    ],
+    "tag:cowritten-artifact-html": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:credential_autofill": [
+      "desktop"
+    ],
+    "tag:cross-session-message": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:ctx_window": [
+      "desktop"
+    ],
+    "tag:cu_window_hints": [
+      "desktop"
+    ],
+    "tag:custom_instructions": [
+      "desktop"
+    ],
+    "tag:dc-import": [
+      "desktop",
+      "local"
+    ],
+    "tag:diagnostics": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:duration_ms": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:earlier_message": [
+      "cli",
+      "desktop"
+    ],
+    "tag:element_description": [
+      "desktop"
+    ],
+    "tag:element_selector": [
+      "desktop"
+    ],
+    "tag:element_text": [
+      "desktop"
+    ],
+    "tag:event": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:exit_code": [
+      "cli",
+      "desktop"
+    ],
+    "tag:failures": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:fetched-web-content": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:file_content": [
+      "cli",
+      "desktop"
+    ],
+    "tag:file_path": [
+      "cli",
+      "desktop"
+    ],
+    "tag:file_uuid": [
+      "cli",
+      "desktop"
+    ],
+    "tag:fork-boilerplate": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:fork-source": [
+      "cli"
+    ],
+    "tag:forked-skill-launch": [
+      "cli",
+      "desktop"
+    ],
+    "tag:forwarded_turn": [
+      "cli"
+    ],
+    "tag:forwarded_user_turns": [
+      "cli"
+    ],
+    "tag:function_analysis": [
+      "cli"
+    ],
+    "tag:github-webhook-activity": [
+      "desktop"
+    ],
+    "tag:github_issue": [
+      "desktop"
+    ],
+    "tag:ide_opened_file": [
+      "cli",
+      "local"
+    ],
+    "tag:ide_selection": [
+      "cli",
+      "local"
+    ],
+    "tag:inPlace": [
+      "cli",
+      "desktop"
+    ],
+    "tag:installed-apps": [
+      "cli",
+      "desktop"
+    ],
+    "tag:interrupted-output": [
+      "cli"
+    ],
+    "tag:invoke_with": [
+      "desktop"
+    ],
+    "tag:knowledge_source": [
+      "desktop"
+    ],
+    "tag:launch-selected-element": [
+      "desktop"
+    ],
+    "tag:local-command-caveat": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:local-command-std": [
+      "desktop"
+    ],
+    "tag:local-command-stderr": [
+      "cli",
+      "desktop"
+    ],
+    "tag:local-command-stdout": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:mcp-polling-update": [
+      "cli",
+      "desktop"
+    ],
+    "tag:mcp-resource": [
+      "cli"
+    ],
+    "tag:mcp-resource-update": [
+      "cli",
+      "desktop"
+    ],
+    "tag:mcp-server-note": [
+      "cli"
+    ],
+    "tag:memory_listing": [
+      "cli",
+      "desktop"
+    ],
+    "tag:memory_listing_additions": [
+      "cli"
+    ],
+    "tag:memory_updates": [
+      "cli"
+    ],
+    "tag:message-files-missing": [
+      "cli"
+    ],
+    "tag:message-files-moved": [
+      "cli"
+    ],
+    "tag:mobile-simulator-selected-element": [
+      "desktop"
+    ],
+    "tag:new-diagnostics": [
+      "cli"
+    ],
+    "tag:new_lines": [
+      "desktop"
+    ],
+    "tag:no-element": [
+      "desktop"
+    ],
+    "tag:note": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:output": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:output-file": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:owner_message_attachments": [
+      "desktop"
+    ],
+    "tag:page_question": [
+      "desktop"
+    ],
+    "tag:partial-response": [
+      "cli"
+    ],
+    "tag:pasted_content": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:persisted-output": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:piped_input": [
+      "desktop"
+    ],
+    "tag:post-tool-use-hook": [
+      "cli"
+    ],
+    "tag:pr-created": [
+      "desktop"
+    ],
+    "tag:pr_analysis": [
+      "cli"
+    ],
+    "tag:preview-annotation-context": [
+      "desktop"
+    ],
+    "tag:previous-body": [
+      "cli"
+    ],
+    "tag:previous-conversation": [
+      "cli"
+    ],
+    "tag:project-activity": [
+      "desktop"
+    ],
+    "tag:project_folders": [
+      "desktop"
+    ],
+    "tag:project_instructions": [
+      "desktop"
+    ],
+    "tag:project_links": [
+      "desktop"
+    ],
+    "tag:reason": [
+      "cli",
+      "desktop"
+    ],
+    "tag:recent-project-folders": [
+      "desktop",
+      "local"
+    ],
+    "tag:recovery": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:remote-control-device-report": [
+      "cli",
+      "desktop"
+    ],
+    "tag:remote-review": [
+      "cli",
+      "desktop"
+    ],
+    "tag:remote-review-progress": [
+      "cli",
+      "desktop"
+    ],
+    "tag:repl-output": [
+      "cli",
+      "desktop"
+    ],
+    "tag:reply-to": [
+      "cli"
+    ],
+    "tag:responsive-mode": [
+      "cli"
+    ],
+    "tag:result": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:retrieval_status": [
+      "local"
+    ],
+    "tag:review-bug": [
+      "desktop"
+    ],
+    "tag:review_comment": [
+      "desktop"
+    ],
+    "tag:review_group": [
+      "desktop"
+    ],
+    "tag:routine_summary": [
+      "cli",
+      "desktop"
+    ],
+    "tag:run-summary": [
+      "desktop"
+    ],
+    "tag:sandbox_violations": [
+      "cli"
+    ],
+    "tag:sc-helmet": [
+      "desktop"
+    ],
+    "tag:scheduled-task": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:scratch_directory_path": [
+      "desktop"
+    ],
+    "tag:search_tree": [
+      "desktop"
+    ],
+    "tag:selected-inside": [
+      "desktop"
+    ],
+    "tag:selected_text": [
+      "desktop"
+    ],
+    "tag:session-context": [
+      "desktop"
+    ],
+    "tag:session-mentions": [
+      "desktop",
+      "local"
+    ],
+    "tag:side-sessions-event": [
+      "desktop",
+      "local"
+    ],
+    "tag:side_chat_history": [
+      "desktop"
+    ],
+    "tag:simulator_tools": [
+      "desktop"
+    ],
+    "tag:skill-format": [
+      "cli",
+      "local"
+    ],
+    "tag:slack-messages": [
+      "cli",
+      "desktop"
+    ],
+    "tag:slack_context": [
+      "desktop"
+    ],
+    "tag:standing_owner_message": [
+      "desktop"
+    ],
+    "tag:status": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:subagent_hand_back": [
+      "cli"
+    ],
+    "tag:subagent_tokens": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:summary": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:surrounding_context": [
+      "desktop"
+    ],
+    "tag:survey_results": [
+      "desktop"
+    ],
+    "tag:survey_results_edit": [
+      "desktop"
+    ],
+    "tag:sync_sources": [
+      "desktop"
+    ],
+    "tag:system-note": [
+      "cli",
+      "desktop"
+    ],
+    "tag:system-reminder": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:task-id": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:task-notification": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:task-type": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:task_id": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:teammate-message": [
+      "cli",
+      "desktop"
+    ],
+    "tag:terminal-selection": [
+      "desktop"
+    ],
+    "tag:thread_activity": [
+      "desktop"
+    ],
+    "tag:tick": [
+      "cli",
+      "desktop"
+    ],
+    "tag:tool-use-id": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:tool_use_error": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:tool_uses": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:tools-used-before-summary": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:total_tokens": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:truncated-output": [
+      "cli"
+    ],
+    "tag:turn_so_far": [
+      "desktop"
+    ],
+    "tag:ultraplan": [
+      "cli"
+    ],
+    "tag:untrusted_repo_pr_template": [
+      "cli"
+    ],
+    "tag:untrusted_submission": [
+      "desktop"
+    ],
+    "tag:uploaded_files": [
+      "cli",
+      "desktop"
+    ],
+    "tag:usage": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:user-instruction": [
+      "desktop"
+    ],
+    "tag:user-memory-input": [
+      "cli",
+      "desktop"
+    ],
+    "tag:user-prompt-submit-hook": [
+      "cli",
+      "desktop"
+    ],
+    "tag:user-selected-folders": [
+      "desktop"
+    ],
+    "tag:user_allow_rules_to_replace": [
+      "cli",
+      "desktop"
+    ],
+    "tag:user_preferences": [
+      "desktop"
+    ],
+    "tag:user_role": [
+      "desktop"
+    ],
+    "tag:voice-call-talk": [
+      "cli"
+    ],
+    "tag:wake": [
+      "cli",
+      "desktop"
+    ],
+    "tag:watch-record-demonstration": [
+      "desktop"
+    ],
+    "tag:webhook-payload": [
+      "cli"
+    ],
+    "tag:when_to_verify": [
+      "desktop"
+    ],
+    "tag:widget_context_hint": [
+      "cli",
+      "desktop"
+    ],
+    "tag:worktree": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:worktreeBranch": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:worktreePath": [
+      "cli",
+      "desktop",
+      "local"
+    ],
+    "tag:x-connector": [
+      "desktop"
+    ],
+    "tag:x-dc": [
+      "desktop",
+      "local"
+    ],
+    "tag:x-embed": [
+      "desktop"
+    ],
+    "tag:x-icon": [
+      "desktop"
+    ],
+    "tag:x-import": [
+      "desktop",
+      "local"
+    ],
+    "tag:x-shape": [
+      "desktop"
+    ],
+    "task-status:completed": [
+      "cli"
+    ],
+    "task-status:failed": [
+      "cli"
+    ],
+    "task-status:killed": [
+      "cli"
+    ],
+    "task-status:paused": [
+      "cli"
+    ],
+    "task-status:pending": [
+      "cli"
+    ],
+    "task-status:running": [
+      "cli"
+    ],
+    "task-status:stopped": [
+      "cli"
+    ],
+    "tool:Agent": [
+      "cli",
+      "local"
+    ],
+    "tool:Artifact": [
+      "cli",
+      "local"
+    ],
+    "tool:ArtifactComments": [
+      "cli",
+      "local"
+    ],
+    "tool:ArtifactData": [
+      "cli",
+      "local"
+    ],
+    "tool:AskUserQuestion": [
+      "cli",
+      "local"
+    ],
+    "tool:Bash": [
+      "cli",
+      "local"
+    ],
+    "tool:Edit": [
+      "cli",
+      "local"
+    ],
+    "tool:EnterPlanMode": [
+      "cli",
+      "local"
+    ],
+    "tool:EnterWorktree": [
+      "cli",
+      "local"
+    ],
+    "tool:ExitPlanMode": [
+      "cli",
+      "local"
+    ],
+    "tool:ExitWorktree": [
+      "cli",
+      "local"
+    ],
+    "tool:Glob": [
+      "cli",
+      "local"
+    ],
+    "tool:Grep": [
+      "cli",
+      "local"
+    ],
+    "tool:ListAgents": [
+      "cli",
+      "local"
+    ],
+    "tool:ListMcpResourcesTool": [
+      "cli",
+      "local"
+    ],
+    "tool:Monitor": [
+      "cli",
+      "local"
+    ],
+    "tool:MultiEdit": [
+      "cli",
+      "local"
+    ],
+    "tool:NotebookEdit": [
+      "cli",
+      "local"
+    ],
+    "tool:Read": [
+      "cli",
+      "local"
+    ],
+    "tool:ReportFindings": [
+      "cli",
+      "local"
+    ],
+    "tool:ScheduleWakeup": [
+      "cli",
+      "local"
+    ],
+    "tool:SendMessage": [
+      "cli",
+      "local"
+    ],
+    "tool:SendUserFile": [
+      "cli",
+      "local"
+    ],
+    "tool:Skill": [
+      "cli",
+      "local"
+    ],
+    "tool:StructuredOutput": [
+      "cli",
+      "local"
+    ],
+    "tool:SubagentHandback": [
+      "cli",
+      "local"
+    ],
+    "tool:TaskCreate": [
+      "cli",
+      "local"
+    ],
+    "tool:TaskOutput": [
+      "cli",
+      "local"
+    ],
+    "tool:TaskStop": [
+      "cli",
+      "local"
+    ],
+    "tool:TaskUpdate": [
+      "cli",
+      "local"
+    ],
+    "tool:ToolSearch": [
+      "cli",
+      "local"
+    ],
+    "tool:WebFetch": [
+      "cli",
+      "local"
+    ],
+    "tool:WebSearch": [
+      "cli",
+      "local"
+    ],
+    "tool:Workflow": [
+      "cli",
+      "local"
+    ],
+    "tool:Write": [
+      "cli",
+      "local"
+    ],
+    "tool:bash": [
+      "cli",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__browser_batch": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__browser_repl": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__computer": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__file_upload": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__find": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__form_input": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__get_page_text": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__javascript_tool": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__navigate": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__preview_click": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__preview_console_logs": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__preview_eval": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__preview_fill": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__preview_inspect": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__preview_list": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__preview_logs": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__preview_network": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__preview_resize": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__preview_screenshot": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__preview_snapshot": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__preview_start": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__preview_stop": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__read_console_messages": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__read_network_requests": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__read_page": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__request_access": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Browser__resize_window": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__tabs_close": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__tabs_context": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__tabs_create": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Browser__tabs_select": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__Claude_Code_Android_Emulator__control": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Code_Android_Emulator__devices": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Code_Android_Emulator__setup": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Code_iOS_Simulator__control": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Preview__preview_start": [
+      "desktop"
+    ],
+    "tool:mcp__Claude_Preview__tabs_create": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_connectors__reconnect_session_connector": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_connectors__session_connectors_status": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_connectors__set_session_connector_enabled": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_directory__change_directory": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_directory__propose_branch": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_directory__request_directory": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_host__clean_up_worktrees": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_host__discard_kept_worktree": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_host__get_storage_usage": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_host__open_in_editor": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_host__request_keep_awake": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_host__reveal_path": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_host__sync_with_base_branch": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_pr__bind_pr": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_pr__get_status": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_pr__set_auto_merge": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_pr__set_monitor": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_pr__unbind_pr": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session__dismiss_task": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session__hand_off_to_session": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session__list_start_targets": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session__mark_chapter": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session__move_to_cloud": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session__read_widget_context": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session__spawn_task": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session__start_session": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session_mgmt__archive_session": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session_mgmt__clear_session": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__delete_session": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__detach_session": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__export_transcript": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session_mgmt__get_session": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session_mgmt__get_usage": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__list_events": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session_mgmt__list_sessions": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session_mgmt__read_cloud_session": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__search_session_transcripts": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_session_mgmt__send_message": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__set_remote_control": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__set_session_effort": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__set_session_fast_mode": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__set_session_model": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__set_session_output_style": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__set_session_permission_mode": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__set_session_title": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__stop_session": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_session_mgmt__unarchive_session": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_settings__get_settings": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_settings__set_setting": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__create_group": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__create_section": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__delete_group": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__delete_section": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__list_groups": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__list_sections": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__mark_completed": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__move_sessions": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__rename_group": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__rename_section": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__set_pinned": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__set_unread": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_sidebar__set_view": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_turn__update_plan": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_turn__wrap_up": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_view__close_pane": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_view__get_layout": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_view__set_transcript_view": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_view__show_pane": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_window__close_split": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_window__get_window_layout": [
+      "desktop"
+    ],
+    "tool:mcp__ccd_window__open_session_in": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__ccd_window__set_sidebar_collapsed": [
+      "desktop"
+    ],
+    "tool:mcp__claude-artifacts__delete_artifact": [
+      "desktop"
+    ],
+    "tool:mcp__claude-code-remote__create_session": [
+      "desktop"
+    ],
+    "tool:mcp__claude-device__get_clicked_app": [
+      "desktop"
+    ],
+    "tool:mcp__claude-in-chrome__browser_batch": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__browser_row": [
+      "desktop"
+    ],
+    "tool:mcp__claude-in-chrome__computer": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__file_upload": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__find": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__form_input": [
+      "desktop"
+    ],
+    "tool:mcp__claude-in-chrome__get_page_text": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__gif_creator": [
+      "desktop"
+    ],
+    "tool:mcp__claude-in-chrome__javascript_tool": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__list_connected_browsers": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__navigate": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__read_console_messages": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__read_network_requests": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__read_page": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__resize_window": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__select_browser": [
+      "desktop"
+    ],
+    "tool:mcp__claude-in-chrome__shortcuts_execute": [
+      "desktop"
+    ],
+    "tool:mcp__claude-in-chrome__shortcuts_list": [
+      "desktop"
+    ],
+    "tool:mcp__claude-in-chrome__switch_browser": [
+      "desktop"
+    ],
+    "tool:mcp__claude-in-chrome__tabs_close_mcp": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__tabs_context_mcp": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__tabs_create_mcp": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__claude-in-chrome__upload_image": [
+      "desktop"
+    ],
+    "tool:mcp__claude_ai__us_election_info": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__app_ax_find": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_batch": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_bring_to_current_space": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__app_click": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_drag": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_focus": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__app_key": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_list_windows": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_menu": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_release": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_screenshot": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_scroll": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_type": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__app_zoom": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__computer": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__computer_batch": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__cursor_position": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__double_click": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__hold_key": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__key": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__left_click": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__left_click_drag": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__left_mouse_down": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__left_mouse_up": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__list_apps": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__list_granted_applications": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__middle_click": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__mouse_move": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__open_application": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__read_clipboard": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__release_full_control": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__request_access": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__request_full_control": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__computer-use__request_teach_access": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__right_click": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__screenshot": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__scroll": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__switch_display": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__teach_batch": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__teach_step": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__triple_click": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__type": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__wait": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__write_clipboard": [
+      "desktop"
+    ],
+    "tool:mcp__computer-use__zoom": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__conversation__reply": [
+      "desktop"
+    ],
+    "tool:mcp__cowork-onboarding__show_onboarding_role_picker": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__allow_cowork_file_delete": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__create_artifact": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__create_from_type": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__db_get": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__db_list": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__db_write": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__delete_asset": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__describe_type": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__import_files": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__launch_code_session": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__list_artifacts": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__list_assets": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__list_design_systems": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__list_files": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__list_typed_artifacts": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__list_types": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__mark_task_complete": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__memory_list": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__memory_read": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__present_files": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__propose_skills": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__publish_files": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__read_asset": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__read_comments": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__read_file": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__read_widget_context": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__reply_comment": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__request_cowork_directory": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__resolve_comment": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__save_skill": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__send_user_message": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__update_artifact": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__upload_asset": [
+      "desktop"
+    ],
+    "tool:mcp__cowork__writing_draft_v0": [
+      "desktop"
+    ],
+    "tool:mcp__elicit__present_options": [
+      "desktop"
+    ],
+    "tool:mcp__hearthbot__no_reply_needed": [
+      "desktop"
+    ],
+    "tool:mcp__hearthbot__post_message": [
+      "desktop"
+    ],
+    "tool:mcp__hearthbot__reply": [
+      "desktop"
+    ],
+    "tool:mcp__hearthbot__start_thread_session": [
+      "desktop"
+    ],
+    "tool:mcp__hearthbot__switch_model": [
+      "desktop"
+    ],
+    "tool:mcp__hearthbot__trust_repository": [
+      "desktop"
+    ],
+    "tool:mcp__hearthbot__update_progress_checklist": [
+      "desktop"
+    ],
+    "tool:mcp__hearthbot__update_status": [
+      "desktop"
+    ],
+    "tool:mcp__mcp-registry__list_connectors": [
+      "desktop"
+    ],
+    "tool:mcp__mcp-registry__search_mcp_registry": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__mcp-registry__suggest_connectors": [
+      "desktop"
+    ],
+    "tool:mcp__memory__memory_append": [
+      "desktop"
+    ],
+    "tool:mcp__memory__memory_delete": [
+      "desktop"
+    ],
+    "tool:mcp__memory__memory_list": [
+      "desktop"
+    ],
+    "tool:mcp__memory__memory_read": [
+      "desktop"
+    ],
+    "tool:mcp__memory__memory_str_replace": [
+      "desktop"
+    ],
+    "tool:mcp__memory__memory_write": [
+      "desktop"
+    ],
+    "tool:mcp__plugin_claude-science_code__submit": [
+      "desktop"
+    ],
+    "tool:mcp__plugin_documents_Documents__doc_create": [
+      "desktop"
+    ],
+    "tool:mcp__plugin_documents_Documents__doc_edit": [
+      "desktop"
+    ],
+    "tool:mcp__plugin_documents_Documents__doc_export": [
+      "desktop"
+    ],
+    "tool:mcp__plugins__list_plugins": [
+      "desktop"
+    ],
+    "tool:mcp__plugins__search_connectors": [
+      "desktop"
+    ],
+    "tool:mcp__plugins__search_plugins": [
+      "desktop"
+    ],
+    "tool:mcp__plugins__suggest_plugin_install": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__computer": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__computer_app_batch": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__computer_batch": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__computer_request_access": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__computer_request_full_control": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__create_artifact": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__device_bash": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__device_commit_files": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__device_list_code_sessions": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__device_list_dir": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__device_request_delete_permission": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__device_request_folder_access": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__device_send_session_message": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__device_stage_files": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__get_device_info": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__list_artifacts": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__list_devices": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__list_legacy_live_artifacts": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__plugin_claude": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__project_memory_read": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__project_memory_write": [
+      "desktop"
+    ],
+    "tool:mcp__remote-devices__update_artifact": [
+      "desktop"
+    ],
+    "tool:mcp__scheduled-tasks__create_scheduled_task": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__scheduled-tasks__delete_scheduled_task": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__scheduled-tasks__list_scheduled_tasks": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__scheduled-tasks__list_task_runs": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__scheduled-tasks__run_scheduled_task": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__scheduled-tasks__update_scheduled_task": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__secrets__request_secret": [
+      "desktop"
+    ],
+    "tool:mcp__session_info__list_sessions": [
+      "desktop"
+    ],
+    "tool:mcp__session_info__read_transcript": [
+      "desktop"
+    ],
+    "tool:mcp__skills__list_skills": [
+      "desktop"
+    ],
+    "tool:mcp__skills__suggest_skills": [
+      "desktop"
+    ],
+    "tool:mcp__slackbot__no_reply_needed": [
+      "desktop"
+    ],
+    "tool:mcp__slackbot__reply": [
+      "desktop"
+    ],
+    "tool:mcp__slackbot__update_status": [
+      "desktop"
+    ],
+    "tool:mcp__teamsbot__no_reply_needed": [
+      "desktop"
+    ],
+    "tool:mcp__teamsbot__reply": [
+      "desktop"
+    ],
+    "tool:mcp__terminal__list_terminal_tabs": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__terminal__open_terminal_tab": [
+      "desktop"
+    ],
+    "tool:mcp__terminal__read_terminal": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__terminal__run_in_terminal": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__terminal__stop_terminal_tab": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__visualize__read_me": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__visualize__show_widget": [
+      "desktop",
+      "local"
+    ],
+    "tool:mcp__visualize__visualize": [
+      "desktop"
+    ],
+    "tool:mcp__webagent__no_reply_needed": [
+      "desktop"
+    ],
+    "tool:mcp__webagent__reply": [
+      "desktop"
+    ],
+    "tool:mcp__webagent__update_status": [
+      "desktop"
+    ],
+    "tool:mcp__workspace__bash": [
+      "desktop"
+    ],
+    "tool:mcp__workspace__web_fetch": [
+      "desktop"
+    ],
+    "turn-origin:auto_continuation": [
+      "cli",
+      "local"
+    ],
+    "turn-origin:host_synthetic": [
+      "cli",
+      "local"
+    ],
+    "turn-origin:human": [
+      "cli",
+      "local"
+    ],
+    "turn-origin:peer": [
+      "cli",
+      "local"
+    ],
+    "turn-origin:scheduled": [
+      "cli",
+      "local"
+    ],
+    "turn-origin:sdk": [
+      "cli",
+      "local"
+    ],
+    "turn-origin:task_notification": [
+      "cli",
+      "local"
+    ]
+  },
+  "missingWording": {}
+}
