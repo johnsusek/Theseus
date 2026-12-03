@@ -90,7 +90,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     content.historyPage.history.onOpen = { [unowned self] picked in
       content.showsHistory = false
-      app.showConversation(picked, in: host)
+      app.showConversation(picked, in: self.host)
     }
     content.historyPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
 
