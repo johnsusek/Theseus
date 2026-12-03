@@ -13,6 +13,13 @@ let { query, searchTerm, isExpanded, toggleGroup, openGroup } =
   useSearchGroups();
 let supportLabels = dashboard.supportLabels;
 let statuses = Object.entries(supportLabels);
+let coverageStatusOrder: Feature["supportStatus"][] = [
+  "full",
+  "partial",
+  "undecided",
+  "planned",
+  "not-planned",
+];
 let searchResults = computed(() =>
   searchTerm.value
     ? dashboard.features.filter((feature) =>
@@ -53,10 +60,10 @@ for (let feature of dashboard.features) {
 }
 
 let sectionCoverage = [...sectionFeatures].map(([key, features]) => {
-  let counts = statuses
-    .map(([status, label]) => ({
+  let counts = coverageStatusOrder
+    .map((status) => ({
       status,
-      label,
+      label: supportLabels[status],
       count: features.filter((feature) => feature.supportStatus === status)
         .length,
     }))
