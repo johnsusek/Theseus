@@ -44,6 +44,13 @@ final class RequestDetailController: NSViewController {
   }
 }
 
+/// A question form's picks and typed Other answers, which outlive the form, so a card rebuilt after scrolling away keeps them.
+final class QuestionFormState {
+  /// Each question's picked options by position, Other last.
+  var picked: [Set<Int>] = []
+  var typed: [String] = []
+}
+
 /// AskUserQuestion's questions, each with its options as radio buttons, or checkboxes when several can be picked.
 /// Answer hands back every question's picks; Skip hands back nil. In the transcript Answer has no key equivalent, since Return belongs to the prompt field.
 final class QuestionForm: NSStackView {
@@ -55,6 +62,7 @@ final class QuestionForm: NSStackView {
   private var multiple: [Bool] = []
   private let send = NSButton(title: String(localized: .requestAnswer), target: nil, action: nil)
   private let decide: ([String: String]?) -> Void
+  private let state: QuestionFormState
   /// Wrapping labels and how far each sits in from the form's padding.
   private var wrapping: [(label: NSTextField, indent: CGFloat)] = []
 
@@ -63,9 +71,10 @@ final class QuestionForm: NSStackView {
     didSet { for item in wrapping { item.label.preferredMaxLayoutWidth = width - 32 - item.indent } }
   }
 
-  init(_ questions: [UserQuestion], answersOnReturn: Bool, decide: @escaping ([String: String]?) -> Void) {
+  init(_ questions: [UserQuestion], answersOnReturn: Bool, state: QuestionFormState = QuestionFormState(), decide: @escaping ([String: String]?) -> Void) {
     self.questions = questions
     self.decide = decide
+    self.state = state
     super.init(frame: .zero)
     orientation = .vertical
     alignment = .leading
@@ -74,6 +83,12 @@ final class QuestionForm: NSStackView {
     translatesAutoresizingMaskIntoConstraints = false
 
     for question in questions { addArrangedSubview(section(question)) }
+
+    for (buttons, picked) in zip(choices, state.picked) {
+      for index in picked where buttons.indices.contains(index) { buttons[index].state = .on }
+    }
+
+    for (other, typed) in zip(others, state.typed) { other.field.stringValue = typed }
 
     let skip = NSButton(title: String(localized: .requestSkip), target: self, action: #selector(pressSkip))
     let row = NSStackView(views: [NSView(), skip, send])
@@ -173,6 +188,8 @@ final class QuestionForm: NSStackView {
 
   private func update() {
     send.isEnabled = answers != nil
+    state.picked = choices.map { buttons in Set(buttons.indices.filter { buttons[$0].state == .on }) }
+    state.typed = others.map(\.field.stringValue)
   }
 
   /// Other's radio button sits in a row of its own, outside the options' automatic group, so one choice turns off the rest here.

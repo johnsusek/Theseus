@@ -12,8 +12,8 @@ final class QuestionCardView: NSView, CardContent, ActiveAppearing {
 
   override var isFlipped: Bool { true }
 
-  init(questions: [UserQuestion], isActive: Bool, decide: @escaping ([String: String]?) -> Void) {
-    form = QuestionForm(questions, answersOnReturn: false, decide: decide)
+  init(questions: [UserQuestion], state: QuestionFormState, isActive: Bool, decide: @escaping ([String: String]?) -> Void) {
+    form = QuestionForm(questions, answersOnReturn: false, state: state, decide: decide)
     formWidth = form.widthAnchor.constraint(equalToConstant: form.width)
     self.isActive = isActive
     super.init(frame: .zero)

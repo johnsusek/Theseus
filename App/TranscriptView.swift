@@ -62,6 +62,7 @@ final class TranscriptView: NSView {
   /// Unanswered requests, oldest first.
   private var requests: [PermissionRequest] = []
   private var cardStates: [String: PermissionCardState] = [:]
+  private var questionStates: [String: QuestionFormState] = [:]
   private var text = TranscriptText()
   private var fontSize = TranscriptSettings.shared.size
   /// The view follows new text while it sits at the bottom; scrolling up lets go.
@@ -187,6 +188,7 @@ final class TranscriptView: NSView {
     self.requests = requests
     self.projectName = projectName
     cardStates = cardStates.filter { state in requests.contains { $0.requestId == state.key } }
+    questionStates = questionStates.filter { state in requests.contains { $0.requestId == state.key } }
     update(keepsPosition: false)
 
     if let saved = suspendedScroll {
@@ -376,8 +378,11 @@ final class TranscriptView: NSView {
       guard let request = requests.first(where: { $0.requestId == requestId }) else { return NSTextAttachment() }
 
       if RequestKind(request) == .question {
+        let state = questionStates[requestId] ?? QuestionFormState()
+        questionStates[requestId] = state
+
         return ViewAttachment { [unowned self] in
-          QuestionCardView(questions: request.questions, isActive: isActive) { [unowned self] answers in
+          QuestionCardView(questions: request.questions, state: state, isActive: isActive) { [unowned self] answers in
             onDecision(request, answers.map { .answer($0, to: request) } ?? .deny(message: "The user declined to answer."))
           }
         }
