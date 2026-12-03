@@ -8,9 +8,9 @@ Theseus is the best native Mac app for [Claude Code](https://code.claude.com). I
 
 ## Parity tracker
 
-Progress on transcript rendering and tooling compared to the official Claude Code app.
+Compare features on `main`, browse transcript and tool coverage, and track changes in [the parity dashboard](https://johnsusek.github.io/Theseus/).
 
-![Support counts for common and all XML tags and MCP tools](docs/parity.svg)
+![Support counts for common and all XML tags and tools](docs/parity.svg)
 
 ## Why
 

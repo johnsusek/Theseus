@@ -30,21 +30,22 @@ def changes(previous, snapshot):
   before = previous["items"] if previous else snapshot["items"]
   after = snapshot["items"]
   return {
-    "versions": (previous["desktop"], previous["cli"]) if previous else None,
+    "versions": [previous["desktop"], previous["cli"]] if previous else None,
     "added": sorted(set(after) - set(before)),
     "removed": sorted(set(before) - set(after)),
     "sources changed": sorted(item for item in set(after) & set(before) if after[item] != before[item]),
   }
 
 
-def summary(changed, snapshot, classification):
+def summary(archived, snapshot, classification):
+  changed = archived["changes"]
   lines = [f"Desktop app {snapshot['desktop']}, Claude Code {snapshot['cli']}"]
 
   if changed["versions"]:
-    lines.append(f"Previous snapshot: desktop app {changed['versions'][0]}, Claude Code {changed['versions'][1]}")
+    lines.append(f"Compared with desktop app {changed['versions'][0]} and Claude Code {changed['versions'][1]}")
 
   for label in LABELS:
-    lines += [f"{label}: {item} {snapshot['items'].get(item, [])}" for item in changed[label]]
+    lines += [f"{label}: {item} {archived['snapshot']['items'].get(item, [])}" for item in changed[label]]
 
   lines += [f"unclassified: {item} {sources}" for item, sources in snapshot["items"].items() if item not in classification]
   lines += [f"pinned wording missing: {item}: {lacking}" for item, lacking in snapshot["missingWording"].items()]
@@ -55,13 +56,21 @@ def sources(item, snapshot):
   return ", ".join(snapshot["items"].get(item, [])) or "missing"
 
 
-def sections(snapshot, classification, changed, seen):
+def sections(snapshot, classification, archived, seen):
   """[(title, [paragraph], headers, rows)] shared by the Markdown and HTML renderings."""
+  changed = archived["changes"]
   items = snapshot["items"]
   unclassified = [item for item in items if item not in classification]
   stale = [item for item in classification if item not in items]
   counts = Counter((item.split(":", 1)[0], entry["status"]) for item, entry in classification.items() if item in items)
-  last = f"The last snapshot scanned desktop app {changed['versions'][0]} and Claude Code {changed['versions'][1]}." if changed["versions"] else "This is the first snapshot."
+  comparison = "This version pair is the baseline."
+
+  if changed["versions"]:
+    comparison = f"Compared with desktop app {changed['versions'][0]} and Claude Code {changed['versions'][1]}."
+
+    if not any(changed[label] for label in LABELS):
+      comparison += " Nothing changed."
+
   found = [
     (
       "Versions",
@@ -70,10 +79,10 @@ def sections(snapshot, classification, changed, seen):
       [],
     ),
     (
-      "Changes since the last snapshot",
-      [last if any(changed[label] for label in LABELS) else last + " Nothing changed."],
+      "Changes since the previous version pair",
+      [comparison],
       ("Change", "Item", "Source"),
-      [(label, f"`{item}`", sources(item, snapshot)) for label in LABELS for item in changed[label]],
+      [(label, f"`{item}`", sources(item, archived["snapshot"])) for label in LABELS for item in changed[label]],
     ),
     (
       "Unclassified",
@@ -172,8 +181,7 @@ def page(found):
 """
 
 
-def chart(classification, snapshot):
-  """The README chart: handled and ignored XML tags and tools, common ones and all, among the items this scan found."""
+def chart_rows(classification, snapshot):
   rows = []
 
   for prefix, title in (("tag", "XML tags"), ("tool", "Tools")):
@@ -182,6 +190,11 @@ def chart(classification, snapshot):
     for scope in ("Common", "All"):
       rows.append((title, scope, Counter(entry["status"] for entry in entries if scope == "All" or entry["importance"] == "common")))
 
+  return rows
+
+
+def chart(rows):
+  """The README chart: handled and ignored XML tags and tools, common ones and all."""
   columns = [("Handled", "handled", 390), ("Ignored", "ignored", 470)]
   elements = [
     '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="140" viewBox="0 0 520 140" role="img" aria-labelledby="title description">',
@@ -215,9 +228,8 @@ def chart(classification, snapshot):
   return "\n".join(elements + ["  </g>", "</svg>"]) + "\n"
 
 
-def write(folder, chart_file, snapshot, classification, changed, seen):
-  found = sections(snapshot, classification, changed, seen)
+def write(folder, snapshot, classification, archived, seen):
+  found = sections(snapshot, classification, archived, seen)
   folder.mkdir(exist_ok=True)
   (folder / "official-app-report.md").write_text(markdown(found), encoding="utf-8")
   (folder / "official-app-report.html").write_text(page(found), encoding="utf-8")
-  chart_file.write_text(chart(classification, snapshot), encoding="utf-8")

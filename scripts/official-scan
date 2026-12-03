@@ -4,8 +4,8 @@
 Usage: scripts/official-scan REPORT_FOLDER
 
 Downloads both into ~/Library/Caches/TheseusOfficialScan when their versions change, writes Tests/Fixtures/official-snapshot.json,
-prints what changed since the previous snapshot and what the classification does not cover, and writes official-app-report.md
-and .html into REPORT_FOLDER plus docs/parity.svg. Classify new items in Tests/Fixtures/official-classification.json, then run TheseusTests.
+and saves each Desktop/CLI version pair's first snapshot and diff in notes/official-scan-history. Writes official-app-report.md
+and .html into REPORT_FOLDER. Classify new items in Tests/Fixtures/official-classification.json, then run TheseusTests.
 """
 
 import argparse
@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from official_scan import bundles, extract, fetch, local, markers, report  # noqa: E402
+from official_scan import bundles, extract, fetch, history, local, markers, report  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "Tests/Fixtures/official-snapshot.json"
@@ -77,14 +77,35 @@ def collect(texts, classification, seen):
 
 def main():
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-  parser.add_argument("report_folder", type=Path, help="where official-app-report.md and .html go")
+  parser.add_argument("report_folder", type=Path, nargs="?", help="where official-app-report.md and .html go")
+  parser.add_argument("--candidate", type=Path, nargs=2, metavar=("BASELINE", "OUTPUT"), help="scan changed bundles only and write a candidate snapshot")
   arguments = parser.parse_args()
-  desktop_version, desktop_folder = fetch.desktop()
-  cli_version, cli_binary = fetch.cli()
+
+  if bool(arguments.report_folder) == bool(arguments.candidate):
+    parser.error("provide REPORT_FOLDER or --candidate BASELINE OUTPUT")
+
+  archive_folder = ROOT / "notes/official-scan-history"
+
+  if arguments.candidate:
+    previous = json.loads(arguments.candidate[0].read_text(encoding="utf-8"))
+  else:
+    previous = history.latest(archive_folder)
+
+    if previous is None and SNAPSHOT.exists():
+      previous = history.record(archive_folder, json.loads(SNAPSHOT.read_text(encoding="utf-8")))["snapshot"]
+
+  desktop_version, desktop_url = fetch.desktop_release()
+  cli_version = fetch.cli_release()
+
+  if arguments.candidate and (desktop_version, cli_version) == (previous["desktop"], previous["cli"]):
+    print(f"Desktop {desktop_version} and CLI {cli_version} already reviewed")
+    return
+
+  desktop_folder = fetch.desktop(desktop_version, desktop_url)
+  cli_binary = fetch.cli(cli_version)
   texts = {"desktop": bundles.desktop_text(desktop_folder, fetch.ASARS), "cli": bundles.cli_text(cli_binary)}
   classification = json.loads(CLASSIFICATION.read_text(encoding="utf-8"))
-  previous = json.loads(SNAPSHOT.read_text(encoding="utf-8")) if SNAPSHOT.exists() else None
-  seen = local.survey()
+  seen = {} if arguments.candidate else local.survey()
   items, lacking = collect(texts, classification, seen)
   snapshot = {
     "desktop": desktop_version,
@@ -93,10 +114,15 @@ def main():
     "items": {item: sorted(items[item]) for item in sorted(items)},
     "missingWording": {item: lacking[item] for item in sorted(lacking)},
   }
+
+  if arguments.candidate:
+    arguments.candidate[1].write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return
+
+  archived = history.record(archive_folder, snapshot, previous)
+  print(report.summary(archived, snapshot, classification))
+  report.write(arguments.report_folder, snapshot, classification, archived, seen)
   SNAPSHOT.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-  changes = report.changes(previous, snapshot)
-  print(report.summary(changes, snapshot, classification))
-  report.write(arguments.report_folder, ROOT / "docs/parity.svg", snapshot, classification, changes, seen)
 
 
 if __name__ == "__main__":

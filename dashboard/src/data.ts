@@ -1,0 +1,80 @@
+import compiledData from "../.generated/data.json";
+
+export interface Feature {
+  id: string;
+  group: string;
+  section: string;
+  name: string;
+  support: "full" | "partial" | "none";
+  desktop: string | null;
+  scope: string | null;
+  notes?: string[];
+  links?: string[];
+  highlight?: string;
+  reviewed?: string;
+}
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  category: string;
+  sources: string[];
+  status: "handled" | "ignored" | "pinned" | "unclassified";
+  importance: string | null;
+}
+
+export interface Scan {
+  id: string;
+  desktop: string;
+  cli: string;
+  scanned: string;
+  previous: string | null;
+  changes: { change: string; id: string; before: string[]; after: string[] }[];
+  wording: Record<string, boolean>;
+  counts: Record<string, number>;
+}
+
+interface Dashboard {
+  repository: string;
+  officialDocs: string;
+  main: { commit: string; date: string };
+  review: { commit: string; date: string };
+  features: Feature[];
+  inventory: InventoryItem[];
+  coverage: {
+    category: string;
+    scope: string;
+    counts: Record<string, number>;
+  }[];
+  scans: Scan[];
+  releases: {
+    tag: string;
+    date: string;
+    url: string;
+    highlights: string[];
+  }[];
+}
+
+export let dashboard = compiledData as Dashboard;
+export let supportLabels = {
+  full: "Full",
+  partial: "Partial",
+  none: "Unsupported",
+};
+export let statusLabels = {
+  handled: "Handled",
+  ignored: "Ignored",
+  pinned: "Pinned",
+  unclassified: "Unclassified",
+};
+export let sourceLabels: Record<string, string> = {
+  desktop: "Desktop",
+  cli: "CLI",
+};
+
+export function formatDate(value: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}

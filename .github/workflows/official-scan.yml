@@ -1,0 +1,40 @@
+name: Scan Claude releases
+
+on:
+  schedule:
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: official-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Scan new bundles
+        id: scan
+        shell: bash
+        run: |
+          baseline=$(scripts/parity-dashboard latest-scan)
+          snapshot="$RUNNER_TEMP/official-snapshot.json"
+          scripts/official-scan --candidate "$baseline" "$snapshot"
+          if [[ -f "$snapshot" ]]; then
+            scripts/parity-dashboard candidate "$snapshot" "$RUNNER_TEMP/parity-candidate"
+            echo 'new_scan=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload candidate for review
+        if: steps.scan.outputs.new_scan == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: official-scan-candidate
+          path: ${{ runner.temp }}/parity-candidate/*.json
+          if-no-files-found: error

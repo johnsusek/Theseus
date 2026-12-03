@@ -48,14 +48,18 @@ def replace_versions(kind, version, fill):
   return folder
 
 
-def desktop():
-  """The desktop app's version and the folder holding its asar archives."""
+def desktop_release():
   location = curl("-o", "/dev/null", "-w", "%{redirect_url}", DESKTOP_URL).strip()
   found = re.fullmatch(r"https://downloads\.claude\.ai/releases/darwin/universal/(\d+(?:\.\d+)+)/Claude-[0-9a-f]+\.dmg", location)
 
   if not found:
     raise SystemExit(f"unexpected desktop redirect: {location!r}")
 
+  return found.group(1), location
+
+
+def desktop(version, location):
+  """Returns the folder holding this desktop release's asar archives."""
   def fill(staging):
     image = staging / "Claude.dmg"
     mount = Path(tempfile.mkdtemp(prefix="claude-dmg-"))
@@ -73,17 +77,20 @@ def desktop():
 
     image.unlink()
 
-  version = found.group(1)
-  return version, replace_versions("desktop", version, fill)
+  return replace_versions("desktop", version, fill)
 
 
-def cli():
-  """The CLI's version and the path of its darwin-arm64 binary, which stays non-executable."""
+def cli_release():
   version = curl(f"{CLI_URL}/latest").strip()
 
   if not re.fullmatch(r"\d+(?:\.\d+)+", version):
     raise SystemExit(f"unexpected CLI version: {version!r}")
 
+  return version
+
+
+def cli(version):
+  """Returns this CLI release's darwin-arm64 binary, which stays non-executable."""
   def fill(staging):
     entry = json.loads(curl(f"{CLI_URL}/{version}/manifest.json"))["platforms"]["darwin-arm64"]
     binary = staging / "claude"
@@ -98,4 +105,4 @@ def cli():
     if digest.hexdigest() != entry["checksum"] or binary.stat().st_size != entry["size"]:
       raise SystemExit(f"CLI {version} failed its checksum or size check")
 
-  return version, replace_versions("cli", version, fill) / "claude"
+  return replace_versions("cli", version, fill) / "claude"

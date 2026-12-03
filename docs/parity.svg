@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="140" viewBox="0 0 520 140" role="img" aria-labelledby="title description">
   <title id="title">Claude Code support in Theseus</title>
-  <desc id="description">XML tags, common: 11 handled, 9 ignored. XML tags, all: 15 handled, 186 ignored. Tools, common: 27 handled, 5 ignored. Tools, all: 53 handled, 277 ignored.</desc>
+  <desc id="description">XML tags, common: 11 handled, 9 ignored. XML tags, all: 15 handled, 185 ignored. Tools, common: 27 handled, 5 ignored. Tools, all: 53 handled, 277 ignored.</desc>
   <style>
     text { fill: #24292f }
     line { stroke: #d0d7de }
@@ -24,13 +24,13 @@
     <text x="390" y="54" text-anchor="middle">11</text>
     <text x="470" y="54" text-anchor="middle">9</text>
     <text x="100" y="76">All</text>
-    <text x="174" y="76" text-anchor="middle">201</text>
-    <svg x="205" y="66" width="132" height="12" viewBox="0 0 201 1" preserveAspectRatio="none">
+    <text x="174" y="76" text-anchor="middle">200</text>
+    <svg x="205" y="66" width="132" height="12" viewBox="0 0 200 1" preserveAspectRatio="none">
       <rect width="15" height="1" fill="#27815d"/>
-      <rect x="15" width="186" height="1" fill="#ba6575"/>
+      <rect x="15" width="185" height="1" fill="#ba6575"/>
     </svg>
     <text x="390" y="76" text-anchor="middle">15</text>
-    <text x="470" y="76" text-anchor="middle">186</text>
+    <text x="470" y="76" text-anchor="middle">185</text>
     <text x="12" y="114" font-weight="bold">Tools</text>
     <text x="100" y="103">Common</text>
     <text x="174" y="103" text-anchor="middle">32</text>

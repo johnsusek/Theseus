@@ -2,3 +2,6 @@ build/
 *.xcodeproj/
 .DS_Store
 notes/
+dashboard/.generated/
+dashboard/dist/
+dashboard/node_modules/
