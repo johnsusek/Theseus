@@ -1,7 +1,6 @@
 import AppKit
 
-/// Which right-side panels each session had open, and the Viewer's width, kept across launches. A new session opens with its panels
-/// closed and the Viewer at its default width; what it shows before its process has started is held in memory and saved once the
+/// Which right-side panels each session had open, kept across launches. A new session opens with its panels closed; what it shows before its process has started is held in memory and saved once the
 /// session has an id.
 @MainActor enum SessionPanels {
   enum Panel: String {
@@ -10,7 +9,6 @@ import AppKit
   }
 
   private static let key = "SessionPanels"
-  private static let viewerWidthKey = "ViewerWidth"
   private static var unsaved: [String: Any] = [:]
 
   private static func values(session id: String?) -> [String: Any] {
@@ -35,10 +33,6 @@ import AppKit
   static func isShown(_ panel: Panel, session id: String?) -> Bool { values(session: id)[panel.rawValue] as? Bool ?? false }
 
   static func set(_ panel: Panel, shown: Bool, session id: String?) { store(shown, for: panel.rawValue, session: id) }
-
-  static func viewerWidth(session id: String?) -> Double? { values(session: id)[viewerWidthKey] as? Double }
-
-  static func setViewerWidth(_ width: Double, session id: String?) { store(width, for: viewerWidthKey, session: id) }
 
   /// Forgets what a session that has not started showed, for a new one starting.
   static func clearUnsaved() { unsaved = [:] }

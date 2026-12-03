@@ -466,12 +466,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     state.encode(split.filters.messageAge ?? 0, forKey: ProjectWindowRestoration.messageAgeKey)
     state.encode(split.filters.fileScope.rawValue, forKey: ProjectWindowRestoration.fileScopeKey)
+    state.encode(split.slot.viewerSplit.viewerWidth, forKey: ProjectWindowRestoration.viewerWidthKey)
   }
 
   func window(_ window: NSWindow, didDecodeRestorableState state: NSCoder) {
     let hours = state.decodeInteger(forKey: ProjectWindowRestoration.messageAgeKey)
     split.filters.messageAge = hours > 0 ? hours : nil
     split.filters.fileScope = FileScope(rawValue: state.decodeInteger(forKey: ProjectWindowRestoration.fileScopeKey)) ?? .all
+
+    if state.containsValue(forKey: ProjectWindowRestoration.viewerWidthKey) { split.slot.viewerSplit.viewerWidth = state.decodeDouble(forKey: ProjectWindowRestoration.viewerWidthKey) }
   }
 
   func windowDidMove(_ notification: Notification) {
@@ -650,6 +653,7 @@ final class ProjectWindowRestoration: NSObject, NSWindowRestoration {
   static let sessionKey = "session"
   static let messageAgeKey = "messageAge"
   static let fileScopeKey = "fileScope"
+  static let viewerWidthKey = "viewerWidth"
 
   static func restoreWindow(withIdentifier identifier: NSUserInterfaceItemIdentifier, state: NSCoder, completionHandler: @escaping (NSWindow?, (any Error)?) -> Void) {
     let path = state.decodeObject(of: NSString.self, forKey: projectKey) as String?
