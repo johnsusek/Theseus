@@ -221,6 +221,10 @@ struct TranscriptRenderer {
       let isMore = more != nil && isLast
       // TextKit 2 puts the line spacing above each line, the first included.
       let style = TranscriptStyle.paragraph(before: isFirst ? padding - lineSpacing : isMore ? 8 : 0, after: isLast ? padding : 0, indent: indent, tail: Decoration.bubbleInset, lineSpacing: lineSpacing)
+      // Tab stops count from the column's left edge and run out after twelve, so a tab in a bubble pushed right would break its line.
+      // These start at the bubble's text, every 28 points as the lines were measured.
+      style.tabStops = (1...24).map { NSTextTab(textAlignment: .left, location: indent + CGFloat($0) * 28) }
+      style.defaultTabInterval = 28
       let decoration = Decoration(fill: .bubble, roundsTop: isFirst, roundsBottom: isLast)
       var base: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .decoration: DecorationValue(decoration), .bubbleWidth: width, .font: TranscriptStyle.font, .foregroundColor: NSColor.labelColor]
 

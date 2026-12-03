@@ -34,6 +34,14 @@ struct TranscriptRendererTests {
     #expect(style?.paragraphSpacingBefore == CGFloat(30))
   }
 
+  @Test func aBubblesTabsStopFromItsOwnEdge() {
+    let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("List\n\t1.\tFirst", images: [])))
+    let style = text.attribute(.paragraphStyle, at: 6, effectiveRange: nil) as? NSParagraphStyle
+
+    #expect(style?.tabStops.first?.location == (style?.headIndent ?? 0) + 28)
+    #expect(style?.defaultTabInterval == 28)
+  }
+
   @Test func promptImagesSitAboveTheBubbleAtTheRightEdge() {
     let image = Thumbnail(id: "p/0", data: Data())
     let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Which?", images: [image, image]), spacing: 22))
