@@ -113,6 +113,8 @@ extension FileSidebar: NSMenuItemValidation {
     field.isEditable = true
     guard view.window?.makeFirstResponder(field) == true else { return }
 
+    renaming = node
+
     let stem = node.isFolder ? node.name : (node.name as NSString).deletingPathExtension
     field.currentEditor()?.selectedRange = NSRange(location: 0, length: (stem as NSString).length)
   }
@@ -121,23 +123,25 @@ extension FileSidebar: NSMenuItemValidation {
     guard let field = notification.object as? NSTextField else { return }
 
     field.isEditable = false
-    let row = outline.row(for: field)
     let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
     view.window?.makeFirstResponder(outline)
-    guard let node = node(at: row) else { return }
+    // The node the rename began on, since a relisting during the edit can move the field to another row.
+    guard let renamed = renaming else { return }
 
-    field.stringValue = node.name
-    guard !name.isEmpty, name != node.name else { return }
+    renaming = nil
+    field.stringValue = node(at: outline.row(for: field))?.name ?? renamed.name
+    guard !name.isEmpty, name != renamed.name else { return }
     guard !name.contains("/"), !name.contains(":"), name != ".", name != ".." else {
-      return showError(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteInvalidFileNameError), .rename, names: [node.name])
+      return showError(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteInvalidFileNameError), .rename, names: [renamed.name])
     }
 
-    move(node.url, to: node.url.deletingLastPathComponent().appending(path: name), action: .filesRename)
+    move(renamed.url, to: renamed.url.deletingLastPathComponent().appending(path: name), action: .filesRename)
   }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
     guard selector == #selector(cancelOperation(_:)), let node = node(at: outline.row(for: control)) else { return false }
 
+    renaming = nil
     (control as? NSTextField)?.stringValue = node.name
     view.window?.makeFirstResponder(outline)
     return true

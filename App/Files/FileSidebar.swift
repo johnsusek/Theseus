@@ -69,6 +69,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private var isReloading = false
   /// A folder or file to select once it lists, and whether to start renaming it.
   var pendingSelection: (path: String, renames: Bool)?
+  /// The item whose name is being edited in place.
+  var renaming: FileNode?
   lazy var drops = FileDropController(directoryURL: root, allowsDrops: true) { [weak self] error, action, name in self?.showError(error, action, names: name.map { [$0] } ?? []) }
   private var expandedKey: String { "FilesExpanded \(rootPath)" }
   private var expanded: Set<String> {
