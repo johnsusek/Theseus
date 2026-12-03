@@ -6,7 +6,7 @@ TAG_GROUPS = {
   "Editor and selections": ("ide_", "selected-", "selected_", "element_"),
   "Files": ("file_", "message-files-"),
   "Git and code review": ("github-", "github_", "pr-", "pr_", "review-", "review_", "remote-review", "worktree"),
-  "MCP": ("mcp-",),
+  "MCP resources": ("mcp-",),
   "Memory": ("memory_", "cc-memory", "user-memory-"),
   "Projects": ("project-", "project_"),
   "Sessions": ("session-", "side-sessions-", "cross-session-", "cloud-session-"),
@@ -18,31 +18,30 @@ TAG_GROUPS = {
 }
 
 TOOL_GROUPS = {
-  "Claude_Browser": "Browser automation",
-  "claude-in-chrome": "Browser automation",
-  "Claude_Preview": "Local previews",
-  "computer-use": "Computer control",
-  "claude-device": "Computer control",
-  "Claude_Code_Android_Emulator": "Mobile simulators",
-  "Claude_Code_iOS_Simulator": "Mobile simulators",
+  "Claude_Code_iOS_Simulator": "Claude Code iOS Simulator",
   "ccd_connectors": "Connectors",
-  "ccd_directory": "Project folders",
-  "ccd_host": "Desktop host",
-  "ccd_pr": "Pull requests",
+  "ccd_directory": "Project Folders",
+  "ccd_host": "Desktop Host",
+  "ccd_pr": "Pull Requests",
   "ccd_session": "Sessions",
-  "ccd_session_mgmt": "Session management",
+  "ccd_session_mgmt": "Session Management",
   "ccd_settings": "Settings",
   "ccd_sidebar": "Sidebar",
-  "ccd_turn": "Plans and turns",
+  "ccd_turn": "Plans and Turns",
   "ccd_view": "Views",
   "ccd_window": "Windows",
-  "claude-artifacts": "Artifacts",
+  "claude-in-chrome": "Claude in Chrome",
+  "claude_ai": "Claude AI",
+  "hearthbot": "Hearth Bot",
+  "mcp-registry": "MCP Registry",
+  "plugin_claude-science_code": "Claude Science",
   "plugin_documents_Documents": "Documents",
-  "remote-devices": "Remote devices",
-  "scheduled-tasks": "Scheduled tasks",
-  "session_info": "Session history",
-  "terminal": "Integrated terminal",
+  "session_info": "Session History",
+  "slackbot": "Slack Bot",
+  "teamsbot": "Teams Bot",
+  "terminal": "Integrated Terminal",
   "visualize": "Visualizations",
+  "webagent": "Web Agent",
 }
 
 
@@ -56,12 +55,5 @@ def inventory_group(prefix, name):
   if not name.startswith("mcp__"):
     return "Built-in tools"
 
-  server, _, action = name.removeprefix("mcp__").partition("__")
-
-  if server == "Claude_Browser" and action.startswith("preview_"):
-    return "Local previews"
-
-  if server == "remote-devices" and (action == "computer" or action.startswith("computer_")):
-    return "Computer control"
-
-  return TOOL_GROUPS.get(server, server)
+  server = name.removeprefix("mcp__").partition("__")[0]
+  return TOOL_GROUPS.get(server) or server.replace("-", " ").replace("_", " ").title()

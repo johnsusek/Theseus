@@ -493,9 +493,40 @@ th[aria-sort] .sort-heading {
   width: 43%;
 }
 .inventory-group th {
+  padding: 0;
   background: #f5f7fb;
   color: var(--ink);
   font-size: 13px;
+}
+.inventory-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+.inventory-group-toggle:hover {
+  color: var(--accent);
+}
+.inventory-group-toggle::before {
+  width: 6px;
+  height: 6px;
+  border-block-start: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  content: "";
+  transform: rotate(45deg);
+}
+.inventory-group-toggle[aria-expanded="true"]::before {
+  transform: rotate(135deg);
+}
+.inventory-group-count {
+  color: var(--muted);
+  font-weight: 400;
 }
 .changes-grid {
   display: grid;

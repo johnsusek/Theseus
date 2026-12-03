@@ -17,6 +17,7 @@ let props = defineProps<{
 let common = ref(true);
 let category = ref("");
 let status = ref("");
+let expandedGroups = ref(new Set<string>());
 let pageByPrefix: Record<string, "xml" | "tools"> = {
   tag: "xml",
   tool: "tools",
@@ -38,6 +39,7 @@ watch(
   () => props.selected,
   () => {
     category.value = "";
+    expandedGroups.value.clear();
   },
 );
 
@@ -99,6 +101,12 @@ let groups = computed(() => {
 
   return [...grouped].sort(([left], [right]) => left.localeCompare(right));
 });
+
+function toggleGroup(label: string) {
+  if (expandedGroups.value.delete(label)) return;
+
+  expandedGroups.value.add(label);
+}
 
 function inventorySource(entry: InventoryItem) {
   return (
@@ -206,20 +214,34 @@ function inventorySource(entry: InventoryItem) {
           </thead>
           <tbody v-for="[label, entries] in groups" :key="label">
             <tr v-if="label" class="inventory-group">
-              <th scope="rowgroup" colspan="4">{{ label }}</th>
-            </tr>
-            <tr v-for="entry in entries" :key="entry.id">
-              <th scope="row">
-                <code>{{ entry.name }}</code>
+              <th scope="rowgroup" colspan="4">
+                <button
+                  class="inventory-group-toggle"
+                  type="button"
+                  :aria-expanded="expandedGroups.has(label)"
+                  @click="toggleGroup(label)"
+                >
+                  {{ label }}
+                  <span class="inventory-group-count">{{
+                    entries.length
+                  }}</span>
+                </button>
               </th>
-              <td>{{ entry.category }}</td>
-              <td>
-                <span class="status" :data-tone="entry.status">{{
-                  statusLabels[entry.status]
-                }}</span>
-              </td>
-              <td>{{ inventorySource(entry) }}</td>
             </tr>
+            <template v-if="!label || expandedGroups.has(label)">
+              <tr v-for="entry in entries" :key="entry.id">
+                <th scope="row">
+                  <code>{{ entry.name }}</code>
+                </th>
+                <td>{{ entry.category }}</td>
+                <td>
+                  <span class="status" :data-tone="entry.status">{{
+                    statusLabels[entry.status]
+                  }}</span>
+                </td>
+                <td>{{ inventorySource(entry) }}</td>
+              </tr>
+            </template>
           </tbody>
         </table>
       </div>

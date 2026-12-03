@@ -10,9 +10,11 @@ class PublicScanTests(unittest.TestCase):
     self.assertEqual(inventory_group("tag", "artifact-view-context"), "Artifacts")
     self.assertEqual(inventory_group("tag", "local-command-stdout"), "Shell and commands")
     self.assertEqual(inventory_group("tag", "summary"), "Other XML tags")
-    self.assertEqual(inventory_group("tool", "mcp__computer-use__screenshot"), "Computer control")
-    self.assertEqual(inventory_group("tool", "mcp__remote-devices__computer"), "Computer control")
-    self.assertEqual(inventory_group("tool", "mcp__Claude_Browser__preview_eval"), "Local previews")
+    self.assertEqual(inventory_group("tool", "mcp__computer-use__screenshot"), "Computer Use")
+    self.assertEqual(inventory_group("tool", "mcp__remote-devices__computer"), "Remote Devices")
+    self.assertEqual(inventory_group("tool", "mcp__Claude_Browser__preview_eval"), "Claude Browser")
+    self.assertEqual(inventory_group("tool", "mcp__Claude_Browser__navigate"), "Claude Browser")
+    self.assertEqual(inventory_group("tool", "mcp__Claude_Code_iOS_Simulator__simulator"), "Claude Code iOS Simulator")
     self.assertIsNone(inventory_group("field", "artifact-id"))
 
   def test_markdown_keeps_all_inventory_rows_under_their_group_headers(self):
@@ -23,6 +25,8 @@ class PublicScanTests(unittest.TestCase):
 
     self.assertIn("| `artifact-view-context` |", markdown[artifact_group:next_group])
     self.assertIn("| `artifact-file-content` |", markdown[artifact_group:next_group])
+    self.assertIn("| **Claude Browser** |", markdown)
+    self.assertIn("| `mcp__Claude_Browser__navigate` |", markdown)
     self.assertEqual(sum(line.startswith("| `") for line in markdown.splitlines()), len(payload["inventory"]))
 
   def test_coverage_keeps_categories_visible_with_no_common_items(self):
