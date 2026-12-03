@@ -12,6 +12,20 @@ import Testing
 
   private func records() -> URL { FileManager.default.temporaryDirectory.appending(path: "PreviewServerTests-records-\(UUID().uuidString)") }
 
+  @Test func readsAndFiltersOnlyTheLogTail() async throws {
+    let file = records()
+    defer { try? FileManager.default.removeItem(at: file) }
+
+    try Data("error too old\n".utf8).write(to: file)
+    let handle = try FileHandle(forWritingTo: file)
+    try handle.seek(toOffset: 16 * 1024 * 1024)
+    try handle.write(contentsOf: Data("\nready\n\u{1B}[31merror latest\u{1B}[0m\n".utf8))
+    try handle.close()
+
+    #expect(await PreviewServers.readLog(file, lines: 10, onlyErrors: true, search: nil) == "error latest")
+    #expect(await PreviewServers.readLog(file, lines: 10, onlyErrors: false, search: "too old") == "(no matching output)")
+  }
+
   /// Whether the group is gone within `limit`: a killed leader stays a zombie until the runner reaps it.
   private func groupEnds(_ group: pid_t, limit: Duration = .seconds(5)) async -> Bool {
     let deadline = ContinuousClock.now + limit
@@ -74,7 +88,7 @@ import Testing
     let broken = try #require(runner.server(named: "broken", in: folder))
     #expect(broken.failed && broken.needsAttention && broken.exitCode == 3)
     #expect(broken.menuStatus(now: .now)?.hasPrefix("Exit 3 after") == true)
-    #expect(runner.logText(broken, lines: 3, onlyErrors: false, search: nil) == "boom\n\n# broken exited (3) before http://localhost:48211 answered.")
+    #expect(await runner.logText(broken, lines: 3, onlyErrors: false, search: nil) == "boom\n\n# broken exited (3) before http://localhost:48211 answered.")
     #expect(failures == ["broken"])
 
     async let firstStart = runner.start("files", in: folder)
@@ -120,7 +134,7 @@ import Testing
     let taken = try #require(runner.server(named: "taken", in: folder))
     #expect(taken.failed && !taken.isRunning && taken.processId == nil)
     #expect(taken.startFailure?.contains("already answers") == true)
-    #expect(runner.logText(taken, lines: 1, onlyErrors: false, search: nil).contains("already answers"))
+    #expect(await runner.logText(taken, lines: 1, onlyErrors: false, search: nil).contains("already answers"))
 
     runner.stop(holder)
     await runner.wait(for: holder, limit: .seconds(10))

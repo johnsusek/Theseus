@@ -28,8 +28,8 @@ final class Viewer: NSObject {
   unowned let conversation: ConversationController
   private let store: OpenedPages
   private var sessionId: String?
-  private var transcript = Transcript()
   private var messageCount = -1
+  private var lastAnchor: String?
   /// The items the conversation keeps, as the transcript and the opened pages give them.
   private var kept: [ViewerItem] = []
   private var opened: [OpenedPage] = []
@@ -72,17 +72,24 @@ final class Viewer: NSObject {
   func follow(_ session: Session, isBusy: Bool) {
     if session.id != sessionId { adopt(session.id) }
 
-    if !isBusy, !driven.isEmpty {
-      driven = []
-      coolSpares()
-    }
+    if !isBusy { finishDriving() }
 
     guard session.transcript.messages.count != messageCount else { return }
 
     messageCount = session.transcript.messages.count
-    transcript = session.transcript
-    derive()
+    lastAnchor = ViewerItems.lastAnchor(in: session.transcript)
+    kept = ViewerItems.kept(in: session.transcript, opened: opened, folder: folder)
+    list()
   }
+
+  func finishDriving() {
+    guard !driven.isEmpty else { return }
+
+    driven = []
+    coolSpares()
+  }
+
+  func suspend() { messageCount = -1 }
 
   /// Pages opened before the session had an id, or under a session that started over, come along.
   private func adopt(_ id: String) {
@@ -92,11 +99,6 @@ final class Viewer: NSObject {
     opened = store[id] + opened.filter { !store[id].contains($0) }
     store[id] = opened
     messageCount = -1
-  }
-
-  private func derive() {
-    kept = ViewerItems.kept(in: transcript, opened: opened, folder: folder)
-    list()
   }
 
   /// Rebuilds the list from the kept items, the live pages and the browsed file. A selection that left the list moves to its neighbor,
@@ -153,8 +155,9 @@ final class Viewer: NSObject {
     for page in pages where page.itemId == id { viewController.remove(page) }
 
     pages.removeAll { $0.itemId == id }
+    kept.removeAll { $0.id == id }
     save()
-    derive()
+    list()
   }
 
   private func save() {
@@ -357,9 +360,9 @@ final class Viewer: NSObject {
   private func keep(_ page: LivePage) {
     guard let url = page.url, ViewerItems.pageId(url) == page.itemId, !kept.contains(where: { $0.id == page.itemId }) else { return }
 
-    opened.append(OpenedPage(address: url.absoluteString, title: page.title, after: ViewerItems.lastAnchor(in: transcript)))
+    opened.append(OpenedPage(address: url.absoluteString, title: page.title, after: lastAnchor))
     save()
-    kept = ViewerItems.kept(in: transcript, opened: opened, folder: folder)
+    kept.append(ViewerItem(id: page.itemId, kind: .page, source: .user, address: url.absoluteString, title: page.title))
   }
 
   /// Lets go of the least recently used pages beyond the few that stay live.

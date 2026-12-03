@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import Observation
 
 /// One conversation, shown in its project's window beside the sidebar while it is the window's current one.
 final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDelegate, RowRequestActions {
@@ -30,8 +31,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private var loggedIssues = 0
   private(set) lazy var viewer = Viewer(conversation: self, store: app.openedPages)
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
-  private var isLoadingHistory = false
   private var historyLoading: Task<Void, Never>?
+  private var historyRelease: Task<Void, Never>?
+  private var streamingRefresh: Task<Void, Never>?
+  private var renderedTranscriptRevision: Int?
+  @Observable fileprivate final class Display {
+    var isShown = false
+    var isLoadingHistory = false
+  }
+
+  private let display = Display()
   /// Counts the times the history started watching the workspace, so only the newest pass runs.
   private var historyWatch = 0
   /// The session id the window's restorable state holds: a conversation is worth restoring by its id once it has a turn.
@@ -117,14 +126,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     Task { [generation] in
       do {
-        session = try await starting.value
+        let session = try await starting.value
+        guard !isClosed, self.generation == generation else { return }
 
-        if let id = session?.id { SessionPanels.adopt(session: id) }
+        self.session = session
+        SessionPanels.adopt(session: session.id)
+        if display.isShown { app.workspace.retainHistory(session) } else { releaseHistory(session) }
 
-        // A pass for an earlier start reads nothing observable, which ends its loop.
-        keepCurrent(self) { controller in
-          if controller.generation == generation { controller.refresh() }
-        }
+        observeSession()
       } catch {
         startFailed = true
         report(error, as: String(localized: .conversationStartFailed))
@@ -138,10 +147,42 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     self.session = session
     hasSent = true
     starting = Task { session }
-    isLoadingHistory = true
+    restorableSessionId = session.id
+    observeSession()
+  }
 
-    keepCurrent(self) { $0.refresh() }
+  func setShown(_ isShown: Bool) {
+    guard display.isShown != isShown else { return }
 
+    display.isShown = isShown
+
+    if isShown {
+      historyRelease?.cancel()
+      historyRelease = nil
+      guard let session else { return }
+
+      app.workspace.retainHistory(session)
+
+      if hasSent, session.live?.isRunning != true {
+        loadHistory(session)
+      } else {
+        refresh()
+      }
+    } else {
+      historyLoading?.cancel()
+      historyLoading = nil
+      display.isLoadingHistory = false
+      streamingRefresh?.cancel()
+      streamingRefresh = nil
+      content.transcript.suspend()
+      viewer.suspend()
+
+      if let session { releaseHistory(session) }
+    }
+  }
+
+  private func loadHistory(_ session: Session) {
+    display.isLoadingHistory = true
     historyLoading = Task { [weak self, workspace = app.workspace] in
       do {
         try await workspace.loadHistory(session)
@@ -151,16 +192,54 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
       guard let self, !Task.isCancelled else { return }
 
-      isLoadingHistory = false
+      display.isLoadingHistory = false
       historyLoading = nil
-      refresh()
+    }
+  }
+
+  private func releaseHistory(_ session: Session) {
+    historyRelease?.cancel()
+    historyRelease = Task { [workspace = app.workspace] in await workspace.releaseHistory(session) }
+  }
+
+  private func observeSession() {
+    keepCurrent(self) { [generation] controller in
+      guard !controller.isClosed, controller.generation == generation else { return }
+
+      if controller.display.isShown {
+        controller.refresh()
+      } else if controller.session?.live?.state == .idle {
+        controller.viewer.finishDriving()
+      }
+    }
+
+    keepCurrent(self) { [generation] controller in
+      guard !controller.isClosed, controller.generation == generation, controller.display.isShown else { return }
+
+      _ = controller.session?.live?.streaming
+      controller.scheduleStreamingRefresh()
+    }
+  }
+
+  private func scheduleStreamingRefresh() {
+    guard streamingRefresh == nil else { return }
+
+    streamingRefresh = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(33))
+      guard !Task.isCancelled, let self else { return }
+
+      streamingRefresh = nil
+      guard display.isShown, !display.isLoadingHistory, !isClosed, let session,
+            session.transcriptRevision == renderedTranscriptRevision else { return }
+
+      content.transcript.showStreaming(session.live?.streamingSnapshot.blocks ?? [])
     }
   }
 
   /// Pushes the session's state into the window. Runs again whenever something it read changes.
   /// A conversation opened from its history has no process until its first send.
   func refresh() {
-    guard !isClosed, let session else { return }
+    guard !isClosed, display.isShown, !display.isLoadingHistory, let session else { return }
 
     let live = session.live
     let owner = session.owner
@@ -169,7 +248,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     markReadIfShown()
 
-    if !isLoadingHistory { viewer.follow(session, isBusy: isBusy) }
+    viewer.follow(session, isBusy: isBusy)
 
     if isShown {
       host.servers.show(folder, for: self)
@@ -178,7 +257,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       host.sidebar.current = session
     }
 
-    let restorableId = session.transcript.turns.isEmpty ? nil : session.id
+    let restorableId = session.transcriptFile != nil || !session.transcript.turns.isEmpty ? session.id : nil
 
     if restorableId != restorableSessionId {
       restorableSessionId = restorableId
@@ -219,7 +298,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
-    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streaming.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil, sent: sent)
+    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil, sent: sent)
     busySince = isBusy ? busySince ?? .now : nil
 
     if let busySince {
@@ -229,6 +308,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     }
 
     content.transcript.show(input, requests: requests, projectName: projectTitle(project, scratch: app.workspace.scratchDirectory))
+    renderedTranscriptRevision = session.transcriptRevision
     showChips(session, live)
   }
 
@@ -728,9 +808,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
 
   /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.
   func close() {
+    setShown(false)
     isClosed = true
-    historyLoading?.cancel()
-    historyLoading = nil
     viewer.close(discarding: !hasSent)
 
     Task {

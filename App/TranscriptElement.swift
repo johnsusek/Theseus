@@ -310,6 +310,12 @@ struct TranscriptBuilder {
   var locale = Locale.current
 
   private var cache: [Int: CachedTurn] = [:]
+  private var tail: Tail?
+
+  mutating func discardCache() {
+    cache = [:]
+    tail = nil
+  }
   private static let cappedLines = 16
   private static let mostLines = 2000
 
@@ -391,6 +397,16 @@ struct TranscriptBuilder {
     var outcomes: [String: String] = [:]
   }
 
+  private struct Tail {
+    var prefixCount: Int
+    var running: (Turn, TurnKey)?
+    var context: Context
+    var placed: Set<String>
+    var showsActivity: Bool
+    var isQueuedBehind: Bool
+    var working: Int
+  }
+
   /// Opens or closes a row or group, or shows or hides the rest of a capped output or a long prompt.
   mutating func toggle(_ id: String) {
     if id.hasSuffix("/more") {
@@ -406,9 +422,7 @@ struct TranscriptBuilder {
     let today = calendar.startOfDay(for: .now)
     var elements: [TranscriptElement] = []
     var placed: Set<String> = []
-    var streamed = false
-    // Sent prompts are queued behind the running turn only once that turn shows its own prompt. `system/init` opens a turn before the echo.
-    var isQueuedBehind = false
+    var running: (Turn, TurnKey)?
     var showsActivity = false
     var runs: [Int: [ShellRun]] = [:]
     var attached: Set<Int> = []
@@ -462,12 +476,12 @@ struct TranscriptBuilder {
       context.isLatest = isLatest
       context.activity = key.activity
       context.runs = key.runs
-      isQueuedBehind = isRunning && turn.prompt != nil
+      if isRunning {
+        running = (turn, key)
+        break
+      }
 
-      if isRunning, !input.streaming.isEmpty {
-        streamed = true
-        built = build(turn, key: key, streaming: input.streaming, context: context)
-      } else if let cached = cache[turn.id], cached.key == key, isCurrent(cached, context: context) {
+      if let cached = cache[turn.id], cached.key == key, isCurrent(cached, context: context) {
         built = cached.built
       } else {
         built = build(turn, key: key, streaming: [], context: context)
@@ -479,42 +493,67 @@ struct TranscriptBuilder {
       showsActivity = showsActivity || built.showsActivity
     }
 
-    context.isRunning = true
-    context.activity = nil
-    context.runs = []
+    // Agents still running after their turn, other than those the task list card counts under its step.
+    let shownInCard = card.contains { $0.state == .waiting }
+    let working = isLastRunning || !input.isLive ? 0 : context.agents.values.count { task in
+      task.kind == .agent && task.parentId == nil && task.status.isActive && !(shownInCard && plan.agentSteps[task.id] == plan.steps.firstIndex { $0.status == .inProgress })
+    }
+    let isQueuedBehind = isLastRunning && turns.last?.prompt != nil
+    let tail = Tail(prefixCount: elements.count, running: running, context: context, placed: placed, showsActivity: showsActivity, isQueuedBehind: isQueuedBehind, working: working)
+    self.tail = tail
+
+    if !elements.isEmpty { elements[0].spacing = 0 }
+
+    return elements + tailElements(for: input, tail: tail)
+  }
+
+  /// A stream update can only change the running turn and the elements after it.
+  func streamingElements(for input: TranscriptInput) -> (start: Int, elements: [TranscriptElement])? {
+    tail.map { ($0.prefixCount, tailElements(for: input, tail: $0)) }
+  }
+
+  private func tailElements(for input: TranscriptInput, tail: Tail) -> [TranscriptElement] {
+    var context = tail.context
+    var elements: [TranscriptElement] = []
+    var placed = tail.placed
+    var showsActivity = tail.showsActivity
+
+    if let (turn, key) = tail.running {
+      let built = build(turn, key: key, streaming: input.streaming, context: context)
+      elements += built.elements
+      placed.formUnion(built.placed)
+      showsActivity = showsActivity || built.showsActivity
+    }
 
     // Stream events can outrun the frame that opens their turn.
-    if !streamed, input.isLive, !input.streaming.isEmpty {
+    if tail.running == nil, input.isLive, !input.streaming.isEmpty {
+      context.isRunning = true
+      context.activity = nil
+      context.runs = []
       elements += blocks(entries(turnId: "tail", items: [], streaming: input.streaming, context: context), tasks: [], context: context).elements
     }
 
     let activity = showsActivity ? nil : input.activity.map { TranscriptElement(id: "activity", kind: .activity(text: $0.text, since: $0.since)) }
 
-    if let activity, isQueuedBehind { elements.append(activity) }
+    if let activity, tail.isQueuedBehind { elements.append(activity) }
 
     for prompt in input.sent {
       let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
       elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
     }
 
-    if isQueuedBehind, !input.sent.isEmpty { elements.append(TranscriptElement(id: "sendNow", kind: .sendNow, spacing: 6)) }
+    if tail.isQueuedBehind, !input.sent.isEmpty { elements.append(TranscriptElement(id: "sendNow", kind: .sendNow, spacing: 6)) }
 
-    if let activity, !isQueuedBehind { elements.append(activity) }
+    if let activity, !tail.isQueuedBehind { elements.append(activity) }
 
-    // Agents still running after their turn, other than those the task list card counts under its step.
-    let shownInCard = card.contains { $0.state == .waiting }
-    let working = isLastRunning || !input.isLive ? 0 : context.agents.values.count { task in
-      task.kind == .agent && task.parentId == nil && task.status.isActive && !(shownInCard && plan.agentSteps[task.id] == plan.steps.firstIndex { $0.status == .inProgress })
-    }
-
-    if working > 0 { elements.append(TranscriptElement(id: "working", kind: .status(subagentsWorking(working)), spacing: 30)) }
+    if tail.working > 0 { elements.append(TranscriptElement(id: "working", kind: .status(subagentsWorking(tail.working)), spacing: 30)) }
 
     // A subagent's request has no row on the main thread, so its card goes last.
     for request in input.pending where !placed.contains(request.requestId) {
       elements.append(TranscriptElement(id: "permission/\(request.requestId)", kind: .permission(requestId: request.requestId)))
     }
 
-    if !elements.isEmpty { elements[0].spacing = 0 }
+    if tail.prefixCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
 
     return elements
   }

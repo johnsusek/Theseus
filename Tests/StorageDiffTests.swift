@@ -116,6 +116,27 @@ struct TranscriptTextTests {
     #expect(text.element(at: 5)?.id == "b")
   }
 
+  @Test func suffixUpdatesKeepOffsetsAfterDisjointEditsAndRemoval() {
+    var text = TranscriptText()
+    let storage = NSMutableAttributedString()
+    let prefix = [element("first", "First"), element("empty", "")]
+    let tail = [element("left", "Small"), element("middle", "Keep"), element("right", "Old")]
+    _ = text.update(to: prefix + tail, in: storage, render: render)
+
+    let updated = [element("left", "A longer reply"), tail[1], element("right", "New")]
+    let writes = text.update(to: updated, from: prefix.count, in: storage, render: render)
+
+    #expect(writes.allSatisfy { $0.location > 5 })
+    #expect(storage.isEqual(to: whole(prefix + updated)))
+    #expect(text.range(of: "middle", in: storage.length)?.location == 21)
+
+    _ = text.update(to: [], from: prefix.count, in: storage, render: render)
+    #expect(storage.isEqual(to: whole(prefix)))
+
+    _ = text.update(to: tail, from: prefix.count, in: storage, render: render)
+    #expect(storage.isEqual(to: whole(prefix + tail)))
+  }
+
   @Test func rerenderRewritesOnlyMarkedElements() {
     var text = TranscriptText()
     let storage = NSMutableAttributedString()

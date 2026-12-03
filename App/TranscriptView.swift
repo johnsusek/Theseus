@@ -72,6 +72,7 @@ final class TranscriptView: NSView {
   private var hoveredTurn: Int?
   /// The buttons under the prompt bubble the pointer is on.
   private var promptActions: PromptActionsView?
+  private var suspendedScroll: (origin: NSPoint, pinned: Bool, selection: [NSValue])?
 
   private var isActive: Bool { layoutDelegate.state.isActive }
   private var isAtBottom: Bool { scrollView.contentView.bounds.maxY >= textView.frame.maxY + scrollView.contentInsets.bottom - 4 }
@@ -188,7 +189,43 @@ final class TranscriptView: NSView {
     cardStates = cardStates.filter { state in requests.contains { $0.requestId == state.key } }
     update(keepsPosition: false)
 
+    if let saved = suspendedScroll {
+      suspendedScroll = nil
+      isPinned = saved.pinned
+
+      if saved.pinned {
+        scrollToBottom()
+      } else {
+        scrollView.contentView.scroll(to: scrollView.contentView.constrainBoundsRect(NSRect(origin: saved.origin, size: scrollView.contentView.bounds.size)).origin)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+      }
+
+      let length = textView.textStorage?.length ?? 0
+      let selection = saved.selection.filter { NSMaxRange($0.rangeValue) <= length }
+
+      if !selection.isEmpty { textView.selectedRanges = selection }
+    }
+
     if let arrived, isPinned { reveal("permission/\(arrived.requestId)") }
+  }
+
+  func showStreaming(_ blocks: [StreamingMessage.Block]) {
+    guard blocks != input.streaming else { return }
+
+    input.streaming = blocks
+    update(keepsPosition: false, streamingOnly: true)
+  }
+
+  /// Releases the rendered document while keeping the reader's place and open rows.
+  func suspend() {
+    guard suspendedScroll == nil, let content = textView.textContentStorage, let storage = content.textStorage else { return }
+
+    suspendedScroll = (scrollView.contentView.bounds.origin, isPinned, textView.selectedRanges)
+    input = TranscriptInput()
+    builder.discardCache()
+    text = TranscriptText()
+    hoverPrompt(nil)
+    content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
   }
 
   /// Session > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
@@ -238,19 +275,24 @@ final class TranscriptView: NSView {
 
   /// Rebuilds the elements and replaces the text of those that changed. Text above a change is not touched, so a selection there stays.
   /// `keepsPosition` is for a change the user made by clicking, which should not move what is under the pointer.
-  private func update(keepsPosition: Bool) {
+  private func update(keepsPosition: Bool, streamingOnly: Bool = false) {
     guard let content = textView.textContentStorage, let storage = content.textStorage else { return assertionFailure("The transcript fell back to TextKit 1") }
 
     // Letting go of the bottom first keeps the resize that follows from scrolling the clicked row away.
     if keepsPosition { isPinned = false }
 
+    let (start, elements) = (streamingOnly ? builder.streamingElements(for: input) : nil) ?? (0, builder.elements(for: input))
+    var written: [NSRange] = []
+
     content.performEditingTransaction {
-      let written = text.update(to: builder.elements(for: input), in: storage) { renderer.attributedString(for: $0) }
+      written = text.update(to: elements, from: start, in: storage) { renderer.attributedString(for: $0) }
 
       if !isActive {
         for range in written { tint(storage, in: range) }
       }
     }
+
+    if written.isEmpty, !keepsPosition { return }
 
     layoutSubtreeIfNeeded()
     // The prompt can move or go; the next pointer move puts the buttons back.

@@ -328,7 +328,7 @@ final class BrowserToolbox {
       let count = input["lines"] ?? 50
       guard let lines = count.int, lines >= 0 else { throw ToolFailure("lines must be a nonnegative integer.") }
 
-      return HostToolResult(servers.logText(server, lines: lines, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
+      return HostToolResult(await servers.logText(server, lines: lines, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
     }
   }
 

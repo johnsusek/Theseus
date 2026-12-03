@@ -137,7 +137,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     guard conversation !== previous else { return }
 
+    previous?.setShown(false)
     split.slot.show(conversation.content)
+    conversation.setShown(true)
     previous?.viewer.place()
     conversation.viewer.place()
     showChanges(of: conversation.session)

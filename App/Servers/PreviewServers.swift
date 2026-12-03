@@ -255,12 +255,12 @@ final class PreviewServers {
       let answered = await Self.answers(server.url)
       try Task.checkCancellation()
 
-      if let ending = server.ending { throw ToolFailure("\(server.name) \(ending) before \(server.url.absoluteString) answered.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))") }
+      if let ending = server.ending { throw ToolFailure("\(server.name) \(ending) before \(server.url.absoluteString) answered.\n\(await logText(server, lines: 30, onlyErrors: false, search: nil))") }
       if server.isStopping { throw ToolFailure("\(server.name) was stopped before \(server.url.absoluteString) answered.") }
       if answered { return }
 
       guard ContinuousClock.now < deadline else {
-        let failure = ToolFailure("\(server.name) did not answer at \(server.url.absoluteString) within 60 s, so it was stopped.\n\(logText(server, lines: 30, onlyErrors: false, search: nil))")
+        let failure = ToolFailure("\(server.name) did not answer at \(server.url.absoluteString) within 60 s, so it was stopped.\n\(await logText(server, lines: 30, onlyErrors: false, search: nil))")
         fail(server, failure)
         stop(server)
         throw failure
@@ -434,11 +434,29 @@ final class PreviewServers {
   }
 
   /// The end of the server's output, optionally only the lines that look like errors or that contain `search`.
-  func logText(_ server: Server, lines: Int, onlyErrors: Bool, search: String?) -> String {
-    guard let data = try? Data(contentsOf: server.log) else { return "(no output yet)" }
+  func logText(_ server: Server, lines: Int, onlyErrors: Bool, search: String?) async -> String {
+    await Self.readLog(server.log, lines: lines, onlyErrors: onlyErrors, search: search)
+  }
+
+  @concurrent
+  static func readLog(_ file: URL, lines: Int, onlyErrors: Bool, search: String?) async -> String {
+    guard let handle = try? FileHandle(forReadingFrom: file) else { return "(no output yet)" }
+    defer { try? handle.close() }
+
+    let limit = 512 * 1024
+    let data: Data
+
+    do {
+      let end = try handle.seekToEnd()
+      let start = end > limit ? end - UInt64(limit) : 0
+      try handle.seek(toOffset: start)
+      data = try handle.read(upToCount: Int(end - start)) ?? Data()
+    } catch {
+      return "(no output yet)"
+    }
 
     let errorWords = ["error", "exception", "failed", "fatal"]
-    let kept = String(decoding: data.suffix(512 * 1024), as: UTF8.self).replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "").trimmingCharacters(in: .newlines).split(separator: "\n", omittingEmptySubsequences: false).map(String.init).filter { line in
+    let kept = String(decoding: data, as: UTF8.self).replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "").trimmingCharacters(in: .newlines).split(separator: "\n", omittingEmptySubsequences: false).map(String.init).filter { line in
       (!onlyErrors || errorWords.contains { line.localizedCaseInsensitiveContains($0) }) && (search.map { line.localizedCaseInsensitiveContains($0) } ?? true)
     }
 

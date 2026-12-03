@@ -32,11 +32,11 @@ extension Session {
       return owner.isBusy ? .running : .finished
     }
 
-    guard let live else { return transcript.turns.last?.status == .failed ? .failed : .closed }
+    guard let live else { return lastTurnStatus == .failed ? .failed : .closed }
 
     if live.isRunning, request != nil || live.state == .requiresAction { return .waiting }
 
-    if live.exit.map({ $0.failure != nil || ($0.code ?? 0) != 0 }) == true || transcript.turns.last?.status == .failed { return .failed }
+    if live.exit.map({ $0.failure != nil || ($0.code ?? 0) != 0 }) == true || lastTurnStatus == .failed { return .failed }
 
     if live.isRunning, live.state == .running { return .running }
 
@@ -88,13 +88,13 @@ extension Session {
 
   /// The title, else the first prompt, cut to one line.
   var rowTitle: String {
-    let source = title ?? transcript.turns.lazy.compactMap { $0.prompt?.text }.first ?? ""
+    let source = title ?? firstPrompt ?? ""
     let line = source.split(whereSeparator: \.isNewline).first?.trimmingCharacters(in: .whitespaces) ?? ""
     return line.isEmpty ? String(localized: .conversationNew) : line
   }
 
   /// When anything last happened: the transcript's date on disk, or the newest turn of a live process.
-  var lastActive: Date { max(updatedAt, transcript.turns.last?.startedAt ?? .distantPast) }
+  var lastActive: Date { max(updatedAt, lastTurnStartedAt ?? .distantPast) }
 }
 
 /// A conversation that has written nothing and run no turn is still starting, so lists leave it out, and archived sessions unless asked.

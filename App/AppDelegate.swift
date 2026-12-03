@@ -44,12 +44,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       NSApp.dockTile.badgeLabel = waiting == 0 ? nil : "\(waiting)"
     }
 
-    // Follows the sessions a terminal or another app has open, and which ones the desktop app has shown.
+    // Process registrations can outlive a process, so check them even when their files stay put.
     Task {
-      while true {
+      while !Task.isCancelled {
         await workspace.readOwners()
-        await workspace.readDesktop()
         try? await Task.sleep(for: .seconds(1))
+      }
+    }
+
+    Task { [workspace] in
+      let directory = workspace.desktopSessionsDirectory
+
+      for await _ in treeChanges(in: directory.deletingLastPathComponent().deletingLastPathComponent(), matching: directory) {
+        await workspace.readDesktop()
       }
     }
 

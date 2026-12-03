@@ -94,7 +94,6 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
   }
 
   /// The end of the server's output, as the footer's filter says.
-  func logText(_ server: PreviewServers.Server) -> String { runner.logText(server, lines: 500, onlyErrors: onlyErrors, search: nil) }
 
   func openLogFile(_ id: PanelRows.Source) {
     if let server = server(id) { NSWorkspace.shared.open(server.log) }

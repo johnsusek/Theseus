@@ -93,6 +93,7 @@ func commonPrefixLength(_ first: NSAttributedString, _ second: NSAttributedStrin
 struct TranscriptText {
   private struct Entry {
     var element: TranscriptElement
+    var start: Int
     /// The UTF-16 length of the element's text with the newline that ends it. Zero for an element that renders nothing.
     var length: Int
     /// That newline with its attributes, to put back when the element stops being the last one.
@@ -104,31 +105,36 @@ struct TranscriptText {
   /// Changes `storage` to hold `fresh`, rendering only the elements that changed, and returns the ranges it wrote.
   /// `render` gives an element's text ended by a newline. Text that an edit shares with what is already there is not
   /// written again, so a streaming reply rewrites only its tail and an element in front of an appended one is not touched.
-  mutating func update(to fresh: [TranscriptElement], in storage: NSMutableAttributedString, render: (TranscriptElement) -> NSAttributedString) -> [NSRange] {
-    let starts = entries.reduce(into: [0]) { starts, entry in starts.append(starts[starts.count - 1] + entry.length) }
-    let total = starts[starts.count - 1]
+  mutating func update(to fresh: [TranscriptElement], from start: Int = 0, in storage: NSMutableAttributedString, render: (TranscriptElement) -> NSAttributedString) -> [NSRange] {
+    let total = entries.last.map { $0.start + $0.length } ?? 0
     var edits: [ElementEdit] = []
     var written: [NSRange] = []
 
+    func offset(_ index: Int) -> Int { index == entries.count ? total : entries[index].start }
+
     // Edits with only empty elements between them touch the same characters, so they become one.
-    for edit in elementEdits(from: entries.map(\.element), to: fresh) {
-      if let last = edits.last, starts[edit.old.upperBound] == starts[last.old.lowerBound] {
+    for relative in elementEdits(from: entries[start...].map(\.element), to: fresh) {
+      let edit = ElementEdit(old: (relative.old.lowerBound + start)..<(relative.old.upperBound + start), new: relative.new)
+
+      if let last = edits.last, offset(edit.old.upperBound) == offset(last.old.lowerBound) {
         edits[edits.count - 1] = ElementEdit(old: edit.old.lowerBound..<last.old.upperBound, new: edit.new.lowerBound..<last.new.upperBound)
       } else {
         edits.append(edit)
       }
     }
 
-    for edit in edits {
+    let bounds = edits.map { offset($0.old.lowerBound)..<offset($0.old.upperBound) }
+
+    for (edit, characters) in zip(edits, bounds) {
       let pieces = edit.new.map { render(fresh[$0]) }
       let text = NSMutableAttributedString()
-      let lower = starts[edit.old.lowerBound]
-      var range = NSRange(location: lower, length: starts[edit.old.upperBound] - lower)
+      let lower = characters.lowerBound
+      var range = NSRange(location: lower, length: characters.count)
 
       for piece in pieces { text.append(piece) }
 
       // The last edit reaches the end of the text, where the storage is one newline short.
-      if starts[edit.old.upperBound] == total {
+      if characters.upperBound == total {
         let start = min(lower, storage.length)
 
         if text.length > 0 {
@@ -155,22 +161,36 @@ struct TranscriptText {
       written = written.map { NSRange(location: $0.location + replacement.length - change.length, length: $0.length) }
       written.append(NSRange(location: change.location, length: replacement.length))
       entries.replaceSubrange(edit.old, with: zip(edit.new, pieces).map { index, piece in
-        Entry(element: fresh[index], length: piece.length, terminator: piece.length > 0 ? piece.attributedSubstring(from: NSRange(location: piece.length - 1, length: 1)) : NSAttributedString())
+        Entry(element: fresh[index], start: lower, length: piece.length, terminator: piece.length > 0 ? piece.attributedSubstring(from: NSRange(location: piece.length - 1, length: 1)) : NSAttributedString())
       })
+    }
+
+    if let first = edits.last?.old.lowerBound {
+      updateOffsets(from: first)
     }
 
     return written
   }
 
+  private mutating func updateOffsets(from first: Int) {
+    var start = first == 0 ? 0 : entries[first - 1].start + entries[first - 1].length
+
+    for index in first..<entries.count {
+      entries[index].start = start
+      start += entries[index].length
+    }
+  }
+
   /// Renders again the elements whose text in `storage` has `key`, such as tables laid out for a column width that changed.
   mutating func rerender(having key: NSAttributedString.Key, in storage: NSMutableAttributedString, render: (TranscriptElement) -> NSAttributedString) -> [NSRange] {
-    let starts = entries.reduce(into: [0]) { starts, entry in starts.append(starts[starts.count - 1] + entry.length) }
     var written: [NSRange] = []
 
     // From the end back, so the elements still to visit keep their offsets.
     for index in entries.indices.reversed() {
       // The last element's newline is not in the storage.
-      let range = NSRange(location: starts[index], length: min(starts[index + 1], storage.length) - starts[index])
+      let entry = entries[index]
+      let end = entry.start + entry.length
+      let range = NSRange(location: entry.start, length: min(end, storage.length) - entry.start)
       var hasKey = false
 
       guard range.length > 0 else { continue }
@@ -185,7 +205,7 @@ struct TranscriptText {
       let piece = render(entries[index].element)
       guard piece.length > 0 else { continue }
 
-      let text = starts[index + 1] > storage.length ? piece.attributedSubstring(from: NSRange(location: 0, length: piece.length - 1)) : piece
+      let text = end > storage.length ? piece.attributedSubstring(from: NSRange(location: 0, length: piece.length - 1)) : piece
       let shared = commonPrefixLength(storage.attributedSubstring(from: range), text)
       let change = NSRange(location: range.location + shared, length: range.length - shared)
       let replacement = text.attributedSubstring(from: NSRange(location: shared, length: text.length - shared))
@@ -197,6 +217,8 @@ struct TranscriptText {
       entries[index].terminator = piece.attributedSubstring(from: NSRange(location: piece.length - 1, length: 1))
     }
 
+    if !written.isEmpty { updateOffsets(from: 0) }
+
     return written
   }
 
@@ -205,26 +227,10 @@ struct TranscriptText {
 
   /// Where an element's text is in a storage of `length` characters.
   func range(of id: String, in length: Int) -> NSRange? {
-    var location = 0
-
-    for entry in entries {
-      if entry.element.id == id { return NSRange(location: location, length: min(entry.length, length - location)) }
-
-      location += entry.length
-    }
-
-    return nil
+    entries.first { $0.element.id == id }.map { NSRange(location: $0.start, length: min($0.length, length - $0.start)) }
   }
 
   func element(at offset: Int) -> TranscriptElement? {
-    var end = 0
-
-    for entry in entries {
-      end += entry.length
-
-      if offset < end { return entry.element }
-    }
-
-    return entries.last?.element
+    (entries.first { offset < $0.start + $0.length } ?? entries.last)?.element
   }
 }

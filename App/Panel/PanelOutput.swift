@@ -7,8 +7,14 @@ final class PanelOutput: NSView {
   private let panel: BottomPanel
   private let scroll = NSTextView.scrollableTextView()
   /// The server and filter the text is from. A change of either shows the end of the new text.
-  private var logServer: String?
-  private var logOnlyErrors = false
+  private struct LogSelection: Equatable {
+    let server: String
+    let onlyErrors: Bool
+  }
+
+  private var logSelection: LogSelection?
+  private var displayedLog: LogSelection?
+  private var readingLog: Task<Void, Never>?
   private var text: NSTextView { scroll.documentView as! NSTextView }
 
   var terminalHasFocus: Bool { terminal.map { ($0.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true } ?? false }
@@ -55,16 +61,34 @@ final class PanelOutput: NSView {
     }
 
     scroll.isHidden = selected != nil
-    guard let server else { return }
+    let selection = server.map { LogSelection(server: $0.id, onlyErrors: panel.onlyErrors) }
 
-    let output = panel.logText(server)
-    let isNewLog = server.id != logServer || panel.onlyErrors != logOnlyErrors
+    if logSelection != selection {
+      readingLog?.cancel()
+      readingLog = nil
+      logSelection = selection
+    }
+
+    guard let selection, let server, readingLog == nil else { return }
+
+    readingLog = Task { [weak self, file = server.log] in
+      let output = await PreviewServers.readLog(file, lines: 500, onlyErrors: selection.onlyErrors, search: nil)
+      guard !Task.isCancelled, let self else { return }
+
+      readingLog = nil
+      guard panel.isShown, panel.selectedServer?.id == selection.server, panel.onlyErrors == selection.onlyErrors else { return }
+
+      show(output, for: selection)
+    }
+  }
+
+  private func show(_ output: String, for selection: LogSelection) {
+    let isNewLog = selection != displayedLog
     guard isNewLog || text.string != output else { return }
 
     let followsEnd = isNewLog || scroll.contentView.bounds.maxY >= text.frame.maxY - 4
 
-    logServer = server.id
-    logOnlyErrors = panel.onlyErrors
+    displayedLog = selection
     text.string = output
 
     if followsEnd { text.scrollToEndOfDocument(nil) }

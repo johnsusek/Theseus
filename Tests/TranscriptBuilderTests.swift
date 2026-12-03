@@ -11,6 +11,25 @@ struct TranscriptBuilderTests {
     return builder.elements(for: TranscriptInput(transcript: transcript, streaming: streaming, isLive: isLive)).map(\.shape)
   }
 
+  @Test func streamingSuffixMatchesAFullBuild() throws {
+    let past = [prompt("Earlier"), said("An earlier reply."), finished()]
+    let frames = past + [prompt("Now", at: "10:05:00"), said("Starting.")]
+
+    for transcript in [try transcript(past), try transcript(frames), Transcript()] {
+      var builder = makeBuilder()
+      var input = TranscriptInput(transcript: transcript, isLive: true, sent: [SentPrompt(uuid: "queued", text: "Next")])
+      let original = builder.elements(for: input)
+
+      for blocks: [StreamingMessage.Block] in [[.text("Partial")], [.text("Partial reply"), .thinking("Next")], []] {
+        input.streaming = blocks
+        let tail = try #require(builder.streamingElements(for: input))
+        var fresh = makeBuilder()
+
+        #expect(Array(original.prefix(tail.start)) + tail.elements == fresh.elements(for: input))
+      }
+    }
+  }
+
   @Test func turnReadsPromptReplyToolsAndFooter() throws {
     let transcript = try transcript([
       prompt("Add dates"),
