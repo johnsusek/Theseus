@@ -22,7 +22,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"))) {
     self.workspace = workspace
     super.init()
-    Markdown.codeButtons = CodeButtonsView.attachment
     workspace.hostServers = { [unowned self] session in HostTools.servers(for: session, app: self) }
     workspace.appendSystemPrompt = HostTools.prompt
   }

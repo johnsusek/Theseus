@@ -26,35 +26,18 @@ private func copyShowingCheck(_ text: String, from button: NSButton) {
   }
 }
 
-/// Copy, and Run for a shell block, at the end of a code block's first line. Run goes up the responder chain to the conversation.
+/// Copy, and Run for a shell block, over the end of a code block's first line while the pointer is on the block. Run goes up the responder chain to the conversation.
 final class CodeButtonsView: NSView {
-  let code: String
-  private static let shells: Set = ["bash", "sh", "zsh", "shell", "console"]
-  private static var attachments: [String: (attachment: NSTextAttachment, width: CGFloat)] = [:]
+  let block: CodeBlockValue
 
-  /// The buttons for a block, shared by every render of the same code so unchanged text compares equal.
-  static func attachment(code: String, language: String?) -> (attachment: NSTextAttachment, width: CGFloat) {
-    let key = (language ?? "") + "\n" + code
-
-    if let made = attachments[key] { return made }
-
-    if attachments.count > 500 { attachments = [:] }
-
-    let isRunnable = shells.contains(language?.lowercased() ?? "")
-    let size = NSSize(width: isRunnable ? 44 : 22, height: 18)
-    let made: (attachment: NSTextAttachment, width: CGFloat) = (ViewAttachment(size: size) { CodeButtonsView(code: code, isRunnable: isRunnable) }, size.width)
-    attachments[key] = made
-    return made
-  }
-
-  private init(code: String, isRunnable: Bool) {
-    self.code = code
-    super.init(frame: NSRect(x: 0, y: 0, width: isRunnable ? 44 : 22, height: 18))
+  init(block: CodeBlockValue) {
+    self.block = block
+    super.init(frame: NSRect(x: 0, y: 0, width: TranscriptStyle.codeButtonsWidth(language: block.language), height: 18))
 
     let copyButton = symbolButton("doc.on.doc", label: String(localized: .transcriptCopy), target: self, action: #selector(copyCode(_:)))
     addSubview(copyButton)
 
-    if isRunnable {
+    if TranscriptStyle.isShell(block.language) {
       let run = symbolButton("play", label: String(localized: .transcriptRunInTerminal), target: self, action: #selector(run(_:)))
       addSubview(run)
       copyButton.frame.origin.x = 22
@@ -64,7 +47,7 @@ final class CodeButtonsView: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("CodeButtonsView is built in code") }
 
-  @objc private func copyCode(_ sender: NSButton) { copyShowingCheck(code, from: sender) }
+  @objc private func copyCode(_ sender: NSButton) { copyShowingCheck(block.code, from: sender) }
 
   @objc private func run(_ sender: NSButton) { NSApp.sendAction(#selector(ConversationController.runInTerminal(_:)), to: nil, from: self) }
 }

@@ -54,6 +54,18 @@ struct TranscriptRendererTests {
     #expect(paragraphStyle(text)?.tailIndent == CGFloat(-Decoration.bubbleInset))
   }
 
+  @Test func shellRunsHoldOnlyTheirCommandAndOutput() {
+    let text = renderer.attributedString(for: TranscriptElement(id: "s", kind: .shell(command: "ls", output: "a.txt\nb.txt")))
+    let output = (text.string as NSString).range(of: "a.txt").location
+    let decoration = (text.attribute(.decoration, at: output, effectiveRange: nil) as? DecorationValue)?.decoration
+
+    #expect(text.string == "ls\na.txt\nb.txt\n")
+    #expect((text.attribute(.codeBlock, at: 0, effectiveRange: nil) as? CodeBlockValue)?.code == "ls")
+    // The output draws its terminal symbol where a block's buttons go, and offers none.
+    #expect(decoration?.symbol == "apple.terminal")
+    #expect(text.attribute(.codeBlock, at: output, effectiveRange: nil) == nil)
+  }
+
   @Test func toolRowTogglesAndTintsItsLineCounts() {
     let row = ToolRow(id: "t1", verb: "Edited", target: "A.swift", added: 12, removed: 3, isExpanded: false, tooltip: "/tmp/A.swift")
     let text = renderer.attributedString(for: TranscriptElement(id: "t1", kind: .tool(row)))
@@ -166,8 +178,9 @@ struct TranscriptRendererTests {
   @Test func decoratedTextCanBeArchived() throws {
     let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .reply("> quoted\n\n```swift\nlet code = 1\n```")))
     let data = try NSKeyedArchiver.archivedData(withRootObject: text, requiringSecureCoding: false)
-    let copy = try #require(try NSKeyedUnarchiver.unarchivedObject(ofClasses: [NSAttributedString.self, DecorationValue.self, NSParagraphStyle.self, NSFont.self, NSColor.self, NSTextTab.self], from: data) as? NSAttributedString)
+    let copy = try #require(try NSKeyedUnarchiver.unarchivedObject(ofClasses: [NSAttributedString.self, DecorationValue.self, CodeBlockValue.self, NSParagraphStyle.self, NSFont.self, NSColor.self, NSTextTab.self], from: data) as? NSAttributedString)
 
     #expect((copy.attribute(.decoration, at: copy.length - 2, effectiveRange: nil) as? DecorationValue)?.decoration.fill == .code)
+    #expect((copy.attribute(.codeBlock, at: copy.length - 2, effectiveRange: nil) as? CodeBlockValue)?.code == "let code = 1")
   }
 }

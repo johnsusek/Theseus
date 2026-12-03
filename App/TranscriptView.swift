@@ -73,6 +73,8 @@ final class TranscriptView: NSView {
   private var hoveredTurn: Int?
   /// The buttons under the prompt bubble the pointer is on.
   private var promptActions: PromptActionsView?
+  /// The buttons on the code block the pointer is on.
+  private var codeButtons: CodeButtonsView?
   private var suspendedScroll: (origin: NSPoint, pinned: Bool, selection: [NSValue])?
 
   private var isActive: Bool { layoutDelegate.state.isActive }
@@ -105,6 +107,7 @@ final class TranscriptView: NSView {
       let element = offset.flatMap { text.element(at: $0) }
       hover(element?.turn)
       hoverPrompt(element)
+      hoverCode()
     }
 
     renderer.card = { [unowned self] element in card(for: element) }
@@ -234,6 +237,7 @@ final class TranscriptView: NSView {
     text = TranscriptText()
     hoverPrompt(nil)
     content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
+    hoverCode()
   }
 
   /// Session > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
@@ -311,6 +315,9 @@ final class TranscriptView: NSView {
     } else if isPinned {
       scrollToBottom()
     }
+
+    // A code block's buttons stay through a streaming reply, moved to where the block now is.
+    hoverCode()
   }
 
   /// Renders every element again at the font size View > Font Size set.
@@ -351,6 +358,8 @@ final class TranscriptView: NSView {
         }
       }
     }
+
+    hoverCode()
   }
 
   // MARK: Cards
@@ -451,6 +460,51 @@ final class TranscriptView: NSView {
     actions.frame.origin = NSPoint(x: bubble.maxX + Decoration.bubbleInset - actions.frame.width, y: bubble.maxY + 16)
     textView.addSubview(actions)
     promptActions = actions
+  }
+
+  /// Shows Copy, and Run for a shell block, at the end of the first line of the code block under the pointer, and hides them otherwise.
+  /// The buttons are kept while the pointer stays on the same block, and moved to where its first line is now.
+  private func hoverCode() {
+    let pointer = window.map { textView.convert($0.mouseLocationOutsideOfEventStream, from: nil) }
+    let place = pointer.flatMap { textView.visibleRect.contains($0) ? textView.paragraphOffset(at: $0) : nil }.flatMap(codeButtonsPlace)
+
+    guard let place else {
+      codeButtons?.removeFromSuperview()
+      codeButtons = nil
+      return
+    }
+
+    if codeButtons?.block != place.block {
+      codeButtons?.removeFromSuperview()
+      let buttons = CodeButtonsView(block: place.block)
+      textView.addSubview(buttons)
+      codeButtons = buttons
+    }
+
+    codeButtons?.frame.origin = place.origin
+  }
+
+  /// The code block whose line starts at `offset`, and where its buttons go: flush with its text's right edge, on its first line's baseline.
+  private func codeButtonsPlace(_ offset: Int) -> (block: CodeBlockValue, origin: NSPoint)? {
+    guard let storage = textView.textStorage, let content = textView.textContentStorage, let layout = textView.textLayoutManager, let width = textView.textContainer?.size.width, offset < storage.length else { return nil }
+    guard let block = storage.attribute(.codeBlock, at: offset, effectiveRange: nil) as? CodeBlockValue else { return nil }
+
+    let string = storage.string as NSString
+    var start = offset
+
+    func decoration(at offset: Int) -> Decoration? { (storage.attribute(.decoration, at: offset, effectiveRange: nil) as? DecorationValue)?.decoration }
+
+    while start > 0, decoration(at: start)?.roundsTop != true { start = string.paragraphRange(for: NSRange(location: start - 1, length: 0)).location }
+
+    guard let right = decoration(at: start)?.right, let location = content.location(content.documentRange.location, offsetBy: start) else { return nil }
+
+    layout.ensureLayout(for: NSTextRange(location: location))
+    guard let fragment = layout.textLayoutFragment(for: location), let line = fragment.textLineFragments.first else { return nil }
+
+    // The buttons reach 3 points under the baseline, as an attachment of their height would.
+    let baseline = fragment.layoutFragmentFrame.minY + line.typographicBounds.minY + line.glyphOrigin.y
+    let origin = NSPoint(x: textView.textContainerOrigin.x + width - right - Decoration.codeInset - TranscriptStyle.codeButtonsWidth(language: block.language), y: textView.textContainerOrigin.y + baseline + 3 - 18)
+    return (block, origin)
   }
 
   /// The cards of one kind now in the text view.

@@ -434,7 +434,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   // MARK: Commands
 
   @objc func runInTerminal(_ sender: CodeButtonsView) {
-    host.runInTerminal(sender.code, in: folder)
+    host.runInTerminal(sender.block.code, in: folder)
   }
 
   @objc func stopSession(_ sender: Any?) {

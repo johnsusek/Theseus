@@ -136,7 +136,6 @@ final class TranscriptTextView: NSTextView {
   }
 
   /// The selection without the characters that stand in for views, and with line separators as newlines.
-  /// A code block's buttons follow a tab at the end of its first line, or of its first wrapped line, and table rows wrap with line separators.
   func copiedSelection() -> NSAttributedString {
     let text = NSMutableAttributedString()
     let storage = attributedString()
@@ -157,8 +156,8 @@ final class TranscriptTextView: NSTextView {
       text.replaceCharacters(in: line, with: String(copy))
     }
 
-    // A code block's first line that wraps breaks after its buttons, a break the code does not have.
-    for (target, replacement) in [("\t\u{FFFC}\u{2028}", ""), ("\t\u{FFFC}", ""), ("\u{FFFC}", ""), ("\u{2028}", "\n")] {
+    // A tool row's thumbnails follow a tab to the column's right edge, which goes with them.
+    for (target, replacement) in [("\t\u{FFFC}", ""), ("\u{FFFC}", ""), ("\u{2028}", "\n")] {
       text.mutableString.replaceOccurrences(of: target, with: replacement, options: [], range: NSRange(location: 0, length: text.length))
     }
 
@@ -191,7 +190,7 @@ final class TranscriptTextView: NSTextView {
   }
 
   /// The character offset where the paragraph at `point` starts.
-  private func paragraphOffset(at point: NSPoint) -> Int? {
+  func paragraphOffset(at point: NSPoint) -> Int? {
     guard let content = textContentStorage, let hit = fragment(at: point) else { return nil }
 
     return content.offset(from: content.documentRange.location, to: hit.fragment.rangeInElement.location)

@@ -115,8 +115,7 @@ struct TranscriptRenderer {
       if lines.count > 16 { lines = lines.prefix(16) + ["\u{2026} \((lines.count - 16).formatted()) more lines"] }
 
       let commandLines = command.map { Markdown.codeLines($0, language: "bash", left: 0, right: 0, before: 0, width: columnWidth) } ?? []
-      let badge = TranscriptStyle.symbol("apple.terminal", pointSize: 12, in: TranscriptStyle.code)
-      return commandLines + Markdown.codeLines(lines.joined(separator: "\n"), language: language, left: 0, right: 0, before: commandLines.isEmpty ? 0 : 6, color: .secondaryLabelColor, width: columnWidth, badge: badge)
+      return commandLines + Markdown.codeLines(lines.joined(separator: "\n"), language: language, left: 0, right: 0, before: commandLines.isEmpty ? 0 : 6, color: .secondaryLabelColor, width: columnWidth, symbol: "apple.terminal")
     case .question(let questions):
       var paragraphs: [Paragraph] = []
 

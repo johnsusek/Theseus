@@ -16,6 +16,8 @@ extension NSAttributedString.Key {
   static let copyText = NSAttributedString.Key("Theseus.copyText")
   /// On an inline code span, which the layout draws on a rounded chip.
   static let inlineCode = NSAttributedString.Key("Theseus.inlineCode")
+  /// A `CodeBlockValue`, on each line of a code block that shows Copy and Run while the pointer is on it.
+  static let codeBlock = NSAttributedString.Key("Theseus.codeBlock")
 }
 
 /// What the layout draws behind one paragraph: a slice of a bubble, code block or diff, a group's border, quote bars, a rule.
@@ -74,6 +76,14 @@ struct Decoration: Hashable, Sendable, Codable {
   var box: Box?
   var quoteBars: [CGFloat] = []
   var rule: Rule?
+  /// An SF Symbol drawn at the right end of a code block's first line, such as a command output's terminal.
+  var symbol: String?
+
+  /// A gray SF Symbol the size of a code block's text.
+  static func image(_ symbol: String) -> NSImage? {
+    let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular).applying(NSImage.SymbolConfiguration(hierarchicalColor: .secondaryLabelColor))
+    return NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+  }
 }
 
 /// A `Decoration` as an attribute value. AppKit archives attributed text for Look Up, Share and Services,
@@ -99,6 +109,34 @@ final class DecorationValue: NSObject, NSSecureCoding {
   override var hash: Int { decoration.hashValue }
 
   override func isEqual(_ object: Any?) -> Bool { (object as? DecorationValue)?.decoration == decoration }
+}
+
+/// A code block's code and language as an attribute value, an object for the same reason as `DecorationValue`.
+final class CodeBlockValue: NSObject, NSSecureCoding {
+  static var supportsSecureCoding: Bool { true }
+  let code: String
+  let language: String?
+
+  init(code: String, language: String?) {
+    self.code = code
+    self.language = language
+  }
+
+  init?(coder: NSCoder) {
+    guard let code = coder.decodeObject(of: NSString.self, forKey: "code") else { return nil }
+
+    self.code = code as String
+    language = coder.decodeObject(of: NSString.self, forKey: "language") as String?
+  }
+
+  func encode(with coder: NSCoder) {
+    coder.encode(code, forKey: "code")
+    coder.encode(language, forKey: "language")
+  }
+
+  override var hash: Int { code.hashValue ^ (language?.hashValue ?? 0) }
+
+  override func isEqual(_ object: Any?) -> Bool { (object as? CodeBlockValue).map { $0.code == code && $0.language == language } ?? false }
 }
 
 /// One paragraph of an element. `base` also styles the newline that ends it, which an empty line needs to keep its decoration.
@@ -166,6 +204,10 @@ enum TranscriptStyle {
   }
   static let calloutDigits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
   static let code = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+  /// Whether a code block offers Run beside Copy.
+  static func isShell(_ language: String?) -> Bool { ["bash", "sh", "zsh", "shell", "console"].contains(language?.lowercased() ?? "") }
+  /// How wide a code block's buttons are: Copy, and Run for a shell block.
+  static func codeButtonsWidth(language: String?) -> CGFloat { isShell(language) ? 44 : 22 }
   static let codeLineSpacing = 3.0
   private static var symbols: [String: NSTextAttachment] = [:]
 

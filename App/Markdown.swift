@@ -120,7 +120,7 @@ enum Markdown {
   }
 
   /// A code block still streaming past this many lines shows plain, without buttons, until its fence closes.
-  /// Each delta would otherwise highlight the whole block again, twice for light and dark, and keep a new set of buttons.
+  /// Each delta would otherwise highlight the whole block again, twice for light and dark, and rewrite every line, which carries the code for its buttons.
   private static let plainGrowingLines = 100
 
   private static let blockSpacing = 12.0
@@ -281,62 +281,31 @@ enum Markdown {
   }
 
   /// Monospaced lines on one rounded background, a paragraph per line.
-  /// With a column `width`, the block is only as wide as its widest line.
-  /// Makes the Copy and Run buttons at the end of a code block's first line, and says how wide they are. The app sets it; without it a block has no buttons.
-  static var codeButtons: ((_ code: String, _ language: String?) -> (attachment: NSTextAttachment, width: CGFloat))?
-
-  /// With a column `width`, the block is only as wide as its widest line, and its first line ends in the code buttons.
-  /// A `badge`, such as a command output's terminal symbol, takes the buttons' place, and its block spans the column.
-  static func codeLines(_ source: String, language: String? = nil, left: CGFloat, right: CGFloat, before: CGFloat, color: NSColor = .labelColor, quoteBars: [CGFloat] = [], width: CGFloat = .infinity, badge: NSAttributedString? = nil, hasButtons: Bool = true) -> [Paragraph] {
+  /// With a column `width`, the block is only as wide as its widest line, and its first line leaves room at its end for the
+  /// Copy and Run buttons the transcript shows there while the pointer is on the block.
+  /// A `symbol`, such as a command output's terminal, is drawn where the buttons would go, and its block spans the column.
+  static func codeLines(_ source: String, language: String? = nil, left: CGFloat, right: CGFloat, before: CGFloat, color: NSColor = .labelColor, quoteBars: [CGFloat] = [], width: CGFloat = .infinity, symbol: String? = nil, hasButtons: Bool = true) -> [Paragraph] {
     let lines = source.components(separatedBy: "\n")
     let colored = CodeHighlighter.lines(lines, language: language, font: TranscriptStyle.code, color: color)
-    let buttons = width.isFinite && badge == nil && hasButtons ? codeButtons?(source, language) : nil
-    let trailing = buttons.map { NSAttributedString(attachment: $0.attachment) } ?? badge
-    let gap = 16.0
-    var widest = colored.map { ceil($0.size().width) }.max() ?? 0
-
-    if let buttons { widest = max(widest, ceil(colored[0].size().width) + gap + buttons.width) }
-
-    let right = width.isFinite && badge == nil ? max(right, width - left - widest - 2 * Decoration.codeInset - 1) : right
-
-    // A first line too long for the block wraps, and the buttons would end its last wrapped line, so they end its first one instead.
-    var buttonsAt = colored[0].length
-
-    if let buttons, width.isFinite {
-      let room = width - left - right - 2 * Decoration.codeInset - gap - buttons.width
-      let first = colored[0]
-
-      if ceil(first.size().width) > room, room > 0 {
-        let typesetter = CTTypesetterCreateWithAttributedString(first)
-        var count = CTTypesetterSuggestLineBreak(typesetter, 0, Double(room))
-
-        if count == 0 { count = max(CTTypesetterSuggestClusterBreak(typesetter, 0, Double(room)), 1) }
-
-        if count < first.length {
-          first.insert(NSAttributedString(string: "\u{2028}", attributes: [.font: TranscriptStyle.code]), at: count)
-          buttonsAt = count
-        }
-      }
-    }
+    let hasButtons = width.isFinite && symbol == nil && hasButtons
+    let trailing = hasButtons ? TranscriptStyle.codeButtonsWidth(language: language) : symbol.flatMap(Decoration.image)?.size.width
+    let room = trailing.map { $0 + 16 } ?? 0
+    let widest = max(colored.map { ceil($0.size().width) }.max() ?? 0, ceil(colored[0].size().width) + room)
+    let right = width.isFinite && symbol == nil ? max(right, width - left - widest - 2 * Decoration.codeInset - 1) : right
+    let block = CodeBlockValue(code: source, language: language)
 
     return colored.enumerated().map { index, content in
       let isFirst = index == 0
       let isLast = index == lines.count - 1
       let padding = Decoration.Fill.code.padding
-      // TextKit 2 puts the line spacing above each line, the first included.
-      let style = TranscriptStyle.paragraph(before: isFirst ? before + padding - TranscriptStyle.codeLineSpacing : 0, after: isLast ? padding : 0, indent: left + Decoration.codeInset, tail: right + Decoration.codeInset, lineSpacing: TranscriptStyle.codeLineSpacing)
-      let decoration = Decoration(fill: .code, left: left, right: right, roundsTop: isFirst, roundsBottom: isLast, quoteBars: quoteBars)
+      // TextKit 2 puts the line spacing above each line, the first included. The first line wraps short of the buttons or symbol.
+      let style = TranscriptStyle.paragraph(before: isFirst ? before + padding - TranscriptStyle.codeLineSpacing : 0, after: isLast ? padding : 0, indent: left + Decoration.codeInset, tail: right + Decoration.codeInset + (isFirst ? room : 0), lineSpacing: TranscriptStyle.codeLineSpacing)
+      let decoration = Decoration(fill: .code, left: left, right: right, roundsTop: isFirst, roundsBottom: isLast, quoteBars: quoteBars, symbol: isFirst ? symbol : nil)
       var base: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .decoration: DecorationValue(decoration), .font: TranscriptStyle.code, .foregroundColor: color]
 
       if width.isFinite { base[.fitsColumn] = true }
 
-      // A tab stop at the text's right edge puts the buttons there, before the break a wrapping first line got above.
-      if isFirst, width.isFinite, let trailing {
-        let tabbed = NSMutableAttributedString(string: "\t", attributes: [.font: TranscriptStyle.code])
-        tabbed.append(trailing)
-        style.tabStops = [NSTextTab(textAlignment: .right, location: width - right - Decoration.codeInset)]
-        content.insert(tabbed, at: buttons == nil ? content.length : buttonsAt)
-      }
+      if hasButtons { base[.codeBlock] = block }
 
       return Paragraph(content: content, base: base)
     }

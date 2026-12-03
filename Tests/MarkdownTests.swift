@@ -99,6 +99,21 @@ struct MarkdownTests {
     #expect(text("```") == "")
   }
 
+  @Test func codeBlocksHoldOnlyTheirCodeAndLeaveRoomForTheirButtons() {
+    let long = String(repeating: "word ", count: 60)
+    let source = "```bash\n\(long)\nls -la\n```"
+    let narrow = Markdown.paragraphs(source, style: MarkdownStyle(width: 300))
+    let rendered = narrow.joined(terminated: false)
+    let styles = narrow.map(\.style)
+
+    #expect(rendered.string == long + "\nls -la")
+    #expect(narrow.allSatisfy { ($0.base[.codeBlock] as? CodeBlockValue) == CodeBlockValue(code: long + "\nls -la", language: "bash") })
+    // The first line wraps short of the buttons, 16 points plus their width further in than the other lines.
+    #expect(styles[0].tailIndent == styles[1].tailIndent - 16 - TranscriptStyle.codeButtonsWidth(language: "bash"))
+    // Without a column width there are no buttons to make room for.
+    #expect(Markdown.paragraphs(source).allSatisfy { $0.base[.codeBlock] == nil })
+  }
+
   @Test func quotesAndRulesAreDecorated() {
     #expect(decorations("> quoted\n\n---\n\nplain").map { $0?.quoteBars ?? [] } == [[0], [], []])
     #expect(decorations("> quoted\n\n---\n\nplain").map { $0?.rule } == [nil, .middle, nil])

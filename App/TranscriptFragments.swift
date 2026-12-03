@@ -86,6 +86,8 @@ final class DecoratedFragment: NSTextLayoutFragment {
 
     drawChips(in: context)
 
+    if let symbol = decoration.symbol { draw(symbol, in: context) }
+
     context.restoreGState()
     super.draw(at: point, in: context)
   }
@@ -159,6 +161,19 @@ final class DecoratedFragment: NSTextLayoutFragment {
         context.fillPath()
       }
     }
+  }
+
+  /// A symbol at the right end of the first line, centered on its capitals.
+  private func draw(_ symbol: String, in context: CGContext) {
+    guard let line = textLineFragments.first, let image = Decoration.image(symbol), let font = line.attributedString.attribute(.font, at: line.characterRange.location, effectiveRange: nil) as? NSFont else { return }
+
+    let middle = line.typographicBounds.minY + line.glyphOrigin.y - font.capHeight / 2
+    let frame = CGRect(x: column.maxX - decoration.right - Decoration.codeInset - image.size.width, y: (middle - image.size.height / 2).rounded(), width: image.size.width, height: image.size.height)
+
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+    image.draw(in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    NSGraphicsContext.restoreGraphicsState()
   }
 
   /// Where a group's border ends under its last paragraph. The transcript's last paragraph gets no spacing after it, so the padding is kept here.
