@@ -1,7 +1,7 @@
 import AppKit
 
 /// The conversation with the Viewer's panel at its right, above the bottom panel. The window keeps the width its Viewer's divider was
-/// dragged to, which a relaunch brings back with the window, and opens at 420 until then. The window grows and shrinks with the Viewer so the conversation keeps its width, and a window too narrow for both hides the
+/// dragged to, which a relaunch brings back with the window, and opens at 720 until then. The window grows and shrinks with the Viewer so the conversation keeps its width, and a window too narrow for both hides the
 /// Viewer and brings it back as it widens.
 final class ViewerSplit: NSSplitViewController {
   /// Holds the conversation on screen.
@@ -12,7 +12,7 @@ final class ViewerSplit: NSSplitViewController {
   private let viewerItem: NSSplitViewItem
   private var hasAppeared = false
   /// The width the Viewer's divider was last dragged to in this window.
-  var viewerWidth = 420.0
+  var viewerWidth = 720.0
   /// Set while this class moves the divider or collapses the panel, so only a drag sets `viewerWidth`.
   private var isPlacing = false
 
