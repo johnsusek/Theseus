@@ -361,6 +361,10 @@ th[aria-sort] .sort-heading {
 .comparison-table {
   min-width: 620px;
 }
+.comparison-table th[scope="row"],
+.inventory-table th[scope="row"] {
+  font-weight: 400;
+}
 .comparison-table td:nth-child(2) {
   width: 16%;
 }
@@ -373,7 +377,6 @@ th[aria-sort] .sort-heading {
 .feature-name {
   color: var(--ink);
   text-decoration: none;
-  font-weight: 650;
 }
 .feature-name:hover {
   color: var(--accent);
@@ -485,11 +488,13 @@ th[aria-sort] .sort-heading {
 .inventory-table th:first-child {
   width: 43%;
 }
+.inventory-table th[scope="row"] code {
+  font-size: inherit;
+}
 .table-group th {
   padding: 0;
   background: #f5f7fb;
   color: var(--ink);
-  font-size: 1rem;
 }
 .table-group-toggle {
   display: grid;
