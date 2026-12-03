@@ -131,7 +131,9 @@ struct PromptAttachment: Equatable {
       }
     }
 
-    let prompt = ([paths.joined(separator: " ")] + [text]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+    // A path with a space or quote is quoted, so the paths still split apart.
+    let quoted = paths.map { path in path.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" }) ? "\"\(path.replacingOccurrences(of: "\"", with: "\\\""))\"" : path }
+    let prompt = ([quoted.joined(separator: " ")] + [text]).filter { !$0.isEmpty }.joined(separator: "\n\n")
 
     if !prompt.isEmpty { blocks.append(.text(prompt)) }
 
