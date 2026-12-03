@@ -177,10 +177,10 @@ time,
   border-radius: 50%;
 }
 [data-tone="full"] {
-  --status-color: #125d50;
+  --status-color: #4c907f;
 }
 [data-tone="partial"] {
-  --status-color: #c97b19;
+  --status-color: #ce945c;
 }
 [data-tone="unclassified"] {
   --status-color: #aa670c;
