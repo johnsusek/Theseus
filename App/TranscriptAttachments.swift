@@ -160,7 +160,7 @@ final class ThumbnailView: NSView {
   override func mouseDown(with event: NSEvent) { onClick() }
 }
 
-/// An image SendUserFile showed the user, at half its pixel size, fit to at most 520 x 400 points. A click shows the file in the Viewer.
+/// An image SendUserFile showed the user, at half its pixel size, fit to at most 520 x 400 points. A click opens Quick Look.
 final class SentImageView: NSView {
   private static let sizes = NSCache<NSString, NSValue>()
   private let path: String

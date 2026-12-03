@@ -14,7 +14,7 @@ final class TranscriptView: NSView {
   var onReply: (String) -> Void = { _ in }
   /// A page card's Open button, with the page's address.
   var onOpenPage: (String) -> Void = { _ in }
-  /// A sent image's click and a file row's Show in Viewer, with the file's path as the call gave it.
+  /// Opens a file row in the Viewer, with the file's path as the call gave it.
   var onOpenFile: (String) -> Void = { _ in }
   /// A prompt's Edit or Fork from Here: fork the conversation after the message with this uuid, with the prompt to edit for Edit.
   var onFork: (_ messageId: String, _ draft: String?) -> Void = { _, _ in }
@@ -113,7 +113,13 @@ final class TranscriptView: NSView {
     }
     renderer.clock = { since, chevron in ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
     renderer.thumbnail = { [unowned self] thumbnail, size in
-      ViewAttachment(size: size) { [unowned self] in ThumbnailView(thumbnail, size: size) { [unowned self] in previewFile(thumbnail).map { onOpenFile($0.path) } } }
+      ViewAttachment(size: size) { [unowned self] in
+        ThumbnailView(thumbnail, size: size) { [unowned self] in
+          guard let url = previewFile(thumbnail) else { return }
+
+          textView.quickLook([url], at: 0)
+        }
+      }
     }
     renderer.promptImage = { images, index in
       let size = TranscriptStyle.promptImageSize(images[index])
@@ -121,7 +127,7 @@ final class TranscriptView: NSView {
     }
     renderer.picture = { image, width in
       let size = SentImageView.size(of: image, columnWidth: width)
-      return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in onOpenFile($0) } }
+      return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0)], at: 0) } }
     }
 
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size) }
@@ -568,7 +574,7 @@ final class TranscriptView: NSView {
     if isPinned { scrollToBottom() }
   }
 
-  /// An image's data as a file Quick Look and the Viewer can open, written once per image to the temporary folder.
+  /// An image's data as a file Quick Look can open, written once per image to the temporary folder.
   private func previewFile(_ image: Thumbnail) -> URL? {
     let type = CGImageSourceCreateWithData(image.data as CFData, nil).flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
     let folder = FileManager.default.temporaryDirectory.appending(path: "Transcript Images")
@@ -581,7 +587,7 @@ final class TranscriptView: NSView {
       try image.data.write(to: url)
       return url
     } catch {
-      log.error("Could not write the prompt image \(image.id, privacy: .public): \(error, privacy: .public)")
+      log.error("Could not write the transcript image \(image.id, privacy: .public): \(error, privacy: .public)")
       return nil
     }
   }

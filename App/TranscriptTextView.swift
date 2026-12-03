@@ -9,7 +9,7 @@ final class TranscriptTextView: NSTextView {
   var contextItems: (Int) -> [NSMenuItem] = { _ in [] }
   /// The character offset of the paragraph under the pointer, or nil once it leaves the text.
   var onHover: (Int?) -> Void = { _ in }
-  /// The prompt images the Quick Look panel shows while this view controls it.
+  /// The files the Quick Look panel shows while this view controls it.
   fileprivate var previewURLs: [URL] = []
 
   /// The tracking loop inside `super` returns at mouse up. A click that neither moved nor selected anything is a toggle,
@@ -198,7 +198,7 @@ final class TranscriptTextView: NSTextView {
   }
 }
 
-/// Prompt images open in the Quick Look panel, which takes its items from the first responder that accepts it.
+/// The Quick Look panel takes its items from the first responder that accepts it.
 extension TranscriptTextView: @preconcurrency QLPreviewPanelDataSource {
   func quickLook(_ urls: [URL], at index: Int) {
     guard !urls.isEmpty, let panel = QLPreviewPanel.shared() else { return }
