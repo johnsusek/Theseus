@@ -425,6 +425,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       do {
         let forked = try await app.workspace.fork(session, at: messageId)
         if let draft { Drafts.set(draft, for: forked.id) }
+
+        // The window may have closed during the fork, which leaves `host` unusable.
+        guard !isClosed else { return }
+
         app.showConversation(forked, in: host)
       } catch {
         report(error, as: String(localized: .conversationForkFailed))
