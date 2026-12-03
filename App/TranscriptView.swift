@@ -648,5 +648,11 @@ final class TranscriptView: NSView {
 }
 
 extension TranscriptView: NSTextViewDelegate {
-  func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool { onLink(link) }
+  func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+    guard let url = link as? URL, url.scheme == toggleScheme else { return onLink(link) }
+
+    builder.toggle(String(url.absoluteString.dropFirst(toggleScheme.count + 1)))
+    update(keepsPosition: true)
+    return true
+  }
 }

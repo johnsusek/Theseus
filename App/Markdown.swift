@@ -37,7 +37,7 @@ enum Markdown {
   /// Parses `source` in chunks and keeps every chunk but the last, so a reply that grows as it streams only parses its last chunk again.
   /// The last chunk is the one still growing; keeping each of its versions would hold a long code block once per delta.
   static func paragraphs(_ source: String, style: MarkdownStyle = MarkdownStyle()) -> [Paragraph] {
-    let (chunks, endsInOpenFence) = split(source)
+    let (chunks, endsInOpenFence) = split(extended(source))
     var result: [Paragraph] = []
 
     if cachedBytes > 4_000_000 {
@@ -46,7 +46,7 @@ enum Markdown {
     }
 
     // A reference link's definition can sit in another chunk, so each chunk that may use one is parsed with all of them.
-    let definitions = chunks.flatMap { $0.split(separator: "\n").filter { $0.wholeMatch(of: /\s{0,3}\[[^\]]+\]:\s*\S.*/) != nil } }.joined(separator: "\n")
+    let definitions = chunks.flatMap { $0.split(separator: "\n").filter { $0.wholeMatch(of: /\s{0,3}\[[^\]^][^\]]*\]:\s*\S.*/) != nil } }.joined(separator: "\n")
 
     for (index, chunk) in chunks.enumerated() {
       var chunkStyle = style
@@ -76,6 +76,77 @@ enum Markdown {
     }
 
     return result
+  }
+
+  /// Rewrites what Foundation's parser leaves as text: footnote references become superscript numbers and their definitions a
+  /// numbered list under a rule at the end, and `<kbd>` keys become code spans. Fenced code is left alone.
+  static func extended(_ source: String) -> String {
+    guard source.contains("[^") || source.contains("<kbd>") else { return source }
+
+    var lines: [String] = []
+    var notes: [(label: String, text: String)] = []
+    var fence: Substring?
+
+    for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
+      let trimmed = line.drop { $0 == " " }
+      let marker = trimmed.prefix { $0 == "`" || $0 == "~" }
+
+      if let open = fence {
+        if marker.count >= open.count, marker.first == open.first { fence = nil }
+
+        lines.append(String(line))
+        continue
+      }
+
+      if marker.count >= 3, Set(marker).count == 1 {
+        fence = marker
+        lines.append(String(line))
+        continue
+      }
+
+      if let match = line.wholeMatch(of: /\s{0,3}\[\^([^\]\s]+)\]:\s*(.*)/) {
+        notes.append((String(match.1), String(match.2)))
+        continue
+      }
+
+      lines.append(String(line).replacing(/<kbd>(.*?)<\/kbd>/) { "`\($0.1)`" })
+    }
+
+    guard !notes.isEmpty else { return lines.joined(separator: "\n") }
+
+    var order: [String] = []
+    let digits = Array("\u{2070}\u{00B9}\u{00B2}\u{00B3}\u{2074}\u{2075}\u{2076}\u{2077}\u{2078}\u{2079}")
+    let labels = Set(notes.map(\.label))
+    fence = nil
+
+    for index in lines.indices {
+      let marker = lines[index].drop { $0 == " " }.prefix { $0 == "`" || $0 == "~" }
+
+      if let open = fence {
+        if marker.count >= open.count, marker.first == open.first { fence = nil }
+
+        continue
+      }
+
+      if marker.count >= 3, Set(marker).count == 1 {
+        fence = marker
+        continue
+      }
+
+      lines[index] = lines[index].replacing(/\[\^([^\]\s]+)\]/) { match in
+        let label = String(match.1)
+        guard labels.contains(label) else { return String(match.0) }
+
+        if !order.contains(label) { order.append(label) }
+
+        return String(String(order.firstIndex(of: label)! + 1).map { digits[Int(String($0))!] })
+      }
+    }
+
+    // Notes nothing refers to still show, after the ones that are referred to.
+    order += notes.map(\.label).filter { !order.contains($0) }
+    let list = order.enumerated().compactMap { index, label in notes.first { $0.label == label }.map { "\(index + 1). \($0.text)" } }
+    return (lines + ["", "---", ""] + list).joined(separator: "\n")
   }
 
   /// Splits at blank lines that end a top-level block: outside a code fence, and before a line that is not indented.

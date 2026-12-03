@@ -907,6 +907,21 @@ struct TranscriptBuilder {
     return !context.pending.contains { $0.toolUseId == id }
   }
 
+  /// Each `<details>` block as a link that opens or closes it: a disclosure triangle and its summary, then its body while open.
+  private func details(_ text: String, id: String) -> String {
+    guard text.contains("<details>") else { return text }
+
+    var number = 0
+    return text.replacing(/(?s)<details>\s*(?:<summary>(.*?)<\/summary>)?(.*?)<\/details>/) { match in
+      let detailsId = "\(id)/details\(number)"
+      let isOpen = expanded.contains(detailsId)
+      let summary = match.1.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? "\u{2026}"
+      let link = "[\(isOpen ? "\u{25BE}" : "\u{25B8}") \(summary)](\(toggleScheme):\(detailsId))"
+      number += 1
+      return isOpen ? "\(link)\n\n\(match.2.trimmingCharacters(in: .whitespacesAndNewlines))" : link
+    }
+  }
+
   private func single(_ entry: Entry, into built: inout BuiltTurn, context: Context) {
     switch entry {
     case .reply(let id, let text):
@@ -932,8 +947,9 @@ struct TranscriptBuilder {
       }
 
       let piece = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+      let pieceId = pieces == 0 ? id : "\(id)/\(pieces)"
 
-      if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieces == 0 ? id : "\(id)/\(pieces)", kind: .reply(piece))) }
+      if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieceId, kind: .reply(details(piece, id: pieceId)))) }
     case .thought(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines))))
     case .prompt(let id, let text, let images, let origin, let handback):

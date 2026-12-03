@@ -575,6 +575,8 @@ struct TranscriptRenderer {
 
 /// Starts the toggle id of a row whose click shows its file in the Viewer, before the file's path.
 let openFilePrefix = "open-file:"
+/// The scheme of a link that toggles the element id after it, as a reply's `<details>` summary does.
+let toggleScheme = "theseus-toggle"
 
 /// The room between a row's verb and what it acted on, past the space between them.
 private let targetGap: CGFloat = 3

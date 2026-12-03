@@ -138,4 +138,14 @@ struct MarkdownTests {
 
     #expect(text(source) == "Intro\n\t1.\tone\n\t2.\ttwo\nquote\ncode\n\nmore\nEnd")
   }
+
+  @Test func footnotesNumberTheirReferencesAndListUnderARule() {
+    let source = "Claim.[^b] Another.[^a]\n\n[^a]: First note.\n[^b]: Second note.\n\n```\n[^a] stays\n```"
+
+    #expect(Markdown.extended(source) == "Claim.\u{00B9} Another.\u{00B2}\n\n\n```\n[^a] stays\n```\n\n---\n\n1. Second note.\n2. First note.")
+  }
+
+  @Test func keysBecomeCodeSpans() {
+    #expect(Markdown.extended("Press <kbd>Cmd</kbd>-<kbd>K</kbd>.") == "Press `Cmd`-`K`.")
+  }
 }
