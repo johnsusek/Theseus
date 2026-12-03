@@ -2,7 +2,7 @@ import AppKit
 
 /// The right panel of a project window, which holds the Viewer of the conversation on screen while that Viewer is shown attached.
 final class ViewerPanel: NSViewController {
-  /// The Viewer's section of the window's toolbar.
+  /// The Viewer's controls in the window's toolbar.
   let toolbar = ViewerToolbar()
 
   override func loadView() { view = NSView() }

@@ -2,17 +2,19 @@ import AppKit
 
 extension NSToolbarItem.Identifier {
   static let viewerTrackingSeparator = NSToolbarItem.Identifier("viewerTrackingSeparator")
+  static let viewerControls = NSToolbarItem.Identifier("viewerControls")
   static let viewerBack = NSToolbarItem.Identifier("viewerBack")
   static let viewerForward = NSToolbarItem.Identifier("viewerForward")
   static let viewerReload = NSToolbarItem.Identifier("viewerReload")
   static let viewerAddress = NSToolbarItem.Identifier("viewerAddress")
+  static let viewerProxy = NSToolbarItem.Identifier("viewerProxy")
   static let viewerFind = NSToolbarItem.Identifier("viewerFind")
   static let viewerThumbnails = NSToolbarItem.Identifier("viewerThumbnails")
 }
 
-/// The Viewer's toolbar items in one window, the section over the Viewer in a project window or the Viewer's own window. They adapt
-/// to what shows: back, forward, reload and the address for a page; the file's proxy, and Find for Markdown, for a file. The thumbnails
-/// toggle sits at the right end.
+/// The Viewer's controls in one window's toolbar, one group item over the Viewer in a project window or in the Viewer's own window.
+/// The group holds what the selection can use: back, forward, reload and the address for a page; the file's proxy, and Find for
+/// Markdown, for a file. The thumbnails toggle sits at the right end.
 @MainActor
 final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate {
   enum Content {
@@ -22,18 +24,26 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
     case file(URL, isMarkdown: Bool)
   }
 
-  static let identifiers: [NSToolbarItem.Identifier] = [.viewerBack, .viewerForward, .viewerReload, .viewerAddress, .viewerFind, .viewerThumbnails]
-
-  /// The Viewer's view the window holds, which the items act on.
+  /// The Viewer's view the window holds, which the controls act on.
   weak var controller: ViewerViewController?
   var content = Content.address { didSet { apply() } }
-  /// The Viewer is on screen in the window. Every item hides while it is not.
+  /// The Viewer is on screen in the window. The group hides while it is not.
   var isShown = false { didSet { apply() } }
-  private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
+  /// The project window's separator that starts the group over the Viewer, hidden with it.
+  var separator: NSToolbarItem? { didSet { apply() } }
+  private var group: NSToolbarItemGroup?
   private let address = NSTextField()
   private let proxy = FileProxyView()
+  private let search = NSSearchField()
+  private lazy var back = Self.button(.viewerBack)
+  private lazy var forward = Self.button(.viewerForward)
+  private lazy var reload = Self.button(.viewerReload)
+  private lazy var thumbnails = Self.button(.viewerThumbnails)
+  private lazy var addressItem = Self.viewItem(.viewerAddress, address, label: String(localized: .viewerAddress))
+  private lazy var proxyItem = Self.viewItem(.viewerProxy, proxy, label: String(localized: .viewerAddress))
+  private lazy var findItem = Self.viewItem(.viewerFind, search, label: String(localized: .viewerFind))
 
-  var findText: String { (items[.viewerFind] as? NSSearchToolbarItem)?.searchField.stringValue ?? "" }
+  var findText: String { search.stringValue }
 
   override init() {
     super.init()
@@ -47,129 +57,116 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
     address.target = self
     address.action = #selector(openAddress(_:))
     address.delegate = self
+    address.setContentHuggingPriority(.defaultLow, for: .horizontal)
     address.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     address.widthAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
+    search.placeholderString = String(localized: .viewerFind)
+    search.sendsWholeSearchString = true
+    search.delegate = self
+    search.target = self
+    search.action = #selector(findNext(_:))
+    search.widthAnchor.constraint(equalToConstant: 180).isActive = true
   }
 
-  /// A new item for `identifier`, or nil for one that is not the Viewer's. Only an item for the toolbar, not for its customization
-  /// palette, shows the Viewer.
+  /// A new group for `identifier`, or nil for one that is not the Viewer's. Only a group for the toolbar, not for its customization
+  /// palette, holds the Viewer's controls.
   func item(_ identifier: NSToolbarItem.Identifier, forToolbar: Bool) -> NSToolbarItem? {
-    let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
-      .viewerBack: (String(localized: .menuViewerBack), "chevron.left", #selector(Viewer.viewerBack(_:))),
-      .viewerForward: (String(localized: .menuViewerForward), "chevron.right", #selector(Viewer.viewerForward(_:))),
-      .viewerReload: (String(localized: .menuViewerReloadPage), "arrow.clockwise", #selector(Viewer.reloadViewerPage(_:))),
-      .viewerThumbnails: (String(localized: .toolbarViewerThumbnails), "rectangle.grid.3x1", #selector(Viewer.toggleViewerThumbnails(_:)))
-    ]
-    let item: NSToolbarItem
+    guard identifier == .viewerControls else { return nil }
 
-    if let (title, symbol, action) = buttons[identifier] {
-      item = NSToolbarItem(itemIdentifier: identifier)
-      item.label = title
-      item.toolTip = title
-      item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
-      item.action = action
-      item.autovalidates = false
-    } else if identifier == .viewerAddress {
-      item = NSToolbarItem(itemIdentifier: identifier)
-      item.view = forToolbar ? address : NSTextField(labelWithString: String(localized: .viewerAddress))
-      item.label = String(localized: .viewerAddress)
-      item.isBordered = false
-    } else if identifier == .viewerFind {
-      let search = NSSearchToolbarItem(itemIdentifier: identifier)
+    let group = NSToolbarItemGroup(itemIdentifier: identifier)
+    group.label = String(localized: .toolbarViewer)
 
-      search.label = String(localized: .viewerFind)
-      search.searchField.placeholderString = String(localized: .viewerFind)
-      search.searchField.sendsWholeSearchString = true
-      search.searchField.delegate = self
-      search.searchField.target = self
-      search.searchField.action = #selector(findNext(_:))
-      item = search
-    } else {
-      return nil
+    guard forToolbar else {
+      group.subitems = [Self.button(.viewerBack), Self.button(.viewerForward), Self.button(.viewerReload), Self.button(.viewerThumbnails)]
+      return group
     }
 
-    return forToolbar ? adopt(item) : item
+    self.group = group
+    apply()
+    return group
   }
 
-  /// Takes `item` among the ones that show the Viewer and hide with it.
-  func adopt(_ item: NSToolbarItem) -> NSToolbarItem {
-    items[item.itemIdentifier] = item
-    apply()
+  private static func button(_ identifier: NSToolbarItem.Identifier) -> NSToolbarItem {
+    let (title, symbol, action): (String, String, Selector) = switch identifier {
+    case .viewerBack: (String(localized: .menuViewerBack), "chevron.left", #selector(Viewer.viewerBack(_:)))
+    case .viewerForward: (String(localized: .menuViewerForward), "chevron.right", #selector(Viewer.viewerForward(_:)))
+    case .viewerReload: (String(localized: .menuViewerReloadPage), "arrow.clockwise", #selector(Viewer.reloadViewerPage(_:)))
+    default: (String(localized: .toolbarViewerThumbnails), "rectangle.grid.3x1", #selector(Viewer.toggleViewerThumbnails(_:)))
+    }
+    let item = NSToolbarItem(itemIdentifier: identifier)
+    item.label = title
+    item.toolTip = title
+    item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+    item.action = action
+    item.autovalidates = false
+    return item
+  }
+
+  private static func viewItem(_ identifier: NSToolbarItem.Identifier, _ view: NSView, label: String) -> NSToolbarItem {
+    let item = NSToolbarItem(itemIdentifier: identifier)
+    item.label = label
+    item.view = view
+    item.isBordered = false
     return item
   }
 
   /// Shows what the selection can do. An address being typed is left alone, and one that was typed and left goes back to the page's.
   private func apply() {
-    var isPage = false
-    var isMarkdown = false
-    var isFile = false
+    let editing = address.currentEditor() != nil
+    var shown: [NSToolbarItem]
 
     switch content {
     case .address:
-      if address.currentEditor() == nil { address.stringValue = "" }
-    case .page(let shown, let canGoBack, let canGoForward, let isLoading):
-      isPage = true
-      items[.viewerBack]?.isEnabled = canGoBack
-      items[.viewerForward]?.isEnabled = canGoForward
+      if !editing { address.stringValue = "" }
 
-      if let reload = items[.viewerReload] {
-        let label = String(localized: isLoading ? .menuViewerStopLoading : .menuViewerReloadPage)
+      shown = [addressItem, thumbnails]
+    case .page(let page, let canGoBack, let canGoForward, let isLoading):
+      let label = String(localized: isLoading ? .menuViewerStopLoading : .menuViewerReloadPage)
 
-        reload.image = NSImage(systemSymbolName: isLoading ? "xmark" : "arrow.clockwise", accessibilityDescription: label)
-        reload.toolTip = label
-      }
+      back.isEnabled = canGoBack
+      forward.isEnabled = canGoForward
+      reload.image = NSImage(systemSymbolName: isLoading ? "xmark" : "arrow.clockwise", accessibilityDescription: label)
+      reload.toolTip = label
 
-      if address.currentEditor() == nil { address.stringValue = shown }
+      if !editing { address.stringValue = page }
 
-      address.toolTip = shown
-    case .file(let url, let markdown):
-      isFile = true
-      isMarkdown = markdown
+      address.toolTip = page
+      shown = [back, forward, reload, addressItem, thumbnails]
+    case .file(let url, let isMarkdown):
       proxy.url = url
+      shown = [editing ? addressItem : proxyItem]
+
+      if isMarkdown { shown.append(findItem) }
+
+      shown.append(thumbnails)
     }
 
-    if address.currentEditor() == nil { items[.viewerAddress]?.view = isFile ? proxy : address }
+    separator?.isHidden = !isShown
+    guard let group else { return }
 
-    for (identifier, item) in items {
-      switch identifier {
-      case .viewerBack, .viewerForward, .viewerReload: item.isHidden = !isShown || !isPage
-      case .viewerFind: item.isHidden = !isShown || !isMarkdown
-      default: item.isHidden = !isShown
-      }
-    }
+    group.isHidden = !isShown
 
-    hideSpaces()
+    if group.subitems.map(\.itemIdentifier) != shown.map(\.itemIdentifier) { group.subitems = shown }
   }
 
-  /// Spaces in the section over the Viewer hide with it, or they would take a share of the width the rest of the toolbar gets.
-  func hideSpaces() {
-    guard let toolbar = items[.viewerTrackingSeparator]?.toolbar else { return }
-
-    let all = toolbar.items
-    guard let start = all.firstIndex(where: { $0.itemIdentifier == .viewerTrackingSeparator }) else { return }
-
-    let end = all[start...].firstIndex { $0.itemIdentifier == .inspectorTrackingSeparator } ?? all.endIndex
-
-    for item in all[start..<end] where item.itemIdentifier == .flexibleSpace || item.itemIdentifier == .space {
-      item.isHidden = !isShown
-    }
-  }
-
-  /// Puts the keyboard in the address field, which joins the window once a hidden section shows.
+  /// Puts the keyboard in the address field, which joins the window once a hidden group shows.
   func focusAddress() {
-    if items[.viewerAddress]?.view === proxy { address.stringValue = "" }
+    guard let group else { return }
 
-    items[.viewerAddress]?.view = address
-    items[.viewerAddress]?.isHidden = false
+    if group.subitems.contains(proxyItem) {
+      address.stringValue = ""
+      group.subitems = group.subitems.map { $0 === proxyItem ? addressItem : $0 }
+    }
+
+    group.isHidden = false
     Task { address.window?.makeFirstResponder(address) }
   }
 
   /// False when the file showing has no Find.
   func focusFind() -> Bool {
-    guard let search = items[.viewerFind] as? NSSearchToolbarItem, !search.isHidden else { return false }
+    guard let group, !group.isHidden, group.subitems.contains(findItem) else { return false }
 
-    search.beginSearchInteraction()
-    return true
+    return search.window?.makeFirstResponder(search) == true
   }
 
   @objc private func openAddress(_ sender: Any?) {

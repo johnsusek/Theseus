@@ -19,10 +19,10 @@ extension NSToolbarItem.Identifier {
 /// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
 /// edge, stands in for the window title, which never shows, with Back and Forward before it. The sidebar's section holds the system sidebar toggle, and the files sidebar's
 /// section its toggle, so both sidebars run full height; New Conversation and the sidebar's sort and filter menus live in its bottom
-/// bar and can join the toolbar from Customize Toolbar. The Viewer's section, over the Viewer while it is open, holds its address, navigation and Find.
+/// bar and can join the toolbar from Customize Toolbar. The Viewer's group, after a separator that keeps it over the Viewer while it is open, holds its address, navigation and Find.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .changes, .bottomPanelToggle, .viewerToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind, .viewerThumbnails, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .changes, .bottomPanelToggle, .viewerToggle, .viewerTrackingSeparator, .viewerControls, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   private unowned let servers: WindowServers
@@ -75,9 +75,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
   private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
 
-  /// A space added to the Viewer's section, by the window's setup or Customize Toolbar, joins the toolbar after this returns.
-  func toolbarWillAddItem(_ notification: Notification) { Task { viewerToolbar.hideSpaces() } }
-
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
     if itemIdentifier == .titleBreadcrumb {
       let item = NSToolbarItem(itemIdentifier: itemIdentifier)
@@ -104,7 +101,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     if itemIdentifier == .viewerTrackingSeparator {
       let item = NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: split.slot.viewerSplit.splitView, dividerIndex: 0)
 
-      return flag ? viewerToolbar.adopt(item) : item
+      if flag { viewerToolbar.separator = item }
+
+      return item
     }
 
     if let item = viewerToolbar.item(itemIdentifier, forToolbar: flag) { return item }

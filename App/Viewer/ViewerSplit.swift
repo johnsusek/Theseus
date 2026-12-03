@@ -79,7 +79,7 @@ final class ViewerSplit: NSSplitViewController {
   }
 
   /// Opening the panel moves the divider too, first to the panel's narrowest, which is not a width anyone chose. Any resize, a collapse
-  /// included, shows or hides the toolbar's Viewer section.
+  /// included, shows or hides the Viewer's controls in the toolbar.
   override func splitViewDidResizeSubviews(_ notification: Notification) {
     super.splitViewDidResizeSubviews(notification)
 
