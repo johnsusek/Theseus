@@ -90,10 +90,15 @@ final class PromptField: NSView, NSTextViewDelegate {
     set {
       showPrefix(nil)
       keepsPrefixText = false
-      textView.string = newValue
-      textView.undoManager?.removeAllActions()
-      textView.didChangeText()
+      replaceText(newValue)
     }
+  }
+
+  /// Replaces the draft's text and keeps the favorite chip it carries.
+  func replaceText(_ text: String) {
+    textView.string = text
+    textView.undoManager?.removeAllActions()
+    textView.didChangeText()
   }
 
   private static let font = NSFont.systemFont(ofSize: 14)

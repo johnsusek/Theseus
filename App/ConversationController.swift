@@ -398,7 +398,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private func restore(_ prompt: SentPrompt, prefix: String = "") {
     let draft = content.prompt.draft
     sent.removeAll { $0 == prompt }
-    content.prompt.draft = draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text
+    content.prompt.replaceText(draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text)
     content.prompt.attachments = prompt.attachments + content.prompt.attachments
     refresh()
   }
