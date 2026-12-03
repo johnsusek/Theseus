@@ -18,27 +18,40 @@ extension FileSidebar: NSMenuItemValidation {
     (.filesMoveToTrash, #selector(moveFilesToTrash(_:)))
   ]
 
+  /// Takes a snapshot of the clicked items because a relisting on disk can move rows while the menu is open.
   func menuNeedsUpdate(_ menu: NSMenu) {
+    let clicked = outline.clickedRow
+    var nodes = selectedNodes
+
+    if clicked >= 0, !outline.selectedRowIndexes.contains(clicked) { nodes = node(at: clicked).map { [$0] } ?? [] }
+
     menu.items = Self.contextItems.map { entry in
       guard let (title, action) = entry else { return .separator() }
 
-      return NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+      let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+      item.target = self
+      item.representedObject = nodes
+      return item
     }
-
-    for item in menu.items { item.target = self }
   }
 
   /// The items `sender` acts on.
-  private func targets(_ sender: Any?) -> [FileNode] {
-    let clicked = outline.clickedRow
-    guard (sender as? NSMenuItem)?.menu === outline.menu, clicked >= 0 else { return selectedNodes }
-    guard outline.selectedRowIndexes.contains(clicked) else { return node(at: clicked).map { [$0] } ?? [] }
+  private func targets(_ sender: Any?) -> [FileNode] { (sender as? NSMenuItem)?.representedObject as? [FileNode] ?? selectedNodes }
 
-    return selectedNodes
+  /// Whether a row's name is being edited, when the field editor should get Cmd-Z and Cmd-Delete instead of the tree.
+  private var isRenaming: Bool { ((view.window?.firstResponder as? NSText)?.delegate as? NSView)?.isDescendant(of: outline) == true }
+
+  /// Passes undo and redo on to the field editor during a rename, so they undo typing rather than file changes.
+  override func responds(to selector: Selector!) -> Bool {
+    if selector == #selector(undo(_:)) || selector == #selector(redo(_:)), MainActor.assumeIsolated({ isRenaming }) { return false }
+
+    return super.responds(to: selector)
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     let count = targets(menuItem).count
+
+    if isRenaming, menuItem.action == #selector(moveFilesToTrash(_:)) { return false }
 
     switch menuItem.action {
     case #selector(undo(_:)):
