@@ -90,6 +90,8 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
 
     self.group = group
     apply()
+    // The spaces after the group join the toolbar after it, so they hide on the next turn.
+    Task { apply() }
     return group
   }
 
@@ -151,6 +153,11 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
     guard let group else { return }
 
     group.isHidden = !isShown
+
+    // A space left after the hidden group splits the width with the content's own flexible space and centers its items.
+    if let items = group.toolbar?.items, let start = items.firstIndex(of: group) {
+      for item in items[(start + 1)...].prefix(while: { $0.itemIdentifier == .flexibleSpace || $0.itemIdentifier == .space }) { item.isHidden = !isShown }
+    }
 
     if group.subitems.map(\.itemIdentifier) != shown.map(\.itemIdentifier) { group.subitems = shown }
   }
