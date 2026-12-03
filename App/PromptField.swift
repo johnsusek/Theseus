@@ -136,7 +136,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     textView.isHorizontallyResizable = false
     textView.autoresizingMask = [.width]
     textView.textContainer?.widthTracksTextView = true
-    textView.onSubmit = { [unowned self] in onSend() }
+    textView.onSubmit = { [unowned self] in if !isLocked { onSend() } }
     textView.onDeleteAtStart = { [unowned self] in prefixToText() }
     textView.onAttach = { [unowned self] in if !isLocked { attachments += $0 } }
     attachmentStrip.onRemove = { [unowned self] id in attachments.removeAll { $0.id == id } }
