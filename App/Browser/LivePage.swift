@@ -31,6 +31,16 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   private var dismissedDialogs: [String] = []
   /// Dialogs on screen, which block the page's script until the user answers them.
   private(set) var openDialogs = 0
+  private var waiters: [LoadWaiter] = []
+  private var nextWaiter = 0
+
+  private enum LoadEvent { case start, end }
+
+  private struct LoadWaiter {
+    let id: Int
+    let event: LoadEvent
+    let continuation: CheckedContinuation<Bool, Never>
+  }
 
   var url: URL? { webView.url }
   var title: String { webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? webView.url?.host() ?? String(localized: .menuViewerNewPage) }
@@ -57,10 +67,12 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     webView.menuItems = { [weak self] in self.map { $0.viewer.menuItems(for: $0) } ?? [] }
 
     let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self.map { $0.viewer.pageChanged($0) } } }
+    // An address that changes with nothing loading is a move within the document, which starts no load.
+    let moved: @Sendable (WKWebView, Any) -> Void = { [weak self] webView, _ in MainActor.assumeIsolated { if !webView.isLoading { self?.signal(.start, false) } } }
 
     observations = [
-      webView.observe(\.title, changeHandler: changed), webView.observe(\.url, changeHandler: changed), webView.observe(\.isLoading, changeHandler: changed),
-      webView.observe(\.canGoBack, changeHandler: changed), webView.observe(\.canGoForward, changeHandler: changed)
+      webView.observe(\.title, changeHandler: changed), webView.observe(\.url, changeHandler: changed), webView.observe(\.url, changeHandler: moved),
+      webView.observe(\.isLoading, changeHandler: changed), webView.observe(\.canGoBack, changeHandler: changed), webView.observe(\.canGoForward, changeHandler: changed)
     ]
   }
 
@@ -109,32 +121,81 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
   }
 
-  /// Returns when the page has finished loading. A load that failed throws its reason.
-  func loaded(timeout: Duration = .seconds(30)) async throws {
-    let deadline = ContinuousClock.now + timeout
+  /// Returns whether a load started within `bound`, and once it has ended. A load the API asked for shows as loading at once; a step
+  /// back or forward, or one a script schedules, only once it starts; a move within the document never does. A load that failed throws its reason.
+  @discardableResult
+  func loaded(startingWithin bound: Duration = .seconds(1), timeout: Duration = .seconds(30)) async throws -> Bool {
+    if !webView.isLoading {
+      guard try await wait(for: .start, within: bound) else { return false }
+    }
 
-    // The web view reports a load a moment after it is asked for one.
-    try await Task.sleep(for: .milliseconds(80))
-
-    while webView.isLoading {
-      guard ContinuousClock.now < deadline else { throw ToolFailure("\(webView.url?.absoluteString ?? "The page") was still loading after \(timeout.components.seconds) s.") }
-
-      try await Task.sleep(for: .milliseconds(40))
+    // The load can end before this resumes.
+    if webView.isLoading {
+      guard try await wait(for: .end, within: timeout) else { throw ToolFailure("\(webView.url?.absoluteString ?? "The page") was still loading after \(timeout.components.seconds) s.") }
     }
 
     if let loadFailure { throw ToolFailure(loadFailure) }
+
+    return true
+  }
+
+  /// Waits until the page's next load starts or ends, and says whether it did before `bound` passed.
+  private func wait(for event: LoadEvent, within bound: Duration) async throws -> Bool {
+    nextWaiter += 1
+    let id = nextWaiter
+    let timer = Task { [weak self] in
+      try? await Task.sleep(for: bound)
+      self?.resume(id, false)
+    }
+    defer { timer.cancel() }
+
+    let happened = await withTaskCancellationHandler {
+      await withCheckedContinuation { waiters.append(LoadWaiter(id: id, event: event, continuation: $0)) }
+    } onCancel: {
+      Task { @MainActor [weak self] in self?.resume(id, false) }
+    }
+
+    try Task.checkCancellation()
+    return happened
+  }
+
+  private func resume(_ id: Int, _ happened: Bool) {
+    guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+
+    waiters.remove(at: index).continuation.resume(returning: happened)
+  }
+
+  private func signal(_ event: LoadEvent, _ happened: Bool = true) {
+    let ready = waiters.filter { $0.event == event }
+    waiters.removeAll { $0.event == event }
+    ready.forEach { $0.continuation.resume(returning: happened) }
+  }
+
+  /// A load ends once nothing else loads after it, as the page that says why a load failed does.
+  private func ended() {
+    if !webView.isLoading { signal(.end) }
   }
 
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
     if navigation !== failurePage { loadFailure = nil }
+    signal(.start)
   }
 
   /// A finished load says which site the page is on. The page that reports a failed load does not count as one.
-  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { viewer.pageLoaded(self, isFailure: navigation === failurePage) }
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    viewer.pageLoaded(self, isFailure: navigation === failurePage)
+    ended()
+  }
 
-  func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { failed(error) }
+  func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+    failed(error)
+    ended()
+  }
 
-  func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { failed(error) }
+  func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+    failed(error)
+    ended()
+  }
 
   /// The page says why it did not load, in place of a blank one.
   private func failed(_ error: any Error) {

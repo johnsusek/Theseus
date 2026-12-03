@@ -14,11 +14,8 @@ extension LivePage {
     let acted = ContinuousClock.now
     var lines = [summary]
 
-    // A click that starts a load shows as loading a moment later.
-    try await Task.sleep(for: .milliseconds(120))
-
-    if webView.isLoading {
-      try await loaded()
+    // A link or a form has started its load by the time the page has had the input; one a script schedules starts soon after.
+    if try await loaded(startingWithin: .milliseconds(50)) {
       lines.append("The page loaded \(url?.absoluteString ?? "") (\(title)).")
     } else {
       if isWatching { lines.append(await changes(since: acted)) }
