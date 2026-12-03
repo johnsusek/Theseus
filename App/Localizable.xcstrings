@@ -4357,17 +4357,6 @@
         }
       }
     },
-    "toolbar.switchProjectWaiting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch Project (another project needs input)"
-          }
-        }
-      }
-    },
     "toolbar.switchSession": {
       "extractionState": "manual",
       "localizations": {

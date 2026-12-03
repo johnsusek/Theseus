@@ -409,12 +409,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func retitle() {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let title = String(localized: .windowTitle(project: projectName, conversation: conversation))
-    let projects = app.workspace.projects
-    let others = projects.filter { $0.path.standardizedFileURL.path != project.path }
-    let sessions = projects.first { $0.path.standardizedFileURL.path == project.path }?.sessions.filter { $0 !== current?.session } ?? []
-    let marks = projectMarks(sessions).marks.filter { $0 != .running }
 
-    chrome?.breadcrumb.show(project: projectName, icon: folderIcon(project), othersWaiting: others.contains { projectMarks($0.sessions).waiting > 0 }, session: conversation, marks: marks)
+    chrome?.breadcrumb.show(project: projectName, icon: folderIcon(project), session: conversation)
 
     if window?.title != title { window?.title = title }
   }

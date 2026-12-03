@@ -1,8 +1,7 @@
 import AppKit
 
 /// The window's place, a toolbar item: the project's folder icon and name, a chevron, then the conversation on screen. Each
-/// half opens its popover and stays lit while it is open. A half's status strip marks what needs you outside it: another project that
-/// needs input, or another session of this project that needs input, failed or is unread. The text dims while the window is not main.
+/// half opens its popover and stays lit while it is open. The text dims while the window is not main.
 final class TitleBreadcrumb: NSView {
   let project = BreadcrumbSegment(action: #selector(ProjectWindowController.switchProject(_:)))
   let session = BreadcrumbSegment(action: #selector(ProjectWindowController.switchSession(_:)))
@@ -35,10 +34,10 @@ final class TitleBreadcrumb: NSView {
     for observer in mainObservers { NotificationCenter.default.removeObserver(observer) }
   }
 
-  func show(project name: String, icon: NSImage, othersWaiting: Bool, session title: String, marks: [StatusMark]) {
-    project.show(name, icon: icon, marks: othersWaiting ? [.waiting] : [])
-    project.toolTip = String(localized: othersWaiting ? .toolbarSwitchProjectWaiting : .toolbarSwitchProject)
-    session.show(title, icon: nil, marks: marks)
+  func show(project name: String, icon: NSImage, session title: String) {
+    project.show(name, icon: icon)
+    project.toolTip = String(localized: .toolbarSwitchProject)
+    session.show(title, icon: nil)
     session.toolTip = String(localized: .toolbarSwitchSession)
   }
 
@@ -63,13 +62,11 @@ final class TitleBreadcrumb: NSView {
   }
 }
 
-/// One half of the breadcrumb: an optional icon, a name and a status strip in a button whose bezel shows on hover, and stays while
+/// One half of the breadcrumb: an optional icon and a name in a button whose bezel shows on hover, and stays while
 /// `isOpen`. Clicks anywhere on it reach the button.
 final class BreadcrumbSegment: NSButton {
   let label = NSTextField(labelWithString: "")
   private let icon = NSImageView()
-  private let strip = NSImageView()
-  private var marks: [StatusMark]?
 
   var isOpen = false {
     didSet { showsBorderOnlyWhileMouseInside = !isOpen }
@@ -87,7 +84,7 @@ final class BreadcrumbSegment: NSButton {
     label.lineBreakMode = .byTruncatingTail
     label.cell?.truncatesLastVisibleLine = true
 
-    let row = NSStackView(views: [icon, label, strip])
+    let row = NSStackView(views: [icon, label])
     row.spacing = 5
     row.edgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 8)
     row.translatesAutoresizingMaskIntoConstraints = false
@@ -107,16 +104,11 @@ final class BreadcrumbSegment: NSButton {
 
   override func hitTest(_ point: NSPoint) -> NSView? { !isHidden && frame.contains(point) ? self : nil }
 
-  func show(_ name: String, icon image: NSImage?, marks: [StatusMark]) {
+  func show(_ name: String, icon image: NSImage?) {
     if label.stringValue != name { label.stringValue = name }
 
     icon.image = image
     icon.isHidden = image == nil
-    setAccessibilityLabel(([name] + marks.map(\.title)).joined(separator: ", "))
-    guard marks != self.marks else { return }
-
-    self.marks = marks
-    strip.image = statusStrip(marks, slots: marks.count)
-    strip.isHidden = marks.isEmpty
+    setAccessibilityLabel(name)
   }
 }
