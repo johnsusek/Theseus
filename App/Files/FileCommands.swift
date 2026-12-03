@@ -159,10 +159,19 @@ extension FileSidebar: NSMenuItemValidation {
   @objc func duplicateFiles(_ sender: Any?) {
     let sources = targets(sender).map(\.url)
 
-    FileOperations.run { FileOperations.each(sources) { _ = try FileOperations.duplicate($0) } } completion: { [weak self] result in
-      guard let self, case .success(let outcome) = result else { return }
+    FileOperations.run {
+      var copies: [URL] = []
+      let outcome = FileOperations.each(sources) { copies.append(try FileOperations.duplicate($0)) }
+      return (copies, outcome)
+    } completion: { [weak self] result in
+      guard let self, case .success(let (copies, outcome)) = result else { return }
 
       if let failure = outcome.failures.first { showError(failure.error, .duplicate, names: outcome.failures.map(\.url.lastPathComponent)) }
+
+      guard !copies.isEmpty else { return }
+
+      undoStack.registerUndo(withTarget: self) { sidebar in sidebar.trash(copies, action: .filesDuplicate) }
+      undoStack.setActionName(String(localized: .filesDuplicate))
     }
   }
 
