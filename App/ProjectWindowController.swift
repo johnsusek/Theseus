@@ -428,10 +428,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let style = split.container.commands.style
     let pickerStyle = SidebarSettings.shared.shownPickerStyle
 
-    if style.messageAge == nil, pickerStyle.messageAge == nil {
-      sidebarTicker?.invalidate()
-      sidebarTicker = nil
-    } else if sidebarTicker == nil {
+    // Ages, date groups and the message-age filter all move with the clock.
+    if sidebarTicker == nil {
       sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshSidebar() } }
     }
 

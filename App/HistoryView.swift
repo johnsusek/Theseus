@@ -74,6 +74,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   private var reloads = false
   /// The sessions last passed to `show`, which a new search filters again.
   private var all: [Session] = []
+  private var clock: Timer?
   private var days: [HistoryDay] = []
   private var dayItems: [Date: HistoryDay] = [:]
   /// Days the user closed. Every other day opens expanded.
@@ -138,6 +139,16 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   }
 
   /// Reloads the rows when the days or their sessions changed, keeping the selection, and otherwise updates the cells on screen.
+  /// Relative times and day groups move with the clock, so the list refreshes every 30 seconds while it is in a window.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    clock?.invalidate()
+    clock = nil
+    guard window != nil else { return }
+
+    clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self.map { $0.show($0.all) } } }
+  }
+
   func show(_ sessions: [Session]) {
     all = sessions
     let matching = sessions.filter { listsSession($0, archived: true) && (search.isEmpty || $0.rowTitle.localizedCaseInsensitiveContains(search)) }.sorted { $0.lastActive > $1.lastActive }
