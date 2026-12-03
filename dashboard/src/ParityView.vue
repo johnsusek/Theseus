@@ -146,7 +146,7 @@ function inventorySource(entry: InventoryRow) {
       <label class="search-field"
         >Search inventory<input v-model="query" type="search"
       /></label>
-      <label v-if="categories.length > 1"
+      <label v-if="selected === 'transcript' && categories.length > 1"
         >Category<select v-model="category">
           <option value="">All categories</option>
           <option v-for="item in categories" :key="item">{{ item }}</option>
