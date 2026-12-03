@@ -232,7 +232,7 @@ struct TranscriptBuilderTests {
     builder.toggle("t2")
     let elements = builder.elements(for: TranscriptInput(transcript: transcript))
 
-    #expect(elements.map(\.shape) == ["prompt(Go)", "group(Read A.swift, ran a command)", "tool(Read A.swift)", "tool(Ran swift\u{2026})", "detail"])
+    #expect(elements.map(\.shape) == ["prompt(Go)", "group(Read A.swift, ran a command)", "tool(Read A.swift)", "tool(Ran swift test)", "detail"])
     #expect(elements.map(\.box) == [nil, nil, BoxSlot(isFirst: true), BoxSlot(), BoxSlot(isLast: true)])
     #expect(elements[4].kind == .detail([.command("$ swift test"), .output("6 tests passed", language: "output")]))
 
@@ -310,7 +310,7 @@ struct TranscriptBuilderTests {
     let pending = [PendingRequest(requestId: "r1", toolUseId: "t1"), PendingRequest(requestId: "r2", toolUseId: "from-a-subagent")]
 
     #expect(builder.elements(for: TranscriptInput(transcript: transcript, pending: pending, isLive: true)).map(\.shape) == [
-      "prompt(Go)", "tool(Running rm\u{2026})", "permission(r1)", "tool(Reading a)", "permission(r2)"
+      "prompt(Go)", "tool(Running rm -rf build)", "permission(r1)", "tool(Reading a)", "permission(r2)"
     ])
     #expect(builder.elements(for: TranscriptInput(transcript: transcript, isLive: true)).map(\.shape) == ["prompt(Go)", "group(Ran a command, read a)"])
   }

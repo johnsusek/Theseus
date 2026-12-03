@@ -23,8 +23,8 @@ struct ToolPhraseTests {
   @Test func targetsAreFileNamesCommandsAndPatterns() {
     #expect(toolTarget("Read", input: ["file_path": "/tmp/Sources/TerminalView.swift"]) == "TerminalView.swift")
     #expect(toolTarget("NotebookEdit", input: ["notebook_path": "/tmp/a.ipynb"]) == "a.ipynb")
-    #expect(toolTarget("Bash", input: ["command": "swift test --filter X\necho done"]) == "swift\u{2026}")
-    #expect(toolTarget("Bash", input: ["command": "cd /tmp/a b && cd c && python3 - <<'EOF'"]) == "python3\u{2026}")
+    #expect(toolTarget("Bash", input: ["command": "swift test --filter X\necho done"]) == "swift test --filter X \u{2026}")
+    #expect(toolTarget("Bash", input: ["command": "cd /tmp/a b && cd c && python3 - <<'EOF'"]) == "python3 - <<'EOF'")
     #expect(toolTarget("Bash", input: ["command": "ls"]) == "ls")
     #expect(toolTarget("Grep", input: ["pattern": "TODO"]) == "TODO")
     #expect(toolTarget("WebFetch", input: ["url": "https://example.com/docs/page"]) == "example.com")

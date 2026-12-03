@@ -160,7 +160,7 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   if let path = toolPath(name, input: input) { return URL(filePath: path).lastPathComponent }
 
   switch name {
-  case "Bash": return commandName(input["command"]?.string ?? "")
+  case "Bash": return commandLine(input["command"]?.string ?? "")
   case "Grep", "Glob": return oneLine(input["pattern"]?.string ?? "", limit: 60)
   case "Agent", "Task", "Monitor": return oneLine(input["description"]?.string ?? "", limit: 80)
   case "WebFetch": return input["url"]?.string.flatMap { URL(string: $0)?.host() } ?? oneLine(input["url"]?.string ?? "", limit: 60)
@@ -187,14 +187,14 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   }
 }
 
-/// The program a command runs, past any leading `cd`, with an ellipsis when more follows: "python3\u{2026}".
-func commandName(_ command: String) -> String {
+/// A command's first line past any leading `cd`, with an ellipsis when more lines follow. The row cuts it to the column's width.
+func commandLine(_ command: String) -> String {
   var rest = command.trimmingCharacters(in: .whitespacesAndNewlines)
 
   while rest.hasPrefix("cd "), let range = rest.range(of: "&&") { rest = rest[range.upperBound...].trimmingCharacters(in: .whitespaces) }
 
-  let name = String(rest.prefix { !$0.isWhitespace && $0 != ";" })
-  return name.count < rest.count ? name + "\u{2026}" : name
+  let line = String(rest.prefix { !$0.isNewline })
+  return line.count < rest.count ? line + " \u{2026}" : line
 }
 
 /// A running call as a sentence: "Reading TerminalView.swift", or a command's description as written: "List the project folder".

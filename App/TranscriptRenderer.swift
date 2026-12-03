@@ -283,10 +283,14 @@ struct TranscriptRenderer {
 
     content.append(NSAttributedString(string: row.verb, attributes: secondary))
 
+    let verbEnd = content.length
+
     // The desktop app sets what a row acted on a little apart from its verb.
     if !row.target.isEmpty { content.append(TranscriptStyle.text(" " + row.target)) }
 
     if !row.target.isEmpty { content.addAttribute(.kern, value: targetGap, range: NSRange(location: content.length - (row.target as NSString).length - 1, length: 1)) }
+
+    let targetEnd = content.length
 
     if !row.note.isEmpty { content.append(NSAttributedString(string: "  " + row.note, attributes: secondary)) }
 
@@ -301,11 +305,36 @@ struct TranscriptRenderer {
 
     if row.opens { content.append(chevron(isOpen: row.isExpanded)) }
 
+    fitTarget(content, target: NSRange(location: verbEnd + 1, length: targetEnd - verbEnd - 1), width: columnWidth - inset - 32 - (row.thumbnails.isEmpty ? 0 : 120))
     var paragraph = thumbnails(row.thumbnails, after: content, inset: inset, toggle: row.opens ? row.id : row.file.map { openFilePrefix + $0 })
+    paragraph.base[.fitsColumn] = true
 
     if !row.tooltip.isEmpty { paragraph.base[.toolTip] = row.tooltip }
 
     return paragraph
+  }
+
+  /// Cuts the `target` range of a one-line row from its end, behind an ellipsis, until the row fits in `width`.
+  private func fitTarget(_ content: NSMutableAttributedString, target: NSRange, width: CGFloat) {
+    guard target.length > 0, ceil(content.size().width) > width else { return }
+
+    let attributes = content.attributes(at: target.location, effectiveRange: nil)
+    let full = (content.string as NSString).substring(with: target)
+    let line = { (count: Int) -> NSMutableAttributedString in
+      let cut = NSMutableAttributedString(attributedString: content)
+      cut.replaceCharacters(in: target, with: NSAttributedString(string: String(full.prefix(count)) + "\u{2026}", attributes: attributes))
+      return cut
+    }
+    var low = 0
+    var high = full.count
+
+    while low < high {
+      let middle = (low + high + 1) / 2
+
+      if ceil(line(middle).size().width) <= width { low = middle } else { high = middle - 1 }
+    }
+
+    content.setAttributedString(line(low))
   }
 
   /// "Code review High effort, 6 findings" over the findings grouped by file. A finding is a badge, its title and a chevron, and opens to its full text.
