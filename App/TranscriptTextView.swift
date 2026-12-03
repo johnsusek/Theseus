@@ -74,28 +74,20 @@ final class TranscriptTextView: NSTextView {
     let start = content.offset(from: content.documentRange.location, to: viewport.location)
     let end = content.offset(from: content.documentRange.location, to: viewport.endLocation)
     var actions: [NSAccessibilityCustomAction] = []
-    toggleActions = [:]
 
     storage.enumerateAttribute(.toggle, in: NSRange(location: start, length: max(end - start, 0))) { value, range, _ in
       guard let id = value as? String else { return }
 
       let sentence = (storage.string as NSString).substring(with: range).replacingOccurrences(of: "\u{FFFC}", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
       let name = String(localized: .transcriptToggleSentence(sentence: String(sentence.prefix(80))))
-      toggleActions[name] = id
-      actions.append(NSAccessibilityCustomAction(name: name, target: self, selector: #selector(performToggle(_:))))
+      // Each action holds its own id, since two sentences can read the same.
+      actions.append(NSAccessibilityCustomAction(name: name) { [weak self] in
+        self?.onToggle(id)
+        return self != nil
+      })
     }
 
     return (super.accessibilityCustomActions() ?? []) + actions
-  }
-
-  /// The toggle id behind each custom action's name, from the last time assistive apps asked for them.
-  private var toggleActions: [String: String] = [:]
-
-  @objc private func performToggle(_ action: NSAccessibilityCustomAction) -> Bool {
-    guard let id = toggleActions[action.name] else { return false }
-
-    onToggle(id)
-    return true
   }
 
   /// Return or Enter opens or closes the tool sentence the selection is in, as a click on it would.
