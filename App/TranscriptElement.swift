@@ -1054,7 +1054,7 @@ struct TranscriptBuilder {
     let answers = call.output?["answers"]?.object ?? [:]
     let questions = (call.input["questions"]?.array ?? []).map { item in
       let text = item["question"]?.string ?? ""
-      return (text: text, header: item["header"]?.string ?? text, answer: answers[text]?.string)
+      return (text: text, header: item["header"]?.string ?? text, answer: answers[text]?.string ?? answers[text]?.array?.compactMap(\.string).joined(separator: ", "))
     }
 
     // The CLI fills in this answer for a question the user skipped by sending a message.
