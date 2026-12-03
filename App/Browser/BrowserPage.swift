@@ -11,17 +11,28 @@ extension LivePage {
   @discardableResult
   func ask(_ request: [String: Any]) async throws -> JSONValue {
     let name = request["op"] as? String ?? "the request"
-    let reply: Any?
+    guard openDialogs == 0 else { throw ToolFailure("The page is showing a dialog in the Viewer and cannot answer \(name) until the user answers it.") }
 
-    do {
-      reply = try await webView.callAsyncJavaScript("return await safaripilot(request)", arguments: ["request": request], in: nil, contentWorld: Self.world)
-    } catch {
-      throw ToolFailure("The page did not answer \(name): \(Self.scriptMessage(error))")
+    // A page whose script is busy never answers, and the call cannot be canceled, so a deadline settles it instead.
+    let reply: Data = try await withCheckedThrowingContinuation { continuation in
+      let reply = PageReply(continuation)
+
+      webView.callAsyncJavaScript("return await safaripilot(request)", arguments: ["request": request], in: nil, in: Self.world, completionHandler: { result in
+        switch result {
+        case .success(let value) where JSONSerialization.isValidJSONObject(value):
+          reply.resume(with: Result { try JSONSerialization.data(withJSONObject: value) })
+        case .success: reply.resume(with: .failure(ToolFailure("The page answered \(name) with nothing.")))
+        case .failure(let error): reply.resume(with: .failure(ToolFailure("The page did not answer \(name): \(Self.scriptMessage(error))")))
+        }
+      })
+
+      Task {
+        try? await Task.sleep(for: .seconds(20))
+        reply.resume(with: .failure(ToolFailure("The page did not answer \(name) within 20 s, so its script may be stuck.")))
+      }
     }
 
-    guard let reply, JSONSerialization.isValidJSONObject(reply) else { throw ToolFailure("The page answered \(name) with nothing.") }
-
-    let value = try JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: reply))
+    let value = try JSONDecoder().decode(JSONValue.self, from: reply)
     guard value["ok"]?.bool == true else { throw ToolFailure(value["error"]?.string ?? "The page refused \(name).") }
 
     return value
@@ -70,5 +81,18 @@ extension LivePage {
     guard let data = bitmap.representation(using: .png, properties: [:]) else { throw ToolFailure("The picture could not be made a PNG.") }
 
     return (HostToolImage(data: data, mimeType: "image/png"), snapshot.size, fitted)
+  }
+}
+
+/// The answer to one page request, resumed by whichever of the page and the deadline comes first.
+@MainActor
+private final class PageReply {
+  private var continuation: CheckedContinuation<Data, any Error>?
+
+  init(_ continuation: CheckedContinuation<Data, any Error>) { self.continuation = continuation }
+
+  func resume(with result: Result<Data, any Error>) {
+    continuation?.resume(with: result)
+    continuation = nil
   }
 }

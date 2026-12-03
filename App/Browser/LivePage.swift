@@ -27,6 +27,8 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   /// Tool calls driving the page now. A dialog the page raises meanwhile is dismissed and reported, since nobody may be there to answer it.
   var driving = 0
   private var dismissedDialogs: [String] = []
+  /// Dialogs on screen, which block the page's script until the user answers them.
+  private(set) var openDialogs = 0
 
   var url: URL? { webView.url }
   var title: String { webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? webView.url?.host() ?? String(localized: .menuViewerNewPage) }
@@ -182,6 +184,9 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
     guard let window = sheetWindow else { return dismissedDialogs.append("an alert saying \"\(message)\"") }
 
+    openDialogs += 1
+    defer { openDialogs -= 1 }
+
     await dialog(message, cancel: false).beginSheetModal(for: window)
   }
 
@@ -190,6 +195,9 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
       dismissedDialogs.append("a confirmation asking \"\(message)\", which was canceled")
       return false
     }
+
+    openDialogs += 1
+    defer { openDialogs -= 1 }
 
     return await dialog(message, cancel: true).beginSheetModal(for: window) == .alertFirstButtonReturn
   }
@@ -206,6 +214,9 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     field.frame = NSRect(x: 0, y: 0, width: 260, height: 22)
     alert.accessoryView = field
     alert.window.initialFirstResponder = field
+    openDialogs += 1
+    defer { openDialogs -= 1 }
+
     return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn ? field.stringValue : nil
   }
 
@@ -219,6 +230,9 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     panel.allowsMultipleSelection = parameters.allowsMultipleSelection
     panel.canChooseDirectories = parameters.allowsDirectories
+    openDialogs += 1
+    defer { openDialogs -= 1 }
+
     return await panel.beginSheetModal(for: window) == .OK ? panel.urls : nil
   }
 
