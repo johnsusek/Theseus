@@ -312,7 +312,7 @@ final class BrowserToolbox {
       // Sharp at the width the transcript's card draws it.
       let thumbnail = try await tab.picture(scale: min(2, 840 / max(tab.webView.bounds.width, 1)))
 
-      return HostToolResult("\(started)\(loaded)\nThe user sees it in the Viewer.", images: [thumbnail.image])
+      return HostToolResult("\(started)\(loaded)\nThe user sees it in the Viewer.", images: [thumbnail.image], meta: [pageAddressKey: .string(tab.url?.absoluteString ?? address)])
     case "preview_stop":
       let server = try servers.server(try input.text("serverId"), in: project)
 

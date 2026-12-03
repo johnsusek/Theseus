@@ -25,6 +25,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var chrome: WindowChrome?
   private let planPopover = ControlPopover()
   private let serversPopover = ControlPopover()
+  private let changesPopover = ControlPopover()
   private let projectPopover = ControlPopover()
   private let sessionPopover = ControlPopover()
   private lazy var sessionPicker = {
@@ -43,6 +44,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }()
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   let shownModel = ShownModel()
+  /// The files the conversation on screen changed, for the toolbar's changes item and its popover.
+  let shownChanges = ShownChanges()
   private var sidebarTicker: Timer?
 
   private var frameName: String { "Project \(project.path)" }
@@ -137,7 +140,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.slot.show(conversation.content)
     previous?.viewer.place()
     conversation.viewer.place()
-    files.changedFiles = conversation.session?.transcript.changedFiles.map(\.path) ?? []
+    showChanges(of: conversation.session)
     split.showFiles(SessionPanels.isShown(.files, session: conversation.session?.id))
     servers.show(conversation.folder, for: conversation)
     shownModel.show(conversation.session?.live?.model)
@@ -307,6 +310,25 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
+  /// The toolbar's changes popover.
+  @objc func showChanges(_ sender: Any?) {
+    guard let item = sender as? NSToolbarItem else { return }
+
+    let list = ChangeListController()
+
+    changesPopover.open(list) { popover in
+      keepCurrent(list) { [unowned self] list in list.rows = shownChanges.rows }
+      popover.show(relativeTo: item)
+    }
+  }
+
+  /// Marks the files `session` changed in the files sidebar and lists them under the toolbar's changes item.
+  func showChanges(of session: Session?) {
+    let changed = session?.transcript.changedFiles ?? []
+    files.changedFiles = changed.map(\.path)
+    shownChanges.show(changeRows(changed, base: session?.workingDirectory ?? project))
+  }
+
   /// View > Switch Project… and the breadcrumb's project: the projects popover.
   @objc func switchProject(_ sender: Any?) {
     sessionPopover.popover?.close()
@@ -371,7 +393,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func closeTerminals() { panel.closeTerminals() }
 
   /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing.
-  func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer.attachedController) }
+  func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer) }
 
   /// The breadcrumb names the project and the conversation on screen. The window title joins them for the Window menu and Mission
   /// Control.
@@ -600,6 +622,16 @@ final class ShownModel {
 
   func show(_ id: String?) {
     if id != self.id { self.id = id }
+  }
+}
+
+/// The changed files of the conversation on screen, observable so the toolbar follows its edits and a switch of conversation.
+@MainActor @Observable
+final class ShownChanges {
+  private(set) var rows: [ChangeRow] = []
+
+  func show(_ rows: [ChangeRow]) {
+    if rows != self.rows { self.rows = rows }
   }
 }
 

@@ -1,10 +1,9 @@
 import AppKit
 
-/// The conversation with the Viewer's panel at its right, above the bottom panel. The Viewer's width is remembered as its divider is
-/// dragged, the window grows and shrinks with the Viewer so the conversation keeps its width, and a window too narrow for both hides the
+/// The conversation with the Viewer's panel at its right, above the bottom panel. Each session keeps the width its Viewer's divider was
+/// dragged to, and opens at 420 until then. The window grows and shrinks with the Viewer so the conversation keeps its width, and a window too narrow for both hides the
 /// Viewer and brings it back as it widens.
 final class ViewerSplit: NSSplitViewController {
-  private static let viewerWidthKey = "ViewerWidth"
   /// Holds the conversation on screen.
   let holder = NSView()
   let panel = ViewerPanel()
@@ -12,7 +11,9 @@ final class ViewerSplit: NSSplitViewController {
   private let conversationItem: NSSplitViewItem
   private let viewerItem: NSSplitViewItem
   private var hasAppeared = false
-  private var viewerWidth: Double { UserDefaults.standard.object(forKey: Self.viewerWidthKey) as? Double ?? 420 }
+  /// The Viewer in the panel, whose session keeps the panel's width.
+  private weak var viewer: Viewer?
+  private var viewerWidth: Double { SessionPanels.viewerWidth(session: viewer?.conversation.session?.id) ?? 420 }
 
   init() {
     conversation.view = holder
@@ -35,7 +36,7 @@ final class ViewerSplit: NSSplitViewController {
   required init?(coder: NSCoder) { fatalError("ViewerSplit is built in code") }
 
   /// A window that opens with the Viewer shown takes its saved frame after the panel opened, and the panel takes up the difference;
-  /// it goes back to the width last dragged.
+  /// it goes back to the width its session last dragged.
   override func viewDidAppear() {
     super.viewDidAppear()
     guard !hasAppeared else { return }
@@ -47,14 +48,20 @@ final class ViewerSplit: NSSplitViewController {
 
   private func placeDivider() { splitView.setPosition(splitView.bounds.width - viewerWidth - splitView.dividerThickness, ofDividerAt: 0) }
 
-  /// Puts `controller`'s view in the panel at the width the Viewer was last dragged to, or closes the panel for nil. The window grows to
-  /// its right by the Viewer's width, as far as its screen allows, and closing takes that width back off.
-  func showViewer(_ controller: ViewerViewController?) {
-    guard let controller else { return closeViewer() }
+  /// Puts the view of `viewer`, while it shows attached, in the panel at the width its session last dragged it to, or closes the panel.
+  /// The window grows or shrinks to its right by the change in the panel's width, as far as its screen allows, so the conversation keeps
+  /// its width.
+  func showViewer(_ viewer: Viewer?) {
+    guard let viewer, let controller = viewer.attachedController else { return closeViewer() }
     guard controller !== panel.children.first else { return }
 
+    self.viewer = viewer
     panel.show(controller)
-    guard viewerItem.isCollapsed else { return }
+    guard viewerItem.isCollapsed else {
+      view.window?.widen(by: viewerWidth - panel.view.frame.width)
+      splitView.layoutSubtreeIfNeeded()
+      return placeDivider()
+    }
 
     view.window?.widen(by: viewerWidth + splitView.dividerThickness)
     viewerItem.isCollapsed = false
@@ -82,6 +89,6 @@ final class ViewerSplit: NSSplitViewController {
 
     guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, NSApp.currentEvent?.type == .leftMouseDragged, !viewerItem.isCollapsed else { return }
 
-    UserDefaults.standard.set(panel.view.frame.width, forKey: Self.viewerWidthKey)
+    SessionPanels.setViewerWidth(panel.view.frame.width, session: viewer?.conversation.session?.id)
   }
 }

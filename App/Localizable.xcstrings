@@ -4291,6 +4291,39 @@
         }
       }
     },
+    "toolbar.changes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes"
+          }
+        }
+      }
+    },
+    "toolbar.changes.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(count)lld Changed Files"
+          }
+        }
+      }
+    },
+    "toolbar.changes.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Changed File"
+          }
+        }
+      }
+    },
     "toolbar.planUsage": {
       "extractionState": "manual",
       "localizations": {

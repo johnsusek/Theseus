@@ -79,15 +79,44 @@ final class ViewerCollectionView: NSCollectionView {
 
 /// An item of the grid: FolderKit's icon cell, as Finder's icon view draws one. The selection puts a gray backdrop
 /// behind the picture and the selection color behind the name; the item under a context menu gets the backdrop alone.
+/// An item the user can remove shows a close button on the picture's corner while the pointer is over it.
 final class ViewerIconItem: NSCollectionViewItem {
   static let identifier = NSUserInterfaceItemIdentifier("ViewerIconItem")
   private let cell = FolderIconItemView()
+  private let close = NSButton()
+  private var closeX: NSLayoutConstraint?
+  private var closeY: NSLayoutConstraint?
 
   var isMenuTarget = false { didSet { updateMark() } }
+  var onRemove: (() -> Void)? { didSet { updateClose() } }
 
   override var isSelected: Bool { didSet { updateMark() } }
 
-  override func loadView() { view = cell }
+  override func loadView() {
+    view = cell
+
+    let symbol = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 15, weight: .regular).applying(.init(paletteColors: [.white, NSColor(white: 0.25, alpha: 0.85)])))
+
+    close.image = symbol
+    close.isBordered = false
+    close.imagePosition = .imageOnly
+    close.isHidden = true
+    close.target = self
+    close.action = #selector(remove)
+    close.setAccessibilityLabel(String(localized: .viewerItemRemove))
+    close.translatesAutoresizingMaskIntoConstraints = false
+    cell.addSubview(close)
+    closeX = close.centerXAnchor.constraint(equalTo: cell.centerXAnchor)
+    closeY = close.centerYAnchor.constraint(equalTo: cell.topAnchor)
+    NSLayoutConstraint.activate([closeX, closeY].compactMap(\.self))
+    cell.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+  }
+
+  @objc private func remove() { onRemove?() }
+
+  override func mouseEntered(with event: NSEvent) { updateClose() }
+
+  override func mouseExited(with event: NSEvent) { updateClose() }
 
   func show(_ item: ViewerItem, icon: NSImage, settings: FolderIconViewSettings) {
     cell.configure(name: item.label, icon: icon, iconViewSettings: settings, selectionStyle: .icon)
@@ -95,7 +124,18 @@ final class ViewerIconItem: NSCollectionViewItem {
     cell.setAccessibilityElement(true)
     cell.setAccessibilityRole(.button)
     cell.setAccessibilityLabel(item.label)
+    // On the top left corner of a page's card, which is three quarters as tall as wide and centered in the icon square.
+    closeX?.constant = -settings.iconSize / 2
+    closeY?.constant = FolderIconViewSettings.iconTopInset + (settings.iconSize - (settings.iconSize * 0.75).rounded()) / 2
     updateMark()
+    updateClose()
+  }
+
+  /// Reads where the pointer is, because a reused item may already be under it.
+  private func updateClose() {
+    guard let window = view.window else { return close.isHidden = true }
+
+    close.isHidden = onRemove == nil || !view.bounds.contains(view.convert(window.mouseLocationOutsideOfEventStream, from: nil))
   }
 
   func updateMark() {
@@ -106,5 +146,26 @@ final class ViewerIconItem: NSCollectionViewItem {
     } else {
       cell.mark = isMenuTarget ? .focused : .plain
     }
+  }
+}
+
+/// The line between the kept items and the passing ones.
+final class ViewerSeparatorItem: NSCollectionViewItem {
+  static let identifier = NSUserInterfaceItemIdentifier("ViewerSeparatorItem")
+  static let width = 13.0
+
+  override func loadView() {
+    let line = NSBox()
+
+    view = NSView()
+    line.boxType = .separator
+    line.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(line)
+    NSLayoutConstraint.activate([
+      line.widthAnchor.constraint(equalToConstant: 1),
+      line.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      line.topAnchor.constraint(equalTo: view.topAnchor, constant: FolderIconViewSettings.iconTopInset),
+      line.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -FolderIconViewSettings.labelBottomInset)
+    ])
   }
 }

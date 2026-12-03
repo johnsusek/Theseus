@@ -114,6 +114,18 @@ struct AgentRow: Equatable, Identifiable {
   let tokens: String
 }
 
+/// One changed file in the changes list.
+struct ChangeRow: Equatable, Identifiable {
+  let path: String
+  let name: String
+  /// The file's folder below the session's working directory. Empty for a file at its top.
+  let folder: String
+  let added: Int
+  let removed: Int
+
+  var id: String { path }
+}
+
 /// Every agent of the session, running ones first.
 func agentRows(_ transcript: Transcript, locale: Locale = .current) -> [AgentRow] {
   let rows = transcript.tasks.filter { $0.kind == .agent }.map { task in
@@ -153,6 +165,26 @@ func agentRows(_ transcript: Transcript, locale: Locale = .current) -> [AgentRow
   }
 
   return rows.filter { $0.state == .running } + rows.filter { $0.state != .running }
+}
+
+/// The changed files in the order they were first changed, with each folder relative to `base`.
+func changeRows(_ files: [ChangedFile], base: URL) -> [ChangeRow] {
+  let root = base.standardizedFileURL.path
+
+  return files.map { file in
+    let url = URL(filePath: file.path)
+    var folder = url.deletingLastPathComponent().standardizedFileURL.path
+
+    if folder == root {
+      folder = ""
+    } else if folder.hasPrefix(root + "/") {
+      folder = String(folder.dropFirst(root.count + 1))
+    } else {
+      folder = (folder as NSString).abbreviatingWithTildeInPath
+    }
+
+    return ChangeRow(path: file.path, name: url.lastPathComponent, folder: folder, added: file.lineDelta.added, removed: file.lineDelta.removed)
+  }
 }
 
 /// What the running turn is doing: waiting on a permission request, else the CLI's own summary unless it quotes the running command, else the running tool call,

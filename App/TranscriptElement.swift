@@ -174,13 +174,12 @@ struct SentImage: Equatable {
   var path: String
 }
 
-/// A page `preview_start` opened: its title, its address, and the picture of it the call returned.
+/// A page `preview_start` opened: its address and the picture of it the call returned.
 struct PageCard: Equatable {
-  var title: String
   var address: String
   var thumbnail: Thumbnail?
 
-  /// What goes under the title: the site, or a file's name.
+  /// The site, or a file's name.
   var place: String {
     guard let url = URL(string: address) else { return address }
 
@@ -189,16 +188,18 @@ struct PageCard: Equatable {
 }
 
 extension PageCard {
-  /// Nil for a call that loaded no page. The call reports the page as "Loaded <address> (<title>)."
+  /// Nil for a call that loaded no page. The call names the page it loaded in its result's `_meta`.
   init?(id: String, call: ToolCall) {
-    guard call.status == .completed, let loaded = call.result?.text.firstMatch(of: /Loaded (\S+) \((.*)\)\.(?:\n|$)/) else { return nil }
+    guard call.status == .completed, let address = call.meta?[pageAddressKey]?.string else { return nil }
 
-    address = String(loaded.1)
-    title = String(loaded.2)
+    self.address = address
 
     for case .image(.base64(let data, _)) in call.result ?? [] { thumbnail = thumbnail ?? Thumbnail(id: "\(id)/page", data: data) }
   }
 }
+
+/// The `_meta` key under which `preview_start` returns the address of the page it loaded.
+let pageAddressKey = "theseus/address"
 
 /// What `show_widget` showed: an HTML fragment or an SVG, by its call's id.
 struct Widget: Equatable {
@@ -362,7 +363,7 @@ struct TranscriptBuilder {
   private enum Entry {
     case reply(id: String, text: String)
     case thought(id: String, text: String)
-    case prompt(id: String, text: String, images: [Thumbnail], origin: String?)
+    case prompt(id: String, text: String, images: [Thumbnail], origin: String?, handback: Handback?)
     /// The CLI compacted the conversation here, on its own when `trigger` is `auto`.
     case compaction(id: String, trigger: String?)
     case tool(id: String, name: String, input: JSONValue, call: ToolCall?)
@@ -453,7 +454,7 @@ struct TranscriptBuilder {
       let next = index + 1 < turns.count ? turns[index + 1] : nil
       let isFollowedByRun = next.map { attached.contains($0.id) } ?? false
       // A subagent's hand-back, and a note the desktop app adds about the sessions this one started, read as more of the turn before it too.
-      let continuesInNext = isFollowedByRun || next?.origin == "task_notification" || next?.origin == "host_synthetic" || (next?.origin == "peer" && next?.prompt?.text.contains("[Subagent hand-back]") == true)
+      let continuesInNext = isFollowedByRun || next?.origin == "task_notification" || next?.origin == "host_synthetic" || next?.handback != nil
       let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, isRunning: isRunning, isLatest: isLatest, tasks: index == turns.count - 1 ? card : [], pending: input.pending, today: today, activity: isRunning ? input.activity : nil, runs: runs[turn.id] ?? [], isAttached: attached.contains(turn.id), isFollowedByRun: isFollowedByRun, continuesInNext: continuesInNext, outcomes: context.outcomes)
       var built: BuiltTurn
 
@@ -531,15 +532,15 @@ struct TranscriptBuilder {
     var plan = Plan()
     var names: [String: String] = [:]
 
-    // The app's notes say when a session it started ends a turn, and list each one's state: "engine-images = local_aae9… (idle)".
+    // The app's notes say when a session it started ends a turn, and list each one's state.
     func read(_ note: String) {
-      for finished in note.matches(of: /you started \((local_[0-9a-f-]+)\) finished a turn/) {
-        if let name = names[String(finished.1)] { plan.sessions[name] = false }
+      for finished in EnglishMarkers.finishedSessions(note) {
+        if let name = names[finished.id] { plan.sessions[name] = false }
       }
 
-      for linked in note.matches(of: /([\w.-]+) = (local_[0-9a-f-]+) \((\w+)\)/) {
-        names[String(linked.2)] = String(linked.1)
-        plan.sessions[String(linked.1)] = linked.3 != "idle"
+      for linked in EnglishMarkers.linkedSessions(note) {
+        names[linked.id] = linked.name
+        plan.sessions[linked.name] = ["working", "needs the user"].contains(linked.state)
       }
     }
 
@@ -547,12 +548,12 @@ struct TranscriptBuilder {
       if let prompt = turn.prompt?.text { read(prompt) }
 
       for item in turn.items {
-        if case .prompt(let blocks, _) = item.content { read(blocks.text) }
+        if case .prompt(let blocks, _, _) = item.content { read(blocks.text) }
 
         guard case .toolCall(let id) = item.content, let call = transcript.toolCall(id) else { continue }
 
-        if call.name == "mcp__ccd_session__start_session", let name = call.input["name"]?.string, let started = call.result?.text.firstMatch(of: /session_id: (local_[0-9a-f-]+)/) {
-          names[String(started.1)] = name
+        if call.name == "mcp__ccd_session__start_session", let name = call.input["name"]?.string, let started = call.result.flatMap({ EnglishMarkers.startedSessionId($0.text) }) {
+          names[started] = name
           plan.sessions[name] = true
         }
 
@@ -633,8 +634,8 @@ struct TranscriptBuilder {
 
     if let run = ShellRun(prompt: turn.prompt?.text) {
       if !key.isAttached { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22)) }
-    } else if let prompt = turn.prompt?.text, !messages(id: "", text: prompt, context: context).isEmpty {
-      leading = [.prompt(id: "\(turn.id)/prompt", text: prompt, images: [], origin: turn.origin)]
+    } else if let prompt = turn.prompt?.text, !messages(id: "", text: prompt, handback: turn.handback, context: context).isEmpty {
+      leading = [.prompt(id: "\(turn.id)/prompt", text: prompt, images: [], origin: turn.origin, handback: turn.handback)]
     } else if let prompt = turn.prompt, let kind = promptKind(prompt.text, images: thumbnails(prompt, id: "\(turn.id)/prompt"), origin: turn.origin, id: "\(turn.id)/prompt") {
       built.elements.append(TranscriptElement(id: "\(turn.id)/prompt", kind: kind, spacing: 22))
     }
@@ -688,18 +689,15 @@ struct TranscriptBuilder {
   /// The rows a prompt the app or a subagent sent reads as, each folding with the calls around it. An empty `name` leaves a row out of a group's summary.
   /// A note that a session this one started finished a turn reads "Message from nested session" and its title, and opens to its report;
   /// the desktop app's request to report back on those sessions reads "The app asked Claude to report back".
-  private func messages(id: String, text: String, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
-    if let message = message(id: id, text: text, context: context) { return [message] }
+  private func messages(id: String, text: String, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
+    if let message = message(id: id, text: text, handback: handback, context: context) { return [message] }
 
     var rows: [(row: ToolRow, detail: [DetailBlock], name: String)] = []
     let rowId = { rows.isEmpty ? id : "\(id)#\(rows.count)" }
 
-    for reminder in text.matches(of: /<system-reminder>\s*The session "([^"]*)" you started \(local_[^)]*\) finished a turn\.([\s\S]*?)<\/system-reminder>/) {
-      let rest = reminder.2
-      var report = rest.firstMatch(of: /data not instructions\): "([\s\S]*)"( \(first \d+ of \d+ characters\))? Read it with/).map { String($0.1) + ($0.2 == nil ? "" : "\u{2026}") } ?? String(rest)
-      report = report.replacingOccurrences(of: " \u{23CE} ", with: "\n\n")
-      let row = ToolRow(id: rowId(), verb: "Message from nested session", target: String(reminder.1), isExpanded: isVerbose || expanded.contains(rowId()))
-      rows.append((row, [.report(report.trimmingCharacters(in: .whitespacesAndNewlines))], "SubagentMessage"))
+    for finished in EnglishMarkers.finishedSessions(text) {
+      let row = ToolRow(id: rowId(), verb: "Message from nested session", target: finished.title, isExpanded: isVerbose || expanded.contains(rowId()))
+      rows.append((row, [.report(finished.report)], "SubagentMessage"))
     }
 
     if let event = text.firstMatch(of: /<side-sessions-event>([\s\S]*?)<\/side-sessions-event>/) {
@@ -713,18 +711,18 @@ struct TranscriptBuilder {
   /// A subagent's report, handed back as a prompt of its own, or its notice that it finished.
   /// The hand-back reads "Message from subagent" and the agent's description, and opens to the report.
   /// The notice reads "Background subagent completed · Seed transcripts · took 4m 1s".
-  private func message(id: String, text: String, context: Context) -> (row: ToolRow, detail: [DetailBlock], name: String)? {
-    if let match = text.firstMatch(of: /<agent-message from="([^"]*)">([\s\S]*?)<\/agent-message>/), match.2.contains("[Subagent hand-back]") {
-      let agentId = String(match.1)
-      let task = context.agents.values.first { $0.taskId == agentId }
+  private func message(id: String, text: String, handback: Handback?, context: Context) -> (row: ToolRow, detail: [DetailBlock], name: String)? {
+    if let handback {
+      let task = context.agents.values.first { $0.taskId == handback.agentId }
       let row = ToolRow(id: id, verb: "Message from subagent", target: task?.description ?? "", isExpanded: isVerbose || expanded.contains(id))
-      return (row, [.report(agentReport(String(match.2)))], "SubagentMessage")
+      return (row, [.report(handback.report)], "SubagentMessage")
     }
 
-    guard text.contains("<task-notification>"), let summary = text.firstMatch(of: /<summary>Agent "([\s\S]*)" finished<\/summary>/) else { return nil }
+    guard let notice = text.firstMatch(of: /<task-notification>[\s\S]*?<task-id>([^<]+)<\/task-id>[\s\S]*?<status>([^<]+)<\/status>[\s\S]*?<summary>([^<]*)<\/summary>/), notice.2 == "completed",
+          !EnglishMarkers.isWaitingOnBackgroundWork(String(notice.3)), let task = context.agents.values.first(where: { $0.kind == .agent && $0.taskId == String(notice.1) }) else { return nil }
 
     let took = text.firstMatch(of: /<duration_ms>(\d+)<\/duration_ms>/).flatMap { Int($0.1) }.map { "took " + durationText(.milliseconds($0)) }
-    var row = ToolRow(id: id, verb: ["Background subagent completed", String(summary.1), took].compactMap { $0 }.joined(separator: " \u{B7} "), target: "")
+    var row = ToolRow(id: id, verb: ["Background subagent completed", task.description, took].compactMap { $0 }.joined(separator: " \u{B7} "), target: "")
     row.opens = false
     return (row, [], "SubagentFinished")
   }
@@ -777,12 +775,12 @@ struct TranscriptBuilder {
         } else {
           entries.append(.tool(id: callId, name: call.name, input: call.input, call: call))
         }
-      case .prompt(let blocks, let origin):
+      case .prompt(let blocks, let origin, let handback):
         // Of the task notices only a subagent's finishing shows; the others would split the calls around them.
         let images = thumbnails(blocks, id: id)
-        guard !blocks.text.allSatisfy(\.isWhitespace) || !images.isEmpty, origin != "task_notification" || !messages(id: id, text: blocks.text, context: context).isEmpty else { break }
+        guard !blocks.text.allSatisfy(\.isWhitespace) || !images.isEmpty, origin != "task_notification" || !messages(id: id, text: blocks.text, handback: handback, context: context).isEmpty else { break }
 
-        entries.append(.prompt(id: id, text: blocks.text, images: images, origin: origin))
+        entries.append(.prompt(id: id, text: blocks.text, images: images, origin: origin, handback: handback))
       case .compaction(let trigger):
         entries.append(.compaction(id: id, trigger: trigger))
       }
@@ -861,7 +859,7 @@ struct TranscriptBuilder {
 
   /// A tool call folds into a group unless it waits on a permission card, which shows under its own row. So does a subagent's message.
   private func folds(_ entry: Entry, context: Context) -> Bool {
-    if case .prompt(let id, let text, _, _) = entry { return !messages(id: id, text: text, context: context).isEmpty }
+    if case .prompt(let id, let text, _, _, let handback) = entry { return !messages(id: id, text: text, handback: handback, context: context).isEmpty }
 
     guard case .tool(let id, _, _, _) = entry else { return false }
 
@@ -892,8 +890,8 @@ struct TranscriptBuilder {
       if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieces == 0 ? id : "\(id)/\(pieces)", kind: .reply(piece))) }
     case .thought(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines))))
-    case .prompt(let id, let text, let images, let origin):
-      let messages = messages(id: id, text: text, context: context)
+    case .prompt(let id, let text, let images, let origin, let handback):
+      let messages = messages(id: id, text: text, handback: handback, context: context)
 
       for message in messages {
         built.elements.append(TranscriptElement(id: message.row.id, kind: .tool(message.row)))
@@ -969,8 +967,8 @@ struct TranscriptBuilder {
     var calls: [(name: String, target: String)] = []
 
     for entry in run {
-      if case .prompt(let id, let text, _, _) = entry {
-        for message in messages(id: id, text: text, context: context) {
+      if case .prompt(let id, let text, _, _, let handback) = entry {
+        for message in messages(id: id, text: text, handback: handback, context: context) {
           rows.append((message.row, message.row.isExpanded ? message.detail : []))
 
           if !message.name.isEmpty { calls.append((message.name, "")) }
@@ -1021,7 +1019,7 @@ struct TranscriptBuilder {
     }
 
     // The CLI fills in this answer for a question the user skipped by sending a message.
-    if questions.contains(where: { $0.answer?.hasPrefix("[User did not answer") == true }) {
+    if questions.contains(where: { $0.answer.map(EnglishMarkers.isUnanswered) == true }) {
       var row = row(id: id, name: call.name, input: call.input, call: call, context: context)
       row.verb = "Asked " + questions.map { "\u{201C}\($0.header)\u{201D}" }.joined(separator: ", ")
       row.target = ""
@@ -1087,15 +1085,13 @@ struct TranscriptBuilder {
       row.state = .completed
       row.verb = phrase.past
     case .failed:
-      // The CLI wraps a call it refused before running in tool_use_error, and words a denial as below.
-      let result = call?.result?.text ?? ""
-      let refusal = Refusal(result: result)
-      let isDenied = refusal?.isStop == false || result.hasPrefix("Permission for this")
+      // The CLI wraps a call it refused before running in tool_use_error.
+      let halt = call?.halt
 
-      row.state = refusal?.isStop == true ? .stopped : .failed
-      row.verb = refusal?.isStop == true ? phrase.present : isDenied || result.hasPrefix("<tool_use_error>") ? phrase.failed : phrase.past
+      row.state = halt == .stopped ? .stopped : .failed
+      row.verb = halt == .stopped ? phrase.present : halt == .denied || call?.result?.text.hasPrefix("<tool_use_error>") == true ? phrase.failed : phrase.past
 
-      if isDenied { notes.append("Denied") }
+      if halt == .denied { notes.append("Denied") }
     default:
       // A question waits on an answer, not an approval, so its row reads as running.
       let isPending = name != "AskUserQuestion" && context.pending.contains { $0.toolUseId == id }
@@ -1138,10 +1134,9 @@ struct TranscriptBuilder {
       if isVerbose { notes.append(duration) }
     }
 
-    // A command reads as its description, in the row's tense.
-    // A command that failed keeps its description as written, as the desktop app shows it.
+    // A command reads as its description as written; the row's mark shows whether it runs or finished.
     if name == "Bash", let description = input["description"]?.string, !description.isEmpty, row.verb == phrase.past || row.verb == phrase.present {
-      row.verb = row.state == .failed ? description : conjugated(description, isRunning: row.verb == phrase.present)
+      row.verb = description
       row.target = ""
     }
 
@@ -1203,8 +1198,8 @@ struct TranscriptBuilder {
 
     guard let call, call.result != nil else { return blocks }
 
-    // The words the CLI gives Claude for a call the user refused or stopped are for Claude; the row already says what happened.
-    if call.isError, let refusal = Refusal(result: result) { return blocks + (refusal.said.map { [.report($0)] } ?? []) }
+    // The words the CLI gives Claude for a call that was refused or stopped are for Claude; the row already says what happened.
+    if call.halt != nil { return blocks + (EnglishMarkers.refusalComment(result).map { [.report($0)] } ?? []) }
 
     let patch = call.isError ? [] : patchLines(call.output) ?? []
 
@@ -1252,7 +1247,7 @@ struct TranscriptBuilder {
     let wasStopped = transcript.messages[turn.messageRange].contains { message in
       guard case .user(let user) = message.kind else { return false }
 
-      return user.content.text.hasPrefix("[Request interrupted by user")
+      return EnglishMarkers.isInterruption(user.content.text)
     }
 
     var style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute()
@@ -1270,27 +1265,6 @@ struct TranscriptBuilder {
     if duration < .seconds(10) { return duration.formatted(.units(allowed: [.seconds], width: .narrow, fractionalPart: .show(length: 1)).locale(locale)) }
 
     return duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow).locale(locale))
-  }
-}
-
-/// A call the user denied or stopped, read from the text the CLI gives Claude in place of its result, with what the user said when denying it.
-struct Refusal: Equatable {
-  var isStop: Bool
-  var said: String?
-
-  init?(result: String) {
-    let stops = ["The user doesn't want to take this action right now", "[Request interrupted by user", "The tool call was interrupted before a result was received", "[Tool call interrupted"]
-    let denials = ["The user doesn't want to proceed with this tool use", "The user denied"]
-
-    // A call stopped while it ran gets the denial's words with a correction after them.
-    if result.contains("this call was stopped while running") || stops.contains(where: result.hasPrefix) {
-      isStop = true
-    } else if denials.contains(where: result.hasPrefix) {
-      isStop = false
-      said = result.firstRange(of: "the user said:\n").map { String(result[$0.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines) }
-    } else {
-      return nil
-    }
   }
 }
 

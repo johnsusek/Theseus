@@ -108,7 +108,12 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.delegate = self
     outline.target = self
     outline.doubleAction = #selector(openClicked(_:))
-    outline.onReturn = { [unowned self] in openItems(selectedNodes) }
+    outline.onReturn = { [unowned self] in
+      guard selectedNodes.count == 1, let node = selectedNodes.first else { return NSSound.beep() }
+
+      beginRename(node)
+    }
+    outline.onOpen = { [unowned self] in openItems(selectedNodes) }
     outline.onSpace = { [unowned self] in toggleQuickLook() }
     outline.onCancel = { [unowned self] in quickLook.close() }
     outline.setAccessibilityLabel(String(localized: .sidebarFiles))
@@ -452,16 +457,19 @@ final class FileCell: NSTableCellView {
   }
 }
 
-/// The file tree's outline: Return opens, Space toggles Quick Look and Escape closes it.
+/// The file tree's outline, Finder-style: Return renames, Cmd-Down opens, Space toggles Quick Look and Escape closes it.
 final class FileOutlineView: NSOutlineView {
   var onReturn: () -> Void = {}
+  var onOpen: () -> Void = {}
   var onSpace: () -> Void = {}
   var onCancel: () -> Void = {}
 
   override func keyDown(with event: NSEvent) {
+    let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
     switch event.keyCode {
     case 36, 76: onReturn()
-    case 49 where event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty: onSpace()
+    case 125 where modifiers == .command: onOpen()
+    case 49 where modifiers.isEmpty: onSpace()
     default: super.keyDown(with: event)
     }
   }

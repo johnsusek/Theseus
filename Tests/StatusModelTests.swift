@@ -67,14 +67,14 @@ struct StatusModelTests {
     #expect(activityLine(summary: "", isWaiting: false, transcript: reading) == "Running swift\u{2026}")
 
     let described = try transcript([prompt("Go"), call("t1", "Bash", ["command": "cd /tmp/project && sed -n 1,40p a.swift", "description": "Read the header"])])
-    #expect(activityLine(summary: "Running cd /tmp/project && sed -n 1,40p a.swift", isWaiting: false, transcript: described) == "Reading the header")
+    #expect(activityLine(summary: "Running cd /tmp/project && sed -n 1,40p a.swift", isWaiting: false, transcript: described) == "Read the header")
   }
 
   @Test func agentRowsPutRunningFirstAndSayWhatEachIsDoing() throws {
     let frames: [JSONValue] = [
       prompt("Go"),
       agentCall("done", "Find every makeNSView", type: "general-purpose", at: "10:00:00"),
-      returned("done", "3 views read the theme once\nDetails follow", output: ["status": "completed", "agentId": "a-done"], at: "10:00:48"),
+      returned("done", "3 views read the theme once\nDetails follow", output: ["status": "completed", "agentId": "a-done", "content": [["type": "text", "text": "3 views read the theme once\nDetails follow"]]], at: "10:00:48"),
       agentCall("broken", "Check the diff viewer", at: "10:00:50"),
       returned("broken", "The agent hit an error", isError: true, at: "10:00:51"),
       agentCall("reading", "SSH terminal theme handling", at: "10:01:00"),
@@ -100,5 +100,19 @@ struct StatusModelTests {
     transcript.stopActiveTasks()
     #expect(agentRows(transcript).map(\.state) == [.done, .failed, .stopped, .stopped])
     #expect(agentRows(transcript).last?.detail == "Explore \u{B7} Stopped")
+  }
+
+  @Test func changeRowsNameTheFolderBelowTheProject() throws {
+    func write(_ id: String, _ path: String, lines: [String]) -> [JSONValue] {
+      [call(id, "Edit", ["file_path": .string(path)]), returned(id, "ok", output: ["filePath": .string(path), "structuredPatch": [["lines": .array(lines.map(JSONValue.string))]]])]
+    }
+
+    let transcript = try transcript([prompt("Go")] + write("e1", "/tmp/repo/Sources/Theme/TerminalTheme.swift", lines: ["+a", "+b", "-c"]) + write("e2", "/tmp/repo/README.md", lines: ["+a"]) + write("e3", "/tmp/elsewhere/notes.txt", lines: ["-a"]) + write("e4", "/tmp/repo/README.md", lines: ["-b"]))
+    let rows = changeRows(transcript.changedFiles, base: URL(filePath: "/tmp/repo/"))
+
+    #expect(rows.map(\.name) == ["TerminalTheme.swift", "README.md", "notes.txt"])
+    #expect(rows.map(\.folder) == ["Sources/Theme", "", "/tmp/elsewhere"])
+    #expect(rows.map(\.added) == [2, 1, 0])
+    #expect(rows.map(\.removed) == [1, 1, 1])
   }
 }

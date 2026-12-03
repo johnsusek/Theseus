@@ -139,7 +139,7 @@ struct TranscriptBuilderTests {
       call("t1", "Edit", ["file_path": "/tmp/A.swift"], at: "10:00:01"), returned("t1", "done", output: ["structuredPatch": patch], at: "10:00:03"),
       call("t2", "Bash", ["command": "swift build"]), returned("t2", "error", isError: true),
       call("t3", "Bash", ["command": "sleep 60"]),
-      call("t4", "Write", ["file_path": "/tmp/B.swift"]), returned("t4", "The user denied this request.", isError: true),
+      call("t4", "Write", ["file_path": "/tmp/B.swift"]), returned("t4", "The user denied this request.", isError: true, nonExecution: "permission-rule"),
       call("t5", "Edit", ["file_path": "/tmp/C.swift"]), returned("t5", "<tool_use_error>String to replace not found in file.</tool_use_error>", isError: true)
     ])
     var builder = makeBuilder()
@@ -158,18 +158,22 @@ struct TranscriptBuilderTests {
     #expect(rows[2].copy == CopySource(title: "Copy Command", text: "sleep 60"))
   }
 
+  /// The CLI says why a call did not run in `non_execution_kind`; a stop while the call ran shares `user-rejected` with a refusal.
   @Test func refusedCallsShowTheirStateInsteadOfTheHarnessText() throws {
     let denied = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed."
-    let reason = "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\nUse the other folder"
-    let stopped = denied + "\n\nCorrection to the text above: this call was stopped while running."
+    let reason = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:\nUse the other folder"
+    let stopped = denied + " Correction to the text above: this call was stopped while running, not refused before it ran."
     let transcript = try transcript([
       prompt("Go"),
-      call("t1", "Bash", ["command": "rm -rf build"]), returned("t1", denied, isError: true),
-      call("t2", "Bash", ["command": "rm -rf dist"]), returned("t2", reason, isError: true),
-      call("t3", "Bash", ["command": "sleep 60"]), returned("t3", stopped, isError: true)
+      call("t1", "Bash", ["command": "rm -rf build"]), returned("t1", denied, isError: true, nonExecution: "user-rejected"),
+      call("t2", "Bash", ["command": "rm -rf dist"]), returned("t2", reason, isError: true, nonExecution: "user-rejected"),
+      call("t3", "Bash", ["command": "sleep 60"]), returned("t3", stopped, isError: true, nonExecution: "user-rejected"),
+      call("t4", "Bash", ["command": "make"]), returned("t4", "The tool call was interrupted before a result was received.", isError: true, nonExecution: "interrupted"),
+      call("t5", "Bash", ["command": "rm -rf /"]), returned("t5", "Permission for this action was denied by the Claude Code auto mode classifier.", isError: true, nonExecution: "automode-blocked"),
+      call("t6", "Bash", ["command": "false"]), returned("t6", "Exit code 1", isError: true)
     ])
     var builder = makeBuilder()
-    ["group/t1", "t1", "t2", "t3"].forEach { builder.toggle($0) }
+    ["group/t1", "t1", "t2", "t3", "t4", "t5", "t6"].forEach { builder.toggle($0) }
     let elements = builder.elements(for: TranscriptInput(transcript: transcript))
     let rows = elements.compactMap { element -> ToolRow? in
       if case .tool(let row) = element.kind { row } else { nil }
@@ -178,9 +182,10 @@ struct TranscriptBuilderTests {
       if case .detail(let blocks) = element.kind { blocks } else { nil }
     }
 
-    #expect(rows.map(\.state) == [.failed, .failed, .stopped])
-    #expect(rows.map(\.note) == ["Denied", "Denied", ""])
-    #expect(details.allSatisfy { blocks in !blocks.contains { "\($0)".contains("doesn't want to proceed") } })
+    #expect(rows.map(\.state) == [.failed, .failed, .stopped, .stopped, .failed, .failed])
+    #expect(rows.map(\.note) == ["Denied", "Denied", "", "", "Denied", ""])
+    #expect(details.allSatisfy { blocks in !blocks.contains { "\($0)".contains("doesn't want to proceed") || "\($0)".contains("auto mode") || "\($0)".contains("interrupted") } })
+    #expect(details.contains { blocks in blocks.contains { "\($0)".contains("Exit code 1") } })
     #expect(details.contains { $0.contains(.report("Use the other folder")) })
   }
 
@@ -332,8 +337,7 @@ struct TranscriptBuilderTests {
   }
 
   @Test func subagentHandBackReadsAsAMessageFromIt() throws {
-    let message = "Another Claude session sent a message:\n<agent-message from=\"x1\">\n[Subagent hand-back] The text below is the final report. The report follows:\n  Found two files.\n</agent-message>\n\nThat other session is a subagent."
-    let frames = [prompt("Go"), call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]), finished(), prompt(message, at: "10:01:00", origin: "peer"), said("Both done."), finished()]
+    let frames = [prompt("Go"), call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]), finished(), handBack("x1", "Found two files."), said("Both done."), finished()]
     var builder = makeBuilder()
     builder.toggle("1/prompt")
     let elements = builder.elements(for: TranscriptInput(transcript: try transcript(frames)))
@@ -343,14 +347,15 @@ struct TranscriptBuilderTests {
   }
 
   @Test func subagentMessagesFoldWithTheCallsAroundThem() throws {
-    func handBack(_ agent: String) -> String { "<agent-message from=\"\(agent)\">\n[Subagent hand-back] The report follows:\n  Done.\n</agent-message>" }
-    func notice(_ agent: String, _ name: String) -> String { "<task-notification>\n<task-id>\(agent)</task-id>\n<summary>Agent \"\(name)\" finished</summary>\n<usage><duration_ms>240934</duration_ms></usage>\n</task-notification>" }
+    func notice(_ agent: String, _ name: String, status: String = "completed", summary: String = "finished") -> String {
+      "<task-notification>\n<task-id>\(agent)</task-id>\n<tool-use-id>t-\(agent)</tool-use-id>\n<status>\(status)</status>\n<summary>Agent \"\(name)\" \(summary)</summary>\n<usage><duration_ms>240934</duration_ms></usage>\n</task-notification>"
+    }
     let frames = [
       prompt("Go"),
       call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]),
       call("a2", "Agent", ["description": "Seed"]), returned("a2", "launched", output: ["status": "async_launched", "agentId": "x2"]), finished(),
-      prompt(handBack("x1"), at: "10:01:00", origin: "peer"), prompt(notice("x1", "Scan"), at: "10:01:01", origin: "task_notification"), said("Scan is done."), finished(),
-      prompt(handBack("x2"), at: "10:02:00", origin: "peer"), call("b1", "Bash", ["command": "ls"]), returned("b1", "a"),
+      handBack("x1", "Done.", at: "10:01:00"), prompt(notice("x1", "Scan"), at: "10:01:01", origin: "task_notification"), said("Scan is done."), finished(),
+      handBack("x2", "Done.", at: "10:02:00"), call("b1", "Bash", ["command": "ls"]), returned("b1", "a"),
       prompt(notice("x2", "Seed"), at: "10:02:01", origin: "task_notification"), call("b2", "Bash", ["command": "pwd"]), returned("b2", "/"), said("Both done."), finished()
     ]
     var builder = makeBuilder()
@@ -359,6 +364,14 @@ struct TranscriptBuilderTests {
     #expect(shown.contains("tool(Message from subagent Scan)"))
     #expect(shown.contains("tool(Background subagent completed \u{B7} Scan \u{B7} took 4m 1s)"))
     #expect(shown.contains("group(Received a message, ran 2 commands, finished a background subagent)"))
+
+    // A notice of an agent that waits on its own work, or that was stopped, adds nothing.
+    let quiet = [
+      prompt("Go"), call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]),
+      prompt(notice("x1", "Scan", summary: "is waiting on its own background work"), at: "10:00:03", origin: "task_notification"),
+      prompt(notice("x1", "Scan", status: "killed", summary: "was stopped by Claude"), at: "10:00:04", origin: "task_notification"), said("Ok.")
+    ]
+    #expect(!builder.elements(for: TranscriptInput(transcript: try transcript(quiet))).map(\.shape).contains { $0.contains("Background subagent") })
   }
 
   @Test func notesAboutStartedSessionsReadAsMessages() throws {
@@ -459,7 +472,7 @@ struct TranscriptBuilderTests {
       prompt("Go"),
       call("agent-1", "Agent", ["description": "Scan the repo", "prompt": "Scan", "subagent_type": "Explore"]),
       ["type": "system", "subtype": "task_progress", "tool_use_id": "agent-1", "task_id": "a1", "usage": ["total_tokens": 34_512, "tool_uses": 12, "duration_ms": 900]],
-      returned("agent-1", "Found two files", output: ["status": "completed", "agentId": "a1"])
+      returned("agent-1", "Found two files", output: ["status": "completed", "agentId": "a1", "content": [["type": "text", "text": "Found two files"]]])
     ])
     var builder = makeBuilder()
     builder.toggle("agent-1")
@@ -551,10 +564,12 @@ struct TranscriptBuilderTests {
 
   @Test func openedPageShowsACardAboveItsCalls() throws {
     let picture = Data([1, 2, 3]).base64EncodedString()
-    let loaded: JSONValue = ["type": "user", "uuid": "r-p1", "timestamp": "2026-11-20T10:00:02.000Z", "message": ["content": [["type": "tool_result", "tool_use_id": "p1", "content": [
+    let content: JSONValue = [
       ["type": "text", "text": "site is running as server-1. Loaded http://localhost:8770/perspective.html (Photos Drive (Perspective)).\nThe user sees it in the browser."],
       ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": .string(picture)]]
-    ]]]], "parent_tool_use_id": nil]
+    ]
+    let loaded: JSONValue = ["type": "user", "uuid": "r-p1", "timestamp": "2026-11-20T10:00:02.000Z", "message": ["content": [["type": "tool_result", "tool_use_id": "p1", "content": content]]], "parent_tool_use_id": nil,
+                             "tool_use_result": ["content": content, "_meta": [pageAddressKey: "http://localhost:8770/perspective.html"]]]
     var builder = makeBuilder()
     let elements = builder.elements(for: TranscriptInput(transcript: try transcript([
       prompt("Open the editor"),
@@ -563,7 +578,7 @@ struct TranscriptBuilderTests {
       call("p2", "mcp__Claude_Browser__preview_start", ["name": "gone"]), returned("p2", "launch.json has no configuration named gone.", isError: true)
     ]), streaming: [], isLive: false))
 
-    #expect(elements.map(\.shape) == ["prompt(Open the editor)", "page(Photos Drive (Perspective), localhost:8770)", "group(Started 2 previews, read console, 1 failed)"])
+    #expect(elements.map(\.shape) == ["prompt(Open the editor)", "page(localhost:8770)", "group(Started 2 previews, read console, 1 failed)"])
     guard case .page(let page) = elements[1].kind else { return }
 
     #expect(page.address == "http://localhost:8770/perspective.html")

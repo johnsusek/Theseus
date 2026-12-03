@@ -66,10 +66,8 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
 
     if content.superview !== self {
       subviews.forEach { $0.removeFromSuperview() }
-      // Quick Look draws to its edges, so it gets a margin; Markdown has its own.
-      content.frame = content === quickLook ? bounds.insetBy(dx: 16, dy: 16) : bounds
-      content.autoresizingMask = [.width, .height]
       addSubview(content)
+      needsLayout = true
     }
 
     guard !isMissing else { return }
@@ -79,6 +77,16 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
       webView.load(URLRequest(url: MarkdownPage.address(of: url)))
     } else {
       quickLook.previewItem = url as NSURL
+    }
+  }
+
+  /// Quick Look draws to its edges, so it gets a margin; Markdown has its own. The view may still be zero-sized when a file first shows,
+  /// where `insetBy` would give a null rect, so the margin is clamped.
+  override func layout() {
+    super.layout()
+
+    for view in subviews {
+      view.frame = view is QLPreviewView ? NSRect(x: 16, y: 16, width: max(bounds.width - 32, 0), height: max(bounds.height - 32, 0)) : bounds
     }
   }
 

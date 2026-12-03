@@ -31,27 +31,6 @@ struct ToolPhraseTests {
     #expect(toolTarget("TaskUpdate", input: ["taskId": "1"]) == "")
   }
 
-  @Test func descriptionsTakeTheRowsTense() {
-    #expect(conjugated("List project folder contents", isRunning: false) == "Listed project folder contents")
-    #expect(conjugated("List project folder contents", isRunning: true) == "Listing project folder contents")
-    #expect(conjugated("Quit keeping windows, relaunch, list restored windows", isRunning: false) == "Quit keeping windows, relaunch, list restored windows")
-    #expect(conjugated("Quit the app", isRunning: true) == "Quitting the app")
-    #expect(["Open the transcript", "Strengthen the instruction and build"].map { conjugated($0, isRunning: false) } == ["Open the transcript", "Strengthen the instruction and build"])
-    #expect(["Run the tests", "Stop the server", "Create a file", "Copy notes", "Commit it", "Show status"].map { conjugated($0, isRunning: false) } == ["Ran the tests", "Stopped the server", "Created a file", "Copied notes", "Committed it", "Showed status"])
-    #expect(["Run the tests", "Stop the server", "Create a file", "Tie it", "Open it"].map { conjugated($0, isRunning: true) } == ["Running the tests", "Stopping the server", "Creating a file", "Tying it", "Opening it"])
-    #expect(conjugated("Checking status", isRunning: false) == "Checking status")
-    #expect(conjugated("Generate the wallpapers and preview bloom's crop", isRunning: true) == "Generating the wallpapers and previewing bloom's crop")
-    #expect(conjugated("Capture shot 1 and render it", isRunning: false) == "Captured shot 1 and rendered it")
-    #expect(conjugated("Build and test", isRunning: false) == "Built and tested")
-    #expect(conjugated("Compare light and dark mode", isRunning: false) == "Compared light and dark mode")
-    #expect(conjugated("List files and folders", isRunning: false) == "Listed files and folders")
-    #expect(conjugated("Show branch and folder", isRunning: false) == "Showed branch and folder")
-    #expect(conjugated("Say yes", isRunning: false) == "Said yes")
-    #expect(conjugated("Pay the invoice", isRunning: true) == "Paying the invoice")
-    #expect(conjugated("git: status", isRunning: false) == "git: status")
-    #expect(toolActivity("Bash", input: ["command": "ls", "description": "List files"]) == "Listing files")
-  }
-
   @Test func longCommandsLoseTheirMiddle() {
     let command = String(repeating: "a", count: 60) + String(repeating: "b", count: 60)
     let cut = oneLine(command, limit: 80)

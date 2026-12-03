@@ -14,6 +14,13 @@ func prompt(_ text: String, at time: String = "10:00:00", origin: String? = nil)
   return .object(frame)
 }
 
+/// A subagent's hand-back of `report`, with the framing the CLI puts around it in the prompt's text.
+func handBack(_ agent: String, _ report: String, at time: String = "10:01:00") -> JSONValue {
+  let text = "Another Claude session sent a message:\n<agent-message from=\"\(agent)\">\n[Subagent hand-back] The report follows:\n  \(report)\n</agent-message>"
+  return ["type": "user", "isReplay": true, "uuid": .string("h-" + time), "timestamp": .string("2026-11-20T\(time).000Z"), "message": ["content": .string(text)], "parent_tool_use_id": nil, "turnOrigin": "peer",
+          "origin": ["kind": "peer", "from": .string(agent), "senderTaskId": .string(agent), "handback": true, "handbackReportText": .string(report)]]
+}
+
 func said(_ text: String, uuid: String = UUID().uuidString) -> JSONValue {
   ["type": "assistant", "uuid": .string(uuid), "message": ["id": "m", "model": "x", "content": [["type": "text", "text": .string(text)]]], "parent_tool_use_id": nil]
 }
@@ -26,8 +33,11 @@ func call(_ id: String, _ name: String, _ input: JSONValue = [:], at time: Strin
   ["type": "assistant", "uuid": .string("a-" + id), "timestamp": .string("2026-11-20T\(time).000Z"), "message": ["id": "m", "model": "x", "content": [["type": "tool_use", "id": .string(id), "name": .string(name), "input": input]]], "parent_tool_use_id": nil]
 }
 
-func returned(_ id: String, _ text: String, output: JSONValue = [:], isError: Bool = false, at time: String = "10:00:02") -> JSONValue {
-  ["type": "user", "uuid": .string("r-" + id), "timestamp": .string("2026-11-20T\(time).000Z"), "message": ["content": [["type": "tool_result", "tool_use_id": .string(id), "content": .string(text), "is_error": .bool(isError)]]], "parent_tool_use_id": nil, "tool_use_result": output]
+/// `nonExecution` is the CLI's `non_execution_kind` for a call that did not run to its end, such as `user-rejected`.
+func returned(_ id: String, _ text: String, output: JSONValue = [:], isError: Bool = false, nonExecution: String? = nil, at time: String = "10:00:02") -> JSONValue {
+  var frame: [String: JSONValue] = ["type": "user", "uuid": .string("r-" + id), "timestamp": .string("2026-11-20T\(time).000Z"), "message": ["content": [["type": "tool_result", "tool_use_id": .string(id), "content": .string(text), "is_error": .bool(isError)]]], "parent_tool_use_id": nil, "tool_use_result": output]
+  frame["tool_result_meta"] = nonExecution.map { [["id": .string(id), "non_execution_kind": .string($0)]] }
+  return .object(frame)
 }
 
 func finished(milliseconds: Int = 112_000) -> JSONValue {
@@ -59,7 +69,7 @@ extension TranscriptElement {
     case .question(let questions): "question(\(questions.map { "\($0.question) = \($0.answer ?? "")" }.joined(separator: ", ")))"
     case .widget(let widget): "widget(\(widget.title))"
     case .image(let image): "image(\(URL(filePath: image.path).lastPathComponent))"
-    case .page(let page): "page(\(page.title), \(page.place))"
+    case .page(let page): "page(\(page.place))"
     case .review(let card): "review(\(card.heading): \(card.findings.map { [$0.severity, $0.outcome, $0.title].compactMap { $0 }.joined(separator: " ") }.joined(separator: ", ")))"
     case .ask(let text, _): "ask(\(text))"
     case .detail: "detail"

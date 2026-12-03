@@ -7,6 +7,7 @@ extension NSToolbarItem.Identifier {
   static let filesToggle = NSToolbarItem.Identifier("filesToggle")
   static let planUsage = NSToolbarItem.Identifier("planUsage")
   static let servers = NSToolbarItem.Identifier("servers")
+  static let changes = NSToolbarItem.Identifier("changes")
   static let titleBreadcrumb = NSToolbarItem.Identifier("titleBreadcrumb")
   static let sessionBack = NSToolbarItem.Identifier("sessionBack")
   static let sessionForward = NSToolbarItem.Identifier("sessionForward")
@@ -21,7 +22,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's section, over the Viewer while it is open, holds its address, navigation and Find.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind, .viewerThumbnails, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .changes, .bottomPanelToggle, .viewerToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerReload, .viewerAddress, .flexibleSpace, .viewerFind, .viewerThumbnails, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   private unowned let servers: WindowServers
@@ -110,6 +111,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .servers { return serversItem() }
 
+    if itemIdentifier == .changes { return changesItem() }
+
     if itemIdentifier == .planUsage { return planUsageItem() }
 
     if itemIdentifier == .sidebarOrder || itemIdentifier == .sidebarFilter {
@@ -161,6 +164,22 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
+  /// How many files the conversation on screen changed, which opens the changes popover. Hidden while it has changed none.
+  private func changesItem() -> NSToolbarItem {
+    let item = NSToolbarItem(itemIdentifier: .changes)
+    let title = String(localized: .toolbarChanges)
+    item.label = title
+    item.action = #selector(ProjectWindowController.showChanges(_:))
+    keepCurrent(item) { [unowned host] item in
+      let count = host.shownChanges.rows.count
+      let summary = count == 1 ? String(localized: .toolbarChangesOne) : String(localized: .toolbarChangesMany(count: count))
+      item.isHidden = count == 0
+      item.image = changeCountImage(count, label: summary)
+      item.toolTip = summary
+    }
+    return item
+  }
+
   /// A ring filled as far as the fullest plan limit, orange or red when a limit warns. Its popover lists the limits. Hidden until a
   /// session has read them, and for an account without any.
   private func planUsageItem() -> NSToolbarItem {
@@ -176,6 +195,26 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     }
     return item
   }
+}
+
+/// A document symbol followed by `count`.
+@MainActor
+func changeCountImage(_ count: Int, label: String) -> NSImage {
+  let text = "\(count)" as NSString
+  let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+  let textSize = text.size(withAttributes: [.font: font])
+  let symbol = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular).applying(.init(paletteColors: [.labelColor])))
+  let symbolSize = symbol?.size ?? .zero
+  let size = NSSize(width: ceil(symbolSize.width + 4 + textSize.width), height: 18)
+
+  let image = NSImage(size: size, flipped: false) { rect in
+    symbol?.draw(in: NSRect(x: 0, y: (rect.height - symbolSize.height) / 2, width: symbolSize.width, height: symbolSize.height))
+    text.draw(at: NSPoint(x: symbolSize.width + 4, y: (rect.height - textSize.height) / 2), withAttributes: [.font: font, .foregroundColor: NSColor.labelColor])
+    return true
+  }
+
+  image.accessibilityDescription = label
+  return image
 }
 
 /// A ring over a faint track, filled clockwise from the top to `fraction`. Drawn when shown, so the colors follow the appearance.

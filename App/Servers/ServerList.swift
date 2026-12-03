@@ -33,7 +33,7 @@ struct ServerListRow: Equatable, Identifiable {
 }
 
 /// The toolbar's servers popover, as wide as its longest name: every launch.json configuration with how it is going, a button that
-/// opens its log in the bottom panel and one that starts or stops it. Return or a double-click opens a running server's page.
+/// opens a running server's page in the Viewer, one that opens its log in the bottom panel and one that starts or stops it. Return or a double-click opens a running server's page.
 final class ServerListController: ListController, NSMenuItemValidation {
   private unowned let servers: WindowServers
   private let onShowLog: (String) -> Void
@@ -42,7 +42,7 @@ final class ServerListController: ListController, NSMenuItemValidation {
     didSet {
       guard rows != oldValue else { return }
 
-      let names = rows.map { ($0.name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width }
+      let names = rows.map { NSTextField(labelWithString: $0.name).fittingSize.width }
       width = min(ServerCellView.chrome + ceil(names.max() ?? 0), 480)
       reload(rows.map(\.id))
     }
@@ -79,6 +79,7 @@ final class ServerListController: ListController, NSMenuItemValidation {
     cell.identifier = identifier
     cell.row = rows[row]
     cell.onShowLog = { [unowned self] name in onShowLog(name) }
+    cell.onOpen = { [unowned self] name in openPages([name]) }
     cell.onToggle = { [unowned self] name in servers.toggle(name) }
     return cell
   }
@@ -148,23 +149,23 @@ final class ServerListController: ListController, NSMenuItemValidation {
   }
 }
 
-/// A server row with a separator under it, except under the last row.
+/// A server row with a separator under it, except under the last row, running from the name to the Start or Stop button's edge.
 final class ServerRowView: NSTableRowView {
   var showsSeparator = false
 
   override func drawBackground(in dirtyRect: NSRect) {
     super.drawBackground(in: dirtyRect)
-    guard showsSeparator, !isSelected, !isNextRowSelected else { return }
+    guard showsSeparator, !isSelected, !isNextRowSelected, let cell = view(atColumn: 0) as? NSView else { return }
 
     NSColor.separatorColor.setFill()
-    NSRect(x: bounds.minX + 40, y: bounds.maxY - 1, width: bounds.width - 50, height: 1).fill()
+    NSRect(x: cell.frame.minX + 30, y: bounds.maxY - 1, width: cell.frame.width - 34, height: 1).fill()
   }
 }
 
-/// One server: its status mark and name, then Show Log and Start or Stop. How a failed server ended is its tooltip.
+/// One server: its status mark and name, then Open Page while it runs, Show Log and Start or Stop. How a failed server ended is its tooltip.
 final class ServerCellView: NSTableCellView {
-  /// The row's width around the name: the mark, the buttons and the inset table's margins.
-  static let chrome = 30.0 + 12 + 22 + 6 + 22 + 4 + 24
+  /// The row's width around the name: the mark, the buttons and the inset table's 16 point margins.
+  static let chrome = 30.0 + 12 + 22 + 6 + 22 + 6 + 22 + 4 + 32
 
   var row: ServerListRow? {
     didSet {
@@ -173,10 +174,12 @@ final class ServerCellView: NSTableCellView {
   }
 
   var onShowLog: (String) -> Void = { _ in }
+  var onOpen: (String) -> Void = { _ in }
   var onToggle: (String) -> Void = { _ in }
 
   private let mark = NSImageView()
   private let name = NSTextField(labelWithString: "")
+  private let openButton = NSButton()
   private let logButton = NSButton()
   private let runButton = NSButton()
 
@@ -187,8 +190,11 @@ final class ServerCellView: NSTableCellView {
     logButton.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: String(localized: .serverShowLog))
     logButton.toolTip = String(localized: .serverShowLog)
     logButton.action = #selector(showLog)
+    openButton.image = NSImage(systemSymbolName: "safari", accessibilityDescription: String(localized: .serverOpenPageCommand))
+    openButton.toolTip = String(localized: .serverOpenPageCommand)
+    openButton.action = #selector(open)
 
-    for button in [logButton, runButton] {
+    for button in [openButton, logButton, runButton] {
       button.isBordered = false
       button.bezelStyle = .accessoryBarAction
       button.target = self
@@ -197,7 +203,7 @@ final class ServerCellView: NSTableCellView {
     runButton.action = #selector(toggle)
     textField = name
 
-    for view in [mark, name, logButton, runButton] {
+    for view in [mark, name, openButton, logButton, runButton] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -207,7 +213,10 @@ final class ServerCellView: NSTableCellView {
       mark.centerYAnchor.constraint(equalTo: centerYAnchor),
       name.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 30),
       name.centerYAnchor.constraint(equalTo: centerYAnchor),
-      name.trailingAnchor.constraint(lessThanOrEqualTo: logButton.leadingAnchor, constant: -12),
+      name.trailingAnchor.constraint(lessThanOrEqualTo: openButton.leadingAnchor, constant: -12),
+      openButton.trailingAnchor.constraint(equalTo: logButton.leadingAnchor, constant: -6),
+      openButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+      openButton.widthAnchor.constraint(equalToConstant: 22),
       logButton.trailingAnchor.constraint(equalTo: runButton.leadingAnchor, constant: -6),
       logButton.centerYAnchor.constraint(equalTo: centerYAnchor),
       runButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
@@ -236,6 +245,7 @@ final class ServerCellView: NSTableCellView {
     mark.contentTintColor = state.color
     name.stringValue = row.name
     toolTip = row.ending
+    openButton.isHidden = row.state != .running
     logButton.isEnabled = row.hasLog
     runButton.image = NSImage(systemSymbolName: row.isRunning ? "stop.fill" : "play.fill", accessibilityDescription: String(localized: row.isRunning ? .serverStop : .serverStart))
     runButton.toolTip = String(localized: row.isRunning ? .serverStop : .serverStart)
@@ -243,6 +253,10 @@ final class ServerCellView: NSTableCellView {
 
   @objc private func showLog() {
     if let row { onShowLog(row.name) }
+  }
+
+  @objc private func open() {
+    if let row { onOpen(row.name) }
   }
 
   @objc private func toggle() {

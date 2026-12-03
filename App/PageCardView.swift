@@ -1,12 +1,11 @@
 import AppKit
 
-/// A page `preview_start` opened: the picture of it its call returned, over its title and site, with a button that shows the page in the Viewer.
+/// A page `preview_start` opened: the picture of it its call returned, over its site, with a button that shows the page in the Viewer.
 final class PageCardView: NSView, CardContent {
   private static let widest = 420.0
-  private static let footer = 54.0
+  private static let footer = 44.0
   private static let padding = 14.0
   private let picture = NSView()
-  private let title: NSTextField
   private let place: NSTextField
   private let button = NSButton(title: String(localized: .cardPageOpen), target: nil, action: nil)
   private let open: () -> Void
@@ -16,20 +15,16 @@ final class PageCardView: NSView, CardContent {
   override var isFlipped: Bool { true }
 
   init(page: PageCard, open: @escaping () -> Void) {
-    title = NSTextField(labelWithString: page.title)
     place = NSTextField(labelWithString: page.place)
     self.open = open
     super.init(frame: .zero)
 
-    title.font = NSFont.systemFont(ofSize: 13, weight: .medium)
-    title.lineBreakMode = .byTruncatingTail
-    place.font = NSFont.systemFont(ofSize: 11)
-    place.textColor = .secondaryLabelColor
+    place.font = NSFont.systemFont(ofSize: 13, weight: .medium)
     place.lineBreakMode = .byTruncatingMiddle
     place.toolTip = page.address
     button.target = self
     button.action = #selector(pressed)
-    button.setAccessibilityLabel(String(localized: .cardPageOpenLabel(page: page.title)))
+    button.setAccessibilityLabel(String(localized: .cardPageOpenLabel(page: page.place)))
     picture.wantsLayer = true
     picture.layer?.cornerRadius = 11.5
     picture.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
@@ -40,11 +35,11 @@ final class PageCardView: NSView, CardContent {
       picture.layer?.contents = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: Int(Double(image.width) * shape)))
     }
 
-    for view in [picture, title, place, button] { addSubview(view) }
+    for view in [picture, place, button] { addSubview(view) }
 
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
-    setAccessibilityLabel(String(localized: .cardPageLabel(page: page.title)))
+    setAccessibilityLabel(String(localized: .cardPageLabel(page: page.place)))
   }
 
   @available(*, unavailable)
@@ -65,8 +60,7 @@ final class PageCardView: NSView, CardContent {
     let textWidth = width - Self.padding * 2 - size.width - 4
 
     picture.frame = NSRect(x: 0.5, y: 0.5, width: width - 1, height: max(0, top - 0.5))
-    title.frame = NSRect(x: Self.padding, y: top + 10, width: textWidth, height: 17)
-    place.frame = NSRect(x: Self.padding, y: top + 28, width: textWidth, height: 14)
+    place.frame = NSRect(x: Self.padding, y: top + (Self.footer - 17) / 2, width: textWidth, height: 17)
     button.frame = NSRect(origin: NSPoint(x: width - Self.padding + 6 - size.width, y: top + (Self.footer - size.height) / 2), size: size)
   }
 

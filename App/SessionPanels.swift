@@ -1,29 +1,53 @@
 import AppKit
 
-/// Which right-side panels each session had open, kept across launches. A session with nothing saved, such as a new one, opens them as
-/// they were last set in any session.
-enum SessionPanels {
+/// Which right-side panels each session had open, and the Viewer's width, kept across launches. A new session opens with its panels
+/// closed and the Viewer at its default width; what it shows before its process has started is held in memory and saved once the
+/// session has an id.
+@MainActor enum SessionPanels {
   enum Panel: String {
     case viewer = "ViewerShown"
     case files = "ShowsFiles"
   }
 
   private static let key = "SessionPanels"
+  private static let viewerWidthKey = "ViewerWidth"
+  private static var unsaved: [String: Any] = [:]
 
-  static func isShown(_ panel: Panel, session id: String?) -> Bool {
-    let saved = id.flatMap { (UserDefaults.standard.dictionary(forKey: key)?[$0] as? [String: Bool])?[panel.rawValue] }
-    return saved ?? UserDefaults.standard.bool(forKey: panel.rawValue)
+  private static func values(session id: String?) -> [String: Any] {
+    guard let id else { return unsaved }
+
+    return UserDefaults.standard.dictionary(forKey: key)?[id] as? [String: Any] ?? [:]
   }
 
-  static func set(_ panel: Panel, shown: Bool, session id: String?) {
-    UserDefaults.standard.set(shown, forKey: panel.rawValue)
-    guard let id else { return }
+  private static func store(_ value: Any, for name: String, session id: String?) {
+    guard let id else {
+      unsaved[name] = value
+      return
+    }
 
     var all = UserDefaults.standard.dictionary(forKey: key) ?? [:]
-    var panels = all[id] as? [String: Bool] ?? [:]
-    panels[panel.rawValue] = shown
-    all[id] = panels
+    var values = all[id] as? [String: Any] ?? [:]
+    values[name] = value
+    all[id] = values
     UserDefaults.standard.set(all, forKey: key)
+  }
+
+  static func isShown(_ panel: Panel, session id: String?) -> Bool { values(session: id)[panel.rawValue] as? Bool ?? false }
+
+  static func set(_ panel: Panel, shown: Bool, session id: String?) { store(shown, for: panel.rawValue, session: id) }
+
+  static func viewerWidth(session id: String?) -> Double? { values(session: id)[viewerWidthKey] as? Double }
+
+  static func setViewerWidth(_ width: Double, session id: String?) { store(width, for: viewerWidthKey, session: id) }
+
+  /// Forgets what a session that has not started showed, for a new one starting.
+  static func clearUnsaved() { unsaved = [:] }
+
+  /// Saves what a new session showed before it had an id.
+  static func adopt(session id: String) {
+    for (name, value) in unsaved { store(value, for: name, session: id) }
+
+    unsaved = [:]
   }
 }
 

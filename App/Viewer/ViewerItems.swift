@@ -124,7 +124,7 @@ enum ViewerItems {
         switch call.name {
         case previewToolName:
           if let page = PageCard(id: call.id, call: call), let id = URL(string: page.address).flatMap(pageId) {
-            add(ViewerItem(id: id, kind: .page, source: .conversation, address: page.address, title: page.title, turn: turn, picture: page.thumbnail))
+            add(ViewerItem(id: id, kind: .page, source: .conversation, address: page.address, turn: turn, picture: page.thumbnail))
           }
         case showFileToolName:
           if let path = call.input["path"]?.string { add(file(path, in: folder, turn: turn)) }
@@ -152,8 +152,9 @@ enum ViewerItems {
     transcript.toolCalls.last { [previewToolName, showFileToolName, sendFileToolName].contains($0.name) }?.id
   }
 
-  /// The Viewer's list, which never reorders: what was listed keeps its place and takes its newer values, anything new goes to the
-  /// end, and what is neither kept nor passing any longer leaves. A kept item wins over a passing one of the same id.
+  /// The Viewer's list: the kept items, then the passing ones. Within each group what was listed keeps its place and takes its newer
+  /// values, anything new goes to the end, and what is neither kept nor passing any longer leaves. A kept item wins over a passing one
+  /// of the same id, which moves it into the kept group.
   static func listed(_ current: [ViewerItem], kept: [ViewerItem], passing: [ViewerItem]) -> [ViewerItem] {
     var latest: [String: ViewerItem] = [:]
     var listed: [ViewerItem] = []
@@ -167,7 +168,7 @@ enum ViewerItems {
       listed.append(item)
     }
 
-    return listed
+    return listed.filter { $0.source != .passing } + listed.filter { $0.source == .passing }
   }
 
   /// The item to select once `id` has left the list: the one that took its place, or the last.

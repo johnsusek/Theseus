@@ -10,7 +10,7 @@ final class PickMenus: NSStackView {
 
   init() {
     super.init(frame: .zero)
-    spacing = 10
+    spacing = 0
 
     for (menu, kind, label) in [(model, SessionMenu.model, String(localized: .menuSessionModel)), (effort, .effort, String(localized: .menuSessionEffort)), (mode, .mode, String(localized: .menuSessionPermissionMode))] {
       menu.tag = kind.rawValue

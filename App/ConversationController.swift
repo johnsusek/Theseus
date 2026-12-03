@@ -108,6 +108,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     if let session { discard(session) }
 
     session = nil
+    SessionPanels.clearUnsaved()
     loggedIssues = 0
     generation += 1
     let starting = Task { [workspace = app.workspace, project] in try await workspace.start(in: project, settings: .lastChosen) { $0.enableTaskTools = true } }
@@ -117,6 +118,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     Task { [generation] in
       do {
         session = try await starting.value
+
+        if let id = session?.id { SessionPanels.adopt(session: id) }
 
         // A pass for an earlier start reads nothing observable, which ends its loop.
         keepCurrent(self) { controller in
@@ -236,7 +239,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     chips.runningAgents = transcript.tasks.count { $0.kind == .agent && $0.status.isActive }
     chips.showsAgents = chips.runningAgents > 0 || agentsPopover != nil
 
-    if isShown { host.files.changedFiles = transcript.changedFiles.map(\.path) }
+    if isShown { host.showChanges(of: session) }
 
     agentList?.rows = agentRows(transcript)
 

@@ -55,6 +55,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
     content.file.onLink = { [unowned self] target in viewer?.show(target) }
     strip.onPresent = { [unowned self] id in viewer?.present(id) }
+    strip.onRemove = { [unowned self] id in viewer?.remove(id) }
     strip.menuForItem = { [unowned self] id in
       let menu = NSMenu()
 

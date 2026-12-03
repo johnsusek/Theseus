@@ -197,65 +197,12 @@ func commandName(_ command: String) -> String {
   return name.count < rest.count ? name + "\u{2026}" : name
 }
 
-/// A running call as a sentence: "Reading TerminalView.swift", or a command's description: "Listing the project folder".
+/// A running call as a sentence: "Reading TerminalView.swift", or a command's description as written: "List the project folder".
 func toolActivity(_ name: String, input: JSONValue) -> String {
-  if name == "Bash", let description = input["description"]?.string, !description.isEmpty { return conjugated(description, isRunning: true) }
+  if name == "Bash", let description = input["description"]?.string, !description.isEmpty { return description }
 
   return [toolPhrase(for: name).present, toolTarget(name, input: input)].filter { !$0.isEmpty }.joined(separator: " ")
 }
-
-private let pastForms = ["run": "ran", "rerun": "reran", "build": "built", "rebuild": "rebuilt", "make": "made", "find": "found", "read": "read", "write": "wrote", "rewrite": "rewrote", "get": "got", "set": "set", "put": "put", "send": "sent", "take": "took", "give": "gave", "keep": "kept", "do": "did", "undo": "undid", "go": "went", "begin": "began", "split": "split", "commit": "committed", "submit": "submitted", "fetch": "fetched", "quit": "quit", "reset": "reset", "let": "let", "shut": "shut", "cut": "cut", "shrink": "shrank", "see": "saw", "hold": "held", "leave": "left", "bring": "brought", "choose": "chose", "draw": "drew", "drive": "drove", "hide": "hid", "sleep": "slept", "spend": "spent", "stick": "stuck", "tell": "told", "throw": "threw", "win": "won", "bind": "bound", "dig": "dug", "hang": "hung", "catch": "caught", "teach": "taught", "think": "thought", "feed": "fed", "lead": "led", "forget": "forgot", "sell": "sold", "say": "said", "pay": "paid", "lay": "laid", "spin": "spun", "understand": "understood"]
-
-/// A description written as a command, "List files", in the tense a row needs: "Listed files" when done, "Listing files" while running.
-/// A description that does not start with a plain verb stays as it is. So does a finished one whose verb ends like a participle, "Open" or "Strengthen", as in the desktop app.
-func conjugated(_ description: String, isRunning: Bool) -> String {
-  let first = String(description.prefix { $0.isLetter })
-  let word = first.lowercased()
-  guard word.count > 1, word.count == description.prefix(while: { !$0.isWhitespace }).count, !word.hasSuffix("ing"), !word.hasSuffix("ed"), isRunning || !word.hasSuffix("en") else { return description }
-
-  // One vowel then one consonant at the end, as in "stop" and "plan", doubles the consonant.
-  let doubles = word.wholeMatch(of: /[^aeiou]*[aeiou][^aeiouwxy]/) != nil || ["commit", "submit", "quit"].contains(word)
-  var verb: String
-
-  if isRunning {
-    if word.hasSuffix("ie") {
-      verb = word.dropLast(2) + "ying"
-    } else if word.hasSuffix("e"), !word.hasSuffix("ee"), word != "be" {
-      verb = word.dropLast() + "ing"
-    } else {
-      verb = word + (doubles ? String(word.last!) : "") + "ing"
-    }
-  } else if let past = pastForms[word] {
-    verb = past
-  } else if word.hasSuffix("e") {
-    verb = word + "d"
-  } else if word.hasSuffix("y"), let before = word.dropLast().last, !"aeiou".contains(before) {
-    verb = word.dropLast() + "ied"
-  } else {
-    verb = word + (doubles ? String(word.last!) : "") + "ed"
-  }
-
-  if first.first?.isUppercase == true { verb = verb.prefix(1).uppercased() + verb.dropFirst() }
-
-  var rest = String(description.dropFirst(first.count))
-
-  // "Generate the files and preview the crop": a second verb is taken as one when an object follows it,
-  // or nothing does and the first verb has no object of its own, as in "Build and test" but not "Show branch and folder".
-  if let range = rest.range(of: " and ") {
-    let words = rest[range.upperBound...].split(separator: " ", maxSplits: 2)
-    let next = words.count > 1 ? words[1].lowercased() : nil
-    let endsBare = rest[..<range.lowerBound].allSatisfy(\.isWhitespace)
-
-    // A plural noun ends in "s"; a verb seldom does.
-    if let second = words.first, second.allSatisfy(\.isLowercase), !second.hasSuffix("s") || second.hasSuffix("ss"), next.map({ objectWords.contains($0) || $0.hasSuffix("'s") || $0.hasSuffix("\u{2019}s") }) ?? endsBare {
-      rest = rest[..<range.upperBound] + conjugated(String(rest[range.upperBound...]), isRunning: isRunning)
-    }
-  }
-
-  return verb + rest
-}
-
-private let objectWords: Set = ["the", "a", "an", "it", "them", "its", "their", "this", "that", "these", "those", "each", "every", "all", "any", "some", "my", "your", "our", "his", "her"]
 
 /// The first line of `text`, with the middle cut out when it is longer than `limit`.
 func oneLine(_ text: String, limit: Int) -> String {
