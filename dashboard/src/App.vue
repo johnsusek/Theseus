@@ -47,9 +47,10 @@ onUnmounted(() => window.removeEventListener("hashchange", syncHash));
   >
   <header class="masthead">
     <div class="frame masthead-inner">
-      <a href="#comparison" class="brand"
-        ><img :src="appIcon" alt="" width="30" height="30" /> Theseus</a
-      >
+      <a href="#comparison" class="brand">
+        <img :src="appIcon" alt="" width="30" height="30" />
+        <span>Theseus <span class="brand-accent">Tracker</span></span>
+      </a>
       <nav class="navigation" aria-label="Dashboard">
         <a
           v-for="tab in tabs"

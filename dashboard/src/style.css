@@ -111,6 +111,9 @@ time,
 .brand img {
   filter: invert(1);
 }
+.brand-accent {
+  color: #83b7ff;
+}
 .repo-link {
   color: #e6eefc;
   font-size: 14px;
