@@ -401,9 +401,11 @@ final class PreviewServers {
     saveGroups()
   }
 
-  /// Stops the process groups that earlier runs of Theseus recorded and that still run, leaving those of a Theseus still running.
+  /// Stops the process groups that earlier runs of Theseus recorded and that still run, leaving those of a Theseus still running,
+  /// and deletes the logs of runs that are gone.
   func stopLeftovers() {
     let records = records
+    let logs = logs
 
     leftovers = Task {
       let files = (try? FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: nil)) ?? []
@@ -418,6 +420,13 @@ final class PreviewServers {
         } catch {
           log.error("Unreadable server record \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
+
+        try? FileManager.default.removeItem(at: file)
+      }
+
+      // A log is named for the pid of the Theseus that wrote it.
+      for file in (try? FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)) ?? [] {
+        guard let pid = file.lastPathComponent.split(separator: "-").first.flatMap({ pid_t($0) }), kill(pid, 0) != 0, errno == ESRCH else { continue }
 
         try? FileManager.default.removeItem(at: file)
       }
