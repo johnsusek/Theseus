@@ -21,7 +21,7 @@ final class PreviewServers {
     /// Relative to the project; `${workspaceFolder}` is the project.
     var cwd: String?
     var env: [String: String]?
-    /// When `port` is taken: false fails, anything else takes a free port and tells the server through `PORT`.
+    /// When `port` is taken: false fails, anything else takes a free port, tells the server through `PORT` and follows the address it prints.
     var autoPort: Bool?
 
     var command: [String]? {
@@ -87,6 +87,8 @@ final class PreviewServers {
     fileprivate(set) var startFailure: String?
     /// The user has seen how it ended.
     fileprivate(set) var isDismissed = false
+    /// It took a free port, which servers that ignore `PORT` (Vite among them) replace with one they pick, so the address it prints wins.
+    fileprivate var followsOutput = false
 
     var isRunning: Bool { ending == nil }
     var failed: Bool { ending != nil && (!isStopping || startFailure != nil) }
@@ -266,6 +268,11 @@ final class PreviewServers {
       if server.isStopping { throw ToolFailure("\(server.name) was stopped before \(server.url.absoluteString) answered.") }
       if answered { return }
 
+      if server.followsOutput, let printed = await printedAddress(server), printed.port != server.url.port {
+        server.url = printed
+        continue
+      }
+
       guard ContinuousClock.now < deadline else {
         let failure = ToolFailure("\(server.name) did not answer at \(server.url.absoluteString) within 60 s, so it was stopped.\n\(await logText(server, lines: 30, onlyErrors: false, search: nil))")
         fail(server, failure)
@@ -275,6 +282,20 @@ final class PreviewServers {
 
       try await Task.sleep(for: .milliseconds(250))
     }
+  }
+
+  /// The first local address the server printed to its log, on the port it printed and the configured path.
+  private func printedAddress(_ server: Server) async -> URL? {
+    let log = server.log
+    let text = await Task.detached { (try? String(contentsOf: log, encoding: .utf8)) ?? "" }.value
+    // Past the header Theseus writes, whose command line could hold an address of its own.
+    let output = text.range(of: "\n\n").map { text[$0.upperBound...] } ?? ""
+    let plain = output.replacing(/\u{1B}\[[0-9;]*m/, with: "")
+    guard let match = plain.firstMatch(of: /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)/), let port = Int(match.1) else { return nil }
+
+    var address = URLComponents(url: server.url, resolvingAgainstBaseURL: false)
+    address?.port = port
+    return address?.url
   }
 
   /// Marks a start as failed and adds why to the end of its log, which is all the log holds when nothing ran.
@@ -306,11 +327,15 @@ final class PreviewServers {
     try Data(header.utf8).write(to: server.log)
 
     if await Self.answers(server.url) {
-      guard configuration.autoPort != false, let free = Self.freePort(), let moved = URL(string: "http://localhost:\(free)") else {
+      var moved = URLComponents(url: server.url, resolvingAgainstBaseURL: false)
+      moved?.port = Self.freePort()
+
+      guard configuration.autoPort != false, let free = moved?.port, let url = moved?.url else {
         throw ToolFailure("\(server.url.absoluteString) already answers, so another process holds the port. Stop it, or open that address with navigate.")
       }
 
-      server.url = moved
+      server.url = url
+      server.followsOutput = true
       environment["PORT"] = String(free)
     }
 
