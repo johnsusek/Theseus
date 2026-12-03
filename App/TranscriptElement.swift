@@ -728,11 +728,30 @@ struct TranscriptBuilder {
   /// The rows a prompt the app or a subagent sent reads as, each folding with the calls around it. An empty `name` leaves a row out of a group's summary.
   /// A note that a session this one started finished a turn reads "Message from nested session" and its title, and opens to its report;
   /// the desktop app's request to report back on those sessions reads "The app asked Claude to report back".
+  /// A subagent's hand-back reads "Message from subagent" and the agent's description, and opens to the report.
+  /// Its notice that it finished reads "Background subagent completed · Seed transcripts · took 4m 1s".
   private func messages(id: String, text: String, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
-    if let message = message(id: id, text: text, handback: handback, context: context) { return [message] }
+    if let handback {
+      let task = context.agents.values.first { $0.taskId == handback.agentId }
+      let row = ToolRow(id: id, verb: "Message from subagent", target: task?.description ?? "", isExpanded: isVerbose || expanded.contains(id))
+      return [(row, [.report(handback.report)], "SubagentMessage")]
+    }
 
     var rows: [(row: ToolRow, detail: [DetailBlock], name: String)] = []
     let rowId = { rows.isEmpty ? id : "\(id)#\(rows.count)" }
+
+    // One prompt can carry several notices, each in tags of its own.
+    for notice in text.matches(of: /<task-notification>([\s\S]*?)<\/task-notification>/) {
+      let body = notice.1
+      guard let fields = body.firstMatch(of: /<task-id>([^<]+)<\/task-id>[\s\S]*?<status>([^<]+)<\/status>[\s\S]*?<summary>([^<]*)<\/summary>/), fields.2 == "completed",
+            !EnglishMarkers.isWaitingOnBackgroundWork(String(fields.3)),
+            let task = context.agents.values.first(where: { $0.kind == .agent && $0.taskId == String(fields.1) }) else { continue }
+
+      let took = body.firstMatch(of: /<duration_ms>(\d+)<\/duration_ms>/).flatMap { Int($0.1) }.map { "took " + durationText(.milliseconds($0)) }
+      var row = ToolRow(id: rowId(), verb: ["Background subagent completed", task.description, took].compactMap { $0 }.joined(separator: " \u{B7} "), target: "")
+      row.opens = false
+      rows.append((row, [], "SubagentFinished"))
+    }
 
     for finished in EnglishMarkers.finishedSessions(text) {
       let row = ToolRow(id: rowId(), verb: "Message from nested session", target: finished.title, isExpanded: isVerbose || expanded.contains(rowId()))
@@ -745,25 +764,6 @@ struct TranscriptBuilder {
     }
 
     return rows
-  }
-
-  /// A subagent's report, handed back as a prompt of its own, or its notice that it finished.
-  /// The hand-back reads "Message from subagent" and the agent's description, and opens to the report.
-  /// The notice reads "Background subagent completed · Seed transcripts · took 4m 1s".
-  private func message(id: String, text: String, handback: Handback?, context: Context) -> (row: ToolRow, detail: [DetailBlock], name: String)? {
-    if let handback {
-      let task = context.agents.values.first { $0.taskId == handback.agentId }
-      let row = ToolRow(id: id, verb: "Message from subagent", target: task?.description ?? "", isExpanded: isVerbose || expanded.contains(id))
-      return (row, [.report(handback.report)], "SubagentMessage")
-    }
-
-    guard let notice = text.firstMatch(of: /<task-notification>[\s\S]*?<task-id>([^<]+)<\/task-id>[\s\S]*?<status>([^<]+)<\/status>[\s\S]*?<summary>([^<]*)<\/summary>/), notice.2 == "completed",
-          !EnglishMarkers.isWaitingOnBackgroundWork(String(notice.3)), let task = context.agents.values.first(where: { $0.kind == .agent && $0.taskId == String(notice.1) }) else { return nil }
-
-    let took = text.firstMatch(of: /<duration_ms>(\d+)<\/duration_ms>/).flatMap { Int($0.1) }.map { "took " + durationText(.milliseconds($0)) }
-    var row = ToolRow(id: id, verb: ["Background subagent completed", task.description, took].compactMap { $0 }.joined(separator: " \u{B7} "), target: "")
-    row.opens = false
-    return (row, [], "SubagentFinished")
   }
 
   /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude.
