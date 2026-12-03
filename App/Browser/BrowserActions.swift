@@ -175,7 +175,15 @@ extension LivePage {
 
       if control["checked"]?.bool != wanted {
         let located = try await ask(["op": "locate", "ref": ref, "clip": NSNull(), "scroll": true])
-        try await click(at: CGPoint(x: located["point"]?["left"]?.number ?? 0, y: located["point"]?["top"]?.number ?? 0))
+
+        // A hidden or covered box, the usual custom checkbox, gets the page's events alone, since a real click would land on something else.
+        if located["hitsTarget"]?.bool == true {
+          try await click(at: CGPoint(x: located["point"]?["left"]?.number ?? 0, y: located["point"]?["top"]?.number ?? 0))
+        } else {
+          try await ask(["op": "syntheticClick", "ref": ref, "action": "left_click", "modifiers": [String]()])
+        }
+
+        guard try await ask(["op": "inspect", "ref": ref])["checked"]?.bool == wanted else { throw ToolFailure("ref \(ref) did not change; click its label instead.") }
       }
     case "select", "listbox":
       let options = control["options"]?.array ?? []
