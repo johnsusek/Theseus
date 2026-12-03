@@ -12,12 +12,20 @@ let selected = computed(() => hash.value.split("/")[1] ?? "");
 let standalone = document.documentElement.hasAttribute("data-standalone");
 let tabs = [
   { id: "comparison", label: "Features" },
-  { id: "parity", label: "Parity" },
+  { id: "parity/xml", label: "XML tags" },
+  { id: "parity/transcript", label: "Transcript" },
+  { id: "parity/tools", label: "Tools" },
   { id: "progress", label: "Changes" },
 ];
-let active = computed(
-  () => tabs.find((tab) => tab.id === view.value)?.id ?? "comparison",
+let parityPage = computed(() =>
+  selected.value === "xml" || selected.value === "tools"
+    ? selected.value
+    : "transcript",
 );
+let active = computed(() => {
+  let id = view.value === "parity" ? `parity/${parityPage.value}` : view.value;
+  return tabs.find((tab) => tab.id === id) ?? tabs[0];
+});
 let latest = dashboard.scans[0];
 let artifact = new URL("./dashboard.html", window.location.href).href;
 
@@ -47,7 +55,7 @@ onUnmounted(() => window.removeEventListener("hashchange", syncHash));
           v-for="tab in tabs"
           :key="tab.id"
           :href="`#${tab.id}`"
-          :aria-current="active === tab.id ? 'page' : undefined"
+          :aria-current="active.id === tab.id ? 'page' : undefined"
           >{{ tab.label }}</a
         >
       </nav>
@@ -58,8 +66,12 @@ onUnmounted(() => window.removeEventListener("hashchange", syncHash));
   </header>
 
   <main class="frame" id="dashboard-content" tabindex="-1">
-    <ComparisonView v-if="active === 'comparison'" :selected="selected" />
-    <ParityView v-else-if="active === 'parity'" :selected="selected" />
+    <ComparisonView v-if="active.id === 'comparison'" :selected="selected" />
+    <ParityView
+      v-else-if="view === 'parity'"
+      :selected="parityPage"
+      :heading="active.label"
+    />
     <ChangesView v-else :selected="selected" />
 
     <footer class="site-footer">

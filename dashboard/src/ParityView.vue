@@ -9,27 +9,36 @@ import {
 import SortHeading from "./SortHeading.vue";
 import { useTable } from "./useTable";
 
-let props = defineProps<{ selected: string }>();
-let isTools = computed(() => props.selected === "tools");
+let props = defineProps<{
+  selected: "xml" | "transcript" | "tools";
+  heading: string;
+}>();
 let common = ref(false);
 let category = ref("");
-let query = ref("");
 let status = ref("");
-let allCategories = [
-  ...new Set(dashboard.inventory.map((entry) => entry.category)),
-].sort();
-let toolCategories = new Set(
-  dashboard.inventory
-    .filter((entry) => entry.id.startsWith("tool:"))
-    .map((entry) => entry.category),
+let pageByPrefix: Record<string, "xml" | "tools"> = {
+  tag: "xml",
+  tool: "tools",
+};
+let categoryPages = new Map(
+  dashboard.inventory.map((entry) => [
+    entry.category,
+    pageByPrefix[entry.id.split(":", 1)[0]] ?? "transcript",
+  ]),
 );
 let categories = computed(() =>
-  allCategories.filter((item) => toolCategories.has(item) === isTools.value),
+  [...categoryPages]
+    .filter(([, page]) => page === props.selected)
+    .map(([item]) => item)
+    .sort(),
 );
 
-watch(isTools, () => {
-  category.value = "";
-});
+watch(
+  () => props.selected,
+  () => {
+    category.value = "";
+  },
+);
 
 let chartStatuses = Object.keys(
   dashboard.chartColors,
@@ -50,18 +59,15 @@ let chart = computed(() => {
         .join(", "),
     }));
 });
-let matches = computed(() => {
-  let term = query.value.trim().toLowerCase();
-
-  return dashboard.inventory.filter(
+let matches = computed(() =>
+  dashboard.inventory.filter(
     (entry) =>
       categories.value.includes(entry.category) &&
       (!category.value || entry.category === category.value) &&
       (!common.value || entry.importance === "common") &&
-      (!status.value || entry.status === status.value) &&
-      (!term || entry.name.toLowerCase().includes(term)),
-  );
-});
+      (!status.value || entry.status === status.value),
+  ),
+);
 let { sortBy, directionFor, rows } = useTable(matches, {
   name: (entry) => entry.name,
   category: (entry) => entry.category,
@@ -81,7 +87,7 @@ function inventorySource(entry: InventoryItem) {
   <section class="view" aria-labelledby="parity-heading">
     <div class="section-head">
       <div>
-        <h1 id="parity-heading">Parity</h1>
+        <h1 id="parity-heading">{{ heading }}</h1>
         <p class="subtle">
           Theseus classifications for items found in the Desktop and CLI
           bundles.
@@ -92,75 +98,53 @@ function inventorySource(entry: InventoryItem) {
       >
     </div>
 
-    <div class="panel parity-coverage">
-      <nav class="status-tabs" aria-label="Parity views">
-        <a
-          class="status-tab"
-          href="#parity/transcript"
-          :aria-current="!isTools ? 'page' : undefined"
-          >Transcript</a
+    <div class="panel chart-panel">
+      <div class="legend">
+        <span v-for="key in chartStatuses" :key="key"
+          ><span
+            class="dot"
+            :style="{ background: dashboard.chartColors[key] }"
+          ></span
+          >{{ statusLabels[key] }}</span
         >
-        <a
-          class="status-tab"
-          href="#parity/tools"
-          :aria-current="isTools ? 'page' : undefined"
-          >Tools</a
-        >
-      </nav>
-      <div class="chart-panel">
-        <div class="legend">
-          <span v-for="key in chartStatuses" :key="key"
-            ><span
-              class="dot"
-              :style="{ background: dashboard.chartColors[key] }"
-            ></span
-            >{{ statusLabels[key] }}</span
+      </div>
+      <div class="coverage-grid">
+        <div v-for="row in chart" :key="row.category" class="chart-row">
+          <div class="chart-heading">
+            <strong>{{ row.category }}</strong>
+            <span class="chart-numbers">{{
+              row.total
+                ? `${row.counts.handled ?? 0} / ${row.total} handled`
+                : "0 items"
+            }}</span>
+          </div>
+          <div
+            class="chart-bar"
+            role="img"
+            :aria-label="`${row.category}: ${row.summary || '0 items'}`"
           >
-        </div>
-        <div class="coverage-grid">
-          <div v-for="row in chart" :key="row.category" class="chart-row">
-            <div class="chart-heading">
-              <strong>{{ row.category }}</strong>
-              <span class="chart-numbers">{{
-                row.total
-                  ? `${row.counts.handled ?? 0} / ${row.total} handled`
-                  : "0 items"
-              }}</span>
-            </div>
-            <div
-              class="chart-bar"
-              role="img"
-              :aria-label="`${row.category}: ${row.summary || '0 items'}`"
-            >
-              <template v-for="key in chartStatuses" :key="key">
-                <span
-                  v-if="row.counts[key]"
-                  :data-status="key"
-                  :style="{
-                    flexGrow: row.counts[key],
-                    background: dashboard.chartColors[key],
-                  }"
-                  :title="`${row.counts[key]} ${statusLabels[key].toLowerCase()}`"
-                ></span>
-              </template>
-            </div>
+            <template v-for="key in chartStatuses" :key="key">
+              <span
+                v-if="row.counts[key]"
+                :data-status="key"
+                :style="{
+                  flexGrow: row.counts[key],
+                  background: dashboard.chartColors[key],
+                }"
+                :title="`${row.counts[key]} ${statusLabels[key].toLowerCase()}`"
+              ></span>
+            </template>
           </div>
         </div>
-        <p v-if="isTools" class="subtle chart-note">
-          Live MCP availability can vary by session.
-        </p>
       </div>
+      <p v-if="selected === 'tools'" class="subtle chart-note">
+        Live MCP availability can vary by session.
+      </p>
     </div>
 
     <div class="panel">
       <div class="filters">
-        <label class="search-field"
-          >Search inventory<input
-            v-model="query"
-            type="search"
-            placeholder="e.g. tool_result"
-        /></label>
-        <label
+        <label v-if="categories.length > 1"
           >Category<select v-model="category">
             <option value="">All categories</option>
             <option v-for="item in categories" :key="item">{{ item }}</option>

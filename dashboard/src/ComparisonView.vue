@@ -73,11 +73,7 @@ watch(
 <template>
   <section class="view" aria-labelledby="comparison-heading">
     <h1 id="comparison-heading" class="visually-hidden">Features</h1>
-    <div
-      class="status-tabs feature-status-tabs"
-      role="group"
-      aria-label="Theseus support"
-    >
+    <div class="feature-status-tabs" role="group" aria-label="Theseus support">
       <button
         v-for="tab in tabs"
         :key="tab.status"
