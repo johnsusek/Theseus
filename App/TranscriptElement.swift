@@ -913,13 +913,18 @@ struct TranscriptBuilder {
 
       // A reply splits after each code block a command was run from, with the command's output between the halves.
       for block in fencedBlocks(text) {
-        guard let run = context.runs.last(where: { $0.command == block.code }) else { continue }
+        let blockRuns = context.runs.filter { $0.command == block.code }
+        guard !blockRuns.isEmpty else { continue }
 
         let piece = text[rest.startIndex..<block.end].trimmingCharacters(in: .whitespacesAndNewlines)
 
         if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieces == 0 ? id : "\(id)/\(pieces)", kind: .reply(piece))) }
 
-        built.elements.append(TranscriptElement(id: "\(id)/run\(pieces)", kind: .shell(command: nil, output: run.output), spacing: 6))
+        // Each run of the command shows its own output, in the order they ran.
+        for (number, run) in blockRuns.enumerated() {
+          built.elements.append(TranscriptElement(id: number == 0 ? "\(id)/run\(pieces)" : "\(id)/run\(pieces)-\(number)", kind: .shell(command: nil, output: run.output), spacing: 6))
+        }
+
         rest = text[block.end...]
         pieces += 1
       }
