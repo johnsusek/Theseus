@@ -199,6 +199,9 @@ enum Markdown {
         if table?.identity != cell.table {
           paragraphs += table.map { rows($0, style: style) } ?? []
           table = Table(identity: cell.table, columns: cell.columns, left: left, quoteBars: quoteBars)
+
+          // An item that opens with a table shows its marker on a line of its own above it.
+          if let marker, let listStart { paragraphs.append(listLine(NSMutableAttributedString(), marker: marker, listStart: listStart, left: left, before: before, font: font, isOrdered: isOrdered, style: style)) }
         }
 
         var rows = table?.rows ?? []
@@ -221,6 +224,12 @@ enum Markdown {
       var decoration = Decoration(quoteBars: quoteBars)
 
       if code {
+        // An item that opens with a code block shows its marker on a line of its own above it.
+        if let marker, let listStart {
+          paragraphs.append(listLine(NSMutableAttributedString(), marker: marker, listStart: listStart, left: left, before: before, font: font, isOrdered: isOrdered, style: style))
+          before = 4
+        }
+
         let source = block.runs.map { String(parsed[$0.range].characters) }.joined()
         let code = source.hasSuffix("\n") ? String(source.dropLast()) : source
         let isPlain = style.endsInOpenFence && code.utf8.count(where: { $0 == UInt8(ascii: "\n") }) >= plainGrowingLines
@@ -241,17 +250,16 @@ enum Markdown {
       // Raw HTML blocks keep their line ending, which would leave an empty paragraph behind.
       while content.string.hasSuffix("\n") { content.deleteCharacters(in: NSRange(location: content.length - 1, length: 1)) }
 
-      let paragraph = TranscriptStyle.paragraph(before: before, indent: left, tail: style.right, lineSpacing: style.lineSpacing)
-
       if let marker, let listStart {
-        paragraph.firstLineHeadIndent = listStart
-        paragraph.tabStops = [NSTextTab(textAlignment: .right, location: listStart + 23), NSTextTab(textAlignment: .left, location: left)]
-        // A bullet in the text's own weight reads smaller than the desktop app's.
-        let markerFont = isOrdered ? style.font : NSFont.systemFont(ofSize: style.font.pointSize, weight: .heavy)
-        content.insert(TranscriptStyle.text("\t\(marker)\t", font: markerFont, color: style.color), at: 0)
+        var line = listLine(content, marker: marker, listStart: listStart, left: left, before: before, font: font, isOrdered: isOrdered, style: style)
+
+        if !quoteBars.isEmpty { line.base[.decoration] = DecorationValue(decoration) }
+
+        paragraphs.append(line)
+        continue
       }
 
-      var base: [NSAttributedString.Key: Any] = [.paragraphStyle: paragraph, .font: font, .foregroundColor: style.color]
+      var base: [NSAttributedString.Key: Any] = [.paragraphStyle: TranscriptStyle.paragraph(before: before, indent: left, tail: style.right, lineSpacing: style.lineSpacing), .font: font, .foregroundColor: style.color]
 
       if !quoteBars.isEmpty { base[.decoration] = DecorationValue(decoration) }
 
@@ -259,6 +267,17 @@ enum Markdown {
     }
 
     return paragraphs + (table.map { rows($0, style: style) } ?? [])
+  }
+
+  /// A list item's first line: its marker right-aligned in the gutter, then `content` at the item's indent.
+  private static func listLine(_ content: NSMutableAttributedString, marker: String, listStart: CGFloat, left: CGFloat, before: CGFloat, font: NSFont, isOrdered: Bool, style: MarkdownStyle) -> Paragraph {
+    let paragraph = TranscriptStyle.paragraph(before: before, indent: left, tail: style.right, lineSpacing: style.lineSpacing)
+    paragraph.firstLineHeadIndent = listStart
+    paragraph.tabStops = [NSTextTab(textAlignment: .right, location: listStart + 23), NSTextTab(textAlignment: .left, location: left)]
+    // A bullet in the text's own weight reads smaller than the desktop app's.
+    let markerFont = isOrdered ? style.font : NSFont.systemFont(ofSize: style.font.pointSize, weight: .heavy)
+    content.insert(TranscriptStyle.text("\t\(marker)\t", font: markerFont, color: style.color), at: 0)
+    return Paragraph(content: content, base: [.paragraphStyle: paragraph, .font: font, .foregroundColor: style.color])
   }
 
   /// Monospaced lines on one rounded background, a paragraph per line.
