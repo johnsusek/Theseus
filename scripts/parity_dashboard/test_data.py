@@ -1,10 +1,30 @@
 import unittest
 from pathlib import Path
 
-from parity_dashboard import data
+from parity_dashboard import data, exports
+from parity_dashboard.inventory_groups import inventory_group
 
 
 class PublicScanTests(unittest.TestCase):
+  def test_listing_groups_related_tags_and_tools(self):
+    self.assertEqual(inventory_group("tag", "artifact-view-context"), "Artifacts")
+    self.assertEqual(inventory_group("tag", "local-command-stdout"), "Shell and commands")
+    self.assertEqual(inventory_group("tag", "summary"), "Other XML tags")
+    self.assertEqual(inventory_group("tool", "mcp__computer-use__screenshot"), "Computer control")
+    self.assertEqual(inventory_group("tool", "mcp__remote-devices__computer"), "Computer control")
+    self.assertEqual(inventory_group("tool", "mcp__Claude_Browser__preview_eval"), "Local previews")
+    self.assertIsNone(inventory_group("field", "artifact-id"))
+
+  def test_markdown_keeps_all_inventory_rows_under_their_group_headers(self):
+    payload, _ = data.model()
+    markdown = exports.official(payload)
+    artifact_group = markdown.index("| **Artifacts** |", markdown.index("## XML tags"))
+    next_group = markdown.index("| **", artifact_group + 1)
+
+    self.assertIn("| `artifact-view-context` |", markdown[artifact_group:next_group])
+    self.assertIn("| `artifact-file-content` |", markdown[artifact_group:next_group])
+    self.assertEqual(sum(line.startswith("| `") for line in markdown.splitlines()), len(payload["inventory"]))
+
   def test_coverage_keeps_categories_visible_with_no_common_items(self):
     entries = [
       {"category": "XML tags", "status": "handled", "importance": "common"},

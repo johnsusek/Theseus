@@ -492,6 +492,11 @@ th[aria-sort] .sort-heading {
 .inventory-table th:first-child {
   width: 43%;
 }
+.inventory-group th {
+  background: #f5f7fb;
+  color: var(--ink);
+  font-size: 13px;
+}
 .changes-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);

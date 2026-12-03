@@ -1,6 +1,7 @@
 """Renders downloads from the same data used by the site."""
 
 import re
+from collections import defaultdict
 
 
 def comparison(payload):
@@ -49,17 +50,21 @@ def official(payload):
       lines.append("The scan found no inventory changes.")
     lines.append("")
 
-  categories = dict.fromkeys(entry["category"] for entry in payload["inventory"])
+  categories = defaultdict(lambda: defaultdict(list))
 
-  for category in categories:
+  for entry in payload["inventory"]:
+    categories[entry["category"]][entry["group"] or ""].append(entry)
+
+  for category, groups in categories.items():
     lines.extend([f"## {category}", "", "| Item | Theseus | Importance | Source |", "| --- | --- | --- | --- |"])
 
-    for entry in payload["inventory"]:
-      if entry["category"] != category:
-        continue
+    for group in sorted(groups, key=str.casefold):
+      if group and group != category:
+        lines.append(f"| **{group}** | | | |")
 
-      source = ", ".join(entry["sources"]) or "Wording missing"
-      lines.append(f"| `{entry['name']}` | {entry['status']} | {entry['importance'] or ''} | {source} |")
+      for entry in groups[group]:
+        source = ", ".join(entry["sources"]) or "Wording missing"
+        lines.append(f"| `{entry['name']}` | {entry['status']} | {entry['importance'] or ''} | {source} |")
 
     lines.append("")
 

@@ -20,6 +20,7 @@ export interface InventoryItem {
   id: string;
   name: string;
   category: string;
+  group: string | null;
   sources: string[];
   status: "handled" | "ignored" | "pinned" | "unclassified";
   importance: string | null;

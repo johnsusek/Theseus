@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from official_scan import report
+from parity_dashboard.inventory_groups import inventory_group
 
 ROOT = Path(__file__).resolve().parents[2]
 DASHBOARD = ROOT / "dashboard"
@@ -177,6 +178,7 @@ def model():
 
     entries.append({
       "id": item, "name": name, "category": category, "sources": sources,
+      "group": inventory_group(prefix, name),
       "status": entry.get("status", "unclassified"), "importance": entry.get("importance"),
     })
 

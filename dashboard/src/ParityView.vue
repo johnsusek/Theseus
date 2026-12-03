@@ -86,6 +86,19 @@ let { sortBy, directionFor, rows } = useTable(matches, {
   status: (entry) => statusLabels[entry.status],
   source: inventorySource,
 });
+let groups = computed(() => {
+  let grouped = new Map<string, InventoryItem[]>();
+
+  for (let entry of rows.value) {
+    let label = entry.group ?? "";
+    let entries = grouped.get(label);
+
+    if (entries) entries.push(entry);
+    else grouped.set(label, [entry]);
+  }
+
+  return [...grouped].sort(([left], [right]) => left.localeCompare(right));
+});
 
 function inventorySource(entry: InventoryItem) {
   return (
@@ -191,8 +204,11 @@ function inventorySource(entry: InventoryItem) {
               >
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="entry in rows" :key="entry.id">
+          <tbody v-for="[label, entries] in groups" :key="label">
+            <tr v-if="label" class="inventory-group">
+              <th scope="rowgroup" colspan="4">{{ label }}</th>
+            </tr>
+            <tr v-for="entry in entries" :key="entry.id">
               <th scope="row">
                 <code>{{ entry.name }}</code>
               </th>
