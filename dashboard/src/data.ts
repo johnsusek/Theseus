@@ -1,6 +1,7 @@
 import compiledData from "../.generated/data.json";
 
-type SupportStatus = "full" | "partial" | "none" | "not-planned";
+type SupportStatus =
+  "full" | "partial" | "planned" | "undecided" | "not-planned";
 
 export interface Feature {
   id: string;
@@ -45,10 +46,11 @@ interface Dashboard {
   features: Feature[];
   supportLabels: Record<SupportStatus, string>;
   inventory: InventoryItem[];
+  chartColors: Record<InventoryItem["status"], string>;
   coverage: {
     category: string;
     scope: string;
-    counts: Record<string, number>;
+    counts: Partial<Record<InventoryItem["status"], number>>;
   }[];
   scans: Scan[];
   releases: {

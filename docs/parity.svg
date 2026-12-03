@@ -11,7 +11,7 @@
     <text x="390" y="17" text-anchor="middle">Handled</text>
     <circle cx="390" cy="27" r="3" fill="#27815d"/>
     <text x="470" y="17" text-anchor="middle">Ignored</text>
-    <circle cx="470" cy="27" r="3" fill="#ba6575"/>
+    <circle cx="470" cy="27" r="3" fill="#dce3eb"/>
     <line x1="12" x2="508" y1="36" y2="36"/>
     <line x1="12" x2="508" y1="85" y2="85"/>
     <text x="12" y="65" font-weight="bold">XML tags</text>
@@ -19,7 +19,7 @@
     <text x="174" y="54" text-anchor="middle">20</text>
     <svg x="205" y="44" width="132" height="12" viewBox="0 0 20 1" preserveAspectRatio="none">
       <rect width="11" height="1" fill="#27815d"/>
-      <rect x="11" width="9" height="1" fill="#ba6575"/>
+      <rect x="11" width="9" height="1" fill="#dce3eb"/>
     </svg>
     <text x="390" y="54" text-anchor="middle">11</text>
     <text x="470" y="54" text-anchor="middle">9</text>
@@ -27,7 +27,7 @@
     <text x="174" y="76" text-anchor="middle">200</text>
     <svg x="205" y="66" width="132" height="12" viewBox="0 0 200 1" preserveAspectRatio="none">
       <rect width="15" height="1" fill="#27815d"/>
-      <rect x="15" width="185" height="1" fill="#ba6575"/>
+      <rect x="15" width="185" height="1" fill="#dce3eb"/>
     </svg>
     <text x="390" y="76" text-anchor="middle">15</text>
     <text x="470" y="76" text-anchor="middle">185</text>
@@ -36,7 +36,7 @@
     <text x="174" y="103" text-anchor="middle">32</text>
     <svg x="205" y="93" width="132" height="12" viewBox="0 0 32 1" preserveAspectRatio="none">
       <rect width="27" height="1" fill="#27815d"/>
-      <rect x="27" width="5" height="1" fill="#ba6575"/>
+      <rect x="27" width="5" height="1" fill="#dce3eb"/>
     </svg>
     <text x="390" y="103" text-anchor="middle">27</text>
     <text x="470" y="103" text-anchor="middle">5</text>
@@ -44,7 +44,7 @@
     <text x="174" y="125" text-anchor="middle">330</text>
     <svg x="205" y="115" width="132" height="12" viewBox="0 0 330 1" preserveAspectRatio="none">
       <rect width="53" height="1" fill="#27815d"/>
-      <rect x="53" width="277" height="1" fill="#ba6575"/>
+      <rect x="53" width="277" height="1" fill="#dce3eb"/>
     </svg>
     <text x="390" y="125" text-anchor="middle">53</text>
     <text x="470" y="125" text-anchor="middle">277</text>

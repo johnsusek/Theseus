@@ -1,19 +1,39 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { dashboard, sourceLabels, statusLabels } from "./data";
+import { computed, ref } from "vue";
+import {
+  dashboard,
+  sourceLabels,
+  statusLabels,
+  type InventoryItem,
+} from "./data";
+import SortHeading from "./SortHeading.vue";
+import TablePager from "./TablePager.vue";
+import { useTable } from "./useTable";
 
 let common = ref(false);
 let category = ref("XML tags");
 let query = ref("");
 let status = ref("");
-let page = ref(1);
-let pageSize = 40;
 let categories = [
   ...new Set(dashboard.inventory.map((entry) => entry.category)),
 ].sort();
-let chart = computed(() =>
-  dashboard.coverage.filter((row) => !common.value || row.scope === "Common"),
-);
+let chartStatuses = Object.keys(
+  dashboard.chartColors,
+) as InventoryItem["status"][];
+let chart = computed(() => {
+  let scope = common.value ? "Common" : "All";
+
+  return dashboard.coverage
+    .filter((row) => row.scope === scope)
+    .map((row) => ({
+      ...row,
+      total: Object.values(row.counts).reduce((sum, count) => sum + count, 0),
+      summary: chartStatuses
+        .filter((key) => row.counts[key])
+        .map((key) => `${row.counts[key]} ${statusLabels[key].toLowerCase()}`)
+        .join(", "),
+    }));
+});
 let matches = computed(() => {
   let term = query.value.trim().toLowerCase();
 
@@ -25,21 +45,29 @@ let matches = computed(() => {
       (!term || entry.name.toLowerCase().includes(term)),
   );
 });
-let pageCount = computed(() => Math.ceil(matches.value.length / pageSize));
-let rows = computed(() =>
-  matches.value.slice((page.value - 1) * pageSize, page.value * pageSize),
+let { sortBy, directionFor, rows, page, pageSize, pageCount } = useTable(
+  matches,
+  {
+    name: (entry) => entry.name,
+    category: (entry) => entry.category,
+    status: (entry) => statusLabels[entry.status],
+    source: inventorySource,
+  },
 );
 
-watch([common, category, query, status], () => {
-  page.value = 1;
-});
+function inventorySource(entry: InventoryItem) {
+  return (
+    entry.sources.map((source) => sourceLabels[source]).join(", ") ||
+    "Wording missing"
+  );
+}
 </script>
 
 <template>
   <section class="view" aria-labelledby="parity-heading">
     <div class="section-head">
       <div>
-        <h2 id="parity-heading">Transcript and tool coverage</h2>
+        <h1 id="parity-heading">Transcript and tool coverage</h1>
         <p class="subtle">
           Theseus classifications for items found in the Desktop and CLI
           bundles.
@@ -52,29 +80,44 @@ watch([common, category, query, status], () => {
 
     <div class="panel chart-panel">
       <div class="legend">
-        <span><span class="dot" data-tone="handled"></span>Handled</span
-        ><span><span class="dot" data-tone="ignored"></span>Ignored</span>
+        <span v-for="key in chartStatuses" :key="key"
+          ><span
+            class="dot"
+            :style="{ background: dashboard.chartColors[key] }"
+          ></span
+          >{{ statusLabels[key] }}</span
+        >
       </div>
-      <div
-        v-for="row in chart"
-        :key="`${row.category}/${row.scope}`"
-        class="chart-row"
-      >
-        <strong
-          >{{ row.category }} <small>{{ row.scope }}</small></strong
-        >
-        <div class="chart-bar" aria-hidden="true">
-          <span :style="{ flexGrow: row.counts.handled ?? 0 }"></span
-          ><span :style="{ flexGrow: row.counts.ignored ?? 0 }"></span>
+      <div class="coverage-grid">
+        <div v-for="row in chart" :key="row.category" class="chart-row">
+          <div class="chart-heading">
+            <strong>{{ row.category }}</strong>
+            <span class="chart-numbers">{{
+              row.total
+                ? `${row.counts.handled ?? 0} / ${row.total} handled`
+                : "0 items"
+            }}</span>
+          </div>
+          <div
+            class="chart-bar"
+            role="img"
+            :aria-label="`${row.category}: ${row.summary || '0 items'}`"
+          >
+            <template v-for="key in chartStatuses" :key="key">
+              <span
+                v-if="row.counts[key]"
+                :data-status="key"
+                :style="{
+                  flexGrow: row.counts[key],
+                  background: dashboard.chartColors[key],
+                }"
+                :title="`${row.counts[key]} ${statusLabels[key].toLowerCase()}`"
+              ></span>
+            </template>
+          </div>
         </div>
-        <span class="chart-numbers"
-          ><b>{{ row.counts.handled ?? 0 }}</b> handled
-          <span class="subtle">/</span>
-          {{ row.counts.ignored ?? 0 }} ignored</span
-        >
       </div>
       <p class="subtle chart-note">
-        Tools include built-in and MCP tools. The scan records bundle presence.
         Live MCP availability can vary by session.
       </p>
     </div>
@@ -106,20 +149,37 @@ watch([common, category, query, status], () => {
           </select></label
         >
       </div>
-      <div class="result-count" role="status">
-        {{ matches.length }} items<span v-if="pageCount > 1">
-          · Page {{ page }} of {{ pageCount }}</span
-        >
-      </div>
+      <TablePager
+        v-model:page="page"
+        v-model:page-size="pageSize"
+        :page-count="pageCount"
+        >{{ matches.length }} items</TablePager
+      >
 
       <div v-if="rows.length" class="table-scroll">
         <table class="inventory-table">
           <thead>
             <tr>
-              <th scope="col">Item</th>
-              <th scope="col">Category</th>
-              <th scope="col">Theseus</th>
-              <th scope="col">Source</th>
+              <SortHeading
+                :direction="directionFor('name')"
+                @sort="sortBy('name')"
+                >Item</SortHeading
+              >
+              <SortHeading
+                :direction="directionFor('category')"
+                @sort="sortBy('category')"
+                >Category</SortHeading
+              >
+              <SortHeading
+                :direction="directionFor('status')"
+                @sort="sortBy('status')"
+                >Theseus</SortHeading
+              >
+              <SortHeading
+                :direction="directionFor('source')"
+                @sort="sortBy('source')"
+                >Source</SortHeading
+              >
             </tr>
           </thead>
           <tbody>
@@ -133,27 +193,12 @@ watch([common, category, query, status], () => {
                   statusLabels[entry.status]
                 }}</span>
               </td>
-              <td>
-                {{
-                  entry.sources
-                    .map((source) => sourceLabels[source])
-                    .join(", ") || "Wording missing"
-                }}
-              </td>
+              <td>{{ inventorySource(entry) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <p v-else class="empty">No inventory items match these filters.</p>
-
-      <div v-if="pageCount > 1" class="pagination" aria-label="Inventory pages">
-        <button type="button" :disabled="page === 1" @click="page--">
-          Previous
-        </button>
-        <button type="button" :disabled="page === pageCount" @click="page++">
-          Next
-        </button>
-      </div>
     </div>
   </section>
 </template>

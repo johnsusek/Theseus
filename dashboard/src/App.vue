@@ -42,6 +42,15 @@ onUnmounted(() => window.removeEventListener("hashchange", syncHash));
       <a href="#comparison" class="brand"
         ><img :src="appIcon" alt="" width="30" height="30" /> Theseus</a
       >
+      <nav class="navigation" aria-label="Dashboard">
+        <a
+          v-for="tab in tabs"
+          :key="tab.id"
+          :href="`#${tab.id}`"
+          :aria-current="active === tab.id ? 'page' : undefined"
+          >{{ tab.label }}</a
+        >
+      </nav>
       <a class="repo-link" :href="dashboard.repository"
         >GitHub <span aria-hidden="true">↗</span></a
       >
@@ -49,48 +58,6 @@ onUnmounted(() => window.removeEventListener("hashchange", syncHash));
   </header>
 
   <main class="frame" id="dashboard-content" tabindex="-1">
-    <section class="hero" aria-labelledby="title">
-      <div>
-        <h1 id="title">Theseus parity</h1>
-        <p>
-          Feature comparison with Claude Code Desktop, transcript coverage, and
-          release changes.
-        </p>
-      </div>
-      <dl class="versions">
-        <div>
-          <dt>Theseus main</dt>
-          <dd>
-            <a :href="`${dashboard.repository}/commit/${dashboard.main.commit}`"
-              ><code>{{ dashboard.main.commit.slice(0, 7) }}</code></a
-            >
-          </dd>
-        </div>
-        <div>
-          <dt>Claude Desktop</dt>
-          <dd>
-            <code>{{ latest.desktop }}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Claude Code CLI</dt>
-          <dd>
-            <code>{{ latest.cli }}</code>
-          </dd>
-        </div>
-      </dl>
-    </section>
-
-    <nav class="navigation" aria-label="Dashboard">
-      <a
-        v-for="tab in tabs"
-        :key="tab.id"
-        :href="`#${tab.id}`"
-        :aria-current="active === tab.id ? 'page' : undefined"
-        >{{ tab.label }}</a
-      >
-    </nav>
-
     <ComparisonView v-if="active === 'comparison'" :selected="selected" />
     <ParityView v-else-if="active === 'parity'" />
     <ProgressView v-else :selected="selected" />

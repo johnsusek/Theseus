@@ -1,35 +1,37 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { dashboard, formatDate, type Feature } from "./data";
+import { dashboard, type Feature } from "./data";
+import SortHeading from "./SortHeading.vue";
+import TablePager from "./TablePager.vue";
+import { useTable } from "./useTable";
 
 let props = defineProps<{ selected: string }>();
 let query = ref("");
-let category = ref("");
 let support = ref("");
-let strengthsOnly = ref(false);
 let supportLabels = dashboard.supportLabels;
-let categories = [
-  ...new Set(dashboard.features.map((feature) => feature.group)),
+let tabs = [
+  { status: "", label: "All", count: dashboard.features.length },
+  ...Object.entries(supportLabels).map(([status, label]) => ({
+    status,
+    label,
+    count: dashboard.features.filter(
+      (feature) => feature.supportStatus === status,
+    ).length,
+  })),
 ];
-let totals = Object.keys(supportLabels).map((status) => ({
-  status: status as Feature["supportStatus"],
-  count: dashboard.features.filter(
-    (feature) => feature.supportStatus === status,
-  ).length,
-}));
 let matches = computed(() => {
   let term = query.value.trim().toLowerCase();
 
   return dashboard.features.filter(
     (feature) =>
-      (!category.value || feature.group === category.value) &&
       (!support.value || feature.supportStatus === support.value) &&
-      (!strengthsOnly.value || feature.highlight) &&
       (!term ||
         [
           feature.name,
+          feature.group,
           feature.section,
           feature.desktop,
+          feature.highlight,
           ...(feature.notes ?? []),
         ]
           .join(" ")
@@ -37,13 +39,23 @@ let matches = computed(() => {
           .includes(term)),
   );
 });
+let { sort, sortBy, directionFor, rows, page, pageSize, pageCount, showRow } =
+  useTable(matches, {
+    name: (feature) => feature.name,
+    support: (feature) => supportLabels[feature.supportStatus],
+    desktop: (feature) => feature.desktop ?? "Unverified",
+    scope: (feature) =>
+      feature.support === "none" ? "" : (feature.scope ?? ""),
+  });
 let sections = computed(() => {
+  if (sort.value) return [{ group: "", title: "", rows: rows.value }];
+
   let groups = new Map<
     string,
     { group: string; title: string; rows: Feature[] }
   >();
 
-  for (let feature of matches.value) {
+  for (let feature of rows.value) {
     let key = `${feature.group}/${feature.section}`;
     if (!groups.has(key))
       groups.set(key, {
@@ -64,11 +76,10 @@ watch(
 
     if (!matches.value.some((feature) => feature.id === id)) {
       query.value = "";
-      category.value = "";
       support.value = "";
-      strengthsOnly.value = false;
     }
 
+    showRow((feature) => feature.id === id);
     await nextTick();
     document
       .getElementById(`feature-${id}`)
@@ -80,92 +91,71 @@ watch(
 
 <template>
   <section class="view" aria-labelledby="comparison-heading">
-    <div class="section-head">
-      <div>
-        <h2 id="comparison-heading">Feature comparison</h2>
-        <p class="subtle">
-          Audited
-          <time :datetime="dashboard.review.date">{{
-            formatDate(dashboard.review.date)
-          }}</time>
-          on
-          <a :href="`${dashboard.repository}/tree/${dashboard.review.commit}`"
-            ><code>{{ dashboard.review.commit.slice(0, 7) }}</code></a
-          >. Newer checks link to the commit in their row.
-        </p>
-      </div>
-      <a class="quiet-link" :href="dashboard.officialDocs"
-        >Claude Code Desktop docs <span aria-hidden="true">↗</span></a
+    <h1 id="comparison-heading" class="visually-hidden">Feature comparison</h1>
+    <div class="panel comparison-panel">
+      <TablePager
+        v-model:page="page"
+        v-model:page-size="pageSize"
+        :page-count="pageCount"
       >
-    </div>
-
-    <div class="metrics" aria-label="Theseus support totals">
-      <button
-        v-for="metric in totals"
-        :key="metric.status"
-        class="metric"
-        type="button"
-        :aria-pressed="support === metric.status"
-        @click="support = support === metric.status ? '' : metric.status"
-      >
-        <span class="metric-label"
-          ><span class="dot" :data-tone="metric.status"></span
-          >{{ supportLabels[metric.status] }}</span
-        >
-        <strong>{{ metric.count }}</strong>
-      </button>
-    </div>
-
-    <div class="panel">
-      <div class="filters">
-        <label class="search-field"
-          >Search features<input
-            v-model="query"
-            type="search"
-            placeholder="e.g. worktree"
-        /></label>
-        <label
-          >Category<select v-model="category">
-            <option value="">All categories</option>
-            <option v-for="item in categories" :key="item">{{ item }}</option>
-          </select></label
-        >
-        <label
-          >Theseus support<select v-model="support">
-            <option value="">All statuses</option>
-            <option
-              v-for="(label, value) in supportLabels"
-              :key="value"
-              :value="value"
-            >
-              {{ label }}
-            </option>
-          </select></label
-        >
-        <label class="check"
-          ><input v-model="strengthsOnly" type="checkbox" /> Theseus
-          strengths</label
-        >
-      </div>
-      <div class="result-count" role="status">
+        <template #controls>
+          <label class="search-field comparison-search"
+            ><span class="visually-hidden">Search features</span
+            ><input v-model="query" type="search" placeholder="Search features"
+          /></label>
+        </template>
         {{ matches.length }} of {{ dashboard.features.length }} features
+      </TablePager>
+      <div class="status-tabs" role="group" aria-label="Theseus support">
+        <button
+          v-for="tab in tabs"
+          :key="tab.status"
+          class="status-tab"
+          type="button"
+          :aria-pressed="support === tab.status"
+          @click="support = tab.status"
+        >
+          <span
+            v-if="tab.status"
+            class="dot"
+            :data-tone="tab.status"
+            aria-hidden="true"
+          ></span
+          >{{ tab.label }} <span class="tab-count">{{ tab.count }}</span>
+        </button>
       </div>
 
-      <div v-if="sections.length" class="table-scroll">
+      <div v-if="rows.length" class="table-scroll">
         <table class="comparison-table">
           <thead>
             <tr>
-              <th scope="col">Feature</th>
-              <th scope="col">Theseus</th>
-              <th scope="col">Claude Code Desktop</th>
-              <th scope="col">Scope</th>
+              <SortHeading
+                :direction="directionFor('name')"
+                @sort="sortBy('name')"
+                >Feature</SortHeading
+              >
+              <SortHeading
+                :direction="directionFor('support')"
+                @sort="sortBy('support')"
+                >Theseus</SortHeading
+              >
+              <SortHeading
+                :direction="directionFor('desktop')"
+                @sort="sortBy('desktop')"
+                >Claude Code Desktop</SortHeading
+              >
+              <SortHeading
+                :direction="directionFor('scope')"
+                @sort="sortBy('scope')"
+                >Scope</SortHeading
+              >
             </tr>
           </thead>
           <tbody
             v-for="section in sections"
             :key="`${section.group}/${section.title}`"
           >
-            <tr class="group-row">
+            <tr v-if="section.title" class="group-row">
               <th scope="rowgroup" colspan="4">
                 <span>{{ section.group }}</span> / {{ section.title }}
               </th>
@@ -180,17 +170,18 @@ watch(
                 <a class="feature-name" :href="`#comparison/${feature.id}`">{{
                   feature.name
                 }}</a>
-                <p
-                  v-if="strengthsOnly && feature.highlight"
-                  class="feature-note"
-                >
-                  {{ feature.highlight }}
-                </p>
                 <details
-                  v-if="feature.notes?.length || feature.reviewed"
+                  v-if="
+                    feature.notes?.length ||
+                    feature.reviewed ||
+                    feature.highlight
+                  "
                   :open="selected === feature.id"
                 >
                   <summary>Details</summary>
+                  <p v-if="feature.highlight" class="feature-note">
+                    {{ feature.highlight }}
+                  </p>
                   <p
                     v-for="note in feature.notes"
                     :key="note"
@@ -227,11 +218,7 @@ watch(
                 {{ feature.desktop ?? "Unverified" }}
               </td>
               <td class="subtle">
-                {{
-                  feature.supportStatus === "not-planned"
-                    ? ""
-                    : (feature.scope ?? "–")
-                }}
+                {{ feature.support === "none" ? "" : (feature.scope ?? "–") }}
               </td>
             </tr>
           </tbody>

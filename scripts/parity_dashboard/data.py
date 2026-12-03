@@ -3,7 +3,7 @@
 import json
 import re
 import subprocess
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
@@ -18,7 +18,7 @@ OFFICIAL_DOCS = "https://code.claude.com/docs/en/desktop"
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)+")
 ITEM = re.compile(r"[A-Za-z0-9_./:*?$-]+")
 BUNDLE_SOURCES = {"cli", "desktop"}
-SUPPORT_LABELS = {"full": "Full", "partial": "Partial", "none": "Unsupported", "not-planned": "Not planned"}
+SUPPORT_LABELS = {"full": "Full", "partial": "Partial", "planned": "Planned", "undecided": "Undecided", "not-planned": "Not planned"}
 
 
 def read_json(path):
@@ -123,6 +123,25 @@ def releases():
   return results
 
 
+def coverage_rows(entries):
+  counts = defaultdict(Counter)
+
+  for entry in entries:
+    category, status = (entry[key] for key in ("category", "status"))
+    counts[category, "All"][status] += 1
+
+    if entry["importance"] == "common":
+      counts[category, "Common"][status] += 1
+
+  priority = {"XML tags": 0, "MCP tools": 1, "Built-in tools": 2}
+  categories = sorted({entry["category"] for entry in entries}, key=lambda category: (priority.get(category, 3), category))
+
+  return [
+    {"category": category, "scope": scope, "counts": dict(counts[category, scope])}
+    for category in categories for scope in ("All", "Common")
+  ]
+
+
 def model():
   source = read_json(DATA / "features.json")
   ids = [feature["id"] for feature in source["features"]]
@@ -135,8 +154,8 @@ def model():
   for feature in source["features"]:
     status = feature["support"]
 
-    if status == "none" and feature["scope"] == "No plan":
-      status = "not-planned"
+    if status == "none":
+      status = {"No plan": "not-planned", "Planned": "planned"}.get(feature["scope"], "undecided")
 
     features.append({**feature, "supportStatus": status})
 
@@ -163,7 +182,7 @@ def model():
     "repository": REPO, "officialDocs": OFFICIAL_DOCS,
     "main": {"commit": git("rev-parse", "HEAD"), "date": git("show", "-s", "--format=%cs", "HEAD")},
     "review": source["review"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries,
-    "coverage": [{"category": title, "scope": scope, "counts": dict(counts)} for title, scope, counts in chart],
+    "coverage": coverage_rows(entries), "chartColors": report.CHART_COLORS,
     "scans": scan_history(scans), "releases": releases(),
   }
   return payload, chart

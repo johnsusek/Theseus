@@ -24,7 +24,7 @@ def comparison(payload):
 
     note = " ".join(feature.get("notes", []))
     status = feature["supportStatus"]
-    scope = "" if status == "not-planned" else (feature["scope"] or "")
+    scope = "" if feature["support"] == "none" else (feature["scope"] or "")
     row = (feature["name"], payload["supportLabels"][status], feature["desktop"] or "Unverified", scope, note)
     lines.append("| " + " | ".join(value.replace("|", "\\|") for value in row) + " |")
 

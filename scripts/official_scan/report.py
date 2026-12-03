@@ -22,6 +22,7 @@ CATEGORIES = {
   "sentence": "Pinned sentences",
 }
 STATUSES = {"handled": "#27815d", "pinned": "#4c86ab", "ignored": "#ba6575"}
+CHART_COLORS = {"handled": STATUSES["handled"], "pinned": STATUSES["pinned"], "ignored": "#dce3eb", "unclassified": "#d6a050"}
 LABELS = ("added", "removed", "sources changed")
 
 
@@ -208,7 +209,7 @@ def chart(rows):
     '  <g font-family="Helvetica, Arial, sans-serif" font-size="13">',
     '    <text x="174" y="17" text-anchor="middle">Total</text>',
   ]
-  elements += [f'    <text x="{center}" y="17" text-anchor="middle">{label}</text>\n    <circle cx="{center}" cy="27" r="3" fill="{STATUSES[status]}"/>' for label, status, center in columns]
+  elements += [f'    <text x="{center}" y="17" text-anchor="middle">{label}</text>\n    <circle cx="{center}" cy="27" r="3" fill="{CHART_COLORS[status]}"/>' for label, status, center in columns]
   elements += [f'    <line x1="12" x2="508" y1="{divider}" y2="{divider}"/>' for divider in (36, 85)]
 
   for (title, scope, counts), baseline in zip(rows, (54, 76, 103, 125)):
@@ -220,8 +221,8 @@ def chart(rows):
     elements.append(f'    <text x="100" y="{baseline}">{scope}</text>')
     elements.append(f'    <text x="174" y="{baseline}" text-anchor="middle">{total}</text>')
     elements.append(f'    <svg x="205" y="{baseline - 10}" width="132" height="12" viewBox="0 0 {total or 1} 1" preserveAspectRatio="none">')
-    elements.append(f'      <rect width="{counts["handled"]}" height="1" fill="{STATUSES["handled"]}"/>')
-    elements.append(f'      <rect x="{counts["handled"]}" width="{counts["ignored"]}" height="1" fill="{STATUSES["ignored"]}"/>')
+    elements.append(f'      <rect width="{counts["handled"]}" height="1" fill="{CHART_COLORS["handled"]}"/>')
+    elements.append(f'      <rect x="{counts["handled"]}" width="{counts["ignored"]}" height="1" fill="{CHART_COLORS["ignored"]}"/>')
     elements.append("    </svg>")
     elements += [f'    <text x="{center}" y="{baseline}" text-anchor="middle">{counts[status]}</text>' for _, status, center in columns]
 
