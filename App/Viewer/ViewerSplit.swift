@@ -13,6 +13,8 @@ final class ViewerSplit: NSSplitViewController {
   private var hasAppeared = false
   /// The width the Viewer's divider was last dragged to in this window.
   var viewerWidth = 420.0
+  /// Set while this class moves the divider or collapses the panel, so only a drag sets `viewerWidth`.
+  private var isPlacing = false
 
   init() {
     conversation.view = holder
@@ -41,6 +43,8 @@ final class ViewerSplit: NSSplitViewController {
     guard !hasAppeared else { return }
 
     hasAppeared = true
+    isPlacing = true
+    defer { isPlacing = false }
 
     if !viewerItem.isCollapsed { placeDivider() }
   }
@@ -54,6 +58,8 @@ final class ViewerSplit: NSSplitViewController {
     guard let viewer, let controller = viewer.attachedController else { return closeViewer() }
     guard controller !== panel.children.first else { return }
 
+    isPlacing = true
+    defer { isPlacing = false }
     panel.show(controller)
     guard viewerItem.isCollapsed else {
       view.window?.widen(by: viewerWidth - panel.view.frame.width)
@@ -74,18 +80,19 @@ final class ViewerSplit: NSSplitViewController {
 
     let width = panel.view.frame.width + splitView.dividerThickness
 
+    isPlacing = true
+    defer { isPlacing = false }
     viewerItem.isCollapsed = true
     view.window?.widen(by: -width)
   }
 
-  /// Opening the panel moves the divider too, first to the panel's narrowest, which is not a width anyone chose. Any resize, a collapse
-  /// included, shows or hides the Viewer's controls in the toolbar.
+  /// Any resize, a collapse included, shows or hides the Viewer's controls in the toolbar.
   override func splitViewDidResizeSubviews(_ notification: Notification) {
     super.splitViewDidResizeSubviews(notification)
 
     if panel.toolbar.isShown == viewerItem.isCollapsed { panel.toolbar.isShown = !viewerItem.isCollapsed }
 
-    guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, NSApp.currentEvent?.type == .leftMouseDragged, !viewerItem.isCollapsed else { return }
+    guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, !isPlacing, !viewerItem.isCollapsed else { return }
 
     viewerWidth = panel.view.frame.width
     view.window?.invalidateRestorableState()
