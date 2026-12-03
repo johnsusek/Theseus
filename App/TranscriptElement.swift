@@ -27,6 +27,8 @@ struct ToolRow: Equatable {
   var file: String?
   /// Images the call returned, drawn small at the row's right edge.
   var thumbnails: [Thumbnail] = []
+  /// A subagent's glyph, drawn before its description.
+  var icon: String?
 }
 
 /// An image a tool call returned. Two are the same when their ids are, so comparing rows never compares image bytes.
@@ -1175,6 +1177,8 @@ struct TranscriptBuilder {
     }
 
     if row.state == .completed, isUpdate(name, call: call) { row.verb = "Updated" }
+
+    if context.agents[id] != nil { row.icon = agentIcon(id, in: context.transcript) }
 
     if let task = context.agents[id], task.isBackground {
       row.opens = false

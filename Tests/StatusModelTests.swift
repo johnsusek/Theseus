@@ -100,6 +100,8 @@ struct StatusModelTests {
     transcript.stopActiveTasks()
     #expect(agentRows(transcript).map(\.state) == [.done, .failed, .stopped, .stopped])
     #expect(agentRows(transcript).last?.detail == "Explore \u{B7} Stopped")
+    // Each agent keeps the glyph of its place in the session, whatever order the rows come in.
+    #expect(Set(agentRows(transcript).map(\.icon)) == ["agent-0", "agent-1", "agent-2", "agent-3"])
   }
 
   @Test func changeRowsNameTheFolderBelowTheProject() throws {

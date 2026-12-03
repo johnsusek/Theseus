@@ -74,7 +74,7 @@ final class AgentListController: ListController, NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { !stoppable.isEmpty }
 }
 
-/// One agent: a spinner or a mark, its description over its type and what it is doing, and its time over its tokens.
+/// One agent: a spinner or a mark, its glyph, its description over its type and what it is doing, and its time over its tokens.
 final class AgentCellView: NSTableCellView {
   var row: AgentRow? {
     didSet {
@@ -86,6 +86,7 @@ final class AgentCellView: NSTableCellView {
   private static let digits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
   private let spinner = NSProgressIndicator()
   private let mark = NSImageView()
+  private let icon = NSImageView()
   private let title = NSTextField(labelWithString: "")
   private let detail = NSTextField(labelWithString: "")
   private let elapsed = NSTextField(labelWithString: "")
@@ -116,7 +117,7 @@ final class AgentCellView: NSTableCellView {
       label.setContentCompressionResistancePriority(.required, for: .horizontal)
     }
 
-    for view in [spinner, mark, title, detail, elapsed, tokens] {
+    for view in [spinner, mark, icon, title, detail, elapsed, tokens] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -128,7 +129,11 @@ final class AgentCellView: NSTableCellView {
       spinner.centerYAnchor.constraint(equalTo: centerYAnchor),
       mark.centerXAnchor.constraint(equalTo: spinner.centerXAnchor),
       mark.centerYAnchor.constraint(equalTo: centerYAnchor),
-      title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 30),
+      icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 30),
+      icon.centerYAnchor.constraint(equalTo: title.centerYAnchor),
+      icon.widthAnchor.constraint(equalToConstant: 14),
+      icon.heightAnchor.constraint(equalToConstant: 14),
+      title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 6),
       title.topAnchor.constraint(equalTo: topAnchor, constant: 4),
       title.trailingAnchor.constraint(lessThanOrEqualTo: elapsed.leadingAnchor, constant: -8),
       detail.leadingAnchor.constraint(equalTo: title.leadingAnchor),
@@ -153,6 +158,7 @@ final class AgentCellView: NSTableCellView {
       .stopped: ("stop.circle", String(localized: .agentStopped), .secondaryLabelColor)
     ]
 
+    icon.image = Bundle.main.url(forResource: row.icon, withExtension: "svg").flatMap(NSImage.init(contentsOf:))
     title.stringValue = row.title
     detail.stringValue = row.detail
     tokens.stringValue = row.tokens
