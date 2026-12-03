@@ -68,12 +68,24 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   private static func configuration() -> WKWebViewConfiguration {
     let configuration = WKWebViewConfiguration()
 
-    // Without a Safari version some sites serve their fallback for unknown browsers.
-    configuration.applicationNameForUserAgent = "Version/26.0 Safari/605.1.15"
+    configuration.applicationNameForUserAgent = safariName
     configuration.userContentController.addUserScript(WKUserScript(source: captureScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
     configuration.userContentController.addUserScript(WKUserScript(source: contentScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
     return configuration
   }
+
+  /// The installed Safari's name in a user agent, since without a Safari version some sites serve their fallback for unknown browsers.
+  /// Nil keeps WebKit's own, which names no browser.
+  private static let safariName: String? = {
+    let safari = URL(filePath: "/Applications/Safari.app")
+    guard let version = Bundle(url: safari)?.infoDictionary?["CFBundleShortVersionString"] as? String else {
+      log.error("Could not read Safari's version from \(safari.path, privacy: .public), so pages see WebKit's user agent without one")
+      return nil
+    }
+
+    // Safari has kept its WebKit build at 605.1.15 since 2018.
+    return "Version/\(version) Safari/605.1.15"
+  }()
 
   private static func blankItemId(_ id: String) -> String { "page:blank:\(id)" }
 
