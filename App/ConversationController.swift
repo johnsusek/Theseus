@@ -71,8 +71,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
     content.prompt.agents.target = self
     content.prompt.agents.action = #selector(showAgents(_:))
-    content.prompt.desktop.target = app.desktopPresenter
-    content.prompt.desktop.action = #selector(DesktopPresenter.showPrivateDesktop(_:))
     content.prompt.meter.onClick = { [unowned self] in showContext() }
 
     content.prompt.menus.menuItems = { [unowned self] kind in
@@ -231,13 +229,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     showChips(session, live)
   }
 
-  /// Fills the prompt's agents badge and desktop chip, and the agents popover when it is open.
+  /// Fills the prompt's agents badge, and the agents popover when it is open.
   private func showChips(_ session: Session, _ live: LiveSession?) {
     let transcript = session.transcript
     var chips = ChipCounts()
     chips.runningAgents = transcript.tasks.count { $0.kind == .agent && $0.status.isActive }
     chips.showsAgents = chips.runningAgents > 0 || agentsPopover != nil
-    chips.drivesDesktop = app.privateDesktop.holder === session
 
     if isShown { host.files.changedFiles = transcript.changedFiles.map(\.path) }
 

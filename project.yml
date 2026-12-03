@@ -27,9 +27,6 @@ packages:
   SwiftTerm:
     url: https://github.com/migueldeicaza/SwiftTerm.git
     exactVersion: 1.99.4
-  stagehand:
-    url: https://github.com/johnsusek/stagehand
-    branch: main
   FolderKit:
     url: https://github.com/johnsusek/FolderKit
     exactVersion: 0.2.0
@@ -81,8 +78,6 @@ targets:
         product: Subprocess
       - package: SwiftTerm
         product: SwiftTerm
-      - package: stagehand
-        product: StagehandShared
       - package: FolderKit
     info:
       path: App/Info.plist
@@ -126,10 +121,6 @@ targets:
       - path: App/CodeHighlighter.swift
       - path: App/Highlight
         buildPhase: resources
-      - path: App/Desktop/DesktopChecks.swift
-      - path: App/Desktop/DesktopPictureFrame.swift
-      - path: App/Desktop/DesktopScreenView.swift
-      - path: App/Desktop/PrivateDesktop.swift
       - path: App/PermissionPrompt.swift
       - path: App/PromptAttachment.swift
       - path: App/ProjectList.swift
@@ -158,8 +149,6 @@ targets:
         product: cmark-gfm
       - package: cmark-gfm
         product: cmark-gfm-extensions
-      - package: stagehand
-        product: StagehandShared
       - package: Subprocess
         product: Subprocess
     settings:

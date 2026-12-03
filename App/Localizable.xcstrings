@@ -595,226 +595,6 @@
         }
       }
     },
-    "desktop.check.accessibility": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accessibility"
-          }
-        }
-      }
-    },
-    "desktop.check.account": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Second account"
-          }
-        }
-      }
-    },
-    "desktop.check.agent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agent answering"
-          }
-        }
-      }
-    },
-    "desktop.check.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failed"
-          }
-        }
-      }
-    },
-    "desktop.check.input": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Input reaches it"
-          }
-        }
-      }
-    },
-    "desktop.check.loggedIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Logged in"
-          }
-        }
-      }
-    },
-    "desktop.check.passed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passed"
-          }
-        }
-      }
-    },
-    "desktop.check.screenRecording": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Screen Recording"
-          }
-        }
-      }
-    },
-    "desktop.check.unchecked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not checked"
-          }
-        }
-      }
-    },
-    "desktop.checkAgain": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check Again"
-          }
-        }
-      }
-    },
-    "desktop.fix.accessibility": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In %(account)@, allow StagehandAgent in System Settings > Privacy & Security > Accessibility."
-          }
-        }
-      }
-    },
-    "desktop.fix.account": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create a second macOS account in System Settings > Users & Groups."
-          }
-        }
-      }
-    },
-    "desktop.fix.agent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run ./build.sh in the stagehand folder, then in %(account)@ run /Users/Shared/stagehand/install.sh."
-          }
-        }
-      }
-    },
-    "desktop.fix.agentPublished": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In %(account)@, run /Users/Shared/stagehand/install.sh in Terminal."
-          }
-        }
-      }
-    },
-    "desktop.fix.input": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Events from StagehandAgent don't reach %1$@'s session. Log out of %1$@ and back in."
-          }
-        }
-      }
-    },
-    "desktop.fix.loggedIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log into %(account)@ with fast user switching, then switch back."
-          }
-        }
-      }
-    },
-    "desktop.fix.screenRecording": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In %(account)@, allow StagehandAgent in System Settings > Privacy & Security > Screen Recording."
-          }
-        }
-      }
-    },
-    "desktop.fix.secondAccount": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "the second account"
-          }
-        }
-      }
-    },
-    "desktop.screen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Private Desktop screen"
-          }
-        }
-      }
-    },
-    "desktop.setup.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Private Desktop Setup"
-          }
-        }
-      }
-    },
     "effort.extraHigh": {
       "extractionState": "manual",
       "localizations": {
@@ -2003,17 +1783,6 @@
         }
       }
     },
-    "menu.view.handBackPrivateDesktop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hand Back Private Desktop"
-          }
-        }
-      }
-    },
     "menu.view.hideArchivedSessions": {
       "extractionState": "manual",
       "localizations": {
@@ -2065,17 +1834,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hide Last Prompt"
-          }
-        }
-      }
-    },
-    "menu.view.hidePrivateDesktop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Private Desktop"
           }
         }
       }
@@ -2256,17 +2014,6 @@
         }
       }
     },
-    "menu.view.showPrivateDesktop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Private Desktop"
-          }
-        }
-      }
-    },
     "menu.view.showSendButton": {
       "extractionState": "manual",
       "localizations": {
@@ -2351,17 +2098,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Switch Session…"
-          }
-        }
-      }
-    },
-    "menu.view.takeOverPrivateDesktop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Take Over Private Desktop"
           }
         }
       }
@@ -3308,28 +3044,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pasted Image"
-          }
-        }
-      }
-    },
-    "prompt.privateDesktop": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Private Desktop"
-          }
-        }
-      }
-    },
-    "prompt.privateDesktopTip": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Driving the Private Desktop"
           }
         }
       }

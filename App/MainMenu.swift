@@ -23,10 +23,9 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   }
 }
 
-/// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them,
-/// except the Private Desktop's: the app has one, whichever window is in front.
+/// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, desktop: DesktopPresenter) -> NSMenu {
+func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let projects = NSMenu(title: String(localized: .menuProjects))
@@ -35,11 +34,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   let window = NSMenu(title: String(localized: .menuWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
-  let showDesktop = item(.menuViewShowPrivateDesktop, #selector(DesktopPresenter.togglePrivateDesktop(_:)))
-  let takeOverDesktop = item(.menuViewTakeOverPrivateDesktop, #selector(DesktopPresenter.toggleDesktopTakeOver(_:)))
 
-  showDesktop.target = desktop
-  takeOverDesktop.target = desktop
   recent.delegate = projectMenus
   projects.delegate = projectMenus
   session.delegate = sessionMenus
@@ -150,8 +145,6 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "b", [.command, .option]),
       item(.menuViewDetachViewer, #selector(Viewer.toggleViewerDetached(_:))),
-      showDesktop,
-      takeOverDesktop,
       .separator(),
       item(.menuViewShowFiles, #selector(NSSplitViewController.toggleInspector(_:)), "0", [.command, .option]),
       item(.filesUncommittedOnly, #selector(ProjectSplitController.showFileScope(_:)), tag: FileScope.uncommitted.rawValue),

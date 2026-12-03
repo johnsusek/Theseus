@@ -1,6 +1,6 @@
 import AppKit
 
-/// A borderless button that draws its own text: the agents badge on a capsule, or bare content such as the desktop symbol.
+/// A borderless button that draws its own text on a capsule, such as the agents badge.
 final class StatusChip: NSButton {
   static let height = 20.0
 

@@ -1,13 +1,11 @@
 import AppKit
 import ClaudeEngine
 
-/// What the agents badge and the desktop chip in the prompt show, as plain values.
+/// What the agents badge in the prompt shows, as plain values.
 struct ChipCounts: Equatable {
   var runningAgents = 0
   /// The badge also stays while its popover is open, where it can read zero.
   var showsAgents = false
-  /// This conversation's turn holds the Private Desktop.
-  var drivesDesktop = false
 
   var agentsTooltip: String { runningAgents == 1 ? String(localized: .statusAgentsOne) : String(localized: .statusAgentsMany(count: runningAgents)) }
 }

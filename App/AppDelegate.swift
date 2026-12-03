@@ -7,8 +7,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
   private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
   private(set) lazy var openedPages = OpenedPages(file: workspace.recordsURL.deletingLastPathComponent().appending(path: "viewer-pages.json"))
-  let privateDesktop = PrivateDesktop(accounts: DesktopTools.readAccounts)
-  private(set) lazy var desktopPresenter = DesktopPresenter(desktop: privateDesktop)
   private var windows: [ProjectWindowController] = []
   private var conversations: [ConversationController] { windows.flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
@@ -25,17 +23,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     super.init()
     Markdown.codeButtons = CodeButtonsView.attachment
     workspace.hostServers = { [unowned self] session in HostTools.servers(for: session, app: self) }
-
-    // Sessions launched while the Private Desktop is on are told about it.
-    keepCurrent(self) { app in
-      let desktop = app.privateDesktop.isOn ? "\n" + DesktopTools.prompt(user: app.privateDesktop.user) : ""
-      app.workspace.appendSystemPrompt = HostTools.prompt + desktop
-    }
+    workspace.appendSystemPrompt = HostTools.prompt
   }
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    NSApp.mainMenu = makeMainMenu(projectMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus, desktop: desktopPresenter)
+    NSApp.mainMenu = makeMainMenu(projectMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus)
   }
 
   /// Launch opens only the windows state restoration brings back.
@@ -44,7 +37,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
     previewServers.onFailure = { [unowned self] server in announce(server) }
     previewServers.stopLeftovers()
-    privateDesktop.start()
 
     // The Dock badge counts the sessions that need input.
     keepCurrent(self) { app in
@@ -261,8 +253,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// A project window closed, and its conversations with it.
   func closed(_ host: ProjectWindowController) {
     windows.removeAll { $0 === host }
-
-    for session in host.conversations.compactMap(\.session) { privateDesktop.release(session) }
   }
 
   /// File > New Conversation with no project window in front: the last project, or the Open Project panel.

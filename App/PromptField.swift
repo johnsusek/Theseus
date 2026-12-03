@@ -18,7 +18,6 @@ final class PromptField: NSView, NSTextViewDelegate {
   /// Files and images dropped or pasted into the draft, sent with it.
   let attachmentStrip = PromptAttachmentStrip()
   let agents = StatusChip()
-  let desktop = StatusChip()
   /// The favorite a draft starts with, in place of its code.
   let prefix = StatusChip()
   /// The conversation's model, effort and permission mode.
@@ -164,8 +163,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     meter.setAccessibilityRole(.button)
 
     agents.setAccessibilityLabel(String(localized: .promptAgents))
-    desktop.setAccessibilityLabel(String(localized: .promptPrivateDesktop))
-    desktop.toolTip = String(localized: .promptPrivateDesktopTip)
 
     prefix.fill = .quaternarySystemFill
     prefix.isHidden = true
@@ -175,7 +172,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     menus.isHidden = true
 
     // A stack lets the text take the room of whatever is hidden.
-    let trailing = NSStackView(views: [menus, agents, desktop, meter, button])
+    let trailing = NSStackView(views: [menus, agents, meter, button])
     trailing.spacing = 10
     trailing.alignment = .centerY
 
@@ -294,12 +291,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     agents.fill = isActive ? .controlAccentColor : .systemGray
     agents.toolTip = chips.agentsTooltip
     agents.setAccessibilityValue(chips.agentsTooltip)
-
-    desktop.isHidden = !chips.drivesDesktop
-    let tint: NSColor = isActive ? .controlAccentColor : .secondaryLabelColor
-    let symbol = NSTextAttachment()
-    symbol.image = NSImage(systemSymbolName: "display", accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize, weight: .medium).applying(.init(paletteColors: [tint])))
-    desktop.text = NSAttributedString(attachment: symbol)
   }
 
   private func updateButton() {
