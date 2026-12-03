@@ -122,9 +122,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// Shows `conversation` as the newest entry in the window's history, adding it to the window when it is new here.
+  /// Conversations the visit drops from the forward history close, as they would with the window.
   func show(_ conversation: ConversationController) {
+    let before = history.unique
     history.visit(conversation)
     present(conversation)
+
+    for dropped in before where !history.entries.contains(where: { $0 === dropped }) { dropped.close() }
   }
 
   /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
