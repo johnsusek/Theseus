@@ -464,7 +464,8 @@ struct TranscriptBuilder {
 
     for (index, turn) in turns.enumerated() {
       let isRunning = index == turns.count - 1 && isLastRunning
-      let isLatest = index == turns.count - 1 && !isRunning && input.sent.isEmpty
+      // A running turn counts too: the wrap-up call comes before the closing message, and its card should show from the start.
+      let isLatest = index == turns.count - 1 && input.sent.isEmpty
       let next = index + 1 < turns.count ? turns[index + 1] : nil
       let isFollowedByRun = next.map { attached.contains($0.id) } ?? false
       // A subagent's hand-back, and a note the desktop app adds about the sessions this one started, read as more of the turn before it too.
