@@ -112,6 +112,7 @@ targets:
       - path: App/Favorites.swift
       - path: App/FilePaths.swift
       - path: App/Files/FileMarks.swift
+      - path: App/Files/TreeWatcher.swift
       - path: App/Localizable.xcstrings
       - path: App/Log.swift
       - path: App/Panel/PanelRows.swift

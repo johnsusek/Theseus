@@ -44,13 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       NSApp.dockTile.badgeLabel = waiting == 0 ? nil : "\(waiting)"
     }
 
-    // Process registrations can outlive a process, so check them even when their files stay put.
-    Task {
-      while !Task.isCancelled {
-        await workspace.readOwners()
-        try? await Task.sleep(for: .seconds(1))
-      }
-    }
+    Task { [workspace] in await followOwners(workspace) }
 
     Task { [workspace] in
       let directory = workspace.desktopSessionsDirectory

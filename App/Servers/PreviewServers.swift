@@ -108,7 +108,7 @@ final class PreviewServers {
   }
 
   private(set) var servers: [Server] = []
-  /// The launch.json of each project a window shows, read again every second.
+  /// The launch.json of each project a window shows, read again whenever it changes.
   private(set) var offers: [URL: Offer] = [:]
   /// Runs when a server stops without being asked to.
   @ObservationIgnored var onFailure: ((Server) -> Void)?
@@ -116,7 +116,7 @@ final class PreviewServers {
   @ObservationIgnored private var starting: [StartKey: Task<Server, any Error>] = [:]
   /// Callers waiting on another caller's startup, which keeps that startup going when its first caller is cancelled.
   @ObservationIgnored private var joiners: [StartKey: Int] = [:]
-  @ObservationIgnored private var watching: Task<Void, Never>?
+  @ObservationIgnored private var watchers: [URL: Task<Void, Never>] = [:]
   @ObservationIgnored private let logs = FileManager.default.temporaryDirectory.appending(path: "Theseus-previews")
   /// Where each run of Theseus records the process groups it started.
   @ObservationIgnored private let records: URL
@@ -147,17 +147,15 @@ final class PreviewServers {
   /// Keeps `offers` current for the project, picking up edits by hand, by pulls and by the agent.
   func watch(_ project: URL) {
     let key = project.standardizedFileURL
-    if offers[key] == nil { offers[key] = Self.offer(in: key) }
+    guard watchers[key] == nil else { return }
 
-    watching = watching ?? Task { [weak self] in
-      while !Task.isCancelled {
-        try? await Task.sleep(for: .seconds(1))
+    offers[key] = Self.offer(in: key)
+    watchers[key] = Task { [weak self] in
+      for await _ in treeChanges(in: key.appending(path: ".claude"), matching: Self.file(in: key)) {
         guard let self else { return }
 
-        for project in self.offers.keys {
-          let offer = Self.offer(in: project)
-          if self.offers[project] != offer { self.offers[project] = offer }
-        }
+        let offer = Self.offer(in: key)
+        if offers[key] != offer { offers[key] = offer }
       }
     }
   }
