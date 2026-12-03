@@ -136,7 +136,9 @@ struct TranscriptRenderer {
       if !paragraphs.isEmpty { paragraphs[paragraphs.count - 1].restyle { $0.paragraphSpacing += 4 } }
       return paragraphs
     case .image(let image):
-      return [line(NSAttributedString(attachment: picture(image, columnWidth)))]
+      var paragraph = line(NSAttributedString(attachment: picture(image, columnWidth)))
+      paragraph.base[.fitsColumn] = true
+      return [paragraph]
     case .review(let card):
       return review(card, inset: inset)
     case .status(let text):

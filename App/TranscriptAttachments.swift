@@ -168,10 +168,13 @@ final class SentImageView: NSView {
 
   /// The size the image draws at, or a line's size for a file that cannot be read.
   static func size(of image: SentImage, columnWidth: CGFloat) -> NSSize {
-    let pixels = sizes.object(forKey: image.path as NSString)?.sizeValue ?? {
+    // Keyed by the file's modification date too, so a file written again is measured again.
+    let modified = (try? FileManager.default.attributesOfItem(atPath: image.path)[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0
+    let key = "\(image.path) \(modified)" as NSString
+    let pixels = sizes.object(forKey: key)?.sizeValue ?? {
       let properties = CGImageSourceCreateWithURL(URL(filePath: image.path) as CFURL, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }
       let size = NSSize(width: properties?[kCGImagePropertyPixelWidth] as? CGFloat ?? 0, height: properties?[kCGImagePropertyPixelHeight] as? CGFloat ?? 0)
-      sizes.setObject(NSValue(size: size), forKey: image.path as NSString)
+      sizes.setObject(NSValue(size: size), forKey: key)
       return size
     }()
     guard pixels.width > 0, pixels.height > 0 else { return NSSize(width: min(columnWidth, 520), height: 20) }
