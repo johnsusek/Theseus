@@ -1,6 +1,6 @@
 import compiledData from "../.generated/data.json";
 
-type SupportStatus =
+export type SupportStatus =
   "full" | "partial" | "planned" | "undecided" | "not-planned";
 
 export interface Feature {
@@ -61,12 +61,6 @@ interface Dashboard {
 }
 
 export let dashboard = compiledData as Dashboard;
-export let statusLabels = {
-  handled: "Handled",
-  ignored: "Ignored",
-  pinned: "Pinned",
-  unclassified: "Unclassified",
-};
 export let sourceLabels: Record<string, string> = {
   desktop: "Desktop",
   cli: "CLI",

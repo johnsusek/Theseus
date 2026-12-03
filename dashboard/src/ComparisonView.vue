@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import { dashboard, type Feature } from "./data";
+import { summarizeCoverage } from "./coverage";
 import GroupHeading from "./GroupHeading.vue";
 import SortHeading from "./SortHeading.vue";
 import StatusTabs from "./StatusTabs.vue";
@@ -13,13 +14,6 @@ let { query, searchTerm, isExpanded, toggleGroup, openGroup } =
   useSearchGroups();
 let supportLabels = dashboard.supportLabels;
 let statuses = Object.entries(supportLabels);
-let coverageStatusOrder: Feature["supportStatus"][] = [
-  "full",
-  "partial",
-  "undecided",
-  "planned",
-  "not-planned",
-];
 let searchResults = computed(() =>
   searchTerm.value
     ? dashboard.features.filter((feature) =>
@@ -59,32 +53,11 @@ for (let feature of dashboard.features) {
   else sectionFeatures.set(key, [feature]);
 }
 
-let sectionCoverage = [...sectionFeatures].map(([key, features]) => {
-  let counts = coverageStatusOrder
-    .map((status) => ({
-      status,
-      label: supportLabels[status],
-      count: features.filter((feature) => feature.supportStatus === status)
-        .length,
-    }))
-    .filter(({ count }) => count > 0);
-  let notPlanned =
-    counts.find(({ status }) => status === "not-planned")?.count ?? 0;
-  let full = counts.find(({ status }) => status === "full")?.count ?? 0;
-
-  return {
-    key,
-    label: `${features[0].group} / ${features[0].section}`,
-    count: `${full}/${features.length - notPlanned}`,
-    detail: notPlanned
-      ? `${notPlanned} ${supportLabels["not-planned"].toLowerCase()}`
-      : "",
-    summary: counts
-      .map(({ label, count }) => `${count} ${label.toLowerCase()}`)
-      .join(", "),
-    segments: counts.filter(({ status }) => status !== "not-planned"),
-  };
-});
+let sectionCoverage = [...sectionFeatures].map(([key, features]) => ({
+  key,
+  label: `${features[0].group} / ${features[0].section}`,
+  ...summarizeCoverage(features.map((feature) => feature.supportStatus)),
+}));
 
 let sections = computed(() => {
   let visible = new Map<string, Feature[]>();
@@ -176,18 +149,10 @@ watch(
               :count="section.count"
               :summary="section.summary"
               :detail="section.detail"
+              :segments="section.segments"
               @toggle="toggleGroup(section.key)"
             >
               {{ section.label }}
-              <template #bar>
-                <span
-                  v-for="segment in section.segments"
-                  :key="segment.status"
-                  :data-tone="segment.status"
-                  :style="{ flex: segment.count }"
-                  :title="`${segment.count} ${segment.label.toLowerCase()}`"
-                ></span>
-              </template>
             </GroupHeading>
             <template v-if="section.expanded">
               <tr

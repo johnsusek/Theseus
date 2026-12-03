@@ -1,11 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import {
-  dashboard,
-  sourceLabels,
-  statusLabels,
-  type InventoryItem,
-} from "./data";
+import { computed, ref, watch } from "vue";
+import { coverageLabels, summarizeCoverage } from "./coverage";
+import { dashboard, sourceLabels } from "./data";
 import GroupHeading from "./GroupHeading.vue";
 import SortHeading from "./SortHeading.vue";
 import StatusTabs from "./StatusTabs.vue";
@@ -20,12 +16,23 @@ let common = ref(true);
 let category = ref("");
 let status = ref("");
 let { query, searchTerm, isExpanded, toggleGroup } = useSearchGroups();
+let statusMap = {
+  handled: "full",
+  ignored: "undecided",
+  unclassified: "unclassified",
+} as const;
+let publishedItems = dashboard.inventory.flatMap((entry) =>
+  entry.status === "pinned"
+    ? []
+    : [{ ...entry, status: statusMap[entry.status] }],
+);
+type InventoryRow = (typeof publishedItems)[number];
 let pageByPrefix: Record<string, "xml" | "tools"> = {
   tag: "xml",
   tool: "tools",
 };
 let categoryPages = new Map(
-  dashboard.inventory.map((entry) => [
+  publishedItems.map((entry) => [
     entry.category,
     pageByPrefix[entry.id.split(":", 1)[0]] ?? "transcript",
   ]),
@@ -38,7 +45,7 @@ let categories = computed(() =>
 );
 
 let inventory = computed(() =>
-  dashboard.inventory.filter(
+  publishedItems.filter(
     (entry) =>
       categories.value.includes(entry.category) &&
       (!category.value || entry.category === category.value) &&
@@ -53,27 +60,38 @@ let searchResults = computed(() =>
     : inventory.value,
 );
 let tabs = computed(() =>
-  Object.entries(statusLabels).map(([key, label]) => ({
-    status: key,
-    label,
-    count: searchResults.value.filter((entry) => entry.status === key).length,
-  })),
+  Object.entries(coverageLabels)
+    .map(([key, label]) => ({
+      status: key,
+      label,
+      count: searchResults.value.filter((entry) => entry.status === key).length,
+    }))
+    .filter((tab) => tab.status !== "unclassified" || tab.count > 0),
 );
+watch(tabs, (visible) => {
+  if (
+    status.value === "unclassified" &&
+    !visible.some((tab) => tab.status === status.value)
+  )
+    status.value = "";
+});
 let groupCoverage = computed(() => {
-  let coverage = new Map<string, { handled: number; total: number }>();
+  let coverage = new Map<string, InventoryRow["status"][]>();
 
   for (let entry of inventory.value) {
     if (!entry.group) continue;
 
-    let counts = coverage.get(entry.group) ?? { handled: 0, total: 0 };
-    counts.total += 1;
-
-    if (entry.status === "handled") counts.handled += 1;
-
-    coverage.set(entry.group, counts);
+    let statuses = coverage.get(entry.group);
+    if (statuses) statuses.push(entry.status);
+    else coverage.set(entry.group, [entry.status]);
   }
 
-  return coverage;
+  return new Map(
+    [...coverage].map(([label, statuses]) => [
+      label,
+      summarizeCoverage(statuses),
+    ]),
+  );
 });
 let matches = computed(() =>
   status.value
@@ -83,11 +101,11 @@ let matches = computed(() =>
 let { sortBy, directionFor, rows } = useTable(matches, {
   name: (entry) => entry.name,
   category: (entry) => entry.category,
-  status: (entry) => statusLabels[entry.status],
+  status: (entry) => coverageLabels[entry.status],
   source: inventorySource,
 });
 let groups = computed(() => {
-  let grouped = new Map<string, InventoryItem[]>();
+  let grouped = new Map<string, InventoryRow[]>();
 
   for (let entry of rows.value) {
     let label = entry.group ?? "";
@@ -107,7 +125,7 @@ let groups = computed(() => {
     }));
 });
 
-function inventorySource(entry: InventoryItem) {
+function inventorySource(entry: InventoryRow) {
   return (
     entry.sources.map((source) => sourceLabels[source]).join(", ") ||
     "Wording missing"
@@ -171,19 +189,10 @@ function inventorySource(entry: InventoryItem) {
             <GroupHeading
               v-if="coverage"
               :expanded="expanded"
-              :count="`${coverage.handled}/${coverage.total}`"
-              :summary="`${coverage.handled} of ${coverage.total} handled`"
+              v-bind="coverage"
               @toggle="toggleGroup(label)"
             >
               {{ label }}
-              <template #bar>
-                <span
-                  :style="{
-                    width: `${(100 * coverage.handled) / coverage.total}%`,
-                    background: dashboard.chartColors.handled,
-                  }"
-                ></span>
-              </template>
             </GroupHeading>
             <template v-if="!label || expanded">
               <tr v-for="entry in entries" :key="entry.id">
@@ -193,7 +202,7 @@ function inventorySource(entry: InventoryItem) {
                 <td>{{ entry.category }}</td>
                 <td>
                   <span class="status" :data-tone="entry.status">{{
-                    statusLabels[entry.status]
+                    coverageLabels[entry.status]
                   }}</span>
                 </td>
                 <td>{{ inventorySource(entry) }}</td>
