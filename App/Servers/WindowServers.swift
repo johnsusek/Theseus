@@ -15,8 +15,14 @@ final class WindowServers: NSObject, NSMenuItemValidation {
 
   var offer: PreviewServers.Offer { project.flatMap { runner.offers[$0] } ?? .init() }
 
-  /// The project's latest server of each configuration, in launch.json's order.
-  var latest: [PreviewServers.Server] { project.map { project in offer.configurations.compactMap { runner.server(named: $0.name, in: project) } } ?? [] }
+  /// The project's latest server of each configuration, in launch.json's order, then running servers whose configuration was renamed or removed.
+  var latest: [PreviewServers.Server] {
+    guard let project else { return [] }
+
+    let names = offer.configurations.map(\.name)
+    let orphans = runner.servers.filter { $0.project == project && $0.isRunning && !names.contains($0.name) }
+    return names.compactMap { runner.server(named: $0, in: project) } + orphans
+  }
 
   var activity: ServerActivity { ServerActivity(servers: latest) }
 
@@ -137,13 +143,16 @@ final class WindowServers: NSObject, NSMenuItemValidation {
   func menuItems() -> [NSMenuItem] {
     if offer.problem != nil { return [item(String(localized: .serverProblemMenu), #selector(showLaunchFileProblem(_:)))] }
 
-    guard let project, !offer.configurations.isEmpty else { return [WindowServers.placeholder] }
+    guard let project, !latest.isEmpty || !offer.configurations.isEmpty else { return [WindowServers.placeholder] }
 
     var items: [NSMenuItem] = []
 
     for (index, configuration) in offer.configurations.enumerated() {
       items += serverItems(configuration.name, runner.server(named: configuration.name, in: project), key: index < 9 ? "\(index + 1)" : "")
     }
+
+    // Servers still running after their configuration was renamed or removed, so they can be stopped.
+    for server in latest where !offer.configurations.contains(where: { $0.name == server.name }) { items += serverItems(server.name, server, key: "") }
 
     let running = latest.filter(\.isRunning)
 

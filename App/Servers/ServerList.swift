@@ -16,18 +16,22 @@ struct ServerListRow: Equatable, Identifiable {
   var isRunning: Bool { state == .running || state == .starting }
 
   @MainActor
+  /// A row for each configuration, then one for each running server whose configuration is gone.
   static func rows(_ servers: WindowServers) -> [ServerListRow] {
-    servers.offer.configurations.map { configuration in
-      let server = servers.server(named: configuration.name)
+    let configured = servers.offer.configurations.map { (name: $0.name, address: $0.address) }
+    let orphans = servers.latest.filter { server in !configured.contains { $0.name == server.name } }.map { (name: $0.name, address: $0.url.absoluteString) }
+
+    return (configured + orphans).map { entry in
+      let server = servers.server(named: entry.name)
       var state = State.stopped
 
       if let server, server.isRunning { state = server.isReady ? .running : .starting }
 
       if server?.failed == true { state = .failed }
 
-      let address = server.flatMap { $0.isRunning ? $0.url.absoluteString : nil } ?? configuration.address
+      let address = server.flatMap { $0.isRunning ? $0.url.absoluteString : nil } ?? entry.address
 
-      return ServerListRow(name: configuration.name, address: address.replacing(/^[a-z]+:\/\//, with: ""), state: state, ending: server?.failed == true ? server?.menuStatus(now: .now) : nil, hasLog: server != nil)
+      return ServerListRow(name: entry.name, address: address.replacing(/^[a-z]+:\/\//, with: ""), state: state, ending: server?.failed == true ? server?.menuStatus(now: .now) : nil, hasLog: server != nil)
     }
   }
 }
