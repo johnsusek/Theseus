@@ -77,6 +77,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sessionPopover.onClose = { [unowned self] in chrome?.breadcrumb.session.isOpen = false }
     keepCurrent(self) { $0.refreshSidebar() }
     keepCurrent(self) { $0.retitle() }
+    keepCurrent(self) { host in
+      _ = (host.split.filters.messageAge, host.split.filters.fileScope)
+      host.app.saveWindows()
+    }
+    NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
     inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
       // Local monitors run on the main thread.
       nonisolated(unsafe) let incoming = event
@@ -146,6 +151,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     shownModel.show(conversation.session?.live?.model)
     sidebar.current = conversation.session
     retitle()
+    app.saveWindows()
     conversation.windowActiveChanged()
     conversation.markReadIfShown()
 
@@ -444,6 +450,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   // MARK: Window
 
   func windowDidBecomeMain(_ notification: Notification) {
+    app.saveWindows()
     current?.windowActiveChanged()
     current?.markReadIfShown()
   }
@@ -466,11 +473,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   func windowDidMove(_ notification: Notification) {
     window?.saveFrame(usingName: frameName)
+    app.saveWindows()
   }
 
   func windowDidResize(_ notification: Notification) {
     window?.saveFrame(usingName: frameName)
+    app.saveWindows()
   }
+
+  /// A drag of the Viewer's divider changes the width a relaunch brings back.
+  @objc private func viewerResized(_ notification: Notification) { app.saveWindows() }
 
   /// Every conversation closes with the window. One that has run a turn keeps its process; one that never sent a prompt is discarded.
   func windowWillClose(_ notification: Notification) {

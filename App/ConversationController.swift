@@ -42,7 +42,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// Counts the times the history started watching the workspace, so only the newest pass runs.
   private var historyWatch = 0
   /// The session id a relaunch reopens the window with: a conversation is worth restoring by its id once it has a turn.
-  private(set) var restorableSessionId: String?
+  private(set) var restorableSessionId: String? {
+    didSet { if restorableSessionId != oldValue { app.saveWindows() } }
+  }
 
   var window: NSWindow? { isClosed ? nil : host.window }
   var isShown: Bool { !isClosed && host.current === self }

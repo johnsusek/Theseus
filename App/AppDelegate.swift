@@ -7,12 +7,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
   private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
   private(set) lazy var openedPages = OpenedPages(file: workspace.recordsURL.deletingLastPathComponent().appending(path: "viewer-pages.json"))
-  private var windows: [ProjectWindowController] = []
+  private var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
   private var conversations: [ConversationController] { windows.flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
+  /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
+  private var isRestoring = false
+  private var isSaveScheduled = false
   /// The projects the project menus list, with their status.
   var listing: ProjectListing { projectListing(workspace.projects, open: openProjects, recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory) }
   /// The projects shown in a window.
@@ -132,16 +135,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return .terminateLater
   }
 
-  /// Saves the open project windows, front to back, for the next launch to open again.
   func applicationWillTerminate(_ notification: Notification) {
     for window in windows { window.closeTerminals() }
+  }
 
-    let open = windows.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) }.map(\.saved)
+  /// Saves the open project windows, front to back, for the next launch to open again. It saves on every change rather than at quit,
+  /// so the windows come back after the app is killed or crashes. Changes in one pass save once.
+  func saveWindows() {
+    guard !isRestoring, !isSaveScheduled else { return }
 
-    do {
-      UserDefaults.standard.set(try JSONEncoder().encode(open), forKey: Self.savedWindowsKey)
-    } catch {
-      log.error("Could not save the open windows: \(error.localizedDescription)")
+    isSaveScheduled = true
+
+    Task {
+      isSaveScheduled = false
+      let open = windows.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) }.map(\.saved)
+
+      do {
+        UserDefaults.standard.set(try JSONEncoder().encode(open), forKey: Self.savedWindowsKey)
+      } catch {
+        log.error("Could not save the open windows: \(error.localizedDescription)")
+      }
     }
   }
 
@@ -201,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return log.error("Could not read the windows open at quit: \(error.localizedDescription)")
     }
 
+    isRestoring = true
     // The windows count as open before the scan, so opening a folder from Finder meanwhile finds its window instead of making another.
     let restoring = saved.reversed().compactMap { entry -> (ProjectWindowController, SavedWindow)? in
       let project = URL(filePath: entry.project, directoryHint: .isDirectory).standardizedFileURL
@@ -227,6 +241,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         host.window?.setFrame(entry.frame, display: false)
         host.window?.makeKeyAndOrderFront(nil)
       }
+
+      isRestoring = false
+      saveWindows()
     }
   }
 
