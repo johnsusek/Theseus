@@ -127,34 +127,47 @@ final class MeterBar: NSView {
   }
 }
 
-/// A popover that one control opens. A click on that control while the popover is open only closes it: the click that closes a
-/// transient popover reaches the control too, and a mouse-down shares its event number with its mouse-up.
+/// A popover that one control opens, which a second click on that control closes. The transient popover lets a mouse-down on the
+/// view that opened it through, so the control's action closes it instead of closing and reopening it.
 @MainActor
 final class ControlPopover: NSObject, NSPopoverDelegate {
   private(set) var popover: NSPopover?
-  private var closingEvent: Int?
+  /// The view under the click that opened the popover, nil when a key or menu command opened it.
+  private weak var opener: NSView?
   var onClose: () -> Void = {}
 
-  /// Shows `controller` through `show`, unless this click is the one that just closed the popover.
+  /// Shows `controller` through `show`, or closes the popover when it is open.
   func open(_ controller: NSViewController, show: (NSPopover) -> Void) {
-    guard popover == nil else { return }
-
-    if let event = NSApp.currentEvent, event.eventNumber == closingEvent { return }
+    if let popover {
+      popover.close()
+      return
+    }
 
     let popover = NSPopover()
     popover.behavior = .transient
     popover.contentViewController = controller
     popover.delegate = self
     self.popover = popover
+    opener = Self.clickedView()
     show(popover)
   }
 
-  func popoverWillClose(_ notification: Notification) {
-    closingEvent = NSApp.currentEvent.flatMap { $0.type == .leftMouseDown ? $0.eventNumber : nil }
+  func popoverShouldClose(_ popover: NSPopover) -> Bool {
+    guard let opener, let clicked = Self.clickedView() else { return true }
+
+    return !clicked.isDescendant(of: opener)
   }
 
   func popoverDidClose(_ notification: Notification) {
     popover = nil
+    opener = nil
     onClose()
+  }
+
+  /// The view under the current left click in its window, toolbar included.
+  private static func clickedView() -> NSView? {
+    guard let event = NSApp.currentEvent, event.type == .leftMouseDown || event.type == .leftMouseUp, let frame = event.window?.contentView?.superview else { return nil }
+
+    return frame.hitTest(event.locationInWindow)
   }
 }

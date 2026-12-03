@@ -4,7 +4,7 @@ import ClaudeWorkspace
 import Observation
 
 /// One conversation, shown in its project's window beside the sidebar while it is the window's current one.
-final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDelegate, RowRequestActions {
+final class ConversationController: NSObject, NSMenuItemValidation, RowRequestActions {
   private let project: URL
   private unowned let app: AppDelegate
   /// The window the conversation belongs to, which can change when it moves to a new window.
@@ -24,9 +24,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   /// When the session last went from idle to busy, which the activity timer counts from until the turn has a date.
   private var busySince: Date?
   private let contextPopover = ControlPopover()
-  private var agentsPopover: NSPopover?
-  /// The click that closed a popover, and that popover's chip. The same click on that chip must not open it again.
-  private var closingClick: (chip: NSView, event: Int)?
+  private let agentsPopover = ControlPopover()
   /// How many of the session's issues are already in the log.
   private var loggedIssues = 0
   private(set) lazy var viewer = Viewer(conversation: self, store: app.openedPages)
@@ -54,7 +52,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   private var isBusy: Bool { session?.live.map { $0.state != .idle } == true || isOwnerBusy }
   /// The other process reports busy while background agents run after its turn, so a turn its transcript shows ended counts as idle.
   private var isOwnerBusy: Bool { session?.owner?.isBusy == true && session?.transcript.turns.last?.status == .running }
-  private var agentList: AgentListController? { agentsPopover?.contentViewController as? AgentListController }
+  private var agentList: AgentListController? { agentsPopover.popover?.contentViewController as? AgentListController }
 
   var conversationTitle: String { session?.rowTitle ?? String(localized: .conversationNew) }
 
@@ -81,6 +79,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     content.prompt.agents.target = self
     content.prompt.agents.action = #selector(showAgents(_:))
     content.prompt.meter.onClick = { [unowned self] in showContext() }
+    agentsPopover.onClose = { [unowned self] in refresh() }
 
     content.prompt.menus.menuItems = { [unowned self] kind in
       if kind == .model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
@@ -317,7 +316,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
     let transcript = session.transcript
     var chips = ChipCounts()
     chips.runningAgents = transcript.tasks.count { $0.kind == .agent && $0.status.isActive }
-    chips.showsAgents = chips.runningAgents > 0 || agentsPopover != nil
+    chips.showsAgents = chips.runningAgents > 0 || agentsPopover.popover != nil
 
     if isShown { host.showChanges(of: session) }
 
@@ -508,11 +507,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   // MARK: Agents
 
   @objc func showAgents(_ sender: Any?) {
-    guard agentsPopover == nil, !isClosingClick(on: content.prompt.agents) else { return }
-
+    let chip = content.prompt.agents
     let list = AgentListController()
+
     list.onStop = { [unowned self] rows in stop(rows) }
-    present(list, under: content.prompt.agents, as: \.agentsPopover)
+    agentsPopover.open(list) { popover in
+      // Fills the list, and puts the agents badge on screen when no agent is running.
+      refresh()
+      content.layoutSubtreeIfNeeded()
+      popover.show(relativeTo: chip.bounds, of: chip, preferredEdge: .minY)
+    }
   }
 
   /// The context ring's popover: how full the context is and what fills it.
@@ -523,39 +527,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
       refresh()
       popover.show(relativeTo: ring.bounds, of: ring, preferredEdge: .minY)
     }
-  }
-
-  /// A click on a chip whose popover is open closes the popover, as any click outside it does, and the chip's action follows.
-  /// A mouse-down and its mouse-up share an event number.
-  private func isClosingClick(on chip: NSView) -> Bool {
-    guard let closingClick, closingClick.chip === chip, let event = NSApp.currentEvent, event.type == .leftMouseUp || event.type == .leftMouseDown else { return false }
-
-    return event.eventNumber == closingClick.event
-  }
-
-  /// Shows `list` in a popover above `chip`.
-  private func present(_ list: ListController, under chip: NSView, as slot: ReferenceWritableKeyPath<ConversationController, NSPopover?>) {
-    let popover = NSPopover()
-
-    popover.behavior = .transient
-    popover.contentViewController = list
-    popover.delegate = self
-    self[keyPath: slot] = popover
-    // Fills the list, and puts the agents badge on screen when no agent is running.
-    refresh()
-    content.layoutSubtreeIfNeeded()
-    popover.show(relativeTo: chip.bounds, of: chip, preferredEdge: .minY)
-  }
-
-  func popoverWillClose(_ notification: Notification) {
-    closingClick = NSApp.currentEvent.flatMap { $0.type == .leftMouseDown ? (content.prompt.agents, $0.eventNumber) : nil }
-  }
-
-  func popoverDidClose(_ notification: Notification) {
-    agentsPopover = nil
-
-    // The badge leaves with its popover when no agent is running.
-    refresh()
   }
 
   private func stop(_ rows: [AgentRow]) {
