@@ -18,6 +18,7 @@ OFFICIAL_DOCS = "https://code.claude.com/docs/en/desktop"
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)+")
 ITEM = re.compile(r"[A-Za-z0-9_./:*?$-]+")
 BUNDLE_SOURCES = {"cli", "desktop"}
+SUPPORT_LABELS = {"full": "Full", "partial": "Partial", "none": "Unsupported", "not-planned": "Not planned"}
 
 
 def read_json(path):
@@ -129,6 +130,16 @@ def model():
   if len(ids) != len(set(ids)):
     raise ValueError("Duplicate feature ID")
 
+  features = []
+
+  for feature in source["features"]:
+    status = feature["support"]
+
+    if status == "none" and feature["scope"] == "No plan":
+      status = "not-planned"
+
+    features.append({**feature, "supportStatus": status})
+
   scans = reviewed_scans()
   _, scan = scans[-1]
   classification = read_json(ROOT / "Tests/Fixtures/official-classification.json")
@@ -151,7 +162,7 @@ def model():
   payload = {
     "repository": REPO, "officialDocs": OFFICIAL_DOCS,
     "main": {"commit": git("rev-parse", "HEAD"), "date": git("show", "-s", "--format=%cs", "HEAD")},
-    "review": source["review"], "features": source["features"], "inventory": entries,
+    "review": source["review"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries,
     "coverage": [{"category": title, "scope": scope, "counts": dict(counts)} for title, scope, counts in chart],
     "scans": scan_history(scans), "releases": releases(),
   }

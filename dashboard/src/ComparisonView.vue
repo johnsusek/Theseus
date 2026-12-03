@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { dashboard, formatDate, supportLabels, type Feature } from "./data";
+import { dashboard, formatDate, type Feature } from "./data";
 
 let props = defineProps<{ selected: string }>();
 let query = ref("");
 let category = ref("");
 let support = ref("");
 let strengthsOnly = ref(false);
+let supportLabels = dashboard.supportLabels;
 let categories = [
   ...new Set(dashboard.features.map((feature) => feature.group)),
 ];
 let totals = Object.keys(supportLabels).map((status) => ({
-  status: status as Feature["support"],
-  count: dashboard.features.filter((feature) => feature.support === status)
-    .length,
+  status: status as Feature["supportStatus"],
+  count: dashboard.features.filter(
+    (feature) => feature.supportStatus === status,
+  ).length,
 }));
 let matches = computed(() => {
   let term = query.value.trim().toLowerCase();
@@ -21,7 +23,7 @@ let matches = computed(() => {
   return dashboard.features.filter(
     (feature) =>
       (!category.value || feature.group === category.value) &&
-      (!support.value || feature.support === support.value) &&
+      (!support.value || feature.supportStatus === support.value) &&
       (!strengthsOnly.value || feature.highlight) &&
       (!term ||
         [
@@ -216,15 +218,21 @@ watch(
                 </details>
               </th>
               <td>
-                <span class="status" :data-tone="feature.support"
-                  ><span class="dot" :data-tone="feature.support"></span
-                  >{{ supportLabels[feature.support] }}</span
+                <span class="status" :data-tone="feature.supportStatus"
+                  ><span class="dot" :data-tone="feature.supportStatus"></span
+                  >{{ supportLabels[feature.supportStatus] }}</span
                 >
               </td>
               <td :class="{ subtle: !feature.desktop }">
                 {{ feature.desktop ?? "Unverified" }}
               </td>
-              <td class="subtle">{{ feature.scope ?? "–" }}</td>
+              <td class="subtle">
+                {{
+                  feature.supportStatus === "not-planned"
+                    ? ""
+                    : (feature.scope ?? "–")
+                }}
+              </td>
             </tr>
           </tbody>
         </table>

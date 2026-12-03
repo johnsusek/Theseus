@@ -23,7 +23,9 @@ def comparison(payload):
       lines.extend(["", f"### {section}", "", "| Feature | Theseus | Claude Code Desktop | Scope | Notes |", "| --- | --- | --- | --- | --- |"])
 
     note = " ".join(feature.get("notes", []))
-    row = (feature["name"], feature["support"], feature["desktop"] or "Unverified", feature["scope"] or "", note)
+    status = feature["supportStatus"]
+    scope = "" if status == "not-planned" else (feature["scope"] or "")
+    row = (feature["name"], payload["supportLabels"][status], feature["desktop"] or "Unverified", scope, note)
     lines.append("| " + " | ".join(value.replace("|", "\\|") for value in row) + " |")
 
   return "\n".join(lines) + "\n"

@@ -1,11 +1,14 @@
 import compiledData from "../.generated/data.json";
 
+type SupportStatus = "full" | "partial" | "none" | "not-planned";
+
 export interface Feature {
   id: string;
   group: string;
   section: string;
   name: string;
   support: "full" | "partial" | "none";
+  supportStatus: SupportStatus;
   desktop: string | null;
   scope: string | null;
   notes?: string[];
@@ -40,6 +43,7 @@ interface Dashboard {
   main: { commit: string; date: string };
   review: { commit: string; date: string };
   features: Feature[];
+  supportLabels: Record<SupportStatus, string>;
   inventory: InventoryItem[];
   coverage: {
     category: string;
@@ -56,11 +60,6 @@ interface Dashboard {
 }
 
 export let dashboard = compiledData as Dashboard;
-export let supportLabels = {
-  full: "Full",
-  partial: "Partial",
-  none: "Unsupported",
-};
 export let statusLabels = {
   handled: "Handled",
   ignored: "Ignored",
