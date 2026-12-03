@@ -157,6 +157,9 @@ def model():
     if status == "none":
       status = {"No plan": "not-planned", "Planned": "planned"}.get(feature["scope"], "undecided")
 
+    if status == "full" and feature["id"] != "drive-your-own-browser-with-its-sign-ins":
+      feature = {key: value for key, value in feature.items() if key not in {"notes", "highlight", "links", "reviewed"}}
+
     features.append({**feature, "supportStatus": status})
 
   scans = reviewed_scans()

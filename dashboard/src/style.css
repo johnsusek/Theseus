@@ -29,8 +29,7 @@ input,
 select {
   font: inherit;
 }
-button:not(:disabled),
-summary {
+button:not(:disabled) {
   cursor: pointer;
 }
 input[type="checkbox"] {
@@ -275,13 +274,15 @@ select {
 .status-tab:focus-visible {
   outline-offset: -2px;
 }
-.comparison-panel .status-tabs {
+.feature-status-tabs {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
-  padding: 9px 10px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
-.comparison-panel .status-tab {
+.feature-status-tabs .status-tab {
   display: grid;
   justify-items: start;
   min-height: 66px;
@@ -290,8 +291,8 @@ select {
   background: #f8fafc;
   text-align: left;
 }
-.comparison-panel .status-tab:hover,
-.comparison-panel .status-tab[aria-pressed="true"] {
+.feature-status-tabs .status-tab:hover,
+.feature-status-tabs .status-tab[aria-pressed="true"] {
   border-color: #8fb1d9;
   background: var(--paper);
 }
@@ -306,7 +307,10 @@ select {
   font-weight: 680;
   line-height: 1;
 }
-.status-tabs + .table-scroll thead th {
+.comparison-panel {
+  border-radius: 0 0 11px 11px;
+}
+.comparison-panel thead th {
   border-block-start: 0;
 }
 .filters label.check,
@@ -416,15 +420,7 @@ th[aria-sort] .sort-heading {
 .selected {
   background: #f0f6ff;
 }
-.comparison-table details {
-  margin-top: 4px;
-}
-summary {
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 550;
-}
-.comparison-table details a + a {
+.feature-details a + a {
   margin-left: 12px;
 }
 .status {
@@ -644,7 +640,7 @@ summary {
   .changes-grid {
     grid-template-columns: 1fr;
   }
-  .comparison-panel .status-tabs {
+  .feature-status-tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -698,7 +694,7 @@ summary {
 }
 
 @media (max-width: 380px) {
-  .comparison-panel .status-tabs {
+  .feature-status-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

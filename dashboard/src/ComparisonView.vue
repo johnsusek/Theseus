@@ -73,29 +73,32 @@ watch(
 <template>
   <section class="view" aria-labelledby="comparison-heading">
     <h1 id="comparison-heading" class="visually-hidden">Features</h1>
-    <div class="panel comparison-panel">
-      <div class="status-tabs" role="group" aria-label="Theseus support">
-        <button
-          v-for="tab in tabs"
-          :key="tab.status"
-          class="status-tab"
-          type="button"
-          :aria-pressed="support === tab.status"
-          @click="support = tab.status"
+    <div
+      class="status-tabs feature-status-tabs"
+      role="group"
+      aria-label="Theseus support"
+    >
+      <button
+        v-for="tab in tabs"
+        :key="tab.status"
+        class="status-tab"
+        type="button"
+        :aria-pressed="support === tab.status"
+        @click="support = tab.status"
+      >
+        <span class="tab-label"
+          ><span
+            v-if="tab.status"
+            class="dot"
+            :data-tone="tab.status"
+            aria-hidden="true"
+          ></span
+          >{{ tab.label }}</span
         >
-          <span class="tab-label"
-            ><span
-              v-if="tab.status"
-              class="dot"
-              :data-tone="tab.status"
-              aria-hidden="true"
-            ></span
-            >{{ tab.label }}</span
-          >
-          <strong class="tab-count">{{ tab.count }}</strong>
-        </button>
-      </div>
-
+        <strong class="tab-count">{{ tab.count }}</strong>
+      </button>
+    </div>
+    <div class="panel comparison-panel">
       <div v-if="rows.length" class="table-scroll">
         <table class="comparison-table">
           <thead>
@@ -141,15 +144,15 @@ watch(
                 <a class="feature-name" :href="`#comparison/${feature.id}`">{{
                   feature.name
                 }}</a>
-                <details
+                <div
+                  class="feature-details"
                   v-if="
                     feature.notes?.length ||
                     feature.reviewed ||
-                    feature.highlight
+                    feature.highlight ||
+                    feature.links?.length
                   "
-                  :open="selected === feature.id"
                 >
-                  <summary>Details</summary>
                   <p v-if="feature.highlight" class="feature-note">
                     {{ feature.highlight }}
                   </p>
@@ -177,7 +180,7 @@ watch(
                         : `Source ${index + 1}`
                     }}</a
                   >
-                </details>
+                </div>
               </th>
               <td>
                 <span class="status" :data-tone="feature.supportStatus"
