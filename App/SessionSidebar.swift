@@ -20,6 +20,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
   private let outline = SidebarOutlineView()
   private var style = SidebarStyle()
+  /// The outline's effective row size style when the rows were last built.
+  private var rowSize = NSTableView.RowSizeStyle.default
   private var roots: [Session] = []
   /// Text from the filter field; only sessions whose title or last prompt contains it list.
   var query = "" {
@@ -49,7 +51,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.outlineTableColumn = column
     outline.headerView = nil
     outline.style = .sourceList
-    outline.rowSizeStyle = .custom
+    // Its effective style follows the sidebar size in System Settings; the delegate sets each row's height.
+    outline.rowSizeStyle = .default
     outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     outline.allowsEmptySelection = true
     outline.allowsMultipleSelection = true
@@ -95,14 +98,15 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       rows += section.sessions as [AnyObject]
     }
 
-    let unchanged = style == self.style && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
+    let size = outline.effectiveRowSizeStyle
+    let unchanged = style == self.style && size == rowSize && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
       && subsessions.mapValues { $0.map(ObjectIdentifier.init) } == self.subsessions.mapValues { $0.map(ObjectIdentifier.init) }
 
     guard !unchanged else {
       for row in 0..<outline.numberOfRows {
         guard let session = outline.item(atRow: row) as? Session else { continue }
 
-        (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCell)?.show(session, style: style)
+        (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCell)?.show(session, style: style, size: size)
       }
 
       return
@@ -112,8 +116,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     self.rows = rows
     self.subsessions = subsessions
     self.style = style
-    outline.rowHeight = SidebarCell.height(style)
-    outline.titleLine = (SidebarCell.top(style), SidebarCell.lineHeight(style))
+    rowSize = size
+    outline.titleLine = (SidebarCell.top(style, size), SidebarCell.lineHeight(style, size))
     isReloading = true
     outline.reloadData()
     expand(rows.compactMap { $0 as? Session })
@@ -241,7 +245,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     IndexSet(indexes.filter { outlineView.item(atRow: $0) is Session })
   }
 
-  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { item is SidebarHeader ? 26 : outlineView.rowHeight }
+  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { item is SidebarHeader ? 26 : SidebarCell.height(style, rowSize) }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
     if let header = item as? SidebarHeader {
@@ -253,7 +257,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard let session = item as? Session else { return nil }
 
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
-    cell.show(session, style: style)
+    cell.show(session, style: style, size: rowSize)
     return cell
   }
 
@@ -397,6 +401,7 @@ private final class SidebarCell: NSTableCellView {
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
   private var style = SidebarStyle()
+  private var size = NSTableView.RowSizeStyle.default
   private var session: Session?
 
   /// Update the title when the row's selection changes.
@@ -425,15 +430,15 @@ private final class SidebarCell: NSTableCellView {
   private static var lineHeights: [Double: Double] = [:]
 
   /// A label's own line height, which runs a point above the layout manager's default at some sizes, so a second line would not fit.
-  static func lineHeight(_ style: SidebarStyle) -> Double {
-    let size = style.textPoints
+  static func lineHeight(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
+    let points = style.textPoints(size)
 
-    if let height = lineHeights[size] { return height }
+    if let height = lineHeights[points] { return height }
 
     let label = NSTextField(labelWithString: "Xg")
-    label.font = .systemFont(ofSize: size)
-    lineHeights[size] = label.cell!.cellSize.height
-    return lineHeights[size]!
+    label.font = .systemFont(ofSize: points)
+    lineHeights[points] = label.cell!.cellSize.height
+    return lineHeights[points]!
   }
 
   /// The lines of text each part takes: title, prompt, response; zero for a part the style hides.
@@ -463,19 +468,19 @@ private final class SidebarCell: NSTableCellView {
     return session.lastPrompt?.withoutPasteTags.split(whereSeparator: \.isNewline).joined(separator: " ") ?? ""
   }
 
-  static func height(_ style: SidebarStyle) -> Double {
-    if style.titleOnly { return systemSidebar.rowHeight }
+  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
+    if style.titleOnly { return sidebarMetrics(size).rowHeight }
 
     // 9 points above and below the text.
-    return 18 + textHeight(style)
+    return 18 + textHeight(style, size)
   }
 
   /// Where the first line starts below the row's top, centering the text in the row.
-  static func top(_ style: SidebarStyle) -> Double { (height(style) - textHeight(style)) / 2 }
+  static func top(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double { (height(style, size) - textHeight(style, size)) / 2 }
 
-  private static func textHeight(_ style: SidebarStyle) -> Double {
+  private static func textHeight(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
     let counts = lineCounts(style).filter { $0 > 0 }
-    return Double(counts.reduce(0, +)) * lineHeight(style) + 2 * Double(counts.count - 1)
+    return Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
   }
 
   override func layout() {
@@ -483,17 +488,17 @@ private final class SidebarCell: NSTableCellView {
 
     guard session != nil else { return }
 
-    let lineHeight = Self.lineHeight(style)
+    let lineHeight = Self.lineHeight(style, size)
     let counts = Self.lineCounts(style)
     let leading = 2.0
     let trailing = bounds.width - 4
-    var top = Self.top(style)
+    var top = Self.top(style, size)
     let titleRight = trailing - (worktree.isHidden ? 0 : 15)
     // A label's fitting width leaves out the first line's indent, which makes room for the dot.
     let titleWidth = min(ceil(title.fittingSize.width + titleIndent), titleRight - leading)
 
     title.frame = NSRect(x: leading, y: top, width: max(0, titleWidth), height: lineHeight)
-    let font = title.font ?? .systemFont(ofSize: style.textPoints)
+    let font = title.font ?? .systemFont(ofSize: style.textPoints(size))
     let baseline = top + (lineHeight - font.ascender + font.descender) / 2 + font.ascender
     let dotSize = dot.image?.size ?? .zero
     dot.frame = NSRect(x: leading, y: round(baseline - font.capHeight / 2 - dotSize.height / 2), width: dotSize.width, height: dotSize.height)
@@ -506,11 +511,11 @@ private final class SidebarCell: NSTableCellView {
     }
   }
 
-  func show(_ session: Session, style: SidebarStyle) {
+  func show(_ session: Session, style: SidebarStyle, size: NSTableView.RowSizeStyle) {
     self.style = style
+    self.size = size
     self.session = session
-    let size = style.textPoints
-    let font = NSFont.systemFont(ofSize: size)
+    let font = NSFont.systemFont(ofSize: style.textPoints(size))
     let text = Self.previewText(session)
     let lastPrompt = Self.promptText(session)
 
@@ -536,9 +541,9 @@ private final class SidebarCell: NSTableCellView {
     guard let session else { return }
 
     let selected = backgroundStyle == .emphasized
-    let size = style.textPoints
-    let font = NSFont.systemFont(ofSize: size)
-    let titleFont = style.responseLines > 0 ? NSFont.boldSystemFont(ofSize: size) : font
+    let points = style.textPoints(size)
+    let font = NSFont.systemFont(ofSize: points)
+    let titleFont = style.responseLines > 0 ? NSFont.boldSystemFont(ofSize: points) : font
     let titleColor = selected ? NSColor.alternateSelectedControlTextColor : session.isArchived ? .secondaryLabelColor : .labelColor
     let status = SidebarStatus(session)
     let color: NSColor?

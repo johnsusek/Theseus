@@ -1,5 +1,5 @@
+import AppKit
 import ClaudeWorkspace
-import Foundation
 import Observation
 
 enum SidebarStatus: Int, CaseIterable, Codable {
@@ -65,14 +65,15 @@ struct SidebarStyle: Codable, Equatable {
 
   /// One title per row, sized like Finder and Safari's sidebars.
   var titleOnly: Bool { !showsPrompt && responseLines == 0 }
-  var textPoints: Double { titleOnly ? systemSidebar.textPoints : 13 }
+  func textPoints(_ size: NSTableView.RowSizeStyle) -> Double { titleOnly ? sidebarMetrics(size).textPoints : 13 }
 }
 
-/// The text points and row height Finder and Safari give sidebar rows at the sidebar size picked in System Settings > Appearance.
-var systemSidebar: (textPoints: Double, rowHeight: Double) {
-  switch UserDefaults.standard.integer(forKey: "NSTableViewDefaultSizeMode") {
-  case 1: (11, 24)
-  case 3: (15, 40)
+/// The text points and row height Finder and Safari give sidebar rows at `size`, a table's effective row size style, which follows the
+/// sidebar size picked in System Settings > Appearance.
+func sidebarMetrics(_ size: NSTableView.RowSizeStyle) -> (textPoints: Double, rowHeight: Double) {
+  switch size {
+  case .small: (11, 24)
+  case .large: (15, 40)
   default: (13, 32)
   }
 }

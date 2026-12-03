@@ -42,8 +42,8 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
     table.addTableColumn(column)
     table.headerView = nil
     table.style = .sourceList
-    table.rowSizeStyle = .custom
-    table.rowHeight = systemSidebar.rowHeight
+    // Rows take the height of the sidebar size picked in System Settings.
+    table.rowSizeStyle = .default
     table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     table.dataSource = self
     table.delegate = self
