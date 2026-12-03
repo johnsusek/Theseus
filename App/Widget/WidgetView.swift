@@ -12,6 +12,9 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
   private let widget: Widget
   private let webView: WidgetWebView
   private let onResize: () -> Void
+  /// Shrinks the page reported in a row, and the tallest height it reported.
+  private var shrinks = 0
+  private var tallest = 0.0
 
   override var isFlipped: Bool { true }
 
@@ -89,11 +92,13 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
   }, true);
   """
 
-  /// Reports the content's height whenever it changes.
+  /// Reports the content's height whenever it changes, in a scope of its own so the widget's globals cannot replace it.
   private static let sizeScript = """
-  let reportHeight = () => webkit.messageHandlers.widget.postMessage({kind: "height", height: Math.ceil(document.body.getBoundingClientRect().height)});
-  new ResizeObserver(reportHeight).observe(document.body);
-  reportHeight();
+  (() => {
+    let reportHeight = () => webkit.messageHandlers.widget.postMessage({kind: "height", height: Math.ceil(document.body.getBoundingClientRect().height)});
+    new ResizeObserver(reportHeight).observe(document.body);
+    reportHeight();
+  })();
   """
 
   /// The height to draw at before the page has measured itself: an SVG's from its view box, or a guess.
@@ -108,7 +113,13 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
   private func resized(to height: CGFloat) {
     guard height > 0, Self.heights[widget.id] != height else { return }
 
-    Self.heights[widget.id] = height
+    // Content sized by the viewport, such as 80vh, shrinks with every resize, so after three shrinks in a row the widget keeps its tallest height.
+    shrinks = height < (Self.heights[widget.id] ?? 0) ? shrinks + 1 : 0
+    tallest = max(tallest, height)
+    let shown = shrinks >= 3 ? tallest : height
+    guard Self.heights[widget.id] != shown else { return }
+
+    Self.heights[widget.id] = shown
     onResize()
   }
 
