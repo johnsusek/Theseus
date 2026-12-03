@@ -17,9 +17,11 @@ struct PromptAttachment: Equatable {
   var url: URL?
   var content: Content
 
-  /// Images the API takes as they are, up to its 5 MB limit.
+  /// Images the API takes as they are, within its limits.
   private static let sentImageTypes: [UTType] = [.jpeg, .png, .gif, .webP]
-  private static let imageLimit = 5 * 1024 * 1024
+  /// The API's 5 MB limit applies to the image as base64, which is a third larger than its bytes.
+  private static let imageLimit = 5 * 1024 * 1024 / 4 * 3
+  private static let largestEdge = 8000
   /// Big enough for Claude to read a screenshot, small enough to stay under the limit as JPEG.
   private static let scaledEdge = 2048
 
@@ -73,16 +75,22 @@ struct PromptAttachment: Equatable {
   /// The image as the API takes it: unchanged when it already fits, otherwise scaled down to JPEG.
   /// TIFF and other types the API does not read are converted to PNG when they fit.
   private static func sendable(_ data: Data, type: UTType) -> (data: Data, mediaType: String)? {
-    if sentImageTypes.contains(type), data.count <= imageLimit, let mediaType = type.preferredMIMEType { return (data, mediaType) }
-
     guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
 
-    if let png = encode(image, as: .png), png.count <= imageLimit { return (png, "image/png") }
+    let fitsEdge = max(image.width, image.height) <= largestEdge
 
-    let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: scaledEdge, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
-    guard let scaled = CGImageSourceCreateThumbnailAtIndex(source, 0, options), let jpeg = encode(scaled, as: .jpeg) else { return nil }
+    if sentImageTypes.contains(type), data.count <= imageLimit, fitsEdge, let mediaType = type.preferredMIMEType { return (data, mediaType) }
 
-    return (jpeg, "image/jpeg")
+    if fitsEdge, let png = encode(image, as: .png), png.count <= imageLimit { return (png, "image/png") }
+
+    // Halves the size until the JPEG fits, which a busy photo at 2048 px can miss.
+    for edge in [scaledEdge, scaledEdge / 2, scaledEdge / 4] {
+      let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: edge, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
+
+      if let scaled = CGImageSourceCreateThumbnailAtIndex(source, 0, options), let jpeg = encode(scaled, as: .jpeg), jpeg.count <= imageLimit { return (jpeg, "image/jpeg") }
+    }
+
+    return nil
   }
 
   private static func encode(_ image: CGImage, as type: UTType) -> Data? {
