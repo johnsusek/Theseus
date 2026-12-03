@@ -20,6 +20,8 @@ final class Viewer: NSObject {
 
   private(set) var items: [ViewerItem] = []
   private(set) var selectedId: String?
+  /// A kept item whose page the user just closed, which stays cold until it is picked again.
+  private var closedId: String?
   /// The pages loaded now, which Claude's browser tools call tabs.
   private(set) var pages: [LivePage] = []
   let thumbnails = ViewerThumbnails()
@@ -128,7 +130,7 @@ final class Viewer: NSObject {
     if selectedId == nil, wantsShown { selectedId = items.last?.id }
 
     // A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
-    if isOnScreen, let selectedId, selected?.kind == .page, shownPage == nil { return present(selectedId) }
+    if isOnScreen, let selectedId, selectedId != closedId, selected?.kind == .page, shownPage == nil { return present(selectedId) }
 
     viewController.refresh()
   }
@@ -138,6 +140,7 @@ final class Viewer: NSObject {
     guard let item = items.first(where: { $0.id == id }) else { return }
 
     selectedId = id
+    closedId = nil
 
     if item.kind == .page { use(livePage(for: id) ?? revive(item)) }
 
@@ -383,6 +386,8 @@ final class Viewer: NSObject {
 
     pages.remove(at: place)
     driven.remove(page.id)
+
+    if page.itemId == selectedId { closedId = page.itemId }
 
     Task {
       if takesPicture, let image = await page.snapshot() { thumbnails.setSnapshot(image, for: page.itemId) }
