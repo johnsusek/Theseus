@@ -24,6 +24,8 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   private var loadFailure: String?
   /// The load of the page that says so, which is not a new load to wait for.
   private var failurePage: WKNavigation?
+  /// When the page's process last quit, so a page that crashes on every load stops reloading.
+  private var crashes: [Date] = []
   /// Tool calls driving the page now. A dialog the page raises meanwhile is dismissed and reported, since nobody may be there to answer it.
   var driving = 0
   private var dismissedDialogs: [String] = []
@@ -140,9 +142,15 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
       """, baseURL: URL(string: address))
   }
 
+  /// A page whose process quits loads again, unless it quit three times within 30 seconds.
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-    loadFailure = "The page's process quit, so the page was loaded again."
-    webView.reload()
+    crashes = crashes.filter { $0.timeIntervalSinceNow > -30 } + [.now]
+    guard crashes.count >= 3 else {
+      webView.reload()
+      return
+    }
+
+    failed(NSError(domain: NSURLErrorDomain, code: NSURLErrorUnknown, userInfo: [NSLocalizedDescriptionKey: String(localized: .viewerPageKeepsQuitting), NSURLErrorFailingURLErrorKey: webView.url as Any]))
   }
 
   // MARK: Windows and dialogs

@@ -4676,6 +4676,17 @@
         }
       }
     },
+    "viewer.pageKeepsQuitting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The page quit three times in 30 seconds."
+          }
+        }
+      }
+    },
     "viewer.pageNotLoaded": {
       "extractionState": "manual",
       "localizations": {
