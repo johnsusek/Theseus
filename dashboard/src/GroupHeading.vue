@@ -1,5 +1,10 @@
 <script setup lang="ts">
-defineProps<{ expanded: boolean; count: string; summary: string }>();
+defineProps<{
+  expanded: boolean;
+  count: string;
+  summary: string;
+  detail?: string;
+}>();
 defineEmits<{ toggle: [] }>();
 </script>
 
@@ -18,6 +23,9 @@ defineEmits<{ toggle: [] }>();
         <span class="chart-bar table-group-bar" aria-hidden="true"
           ><slot name="bar"
         /></span>
+        <span v-if="detail" class="table-group-detail" aria-hidden="true">{{
+          detail
+        }}</span>
       </button>
     </th>
   </tr>

@@ -26,10 +26,6 @@ a {
 }
 button,
 input,
-.search-field {
-  flex: 1 1 220px;
-}
-.search-field input,
 select {
   font: inherit;
 }
@@ -222,6 +218,9 @@ time,
   color: var(--muted);
   font-size: 12px;
   font-weight: 650;
+}
+.search-field {
+  flex: 1 1 220px;
 }
 select {
   width: 100%;
@@ -490,11 +489,15 @@ th[aria-sort] .sort-heading {
   padding: 0;
   background: #f5f7fb;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 1rem;
 }
 .table-group-toggle {
   display: grid;
-  grid-template-columns: 6px min(34vw, 20rem) 4.75rem clamp(3rem, 15vw, 7rem);
+  grid-template-columns: 6px min(34vw, 20rem) 4.75rem clamp(
+      3rem,
+      15vw,
+      7rem
+    ) max-content;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -521,6 +524,9 @@ th[aria-sort] .sort-heading {
 }
 .table-group-count {
   justify-self: end;
+}
+.table-group-count,
+.table-group-detail {
   color: var(--muted);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
@@ -677,6 +683,13 @@ th[aria-sort] .sort-heading {
 }
 
 @media (max-width: 580px) {
+  .table-group-toggle {
+    grid-template-columns: 6px min(22vw, 8rem) 2.75rem clamp(
+        2rem,
+        12vw,
+        4rem
+      ) max-content;
+  }
   .view {
     padding-top: 20px;
   }

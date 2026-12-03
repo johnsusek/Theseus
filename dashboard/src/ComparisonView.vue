@@ -53,7 +53,7 @@ for (let feature of dashboard.features) {
 }
 
 let sectionCoverage = [...sectionFeatures].map(([key, features]) => {
-  let segments = statuses
+  let counts = statuses
     .map(([status, label]) => ({
       status,
       label,
@@ -61,15 +61,21 @@ let sectionCoverage = [...sectionFeatures].map(([key, features]) => {
         .length,
     }))
     .filter(({ count }) => count > 0);
+  let notPlanned =
+    counts.find(({ status }) => status === "not-planned")?.count ?? 0;
+  let full = counts.find(({ status }) => status === "full")?.count ?? 0;
 
   return {
     key,
     label: `${features[0].group} / ${features[0].section}`,
-    count: `${segments.find(({ status }) => status === "full")?.count ?? 0}/${features.length} full`,
-    summary: segments
+    count: `${full}/${features.length - notPlanned}`,
+    detail: notPlanned
+      ? `${notPlanned} ${supportLabels["not-planned"].toLowerCase()}`
+      : "",
+    summary: counts
       .map(({ label, count }) => `${count} ${label.toLowerCase()}`)
       .join(", "),
-    segments,
+    segments: counts.filter(({ status }) => status !== "not-planned"),
   };
 });
 
@@ -160,6 +166,7 @@ watch(
               :expanded="section.expanded"
               :count="section.count"
               :summary="section.summary"
+              :detail="section.detail"
               @toggle="toggleGroup(section.key)"
             >
               {{ section.label }}
