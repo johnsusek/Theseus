@@ -1,64 +1,112 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import { dashboard, type Feature } from "./data";
+import GroupHeading from "./GroupHeading.vue";
 import SortHeading from "./SortHeading.vue";
 import StatusTabs from "./StatusTabs.vue";
+import { useSearchGroups } from "./useSearchGroups";
 import { useTable } from "./useTable";
 
 let props = defineProps<{ selected: string }>();
 let support = ref("");
+let { query, searchTerm, isExpanded, toggleGroup, openGroup } =
+  useSearchGroups();
 let supportLabels = dashboard.supportLabels;
-let tabs = Object.entries(supportLabels).map(([status, label]) => ({
-  status,
-  label,
-  count: dashboard.features.filter(
-    (feature) => feature.supportStatus === status,
-  ).length,
-}));
-let matches = computed(() =>
-  support.value
-    ? dashboard.features.filter(
-        (feature) => feature.supportStatus === support.value,
+let statuses = Object.entries(supportLabels);
+let searchResults = computed(() =>
+  searchTerm.value
+    ? dashboard.features.filter((feature) =>
+        feature.name.toLowerCase().includes(searchTerm.value),
       )
     : dashboard.features,
 );
-let { sort, sortBy, directionFor, rows } = useTable(matches, {
+let tabs = computed(() =>
+  statuses.map(([status, label]) => ({
+    status,
+    label,
+    count: searchResults.value.filter(
+      (feature) => feature.supportStatus === status,
+    ).length,
+  })),
+);
+let matches = computed(() =>
+  support.value
+    ? searchResults.value.filter(
+        (feature) => feature.supportStatus === support.value,
+      )
+    : searchResults.value,
+);
+let { sortBy, directionFor, rows } = useTable(matches, {
   name: (feature) => feature.name,
   support: (feature) => supportLabels[feature.supportStatus],
   desktop: (feature) => feature.desktop ?? "Unverified",
   scope: (feature) => (feature.support === "none" ? "" : (feature.scope ?? "")),
 });
-let sections = computed(() => {
-  if (sort.value) return [{ group: "", title: "", rows: rows.value }];
+let sectionFeatures = new Map<string, Feature[]>();
 
-  let groups = new Map<
-    string,
-    { group: string; title: string; rows: Feature[] }
-  >();
+for (let feature of dashboard.features) {
+  let key = sectionKey(feature);
+  let features = sectionFeatures.get(key);
+
+  if (features) features.push(feature);
+  else sectionFeatures.set(key, [feature]);
+}
+
+let sectionCoverage = [...sectionFeatures].map(([key, features]) => {
+  let segments = statuses
+    .map(([status, label]) => ({
+      status,
+      label,
+      count: features.filter((feature) => feature.supportStatus === status)
+        .length,
+    }))
+    .filter(({ count }) => count > 0);
+
+  return {
+    key,
+    label: `${features[0].group} / ${features[0].section}`,
+    count: `${segments.find(({ status }) => status === "full")?.count ?? 0}/${features.length} full`,
+    summary: segments
+      .map(({ label, count }) => `${count} ${label.toLowerCase()}`)
+      .join(", "),
+    segments,
+  };
+});
+
+let sections = computed(() => {
+  let visible = new Map<string, Feature[]>();
 
   for (let feature of rows.value) {
-    let key = `${feature.group}/${feature.section}`;
-    if (!groups.has(key))
-      groups.set(key, {
-        group: feature.group,
-        title: feature.section,
-        rows: [],
-      });
-    groups.get(key)?.rows.push(feature);
+    let key = sectionKey(feature);
+    let features = visible.get(key);
+
+    if (features) features.push(feature);
+    else visible.set(key, [feature]);
   }
 
-  return [...groups.values()];
+  return sectionCoverage.flatMap((section) => {
+    let features = visible.get(section.key);
+    return features
+      ? [{ ...section, features, expanded: isExpanded(section.key) }]
+      : [];
+  });
 });
+
+function sectionKey(feature: Feature) {
+  return `${feature.group}/${feature.section}`;
+}
 
 watch(
   () => props.selected,
   async (id) => {
-    if (!id) return;
+    let feature = dashboard.features.find((entry) => entry.id === id);
+    if (!feature) return;
 
-    if (!matches.value.some((feature) => feature.id === id)) {
+    if (!searchResults.value.includes(feature)) query.value = "";
+    if (support.value && support.value !== feature.supportStatus)
       support.value = "";
-    }
 
+    openGroup(sectionKey(feature));
     await nextTick();
     document
       .getElementById(`feature-${id}`)
@@ -71,6 +119,14 @@ watch(
 <template>
   <section class="view" aria-labelledby="comparison-heading">
     <h1 id="comparison-heading" class="visually-hidden">Features</h1>
+    <div class="filters">
+      <label class="search-field"
+        >Search features<input v-model="query" type="search"
+      /></label>
+      <div class="result-count" role="status">
+        {{ matches.length }} features
+      </div>
+    </div>
     <StatusTabs v-model="support" label="Theseus support" :tabs="tabs" />
     <div class="panel">
       <div v-if="rows.length" class="table-scroll">
@@ -99,54 +155,65 @@ watch(
               >
             </tr>
           </thead>
-          <tbody
-            v-for="section in sections"
-            :key="`${section.group}/${section.title}`"
-          >
-            <tr v-if="section.title" class="group-row">
-              <th scope="rowgroup" colspan="4">
-                <span>{{ section.group }}</span> / {{ section.title }}
-              </th>
-            </tr>
-            <tr
-              v-for="feature in section.rows"
-              :id="`feature-${feature.id}`"
-              :key="feature.id"
-              :class="{ selected: selected === feature.id }"
+          <tbody v-for="section in sections" :key="section.key">
+            <GroupHeading
+              :expanded="section.expanded"
+              :count="section.count"
+              :summary="section.summary"
+              @toggle="toggleGroup(section.key)"
             >
-              <th scope="row">
-                <a class="feature-name" :href="`#comparison/${feature.id}`">{{
-                  feature.name
-                }}</a>
-                <div
-                  class="feature-details"
-                  v-if="feature.notes?.length || feature.highlight"
-                >
-                  <p v-if="feature.highlight" class="feature-note">
-                    {{ feature.highlight }}
-                  </p>
-                  <p
-                    v-for="note in feature.notes"
-                    :key="note"
-                    class="feature-note"
+              {{ section.label }}
+              <template #bar>
+                <span
+                  v-for="segment in section.segments"
+                  :key="segment.status"
+                  :data-tone="segment.status"
+                  :style="{ flex: segment.count }"
+                  :title="`${segment.count} ${segment.label.toLowerCase()}`"
+                ></span>
+              </template>
+            </GroupHeading>
+            <template v-if="section.expanded">
+              <tr
+                v-for="feature in section.features"
+                :id="`feature-${feature.id}`"
+                :key="feature.id"
+                :class="{ selected: selected === feature.id }"
+              >
+                <th scope="row">
+                  <a class="feature-name" :href="`#comparison/${feature.id}`">{{
+                    feature.name
+                  }}</a>
+                  <div
+                    class="feature-details"
+                    v-if="feature.notes?.length || feature.highlight"
                   >
-                    {{ note }}
-                  </p>
-                </div>
-              </th>
-              <td>
-                <span class="status" :data-tone="feature.supportStatus"
-                  ><span class="dot" :data-tone="feature.supportStatus"></span
-                  >{{ supportLabels[feature.supportStatus] }}</span
-                >
-              </td>
-              <td :class="{ subtle: !feature.desktop }">
-                {{ feature.desktop ?? "Unverified" }}
-              </td>
-              <td class="subtle">
-                {{ feature.support === "none" ? "" : (feature.scope ?? "–") }}
-              </td>
-            </tr>
+                    <p v-if="feature.highlight" class="feature-note">
+                      {{ feature.highlight }}
+                    </p>
+                    <p
+                      v-for="note in feature.notes"
+                      :key="note"
+                      class="feature-note"
+                    >
+                      {{ note }}
+                    </p>
+                  </div>
+                </th>
+                <td>
+                  <span class="status" :data-tone="feature.supportStatus"
+                    ><span class="dot" :data-tone="feature.supportStatus"></span
+                    >{{ supportLabels[feature.supportStatus] }}</span
+                  >
+                </td>
+                <td :class="{ subtle: !feature.desktop }">
+                  {{ feature.desktop ?? "Unverified" }}
+                </td>
+                <td class="subtle">
+                  {{ feature.support === "none" ? "" : (feature.scope ?? "–") }}
+                </td>
+              </tr>
+            </template>
           </tbody>
         </table>
       </div>

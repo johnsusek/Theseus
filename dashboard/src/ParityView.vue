@@ -6,8 +6,10 @@ import {
   statusLabels,
   type InventoryItem,
 } from "./data";
+import GroupHeading from "./GroupHeading.vue";
 import SortHeading from "./SortHeading.vue";
 import StatusTabs from "./StatusTabs.vue";
+import { useSearchGroups } from "./useSearchGroups";
 import { useTable } from "./useTable";
 
 let props = defineProps<{
@@ -16,11 +18,9 @@ let props = defineProps<{
 }>();
 let common = ref(true);
 let category = ref("");
-let query = ref("");
-let searchTerm = computed(() => query.value.trim().toLowerCase());
 let status = ref("");
-let expandedGroups = ref(new Set<string>());
-let collapsedSearchGroups = ref(new Set<string>());
+let { query, searchTerm, expandedGroups, isExpanded, toggleGroup } =
+  useSearchGroups();
 let pageByPrefix: Record<string, "xml" | "tools"> = {
   tag: "xml",
   tool: "tools",
@@ -46,7 +46,6 @@ watch(
     expandedGroups.value.clear();
   },
 );
-watch(searchTerm, () => collapsedSearchGroups.value.clear());
 
 let chartStatuses = Object.keys(
   dashboard.chartColors,
@@ -133,21 +132,9 @@ let groups = computed(() => {
       label,
       entries,
       coverage: groupCoverage.value.get(label),
-      expanded: searchTerm.value
-        ? !collapsedSearchGroups.value.has(label)
-        : expandedGroups.value.has(label),
+      expanded: isExpanded(label),
     }));
 });
-
-function toggleGroup(label: string) {
-  let toggledGroups = searchTerm.value
-    ? collapsedSearchGroups.value
-    : expandedGroups.value;
-
-  if (toggledGroups.delete(label)) return;
-
-  toggledGroups.add(label);
-}
 
 function inventorySource(entry: InventoryItem) {
   return (
@@ -260,36 +247,23 @@ function inventorySource(entry: InventoryItem) {
             v-for="{ label, entries, coverage, expanded } in groups"
             :key="label"
           >
-            <tr v-if="coverage" class="inventory-group">
-              <th scope="rowgroup" colspan="4">
-                <button
-                  class="inventory-group-toggle"
-                  type="button"
-                  :aria-expanded="expanded"
-                  @click="toggleGroup(label)"
-                >
-                  {{ label }}
-                  <span class="visually-hidden"
-                    >{{ coverage.handled }} of
-                    {{ coverage.total }} handled</span
-                  >
-                  <span class="inventory-group-count" aria-hidden="true"
-                    >{{ coverage.handled }}/{{ coverage.total }}</span
-                  >
-                  <span
-                    class="chart-bar inventory-group-bar"
-                    aria-hidden="true"
-                  >
-                    <span
-                      :style="{
-                        width: `${(100 * coverage.handled) / coverage.total}%`,
-                        background: dashboard.chartColors.handled,
-                      }"
-                    ></span>
-                  </span>
-                </button>
-              </th>
-            </tr>
+            <GroupHeading
+              v-if="coverage"
+              :expanded="expanded"
+              :count="`${coverage.handled}/${coverage.total}`"
+              :summary="`${coverage.handled} of ${coverage.total} handled`"
+              @toggle="toggleGroup(label)"
+            >
+              {{ label }}
+              <template #bar>
+                <span
+                  :style="{
+                    width: `${(100 * coverage.handled) / coverage.total}%`,
+                    background: dashboard.chartColors.handled,
+                  }"
+                ></span>
+              </template>
+            </GroupHeading>
             <template v-if="!label || expanded">
               <tr v-for="entry in entries" :key="entry.id">
                 <th scope="row">

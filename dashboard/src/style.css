@@ -181,23 +181,23 @@ time,
   flex: 0 0 auto;
   width: 8px;
   height: 8px;
-  background: var(--neutral);
+  background: var(--status-color, var(--neutral));
   border-radius: 50%;
 }
-.dot[data-tone="full"],
-.dot[data-tone="handled"] {
-  background: var(--good);
+[data-tone="full"],
+[data-tone="handled"] {
+  --status-color: var(--good);
 }
-.dot[data-tone="partial"],
-.dot[data-tone="unclassified"] {
-  background: #aa670c;
+[data-tone="partial"],
+[data-tone="unclassified"] {
+  --status-color: #aa670c;
 }
-.dot[data-tone="planned"],
-.dot[data-tone="pinned"] {
-  background: #3373c5;
+[data-tone="planned"],
+[data-tone="pinned"] {
+  --status-color: #3373c5;
 }
-.dot[data-tone="undecided"] {
-  background: #8054b3;
+[data-tone="undecided"] {
+  --status-color: #8054b3;
 }
 
 .panel {
@@ -371,16 +371,6 @@ th[aria-sort] .sort-heading {
 .comparison-table td:last-child {
   width: 18%;
 }
-.group-row th {
-  background: #eef3f9;
-  color: #273b58;
-  font-size: 12px;
-  font-weight: 680;
-}
-.group-row span {
-  color: var(--muted);
-  font-weight: 560;
-}
 .feature-name {
   color: var(--ink);
   text-decoration: none;
@@ -496,14 +486,15 @@ th[aria-sort] .sort-heading {
 .inventory-table th:first-child {
   width: 43%;
 }
-.inventory-group th {
+.table-group th {
   padding: 0;
   background: #f5f7fb;
   color: var(--ink);
   font-size: 13px;
 }
-.inventory-group-toggle {
-  display: flex;
+.table-group-toggle {
+  display: grid;
+  grid-template-columns: 6px min(34vw, 20rem) 4.75rem clamp(3rem, 15vw, 7rem);
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -514,10 +505,10 @@ th[aria-sort] .sort-heading {
   font-weight: inherit;
   text-align: left;
 }
-.inventory-group-toggle:hover {
+.table-group-toggle:hover {
   color: var(--accent);
 }
-.inventory-group-toggle::before {
+.table-group-toggle::before {
   width: 6px;
   height: 6px;
   border-block-start: 1.5px solid currentColor;
@@ -525,19 +516,21 @@ th[aria-sort] .sort-heading {
   content: "";
   transform: rotate(45deg);
 }
-.inventory-group-toggle[aria-expanded="true"]::before {
+.table-group-toggle[aria-expanded="true"]::before {
   transform: rotate(135deg);
 }
-.inventory-group-count {
+.table-group-count {
   color: var(--muted);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.inventory-group-bar {
-  width: 112px;
+.table-group-bar {
   height: 8px;
   background: #e4eaf2;
+}
+.table-group-bar [data-tone] {
+  background: var(--status-color, var(--neutral));
 }
 .changes-grid {
   display: grid;
