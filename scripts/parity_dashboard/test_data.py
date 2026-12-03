@@ -6,7 +6,7 @@ from parity_dashboard.inventory_groups import inventory_group
 
 
 class PublicScanTests(unittest.TestCase):
-  def test_listing_groups_related_tags_and_tools(self):
+  def test_listing_groups_related_inventory_items(self):
     self.assertEqual(inventory_group("tag", "artifact-view-context"), "Artifacts")
     self.assertEqual(inventory_group("tag", "local-command-stdout"), "Shell and commands")
     self.assertEqual(inventory_group("tag", "summary"), "Other XML tags")
@@ -15,7 +15,8 @@ class PublicScanTests(unittest.TestCase):
     self.assertEqual(inventory_group("tool", "mcp__Claude_Browser__preview_eval"), "Claude Browser")
     self.assertEqual(inventory_group("tool", "mcp__Claude_Browser__navigate"), "Claude Browser")
     self.assertEqual(inventory_group("tool", "mcp__Claude_Code_iOS_Simulator__simulator"), "Claude Code iOS Simulator")
-    self.assertIsNone(inventory_group("field", "artifact-id"))
+    self.assertEqual(inventory_group("field", "uuid"), "Line fields")
+    self.assertEqual(inventory_group("record", "assistant"), "JSONL record types")
 
   def test_markdown_keeps_all_inventory_rows_under_their_group_headers(self):
     payload, _ = data.model()

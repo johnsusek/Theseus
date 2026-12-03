@@ -16,8 +16,11 @@ let props = defineProps<{
 }>();
 let common = ref(true);
 let category = ref("");
+let query = ref("");
+let searchTerm = computed(() => query.value.trim().toLowerCase());
 let status = ref("");
 let expandedGroups = ref(new Set<string>());
+let collapsedSearchGroups = ref(new Set<string>());
 let pageByPrefix: Record<string, "xml" | "tools"> = {
   tag: "xml",
   tool: "tools",
@@ -39,9 +42,11 @@ watch(
   () => props.selected,
   () => {
     category.value = "";
+    query.value = "";
     expandedGroups.value.clear();
   },
 );
+watch(searchTerm, () => collapsedSearchGroups.value.clear());
 
 let chartStatuses = Object.keys(
   dashboard.chartColors,
@@ -70,17 +75,40 @@ let inventory = computed(() =>
       (!common.value || entry.importance === "common"),
   ),
 );
+let searchResults = computed(() =>
+  searchTerm.value
+    ? inventory.value.filter((entry) =>
+        entry.name.toLowerCase().includes(searchTerm.value),
+      )
+    : inventory.value,
+);
 let tabs = computed(() =>
   Object.entries(statusLabels).map(([key, label]) => ({
     status: key,
     label,
-    count: inventory.value.filter((entry) => entry.status === key).length,
+    count: searchResults.value.filter((entry) => entry.status === key).length,
   })),
 );
+let groupCoverage = computed(() => {
+  let coverage = new Map<string, { handled: number; total: number }>();
+
+  for (let entry of inventory.value) {
+    if (!entry.group) continue;
+
+    let counts = coverage.get(entry.group) ?? { handled: 0, total: 0 };
+    counts.total += 1;
+
+    if (entry.status === "handled") counts.handled += 1;
+
+    coverage.set(entry.group, counts);
+  }
+
+  return coverage;
+});
 let matches = computed(() =>
   status.value
-    ? inventory.value.filter((entry) => entry.status === status.value)
-    : inventory.value,
+    ? searchResults.value.filter((entry) => entry.status === status.value)
+    : searchResults.value,
 );
 let { sortBy, directionFor, rows } = useTable(matches, {
   name: (entry) => entry.name,
@@ -99,13 +127,26 @@ let groups = computed(() => {
     else grouped.set(label, [entry]);
   }
 
-  return [...grouped].sort(([left], [right]) => left.localeCompare(right));
+  return [...grouped]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([label, entries]) => ({
+      label,
+      entries,
+      coverage: groupCoverage.value.get(label),
+      expanded: searchTerm.value
+        ? !collapsedSearchGroups.value.has(label)
+        : expandedGroups.value.has(label),
+    }));
 });
 
 function toggleGroup(label: string) {
-  if (expandedGroups.value.delete(label)) return;
+  let toggledGroups = searchTerm.value
+    ? collapsedSearchGroups.value
+    : expandedGroups.value;
 
-  expandedGroups.value.add(label);
+  if (toggledGroups.delete(label)) return;
+
+  toggledGroups.add(label);
 }
 
 function inventorySource(entry: InventoryItem) {
@@ -176,6 +217,9 @@ function inventorySource(entry: InventoryItem) {
     </div>
 
     <div class="filters">
+      <label class="search-field"
+        >Search inventory<input v-model="query" type="search"
+      /></label>
       <label v-if="categories.length > 1"
         >Category<select v-model="category">
           <option value="">All categories</option>
@@ -212,23 +256,41 @@ function inventorySource(entry: InventoryItem) {
               >
             </tr>
           </thead>
-          <tbody v-for="[label, entries] in groups" :key="label">
-            <tr v-if="label" class="inventory-group">
+          <tbody
+            v-for="{ label, entries, coverage, expanded } in groups"
+            :key="label"
+          >
+            <tr v-if="coverage" class="inventory-group">
               <th scope="rowgroup" colspan="4">
                 <button
                   class="inventory-group-toggle"
                   type="button"
-                  :aria-expanded="expandedGroups.has(label)"
+                  :aria-expanded="expanded"
                   @click="toggleGroup(label)"
                 >
                   {{ label }}
-                  <span class="inventory-group-count">{{
-                    entries.length
-                  }}</span>
+                  <span class="visually-hidden"
+                    >{{ coverage.handled }} of
+                    {{ coverage.total }} handled</span
+                  >
+                  <span class="inventory-group-count" aria-hidden="true"
+                    >{{ coverage.handled }}/{{ coverage.total }}</span
+                  >
+                  <span
+                    class="chart-bar inventory-group-bar"
+                    aria-hidden="true"
+                  >
+                    <span
+                      :style="{
+                        width: `${(100 * coverage.handled) / coverage.total}%`,
+                        background: dashboard.chartColors.handled,
+                      }"
+                    ></span>
+                  </span>
                 </button>
               </th>
             </tr>
-            <template v-if="!label || expandedGroups.has(label)">
+            <template v-if="!label || expanded">
               <tr v-for="entry in entries" :key="entry.id">
                 <th scope="row">
                   <code>{{ entry.name }}</code>

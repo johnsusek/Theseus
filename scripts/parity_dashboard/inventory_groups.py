@@ -1,4 +1,6 @@
-"""Row groups for the XML and tool listings."""
+"""Row groups for the parity inventory listings."""
+
+from official_scan.report import CATEGORIES
 
 TAG_GROUPS = {
   "Agents": ("agent-", "agent_", "agents_", "coordinator-", "subagent_"),
@@ -50,7 +52,7 @@ def inventory_group(prefix, name):
     return next((group for group, prefixes in TAG_GROUPS.items() if name.startswith(prefixes)), "Other XML tags")
 
   if prefix != "tool":
-    return None
+    return CATEGORIES.get(prefix)
 
   if not name.startswith("mcp__"):
     return "Built-in tools"

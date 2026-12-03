@@ -26,6 +26,10 @@ a {
 }
 button,
 input,
+.search-field {
+  flex: 1 1 220px;
+}
+.search-field input,
 select {
   font: inherit;
 }
@@ -527,6 +531,13 @@ th[aria-sort] .sort-heading {
 .inventory-group-count {
   color: var(--muted);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.inventory-group-bar {
+  width: 112px;
+  height: 8px;
+  background: #e4eaf2;
 }
 .changes-grid {
   display: grid;
