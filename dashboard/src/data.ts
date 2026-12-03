@@ -20,7 +20,6 @@ export interface InventoryItem {
   id: string;
   name: string;
   category: string;
-  capability: string | null;
   sources: string[];
   status: "handled" | "ignored" | "pinned" | "unclassified";
   importance: string | null;
@@ -37,12 +36,6 @@ export interface Scan {
   counts: Record<string, number>;
 }
 
-interface CoverageRow {
-  category: string;
-  scope: string;
-  counts: Partial<Record<InventoryItem["status"], number>>;
-}
-
 interface Dashboard {
   repository: string;
   officialDocs: string;
@@ -52,8 +45,11 @@ interface Dashboard {
   supportLabels: Record<SupportStatus, string>;
   inventory: InventoryItem[];
   chartColors: Record<InventoryItem["status"], string>;
-  coverage: CoverageRow[];
-  capabilityCoverage: Record<"xml" | "tools", CoverageRow[]>;
+  coverage: {
+    category: string;
+    scope: string;
+    counts: Partial<Record<InventoryItem["status"], number>>;
+  }[];
   scans: Scan[];
   releases: {
     tag: string;

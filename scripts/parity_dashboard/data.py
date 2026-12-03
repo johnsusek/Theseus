@@ -8,7 +8,6 @@ from datetime import date
 from pathlib import Path
 
 from official_scan import report
-from parity_dashboard.capabilities import capability
 
 ROOT = Path(__file__).resolve().parents[2]
 DASHBOARD = ROOT / "dashboard"
@@ -143,16 +142,6 @@ def coverage_rows(entries):
   ]
 
 
-def capability_coverage(entries):
-  return {
-    page: coverage_rows([{**entry, "category": entry["capability"]} for entry in group])
-    for page, group in (
-      ("xml", [entry for entry in entries if entry["id"].startswith("tag:")]),
-      ("tools", [entry for entry in entries if entry["id"].startswith("tool:")]),
-    )
-  }
-
-
 def model():
   source = read_json(DATA / "features.json")
   ids = [feature["id"] for feature in source["features"]]
@@ -187,7 +176,7 @@ def model():
       category = "MCP tools" if name.startswith("mcp__") else "Built-in tools"
 
     entries.append({
-      "id": item, "name": name, "category": category, "capability": capability(item), "sources": sources,
+      "id": item, "name": name, "category": category, "sources": sources,
       "status": entry.get("status", "unclassified"), "importance": entry.get("importance"),
     })
 
@@ -196,7 +185,7 @@ def model():
     "repository": REPO, "officialDocs": OFFICIAL_DOCS,
     "main": {"commit": git("rev-parse", "HEAD"), "date": git("show", "-s", "--format=%cs", "HEAD")},
     "review": source["review"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries,
-    "coverage": coverage_rows(entries), "capabilityCoverage": capability_coverage(entries), "chartColors": report.CHART_COLORS,
+    "coverage": coverage_rows(entries), "chartColors": report.CHART_COLORS,
     "scans": scan_history(scans), "releases": releases(),
   }
   return payload, chart

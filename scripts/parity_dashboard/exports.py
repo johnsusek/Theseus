@@ -36,8 +36,6 @@ def official(payload):
   lines = [
     "# Official app report", "",
     f"Claude Desktop {scan['desktop']} and Claude Code CLI {scan['cli']}, scanned {scan['scanned']}.", "",
-    "The scan counts names found in the Desktop and CLI bundles. Handled includes tools with their own label in the transcript.",
-    "For individual names, see the [full inventory](data.json).", "",
     "## Changes", "",
   ]
 
@@ -51,32 +49,12 @@ def official(payload):
       lines.append("The scan found no inventory changes.")
     lines.append("")
 
-  statuses = ("handled", "pinned", "ignored", "unclassified")
-
-  for title, page, label in (("XML tags", "xml", "Context"), ("Tools", "tools", "Capability")):
-    lines.extend([
-      f"## {title}", "",
-      f"| {label} | Total | Handled | Pinned | Ignored | Unclassified |",
-      "| --- | ---: | ---: | ---: | ---: | ---: |",
-    ])
-
-    for row in payload["capabilityCoverage"][page]:
-      if row["scope"] != "All":
-        continue
-
-      counts = row["counts"]
-      cells = [row["category"], sum(counts.values()), *(counts.get(status, 0) for status in statuses)]
-      lines.append("| " + " | ".join(map(str, cells)) + " |")
-
-    lines.append("")
-
-  inventory = [entry for entry in payload["inventory"] if entry["capability"] is None]
-  categories = dict.fromkeys(entry["category"] for entry in inventory)
+  categories = dict.fromkeys(entry["category"] for entry in payload["inventory"])
 
   for category in categories:
     lines.extend([f"## {category}", "", "| Item | Theseus | Importance | Source |", "| --- | --- | --- | --- |"])
 
-    for entry in inventory:
+    for entry in payload["inventory"]:
       if entry["category"] != category:
         continue
 
