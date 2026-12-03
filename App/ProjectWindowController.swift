@@ -163,8 +163,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func remove(_ conversation: ConversationController) {
     let wasCurrent = conversation === current
     history.remove(conversation)
+    guard wasCurrent else { return }
 
-    if wasCurrent { leave() }
+    // The entry before the removed one is now current but not yet on screen.
+    guard let current, isListed(current) else { return leave() }
+
+    present(current)
   }
 
   /// Shows the nearest listed conversation behind the one on screen, else ahead of it, else the blank one.
