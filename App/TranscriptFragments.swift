@@ -176,8 +176,12 @@ final class DecoratedFragment: NSTextLayoutFragment {
     NSGraphicsContext.restoreGraphicsState()
   }
 
-  /// Where a group's border ends under its last paragraph. The transcript's last paragraph gets no spacing after it, so the padding is kept here.
-  private var boxBottom: CGFloat { max(column.height, (textLineFragments.last?.typographicBounds.maxY ?? 0) + Decoration.boxPadding) }
+  /// Where a group's border ends under its last paragraph, past the bottom of a code block that ends there. The transcript's last
+  /// paragraph gets no spacing after it, so the padding is kept here.
+  private var boxBottom: CGFloat {
+    let fillPadding = decoration.roundsBottom ? decoration.fill?.padding ?? 0 : 0
+    return max(column.height, (textLineFragments.last?.typographicBounds.maxY ?? 0) + fillPadding + Decoration.boxPadding)
+  }
 
   /// The border of an expanded group's list: the top and corners on its first paragraph, the sides on every one, the bottom on its last.
   private func draw(_ box: Decoration.Box, in context: CGContext) {
