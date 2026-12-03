@@ -14,7 +14,7 @@ let props = defineProps<{
   selected: "xml" | "transcript" | "tools";
   heading: string;
 }>();
-let common = ref(false);
+let common = ref(true);
 let category = ref("");
 let status = ref("");
 let pageByPrefix: Record<string, "xml" | "tools"> = {
