@@ -32,7 +32,6 @@ export function useSearchGroups() {
   return {
     query,
     searchTerm,
-    expandedGroups,
     isExpanded,
     toggleGroup,
     openGroup,

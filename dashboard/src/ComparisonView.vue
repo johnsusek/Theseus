@@ -124,7 +124,9 @@ watch(
 
 <template>
   <section class="view" aria-labelledby="comparison-heading">
-    <h1 id="comparison-heading" class="visually-hidden">Features</h1>
+    <div class="section-head">
+      <h2 id="comparison-heading">Features</h2>
+    </div>
     <div class="filters">
       <label class="search-field"
         >Search features<input v-model="query" type="search"

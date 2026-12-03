@@ -20,7 +20,7 @@ defineEmits<{ toggle: [] }>();
         <span class="table-group-label"><slot /></span>
         <span class="visually-hidden">{{ summary }}</span>
         <span class="table-group-count" aria-hidden="true">{{ count }}</span>
-        <span class="chart-bar table-group-bar" aria-hidden="true"
+        <span class="table-group-bar" aria-hidden="true"
           ><slot name="bar"
         /></span>
         <span v-if="detail" class="table-group-detail" aria-hidden="true">{{

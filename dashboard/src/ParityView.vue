@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import {
   dashboard,
   sourceLabels,
@@ -19,8 +19,7 @@ let props = defineProps<{
 let common = ref(true);
 let category = ref("");
 let status = ref("");
-let { query, searchTerm, expandedGroups, isExpanded, toggleGroup } =
-  useSearchGroups();
+let { query, searchTerm, isExpanded, toggleGroup } = useSearchGroups();
 let pageByPrefix: Record<string, "xml" | "tools"> = {
   tag: "xml",
   tool: "tools",
@@ -38,34 +37,6 @@ let categories = computed(() =>
     .sort(),
 );
 
-watch(
-  () => props.selected,
-  () => {
-    category.value = "";
-    query.value = "";
-    expandedGroups.value.clear();
-  },
-);
-
-let chartStatuses = Object.keys(
-  dashboard.chartColors,
-) as InventoryItem["status"][];
-let chart = computed(() => {
-  let scope = common.value ? "Common" : "All";
-
-  return dashboard.coverage
-    .filter(
-      (row) => row.scope === scope && categories.value.includes(row.category),
-    )
-    .map((row) => ({
-      ...row,
-      total: Object.values(row.counts).reduce((sum, count) => sum + count, 0),
-      summary: chartStatuses
-        .filter((key) => row.counts[key])
-        .map((key) => `${row.counts[key]} ${statusLabels[key].toLowerCase()}`)
-        .join(", "),
-    }));
-});
 let inventory = computed(() =>
   dashboard.inventory.filter(
     (entry) =>
@@ -145,62 +116,12 @@ function inventorySource(entry: InventoryItem) {
 </script>
 
 <template>
-  <section class="view" aria-labelledby="parity-heading">
+  <section class="view" :aria-labelledby="`${selected}-heading`">
     <div class="section-head">
-      <div>
-        <h1 id="parity-heading">{{ heading }}</h1>
-        <p class="subtle">
-          Theseus classifications for items found in the Desktop and CLI
-          bundles.
-        </p>
-      </div>
+      <h2 :id="`${selected}-heading`">{{ heading }}</h2>
       <label class="check shared-filter"
         ><input v-model="common" type="checkbox" /> Common only</label
       >
-    </div>
-
-    <div class="panel chart-panel">
-      <div class="legend">
-        <span v-for="key in chartStatuses" :key="key"
-          ><span
-            class="dot"
-            :style="{ background: dashboard.chartColors[key] }"
-          ></span
-          >{{ statusLabels[key] }}</span
-        >
-      </div>
-      <div class="coverage-grid">
-        <div v-for="row in chart" :key="row.category" class="chart-row">
-          <div class="chart-heading">
-            <strong>{{ row.category }}</strong>
-            <span class="chart-numbers">{{
-              row.total
-                ? `${row.counts.handled ?? 0} / ${row.total} handled`
-                : "0 items"
-            }}</span>
-          </div>
-          <div
-            class="chart-bar"
-            role="img"
-            :aria-label="`${row.category}: ${row.summary || '0 items'}`"
-          >
-            <template v-for="key in chartStatuses" :key="key">
-              <span
-                v-if="row.counts[key]"
-                :data-status="key"
-                :style="{
-                  flexGrow: row.counts[key],
-                  background: dashboard.chartColors[key],
-                }"
-                :title="`${row.counts[key]} ${statusLabels[key].toLowerCase()}`"
-              ></span>
-            </template>
-          </div>
-        </div>
-      </div>
-      <p v-if="selected === 'tools'" class="subtle chart-note">
-        Live MCP availability can vary by session.
-      </p>
     </div>
 
     <div class="filters">

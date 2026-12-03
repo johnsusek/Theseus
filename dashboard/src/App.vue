@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import ComparisonView from "./ComparisonView.vue";
 import ParityView from "./ParityView.vue";
 import ChangesView from "./ChangesView.vue";
@@ -10,22 +10,19 @@ let hash = ref(window.location.hash.slice(1));
 let view = computed(() => hash.value.split("/")[0]);
 let selected = computed(() => hash.value.split("/")[1] ?? "");
 let standalone = document.documentElement.hasAttribute("data-standalone");
-let tabs = [
+let inventories: { id: "xml" | "transcript" | "tools"; label: string }[] = [
+  { id: "xml", label: "XML tags" },
+  { id: "transcript", label: "Transcript" },
+  { id: "tools", label: "Tools" },
+];
+let links = [
   { id: "comparison", label: "Features" },
-  { id: "parity/xml", label: "XML tags" },
-  { id: "parity/transcript", label: "Transcript" },
-  { id: "parity/tools", label: "Tools" },
+  ...inventories.map(({ id, label }) => ({ id: `parity/${id}`, label })),
   { id: "progress", label: "Changes" },
 ];
-let parityPage = computed(() =>
-  selected.value === "xml" || selected.value === "tools"
-    ? selected.value
-    : "transcript",
+let active = computed(() =>
+  view.value === "parity" ? hash.value : view.value || "comparison",
 );
-let active = computed(() => {
-  let id = view.value === "parity" ? `parity/${parityPage.value}` : view.value;
-  return tabs.find((tab) => tab.id === id) ?? tabs[0];
-});
 let latest = dashboard.scans[0];
 let artifact = new URL("./dashboard.html", window.location.href).href;
 
@@ -39,6 +36,15 @@ function focusDashboard() {
 
 onMounted(() => window.addEventListener("hashchange", syncHash));
 onUnmounted(() => window.removeEventListener("hashchange", syncHash));
+
+watch(
+  hash,
+  async (id) => {
+    await nextTick();
+    document.getElementById(id)?.scrollIntoView();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -53,11 +59,17 @@ onUnmounted(() => window.removeEventListener("hashchange", syncHash));
       </a>
       <nav class="navigation" aria-label="Dashboard">
         <a
-          v-for="tab in tabs"
-          :key="tab.id"
-          :href="`#${tab.id}`"
-          :aria-current="active.id === tab.id ? 'page' : undefined"
-          >{{ tab.label }}</a
+          v-for="link in links"
+          :key="link.id"
+          :href="`#${link.id}`"
+          :aria-current="
+            active === link.id
+              ? link.id === 'progress'
+                ? 'page'
+                : 'location'
+              : undefined
+          "
+          >{{ link.label }}</a
         >
       </nav>
       <a class="repo-link" :href="dashboard.repository"
@@ -67,13 +79,25 @@ onUnmounted(() => window.removeEventListener("hashchange", syncHash));
   </header>
 
   <main class="frame" id="dashboard-content" tabindex="-1">
-    <ComparisonView v-if="active.id === 'comparison'" :selected="selected" />
-    <ParityView
-      v-else-if="view === 'parity'"
-      :selected="parityPage"
-      :heading="active.label"
+    <ChangesView
+      v-if="view === 'progress'"
+      id="progress"
+      :selected="selected"
     />
-    <ChangesView v-else :selected="selected" />
+    <template v-else>
+      <h1 class="visually-hidden">Theseus Tracker</h1>
+      <ComparisonView
+        id="comparison"
+        :selected="view === 'comparison' ? selected : ''"
+      />
+      <ParityView
+        v-for="{ id, label } in inventories"
+        :id="`parity/${id}`"
+        :key="id"
+        :selected="id"
+        :heading="label"
+      />
+    </template>
 
     <footer class="site-footer">
       <p>
