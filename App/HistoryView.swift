@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeEngine
 import ClaudeWorkspace
 
 /// Return opens the selected session, or opens or closes the selected day. Esc leaves the history.
@@ -174,6 +175,17 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     return row >= 0 ? outline.item(atRow: row) as? Session : nil
   }
 
+  /// The session of the row holding `control`, with the request that row's Activity cell offers to answer.
+  func request(for control: NSView) -> (session: Session, request: PermissionRequest)? {
+    var cell = control.superview
+
+    while let view = cell, !(view is ActivityCellView) { cell = view.superview }
+
+    guard let session = session(for: control), let request = (cell as? ActivityCellView)?.listedRequest else { return nil }
+
+    return (session, request)
+  }
+
   private func reconfigureVisible() {
     let visible = outline.rows(in: outline.visibleRect)
 
@@ -205,7 +217,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     case .title:
       (view as? NameCellView)?.show(title: session.rowTitle, status: StatusMark(session), isDimmed: session.isArchived)
     case .status:
-      (view as? ActivityCellView)?.show(session.activityText, request: session.request)
+      (view as? ActivityCellView)?.show(session.activityText, request: session.request, of: session)
     case .updated:
       let today = Calendar.current.isDateInToday(session.lastActive)
       (view as? NSTableCellView)?.textField?.stringValue = today ? updatedText(session.lastActive, now: .now) : session.lastActive.formatted(date: .omitted, time: .shortened)

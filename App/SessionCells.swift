@@ -121,6 +121,13 @@ final class NameCellView: NSTableCellView {
   }
 }
 
+/// An option of a row's pull-down, with the request it answers.
+struct RowAnswer {
+  let session: Session
+  let request: PermissionRequest
+  let label: String
+}
+
 /// The Activity column: what the session is doing, and the smallest control that answers its request.
 /// Deny and Allow for a permission, a pull-down of the options for one question, Answer… for several, Review for a plan.
 final class ActivityCellView: NSTableCellView {
@@ -129,8 +136,8 @@ final class ActivityCellView: NSTableCellView {
   private let answer = NSPopUpButton(frame: .zero, pullsDown: true)
   private let review = NSButton(title: String(localized: .requestReview), target: nil, action: #selector(RowRequestActions.reviewRow(_:)))
   private let buttons = NSStackView()
-  /// The request whose options the pull-down lists. Its menu is rebuilt only for another request, so an open menu stays put.
-  private var listedRequest: String?
+  /// The request the controls answer. The pull-down's menu is rebuilt only for another request, so an open menu stays put.
+  private(set) var listedRequest: PermissionRequest?
 
   init() {
     super.init(frame: .zero)
@@ -168,7 +175,7 @@ final class ActivityCellView: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("ActivityCellView is built in code") }
 
   /// `request` is the session's oldest open request, which the cell offers to answer.
-  func show(_ text: String, request: PermissionRequest?) {
+  func show(_ text: String, request: PermissionRequest?, of session: Session? = nil) {
     let kind = request.map(RequestKind.init)
     let questions = request?.questions ?? []
     let picksOne = questions.count == 1 && !questions[0].multiSelect
@@ -183,14 +190,17 @@ final class ActivityCellView: NSTableCellView {
     review.title = String(localized: kind == .plan ? .requestReview : .requestAnswerMore)
     review.toolTip = String(localized: kind == .plan ? .requestReviewPlanTip : .requestAnswerQuestionsTip)
 
-    guard picksOne, kind == .question, request?.requestId != listedRequest else { return }
+    guard request?.requestId != listedRequest?.requestId else { return }
 
-    listedRequest = request?.requestId
+    listedRequest = request
+    guard picksOne, kind == .question, let request, let session else { return }
+
     // The pull-down shows its first item as its title; the rest are the options.
     answer.menu?.items = [NSMenuItem(title: String(localized: .requestAnswer), action: nil, keyEquivalent: "")] + questions[0].options.map { option in
       let item = NSMenuItem(title: option.label, action: nil, keyEquivalent: "")
       item.toolTip = option.description
-      item.representedObject = option.label
+      // The item names its session and request, since the rows can reload while the menu is open.
+      item.representedObject = RowAnswer(session: session, request: request, label: option.label)
       return item
     }
     answer.toolTip = questions[0].question

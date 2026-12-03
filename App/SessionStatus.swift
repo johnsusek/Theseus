@@ -72,16 +72,16 @@ extension Session {
     }
   }
 
-  /// Answers the open permission request, as its card's buttons would with the checkbox off.
-  func answerPermission(allow: Bool) {
-    guard let request, RequestKind(request) == .permission else { return }
+  /// Answers a permission request a row listed, as its card's buttons would with the checkbox off. One answered meanwhile is left as it is.
+  func answerPermission(_ request: PermissionRequest, allow: Bool) {
+    guard RequestKind(request) == .permission else { return }
 
     live?.respond(to: request, with: permissionDecision(for: request, allow: allow, always: false))
   }
 
-  /// Answers the open request's only question with one of its options.
-  func answerQuestion(_ label: String) {
-    guard let request, let question = request.questions.first else { return }
+  /// Answers the only question of a request a row listed with one of its options.
+  func answerQuestion(_ request: PermissionRequest, _ label: String) {
+    guard let question = request.questions.first else { return }
 
     live?.respond(to: request, with: .answer([question.question: label], to: request))
   }

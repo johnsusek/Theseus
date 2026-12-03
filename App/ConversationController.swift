@@ -481,17 +481,21 @@ final class ConversationController: NSObject, NSMenuItemValidation, NSPopoverDel
   }
 
   func allowRow(_ sender: NSControl) {
-    content.historyPage.history.session(for: sender)?.answerPermission(allow: true)
+    guard let (session, request) = content.historyPage.history.request(for: sender) else { return }
+
+    session.answerPermission(request, allow: true)
   }
 
   func denyRow(_ sender: NSControl) {
-    content.historyPage.history.session(for: sender)?.answerPermission(allow: false)
+    guard let (session, request) = content.historyPage.history.request(for: sender) else { return }
+
+    session.answerPermission(request, allow: false)
   }
 
   func answerRow(_ sender: NSPopUpButton) {
-    guard let label = sender.selectedItem?.representedObject as? String else { return }
+    guard let answer = sender.selectedItem?.representedObject as? RowAnswer else { return }
 
-    content.historyPage.history.session(for: sender)?.answerQuestion(label)
+    answer.session.answerQuestion(answer.request, answer.label)
   }
 
   /// A plan or several questions read in full in their own conversation.
