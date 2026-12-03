@@ -22,7 +22,8 @@
   color-scheme: dark;
 }
 
-html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+html, body { margin: 0; padding: 0; overflow: hidden; }
+html { background: var(--page); }
 body { font: 16px/1.7 var(--font-sans); color: var(--text-primary); -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { color: var(--text-primary); font-weight: 500; }
 h1 { font-size: 22px; } h2 { font-size: 18px; } h3 { font-size: 16px; }

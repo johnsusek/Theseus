@@ -49,7 +49,6 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
     }
 
     webView.navigationDelegate = self
-    webView.setValue(false, forKey: "drawsBackground")
     webView.setAccessibilityLabel(widget.title)
     addSubview(webView)
 
@@ -66,11 +65,23 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
 
   private var mode: String { effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? "dark" : "light" }
 
+  /// The transcript's background in this appearance, which the page draws behind the widget.
+  private var background: String {
+    var hex = ""
+
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      let color = NSColor.windowBackgroundColor.usingColorSpace(.sRGB)!
+      hex = String(format: "#%02x%02x%02x", Int((color.redComponent * 255).rounded()), Int((color.greenComponent * 255).rounded()), Int((color.blueComponent * 255).rounded()))
+    }
+
+    return hex
+  }
+
   private var page: String {
     let policy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' \(Self.allowed); style-src 'unsafe-inline' \(Self.allowed) https://fonts.googleapis.com; font-src data: \(Self.allowed) https://fonts.gstatic.com; img-src data: blob: \(Self.allowed); connect-src \(Self.allowed)"
 
     return """
-    <!doctype html><html data-mode="\(mode)"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="\(policy)">
+    <!doctype html><html data-mode="\(mode)" style="--page: \(background)"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="\(policy)">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.55.0/dist/tabler-icons.min.css">
     <style>\(Self.stylesheet ?? "")</style></head><body>\(widget.code)</body></html>
     """
@@ -130,7 +141,7 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
 
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
-    webView.evaluateJavaScript("document.documentElement.dataset.mode = '\(mode)'")
+    webView.evaluateJavaScript("document.documentElement.dataset.mode = '\(mode)'; document.documentElement.style.setProperty('--page', '\(background)')")
   }
 
   /// Only the page itself loads in the view; a link goes to `onLink` through the page's script.
