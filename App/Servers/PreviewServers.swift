@@ -418,10 +418,13 @@ final class PreviewServers {
   }
 
   /// Returns once the server has ended, or when `limit` passes.
+  /// Waits for the process to go and for its startup to give up, so a start that follows begins a new one.
   func wait(for server: Server, limit: Duration) async {
     let deadline = ContinuousClock.now + limit
 
     while server.isRunning, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(200)) }
+
+    _ = try? await starting[StartKey(project: server.project, name: server.name)]?.value
   }
 
   func server(_ id: String, in project: URL) throws -> Server {
