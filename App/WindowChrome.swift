@@ -134,7 +134,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
       .newConversation: (String(localized: .conversationNew), "plus", #selector(ProjectWindowController.newConversation(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),
-      .viewerToggle: (String(localized: .toolbarViewer), "rectangle.rightthird.inset.filled", #selector(Viewer.toggleViewer(_:))),
+      .viewerToggle: (String(localized: .toolbarViewer), "inset.filled.righthalf.rectangle", #selector(Viewer.toggleViewer(_:))),
       .filesToggle: (String(localized: .sidebarFiles), "sidebar.right", #selector(NSSplitViewController.toggleInspector(_:)))
     ]
     guard let (title, symbol, action) = buttons[itemIdentifier] else { return nil }
