@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import ClaudeEngine
 import UniformTypeIdentifiers
 
@@ -636,7 +637,9 @@ final class TranscriptView: NSView {
   private func previewFile(_ image: Thumbnail) -> URL? {
     let type = CGImageSourceCreateWithData(image.data as CFData, nil).flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
     let folder = FileManager.default.temporaryDirectory.appending(path: "Transcript Images")
-    let url = folder.appending(path: image.id.replacingOccurrences(of: "/", with: "-")).appendingPathExtension(type?.preferredFilenameExtension ?? "png")
+    // Ids restart in every conversation, so the file is named for its content.
+    let name = SHA256.hash(data: image.data).prefix(16).map { String(format: "%02x", $0) }.joined()
+    let url = folder.appending(path: name).appendingPathExtension(type?.preferredFilenameExtension ?? "png")
 
     if FileManager.default.fileExists(atPath: url.path) { return url }
 
