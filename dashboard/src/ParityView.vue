@@ -7,6 +7,7 @@ import {
   type InventoryItem,
 } from "./data";
 import SortHeading from "./SortHeading.vue";
+import StatusTabs from "./StatusTabs.vue";
 import { useTable } from "./useTable";
 
 let props = defineProps<{
@@ -59,14 +60,25 @@ let chart = computed(() => {
         .join(", "),
     }));
 });
-let matches = computed(() =>
+let inventory = computed(() =>
   dashboard.inventory.filter(
     (entry) =>
       categories.value.includes(entry.category) &&
       (!category.value || entry.category === category.value) &&
-      (!common.value || entry.importance === "common") &&
-      (!status.value || entry.status === status.value),
+      (!common.value || entry.importance === "common"),
   ),
+);
+let tabs = computed(() =>
+  Object.entries(statusLabels).map(([key, label]) => ({
+    status: key,
+    label,
+    count: inventory.value.filter((entry) => entry.status === key).length,
+  })),
+);
+let matches = computed(() =>
+  status.value
+    ? inventory.value.filter((entry) => entry.status === status.value)
+    : inventory.value,
 );
 let { sortBy, directionFor, rows } = useTable(matches, {
   name: (entry) => entry.name,
@@ -142,29 +154,17 @@ function inventorySource(entry: InventoryItem) {
       </p>
     </div>
 
-    <div class="panel">
-      <div class="filters">
-        <label v-if="categories.length > 1"
-          >Category<select v-model="category">
-            <option value="">All categories</option>
-            <option v-for="item in categories" :key="item">{{ item }}</option>
-          </select></label
-        >
-        <label
-          >Theseus status<select v-model="status">
-            <option value="">All statuses</option>
-            <option
-              v-for="(label, value) in statusLabels"
-              :key="value"
-              :value="value"
-            >
-              {{ label }}
-            </option>
-          </select></label
-        >
-      </div>
+    <div class="filters">
+      <label v-if="categories.length > 1"
+        >Category<select v-model="category">
+          <option value="">All categories</option>
+          <option v-for="item in categories" :key="item">{{ item }}</option>
+        </select></label
+      >
       <div class="result-count" role="status">{{ matches.length }} items</div>
-
+    </div>
+    <StatusTabs v-model="status" label="Theseus status" :tabs="tabs" />
+    <div class="panel">
       <div v-if="rows.length" class="table-scroll">
         <table class="inventory-table">
           <thead>

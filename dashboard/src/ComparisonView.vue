@@ -2,21 +2,19 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { dashboard, type Feature } from "./data";
 import SortHeading from "./SortHeading.vue";
+import StatusTabs from "./StatusTabs.vue";
 import { useTable } from "./useTable";
 
 let props = defineProps<{ selected: string }>();
 let support = ref("");
 let supportLabels = dashboard.supportLabels;
-let tabs = [
-  { status: "", label: "All", count: dashboard.features.length },
-  ...Object.entries(supportLabels).map(([status, label]) => ({
-    status,
-    label,
-    count: dashboard.features.filter(
-      (feature) => feature.supportStatus === status,
-    ).length,
-  })),
-];
+let tabs = Object.entries(supportLabels).map(([status, label]) => ({
+  status,
+  label,
+  count: dashboard.features.filter(
+    (feature) => feature.supportStatus === status,
+  ).length,
+}));
 let matches = computed(() =>
   support.value
     ? dashboard.features.filter(
@@ -73,28 +71,8 @@ watch(
 <template>
   <section class="view" aria-labelledby="comparison-heading">
     <h1 id="comparison-heading" class="visually-hidden">Features</h1>
-    <div class="feature-status-tabs" role="group" aria-label="Theseus support">
-      <button
-        v-for="tab in tabs"
-        :key="tab.status"
-        class="status-tab"
-        type="button"
-        :aria-pressed="support === tab.status"
-        @click="support = tab.status"
-      >
-        <span class="tab-label"
-          ><span
-            v-if="tab.status"
-            class="dot"
-            :data-tone="tab.status"
-            aria-hidden="true"
-          ></span
-          >{{ tab.label }}</span
-        >
-        <strong class="tab-count">{{ tab.count }}</strong>
-      </button>
-    </div>
-    <div class="panel comparison-panel">
+    <StatusTabs v-model="support" label="Theseus support" :tabs="tabs" />
+    <div class="panel">
       <div v-if="rows.length" class="table-scroll">
         <table class="comparison-table">
           <thead>
@@ -142,12 +120,7 @@ watch(
                 }}</a>
                 <div
                   class="feature-details"
-                  v-if="
-                    feature.notes?.length ||
-                    feature.reviewed ||
-                    feature.highlight ||
-                    feature.links?.length
-                  "
+                  v-if="feature.notes?.length || feature.highlight"
                 >
                   <p v-if="feature.highlight" class="feature-note">
                     {{ feature.highlight }}
@@ -159,23 +132,6 @@ watch(
                   >
                     {{ note }}
                   </p>
-                  <a
-                    v-if="feature.reviewed"
-                    class="text-link"
-                    :href="`${dashboard.repository}/commit/${feature.reviewed}`"
-                    >Checked {{ feature.reviewed.slice(0, 7) }}</a
-                  >
-                  <a
-                    v-for="(url, index) in feature.links"
-                    :key="url"
-                    class="text-link"
-                    :href="url"
-                    >{{
-                      feature.links?.length === 1
-                        ? "Source"
-                        : `Source ${index + 1}`
-                    }}</a
-                  >
                 </div>
               </th>
               <td>

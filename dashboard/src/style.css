@@ -165,8 +165,7 @@ time,
 .subtle {
   color: var(--muted);
 }
-.section-head p,
-.text-link {
+.section-head p {
   font-size: 14px;
   line-height: 1.55;
 }
@@ -182,10 +181,12 @@ time,
 .dot[data-tone="handled"] {
   background: var(--good);
 }
-.dot[data-tone="partial"] {
+.dot[data-tone="partial"],
+.dot[data-tone="unclassified"] {
   background: #aa670c;
 }
-.dot[data-tone="planned"] {
+.dot[data-tone="planned"],
+.dot[data-tone="pinned"] {
   background: #3373c5;
 }
 .dot[data-tone="undecided"] {
@@ -203,8 +204,9 @@ time,
   display: flex;
   flex-wrap: wrap;
   align-items: end;
+  justify-content: space-between;
   gap: 12px;
-  padding: 15px 17px;
+  padding-bottom: 10px;
 }
 .filters label,
 .panel-heading label {
@@ -231,9 +233,9 @@ select {
   background-repeat: no-repeat;
   background-position: right 11px center;
 }
-.feature-status-tabs {
+.status-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 114px), 1fr));
   gap: 8px;
   padding: 0;
   border: 0;
@@ -277,13 +279,12 @@ select {
   font-weight: 680;
   line-height: 1;
 }
-.comparison-panel {
+.status-tabs + .panel {
   border-radius: 0 0 11px 11px;
 }
-.comparison-panel thead th {
+.status-tabs + .panel thead th {
   border-block-start: 0;
 }
-.filters label.check,
 .check {
   display: inline-flex;
   align-items: center;
@@ -302,6 +303,9 @@ select {
   padding: 0 17px 11px;
   font-size: 13px;
   color: var(--muted);
+}
+.filters .result-count {
+  padding: 0 0 8px;
 }
 
 .table-scroll {
@@ -389,9 +393,6 @@ th[aria-sort] .sort-heading {
 }
 .selected {
   background: #f0f6ff;
-}
-.feature-details a + a {
-  margin-left: 12px;
 }
 .status {
   display: inline-flex;
@@ -608,9 +609,6 @@ th[aria-sort] .sort-heading {
   .changes-grid {
     grid-template-columns: 1fr;
   }
-  .feature-status-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 720px) {
@@ -660,11 +658,5 @@ th[aria-sort] .sort-heading {
   .panel-heading label,
   .panel-heading select {
     max-width: 100%;
-  }
-}
-
-@media (max-width: 380px) {
-  .feature-status-tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

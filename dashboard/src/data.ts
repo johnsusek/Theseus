@@ -13,9 +13,7 @@ export interface Feature {
   desktop: string | null;
   scope: string | null;
   notes?: string[];
-  links?: string[];
   highlight?: string;
-  reviewed?: string;
 }
 
 export interface InventoryItem {
