@@ -189,7 +189,7 @@ time,
   --status-color: #aa670c;
 }
 [data-tone="planned"] {
-  --status-color: #a8afb9;
+  --status-color: #cbd1d8;
 }
 [data-tone="pinned"] {
   --status-color: #3373c5;
@@ -419,7 +419,7 @@ th[aria-sort] .sort-heading {
 }
 .status[data-tone="planned"] {
   color: #525c69;
-  background: #f1f3f5;
+  background: #f7f8fa;
 }
 .status[data-tone="pinned"] {
   color: #264e92;
