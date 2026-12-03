@@ -520,6 +520,7 @@ th[aria-sort] .sort-heading {
   transform: rotate(135deg);
 }
 .table-group-count {
+  justify-self: end;
   color: var(--muted);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
