@@ -82,7 +82,8 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
   window.openLink = (url) => webkit.messageHandlers.widget.postMessage({kind: "link", url: String(new URL(url, location.href))});
   document.addEventListener("click", (event) => {
     let link = event.target.closest && event.target.closest("a[href]");
-    if (!link) return;
+    // An anchor within the page jumps there as usual.
+    if (!link || link.getAttribute("href").startsWith("#")) return;
     event.preventDefault();
     openLink(link.href);
   }, true);
