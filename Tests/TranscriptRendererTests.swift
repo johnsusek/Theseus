@@ -71,7 +71,7 @@ struct TranscriptRendererTests {
     let text = renderer.attributedString(for: TranscriptElement(id: "t1", kind: .tool(row)))
     let string = text.string as NSString
 
-    #expect(text.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "Edited A.swift  +12 -3  @\n")
+    #expect(text.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "@ Edited A.swift  +12 -3  @\n")
     #expect(text.attribute(.toggle, at: 0, effectiveRange: nil) as? String == "t1")
     #expect(text.attribute(.toggle, at: text.length - 1, effectiveRange: nil) as? String == "t1")
     #expect(text.attribute(.toolTip, at: 0, effectiveRange: nil) as? String == "/tmp/A.swift")
@@ -94,7 +94,13 @@ struct TranscriptRendererTests {
     let denied = renderer.attributedString(for: TranscriptElement(id: "t5", kind: .tool(ToolRow(id: "t5", verb: "Could not run", target: "rm", note: "Denied", state: .failed))))
     let stopped = renderer.attributedString(for: TranscriptElement(id: "t4", kind: .tool(ToolRow(id: "t4", verb: "Running", target: "sleep 600", state: .stopped))))
 
+    let done = renderer.attributedString(for: TranscriptElement(id: "t6", kind: .tool(ToolRow(id: "t6", verb: "List the project folder", target: ""))))
+    let check = done.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment
+
     #expect(marks == 2)
+    // A finished row reads as written, after a checkmark.
+    #expect(done.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "@ List the project folder  @\n")
+    #expect(check === (TranscriptStyle.symbol("checkmark", pointSize: 11, weight: .medium).attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment))
     #expect(running.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "@ Running swift test  @\n")
     #expect(waiting.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "@ Editing A.swift  Needs Approval  @\n")
     #expect(failed.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "Build the app  Failed  @\n")
@@ -117,7 +123,7 @@ struct TranscriptRendererTests {
 
     #expect(clocks == [false])
     #expect(live.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "@ Building the app  @\n")
-    #expect(row.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "Read a.png  @\t@\n")
+    #expect(row.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "@ Read a.png  @\t@\n")
     #expect((row.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.tabStops.map(\.location) == [566])
     #expect(row.attribute(.fitsColumn, at: 0, effectiveRange: nil) as? Bool == true)
   }

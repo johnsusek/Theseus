@@ -275,6 +275,12 @@ struct TranscriptRenderer {
       content.append(NSAttributedString(string: " ", attributes: secondary))
     }
 
+    // A finished row keeps its verb as written, such as a command's description, and a checkmark says it is done.
+    if row.state == .completed {
+      content.append(TranscriptStyle.symbol("checkmark", pointSize: 11, weight: .medium))
+      content.append(NSAttributedString(string: " ", attributes: secondary))
+    }
+
     content.append(NSAttributedString(string: row.verb, attributes: secondary))
 
     // The desktop app sets what a row acted on a little apart from its verb.
