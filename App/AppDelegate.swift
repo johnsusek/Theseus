@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private var projectPanel: NSOpenPanel?
+  private static let savedWindowsKey = "OpenWindows"
   /// The projects the project menus list, with their status.
   var listing: ProjectListing { projectListing(workspace.projects, open: openProjects, recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory) }
   /// The projects shown in a window.
@@ -31,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     NSApp.mainMenu = makeMainMenu(projectMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus)
   }
 
-  /// Launch opens only the windows state restoration brings back.
+  /// Launch opens only the project windows that were open at quit.
   func applicationDidFinishLaunching(_ notification: Notification) {
     UNUserNotificationCenter.current().delegate = self
     Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
@@ -55,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     _ = firstScan
+    restoreWindows()
   }
 
   /// Sessions read while the app was active may take their read place in the sidebars now that nobody is looking.
@@ -131,8 +133,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return .terminateLater
   }
 
+  /// Saves the open project windows, front to back, for the next launch to open again.
   func applicationWillTerminate(_ notification: Notification) {
     for window in windows { window.closeTerminals() }
+
+    let open = windows.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) }.map(\.saved)
+
+    do {
+      UserDefaults.standard.set(try JSONEncoder().encode(open), forKey: Self.savedWindowsKey)
+    } catch {
+      log.error("Could not save the open windows: \(error.localizedDescription)")
+    }
   }
 
   // MARK: Projects
@@ -178,32 +189,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  /// A project window coming back after a relaunch. A session that no longer exists comes back as a blank conversation,
-  /// and a project folder that no longer exists does not come back.
-  func restoreWindow(for folder: URL, sessionId: String?, done: @escaping (NSWindow?) -> Void) {
-    let project = folder.standardizedFileURL
-    var isFolder: ObjCBool = false
-    // Scratch's folder appears with its first session started here.
-    guard project == workspace.scratchDirectory || FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder) && isFolder.boolValue else { return done(nil) }
+  /// Opens the project windows that were open at quit, in their frames and front to back, once the scan has found their sessions. A
+  /// session that no longer exists comes back as a blank conversation, and a project folder that no longer exists does not come back.
+  private func restoreWindows() {
+    guard let data = UserDefaults.standard.data(forKey: Self.savedWindowsKey) else { return }
 
-    nonisolated(unsafe) let done = done
-    // The window counts as open before the scan, so opening the folder from Finder meanwhile finds it instead of making another.
-    let host = ProjectWindowController(app: self, project: project)
-    windows.append(host)
+    let saved: [SavedWindow]
+
+    do {
+      saved = try JSONDecoder().decode([SavedWindow].self, from: data)
+    } catch {
+      return log.error("Could not read the windows open at quit: \(error.localizedDescription)")
+    }
+
+    // The windows count as open before the scan, so opening a folder from Finder meanwhile finds its window instead of making another.
+    let restoring = saved.reversed().compactMap { entry -> (ProjectWindowController, SavedWindow)? in
+      let project = URL(filePath: entry.project, directoryHint: .isDirectory).standardizedFileURL
+      var isFolder: ObjCBool = false
+      // Scratch's folder appears with its first session started here.
+      guard project == workspace.scratchDirectory || FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder) && isFolder.boolValue else { return nil }
+
+      let host = ProjectWindowController(app: self, project: project)
+      host.restore(entry)
+      windows.append(host)
+      return (host, entry)
+    }
 
     Task {
-      var session: Session?
+      await firstScan.value
 
-      if let sessionId {
-        await firstScan.value
-        session = workspace.session(sessionId)
+      for (host, entry) in restoring where windows.contains(where: { $0 === host }) {
+        var session = entry.session.flatMap(workspace.session)
+
+        if let restored = session, conversation(for: restored) != nil { session = nil }
+
+        if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
+
+        host.window?.setFrame(entry.frame, display: false)
+        host.window?.makeKeyAndOrderFront(nil)
       }
-
-      if let restored = session, conversation(for: restored) != nil { session = nil }
-
-      if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
-
-      done(host.window)
     }
   }
 

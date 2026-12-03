@@ -41,7 +41,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private let display = Display()
   /// Counts the times the history started watching the workspace, so only the newest pass runs.
   private var historyWatch = 0
-  /// The session id the window's restorable state holds: a conversation is worth restoring by its id once it has a turn.
+  /// The session id a relaunch reopens the window with: a conversation is worth restoring by its id once it has a turn.
   private(set) var restorableSessionId: String?
 
   var window: NSWindow? { isClosed ? nil : host.window }
@@ -257,12 +257,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       host.sidebar.current = session
     }
 
-    let restorableId = session.transcriptFile != nil || !session.transcript.turns.isEmpty ? session.id : nil
-
-    if restorableId != restorableSessionId {
-      restorableSessionId = restorableId
-      if isShown { window?.invalidateRestorableState() }
-    }
+    restorableSessionId = session.transcriptFile != nil || !session.transcript.turns.isEmpty ? session.id : nil
 
     if !sent.isEmpty {
       let echoed = Set(session.transcript.messages.compactMap(\.uuid))

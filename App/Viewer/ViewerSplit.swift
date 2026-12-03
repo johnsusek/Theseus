@@ -1,7 +1,7 @@
 import AppKit
 
 /// The conversation with the Viewer's panel at its right, above the bottom panel. The window keeps the width its Viewer's divider was
-/// dragged to, with its restorable state, and opens at 420 until then. The window grows and shrinks with the Viewer so the conversation keeps its width, and a window too narrow for both hides the
+/// dragged to, which a relaunch brings back with the window, and opens at 420 until then. The window grows and shrinks with the Viewer so the conversation keeps its width, and a window too narrow for both hides the
 /// Viewer and brings it back as it widens.
 final class ViewerSplit: NSSplitViewController {
   /// Holds the conversation on screen.
@@ -95,6 +95,5 @@ final class ViewerSplit: NSSplitViewController {
     guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, !isPlacing, !viewerItem.isCollapsed else { return }
 
     viewerWidth = panel.view.frame.width
-    view.window?.invalidateRestorableState()
   }
 }

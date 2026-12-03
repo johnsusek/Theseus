@@ -1,7 +1,7 @@
 import AppKit
 import Observation
 
-/// A project window's own filters for its two sidebars, kept with the window's restorable state.
+/// A project window's own filters for its two sidebars, which a relaunch brings back with the window.
 @MainActor @Observable
 final class WindowFilters {
   /// Hours since a session's last message, nil for any time.

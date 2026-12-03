@@ -59,10 +59,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     super.init(window: window)
 
     window.isReleasedWhenClosed = false
-    // A relaunch brings the window back with its conversation.
-    window.isRestorable = true
-    window.restorationClass = ProjectWindowRestoration.self
-    window.identifier = NSUserInterfaceItemIdentifier("Project")
+    // The app saves and reopens its project windows itself, so they come back whatever the system's setting for closing windows on quit.
+    window.isRestorable = false
     window.collectionBehavior.formUnion([.fullScreenNone, .managed, .participatesInCycle])
     // A content view controller sizes the window to its view, so the view starts at the window's size.
     split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
@@ -79,10 +77,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sessionPopover.onClose = { [unowned self] in chrome?.breadcrumb.session.isOpen = false }
     keepCurrent(self) { $0.refreshSidebar() }
     keepCurrent(self) { $0.retitle() }
-    keepCurrent(self) { host in
-      _ = (host.split.filters.messageAge, host.split.filters.fileScope)
-      host.window?.invalidateRestorableState()
-    }
     inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
       // Local monitors run on the main thread.
       nonisolated(unsafe) let incoming = event
@@ -152,7 +146,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     shownModel.show(conversation.session?.live?.model)
     sidebar.current = conversation.session
     retitle()
-    window?.invalidateRestorableState()
     conversation.windowActiveChanged()
     conversation.markReadIfShown()
 
@@ -459,22 +452,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     current?.windowActiveChanged()
   }
 
-  func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
-    state.encode(project.path as NSString, forKey: ProjectWindowRestoration.projectKey)
-
-    if let id = current?.restorableSessionId { state.encode(id as NSString, forKey: ProjectWindowRestoration.sessionKey) }
-
-    state.encode(split.filters.messageAge ?? 0, forKey: ProjectWindowRestoration.messageAgeKey)
-    state.encode(split.filters.fileScope.rawValue, forKey: ProjectWindowRestoration.fileScopeKey)
-    state.encode(split.slot.viewerSplit.viewerWidth, forKey: ProjectWindowRestoration.viewerWidthKey)
+  /// What a relaunch needs to open the window again as it is now.
+  var saved: SavedWindow {
+    SavedWindow(project: project.path, session: current?.restorableSessionId, messageAge: split.filters.messageAge, fileScope: split.filters.fileScope, viewerWidth: split.slot.viewerSplit.viewerWidth, frame: window?.frame ?? .zero)
   }
 
-  func window(_ window: NSWindow, didDecodeRestorableState state: NSCoder) {
-    let hours = state.decodeInteger(forKey: ProjectWindowRestoration.messageAgeKey)
-    split.filters.messageAge = hours > 0 ? hours : nil
-    split.filters.fileScope = FileScope(rawValue: state.decodeInteger(forKey: ProjectWindowRestoration.fileScopeKey)) ?? .all
-
-    if state.containsValue(forKey: ProjectWindowRestoration.viewerWidthKey) { split.slot.viewerSplit.viewerWidth = state.decodeDouble(forKey: ProjectWindowRestoration.viewerWidthKey) }
+  /// Takes the filters and the Viewer's width the window had at quit, before its conversation shows.
+  func restore(_ saved: SavedWindow) {
+    split.filters.messageAge = saved.messageAge
+    split.filters.fileScope = saved.fileScope
+    split.slot.viewerSplit.viewerWidth = saved.viewerWidth
   }
 
   func windowDidMove(_ notification: Notification) {
@@ -647,24 +634,12 @@ final class ShownChanges {
   }
 }
 
-/// Rebuilds a project window from its restorable state: its project, and the session it showed once that had a turn.
-/// AppKit puts the restored windows back in their frames.
-final class ProjectWindowRestoration: NSObject, NSWindowRestoration {
-  static let projectKey = "project"
-  static let sessionKey = "session"
-  static let messageAgeKey = "messageAge"
-  static let fileScopeKey = "fileScope"
-  static let viewerWidthKey = "viewerWidth"
-
-  static func restoreWindow(withIdentifier identifier: NSUserInterfaceItemIdentifier, state: NSCoder, completionHandler: @escaping (NSWindow?, (any Error)?) -> Void) {
-    let path = state.decodeObject(of: NSString.self, forKey: projectKey) as String?
-    let id = state.decodeObject(of: NSString.self, forKey: sessionKey) as String?
-    nonisolated(unsafe) let done = completionHandler
-
-    MainActor.assumeIsolated {
-      guard let app = NSApp.delegate as? AppDelegate, let path else { return done(nil, nil) }
-
-      app.restoreWindow(for: URL(filePath: path, directoryHint: .isDirectory), sessionId: id) { done($0, nil) }
-    }
-  }
+/// A project window open at quit: its project, the session it showed once that had a turn, its filters, Viewer width and frame.
+struct SavedWindow: Codable {
+  var project: String
+  var session: String?
+  var messageAge: Int?
+  var fileScope: FileScope
+  var viewerWidth: Double
+  var frame: CGRect
 }

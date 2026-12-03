@@ -19,7 +19,7 @@ final class FileNode {
 
 /// Which files a tree shows, with the folders that hold them: every file, the ones git has uncommitted changes to, or the ones Claude
 /// changed in the session on screen.
-enum FileScope: Int {
+enum FileScope: Int, Codable {
   case all, uncommitted, session
 }
 
