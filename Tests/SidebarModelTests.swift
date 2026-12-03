@@ -89,7 +89,7 @@ struct SidebarModelTests {
     }
   }
 
-  @Test func messageAgeKeepsParentsOfRecentSubsessions() {
+  @Test func messageAgeKeepsParentsOfRecentSubsessionsAndPinnedSessions() {
     let rows = sessions([("parent", 5), ("child", 10), ("recent-idle", 15), ("old-pinned", 20)])
     rows[0].children = [rows[1], rows[2]]
     rows[1].owner = SessionOwner(pid: 1, status: "busy", entrypoint: nil)
@@ -102,8 +102,8 @@ struct SidebarModelTests {
       session.id == "child" || session.id == "recent-idle" ? recent : old
     }
 
-    #expect(shown.sections.map(\.title) == ["Working"])
-    #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["parent"])
+    #expect(shown.sections.map(\.title) == ["Pinned", "Working"])
+    #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["old-pinned", "parent"])
     #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["child", "recent-idle"])
   }
 
@@ -138,6 +138,15 @@ struct SidebarModelTests {
 
     #expect(shown.sections.map { $0.sessions.map(\.id) } == [["Fix login", "Ship it"]])
     #expect(shown.children[ObjectIdentifier(rows[2])]?.map(\.id) == ["login helper"])
+  }
+
+  @Test func queryIgnoresMessageAge() {
+    let rows = sessions([("Fix login", 5), ("Write docs", 10)])
+    let style = SidebarStyle(messageAge: 1)
+    let old = now.addingTimeInterval(-5 * 3600)
+
+    #expect(sidebarLayout(rows, style: style, now: now) { _ in old }.sections.isEmpty)
+    #expect(sidebarLayout(rows, style: style, query: "login", now: now) { _ in old }.sections.flatMap(\.sessions).map(\.id) == ["Fix login"])
   }
 
   @Test func stylesRoundTripThroughJSON() throws {

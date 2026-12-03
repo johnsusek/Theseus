@@ -166,12 +166,12 @@ func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Sessio
 
 /// The sessions a sidebar lists: any with a transcript or a turn, archived ones only when the style asks, and every waiting or running one.
 /// With a message age or a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its
-/// eligible ancestors in the list.
+/// eligible ancestors in the list. Pinned sessions skip the message age, and a `query` searches every session regardless of it.
 @MainActor
 func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current, messageDate: (Session) -> Date? = { SidebarMessageDates.shared.date(for: $0) }) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
-  let cutoff = style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) }
+  let cutoff = query.isEmpty ? style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) } : nil
 
   func includes(_ session: Session) -> Bool {
     guard listsSession(session, archived: style.showsArchived) || SidebarStatus(session) != .idle else { return false }
@@ -179,7 +179,7 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
     let id = ObjectIdentifier(session)
     let status = SidebarStatus(session)
     let shown = sidebarOrder(session.children.filter(includes), style.order)
-    let recent = cutoff.map { start in messageDate(session).map { $0 >= start } ?? false } ?? true
+    let recent = session.isPinned || cutoff.map { start in messageDate(session).map { $0 >= start } ?? false } ?? true
     let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true
     let matches = recent && found
 
