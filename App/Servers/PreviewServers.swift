@@ -112,6 +112,8 @@ final class PreviewServers {
   @ObservationIgnored var onFailure: ((Server) -> Void)?
   @ObservationIgnored private var started = 0
   @ObservationIgnored private var starting: [StartKey: Task<Server, any Error>] = [:]
+  /// Callers waiting on another caller's startup, which keeps that startup going when its first caller is cancelled.
+  @ObservationIgnored private var joiners: [StartKey: Int] = [:]
   @ObservationIgnored private var watching: Task<Void, Never>?
   @ObservationIgnored private let logs = FileManager.default.temporaryDirectory.appending(path: "Theseus-previews")
   /// Where each run of Theseus records the process groups it started.
@@ -181,6 +183,9 @@ final class PreviewServers {
     let key = StartKey(project: project, name: name)
 
     if let startup = starting[key] {
+      joiners[key, default: 0] += 1
+      defer { joiners[key, default: 1] -= 1 }
+
       let server = try await startup.value
       try Task.checkCancellation()
       return server
@@ -204,7 +209,9 @@ final class PreviewServers {
     return try await withTaskCancellationHandler {
       try await startup.value
     } onCancel: {
-      startup.cancel()
+      Task { @MainActor in
+        if joiners[key, default: 0] == 0 { startup.cancel() }
+      }
     }
   }
 
