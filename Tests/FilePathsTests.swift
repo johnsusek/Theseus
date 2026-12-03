@@ -29,4 +29,18 @@ struct FilePathsTests {
     #expect(target(URL(string: "mailto:someone@example.com")!) == nil)
     #expect(target(URL(string: "#L7")!) == nil)
   }
+
+  @Test func aMissingPathIsFoundInOneSubfolder() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    for file in ["Sub/App/Files/Bar.swift", "Engine/Shared.swift", "Other/Shared.swift"] {
+      try FileManager.default.createDirectory(at: root.appending(path: file).deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data().write(to: root.appending(path: file))
+    }
+
+    #expect(FilePaths.inSubfolder(root.appending(path: "App/Files/Bar.swift"), of: root)?.path == root.appending(path: "Sub/App/Files/Bar.swift").path)
+    #expect(FilePaths.inSubfolder(root.appending(path: "Shared.swift"), of: root) == nil)
+    #expect(FilePaths.inSubfolder(URL(filePath: "/tmp/Bar.swift"), of: root) == nil)
+  }
 }

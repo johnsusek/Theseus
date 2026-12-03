@@ -733,7 +733,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private func openLink(_ link: Any) -> Bool {
     let isCommand = NSApp.currentEvent?.modifierFlags.contains(.command) == true
 
-    guard let url = FilePaths.target(ofLink: link, in: folder) else {
+    guard let target = FilePaths.target(ofLink: link, in: folder) else {
       guard let web = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else { return false }
 
       if isCommand || !["http", "https"].contains(web.scheme?.lowercased()) {
@@ -745,6 +745,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return true
     }
 
+    let url = FileManager.default.fileExists(atPath: target.path) ? target : FilePaths.inSubfolder(target, of: folder) ?? target
     var isFolder: ObjCBool = false
 
     if !FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) {

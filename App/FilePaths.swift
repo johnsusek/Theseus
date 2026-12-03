@@ -25,6 +25,18 @@ enum FilePaths {
     return path.isEmpty ? nil : resolve(path, in: base)
   }
 
+  /// A missing `url` under `base` found one folder down instead, as when the model writes a path relative to a subproject it changed
+  /// into. Nil unless exactly one subfolder has it.
+  static func inSubfolder(_ url: URL, of base: URL) -> URL? {
+    let root = base.standardizedFileURL.path + "/"
+    guard url.path.hasPrefix(root) else { return nil }
+
+    let relative = String(url.path.dropFirst(root.count))
+    let folders = (try? FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+    let matches = folders.map { $0.appending(path: relative) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+    return matches.count == 1 ? matches[0].standardizedFileURL : nil
+  }
+
   /// The path without a `#L12` fragment or a `:line` or `:line:column` suffix.
   private static func withoutLocation(_ path: String) -> String {
     var path = path
