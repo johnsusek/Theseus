@@ -193,6 +193,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard project == workspace.scratchDirectory || FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder) && isFolder.boolValue else { return done(nil) }
 
     nonisolated(unsafe) let done = done
+    // The window counts as open before the scan, so opening the folder from Finder meanwhile finds it instead of making another.
+    let host = ProjectWindowController(app: self, project: project)
+    windows.append(host)
 
     Task {
       var session: Session?
@@ -204,9 +207,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
       if let restored = session, conversation(for: restored) != nil { session = nil }
 
-      let host = ProjectWindowController(app: self, project: project)
-      windows.append(host)
-      host.show(ConversationController(app: self, host: host, session: session))
+      if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
+
       done(host.window)
     }
   }
