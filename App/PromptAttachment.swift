@@ -75,19 +75,24 @@ struct PromptAttachment: Equatable {
   /// The image as the API takes it: unchanged when it already fits, otherwise scaled down to JPEG.
   /// TIFF and other types the API does not read are converted to PNG when they fit.
   private static func sendable(_ data: Data, type: UTType) -> (data: Data, mediaType: String)? {
-    guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
 
-    let fitsEdge = max(image.width, image.height) <= largestEdge
+    let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+    let longest = max(properties?[kCGImagePropertyPixelWidth] as? Int ?? 0, properties?[kCGImagePropertyPixelHeight] as? Int ?? 0)
+    guard longest > 0 else { return nil }
 
-    if sentImageTypes.contains(type), data.count <= imageLimit, fitsEdge, let mediaType = type.preferredMIMEType { return (data, mediaType) }
+    if sentImageTypes.contains(type), data.count <= imageLimit, longest <= largestEdge, let mediaType = type.preferredMIMEType { return (data, mediaType) }
 
-    if fitsEdge, let png = encode(image, as: .png), png.count <= imageLimit { return (png, "image/png") }
+    // Re-encoded images take their EXIF orientation into the pixels, since PNG and the copies drop the tag.
+    let oriented = { (edge: Int) in
+      CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: edge, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary)
+    }
+
+    if longest <= largestEdge, let image = oriented(longest), let png = encode(image, as: .png), png.count <= imageLimit { return (png, "image/png") }
 
     // Halves the size until the JPEG fits, which a busy photo at 2048 px can miss.
     for edge in [scaledEdge, scaledEdge / 2, scaledEdge / 4] {
-      let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: edge, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
-
-      if let scaled = CGImageSourceCreateThumbnailAtIndex(source, 0, options), let jpeg = encode(scaled, as: .jpeg), jpeg.count <= imageLimit { return (jpeg, "image/jpeg") }
+      if let scaled = oriented(min(edge, longest)), let jpeg = encode(scaled, as: .jpeg), jpeg.count <= imageLimit { return (jpeg, "image/jpeg") }
     }
 
     return nil
