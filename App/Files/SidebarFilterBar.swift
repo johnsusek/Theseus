@@ -15,12 +15,15 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   private var followsFilters = false
 
   /// `title` and `action` are the + button's, left out for nil; a nil `target` sends the action up the responder chain. The controls
-  /// center in `height`.
-  init(newTitle title: String? = nil, action: Selector? = nil, target: AnyObject? = nil, height: CGFloat = 46) {
+  /// sit the prompt's margin above the bottom edge, so their bottoms line up with the prompt field's.
+  init(newTitle title: String? = nil, action: Selector? = nil, target: AnyObject? = nil) {
     super.init(frame: .zero)
     field.sendsSearchStringImmediately = true
     field.placeholderString = String(localized: .sidebarFilter)
     field.controlSize = .large
+    // The + button matches the field's height, and without these the two meet halfway and the field shrinks.
+    field.setContentHuggingPriority(.required, for: .vertical)
+    field.setContentCompressionResistancePriority(.required, for: .vertical)
     field.target = self
     field.action = #selector(queryChanged(_:))
     field.delegate = self
@@ -40,8 +43,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     row.translatesAutoresizingMaskIntoConstraints = false
     addSubview(row)
     NSLayoutConstraint.activate([
-      heightAnchor.constraint(equalToConstant: height),
-      row.centerYAnchor.constraint(equalTo: centerYAnchor),
+      row.topAnchor.constraint(equalTo: topAnchor, constant: ConversationView.promptMargin),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -ConversationView.promptMargin),
       row.leadingAnchor.constraint(equalTo: leadingAnchor),
       row.trailingAnchor.constraint(equalTo: trailingAnchor)
     ])

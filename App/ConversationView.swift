@@ -10,9 +10,6 @@ final class ConversationView: NSView {
   private let backdrop = NSBox()
   /// How far the prompt field sits above the bottom edge.
   static let promptMargin = 8.0
-  /// Twice the height of a one-line prompt field's middle above the bottom edge, so a bar this tall at a sidebar's bottom centers on
-  /// the same line.
-  static let promptBand = (promptMargin + PromptField.restingHeight / 2) * 2
   private let dropFrame = NSBox()
   var showsHistory: Bool {
     get { !historyPage.isHidden }

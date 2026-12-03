@@ -13,7 +13,7 @@ final class WindowFilters {
 final class SidebarContainer: NSViewController {
   let sessions: SessionSidebar
   let commands: SessionListCommands
-  private let filterBar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)), height: ConversationView.promptBand)
+  private let filterBar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
 
   init(sessions: SessionSidebar, commands: SessionListCommands) {
     self.sessions = sessions
