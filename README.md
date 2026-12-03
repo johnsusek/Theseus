@@ -6,9 +6,9 @@ Theseus is the best native Mac app for [Claude Code](https://code.claude.com). I
 
 ![A conversation where Claude explains two failing tests, edits scaler.py and asks to run the tests again](docs/screenshots/conversation.png)
 
-## Parity tracker
+## Theseus Tracker
 
-Compare features on `main`, browse transcript and tool coverage, and track changes in [the parity dashboard](https://johnsusek.github.io/Theseus/).
+[Theseus Tracker](https://johnsusek.github.io/Theseus/) compares Theseus `main` with Claude Code Desktop. Browse XML tag, transcript, and tool coverage, and follow release changes.
 
 ![Support counts for common and all XML tags and tools](docs/parity.svg)
 
