@@ -30,6 +30,8 @@ struct ProjectEntry: Equatable {
   let marks: [StatusMark]
   /// Sessions that need input.
   let waiting: Int
+  /// Sessions with replies not yet read.
+  let unread: Int
   /// When its newest session was last active, `distantPast` for a project with none.
   let lastActive: Date
   /// Whether a window shows it.
@@ -106,7 +108,7 @@ private func projectEntry(_ path: String, project: Project?, isOpen: Bool, scrat
   let folder = URL(filePath: path, directoryHint: .isDirectory)
   let sessions = project?.sessions ?? []
   let status = projectMarks(sessions)
-  return ProjectEntry(path: folder, name: projectTitle(folder, scratch: scratch), marks: status.marks, waiting: status.waiting, lastActive: sessions.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
+  return ProjectEntry(path: folder, name: projectTitle(folder, scratch: scratch), marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, lastActive: sessions.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
 }
 
 /// The projects popover's sections: every project with sessions, in a window or recent, whose folder `exists` (a project in a window
@@ -158,9 +160,6 @@ func projectSections(_ projects: [Project], open: [URL], recent: [URL], scratch:
     return sections
   }
 }
-
-/// How many marks the widest strip among `entries` holds; every item of one menu gets an image this wide, so names line up.
-func markSlots(_ entries: [ProjectEntry]) -> Int { entries.map(\.marks.count).max() ?? 0 }
 
 /// Sessions needing input across `projects`, which the Dock badge shows.
 @MainActor

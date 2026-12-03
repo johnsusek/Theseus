@@ -24,11 +24,11 @@ func statusStrip(_ marks: [StatusMark], slots: Int) -> NSImage? {
   return image
 }
 
-/// Items for each group of projects, separated: the name after its status strip, a badge counting the sessions that need input, and a
+/// Items for each group of projects, separated: the name after an orange dot when sessions need input, a badge counting them, and a
 /// check on `current`. Each item carries its folder.
 @MainActor
 func projectItems(_ groups: [[ProjectEntry]], current: URL?, action: Selector, target: AnyObject?) -> [NSMenuItem] {
-  let slots = markSlots(groups.flatMap(\.self))
+  let slots = groups.joined().contains { $0.waiting > 0 } ? 1 : 0
   var items: [NSMenuItem] = []
 
   for group in groups where !group.isEmpty {
@@ -39,7 +39,7 @@ func projectItems(_ groups: [[ProjectEntry]], current: URL?, action: Selector, t
       item.target = target
       item.representedObject = entry.path
       item.toolTip = entry.path.path
-      item.image = statusStrip(entry.marks, slots: slots)
+      item.image = statusStrip(entry.waiting > 0 ? [.waiting] : [], slots: slots)
       item.state = entry.path.path == current?.path ? .on : .off
       item.badge = entry.waiting > 0 ? NSMenuItemBadge(count: entry.waiting) : nil
 

@@ -1,7 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 
-/// The projects popover: every project with its folder icon, status strip and needs-input count, a check on the window's own, sorted,
+/// The projects popover: every project with its folder icon and unread count, a check on the window's own, sorted,
 /// grouped and filtered by its own settings, its rows acting like a menu's items. The filter field keeps the keyboard: arrows move the
 /// selection, Return or a click brings the project's window forward or opens one, Esc closes, and Tab moves on to the bar's buttons.
 /// The + button opens a folder. One is made per opening, so it stops following
@@ -21,7 +21,6 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
   private let grip = PopoverHeightGrip(key: "ProjectPickerHeight")
   private var sections: [ProjectSection]?
   private var rows: [Row] = []
-  private var slots = 0
   private var pointer: PointerSelection?
   private var query = ""
   /// Whether each folder exists, read once per opening.
@@ -121,7 +120,6 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
 
     let selected = entry(at: table.selectedRow)?.path ?? (self.sections == nil ? current : nil)
     self.sections = sections
-    slots = markSlots(sections.flatMap(\.entries))
     rows = sections.flatMap { section in (section.title.map { [Row.header($0)] } ?? []) + section.entries.map(Row.project) }
     table.reloadData()
 
@@ -199,18 +197,17 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
     }
 
     let cell = tableView.makeView(withIdentifier: ProjectCell.identifier, owner: nil) as? ProjectCell ?? ProjectCell()
-    cell.show(entry, isCurrent: entry.path.path == current.path, slots: slots)
+    cell.show(entry, isCurrent: entry.path.path == current.path)
     return cell
   }
 }
 
-/// A project's row: a check on the window's own project, the folder icon, the name, then its status strip and needs-input count.
+/// A project's row: a check on the window's own project, the folder icon, the name, then its unread count.
 private final class ProjectCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("ProjectCell")
   private let check = NSImageView()
   private let icon = NSImageView()
   private let name = cellLabel()
-  private let strip = NSImageView()
   private let count = cellLabel(.secondaryLabelColor)
 
   init() {
@@ -222,7 +219,7 @@ private final class ProjectCell: NSTableCellView {
     check.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
     count.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
 
-    let row = NSStackView(views: [check, icon, name, strip, count])
+    let row = NSStackView(views: [check, icon, name, count])
     row.spacing = 6
     row.setHuggingPriority(.defaultLow, for: .horizontal)
     row.translatesAutoresizingMaskIntoConstraints = false
@@ -240,14 +237,12 @@ private final class ProjectCell: NSTableCellView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ProjectCell is built in code") }
 
-  func show(_ entry: ProjectEntry, isCurrent: Bool, slots: Int) {
+  func show(_ entry: ProjectEntry, isCurrent: Bool) {
     check.alphaValue = isCurrent ? 1 : 0
     icon.image = folderIcon(entry.path)
     name.stringValue = entry.name
-    strip.image = statusStrip(entry.marks, slots: slots)
-    strip.isHidden = strip.image == nil
-    count.stringValue = entry.waiting > 0 ? "\(entry.waiting)" : ""
-    count.isHidden = entry.waiting == 0
+    count.stringValue = "\(entry.unread)"
+    count.isHidden = entry.unread == 0
     toolTip = entry.path.path
     setAccessibilityLabel(([entry.name] + entry.marks.map(\.title)).joined(separator: ", "))
   }

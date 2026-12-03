@@ -76,15 +76,7 @@ struct ProjectListTests {
 
     #expect(listing.shown.map { "\($0.name) \($0.waiting)" } == ["app 2", "lib 1"])
     #expect(waitingCount(projects) == 3)
-  }
-
-  @Test func everyItemOfAMenuIsAsWideAsItsWidestStrip() throws {
-    let projects = [try project("app", ["waiting", "running"]), try project("lib", ["unread"]), try project("doc", ["read"])]
-    let listing = projectListing(projects, open: [folder("doc")], recent: [], scratch: scratch)
-
-    #expect(markSlots(listing.shown + listing.recent) == 2)
-    #expect(markSlots(listing.shown.filter { $0.name != "app" }) == 1)
-    #expect(markSlots(listing.shown.filter { $0.name == "doc" }) == 0)
+    #expect(listing.shown.map(\.unread) == [0, 1])
   }
 
   func sections(_ projects: [Project], open: [URL] = [], recent: [URL] = [], style: ProjectListStyle = ProjectListStyle(), query: String = "", missing: Set<String> = []) -> [ProjectSection] {
