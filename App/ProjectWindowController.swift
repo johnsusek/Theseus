@@ -513,6 +513,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
+  private static let placedSidebarKey = "PlacedSidebar"
   let sidebar = SessionSidebar()
   let filters = WindowFilters()
   let container: SidebarContainer
@@ -524,7 +525,7 @@ final class ProjectSplitController: NSSplitViewController {
   /// The session on screen, whose files sidebar the toggle opens or closes.
   var sessionId: () -> String? = { nil }
   /// The first window's sidebar starts 300 points wide once the split view has a width; later ones take the last width set.
-  private var placesSidebar = false
+  private var placesSidebar = !UserDefaults.standard.bool(forKey: ProjectSplitController.placedSidebarKey)
 
   init(project: URL, servers: WindowServers, runner: PreviewServers) {
     slot = ConversationSlot(servers: servers, runner: runner)
@@ -558,7 +559,6 @@ final class ProjectSplitController: NSSplitViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
     splitView.autosaveName = Self.autosaveName
-    placesSidebar = UserDefaults.standard.object(forKey: "NSSplitView Subview Frames \(Self.autosaveName)") == nil
     sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
     filesItem.isCollapsed = true
   }
@@ -568,6 +568,7 @@ final class ProjectSplitController: NSSplitViewController {
     guard placesSidebar, splitView.bounds.width > 0 else { return }
 
     placesSidebar = false
+    UserDefaults.standard.set(true, forKey: Self.placedSidebarKey)
     splitView.setPosition(300, ofDividerAt: 0)
   }
 
