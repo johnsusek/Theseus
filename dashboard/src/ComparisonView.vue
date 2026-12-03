@@ -111,9 +111,6 @@ watch(
       <label class="search-field"
         >Search features<input v-model="query" type="search"
       /></label>
-      <div class="result-count" role="status">
-        {{ matches.length }} features
-      </div>
     </div>
     <StatusTabs v-model="support" label="Theseus support" :tabs="tabs" />
     <div class="panel">

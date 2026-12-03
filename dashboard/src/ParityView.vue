@@ -152,7 +152,6 @@ function inventorySource(entry: InventoryRow) {
           <option v-for="item in categories" :key="item">{{ item }}</option>
         </select></label
       >
-      <div class="result-count" role="status">{{ matches.length }} items</div>
     </div>
     <StatusTabs v-model="status" label="Theseus status" :tabs="tabs" />
     <div class="panel">
