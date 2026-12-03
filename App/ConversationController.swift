@@ -78,7 +78,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
     content.prompt.agents.target = self
     content.prompt.agents.action = #selector(showAgents(_:))
-    content.prompt.meter.onClick = { [unowned self] in showContext() }
+    content.prompt.meter.target = self
+    content.prompt.meter.action = #selector(showContext(_:))
     agentsPopover.onClose = { [unowned self] in refresh() }
 
     content.prompt.menus.menuItems = { [unowned self] kind in
@@ -520,7 +521,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   }
 
   /// The context ring's popover: how full the context is and what fills it.
-  private func showContext() {
+  @objc func showContext(_ sender: Any?) {
     let ring = content.prompt.meter
 
     contextPopover.open(MeterListController()) { popover in
