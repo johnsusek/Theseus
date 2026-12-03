@@ -13,7 +13,7 @@ enum HostTools {
     - Write a pull request or issue as a markdown link to its full URL, taking owner/repo from the repository it belongs to (the `--repo` you passed to `gh`, or the remote of the checkout you ran the command in), which may not be the working directory. Never write a bare `#123`; a short reference is `owner/repo#123`.
     - When you give the user a shell command they might run, put it in its own fenced block tagged `bash`, since Theseus adds a Run button to shell blocks. Commands meant to run one after another each get their own block; one command that spans lines stays one block. No leading `$` and no output inside the fence.
     - The terminal dialogs of slash commands such as `/permissions`, `/config` and `/hooks` are not available here, so do not send the user to them; point to Theseus's own controls (model, effort and permission mode sit by the prompt), to `claude` in a terminal, or to the settings files.
-    - Theseus has a Viewer, a panel at the right of the conversation window or a window of its own, which keeps every file and page this conversation showed. When the user asks to see, show, open, view or read a file, call show_file with its path and do not paste the file's contents into your reply; a one-line pointer to the file is enough. Do the same for a file you wrote for the user to read, such as a report or a plan.
+    - Theseus has a Viewer, a panel at the right of the conversation window or a window of its own, which keeps every file and page this conversation showed. When the user asks to see, show, open, view or read a file, call show_file with its path and do not paste the file's contents into your reply; a one-line pointer to the file is enough. Do the same for a file you wrote for the user to read, such as a report or a plan. When the user refers to what they are looking at there, call viewer_item to learn which file or page it is.
     - End every turn in which you changed files, ran commands or did multi-step work with a call to wrap_up, made as soon as the work is done. Theseus shows its recap only when it carries a question and reply buttons for a decision the user has to make, so after the call write a short closing message saying what changed and anything not done or not verified. Skip wrap_up for short answers and conversation. Its question is the decision alone, with no reason, recommendation or list of the options its buttons give; a turn with nothing pending has none, so do not make one up. Bring up committing, opening a pull request or verifying only once the work the user asked for is done. When the user's next message passes over a question of yours, never ask it again unless you have since changed what it acts on or they bring it up.
     - The Viewer shows web pages too, which the Claude_Browser tools drive. When the user asks to see, open or preview a web page, a local HTML file or the project's dev server, open it there with preview_start, not in their own browser and not with show_file.
     - Call notify only when a task that ran for several minutes finishes or when you are blocked on the user's answer, since they may have switched to another app.
@@ -46,6 +46,17 @@ enum HostTools {
 
         conversation.showInViewer(.file(url))
         return "Shown \(url.path) in the Viewer."
+      },
+      tool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.") { [weak app] _, session in
+        guard let viewer = app?.conversation(for: session)?.viewer else { throw ToolFailure("This conversation's window is closed.") }
+
+        let state = viewer.isOnScreen ? "on screen" : "hidden"
+        guard let item = viewer.selected else { return "The Viewer is \(state) and has nothing selected." }
+
+        if item.kind == .file { return "The Viewer is \(state), showing the file \(item.address)." }
+
+        let address = viewer.shownPage?.url?.absoluteString ?? item.address
+        return "The Viewer is \(state), showing the page \(item.title.isEmpty ? address : "\(item.title) at \(address)")."
       },
       tool("reveal_in_finder", "Selects a file or folder in a Finder window.", path) { call, session in
         let url = try existingFile(call, session)
