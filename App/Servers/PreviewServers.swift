@@ -513,7 +513,11 @@ final class PreviewServers {
       _ = try await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2))
       return true
     } catch {
-      return ![NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost, NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost].contains((error as NSError).code)
+      // Only errors that need a reply from the server mean something listens there.
+      let replied = [NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateNotYetValid,
+                     NSURLErrorServerCertificateHasUnknownRoot, NSURLErrorClientCertificateRejected, NSURLErrorClientCertificateRequired, NSURLErrorBadServerResponse,
+                     NSURLErrorZeroByteResource, NSURLErrorHTTPTooManyRedirects, NSURLErrorRedirectToNonExistentLocation, NSURLErrorUserAuthenticationRequired]
+      return replied.contains((error as NSError).code)
     }
   }
 
