@@ -159,8 +159,10 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     opensOutside(action) ? .cancel : .allow
   }
 
+  /// Only web addresses leave, so a page cannot open an app or a custom scheme through a click its script made.
   private func opensOutside(_ action: WKNavigationAction) -> Bool {
-    guard action.navigationType == .linkActivated, action.modifierFlags.contains(.command), let url = action.request.url else { return false }
+    guard action.navigationType == .linkActivated, action.modifierFlags.contains(.command), let url = action.request.url,
+          ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return false }
 
     NSWorkspace.shared.open(url)
     return true
