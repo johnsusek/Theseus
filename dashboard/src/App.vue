@@ -15,14 +15,7 @@ let inventories: { id: "xml" | "transcript" | "tools"; label: string }[] = [
   { id: "transcript", label: "Transcript" },
   { id: "tools", label: "Tools" },
 ];
-let links = [
-  { id: "comparison", label: "Features" },
-  ...inventories.map(({ id, label }) => ({ id: `parity/${id}`, label })),
-  { id: "progress", label: "Changes" },
-];
-let active = computed(() =>
-  view.value === "parity" ? hash.value : view.value || "comparison",
-);
+let showingChanges = computed(() => view.value === "progress");
 let latest = dashboard.scans[0];
 let artifact = new URL("./dashboard.html", window.location.href).href;
 
@@ -55,21 +48,16 @@ watch(
     <div class="frame masthead-inner">
       <a href="#comparison" class="brand">
         <img :src="appIcon" alt="" width="30" height="30" />
-        <span>Theseus <span class="brand-accent">Tracker</span></span>
+        <span>Theseus</span>
       </a>
       <nav class="navigation" aria-label="Dashboard">
         <a
-          v-for="link in links"
-          :key="link.id"
-          :href="`#${link.id}`"
-          :aria-current="
-            active === link.id
-              ? link.id === 'progress'
-                ? 'page'
-                : 'location'
-              : undefined
-          "
-          >{{ link.label }}</a
+          href="#comparison"
+          :aria-current="showingChanges ? undefined : 'page'"
+          >Tracker</a
+        >
+        <a href="#progress" :aria-current="showingChanges ? 'page' : undefined"
+          >Changes</a
         >
       </nav>
       <a class="repo-link" :href="dashboard.repository"
@@ -79,11 +67,7 @@ watch(
   </header>
 
   <main class="frame" id="dashboard-content" tabindex="-1">
-    <ChangesView
-      v-if="view === 'progress'"
-      id="progress"
-      :selected="selected"
-    />
+    <ChangesView v-if="showingChanges" id="progress" :selected="selected" />
     <template v-else>
       <h1 class="visually-hidden">Theseus Tracker</h1>
       <ComparisonView
