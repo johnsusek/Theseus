@@ -194,7 +194,7 @@ final class ServerCellView: NSTableCellView {
     logButton.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: String(localized: .serverShowLog))
     logButton.toolTip = String(localized: .serverShowLog)
     logButton.action = #selector(showLog)
-    openButton.image = NSImage(systemSymbolName: "safari", accessibilityDescription: String(localized: .serverOpenPageCommand))
+    openButton.image = NSImage(systemSymbolName: "globe", accessibilityDescription: String(localized: .serverOpenPageCommand))
     openButton.toolTip = String(localized: .serverOpenPageCommand)
     openButton.action = #selector(open)
 
