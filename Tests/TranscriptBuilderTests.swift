@@ -89,6 +89,19 @@ struct TranscriptBuilderTests {
     ])
   }
 
+  @Test func commandTagsReadAsTypedAndNotificationsHide() throws {
+    let command = "<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args>opus</command-args>"
+    let notification = "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n<summary>Background command done</summary>\n</task-notification>"
+    let shown = shapes(try transcript([
+      prompt(command), finished(), prompt("<local-command-stdout>Set model to opus</local-command-stdout>", at: "10:05:00"), finished(),
+      prompt("Go", at: "10:06:00"), said("Running."), prompt(notification, at: "10:06:30"), said("Done."), finished()
+    ]))
+
+    #expect(shown.contains("prompt(/model opus)"))
+    #expect(shown.contains("notice(terminal, Set model to opus)"))
+    #expect(!shown.contains { $0.contains("<") })
+  }
+
   @Test func wrapUpBecomesACardAfterTheTurnsReplies() throws {
     let wrapUp: JSONValue = ["recap": "Preview added.", "ask": "Commit it?", "actions": ["Commit", "Not yet", "Later"]]
     let frames = [prompt("Add a preview"), call("t1", wrapUpToolName, wrapUp), returned("t1", "Shown."), said("Added the preview."), finished()]

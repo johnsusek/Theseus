@@ -768,11 +768,25 @@ struct TranscriptBuilder {
     return rows
   }
 
-  /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude.
+  /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude. A slash
+  /// command reads as typed, and what a local one printed as a notice.
   private func promptKind(_ prompt: String, images: [Thumbnail], origin: String?, id: String) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
-    let prompt = prompt.replacing(/<system-reminder>[\s\S]*?<\/system-reminder>/, with: "").withoutPasteTags
+    // A notification that lands mid-turn has no origin, so its tags are dropped here too.
+    var prompt = prompt.replacing(/<(system-reminder|task-notification|local-command-caveat)>[\s\S]*?<\/\1>/, with: "").withoutPasteTags
+
+    if let output = prompt.firstMatch(of: /<local-command-(stdout|stderr)>([\s\S]*?)<\/local-command-\1>/) {
+      let text = String(output.2).replacing(/\u{1B}\[[0-9;]*[A-Za-z]/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !text.isEmpty else { return nil }
+
+      return .notice(symbol: "terminal", text: oneLine(text, limit: 120), source: text)
+    }
+
+    if let name = prompt.firstMatch(of: /<command-name>([^<]*)<\/command-name>/) {
+      let arguments = prompt.firstMatch(of: /<command-args>([\s\S]*?)<\/command-args>/).map { String($0.1) } ?? ""
+      prompt = [String(name.1), arguments].filter { !$0.isEmpty }.joined(separator: " ")
+    }
 
     guard !prompt.allSatisfy(\.isWhitespace) || !images.isEmpty else { return nil }
 
