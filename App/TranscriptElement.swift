@@ -495,8 +495,9 @@ struct TranscriptBuilder {
 
     // Agents still running after their turn, other than those the task list card counts under its step.
     let shownInCard = card.contains { $0.state == .waiting }
+    let currentStep = plan.steps.firstIndex { $0.status == .inProgress }
     let working = isLastRunning || !input.isLive ? 0 : context.agents.values.count { task in
-      task.kind == .agent && task.parentId == nil && task.status.isActive && !(shownInCard && plan.agentSteps[task.id] == plan.steps.firstIndex { $0.status == .inProgress })
+      task.kind == .agent && task.parentId == nil && task.status.isActive && !(shownInCard && currentStep != nil && plan.agentSteps[task.id] == currentStep)
     }
     let isQueuedBehind = isLastRunning && turns.last?.prompt != nil
     let tail = Tail(prefixCount: elements.count, running: running, context: context, placed: placed, showsActivity: showsActivity, isQueuedBehind: isQueuedBehind, working: working)
