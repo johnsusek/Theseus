@@ -2,11 +2,9 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { dashboard, type Feature } from "./data";
 import SortHeading from "./SortHeading.vue";
-import TablePager from "./TablePager.vue";
 import { useTable } from "./useTable";
 
 let props = defineProps<{ selected: string }>();
-let query = ref("");
 let support = ref("");
 let supportLabels = dashboard.supportLabels;
 let tabs = [
@@ -19,34 +17,19 @@ let tabs = [
     ).length,
   })),
 ];
-let matches = computed(() => {
-  let term = query.value.trim().toLowerCase();
-
-  return dashboard.features.filter(
-    (feature) =>
-      (!support.value || feature.supportStatus === support.value) &&
-      (!term ||
-        [
-          feature.name,
-          feature.group,
-          feature.section,
-          feature.desktop,
-          feature.highlight,
-          ...(feature.notes ?? []),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(term)),
-  );
+let matches = computed(() =>
+  support.value
+    ? dashboard.features.filter(
+        (feature) => feature.supportStatus === support.value,
+      )
+    : dashboard.features,
+);
+let { sort, sortBy, directionFor, rows } = useTable(matches, {
+  name: (feature) => feature.name,
+  support: (feature) => supportLabels[feature.supportStatus],
+  desktop: (feature) => feature.desktop ?? "Unverified",
+  scope: (feature) => (feature.support === "none" ? "" : (feature.scope ?? "")),
 });
-let { sort, sortBy, directionFor, rows, page, pageSize, pageCount, showRow } =
-  useTable(matches, {
-    name: (feature) => feature.name,
-    support: (feature) => supportLabels[feature.supportStatus],
-    desktop: (feature) => feature.desktop ?? "Unverified",
-    scope: (feature) =>
-      feature.support === "none" ? "" : (feature.scope ?? ""),
-  });
 let sections = computed(() => {
   if (sort.value) return [{ group: "", title: "", rows: rows.value }];
 
@@ -75,11 +58,9 @@ watch(
     if (!id) return;
 
     if (!matches.value.some((feature) => feature.id === id)) {
-      query.value = "";
       support.value = "";
     }
 
-    showRow((feature) => feature.id === id);
     await nextTick();
     document
       .getElementById(`feature-${id}`)
@@ -91,21 +72,8 @@ watch(
 
 <template>
   <section class="view" aria-labelledby="comparison-heading">
-    <h1 id="comparison-heading" class="visually-hidden">Feature comparison</h1>
+    <h1 id="comparison-heading" class="visually-hidden">Features</h1>
     <div class="panel comparison-panel">
-      <TablePager
-        v-model:page="page"
-        v-model:page-size="pageSize"
-        :page-count="pageCount"
-      >
-        <template #controls>
-          <label class="search-field comparison-search"
-            ><span class="visually-hidden">Search features</span
-            ><input v-model="query" type="search" placeholder="Search features"
-          /></label>
-        </template>
-        {{ matches.length }} of {{ dashboard.features.length }} features
-      </TablePager>
       <div class="status-tabs" role="group" aria-label="Theseus support">
         <button
           v-for="tab in tabs"
@@ -115,13 +83,16 @@ watch(
           :aria-pressed="support === tab.status"
           @click="support = tab.status"
         >
-          <span
-            v-if="tab.status"
-            class="dot"
-            :data-tone="tab.status"
-            aria-hidden="true"
-          ></span
-          >{{ tab.label }} <span class="tab-count">{{ tab.count }}</span>
+          <span class="tab-label"
+            ><span
+              v-if="tab.status"
+              class="dot"
+              :data-tone="tab.status"
+              aria-hidden="true"
+            ></span
+            >{{ tab.label }}</span
+          >
+          <strong class="tab-count">{{ tab.count }}</strong>
         </button>
       </div>
 

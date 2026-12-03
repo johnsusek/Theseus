@@ -2,7 +2,6 @@
 import { computed } from "vue";
 import { dashboard, formatDate, sourceLabels } from "./data";
 import SortHeading from "./SortHeading.vue";
-import TablePager from "./TablePager.vue";
 import { useTable } from "./useTable";
 
 let props = defineProps<{ selected: string }>();
@@ -15,15 +14,12 @@ let previous = computed(() =>
   dashboard.scans.find((entry) => entry.id === scan.value.previous),
 );
 let changes = computed(() => scan.value.changes);
-let { sortBy, directionFor, rows, page, pageSize, pageCount } = useTable(
-  changes,
-  {
-    change: (entry) => entry.change,
-    item: (entry) => entry.id,
-    before: (entry) => sourceText(entry.before),
-    after: (entry) => sourceText(entry.after),
-  },
-);
+let { sortBy, directionFor, rows } = useTable(changes, {
+  change: (entry) => entry.change,
+  item: (entry) => entry.id,
+  before: (entry) => sourceText(entry.before),
+  after: (entry) => sourceText(entry.after),
+});
 
 function sourceText(sources: string[]) {
   return sources.map((source) => sourceLabels[source]).join(", ");
@@ -36,16 +32,16 @@ function chooseScan(event: Event) {
 </script>
 
 <template>
-  <section class="view" aria-labelledby="progress-heading">
+  <section class="view" aria-labelledby="changes-heading">
     <div class="section-head">
       <div>
-        <h1 id="progress-heading">Progress</h1>
+        <h1 id="changes-heading">Changes</h1>
         <p class="subtle">
           Theseus releases and changes in the official bundles.
         </p>
       </div>
     </div>
-    <div class="progress-grid">
+    <div class="changes-grid">
       <section class="panel scan-panel" aria-labelledby="scan-heading">
         <div class="panel-heading">
           <div>
@@ -77,12 +73,7 @@ function chooseScan(event: Event) {
           </p>
           <p v-else class="subtle">This is the first reviewed scan.</p>
           <div v-if="changes.length" class="scan-changes">
-            <TablePager
-              v-model:page="page"
-              v-model:page-size="pageSize"
-              :page-count="pageCount"
-              >{{ changes.length }} changes</TablePager
-            >
+            <p class="result-count">{{ changes.length }} changes</p>
             <div class="table-scroll">
               <table>
                 <thead>
@@ -143,19 +134,6 @@ function chooseScan(event: Event) {
               <dd>{{ scan.counts.sentence ?? 0 }}</dd>
             </div>
           </dl>
-          <details class="wording">
-            <summary>Tracked wording</summary>
-            <ul>
-              <li v-for="(present, marker) in scan.wording" :key="marker">
-                <code>{{ marker }}</code><span
-                  class="status"
-                  :data-tone="present ? 'handled' : 'partial'"
-                  >{{ present ? "Found" : "Missing" }}</span
-                >
-              </li>
-            </ul>
-          </details>
-          <a class="text-link" href="#parity">Browse the latest inventory</a>
         </div>
       </section>
 

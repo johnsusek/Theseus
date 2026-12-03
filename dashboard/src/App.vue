@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import ComparisonView from "./ComparisonView.vue";
 import ParityView from "./ParityView.vue";
-import ProgressView from "./ProgressView.vue";
+import ChangesView from "./ChangesView.vue";
 import { dashboard, formatDate } from "./data";
 import appIcon from "../../App/AppIcon.icon/Assets/labyrinth.svg?inline";
 
@@ -11,9 +11,9 @@ let view = computed(() => hash.value.split("/")[0]);
 let selected = computed(() => hash.value.split("/")[1] ?? "");
 let standalone = document.documentElement.hasAttribute("data-standalone");
 let tabs = [
-  { id: "comparison", label: "Comparison" },
+  { id: "comparison", label: "Features" },
   { id: "parity", label: "Parity" },
-  { id: "progress", label: "Progress" },
+  { id: "progress", label: "Changes" },
 ];
 let active = computed(
   () => tabs.find((tab) => tab.id === view.value)?.id ?? "comparison",
@@ -59,8 +59,8 @@ onUnmounted(() => window.removeEventListener("hashchange", syncHash));
 
   <main class="frame" id="dashboard-content" tabindex="-1">
     <ComparisonView v-if="active === 'comparison'" :selected="selected" />
-    <ParityView v-else-if="active === 'parity'" />
-    <ProgressView v-else :selected="selected" />
+    <ParityView v-else-if="active === 'parity'" :selected="selected" />
+    <ChangesView v-else :selected="selected" />
 
     <footer class="site-footer">
       <p>
@@ -69,7 +69,7 @@ onUnmounted(() => window.removeEventListener("hashchange", syncHash));
       </p>
       <div v-if="!standalone" class="download-links" aria-label="Downloads">
         <a :href="artifact" download>Standalone HTML</a>
-        <a href="./comparison.md" download>Comparison Markdown</a>
+        <a href="./comparison.md" download>Features Markdown</a>
         <a href="./official-app-report.md" download>Official scan Markdown</a>
         <a href="./data.json" download>JSON</a>
       </div>

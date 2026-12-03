@@ -238,18 +238,12 @@ select {
 .search-field {
   flex: 1 1 200px;
 }
-.comparison-search {
-  max-width: 28rem;
-}
-.comparison-panel .table-toolbar {
-  padding-block: 12px;
-}
 .status-tabs {
   display: flex;
   gap: 3px;
   overflow-x: auto;
   padding: 4px 12px 0;
-  border-block: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
   background: #edf2f8;
 }
 .status-tab {
@@ -265,12 +259,15 @@ select {
   background: transparent;
   font-size: 13px;
   font-weight: 600;
+  text-decoration: none;
 }
 .status-tab:hover,
-.status-tab[aria-pressed="true"] {
+.status-tab[aria-pressed="true"],
+.status-tab[aria-current] {
   color: var(--accent);
 }
-.status-tab[aria-pressed="true"] {
+.status-tab[aria-pressed="true"],
+.status-tab[aria-current] {
   border-color: var(--line);
   background: #f5f7fb;
   box-shadow: inset 0 2px var(--accent);
@@ -278,10 +275,36 @@ select {
 .status-tab:focus-visible {
   outline-offset: -2px;
 }
+.comparison-panel .status-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  padding: 9px 10px 0;
+}
+.comparison-panel .status-tab {
+  display: grid;
+  justify-items: start;
+  min-height: 66px;
+  padding: 9px 12px;
+  border-color: var(--line);
+  background: #f8fafc;
+  text-align: left;
+}
+.comparison-panel .status-tab:hover,
+.comparison-panel .status-tab[aria-pressed="true"] {
+  border-color: #8fb1d9;
+  background: var(--paper);
+}
+.tab-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .tab-count {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 680;
+  line-height: 1;
 }
 .status-tabs + .table-scroll thead th {
   border-block-start: 0;
@@ -302,6 +325,7 @@ select {
   white-space: nowrap;
 }
 .result-count {
+  padding: 0 17px 11px;
   font-size: 13px;
   color: var(--muted);
 }
@@ -440,11 +464,13 @@ summary {
   border-top: 1px solid var(--line);
 }
 
+.parity-coverage {
+  margin-bottom: 18px;
+}
 .chart-panel {
   display: grid;
   gap: 15px;
   padding: 17px;
-  margin-bottom: 18px;
 }
 .legend,
 .legend span {
@@ -498,38 +524,7 @@ summary {
 .inventory-table th:first-child {
   width: 43%;
 }
-.table-toolbar,
-.pagination,
-.pagination label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.table-toolbar {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  padding: 0 17px 11px;
-}
-.pagination {
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--muted);
-}
-.pagination label {
-  white-space: nowrap;
-}
-.pagination button {
-  background: #f5f8fc;
-  border: 1px solid #c7d3e0;
-  color: var(--ink);
-  border-radius: 6px;
-  padding: 6px 11px;
-}
-.pagination button:disabled {
-  opacity: 0.5;
-}
-
-.progress-grid {
+.changes-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   gap: 16px;
@@ -565,7 +560,7 @@ summary {
 .scan-changes {
   margin-block: 12px;
 }
-.scan-changes .table-toolbar {
+.scan-changes .result-count {
   padding-inline: 0;
 }
 .scan-changes table {
@@ -595,23 +590,10 @@ summary {
   font-size: 23px;
   font-weight: 680;
 }
-.wording {
-  margin-bottom: 14px;
-}
-.wording ul,
-.releases {
-  padding: 0;
-  list-style: none;
-}
-.wording li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  justify-content: space-between;
-  padding: 5px 0;
-}
 .releases {
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .releases > li {
   padding: 15px 17px;
@@ -659,8 +641,11 @@ summary {
 }
 
 @media (max-width: 880px) {
-  .progress-grid {
+  .changes-grid {
     grid-template-columns: 1fr;
+  }
+  .comparison-panel .status-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -700,7 +685,7 @@ summary {
   .search-field {
     flex-basis: 100%;
   }
-  .table-toolbar {
+  .result-count {
     padding-inline: 11px;
   }
   .shared-filter {
@@ -709,5 +694,11 @@ summary {
   .panel-heading label,
   .panel-heading select {
     max-width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .comparison-panel .status-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
