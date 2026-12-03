@@ -14,7 +14,7 @@ extension NSToolbarItem.Identifier {
 
 /// The Viewer's controls in one window's toolbar, one group item over the Viewer in a project window or in the Viewer's own window.
 /// The group holds what the selection can use: back, forward, reload and the address for a page; the file's proxy, and Find for
-/// Markdown, for a file. The thumbnails toggle sits at the right end.
+/// Markdown, for a file. The thumbnails toggle is a toolbar item of its own, hidden with the group.
 @MainActor
 final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate {
   enum Content {
@@ -68,16 +68,23 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
     search.widthAnchor.constraint(equalToConstant: 180).isActive = true
   }
 
-  /// A new group for `identifier`, or nil for one that is not the Viewer's. Only a group for the toolbar, not for its customization
-  /// palette, holds the Viewer's controls.
+  /// A new item for `identifier`, or nil for one that is not the Viewer's. Only items for the toolbar, not for its customization
+  /// palette, hold the Viewer's controls.
   func item(_ identifier: NSToolbarItem.Identifier, forToolbar: Bool) -> NSToolbarItem? {
+    if identifier == .viewerThumbnails {
+      guard forToolbar else { return Self.button(.viewerThumbnails) }
+
+      apply()
+      return thumbnails
+    }
+
     guard identifier == .viewerControls else { return nil }
 
     let group = NSToolbarItemGroup(itemIdentifier: identifier)
     group.label = String(localized: .toolbarViewer)
 
     guard forToolbar else {
-      group.subitems = [Self.button(.viewerBack), Self.button(.viewerForward), Self.button(.viewerReload), Self.button(.viewerThumbnails)]
+      group.subitems = [Self.button(.viewerBack), Self.button(.viewerForward), Self.button(.viewerReload)]
       return group
     }
 
@@ -119,7 +126,7 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
     case .address:
       if !editing { address.stringValue = "" }
 
-      shown = [addressItem, thumbnails]
+      shown = [addressItem]
     case .page(let page, let canGoBack, let canGoForward, let isLoading):
       let label = String(localized: isLoading ? .menuViewerStopLoading : .menuViewerReloadPage)
 
@@ -131,17 +138,16 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
       if !editing { address.stringValue = page }
 
       address.toolTip = page
-      shown = [back, forward, reload, addressItem, thumbnails]
+      shown = [back, forward, reload, addressItem]
     case .file(let url, let isMarkdown):
       proxy.url = url
       shown = [editing ? addressItem : proxyItem]
 
       if isMarkdown { shown.append(findItem) }
-
-      shown.append(thumbnails)
     }
 
     separator?.isHidden = !isShown
+    thumbnails.isHidden = !isShown
     guard let group else { return }
 
     group.isHidden = !isShown
