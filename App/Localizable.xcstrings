@@ -4269,6 +4269,17 @@
         }
       }
     },
+    "toolbar.project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
+          }
+        }
+      }
+    },
     "toolbar.servers": {
       "extractionState": "manual",
       "localizations": {
@@ -4276,6 +4287,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Servers"
+          }
+        }
+      }
+    },
+    "toolbar.session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session"
           }
         }
       }

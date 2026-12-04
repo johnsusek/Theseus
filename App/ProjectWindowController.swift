@@ -73,8 +73,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.commandTarget = self
     files.onPreview = { [unowned self] url in current?.showInViewer(.file(url)) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self, planMeter: { [unowned self] in planMeter })
-    projectPopover.onClose = { [unowned self] in chrome?.breadcrumb.project.isOpen = false }
-    sessionPopover.onClose = { [unowned self] in chrome?.breadcrumb.session.isOpen = false }
+    projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
+    sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
     keepCurrent(self) { $0.refreshSidebar() }
     keepCurrent(self) { $0.retitle() }
     keepCurrent(self) { host in
@@ -345,7 +345,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     projectPopover.open(picker) { popover in
       picker.onDone = { [weak popover] in popover?.close() }
-      present(popover, at: chrome?.breadcrumb.project)
+      present(popover, at: chrome?.crumbs.map(\.project))
     }
   }
 
@@ -356,15 +356,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sessionPopover.open(sessionPicker) { popover in
       sessionPicker.prepare(current: current?.session)
       refreshSidebar()
-      present(popover, at: chrome?.breadcrumb.session)
+      present(popover, at: chrome?.crumbs.map(\.session))
     }
   }
 
-  /// Hangs `popover` from the breadcrumb `segment`, or from the top middle of the window while the breadcrumb is not on screen.
-  private func present(_ popover: NSPopover, at segment: BreadcrumbSegment?) {
+  /// Hangs `popover` from the first of `segments` in the toolbar, or from the top middle of the window while none is on screen.
+  private func present(_ popover: NSPopover, at segments: [BreadcrumbSegment]?) {
     guard let window, let content = window.contentView else { return }
 
-    if let segment, segment.window === window, window.toolbar?.isVisible == true {
+    if let segment = segments?.first(where: { $0.window === window }), window.toolbar?.isVisible == true {
       segment.isOpen = true
       popover.show(relativeTo: segment.bounds, of: segment, preferredEdge: segment.isFlipped ? .maxY : .minY)
       return
@@ -410,7 +410,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let title = String(localized: .windowTitle(project: projectName, conversation: conversation))
 
-    chrome?.breadcrumb.show(project: projectName, icon: folderIcon(project), session: conversation)
+    let icon = folderIcon(project)
+
+    for crumb in chrome?.crumbs ?? [] { crumb.show(project: projectName, icon: icon, session: conversation) }
 
     if window?.title != title { window?.title = title }
   }

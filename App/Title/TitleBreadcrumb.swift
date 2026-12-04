@@ -1,13 +1,14 @@
 import AppKit
 
 /// The window's place, a toolbar item: the project's folder icon and name, a chevron, then the conversation on screen. Each
-/// half opens its popover and stays lit while it is open. The text dims while the window is not main.
+/// half opens its popover and stays lit while it is open. The text dims while the window is not main. The optional Project and
+/// Session items are breadcrumbs that show one half.
 final class TitleBreadcrumb: NSView {
   let project = BreadcrumbSegment(action: #selector(ProjectWindowController.switchProject(_:)))
   let session = BreadcrumbSegment(action: #selector(ProjectWindowController.switchSession(_:)))
   private var mainObservers: [NSObjectProtocol] = []
 
-  init() {
+  init(project showsProject: Bool = true, session showsSession: Bool = true) {
     super.init(frame: .zero)
     let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil) ?? NSImage())
     chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
@@ -15,7 +16,7 @@ final class TitleBreadcrumb: NSView {
     session.label.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
     session.label.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
 
-    let row = NSStackView(views: [project, chevron, session])
+    let row = NSStackView(views: (showsProject ? [project] : []) + (showsProject && showsSession ? [chevron] : []) + (showsSession ? [session] : []))
     row.spacing = 0
     row.translatesAutoresizingMaskIntoConstraints = false
     addSubview(row)

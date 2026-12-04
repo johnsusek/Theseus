@@ -9,6 +9,8 @@ extension NSToolbarItem.Identifier {
   static let servers = NSToolbarItem.Identifier("servers")
   static let changes = NSToolbarItem.Identifier("changes")
   static let titleBreadcrumb = NSToolbarItem.Identifier("titleBreadcrumb")
+  static let projectPicker = NSToolbarItem.Identifier("projectPicker")
+  static let sessionPicker = NSToolbarItem.Identifier("sessionPicker")
   static let sessionBack = NSToolbarItem.Identifier("sessionBack")
   static let sessionForward = NSToolbarItem.Identifier("sessionForward")
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
@@ -25,6 +27,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .space, .titleBreadcrumb, .changes, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerControls, .flexibleSpace, .viewerThumbnails, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
+  let projectCrumb = TitleBreadcrumb(session: false)
+  let sessionCrumb = TitleBreadcrumb(project: false)
+  var crumbs: [TitleBreadcrumb] { [breadcrumb, projectCrumb, sessionCrumb] }
   private unowned let servers: WindowServers
   private unowned let split: ProjectSplitController
   private unowned let host: ProjectWindowController
@@ -71,15 +76,21 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
 
-  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.newConversation, .sidebarOrder, .sidebarFilter, .space] }
+  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems + [.newConversation, .projectPicker, .sessionPicker, .sidebarOrder, .sidebarFilter, .space] }
 
   private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
 
   func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-    if itemIdentifier == .titleBreadcrumb {
+    let crumbItems: [NSToolbarItem.Identifier: (TitleBreadcrumb, String)] = [
+      .titleBreadcrumb: (breadcrumb, String(localized: .toolbarBreadcrumb)),
+      .projectPicker: (projectCrumb, String(localized: .toolbarProject)),
+      .sessionPicker: (sessionCrumb, String(localized: .toolbarSession))
+    ]
+
+    if let (crumb, title) = crumbItems[itemIdentifier] {
       let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-      item.view = breadcrumb
-      item.paletteLabel = String(localized: .toolbarBreadcrumb)
+      item.view = crumb
+      item.paletteLabel = title
       item.visibilityPriority = .high
       return item
     }
