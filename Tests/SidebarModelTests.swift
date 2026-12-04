@@ -104,7 +104,7 @@ struct SidebarModelTests {
 
     #expect(shown.sections.map(\.title) == ["Pinned", "Working"])
     #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["old-pinned", "parent"])
-    #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["child", "recent-idle"])
+    #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["recent-idle", "child"])
   }
 
   @Test func messageAgeShowsEverySubsessionOfARecentSession() {
@@ -122,7 +122,7 @@ struct SidebarModelTests {
     }
 
     #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["recent"])
-    #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["undated", "old"])
+    #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["old", "undated"])
   }
 
   @Test func lastMessageDateReadsPastNewerMetadataAndToolTraffic() throws {

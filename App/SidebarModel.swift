@@ -29,7 +29,7 @@ enum SidebarStatus: Int, CaseIterable, Codable {
   }
 }
 
-/// How a conversation window's sidebar lists and draws sessions. Pinned sessions always come first, and subsessions always nest under their parent.
+/// How a conversation window's sidebar lists and draws sessions. Pinned sessions always come first, and subsessions always nest under their parent, oldest first.
 struct SidebarStyle: Codable, Equatable {
   enum Grouping: Int, CaseIterable, Codable {
     case none, date, status
@@ -183,7 +183,7 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
     let id = ObjectIdentifier(session)
     let status = SidebarStatus(session)
     let recent = underRecent || session.isPinned || cutoff.map { start in messageDate(session).map { $0 >= start } ?? false } ?? true
-    let shown = session.children.filter { includes($0, underRecent: recent) }
+    let shown = session.children.filter { includes($0, underRecent: recent) }.sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
     let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true
     let matches = recent && found
 
