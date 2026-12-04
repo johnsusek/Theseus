@@ -13,7 +13,7 @@ final class PromptAttachmentStrip: NSView {
 
       for view in stack.arrangedSubviews { view.removeFromSuperview() }
 
-      for attachment in attachments { stack.addArrangedSubview(AttachmentTile(attachment) { [unowned self] in onRemove(attachment.id) }) }
+      for attachment in attachments { stack.addArrangedSubview(AttachmentTile(url: attachment.url, imageData: attachment.imageData) { [unowned self] in onRemove(attachment.id) }) }
     }
   }
 
@@ -46,12 +46,14 @@ final class PromptAttachmentStrip: NSView {
 }
 
 /// An image fills its tile; any other file shows its Quick Look thumbnail or icon over its name.
-private final class AttachmentTile: NSView {
+/// The draft's tiles have a button that removes them; a sent prompt's, in the transcript, have none.
+final class AttachmentTile: NSView {
   private let picture = NSImageView()
   private let remove = NSButton()
-  private let onRemove: () -> Void
+  private let onRemove: (() -> Void)?
 
-  init(_ attachment: PromptAttachment, onRemove: @escaping () -> Void) {
+  /// `url` is nil for an image pasted from the clipboard.
+  init(url: URL?, imageData: Data?, onRemove: (() -> Void)? = nil) {
     self.onRemove = onRemove
     super.init(frame: .zero)
     let size = PromptAttachmentStrip.tileSize
@@ -60,10 +62,10 @@ private final class AttachmentTile: NSView {
     well.layer?.cornerRadius = 8
     well.layer?.masksToBounds = true
     well.layer?.borderWidth = 0.5
-    toolTip = attachment.name
+    toolTip = url?.lastPathComponent
     setAccessibilityElement(true)
     setAccessibilityRole(.image)
-    setAccessibilityLabel(attachment.name ?? String(localized: .promptPastedImage))
+    setAccessibilityLabel(url?.lastPathComponent ?? String(localized: .promptPastedImage))
 
     remove.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: String(localized: .promptRemoveAttachment))?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .regular).applying(.init(paletteColors: [.white, .black.withAlphaComponent(0.6)])))
     remove.isBordered = false
@@ -71,6 +73,7 @@ private final class AttachmentTile: NSView {
     remove.target = self
     remove.action = #selector(pressRemove)
     remove.toolTip = String(localized: .promptRemoveAttachment)
+    remove.isHidden = onRemove == nil
 
     for view in [well, remove] {
       view.translatesAutoresizingMaskIntoConstraints = false
@@ -89,13 +92,13 @@ private final class AttachmentTile: NSView {
       remove.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2)
     ])
 
-    if let data = attachment.imageData {
+    if let imageData {
       well.layer?.contentsGravity = .resizeAspectFill
-      well.layer?.contents = NSImage(data: data)
+      well.layer?.contents = NSImage(data: imageData)
       return
     }
 
-    let name = NSTextField(labelWithString: attachment.name ?? "")
+    let name = NSTextField(labelWithString: url?.lastPathComponent ?? "")
     name.font = .systemFont(ofSize: 9)
     name.textColor = .secondaryLabelColor
     name.alignment = .center
@@ -115,7 +118,7 @@ private final class AttachmentTile: NSView {
       name.trailingAnchor.constraint(equalTo: well.trailingAnchor, constant: -3),
       name.bottomAnchor.constraint(equalTo: well.bottomAnchor, constant: -4)
     ])
-    guard let url = attachment.url else { return }
+    guard let url else { return }
 
     picture.image = NSWorkspace.shared.icon(forFile: url.path)
     let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 32, height: 32), scale: NSScreen.main?.backingScaleFactor ?? 2, representationTypes: .thumbnail)
@@ -134,5 +137,5 @@ private final class AttachmentTile: NSView {
 
   override var wantsUpdateLayer: Bool { true }
 
-  @objc private func pressRemove() { onRemove() }
+  @objc private func pressRemove() { onRemove?() }
 }

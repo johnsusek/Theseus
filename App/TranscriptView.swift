@@ -135,6 +135,9 @@ final class TranscriptView: NSView {
       let size = TranscriptStyle.promptImageSize(images[index])
       return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.compactMap(previewFile), at: index) } }
     }
+    renderer.promptFile = { url in
+      ViewAttachment(size: NSSize(width: PromptAttachmentStrip.tileSize, height: PromptAttachmentStrip.tileSize)) { AttachmentTile(url: url, imageData: nil) }
+    }
     renderer.picture = { image, width in
       let size = SentImageView.size(of: image, columnWidth: width)
       return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0)], at: 0) } }
@@ -464,7 +467,9 @@ final class TranscriptView: NSView {
     promptActions?.removeFromSuperview()
     promptActions = nil
 
-    guard let element, case .prompt(let prompt, _, _) = element.kind, let bubble = frame(of: element.id) else { return }
+    guard let element, case .prompt(let text, _, let files, _) = element.kind, let bubble = frame(of: element.id) else { return }
+
+    let prompt = PromptAttachment.text(text, paths: files.map(\.path))
 
     // Only a turn's opening prompt has a place in the session to fork from; a prompt taken mid-turn or still being sent offers Copy alone.
     let turn = element.id.hasSuffix("/prompt") && canFork ? element.turn : nil
@@ -541,7 +546,7 @@ final class TranscriptView: NSView {
     var file: String?
 
     switch text.element(at: offset)?.kind {
-    case .prompt(let text, _, _): source = CopySource(title: "Copy Prompt", text: text)
+    case .prompt(let text, _, let files, _): source = CopySource(title: "Copy Prompt", text: PromptAttachment.text(text, paths: files.map(\.path)))
     case .notice(_, _, let text) where !text.isEmpty: source = CopySource(title: "Copy Prompt", text: text)
     case .reply(let text): source = CopySource(title: "Copy Reply", text: text)
     case .tool(let row):

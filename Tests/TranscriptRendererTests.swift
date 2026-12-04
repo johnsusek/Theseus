@@ -1,6 +1,13 @@
 import AppKit
 import Testing
 
+/// An attachment as wide as the transcript makes it, so a row of them can be measured.
+private func sized(_ size: NSSize) -> NSTextAttachment {
+  let attachment = NSTextAttachment()
+  attachment.bounds = CGRect(origin: .zero, size: size)
+  return attachment
+}
+
 @MainActor
 struct TranscriptRendererTests {
   let renderer = TranscriptRenderer(columnWidth: 720)
@@ -54,6 +61,8 @@ struct TranscriptRendererTests {
   }
 
   @Test func promptImagesSitAboveTheBubbleAtTheRightEdge() {
+    var renderer = self.renderer
+    renderer.promptImage = { images, index in sized(TranscriptStyle.promptImageSize(images[index])) }
     let image = Thumbnail(id: "p/0", data: Data())
     let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Which?", images: [image, image]), spacing: 22))
     let alone = renderer.attributedString(for: TranscriptElement(id: "q", kind: .prompt("", images: [image])))
@@ -64,6 +73,18 @@ struct TranscriptRendererTests {
     #expect(text.attribute(.decoration, at: 0, effectiveRange: nil) == nil)
     #expect((text.attribute(.decoration, at: 4, effectiveRange: nil) as? DecorationValue)?.decoration.fill == .bubble)
     #expect(alone.string == "\u{FFFC}\n")
+  }
+
+  @Test func promptFilesFollowItsImagesAboveTheBubble() {
+    var renderer = self.renderer
+    renderer.promptImage = { images, index in sized(TranscriptStyle.promptImageSize(images[index])) }
+    renderer.promptFile = { _ in sized(NSSize(width: 56, height: 56)) }
+    let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Look", images: [Thumbnail(id: "p/0", data: Data())], files: [URL(filePath: "/tmp")]), spacing: 22))
+    let indent = paragraphStyle(text)?.headIndent ?? 0
+
+    #expect(text.string == "\u{FFFC} \u{FFFC}\nLook\n")
+    #expect(indent > 500 && indent + 64 + 56 < 720)
+    #expect(renderer.attributedString(for: TranscriptElement(id: "q", kind: .prompt("", images: [], files: [URL(filePath: "/tmp")]))).string == "\u{FFFC}\n")
   }
 
   @Test func longPromptStartsAfterTheLead() {

@@ -100,8 +100,8 @@ struct BoxSlot: Equatable {
 /// and replaces only the elements that changed.
 struct TranscriptElement: Equatable, Identifiable {
   enum Kind: Equatable {
-    /// A prompt's text and the images pasted into it. A long one shows only its start until it is expanded.
-    case prompt(String, images: [Thumbnail], isExpanded: Bool = false)
+    /// A prompt's text, the images pasted into it and the other files attached to it. A long one shows only its start until it is expanded.
+    case prompt(String, images: [Thumbnail], files: [URL] = [], isExpanded: Bool = false)
     /// A turn something other than a person started, or a line about the conversation itself, such as its compaction, with no `source`.
     case notice(symbol: String, text: String, source: String)
     /// Markdown.
@@ -291,6 +291,8 @@ struct TranscriptInput {
   var sent: [SentPrompt] = []
   /// Shown under the running turn while the session is busy.
   var activity: Activity?
+  /// The folder a prompt's attached files are named relative to.
+  var folder: URL?
 }
 
 struct Activity: Equatable {
@@ -389,6 +391,7 @@ struct TranscriptBuilder {
     var transcript: Transcript
     var pending: [PendingRequest]
     var agents: [String: ClaudeTask]
+    var folder: URL?
     /// The turn being built can still get results for its calls.
     var isRunning = false
     /// The turn being built is the last one, finished, with nothing sent after it.
@@ -420,7 +423,7 @@ struct TranscriptBuilder {
 
   mutating func elements(for input: TranscriptInput) -> [TranscriptElement] {
     let turns = input.transcript.turns
-    var context = Context(transcript: input.transcript, pending: input.pending, agents: Dictionary(input.transcript.tasks.map { ($0.id, $0) }) { first, _ in first })
+    var context = Context(transcript: input.transcript, pending: input.pending, agents: Dictionary(input.transcript.tasks.map { ($0.id, $0) }) { first, _ in first }, folder: input.folder)
     let today = calendar.startOfDay(for: .now)
     var elements: [TranscriptElement] = []
     var placed: Set<String> = []
@@ -543,7 +546,8 @@ struct TranscriptBuilder {
 
     for prompt in input.sent {
       let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
-      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
+      let files = prompt.attachments.compactMap { $0.content == .path ? $0.url : nil }
+      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images, files: files, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
     }
 
     if tail.isQueuedBehind, !input.sent.isEmpty { elements.append(TranscriptElement(id: "sendNow", kind: .sendNow, spacing: 6)) }
@@ -679,7 +683,7 @@ struct TranscriptBuilder {
       if !key.isAttached { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22)) }
     } else if let prompt = turn.prompt?.text, !messages(id: "", text: prompt, handback: turn.handback, context: context).isEmpty {
       leading = [.prompt(id: "\(turn.id)/prompt", text: prompt, images: [], origin: turn.origin, handback: turn.handback)]
-    } else if let prompt = turn.prompt, let kind = promptKind(prompt.text, images: thumbnails(prompt, id: "\(turn.id)/prompt"), origin: turn.origin, id: "\(turn.id)/prompt") {
+    } else if let prompt = turn.prompt, let kind = promptKind(prompt.text, images: thumbnails(prompt, id: "\(turn.id)/prompt"), origin: turn.origin, id: "\(turn.id)/prompt", folder: context.folder) {
       built.elements.append(TranscriptElement(id: "\(turn.id)/prompt", kind: kind, spacing: 22))
     }
 
@@ -772,7 +776,7 @@ struct TranscriptBuilder {
 
   /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude. A slash
   /// command reads as typed, and what a local one printed as a notice.
-  private func promptKind(_ prompt: String, images: [Thumbnail], origin: String?, id: String) -> TranscriptElement.Kind? {
+  private func promptKind(_ prompt: String, images: [Thumbnail], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
     // A notification that lands mid-turn has no origin, so its tags are dropped here too.
@@ -793,7 +797,11 @@ struct TranscriptBuilder {
     guard !prompt.allSatisfy(\.isWhitespace) || !images.isEmpty else { return nil }
 
     let symbols = ["scheduled": "clock", "peer": "arrow.left.arrow.right"]
-    guard let symbol = origin.flatMap({ symbols[$0] }) else { return .prompt(prompt.trimmingCharacters(in: .whitespacesAndNewlines), images: images, isExpanded: unfolded.contains(id)) }
+    guard let symbol = origin.flatMap({ symbols[$0] }) else {
+      // Files attached in the prompt field arrive as paths on the first line, and show as they did there.
+      let attached = folder.flatMap { PromptAttachment.files(in: prompt.trimmingCharacters(in: .whitespacesAndNewlines), base: $0) }
+      return .prompt((attached?.text ?? prompt).trimmingCharacters(in: .whitespacesAndNewlines), images: images, files: attached?.urls ?? [], isExpanded: unfolded.contains(id))
+    }
 
     var line = prompt
 
@@ -979,7 +987,7 @@ struct TranscriptBuilder {
 
       guard messages.isEmpty else { return }
 
-      guard let kind = promptKind(text, images: images, origin: origin, id: id) else { break }
+      guard let kind = promptKind(text, images: images, origin: origin, id: id, folder: context.folder) else { break }
 
       var isBubble = false
 

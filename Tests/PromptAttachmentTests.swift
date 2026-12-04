@@ -12,6 +12,23 @@ struct PromptAttachmentTests {
     #expect(blocks == [.text("Sources/A.swift /tmp/notes.txt\n\nCompare these")])
   }
 
+  @Test func sentPathsReadBackAsFiles() throws {
+    let base = FileManager.default.temporaryDirectory.appending(path: "PromptAttachmentTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let folder = base.appending(path: "My \"ps\" folder")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data().write(to: base.appending(path: "A.swift"))
+    defer { try? FileManager.default.removeItem(at: base) }
+
+    let sent = PromptAttachment.text("Compare these\n\nfully", paths: ["A.swift", folder.path])
+    let files = try #require(PromptAttachment.files(in: sent, base: base))
+
+    #expect(files.urls.map(\.path) == [base.appending(path: "A.swift").path, folder.path])
+    #expect(files.text == "Compare these\n\nfully")
+    #expect(PromptAttachment.files(in: PromptAttachment.text("", paths: [folder.path]), base: base)?.urls.map(\.path) == [folder.path])
+    #expect(PromptAttachment.files(in: "A.swift and more\n\ntext", base: base) == nil)
+    #expect(PromptAttachment.files(in: "Missing.swift\n\ntext", base: base) == nil)
+  }
+
   @Test func imagesGoAheadOfTheText() throws {
     let png = try #require(Self.png(width: 4, height: 4))
     let image = try #require(PromptAttachment(imageData: png, type: .png))

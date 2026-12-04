@@ -25,7 +25,6 @@ struct PromptAttachment: Equatable {
   /// Big enough for Claude to read a screenshot, small enough to stay under the limit as JPEG.
   private static let scaledEdge = 2048
 
-  var name: String? { url?.lastPathComponent }
   var imageData: Data? {
     guard case .image(let data, _) = content else { return nil }
 
@@ -131,12 +130,31 @@ struct PromptAttachment: Equatable {
       }
     }
 
-    // A path with a space or quote is quoted, so the paths still split apart.
-    let quoted = paths.map { path in path.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" }) ? "\"\(path.replacingOccurrences(of: "\"", with: "\\\""))\"" : path }
-    let prompt = ([quoted.joined(separator: " ")] + [text]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+    let prompt = Self.text(text, paths: paths)
 
     if !prompt.isEmpty { blocks.append(.text(prompt)) }
 
     return blocks
+  }
+
+  /// A prompt's text with attached files' paths on a line of their own ahead of it. A path with a space or quote is quoted, so the paths still split apart.
+  static func text(_ text: String, paths: [String]) -> String {
+    let quoted = paths.map { path in path.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" }) ? "\"\(path.replacingOccurrences(of: "\"", with: "\\\""))\"" : path }
+    return ([quoted.joined(separator: " ")] + [text]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+  }
+
+  /// The files a sent prompt's first line names as `text(_:paths:)` wrote them, resolved in `base`, and the text after that line.
+  /// Nil unless every word on the line is a file or folder that exists.
+  static func files(in prompt: String, base: URL) -> (urls: [URL], text: String)? {
+    let end = prompt.range(of: "\n\n")
+    let line = prompt[..<(end?.lowerBound ?? prompt.endIndex)]
+    guard !line.contains(where: \.isNewline) else { return nil }
+
+    let urls = line.matches(of: /"((?:[^"\\]|\\.)*)"|\S+/).map { match in
+      FilePaths.resolve(match.1.map { $0.replacingOccurrences(of: "\\\"", with: "\"") } ?? String(match.0), in: base)
+    }
+    guard !urls.isEmpty, urls.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else { return nil }
+
+    return (urls, end.map { String(prompt[$0.upperBound...]) } ?? "")
   }
 }

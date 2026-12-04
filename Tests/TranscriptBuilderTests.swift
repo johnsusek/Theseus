@@ -68,14 +68,22 @@ struct TranscriptBuilderTests {
     #expect(shapes(try transcript([prompt(text), said("Done."), finished()])).first == "prompt(clean these up:\n\n* Forks\nOld)")
   }
 
-  @Test func sentPromptShowsItsImagesUntilEchoed() {
+  @Test func sentPromptShowsItsAttachmentsUntilEchoed() {
     var image = PromptAttachment(url: URL(filePath: "/tmp/missing.png"))
     image.content = .image(Data([1]), mediaType: "image/png")
     let prompt = SentPrompt(uuid: "s1", text: "Which?", attachments: [image, PromptAttachment(url: URL(filePath: "/tmp/notes.txt"))])
     var builder = makeBuilder()
     let shown = builder.elements(for: TranscriptInput(sent: [prompt])).map(\.shape)
 
-    #expect(shown == ["prompt(Which? +1 images)"])
+    #expect(shown == ["prompt(Which? +1 images +notes.txt)"])
+  }
+
+  @Test func attachedPathsShowAsFilesOnceEchoed() throws {
+    var builder = makeBuilder()
+    let echoed = try transcript([prompt("/tmp \"/no such folder\"\n\nNot both"), said("One is missing."), finished(), prompt("/tmp\n\nWhat is here?"), said("Files."), finished()])
+    let shown = builder.elements(for: TranscriptInput(transcript: echoed, folder: URL(filePath: "/", directoryHint: .isDirectory))).map(\.shape)
+
+    #expect(shown.filter { $0.hasPrefix("prompt") } == ["prompt(/tmp \"/no such folder\"\n\nNot both)", "prompt(What is here? +tmp)"])
   }
 
   @Test func compactionLeavesAMarker() throws {

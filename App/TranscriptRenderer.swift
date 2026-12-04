@@ -15,6 +15,8 @@ struct TranscriptRenderer {
   var thumbnail: (Thumbnail, NSSize) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   /// Makes the view attachment for a prompt's image at an index among its images.
   var promptImage: ([Thumbnail], Int) -> NSTextAttachment = { _, _ in NSTextAttachment() }
+  /// Makes the view attachment for a file attached to a prompt, the tile the prompt field showed for it.
+  var promptFile: (URL) -> NSTextAttachment = { _ in NSTextAttachment() }
   /// An image SendUserFile showed, drawn no wider than the column.
   var picture: (SentImage, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
 
@@ -62,14 +64,14 @@ struct TranscriptRenderer {
     let inset = element.box == nil ? 0 : Decoration.boxInset
 
     switch element.kind {
-    case .prompt(let text, let images, let isExpanded):
-      guard !images.isEmpty else { return bubble(text, id: element.id, isExpanded: isExpanded) }
+    case .prompt(let text, let images, let files, let isExpanded):
+      guard !images.isEmpty || !files.isEmpty else { return bubble(text, id: element.id, isExpanded: isExpanded) }
 
       var bubble = text.isEmpty ? [] : bubble(text, id: element.id, isExpanded: isExpanded)
 
       if !bubble.isEmpty { bubble[0].restyle { $0.paragraphSpacingBefore += 6 } }
 
-      return [promptImages(images)] + bubble
+      return [promptAttachments(images, files: files)] + bubble
     case .notice(let symbol, let text, _):
       let content = NSMutableAttributedString(attributedString: TranscriptStyle.symbol(symbol, pointSize: 11, in: TranscriptStyle.callout))
       content.append(TranscriptStyle.text("  " + text, font: TranscriptStyle.callout, color: .secondaryLabelColor))
@@ -159,18 +161,19 @@ struct TranscriptRenderer {
     return Paragraph(content: content, base: base)
   }
 
-  /// A prompt's images in a row that ends at the column's right edge, where its bubble ends.
-  private func promptImages(_ images: [Thumbnail]) -> Paragraph {
+  /// A prompt's images and then its other files in a row that ends at the column's right edge, where its bubble ends.
+  private func promptAttachments(_ images: [Thumbnail], files: [URL]) -> Paragraph {
     let gap = NSAttributedString(string: " ", attributes: secondary)
+    let attachments = images.indices.map { promptImage(images, $0) } + files.map(promptFile)
     let content = NSMutableAttributedString()
 
-    for index in images.indices {
+    for (index, attachment) in attachments.enumerated() {
       if index > 0 { content.append(gap) }
 
-      content.append(NSAttributedString(attachment: promptImage(images, index)))
+      content.append(NSAttributedString(attachment: attachment))
     }
 
-    let width = images.reduce(0) { $0 + TranscriptStyle.promptImageSize($1).width } + CGFloat(images.count - 1) * ceil(gap.size().width)
+    let width = attachments.reduce(0) { $0 + $1.bounds.width } + CGFloat(attachments.count - 1) * ceil(gap.size().width)
     return Paragraph(content: content, base: [.paragraphStyle: TranscriptStyle.paragraph(indent: max(columnWidth - width - 1, 0)), .font: TranscriptStyle.font, .fitsColumn: true])
   }
 

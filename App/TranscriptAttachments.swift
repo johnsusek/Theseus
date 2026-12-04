@@ -25,6 +25,8 @@ final class ViewAttachment: NSTextAttachment {
     super.init(data: nil, ofType: nil)
     // An attachment with no image draws a document icon under its view.
     image = NSImage(size: NSSize(width: 1, height: 1))
+    // The same bounds the provider gives, so the renderer can measure a row of attachments.
+    if let size { bounds = CGRect(x: 0, y: -3, width: size.width, height: size.height) }
   }
 
   /// AppKit can archive the transcript's text. A copy that is unarchived has no view to make, so it decodes to nothing.
