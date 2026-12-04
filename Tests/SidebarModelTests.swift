@@ -107,6 +107,24 @@ struct SidebarModelTests {
     #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["child", "recent-idle"])
   }
 
+  @Test func messageAgeShowsEverySubsessionOfARecentSession() {
+    let rows = sessions([("recent", 5), ("undated", 10), ("old", 15), ("old-parent", 20), ("old-child", 25)])
+    rows[0].children = [rows[1], rows[2]]
+    rows[3].children = [rows[4]]
+    let recent = now.addingTimeInterval(-3600)
+    let old = now.addingTimeInterval(-5 * 3600)
+    let shown = sidebarLayout([rows[0], rows[3]], style: SidebarStyle(messageAge: 4), now: now) { [recent, old] session in
+      switch session.id {
+      case "recent": recent
+      case "undated": nil
+      default: old
+      }
+    }
+
+    #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["recent"])
+    #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["undated", "old"])
+  }
+
   @Test func lastMessageDateReadsPastNewerMetadataAndToolTraffic() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).jsonl")
     defer { try? FileManager.default.removeItem(at: file) }
