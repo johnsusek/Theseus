@@ -15,8 +15,6 @@ settings:
     MARKETING_VERSION: "0.3.0"
     CURRENT_PROJECT_VERSION: "298"
 packages:
-  MacTabs:
-    path: ../../MacTabs
   ClaudeEngine:
     url: https://github.com/johnsusek/ClaudeEngine
     exactVersion: 0.6.0
@@ -68,7 +66,6 @@ targets:
       - path: App/Highlight
         buildPhase: resources
     dependencies:
-      - package: MacTabs
       - package: ClaudeEngine
         product: ClaudeEngine
       - package: ClaudeEngine
@@ -122,7 +119,6 @@ targets:
       - path: App/Markdown.swift
       - path: App/MarkdownPage.swift
       - path: App/NavigationHistory.swift
-      - path: App/ConversationTabs.swift
       - path: App/CodeHighlighter.swift
       - path: App/Highlight
         buildPhase: resources
@@ -146,7 +142,6 @@ targets:
       - path: App/Viewer/ViewerCooling.swift
       - path: App/Viewer/ViewerItems.swift
     dependencies:
-      - package: MacTabs
       - package: ClaudeEngine
         product: ClaudeEngine
       - package: ClaudeEngine

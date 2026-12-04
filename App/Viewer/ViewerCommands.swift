@@ -39,24 +39,6 @@ extension Viewer: NSMenuItemValidation {
     if let id = itemId(sender) { remove(id) }
   }
 
-  private var selectedFileTab: String? {
-    guard let selected, selected.kind == .file else { return nil }
-
-    return fileTabs.items.first { $0.id == selected.address }?.id
-  }
-
-  @objc func keepFileTabOpen(_ sender: Any?) {
-    if let id = selectedFileTab { handleFileTab(.promote(id)) }
-  }
-
-  @objc func toggleFileTabPin(_ sender: Any?) {
-    if let id = selectedFileTab { handleFileTab(.togglePin(id)) }
-  }
-
-  @objc func closeOtherFileTabs(_ sender: Any?) {
-    if let id = selectedFileTab { handleFileTab(.closeOthers(id)) }
-  }
-
   @objc func showNextViewerItem(_ sender: Any?) { step(1) }
 
   @objc func showPreviousViewerItem(_ sender: Any?) { step(-1) }
@@ -152,14 +134,6 @@ extension Viewer: NSMenuItemValidation {
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
-    case #selector(keepFileTabOpen(_:)):
-      return selectedFileTab == fileTabs.preview?.id && selectedFileTab != nil
-    case #selector(toggleFileTabPin(_:)):
-      let isPinned = fileTabs.items.first { $0.id == selectedFileTab }?.kind == .pinned
-      menuItem.title = String(localized: isPinned ? .menuTabUnpin : .menuTabPin)
-      return selectedFileTab != nil
-    case #selector(closeOtherFileTabs(_:)):
-      return selectedFileTab != nil && fileTabs.items.contains { $0.id != selectedFileTab && $0.kind != .pinned }
     case #selector(toggleViewer(_:)):
       menuItem.title = String(localized: isOnScreen ? .menuViewHideViewer : .menuViewShowViewer)
       return true

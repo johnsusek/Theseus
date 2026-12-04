@@ -55,12 +55,10 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
     menu(.menuFile, [
       item(.menuFileNewConversation, #selector(AppDelegate.newConversation(_:)), "n"),
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .shift]),
-      item(.menuTabNew, #selector(ProjectWindowController.newTab(_:)), "t"),
       item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
       submenu(recent),
       .separator(),
       item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
-      item(.menuTabOpenFile, #selector(FileSidebar.openFileInTab(_:))),
       item(.changesOpen, #selector(FileSidebar.openFiles(_:))),
       item(.filesQuickLook, #selector(FileSidebar.quickLookFiles(_:))),
       item(.changesReveal, #selector(FileSidebar.revealFiles(_:))),
@@ -69,7 +67,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.filesDuplicate, #selector(FileSidebar.duplicateFiles(_:))),
       item(.filesMoveToTrash, #selector(FileSidebar.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
-      item(.menuFileClose, #selector(AppDelegate.closeFrontWindowOrTab(_:)), "w")
+      item(.menuFileClose, #selector(NSWindow.performClose(_:)), "w")
     ]),
     menu(.menuEdit, [
       item(.menuEditUndo, Selector(("undo:")), "z"),
@@ -162,9 +160,6 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuViewerOpenLocation, #selector(Viewer.openViewerLocation(_:)), "l"),
       item(.menuViewerNewPage, #selector(Viewer.newViewerPage(_:)), "t", [.command, .option]),
       item(.menuViewerRemove, #selector(Viewer.removeFromViewer(_:)), "w", [.command, .option]),
-      item(.menuTabKeepOpen, #selector(Viewer.keepFileTabOpen(_:))),
-      item(.menuTabPin, #selector(Viewer.toggleFileTabPin(_:))),
-      item(.menuTabCloseOthers, #selector(Viewer.closeOtherFileTabs(_:))),
       .separator(),
       // Shift-Command-] and Shift-Command-[, which type } and {.
       item(.menuViewerShowNextItem, #selector(Viewer.showNextViewerItem(_:)), "}"),
@@ -184,11 +179,6 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   ]
 
   session.items = [
-    item(.menuTabNext, #selector(ProjectWindowController.selectNextConversationTab(_:)), "\t", [.control]),
-    item(.menuTabPrevious, #selector(ProjectWindowController.selectPreviousConversationTab(_:)), "\t", [.shift, .control]),
-    item(.menuTabPin, #selector(ProjectWindowController.toggleConversationTabPin(_:))),
-    item(.menuTabCloseOthers, #selector(ProjectWindowController.closeOtherConversationTabs(_:))),
-    .separator(),
     // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
     item(.menuSessionBack, #selector(ProjectWindowController.goBack(_:)), "["),
     item(.menuSessionForward, #selector(ProjectWindowController.goForward(_:)), "]"),

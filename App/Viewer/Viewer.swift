@@ -1,7 +1,6 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
-import MacTabs
 import WebKit
 
 /// What a conversation asks its Viewer to show.
@@ -31,14 +30,14 @@ final class Viewer: NSObject {
   let viewController = ViewerViewController()
   lazy var windowController = ViewerWindowController(viewer: self)
   unowned let conversation: ConversationController
-  private let store: ViewerStore<OpenedPage>
+  private let store: OpenedPages
   private var sessionId: String?
   private var messageCount = -1
   /// The items the conversation keeps, as the transcript and the opened pages give them.
   private var kept: [ViewerItem] = []
   private var opened: [OpenedPage] = []
-  private(set) var fileTabs = TabGroup()
-  private var fileTabStore: ViewerStore<SavedViewerFileTab> { conversation.host.app.openedFileTabs }
+  /// The file last picked in the file browser, listed until another is picked.
+  private var browsed: URL?
   /// Where each page item's page last was, which a cold page loads again.
   private var remembered: [String: (address: String, title: String)] = [:]
   /// The live pages a tool used in the running turn.
@@ -62,7 +61,7 @@ final class Viewer: NSObject {
   var shownPage: LivePage? { selectedId.flatMap(livePage) }
   var folder: URL { conversation.folder }
 
-  init(conversation: ConversationController, store: ViewerStore<OpenedPage>) {
+  init(conversation: ConversationController, store: OpenedPages) {
     self.conversation = conversation
     self.store = store
     super.init()
@@ -117,30 +116,15 @@ final class Viewer: NSObject {
 
   /// Pages opened before the session had an id, or under a session that started over, come along.
   private func adopt(_ id: String) {
-    if let sessionId {
-      store[sessionId] = []
-      fileTabStore[sessionId] = []
-    }
+    if let sessionId { store[sessionId] = [] }
 
     sessionId = id
     opened = store[id] + opened.filter { !store[id].contains($0) }
     store[id] = opened
-
-    let savedTabs = fileTabStore[id]
-
-    for tab in savedTabs {
-      openFile(URL(filePath: tab.path), kind: tab.isPinned ? .pinned : .regular, selecting: false)
-    }
-
-    if selectedId == nil, let saved = savedTabs.first(where: \.isSelected) {
-      selectedId = ViewerItems.fileId(URL(filePath: saved.path))
-    }
-
-    saveFileTabs()
     messageCount = -1
   }
 
-  /// Rebuilds the list from the kept items, the live pages and the open file tabs. A selection that left the list moves to its neighbor,
+  /// Rebuilds the list from the kept items, the live pages and the browsed file. A selection that left the list moves to its neighbor,
   /// and a Viewer that is shown always has one.
   func list() {
     guard !isClosed else { return }
@@ -157,11 +141,7 @@ final class Viewer: NSObject {
     let keptIds = Set(kept.map(\.id))
     var passing = pages.filter { !keptIds.contains($0.itemId) }.map { ViewerItem(id: $0.itemId, kind: .page, origin: $0.isUsers ? .opened : .browser, address: $0.isBlank ? "" : $0.url?.absoluteString ?? "", title: $0.title) }
 
-    for tab in fileTabs.items {
-      let id = ViewerItems.fileId(URL(filePath: tab.id))
-
-      if !keptIds.contains(id) { passing.append(ViewerItem(id: id, kind: .file, origin: .browsed, address: tab.id)) }
-    }
+    if let browsed, !keptIds.contains(ViewerItems.fileId(browsed)) { passing.append(ViewerItem(id: ViewerItems.fileId(browsed), kind: .file, origin: .browsed, address: browsed.path)) }
 
     let old = items
     items = ViewerItems.listed(old, kept: kept, passing: passing)
@@ -182,7 +162,6 @@ final class Viewer: NSObject {
     guard let item = items.first(where: { $0.id == id }) else { return }
 
     selectedId = id
-    saveFileTabs()
     closedId = nil
 
     if item.kind == .page { use(livePage(for: id) ?? revive(item)) }
@@ -201,7 +180,8 @@ final class Viewer: NSObject {
     guard let item = items.first(where: { $0.id == id }), !item.isPinned else { return }
 
     if item.kind == .file {
-      return handleFileTab(.close(item.address))
+      browsed = nil
+      return list()
     }
 
     opened.removeAll { URL(string: $0.address).flatMap(ViewerItems.pageId) == id }
@@ -225,7 +205,7 @@ final class Viewer: NSObject {
   // MARK: Showing
 
   /// Shows a page or a file and brings the Viewer on screen, without taking the keyboard. A file the conversation has not shown is
-  /// opened in a preview tab. A new page is kept as one the user opened.
+  /// listed until the next one; a page the conversation has not shown is kept as one the user opened.
   func show(_ target: ViewerTarget) {
     switch target {
     case .page(let address):
@@ -235,65 +215,13 @@ final class Viewer: NSObject {
     case .file(let url):
       let id = ViewerItems.fileId(url)
 
-      if !kept.contains(where: { $0.id == id }) { return openFileTab(url, preview: true) }
+      if !kept.contains(where: { $0.id == id }) { browsed = url }
 
+      list()
       present(id)
     }
 
     show()
-  }
-
-  func openFileTab(_ url: URL, preview: Bool) {
-    let id = ViewerItems.fileId(url)
-    let before = fileTabs
-    openFile(url, kind: preview ? .preview : .regular)
-    guard before != fileTabs || selectedId != id || !wantsShown else { return }
-
-    list()
-    present(id)
-    show()
-  }
-
-  private func openFile(_ url: URL, kind: TabItem.Kind, selecting: Bool = true) {
-    let file = url.standardizedFileURL
-    fileTabs.open(.init(id: file.path, title: file.lastPathComponent, symbol: "doc", kind: kind), selecting: selecting)
-  }
-
-  func handleFileTab(_ action: TabAction) {
-    let previous = fileTabs.items.first { ViewerItems.fileId(URL(filePath: $0.id)) == selectedId }?.id
-
-    if let previous { fileTabs.select(previous) }
-
-    switch action {
-    case .newTab: return
-    case .select(let path):
-      present(ViewerItems.fileId(URL(filePath: path)))
-      return
-    case .close(let path): fileTabs.close(path)
-    case .closeOthers(let path): fileTabs.closeOthers(keeping: path)
-    case .promote(let path): fileTabs.promote(path)
-    case .togglePin(let path): fileTabs.setPinned(fileTabs.items.first { $0.id == path }?.kind != .pinned, for: path)
-    case .move(let path, let before): fileTabs.move(path, before: before)
-    }
-
-    list()
-
-    if let previous, !fileTabs.items.contains(where: { $0.id == previous }), let next = fileTabs.selection {
-      present(ViewerItems.fileId(URL(filePath: next)))
-    }
-
-    saveFileTabs()
-  }
-
-  private func saveFileTabs() {
-    guard let sessionId else { return }
-
-    fileTabStore[sessionId] = fileTabs.items.compactMap { tab in
-      guard tab.kind != .preview else { return nil }
-
-      let id = ViewerItems.fileId(URL(filePath: tab.id))
-      return SavedViewerFileTab(path: tab.id, isPinned: tab.kind == .pinned, isSelected: selectedId == id)
-    }
   }
 
   /// Loads what was typed in the address field.
@@ -517,9 +445,7 @@ final class Viewer: NSObject {
 
     if discarding {
       opened = []
-      fileTabs = TabGroup()
       save()
-      saveFileTabs()
     }
 
     if isPlaced { windowController.close() }

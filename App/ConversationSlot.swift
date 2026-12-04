@@ -1,5 +1,4 @@
 import AppKit
-import MacTabs
 
 /// Holds the conversation and the Viewer, and the bottom panel under both, between the sidebars.
 final class ConversationSlot: NSViewController, NSSplitViewDelegate {
@@ -9,8 +8,6 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
   var onPanelFocusLost: () -> Void = {}
   private let split = NSSplitView()
   let viewerSplit = ViewerSplit()
-  let tabs = TabStrip()
-  private let contentHolder = NSView()
   private let panelView: PanelView
 
   init(servers: WindowServers, runner: PreviewServers) {
@@ -29,23 +26,6 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
     split.delegate = self
     addChild(viewerSplit)
     split.addArrangedSubview(viewerSplit.view)
-
-    let holder = viewerSplit.holder
-
-    for child in [tabs, contentHolder] {
-      child.translatesAutoresizingMaskIntoConstraints = false
-      holder.addSubview(child)
-    }
-
-    NSLayoutConstraint.activate([
-      tabs.topAnchor.constraint(equalTo: holder.topAnchor),
-      tabs.leadingAnchor.constraint(equalTo: holder.leadingAnchor),
-      tabs.trailingAnchor.constraint(equalTo: holder.trailingAnchor),
-      contentHolder.topAnchor.constraint(equalTo: tabs.bottomAnchor),
-      contentHolder.leadingAnchor.constraint(equalTo: holder.leadingAnchor),
-      contentHolder.trailingAnchor.constraint(equalTo: holder.trailingAnchor),
-      contentHolder.bottomAnchor.constraint(equalTo: holder.bottomAnchor)
-    ])
     // The conversation and Viewer take the window's growth and the panel keeps its height.
     split.setHoldingPriority(.defaultLow - 1, forSubviewAt: 0)
     panelView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
@@ -90,9 +70,10 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
   }
 
   func show(_ content: NSView) {
-    _ = view
-    let holder = contentHolder
+    let holder = viewerSplit.holder
     guard content.superview !== holder else { return }
+
+    _ = view
     holder.subviews.forEach { $0.removeFromSuperview() }
     content.translatesAutoresizingMaskIntoConstraints = false
     content.frame = holder.bounds

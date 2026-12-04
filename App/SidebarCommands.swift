@@ -257,8 +257,6 @@ extension ProjectWindowController: NSMenuItemValidation {
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    if let isAllowed = validateTabMenuItem(menuItem) { return isAllowed }
-
     switch menuItem.action {
     case #selector(toggleBottomPanel(_:)): menuItem.title = String(localized: panel.isShown ? .menuViewHideBottomPanel : .menuViewShowBottomPanel)
     case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil

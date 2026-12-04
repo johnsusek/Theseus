@@ -1,7 +1,6 @@
 import AppKit
 import WebKit
 import FolderKit
-import MacTabs
 
 /// The Viewer's view, the same in the window's right panel and in its own window: the selected page or file above a glass panel holding
 /// a grid of every item. The window's toolbar holds its address, navigation and Find. The panel's icons wrap to its width; dragging its
@@ -16,8 +15,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   private let content = ViewerContent()
   private let quickLooker = FolderQuickLookController()
   private let strip = ViewerStrip()
-  private let fileTabStrip = TabStrip()
-  private var fileTabHeight: NSLayoutConstraint!
   private let glass = NSGlassEffectView()
   private let top = ViewerResizeHandle(cursor: .rowResize)
   private var stripHeight = NSLayoutConstraint()
@@ -34,7 +31,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     glass.cornerRadius = 0
     glass.contentView = strip
 
-    for subview in [fileTabStrip, content, glass, top] as [NSView] {
+    for subview in [content, glass, top] as [NSView] {
       subview.translatesAutoresizingMaskIntoConstraints = false
       view.addSubview(subview)
     }
@@ -45,21 +42,14 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     stripHeight.priority = .defaultLow + 1
     contentAboveStrip = content.bottomAnchor.constraint(equalTo: glass.topAnchor)
     contentToBottom = content.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-    fileTabStrip.showsNewTab = false
-    fileTabStrip.onAction = { [weak self] in self?.viewer?.handleFileTab($0) }
-    fileTabHeight = fileTabStrip.heightAnchor.constraint(equalToConstant: 0)
 
     NSLayoutConstraint.activate([
       view.widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
       view.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
-      fileTabHeight,
-      fileTabStrip.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-      fileTabStrip.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      fileTabStrip.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      content.topAnchor.constraint(equalTo: fileTabStrip.bottomAnchor),
+      content.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
       content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      glass.topAnchor.constraint(greaterThanOrEqualTo: fileTabStrip.bottomAnchor, constant: Self.contentMinHeight),
+      glass.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: Self.contentMinHeight),
       glass.bottomAnchor.constraint(equalTo: view.bottomAnchor),
       glass.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       glass.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -72,7 +62,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
     top.onBegin = { [unowned self] in dragStart = glass.frame.height }
     top.onDrag = { [unowned self] moved in
-      ViewerStrip.savedHeight = min(max(dragStart + moved.height, ViewerStrip.leastHeight), view.safeAreaRect.height - fileTabHeight.constant - Self.contentMinHeight)
+      ViewerStrip.savedHeight = min(max(dragStart + moved.height, ViewerStrip.leastHeight), view.safeAreaRect.height - Self.contentMinHeight)
       view.needsLayout = true
     }
     content.menuItems = { [unowned self] in selectedMenuItems() }
@@ -107,14 +97,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     let items = viewer.items.filter { !$0.isPinned }
     let showsStrip = !items.isEmpty && !ViewerStrip.isOff
     let selected = viewer.selected
-    var fileTabs = viewer.fileTabs
-    fileTabs.deselect()
-
-    if let selected, selected.kind == .file { fileTabs.select(selected.address) }
-
-    fileTabStrip.render(fileTabs)
-    fileTabStrip.isHidden = fileTabs.items.isEmpty
-    fileTabHeight.constant = fileTabs.items.isEmpty ? 0 : TabStrip.height
 
     for part in [glass, top] as [NSView] { part.isHidden = !showsStrip }
 
@@ -151,7 +133,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     guard !glass.isHidden else { return }
 
     let width = view.bounds.width
-    let tallest = max(ViewerStrip.leastHeight, view.safeAreaRect.height - fileTabHeight.constant - Self.contentMinHeight)
+    let tallest = max(ViewerStrip.leastHeight, view.safeAreaRect.height - Self.contentMinHeight)
     let wanted = ViewerStrip.savedHeight > 0 ? ViewerStrip.savedHeight : strip.fittedHeight(forWidth: width)
     let height = min(wanted, strip.contentHeight(forWidth: width), tallest)
 
@@ -192,16 +174,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   }
 
   /// Puts the keyboard in the window's address field.
-  func closeFocusedFileTab(in window: NSWindow) -> Bool {
-    guard isViewLoaded, let viewer, let selected = viewer.selected, selected.kind == .file,
-          viewer.fileTabs.items.contains(where: { $0.id == selected.address }),
-          let focus = window.firstResponder as? NSView,
-          focus.isDescendant(of: fileTabStrip) || focus.isDescendant(of: content.file) else { return false }
-
-    viewer.handleFileTab(.close(selected.address))
-    return true
-  }
-
   func focusAddress() {
     loadViewIfNeeded()
     toolbar?.focusAddress()

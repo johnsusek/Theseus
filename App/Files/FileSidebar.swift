@@ -36,7 +36,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   let quickLook = FolderQuickLookController()
   let actions = FileActions()
   var onPreview: (URL) -> Void = { _ in }
-  var onOpenTab: (URL) -> Void = { _ in }
   /// Paths of files Claude changed in the shown session.
   var changedFiles: [String] = [] {
     didSet {
@@ -112,7 +111,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.dataSource = self
     outline.delegate = self
     outline.target = self
-    outline.action = #selector(previewClicked(_:))
     outline.doubleAction = #selector(openClicked(_:))
     outline.onReturn = { [unowned self] in
       guard selectedNodes.count == 1, let node = selectedNodes.first else { return NSSound.beep() }
@@ -434,16 +432,10 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     onPreview(node.url)
   }
 
-  @objc private func previewClicked(_ sender: Any?) {
-    guard selectedNodes.count == 1, let node = node(at: outline.clickedRow), !node.isFolder else { return }
-
-    onPreview(node.url)
-  }
-
   @objc private func openClicked(_ sender: Any?) {
     guard let node = node(at: outline.clickedRow) else { return }
 
-    if node.isFolder { openItems([node.url]) } else { onOpenTab(node.url) }
+    openItems([node.url])
   }
 
   func toggleQuickLook() {

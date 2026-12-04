@@ -6,8 +6,7 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
   private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
-  private(set) lazy var openedPages = ViewerStore<OpenedPage>(file: workspace.recordsURL.deletingLastPathComponent().appending(path: "viewer-pages.json"))
-  private(set) lazy var openedFileTabs = ViewerStore<SavedViewerFileTab>(file: workspace.recordsURL.deletingLastPathComponent().appending(path: "viewer-file-tabs.json"))
+  private(set) lazy var openedPages = OpenedPages(file: workspace.recordsURL.deletingLastPathComponent().appending(path: "viewer-pages.json"))
   private var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
   private var conversations: [ConversationController] { windows.flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
@@ -233,11 +232,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       await firstScan.value
 
       for (host, entry) in restoring where windows.contains(where: { $0 === host }) {
-        host.restoreTabs(entry) { id in
-          guard let session = workspace.session(id), conversation(for: session) == nil else { return nil }
+        var session = entry.session.flatMap(workspace.session)
 
-          return session
-        }
+        if let restored = session, conversation(for: restored) != nil { session = nil }
+
+        if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
 
         host.window?.setFrame(entry.frame, display: false)
         host.window?.makeKeyAndOrderFront(nil)
@@ -306,18 +305,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard let path = UserDefaults.standard.string(forKey: "LastProject"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return openProject(sender) }
 
     openConversation(in: URL(filePath: path, directoryHint: .isDirectory))
-  }
-
-  @objc func closeFrontWindowOrTab(_ sender: Any?) {
-    guard let window = NSApp.keyWindow else { return }
-
-    if let host = window.windowController as? ProjectWindowController {
-      if host.current?.viewer.viewController.closeFocusedFileTab(in: window) != true { host.closeSelectedTabOrWindow() }
-    } else if let host = window.windowController as? ViewerWindowController {
-      host.closeSelectedTabOrWindow()
-    } else {
-      window.performClose(sender)
-    }
   }
 
   @objc func openProject(_ sender: Any?) {
