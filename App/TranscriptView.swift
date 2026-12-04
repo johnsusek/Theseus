@@ -165,10 +165,14 @@ final class TranscriptView: NSView {
 
   /// The text sits in a centered column at most 920 pt wide, at least 20 pt from the edges of what a legacy scroller leaves.
   /// The transcript runs up to the window's top edge and scrolls under the toolbar, or the title bar while the toolbar is hidden.
+  /// Its first item starts `topGap` further down, while the scroller still reaches the toolbar.
   override func layout() {
     super.layout()
 
-    if scrollView.contentInsets.top != safeAreaInsets.top { scrollView.contentInsets.top = safeAreaInsets.top }
+    if scrollView.contentInsets.top != safeAreaInsets.top + Self.topGap {
+      scrollView.contentInsets.top = safeAreaInsets.top + Self.topGap
+      scrollView.scrollerInsets.top = -Self.topGap
+    }
 
     let inset = NSSize(width: max(20, floor((scrollView.contentSize.width - 920) / 2)), height: 20)
 
@@ -189,6 +193,9 @@ final class TranscriptView: NSView {
   }
 
   private var isFitPending = false
+  /// A bubble's fill reaches 12 points above its text, into the column's 20 point inset, which would leave the first prompt
+  /// 8 points under the toolbar. This puts it about as far down as a prompt sits under the turn before it.
+  private static let topGap = 16.0
 
   override func viewDidEndLiveResize() {
     super.viewDidEndLiveResize()
