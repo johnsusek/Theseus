@@ -1,14 +1,13 @@
 import AppKit
+import WebKit
 import FolderKit
 
-/// The Viewer's view, the same in the window's right panel and in its own window: the selected page or file, with a grid of every item
-/// on a glass panel floating over its bottom edge like the Dock, so the page shows through as it scrolls. The window's toolbar holds its
-/// address, navigation and Find. The panel's icons wrap to its width; dragging its top edge or its sides resizes it.
+/// The Viewer's view, the same in the window's right panel and in its own window: the selected page or file above a glass panel holding
+/// a grid of every item. The window's toolbar holds its address, navigation and Find. The panel's icons wrap to its width; dragging its
+/// top edge resizes it.
 final class ViewerViewController: NSViewController, NSMenuItemValidation {
   /// The least height the page or file keeps while the grid grows.
   private static let contentMinHeight = 80.0
-  /// The gap between the glass panel and the Viewer's edges.
-  private static let margin = 8.0
 
   weak var viewer: Viewer?
   /// The toolbar items of the window that holds the view.
@@ -18,59 +17,54 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   private let strip = ViewerStrip()
   private let glass = NSGlassEffectView()
   private let top = ViewerResizeHandle(cursor: .rowResize)
-  private let left = ViewerResizeHandle(cursor: .columnResize)
-  private let right = ViewerResizeHandle(cursor: .columnResize)
   private var stripHeight = NSLayoutConstraint()
-  private var stripWidth = NSLayoutConstraint()
-  private var dragStart = NSSize.zero
+  private var contentAboveStrip = NSLayoutConstraint()
+  private var contentToBottom = NSLayoutConstraint()
+  private var dragStart = 0.0
+  /// The shown page, whose color tints the panel the way Safari tints its toolbar.
+  private weak var tintSource: WKWebView?
+  private var tintWatch: [NSKeyValueObservation] = []
 
   override func loadView() {
     view = NSView()
 
-    glass.cornerRadius = 22
+    glass.cornerRadius = 0
     glass.contentView = strip
 
-    for subview in [content, glass, top, left, right] as [NSView] {
+    for subview in [content, glass, top] as [NSView] {
       subview.translatesAutoresizingMaskIntoConstraints = false
       view.addSubview(subview)
     }
 
-    // `viewDidLayout` sizes the panel to fit the Viewer. These sit just above the glass view's own hosting view, which hugs a 10 pt
-    // size at the default low priority, and below the conversation's holding priority, so they never hold the Viewer open.
+    // `viewDidLayout` sizes the panel to fit the Viewer. This sits just above the glass view's own hosting view, which hugs a 10 pt
+    // size at the default low priority, and below the conversation's holding priority, so it never holds the Viewer open.
     stripHeight = glass.heightAnchor.constraint(equalToConstant: 0)
     stripHeight.priority = .defaultLow + 1
-    stripWidth = glass.widthAnchor.constraint(equalToConstant: 0)
-    stripWidth.priority = .defaultLow + 1
+    contentAboveStrip = content.bottomAnchor.constraint(equalTo: glass.topAnchor)
+    contentToBottom = content.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
     NSLayoutConstraint.activate([
       view.widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
       view.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
       content.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-      content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
       content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       glass.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: Self.contentMinHeight),
-      glass.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -Self.margin),
-      glass.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-      glass.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -2 * Self.margin),
+      glass.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      glass.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      glass.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       stripHeight,
-      stripWidth,
       top.centerYAnchor.constraint(equalTo: glass.topAnchor),
       top.heightAnchor.constraint(equalToConstant: 7),
-      top.leadingAnchor.constraint(equalTo: glass.leadingAnchor, constant: 11),
-      top.trailingAnchor.constraint(equalTo: glass.trailingAnchor, constant: -11),
-      left.centerXAnchor.constraint(equalTo: glass.leadingAnchor),
-      right.centerXAnchor.constraint(equalTo: glass.trailingAnchor)
-    ] + [left, right].flatMap { side in
-      [side.widthAnchor.constraint(equalToConstant: 7), side.topAnchor.constraint(equalTo: glass.topAnchor, constant: 11), side.bottomAnchor.constraint(equalTo: glass.bottomAnchor, constant: -11)]
-    })
+      top.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
+      top.trailingAnchor.constraint(equalTo: glass.trailingAnchor)
+    ])
 
-    for handle in [top, left, right] { handle.onBegin = { [unowned self] in dragStart = glass.frame.size } }
-
-    // The panel stays centered, so a side moves half as far as the width changes.
-    top.onDrag = { [unowned self] moved in resizeStrip(height: dragStart.height + moved.height) }
-    left.onDrag = { [unowned self] moved in resizeStrip(width: dragStart.width - 2 * moved.width) }
-    right.onDrag = { [unowned self] moved in resizeStrip(width: dragStart.width + 2 * moved.width) }
+    top.onBegin = { [unowned self] in dragStart = glass.frame.height }
+    top.onDrag = { [unowned self] moved in
+      ViewerStrip.savedHeight = min(max(dragStart + moved.height, ViewerStrip.leastHeight), view.safeAreaRect.height - Self.contentMinHeight)
+      view.needsLayout = true
+    }
     content.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
@@ -104,7 +98,23 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     let showsStrip = !items.isEmpty && !ViewerStrip.isOff
     let selected = viewer.selected
 
-    for part in [glass, top, left, right] as [NSView] { part.isHidden = !showsStrip }
+    for part in [glass, top] as [NSView] { part.isHidden = !showsStrip }
+
+    contentToBottom.isActive = !showsStrip
+    contentAboveStrip.isActive = showsStrip
+
+    glass.tintColor = nil
+
+    let webView = selected?.kind == .file ? nil : viewer.shownPage?.webView
+
+    if webView !== tintSource {
+      let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self?.tintPanel() } }
+
+      tintSource = webView
+      tintWatch = webView.map { [$0.observe(\.themeColor, changeHandler: changed), $0.observe(\.underPageBackgroundColor, changeHandler: changed)] } ?? []
+    }
+
+    tintPanel()
 
     strip.show(items, selected: viewer.selectedId, thumbnails: viewer.thumbnails)
     view.needsLayout = true
@@ -115,34 +125,26 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     if view.window?.windowController is ViewerWindowController { view.window?.title = selected?.label ?? String(localized: .viewerTitle) }
   }
 
-  /// Fits the glass panel in the Viewer: the size the user dragged it to, or its fitted size, no wider than the Viewer and no taller
-  /// than its rows or than the page or file's least height allows. The page or file keeps its end clear of the panel.
+  /// Fits the glass panel in the Viewer: the height the user dragged it to, or its fitted height, no taller than its rows or than the
+  /// page or file's least height allows.
   override func viewDidLayout() {
     super.viewDidLayout()
 
-    guard !glass.isHidden else { return content.bottomInset = 0 }
+    guard !glass.isHidden else { return }
 
-    let widest = max(ViewerStrip.leastWidth, view.bounds.width - 2 * Self.margin)
-    let width = min(ViewerStrip.savedWidth > 0 ? ViewerStrip.savedWidth : strip.fittedWidth, widest)
-    let tallest = max(ViewerStrip.leastHeight, view.safeAreaRect.height - Self.margin - Self.contentMinHeight)
+    let width = view.bounds.width
+    let tallest = max(ViewerStrip.leastHeight, view.safeAreaRect.height - Self.contentMinHeight)
     let wanted = ViewerStrip.savedHeight > 0 ? ViewerStrip.savedHeight : strip.fittedHeight(forWidth: width)
     let height = min(wanted, strip.contentHeight(forWidth: width), tallest)
 
-    if stripWidth.constant != width { stripWidth.constant = width }
-
     if stripHeight.constant != height { stripHeight.constant = height }
-
-    content.bottomInset = height + Self.margin
   }
 
-  private func resizeStrip(width: Double) {
-    ViewerStrip.savedWidth = min(max(width, ViewerStrip.leastWidth), view.bounds.width - 2 * Self.margin)
-    view.needsLayout = true
-  }
+  /// The page's theme color, or else its background color, which WebKit samples from the page.
+  private func tintPanel() {
+    guard let tintSource else { return }
 
-  private func resizeStrip(height: Double) {
-    ViewerStrip.savedHeight = min(max(height, ViewerStrip.leastHeight), view.safeAreaRect.height - Self.margin - Self.contentMinHeight)
-    view.needsLayout = true
+    glass.tintColor = tintSource.themeColor ?? tintSource.underPageBackgroundColor
   }
 
   private func selectedMenuItems() -> [NSMenuItem] { viewer.flatMap { viewer in viewer.selectedId.map(viewer.menuItems) } ?? [] }

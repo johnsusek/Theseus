@@ -5,7 +5,6 @@ import FolderKit
 /// selected one marked the way Finder's gallery marks it. Selecting an item shows it. Each group is a section, parted from the one
 /// before by a line. Items wrap to the grid's width, and it scrolls when they need more height than it has.
 final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
-  private static let widthKey = "ViewerStripWidth"
   private static let heightKey = "ViewerStripHeight"
   private static let offKey = "ViewerThumbnailsOff"
   static let settings = FolderIconViewSettings(iconSize: 64, iconSpacing: 25, textSize: 11)
@@ -14,15 +13,9 @@ final class ViewerStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDel
   /// How many rows a grid the user never resized shows before it scrolls.
   private static let fittedRows = 3.0
   static var rowHeight: Double { settings.itemHeight }
-  static var leastWidth: Double { 2 * sideInset + settings.itemWidth }
   static var leastHeight: Double { 2 * endInset + rowHeight }
 
-  /// The size the user dragged the grid to, the same for every Viewer and kept across launches; 0 when never resized.
-  static var savedWidth: Double {
-    get { UserDefaults.standard.double(forKey: widthKey) }
-    set { UserDefaults.standard.set(newValue, forKey: widthKey) }
-  }
-
+  /// The height the user dragged the grid to, the same for every Viewer and kept across launches; 0 when never resized.
   static var savedHeight: Double {
     get { UserDefaults.standard.double(forKey: heightKey) }
     set { UserDefaults.standard.set(newValue, forKey: heightKey) }
