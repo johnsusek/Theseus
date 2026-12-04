@@ -45,39 +45,6 @@
         }
       }
     },
-    "agent.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failed"
-          }
-        }
-      }
-    },
-    "agent.finished": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finished"
-          }
-        }
-      }
-    },
-    "agent.stopped": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stopped"
-          }
-        }
-      }
-    },
     "agent.thinking": {
       "extractionState": "manual",
       "localizations": {
@@ -85,17 +52,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Thinking"
-          }
-        }
-      }
-    },
-    "agent.untitled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agent"
           }
         }
       }
@@ -1937,17 +1893,6 @@
         }
       }
     },
-    "menu.view.showAgents": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Agents"
-          }
-        }
-      }
-    },
     "menu.view.showArchivedSessions": {
       "extractionState": "manual",
       "localizations": {
@@ -3004,17 +2949,6 @@
         }
       }
     },
-    "prompt.agents": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agents"
-          }
-        }
-      }
-    },
     "prompt.context": {
       "extractionState": "manual",
       "localizations": {
@@ -4056,28 +3990,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Worktree %(name)@"
-          }
-        }
-      }
-    },
-    "status.agents.many": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(count)lld Agents Running"
-          }
-        }
-      }
-    },
-    "status.agents.one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 Agent Running"
           }
         }
       }

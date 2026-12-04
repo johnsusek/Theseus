@@ -223,6 +223,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       item.target = commandTarget
       item.representedObject = selected
     }
+
+    guard selected.contains(where: { $0.agent != nil }) else { return }
+
+    menu.addItem(.separator())
+    let stop = menu.addItem(withTitle: String(localized: .agentsStop), action: #selector(ProjectWindowController.stopAgents(_:)), keyEquivalent: "")
+    stop.target = commandTarget
+    stop.representedObject = selected
   }
 
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {

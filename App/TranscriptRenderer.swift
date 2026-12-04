@@ -315,7 +315,7 @@ struct TranscriptRenderer {
     if row.opens { content.append(chevron(isOpen: row.isExpanded)) }
 
     fitTarget(content, target: NSRange(location: verbEnd + 1, length: targetEnd - verbEnd - 1), width: columnWidth - inset - 32 - (row.thumbnails.isEmpty ? 0 : 120))
-    var paragraph = thumbnails(row.thumbnails, after: content, inset: inset, toggle: row.opens ? row.id : row.file.map { openFilePrefix + $0 })
+    var paragraph = thumbnails(row.thumbnails, after: content, inset: inset, toggle: row.opens ? row.id : row.agent.map { openAgentPrefix + $0 } ?? row.file.map { openFilePrefix + $0 })
     paragraph.base[.fitsColumn] = true
 
     if !row.tooltip.isEmpty { paragraph.base[.toolTip] = row.tooltip }
@@ -584,6 +584,7 @@ struct TranscriptRenderer {
 
 /// Starts the toggle id of a row whose click shows its file in the Viewer, before the file's path.
 let openFilePrefix = "open-file:"
+let openAgentPrefix = "open-agent:"
 /// The scheme of a link that toggles the element id after it, as a reply's `<details>` summary does.
 let toggleScheme = "theseus-toggle"
 

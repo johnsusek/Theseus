@@ -66,7 +66,7 @@ final class ConversationView: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ConversationView is built in code") }
 
-  private var takesDrops: Bool { !prompt.isLocked && !showsHistory }
+  private var takesDrops: Bool { !prompt.isHidden && !prompt.isLocked && !showsHistory }
 
   /// Files and images dropped anywhere in the conversation attach to the draft.
   override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
@@ -91,6 +91,6 @@ final class ConversationView: NSView {
   /// The transcript's last lines scroll clear of the field, however tall the draft makes it.
   override func layout() {
     super.layout()
-    transcript.bottomInset = prompt.frame.height + Self.promptMargin
+    transcript.bottomInset = prompt.isHidden ? 0 : prompt.frame.height + Self.promptMargin
   }
 }

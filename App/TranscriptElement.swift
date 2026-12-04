@@ -18,9 +18,11 @@ struct ToolRow: Equatable {
   var removed = 0
   var state = State.completed
   var isExpanded = false
-  /// A background agent's row has nothing to open: its report comes back as a message of its own.
-  /// A row with a `file` and nothing to open shows that file in the Viewer when clicked.
+  /// An agent's row opens nothing in place; a click shows its subagent's conversation. A row with a `file` and nothing to open
+  /// shows that file in the Viewer when clicked.
   var opens = true
+  /// The Agent call whose subagent a click shows.
+  var agent: String?
   var tooltip = ""
   var copy: CopySource?
   /// The file the row's call showed the user, which the row's menu shows again in the Viewer.
@@ -1178,12 +1180,14 @@ struct TranscriptBuilder {
 
     if row.state == .completed, isUpdate(name, call: call) { row.verb = "Updated" }
 
-    if context.agents[id] != nil { row.icon = agentIcon(id, in: context.transcript) }
-
-    if let task = context.agents[id], task.isBackground {
+    if context.agents[id] != nil {
+      row.icon = agentIcon(id, in: context.transcript)
       row.opens = false
       row.isExpanded = false
-    } else if let task = context.agents[id] {
+      row.agent = id
+    }
+
+    if let task = context.agents[id], !task.isBackground {
       if let type = task.subagentType { notes.append(type) }
 
       if let usage = task.usage {
@@ -1248,7 +1252,7 @@ struct TranscriptBuilder {
     name == "Write" && call?.output?["type"]?.string == "update"
   }
 
-  /// What an expanded row shows: Bash's command and output, an edit's patch, an agent's report, anything else's result text.
+  /// What an expanded row shows: Bash's command and output, an edit's patch, anything else's result text.
   private func detail(id: String, name: String, input: JSONValue, call: ToolCall?, context: Context) -> [DetailBlock] {
     var blocks: [DetailBlock] = []
     let result = call?.result.map { $0.text.trimmingCharacters(in: .newlines) } ?? ""
@@ -1266,14 +1270,6 @@ struct TranscriptBuilder {
         blocks.append(.output(shown.text, language: "json"))
         blocks += shown.trailer
       }
-    }
-
-    if let task = context.agents[id] {
-      let report = task.summary ?? result
-
-      if !report.isEmpty { blocks.append(.report(report)) }
-
-      return blocks
     }
 
     guard let call, call.result != nil else { return blocks }

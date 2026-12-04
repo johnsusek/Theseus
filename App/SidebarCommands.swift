@@ -210,6 +210,27 @@ extension ProjectWindowController: NSMenuItemValidation {
     }
   }
 
+  /// The sidebar's Stop: stops the running subagents among the sessions, which this app's own process runs.
+  @objc func stopAgents(_ sender: Any?) {
+    let agents = stoppableAgents(commandSessions(sender))
+
+    Task { [weak self] in
+      do {
+        for (live, taskId) in agents { try await live.engine.stopTask(taskId) }
+      } catch {
+        showError(error, as: String(localized: .conversationAgentStopFailed), on: self?.window)
+      }
+    }
+  }
+
+  private func stoppableAgents(_ sessions: [Session]) -> [(LiveSession, String)] {
+    sessions.compactMap { session in
+      guard session.isAgentRunning, let live = session.agentRoot?.live, live.isRunning, let taskId = session.agentTask?.taskId else { return nil }
+
+      return (live, taskId)
+    }
+  }
+
   private func toggleFlag(_ sender: Any?, _ flag: KeyPath<Session, Bool>, failure: String, set: (Session, Bool) throws -> Void) {
     let sessions = commandSessions(sender)
     let enabled = sessions.contains { !$0[keyPath: flag] }
@@ -253,6 +274,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuSessionUnarchive) : String(localized: .menuSessionArchive)
       return !sessions.isEmpty
     case #selector(renameSession(_:)): return commandSessions(menuItem).count == 1
+    case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
     default: break

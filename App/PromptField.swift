@@ -11,13 +11,11 @@ final class PromptSettings {
   }
 }
 
-/// The prompt, in a glass capsule: a text view that grows from one line to eight, then the agents badge,
-/// how full the context is, and the Send or Stop button.
+/// The prompt, in a glass capsule: a text view that grows from one line to eight, then how full the context is, and the Send or Stop button.
 final class PromptField: NSView, NSTextViewDelegate {
   let textView = PromptTextView(usingTextLayoutManager: true)
   /// Files and images dropped or pasted into the draft, sent with it.
   let attachmentStrip = PromptAttachmentStrip()
-  let agents = StatusChip()
   /// The favorite a draft starts with, in place of its code.
   let prefix = StatusChip()
   /// The conversation's model, effort and permission mode.
@@ -51,12 +49,6 @@ final class PromptField: NSView, NSTextViewDelegate {
 
       textView.isEditable = !isLocked
       updateButton()
-    }
-  }
-
-  var chips = ChipCounts() {
-    didSet {
-      if chips != oldValue { showChips() }
     }
   }
 
@@ -164,8 +156,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     meter.isHidden = true
     meter.setAccessibilityLabel(String(localized: .promptContext))
 
-    agents.setAccessibilityLabel(String(localized: .promptAgents))
-
     prefix.fill = .quaternarySystemFill
     prefix.isHidden = true
     prefix.target = self
@@ -174,7 +164,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     menus.isHidden = true
 
     // A stack lets the text take the room of whatever is hidden.
-    let trailing = NSStackView(views: [menus, agents, meter, button])
+    let trailing = NSStackView(views: [menus, meter, button])
     trailing.spacing = 10
     trailing.alignment = .centerY
 
@@ -235,11 +225,8 @@ final class PromptField: NSView, NSTextViewDelegate {
     updateButton()
   }
 
-  /// Only the main window's Send button, badge and line counts have color.
-  func windowActiveChanged() {
-    updateButton()
-    showChips()
-  }
+  /// Only the main window's Send button and line counts have color.
+  func windowActiveChanged() { updateButton() }
 
   /// A draft that starts with a known `code: ` loses those characters to the chip.
   private func matchPrefix() {
@@ -285,15 +272,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     prefix.toolTip = title
     prefix.setAccessibilityLabel(String(localized: .favoritesMenu))
     prefix.setAccessibilityValue(title)
-  }
-
-  private func showChips() {
-    let isActive = window?.isMainWindow == true
-    agents.isHidden = !chips.showsAgents
-    agents.text = NSAttributedString(string: "\(chips.runningAgents)", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .semibold), .foregroundColor: NSColor.white])
-    agents.fill = isActive ? .controlAccentColor : .systemGray
-    agents.toolTip = chips.agentsTooltip
-    agents.setAccessibilityValue(chips.agentsTooltip)
   }
 
   private func updateButton() {

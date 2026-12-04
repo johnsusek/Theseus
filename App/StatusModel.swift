@@ -1,15 +1,6 @@
 import AppKit
 import ClaudeEngine
 
-/// What the agents badge in the prompt shows, as plain values.
-struct ChipCounts: Equatable {
-  var runningAgents = 0
-  /// The badge also stays while its popover is open, where it can read zero.
-  var showsAgents = false
-
-  var agentsTooltip: String { runningAgents == 1 ? String(localized: .statusAgentsOne) : String(localized: .statusAgentsMany(count: runningAgents)) }
-}
-
 /// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
 struct MeterRow: Equatable {
   /// How close a limit is, which colors its bar and the toolbar ring.
@@ -95,27 +86,6 @@ struct PlanMeter {
   }
 }
 
-/// One agent in the agents list.
-struct AgentRow: Equatable, Identifiable {
-  enum State: Equatable {
-    case running, done, failed, stopped
-  }
-
-  let id: String
-  /// What `stopTask` takes, once the CLI has given the agent one.
-  let taskId: String?
-  let title: String
-  /// The agent's type and what it is doing: "Explore · Reading TerminalView.swift".
-  let detail: String
-  let state: State
-  let startedAt: Date?
-  /// How long a finished agent ran.
-  let duration: Duration?
-  let tokens: String
-  /// The agent's glyph in `AgentIcons`.
-  let icon: String
-}
-
 /// The glyph of the agent started by the call `id`: the session's agents take the 12 glyphs in the order they started, so agents running
 /// together look different.
 func agentIcon(_ id: String, in transcript: Transcript) -> String {
@@ -132,48 +102,6 @@ struct ChangeRow: Equatable, Identifiable {
   let removed: Int
 
   var id: String { path }
-}
-
-/// Every agent of the session, running ones first.
-func agentRows(_ transcript: Transcript, locale: Locale = .current) -> [AgentRow] {
-  let rows = transcript.tasks.filter { $0.kind == .agent }.map { task in
-    var state = AgentRow.State.stopped
-    var doing = String(localized: .agentStopped)
-
-    // "Finished: <first line of the report>", or the bare word for an agent that reported nothing.
-    func outcome(_ word: String, _ report: String?) -> String {
-      [word, oneLine(report ?? "", limit: 120)].filter { !$0.isEmpty }.joined(separator: ": ")
-    }
-
-    if task.status.isActive {
-      let running = transcript.toolCalls.last { $0.parentToolUseId == task.id && $0.status == .running }
-      state = .running
-      doing = running.map { toolActivity($0.name, input: $0.input) } ?? String(localized: .agentThinking)
-    } else if task.status == .completed {
-      state = .done
-      doing = outcome(String(localized: .agentFinished), task.summary)
-    } else if task.status == .failed {
-      state = .failed
-      doing = outcome(String(localized: .agentFailed), task.error ?? task.summary)
-    }
-
-    // Progress frames replace a task's description with what it is doing, so the title comes from the Agent call.
-    let title = transcript.toolCall(task.id)?.input["description"]?.string ?? task.description
-
-    return AgentRow(
-      id: task.id,
-      taskId: task.taskId,
-      title: title.isEmpty ? String(localized: .agentUntitled) : title,
-      detail: [task.subagentType, doing].compactMap { $0 }.joined(separator: " \u{B7} "),
-      state: state,
-      startedAt: task.startedAt,
-      duration: state == .running ? nil : task.duration ?? task.usage.map { .milliseconds($0.durationMs) },
-      tokens: task.usage.map { tokenCount($0.totalTokens, locale: locale) } ?? "",
-      icon: agentIcon(task.id, in: transcript)
-    )
-  }
-
-  return rows.filter { $0.state == .running } + rows.filter { $0.state != .running }
 }
 
 /// The changed files in the order they were first changed, with each folder relative to `base`.

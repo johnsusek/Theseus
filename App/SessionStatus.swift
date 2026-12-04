@@ -26,6 +26,12 @@ extension Session {
 
   /// Closed without a process; finished once a process, here or in another app, is up and idle; failed when the last turn failed or the process died.
   var rowStatus: RowStatus {
+    if agent != nil {
+      if isAgentRunning { return .running }
+
+      return agentTask?.status == .failed ? .failed : .closed
+    }
+
     if let owner {
       if owner.status == "waiting" { return .waiting }
 
@@ -53,6 +59,14 @@ extension Session {
     }
 
     if let owner, owner.status == "waiting" { return String(localized: .sessionWaitingIn(app: ownerName(entrypoint: owner.entrypoint))) }
+
+    // A running subagent says what its running call does, while its parent's transcript is read.
+    if agent != nil {
+      guard isAgentRunning, let task = agentTask, let transcript = agentRoot?.transcript else { return "" }
+
+      let running = transcript.toolCalls.last { $0.parentToolUseId == task.id && $0.status == .running }
+      return running.map { toolActivity($0.name, input: $0.input) } ?? String(localized: .agentThinking)
+    }
 
     guard let live else { return "" }
 

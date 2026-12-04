@@ -24,7 +24,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// When the session last went from idle to busy, which the activity timer counts from until the turn has a date.
   private var busySince: Date?
   private let contextPopover = ControlPopover()
-  private let agentsPopover = ControlPopover()
   /// How many of the session's issues are already in the log.
   private var loggedIssues = 0
   private(set) lazy var viewer = Viewer(conversation: self, store: app.openedPages)
@@ -50,11 +49,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   var isShown: Bool { !isClosed && host.current === self }
   /// A conversation that has not sent a prompt, which New Conversation returns to.
   var isBlank: Bool { !hasSent && session?.transcript.turns.isEmpty != false }
-  var focusView: NSView { content.prompt.textView }
-  private var isBusy: Bool { session?.live.map { $0.state != .idle } == true || isOwnerBusy }
+  /// A subagent's conversation has no prompt.
+  var focusView: NSView { session?.agent == nil ? content.prompt.textView : content.transcript.textView }
+  private var isBusy: Bool { session?.live.map { $0.state != .idle } == true || isOwnerBusy || session?.isAgentRunning == true }
   /// The other process reports busy while background agents run after its turn, so a turn its transcript shows ended counts as idle.
   private var isOwnerBusy: Bool { session?.owner?.isBusy == true && session?.transcript.turns.last?.status == .running }
-  private var agentList: AgentListController? { agentsPopover.popover?.contentViewController as? AgentListController }
 
   var conversationTitle: String { session?.rowTitle ?? String(localized: .conversationNew) }
 
@@ -75,14 +74,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onReply = { [unowned self] text in send(text) }
     content.transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
     content.transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
+    content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
-    content.prompt.agents.target = self
-    content.prompt.agents.action = #selector(showAgents(_:))
     content.prompt.meter.target = self
     content.prompt.meter.action = #selector(showContext(_:))
-    agentsPopover.onClose = { [unowned self] in refresh() }
 
     content.prompt.menus.menuItems = { [unowned self] kind in
       if kind == .model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
@@ -147,6 +144,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// unless its process is still running, as it is for a conversation whose window was closed.
   private func attach(_ session: Session) {
     self.session = session
+    content.prompt.isHidden = session.agent != nil
+    content.transcript.canFork = session.agent == nil
     hasSent = true
     starting = Task { session }
     restorableSessionId = session.id
@@ -295,7 +294,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
-    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil, sent: sent)
+    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent)
     busySince = isBusy ? busySince ?? .now : nil
 
     if let busySince {
@@ -306,21 +305,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     content.transcript.show(input, requests: requests, projectName: projectTitle(project, scratch: app.workspace.scratchDirectory))
     renderedTranscriptRevision = session.transcriptRevision
-    showChips(session, live)
-  }
-
-  /// Fills the prompt's agents badge, and the agents popover when it is open.
-  private func showChips(_ session: Session, _ live: LiveSession?) {
-    let transcript = session.transcript
-    var chips = ChipCounts()
-    chips.runningAgents = transcript.tasks.count { $0.kind == .agent && $0.status.isActive }
-    chips.showsAgents = chips.runningAgents > 0 || agentsPopover.popover != nil
 
     if isShown { host.showChanges(of: session) }
 
-    agentList?.rows = agentRows(transcript)
-
-    content.prompt.chips = chips
     guard let live else { return }
 
     for issue in live.issues.dropFirst(loggedIssues) { log.error("\(issue)") }
@@ -466,7 +453,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     keepCurrent(self) { [generation = historyWatch] controller in
       guard controller.historyWatch == generation, controller.content.showsHistory else { return }
 
-      controller.content.historyPage.history.show(controller.app.workspace.projects.first { $0.path.standardizedFileURL.path == controller.project.path }?.sessions ?? [])
+      // Subagents list only under their session in the sidebar.
+      controller.content.historyPage.history.show(controller.app.workspace.projects.first { $0.path.standardizedFileURL.path == controller.project.path }?.sessions.filter { $0.agent == nil } ?? [])
     }
   }
 
@@ -504,17 +492,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   // MARK: Agents
 
-  @objc func showAgents(_ sender: Any?) {
-    let chip = content.prompt.agents
-    let list = AgentListController()
-
-    list.onStop = { [unowned self] rows in stop(rows) }
-    agentsPopover.open(list) { popover in
-      // Fills the list, and puts the agents badge on screen when no agent is running.
-      refresh()
-      content.layoutSubtreeIfNeeded()
-      popover.show(relativeTo: chip.bounds, of: chip, preferredEdge: .minY)
+  /// An Agent call's row opens the subagent it started, which lists under this session.
+  private func openAgent(_ toolUseId: String) {
+    guard let agent = session?.children.first(where: { $0.agent?.toolUseId == toolUseId }) else {
+      log.error("No subagent session for the Agent call \(toolUseId)")
+      return NSSound.beep()
     }
+
+    app.showConversation(agent, in: host)
   }
 
   /// The context ring's popover: how full the context is and what fills it.
@@ -524,18 +509,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     contextPopover.open(MeterListController()) { popover in
       refresh()
       popover.show(relativeTo: ring.bounds, of: ring, preferredEdge: .minY)
-    }
-  }
-
-  private func stop(_ rows: [AgentRow]) {
-    guard let live = session?.live else { return }
-
-    Task {
-      do {
-        for taskId in rows.filter({ $0.state == .running }).compactMap(\.taskId) { try await live.engine.stopTask(taskId) }
-      } catch {
-        report(error, as: String(localized: .conversationAgentStopFailed))
-      }
     }
   }
 
@@ -558,7 +531,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// A running process takes picks once it has answered `initialize`. A stopped one takes them until a prompt is on its way, since its launch reads them then.
   var canPick: Bool {
-    guard let session, session.owner == nil else { return false }
+    guard let session, session.owner == nil, session.agent == nil else { return false }
 
     return awaitsLaunch ? sent.isEmpty : session.live?.initializeInfo != nil
   }
@@ -677,8 +650,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     if let valid = validateFavorite(menuItem, canPick: canPick) { return valid }
 
     switch menuItem.action {
-    case #selector(showAgents(_:)):
-      return session?.transcript.tasks.contains { $0.kind == .agent } ?? false
     case #selector(pickModel(_:)):
       menuItem.state = pick == pickedModel?.value ? .on : .off
       return canPick

@@ -16,7 +16,12 @@ func followOwners(_ workspace: Workspace) async {
     }
 
     for await _ in changes {
-      await workspace.readOwners()
+      do {
+        try await workspace.readOwners()
+      } catch {
+        log.error("Could not save that a subagent finished: \(error.localizedDescription)")
+      }
+
       let pids = Set(workspace.projects.flatMap(\.sessions).compactMap(\.owner?.pid))
 
       for pid in Set(exits.keys).subtracting(pids) { exits.removeValue(forKey: pid)?.cancel() }

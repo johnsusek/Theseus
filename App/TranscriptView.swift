@@ -19,6 +19,10 @@ final class TranscriptView: NSView {
   var onOpenFile: (String) -> Void = { _ in }
   /// A prompt's Edit or Fork from Here: fork the conversation after the message with this uuid, with the prompt to edit for Edit.
   var onFork: (_ messageId: String, _ draft: String?) -> Void = { _, _ in }
+  /// Shows the subagent the Agent call with this id started.
+  var onOpenAgent: (String) -> Void = { _ in }
+  /// A subagent's prompts have no place in a session to fork from.
+  var canFork = true
   /// Send Now under the queued prompts.
   var onSendNow: () -> Void = {}
 
@@ -99,6 +103,8 @@ final class TranscriptView: NSView {
     textView.delegate = self
     textView.onToggle = { [unowned self] id in
       if id.hasPrefix(openFilePrefix) { return onOpenFile(String(id.dropFirst(openFilePrefix.count))) }
+
+      if id.hasPrefix(openAgentPrefix) { return onOpenAgent(String(id.dropFirst(openAgentPrefix.count))) }
 
       builder.toggle(id)
       update(keepsPosition: true)
@@ -454,7 +460,7 @@ final class TranscriptView: NSView {
     guard let element, case .prompt(let prompt, _, _) = element.kind, let bubble = frame(of: element.id) else { return }
 
     // Only a turn's opening prompt has a place in the session to fork from; a prompt taken mid-turn or still being sent offers Copy alone.
-    let turn = element.id.hasSuffix("/prompt") ? element.turn : nil
+    let turn = element.id.hasSuffix("/prompt") && canFork ? element.turn : nil
     let points = turn.map { input.transcript.forkPoints(of: $0) }
     let actions = PromptActionsView(elementId: element.id, text: prompt, onEdit: points?.before.map { messageId in { [unowned self] in onFork(messageId, prompt) } }, onFork: points?.after.map { messageId in { [unowned self] in onFork(messageId, nil) } })
     // The bubble pads its text by `bubbleInset` on the right and 12 points below; the buttons sit 4 points under it, flush with its right edge.

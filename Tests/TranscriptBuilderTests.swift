@@ -499,7 +499,7 @@ struct TranscriptBuilderTests {
     ])
   }
 
-  @Test func agentRowsShowTypeAndUsage() throws {
+  @Test func agentRowsShowTypeAndUsageAndOpenTheirSubagent() throws {
     let transcript = try transcript([
       prompt("Go"),
       call("agent-1", "Agent", ["description": "Scan the repo", "prompt": "Scan", "subagent_type": "Explore"]),
@@ -514,7 +514,8 @@ struct TranscriptBuilderTests {
 
     #expect(row.verb == "Ran subagent" && row.target == "Scan the repo")
     #expect(row.note == "Explore \u{B7} 12 tool uses \u{B7} 34.5k tokens")
-    #expect(elements[2].kind == .detail([.report("Found two files")]))
+    #expect(row.agent == "agent-1" && !row.opens && !row.isExpanded)
+    #expect(elements.count == 2)
   }
 
   @Test func earlierTurnsAreUnchangedWhenALaterOneGrows() throws {

@@ -9,7 +9,9 @@ enum SidebarStatus: Int, CaseIterable, Codable {
 
   @MainActor
   init(_ session: Session) {
-    if let owner = session.owner {
+    if session.agent != nil {
+      self = session.isAgentRunning ? .working : .idle
+    } else if let owner = session.owner {
       if owner.status == "waiting" {
         self = .waiting
       } else {
