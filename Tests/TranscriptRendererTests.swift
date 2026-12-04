@@ -42,6 +42,17 @@ struct TranscriptRendererTests {
     #expect(style?.defaultTabInterval == 28)
   }
 
+  @Test func aPromptsWebAddressesAreLinks() {
+    let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("See https://github.com/bitomule/koubou and `https://example.com`", images: [])))
+    let start = (text.string as NSString).range(of: "https").location
+    var range = NSRange()
+
+    #expect(text.attribute(.link, at: start, effectiveRange: &range) as? URL == URL(string: "https://github.com/bitomule/koubou"))
+    #expect(range.length == "https://github.com/bitomule/koubou".count)
+    #expect(text.attribute(.link, at: 0, effectiveRange: nil) == nil)
+    #expect(text.attribute(.link, at: (text.string as NSString).range(of: "example").location, effectiveRange: nil) == nil)
+  }
+
   @Test func promptImagesSitAboveTheBubbleAtTheRightEdge() {
     let image = Thumbnail(id: "p/0", data: Data())
     let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Which?", images: [image, image]), spacing: 22))

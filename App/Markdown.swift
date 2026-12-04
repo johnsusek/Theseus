@@ -571,14 +571,24 @@ enum Markdown {
     return result
   }
 
-  /// A line of plain text with its backtick spans set as inline code, as the desktop app shows them in a prompt.
+  /// A line of plain text with its backtick spans set as inline code and its web addresses as links, as the desktop app shows them in a prompt.
   static func codeSpans(_ text: String, font: NSFont, color: NSColor) -> NSAttributedString {
-    let plain: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
     let result = NSMutableAttributedString()
     var rest = text[...]
+    let plain = { (piece: Substring) in
+      let linked = NSMutableAttributedString(string: String(piece), attributes: [.font: font, .foregroundColor: color])
+
+      for match in linkDetector?.matches(in: linked.string, range: NSRange(location: 0, length: linked.length)) ?? [] {
+        guard let url = match.url else { continue }
+
+        linked.addAttributes(linkAttributes(url), range: match.range)
+      }
+
+      result.append(linked)
+    }
 
     while let match = rest.firstMatch(of: /`([^`]+)`/) {
-      result.append(NSAttributedString(string: String(rest[..<match.range.lowerBound]), attributes: plain))
+      plain(rest[..<match.range.lowerBound])
 
       // Kerning after the character before the span and after its last character makes room for the chip's padding.
       if result.length > 0 { result.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: result.length - 1, length: 1)) }
@@ -589,8 +599,16 @@ enum Markdown {
       rest = rest[match.range.upperBound...]
     }
 
-    result.append(NSAttributedString(string: String(rest), attributes: plain))
+    plain(rest)
     return result
+  }
+
+  private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
+  /// Web links are blue and links to files gray, each with a fainter underline of its color, as in the desktop app.
+  private static func linkAttributes(_ link: URL) -> [NSAttributedString.Key: Any] {
+    let color = ["http", "https"].contains(link.scheme) ? NSColor.linkColor : NSColor.secondaryLabelColor
+    return [.link: link, .foregroundColor: color, .underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: color.withAlphaComponent(0.5)]
   }
 
   private static func inline(_ parsed: AttributedString, runs: [AttributedString.Runs.Run], font: NSFont, color: NSColor) -> NSMutableAttributedString {
@@ -634,14 +652,7 @@ enum Markdown {
 
       if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
 
-      if let link = run.link ?? run.imageURL ?? path {
-        // Web links are blue and links to files gray, each with a fainter underline of its color, as in the desktop app.
-        let color = ["http", "https"].contains(link.scheme) ? NSColor.linkColor : NSColor.secondaryLabelColor
-        attributes[.link] = link
-        attributes[.foregroundColor] = color
-        attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
-        attributes[.underlineColor] = color.withAlphaComponent(0.5)
-      }
+      if let link = run.link ?? run.imageURL ?? path { attributes.merge(linkAttributes(link)) { $1 } }
 
       result.append(NSAttributedString(string: text, attributes: attributes))
     }
