@@ -22,7 +22,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's group, after a separator that keeps it over the Viewer while it is open, holds its address, navigation and Find; the thumbnails toggle and the Viewer toggle follow at its right edge, before the files sidebar's toggle.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .servers, .changes, .bottomPanelToggle, .viewerTrackingSeparator, .viewerControls, .flexibleSpace, .viewerThumbnails, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .space, .titleBreadcrumb, .changes, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerControls, .flexibleSpace, .viewerThumbnails, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   private unowned let servers: WindowServers
