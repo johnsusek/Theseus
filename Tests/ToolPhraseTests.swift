@@ -9,6 +9,14 @@ struct ToolPhraseTests {
     #expect(toolPhrase(for: "mcp__ccd_sidebar__set_pinned").past == "Used ccd sidebar set pinned")
   }
 
+  @Test func tooltipsCutLongTextWithAnEllipsis() {
+    let brief = String(repeating: "word ", count: 1000)
+
+    #expect(tooltipText("Short prompt") == "Short prompt")
+    #expect(tooltipText(brief).count <= 200)
+    #expect(tooltipText(brief).hasSuffix("word\u{2026}"))
+  }
+
   @Test func backgroundBrowserChapterAndWidgetToolsHavePhrases() {
     #expect(toolActivity("Monitor", input: ["description": "Requests to the dev server"]) == "Starting monitor Requests to the dev server")
     #expect(toolSummary([("TaskOutput", ""), ("TaskStop", ""), ("TaskStop", "")]) == "Read task output, stopped 2 tasks")

@@ -538,7 +538,7 @@ private final class SidebarCell: NSTableCellView {
     preview.maximumNumberOfLines = style.responseLines
     preview.lineBreakMode = style.responseLines == 1 ? .byTruncatingTail : .byWordWrapping
     preview.stringValue = text
-    toolTip = [lastPrompt.isEmpty ? "" : "> " + lastPrompt, updatedText(session.lastActive, now: .now), text].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    toolTip = [lastPrompt.isEmpty ? "" : "> " + tooltipText(lastPrompt), updatedText(session.lastActive, now: .now), tooltipText(text)].filter { !$0.isEmpty }.joined(separator: "\n\n")
     showTitle()
     needsLayout = true
   }

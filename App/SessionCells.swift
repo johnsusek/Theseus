@@ -116,7 +116,7 @@ final class NameCellView: NSTableCellView {
   func show(title: String, status: StatusMark? = nil, symbol: String? = nil, isDimmed: Bool = false) {
     textField?.stringValue = title
     textField?.textColor = isDimmed ? .secondaryLabelColor : .labelColor
-    toolTip = title
+    toolTip = tooltipText(title)
     mark.show(status, symbol: symbol)
   }
 }
@@ -182,7 +182,7 @@ final class ActivityCellView: NSTableCellView {
 
     textField?.stringValue = text
     textField?.textColor = request == nil ? .secondaryLabelColor : .labelColor
-    textField?.toolTip = text
+    textField?.toolTip = tooltipText(text)
     deny.isHidden = kind != .permission
     allow.isHidden = kind != .permission
     answer.isHidden = kind != .question || !picksOne
@@ -203,6 +203,6 @@ final class ActivityCellView: NSTableCellView {
       item.representedObject = RowAnswer(session: session, request: request, label: option.label)
       return item
     }
-    answer.toolTip = questions[0].question
+    answer.toolTip = tooltipText(questions[0].question)
   }
 }

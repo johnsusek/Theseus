@@ -217,6 +217,13 @@ func oneLine(_ text: String, limit: Int) -> String {
   return "\(head)\u{2026}\(tail)"
 }
 
+/// A prompt or reply as a tooltip shows it: its start, cut with an ellipsis after `limit` characters, so a long one does not cover the window.
+func tooltipText(_ text: String, limit: Int = 200) -> String {
+  guard text.count > limit else { return text }
+
+  return text.prefix(limit - 1).trimmingCharacters(in: .whitespacesAndNewlines) + "\u{2026}"
+}
+
 /// A run of calls as one sentence: "Read 2 files, ran a command", with skills and finished subagents last. File tools count the files they touched, given as paths.
 /// When every file call touched the same file, the summary names it: "ran a command, created BRIEF.md".
 func toolSummary(_ calls: [(name: String, target: String)]) -> String {
