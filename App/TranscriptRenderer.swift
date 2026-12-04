@@ -287,11 +287,6 @@ struct TranscriptRenderer {
 
     content.append(NSAttributedString(string: row.verb, attributes: secondary))
 
-    if let icon = row.icon {
-      content.append(NSAttributedString(string: " ", attributes: secondary))
-      content.append(TranscriptStyle.agentIcon(icon))
-    }
-
     let verbEnd = content.length
 
     // The desktop app sets what a row acted on a little apart from its verb.

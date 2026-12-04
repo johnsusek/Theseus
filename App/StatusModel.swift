@@ -86,12 +86,6 @@ struct PlanMeter {
   }
 }
 
-/// The glyph of the agent started by the call `id`: the session's agents take the 12 glyphs in the order they started, so agents running
-/// together look different.
-func agentIcon(_ id: String, in transcript: Transcript) -> String {
-  "agent-\((transcript.tasks.filter { $0.kind == .agent }.firstIndex { $0.id == id } ?? 0) % 12)"
-}
-
 /// One changed file in the changes list.
 struct ChangeRow: Equatable, Identifiable {
   let path: String

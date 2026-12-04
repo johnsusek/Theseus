@@ -227,25 +227,6 @@ enum TranscriptStyle {
   }
 
   /// A gray SF Symbol set in a line of `font`. The attachment is shared, so re-rendered text compares equal to what the view holds.
-  /// A subagent's glyph from the bundle's `AgentIcons`, centered on the capitals of `font`.
-  static func agentIcon(_ name: String, in font: NSFont = font) -> NSAttributedString {
-    let key = "agent \(name) \(font.fontName) \(font.pointSize)"
-
-    if let attachment = symbols[key] { return NSAttributedString(attachment: attachment) }
-
-    let attachment = NSTextAttachment()
-
-    if let image = Bundle.main.url(forResource: name, withExtension: "svg").flatMap(NSImage.init(contentsOf:)) {
-      attachment.image = image
-      attachment.bounds = CGRect(x: 0, y: ((font.capHeight - 14) / 2).rounded(), width: 14, height: 14)
-    } else {
-      log.error("No agent icon named \(name)")
-    }
-
-    symbols[key] = attachment
-    return NSAttributedString(attachment: attachment)
-  }
-
   static func symbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight = .regular, in font: NSFont = font) -> NSAttributedString {
     let key = "\(name) \(pointSize) \(weight.rawValue) \(font.fontName) \(font.pointSize)"
 
