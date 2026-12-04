@@ -34,7 +34,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   let filters: WindowFilters
   let outline = FileOutlineView()
   let quickLook = FolderQuickLookController()
-  let undoStack = UndoManager()
+  let actions = FileActions()
   var onPreview: (URL) -> Void = { _ in }
   /// Paths of files Claude changed in the shown session.
   var changedFiles: [String] = [] {
@@ -65,13 +65,15 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private var ignored: Set<String> = []
   private var ignoreRefresh: Task<Void, Never>?
   private var isActive = false
-  /// True while a relisting reloads rows, so the selection it restores doesn't preview.
+  /// True while the tree reloads rows or selects a file the Viewer shows, so the selection doesn't preview.
   private var isReloading = false
   /// A folder or file to select once it lists, and whether to start renaming it.
   var pendingSelection: (path: String, renames: Bool)?
+  /// A file the Viewer shows, to select once the folders holding it have listed.
+  private var revealing: String?
   /// The item whose name is being edited in place.
   var renaming: FileNode?
-  lazy var drops = FileDropController(directoryURL: root, allowsDrops: true) { [weak self] error, action, name in self?.showError(error, action, names: name.map { [$0] } ?? []) }
+  lazy var drops = FileDropController(directoryURL: root, allowsDrops: true) { [weak self] error, action, name in self?.actions.showError(error, action, names: name.map { [$0] } ?? []) }
   private var expandedKey: String { "FilesExpanded \(rootPath)" }
   private var expanded: Set<String> {
     get { Set(UserDefaults.standard.stringArray(forKey: expandedKey) ?? []) }
@@ -115,12 +117,13 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
       beginRename(node)
     }
-    outline.onOpen = { [unowned self] in openItems(selectedNodes) }
+    outline.onOpen = { [unowned self] in openItems(selectedNodes.map(\.url)) }
     outline.onSpace = { [unowned self] in toggleQuickLook() }
     outline.onCancel = { [unowned self] in quickLook.close() }
     outline.setAccessibilityLabel(String(localized: .sidebarFiles))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
+    connectActions()
     keepCurrent(self) { $0.filter($0.filters.fileScope) }
     outline.registerForDraggedTypes([.fileURL] + DroppedContent.pasteboardTypes)
     outline.setDraggingSourceOperationMask([.copy, .link, .generic], forLocal: false)
@@ -186,6 +189,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     if isFiltered { expandShown(in: path) }
 
     selectPending(in: fresh)
+    continueReveal()
     scheduleIgnoreRefresh()
   }
 
@@ -208,6 +212,47 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.scrollRowToVisible(row)
 
     if pending.renames { beginRename(node) }
+  }
+
+  /// Selects a file of the project, opening the folders that hold it.
+  func reveal(_ url: URL) {
+    let path = url.standardizedFileURL.path
+    guard path.hasPrefix(rootPath + "/"), selectedNodes.map(\.path) != [path] else { return }
+
+    revealing = path
+    continueReveal()
+  }
+
+  /// Opens the folders down to the file being revealed as far as they have listed, and selects it once it is in a listing. A file the
+  /// tree lacks or hides behind a filter is given up.
+  private func continueReveal() {
+    guard let path = revealing else { return }
+
+    var folder = rootPath
+
+    for name in path.dropFirst(rootPath.count + 1).split(separator: "/") {
+      guard let listing = listings[folder] else { return }
+
+      guard let node = listing.first(where: { $0.name == name }), outline.row(forItem: node) >= 0 else {
+        revealing = nil
+        return
+      }
+
+      if node.path == path { break }
+
+      outline.expandItem(node)
+      folder = node.path
+    }
+
+    revealing = nil
+    guard let node = node(forPath: path) else { return }
+
+    let row = outline.row(forItem: node)
+
+    isReloading = true
+    outline.selectRowIndexes([row], byExtendingSelection: false)
+    isReloading = false
+    outline.scrollRowToVisible(row)
   }
 
   /// Asks git which items it ignores, shortly after the last change, so a build that writes many files asks once.
@@ -390,7 +435,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   @objc private func openClicked(_ sender: Any?) {
     guard let node = node(at: outline.clickedRow) else { return }
 
-    openItems([node])
+    openItems([node.url])
   }
 
   func toggleQuickLook() {
@@ -399,7 +444,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     showQuickLook(node)
   }
 
-  private func showQuickLook(_ node: FileNode) {
+  func showQuickLook(_ node: FileNode) {
     let row = outline.row(forItem: node)
     guard row >= 0 else { return }
 

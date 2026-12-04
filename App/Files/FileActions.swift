@@ -1,0 +1,189 @@
+import AppKit
+import FolderKit
+
+/// The commands on files, shared by the file tree and the Viewer's thumbnails: one context menu, and the work behind it.
+/// The context menu acts on the items it was opened on; the menu bar acts on `selection`. Renames, new folders, duplicates
+/// and trashing undo with `undoStack`. The view showing the files supplies what differs: renaming in place, Quick Look's anchor,
+/// where a new folder goes, and what to select once an item lands.
+@MainActor
+final class FileActions: NSObject, NSMenuItemValidation {
+  private static let contextItems: [(LocalizedStringResource, Selector)?] = [
+    (.changesOpen, #selector(openFiles(_:))),
+    (.filesQuickLook, #selector(quickLookFiles(_:))),
+    nil,
+    (.changesReveal, #selector(revealFiles(_:))),
+    (.changesCopyPath, #selector(copyFilePaths(_:))),
+    nil,
+    (.filesRename, #selector(renameFile(_:))),
+    (.filesDuplicate, #selector(duplicateFiles(_:))),
+    (.filesNewFolder, #selector(newFolder(_:))),
+    nil,
+    (.filesMoveToTrash, #selector(moveFilesToTrash(_:)))
+  ]
+
+  let undoStack = UndoManager()
+  var window: () -> NSWindow? = { nil }
+  var selection: () -> [URL] = { [] }
+  var open: ([URL]) -> Void = { urls in for url in urls { NSWorkspace.shared.open(url) } }
+  var quickLook: (URL) -> Void = { _ in }
+  var beginRename: (URL) -> Void = { _ in }
+  /// The folder a new folder goes in, given the items the command acts on.
+  var newFolderParent: ([URL]) -> URL? = { urls in urls.last?.deletingLastPathComponent() }
+  /// An item landed at a URL after a rename, a new folder or an undo; true when its name should be edited next.
+  var onPlace: (URL, Bool) -> Void = { _, _ in }
+
+  func menuItems(for urls: [URL]) -> [NSMenuItem] {
+    Self.contextItems.map { entry in
+      guard let (title, action) = entry else { return .separator() }
+
+      let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+
+      item.target = self
+      item.representedObject = urls
+      return item
+    }
+  }
+
+  /// The items `sender` acts on.
+  func targets(_ sender: Any?) -> [URL] { (sender as? NSMenuItem)?.representedObject as? [URL] ?? selection() }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    let count = targets(menuItem).count
+
+    switch menuItem.action {
+    case #selector(newFolder(_:)): return newFolderParent(targets(menuItem)) != nil
+    case #selector(renameFile(_:)), #selector(quickLookFiles(_:)): return count == 1
+    default: return count > 0
+    }
+  }
+
+  @objc func openFiles(_ sender: Any?) { open(targets(sender)) }
+
+  @objc func quickLookFiles(_ sender: Any?) { targets(sender).first.map(quickLook) }
+
+  @objc func revealFiles(_ sender: Any?) { NSWorkspace.shared.activateFileViewerSelecting(targets(sender)) }
+
+  @objc func copyFilePaths(_ sender: Any?) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(targets(sender).map(\.path).joined(separator: "\n"), forType: .string)
+  }
+
+  @objc func renameFile(_ sender: Any?) { targets(sender).first.map(beginRename) }
+
+  @objc func duplicateFiles(_ sender: Any?) {
+    let sources = targets(sender)
+
+    FileOperations.run {
+      var copies: [URL] = []
+      let outcome = FileOperations.each(sources) { copies.append(try FileOperations.duplicate($0)) }
+      return (copies, outcome)
+    } completion: { [weak self] result in
+      guard let self, case .success(let (copies, outcome)) = result else { return }
+
+      if let failure = outcome.failures.first { showError(failure.error, .duplicate, names: outcome.failures.map(\.url.lastPathComponent)) }
+
+      guard !copies.isEmpty else { return }
+
+      undoStack.registerUndo(withTarget: self) { actions in actions.trash(copies, action: .filesDuplicate) }
+      undoStack.setActionName(String(localized: .filesDuplicate))
+    }
+  }
+
+  @objc func newFolder(_ sender: Any?) {
+    guard let parent = newFolderParent(targets(sender)) else { return }
+
+    let url = UniqueDestination.url(forFilename: String(localized: .filesUntitledFolder), in: parent)
+
+    do {
+      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+    } catch {
+      return showError(error, .createFolder, names: [url.lastPathComponent])
+    }
+
+    onPlace(url, true)
+    undoStack.registerUndo(withTarget: self) { actions in actions.trash([url], action: .filesNewFolder) }
+    undoStack.setActionName(String(localized: .filesNewFolder))
+  }
+
+  @objc func moveFilesToTrash(_ sender: Any?) { trash(targets(sender), action: .filesMoveToTrash) }
+
+  /// Gives `url` a new name typed in place, checking it first.
+  func rename(_ url: URL, to typed: String) {
+    let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !name.isEmpty, name != url.lastPathComponent else { return }
+    guard !name.contains("/"), !name.contains(":"), name != ".", name != ".." else {
+      return showError(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteInvalidFileNameError), .rename, names: [url.lastPathComponent])
+    }
+
+    move(url, to: url.deletingLastPathComponent().appending(path: name), action: .filesRename)
+  }
+
+  /// Renames or moves an item back and forth, placing it where it lands.
+  private func move(_ source: URL, to destination: URL, action: LocalizedStringResource) {
+    do {
+      try FileManager.default.moveItem(at: source, to: destination)
+    } catch {
+      return showError(error, .rename, names: [source.lastPathComponent])
+    }
+
+    onPlace(destination, false)
+    undoStack.registerUndo(withTarget: self) { actions in actions.move(destination, to: source, action: action) }
+    undoStack.setActionName(String(localized: action))
+  }
+
+  /// Moves `urls` to the Trash; undo puts back the ones that went.
+  private func trash(_ urls: [URL], action: LocalizedStringResource) {
+    var trashed: [(from: URL, to: URL)] = []
+    var failed: [(URL, any Error)] = []
+
+    for url in urls {
+      do {
+        var resulting: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+
+        if let resulting { trashed.append((url, resulting as URL)) }
+      } catch {
+        failed.append((url, error))
+      }
+    }
+
+    FileOperations.didRemove(trashed.map(\.from))
+
+    if let (_, error) = failed.first { showError(error, .moveToTrash, names: failed.map(\.0.lastPathComponent)) }
+
+    guard !trashed.isEmpty else { return }
+
+    undoStack.registerUndo(withTarget: self) { actions in actions.putBack(trashed, action: action) }
+    undoStack.setActionName(String(localized: action))
+  }
+
+  private func putBack(_ items: [(from: URL, to: URL)], action: LocalizedStringResource) {
+    var restored: [URL] = []
+
+    for item in items {
+      do {
+        try FileManager.default.moveItem(at: item.to, to: item.from)
+        restored.append(item.from)
+      } catch {
+        showError(error, .move, names: [item.from.lastPathComponent])
+      }
+    }
+
+    undoStack.registerUndo(withTarget: self) { actions in actions.trash(restored, action: action) }
+    undoStack.setActionName(String(localized: action))
+  }
+
+  func showError(_ error: any Error, _ action: FileAction, names: [String]) {
+    let alert = NSAlert(error: error)
+
+    alert.messageText = action.failureTitle(names: names)
+    alert.informativeText = error.localizedDescription
+
+    guard let window = window() else {
+      alert.runModal()
+      return
+    }
+
+    alert.beginSheetModal(for: window)
+  }
+}

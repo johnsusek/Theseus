@@ -2135,6 +2135,17 @@
         }
       }
     },
+    "menu.viewer.showAttachments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Attachments"
+          }
+        }
+      }
+    },
     "menu.viewer.showNextItem": {
       "extractionState": "manual",
       "localizations": {
@@ -2945,6 +2956,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Name"
+          }
+        }
+      }
+    },
+    "prompt.attachments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachments"
           }
         }
       }
@@ -4500,17 +4522,6 @@
         }
       }
     },
-    "viewer.item.copyPath": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy Path"
-          }
-        }
-      }
-    },
     "viewer.item.openInBrowser": {
       "extractionState": "manual",
       "localizations": {
@@ -4529,17 +4540,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
-          }
-        }
-      }
-    },
-    "viewer.item.revealInFinder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reveal in Finder"
           }
         }
       }

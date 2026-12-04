@@ -25,13 +25,14 @@ final class Viewer: NSObject {
   /// The pages loaded now, which Claude's browser tools call tabs.
   private(set) var pages: [LivePage] = []
   let thumbnails = ViewerThumbnails()
+  /// The file browser's commands, for the files the Viewer lists.
+  let fileActions = FileActions()
   let viewController = ViewerViewController()
   lazy var windowController = ViewerWindowController(viewer: self)
   unowned let conversation: ConversationController
   private let store: OpenedPages
   private var sessionId: String?
   private var messageCount = -1
-  private var lastAnchor: String?
   /// The items the conversation keeps, as the transcript and the opened pages give them.
   private var kept: [ViewerItem] = []
   private var opened: [OpenedPage] = []
@@ -47,7 +48,15 @@ final class Viewer: NSObject {
   var isPlaced = false
   private(set) var isClosed = false
 
+  /// The prompt's Attachments popover, which lists the items the conversation showed.
+  let attachments = ControlPopover()
+  /// The Viewer's items changed, or what is selected, or their pictures.
+  var onRefresh: () -> Void = {}
+
   var selected: ViewerItem? { items.first { $0.id == selectedId } }
+  /// What the conversation showed, which the prompt's Attachments popover lists in place of the Viewer's grid.
+  var attachedItems: [ViewerItem] { items.filter(\.isPinned) }
+  var attachmentsController: ViewerAttachmentsController? { attachments.popover?.contentViewController as? ViewerAttachmentsController }
   /// The selected item's live page, which the tools call the tab in front.
   var shownPage: LivePage? { selectedId.flatMap(livePage) }
   var folder: URL { conversation.folder }
@@ -57,13 +66,26 @@ final class Viewer: NSObject {
     self.store = store
     super.init()
     viewController.viewer = self
-    thumbnails.onChange = { [unowned self] in viewController.refresh() }
+    thumbnails.onChange = { [unowned self] in refresh() }
+    fileActions.window = { [unowned self] in viewController.view.window }
+    fileActions.selection = { [unowned self] in selected.flatMap { $0.kind == .file ? [URL(filePath: $0.address)] : nil } ?? [] }
+    fileActions.quickLook = { [unowned self] url in viewController.quickLook(url) }
+    fileActions.beginRename = { [unowned self] url in viewController.beginRename(url) }
+    // A renamed file shows under its new name; a new folder has nothing to show.
+    fileActions.onPlace = { [unowned self] url, isNew in if !isNew { show(.file(url)) } }
     NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged), name: Self.settingsChanged, object: nil)
   }
 
   @objc private func settingsChanged() {
     place()
+    refresh()
+  }
+
+  /// Brings everything that shows the items in line: the Viewer's view, the Attachments popover and the prompt's count.
+  func refresh() {
     viewController.refresh()
+    attachmentsController?.refresh()
+    onRefresh()
   }
 
   func livePage(for id: String) -> LivePage? { pages.filter { $0.itemId == id }.max { $0.lastUsed < $1.lastUsed } }
@@ -79,7 +101,6 @@ final class Viewer: NSObject {
     guard session.transcript.messages.count != messageCount else { return }
 
     messageCount = session.transcript.messages.count
-    lastAnchor = ViewerItems.lastAnchor(in: session.transcript)
     kept = ViewerItems.kept(in: session.transcript, opened: opened, folder: folder)
     list()
   }
@@ -118,9 +139,9 @@ final class Viewer: NSObject {
     }
 
     let keptIds = Set(kept.map(\.id))
-    var passing = pages.filter { !keptIds.contains($0.itemId) }.map { ViewerItem(id: $0.itemId, kind: .page, source: .passing, address: $0.isBlank ? "" : $0.url?.absoluteString ?? "", title: $0.title) }
+    var passing = pages.filter { !keptIds.contains($0.itemId) }.map { ViewerItem(id: $0.itemId, kind: .page, origin: $0.isUsers ? .opened : .browser, address: $0.isBlank ? "" : $0.url?.absoluteString ?? "", title: $0.title) }
 
-    if let browsed, !keptIds.contains(ViewerItems.fileId(browsed)) { passing.append(ViewerItem(id: ViewerItems.fileId(browsed), kind: .file, source: .passing, address: browsed.path)) }
+    if let browsed, !keptIds.contains(ViewerItems.fileId(browsed)) { passing.append(ViewerItem(id: ViewerItems.fileId(browsed), kind: .file, origin: .browsed, address: browsed.path)) }
 
     let old = items
     items = ViewerItems.listed(old, kept: kept, passing: passing)
@@ -132,10 +153,11 @@ final class Viewer: NSObject {
     // A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
     if isOnScreen, let selectedId, selectedId != closedId, selected?.kind == .page, shownPage == nil { return present(selectedId) }
 
-    viewController.refresh()
+    refresh()
   }
 
-  /// Shows an item: selects it, and loads its page when that has gone cold.
+  /// Shows an item: selects it, loads its page when that has gone cold, and selects its file in the files sidebar of a conversation
+  /// on screen.
   func present(_ id: String) {
     guard let item = items.first(where: { $0.id == id }) else { return }
 
@@ -144,18 +166,31 @@ final class Viewer: NSObject {
 
     if item.kind == .page { use(livePage(for: id) ?? revive(item)) }
 
+    let file = item.kind == .file ? URL(filePath: item.address) : URL(string: item.address).flatMap { $0.isFileURL ? $0 : nil }
+
+    if let file, conversation.host.current === conversation { conversation.host.files.reveal(file) }
+
     coolSpares()
-    viewController.refresh()
+    refresh()
   }
 
-  /// Takes a page the user opened out of the conversation's items.
+  /// Takes an item the conversation did not show out of the list: closes its pages, and forgets a page the user opened or the file
+  /// they browsed.
   func remove(_ id: String) {
-    guard items.first(where: { $0.id == id })?.source == .user else { return }
+    guard let item = items.first(where: { $0.id == id }), !item.isPinned else { return }
+
+    if item.kind == .file {
+      browsed = nil
+      return list()
+    }
 
     opened.removeAll { URL(string: $0.address).flatMap(ViewerItems.pageId) == id }
     remembered[id] = nil
 
-    for page in pages where page.itemId == id { viewController.remove(page) }
+    for page in pages where page.itemId == id {
+      viewController.remove(page)
+      driven.remove(page.id)
+    }
 
     pages.removeAll { $0.itemId == id }
     kept.removeAll { $0.id == id }
@@ -199,7 +234,7 @@ final class Viewer: NSObject {
   /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it. The page it
   /// lands on is kept.
   private func open(_ url: URL, reloads: Bool) {
-    let page = page(showing: url)
+    let page = page(showing: url, isUsers: true)
 
     if reloads || page.url != url {
       page.opensForUser = true
@@ -213,9 +248,11 @@ final class Viewer: NSObject {
 
   // MARK: Live pages
 
-  private func makePage(itemId: String?, configuration: WKWebViewConfiguration? = nil) -> LivePage {
+  private func makePage(itemId: String?, isUsers: Bool, configuration: WKWebViewConfiguration? = nil) -> LivePage {
     pageCount += 1
     let page = LivePage(id: String(pageCount), viewer: self, itemId: itemId, configuration: configuration)
+
+    page.isUsers = isUsers
 
     // A page needs a window to have a size, also while nobody looks.
     if !isPlaced {
@@ -236,17 +273,18 @@ final class Viewer: NSObject {
 
   /// Loads a cold item's page again where it last was.
   private func revive(_ item: ViewerItem) -> LivePage {
-    let page = makePage(itemId: item.id)
+    let page = makePage(itemId: item.id, isUsers: item.origin == .opened)
 
     if let url = URL(string: item.address) { page.load(url, readAccess: folder) }
 
     return page
   }
 
-  /// A new blank page, selected. `configuration` comes from WebKit when a page opens a window.
+  /// A new blank page, selected, listed with the user's items when `isUsers` and with Claude's otherwise. `configuration` comes from
+  /// WebKit when a page opens a window.
   @discardableResult
-  func openPage(configuration: WKWebViewConfiguration? = nil) -> LivePage {
-    let page = makePage(itemId: nil, configuration: configuration)
+  func openPage(isUsers: Bool, configuration: WKWebViewConfiguration? = nil) -> LivePage {
+    let page = makePage(itemId: nil, isUsers: isUsers, configuration: configuration)
 
     bring(page)
     return page
@@ -272,14 +310,14 @@ final class Viewer: NSObject {
   }
 
   /// The page to load `url` in: the live page of its site, a new page under the site's item, the blank page showing, or a new page.
-  func page(showing url: URL) -> LivePage {
+  func page(showing url: URL, isUsers: Bool) -> LivePage {
     if let id = ViewerItems.pageId(url) {
       if let page = livePage(for: id) { return page }
 
-      if items.contains(where: { $0.id == id }) { return makePage(itemId: id) }
+      if items.contains(where: { $0.id == id }) { return makePage(itemId: id, isUsers: isUsers) }
     }
 
-    return shownPage.flatMap { $0.isBlank ? $0 : nil } ?? makePage(itemId: nil)
+    return shownPage.flatMap { $0.isBlank ? $0 : nil } ?? makePage(itemId: nil, isUsers: isUsers)
   }
 
   /// A tool is using the page, which keeps it live until the turn ends.
@@ -363,9 +401,9 @@ final class Viewer: NSObject {
   private func keep(_ page: LivePage) {
     guard let url = page.url, ViewerItems.pageId(url) == page.itemId, !kept.contains(where: { $0.id == page.itemId }) else { return }
 
-    opened.append(OpenedPage(address: url.absoluteString, title: page.title, after: lastAnchor))
+    opened.append(OpenedPage(address: url.absoluteString, title: page.title))
     save()
-    kept.append(ViewerItem(id: page.itemId, kind: .page, source: .user, address: url.absoluteString, title: page.title))
+    kept.append(ViewerItem(id: page.itemId, kind: .page, origin: .opened, address: url.absoluteString, title: page.title))
   }
 
   /// Lets go of the least recently used pages beyond the few that stay live.

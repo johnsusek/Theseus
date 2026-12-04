@@ -29,7 +29,7 @@ packages:
     exactVersion: 1.99.4
   FolderKit:
     url: https://github.com/johnsusek/FolderKit
-    exactVersion: 0.2.0
+    exactVersion: 0.3.0
 schemes:
   Theseus:
     build:

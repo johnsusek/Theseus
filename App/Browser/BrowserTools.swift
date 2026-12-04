@@ -129,7 +129,7 @@ final class BrowserToolbox {
       let lines = viewer.pages.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" }
       return HostToolResult("The Viewer is \(viewer.isOnScreen ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case "tabs_create":
-      let tab = viewer.openPage()
+      let tab = viewer.openPage(isUsers: false)
 
       viewer.drive(tab)
       viewer.show()
@@ -146,7 +146,7 @@ final class BrowserToolbox {
     case "navigate":
       // The Viewer comes on screen with its first tab; after that the user decides whether it shows.
       let isFirst = viewer.pages.isEmpty
-      let tab = isFirst ? viewer.openPage() : try viewer.page(tabId)
+      let tab = isFirst ? viewer.openPage(isUsers: false) : try viewer.page(tabId)
 
       if isFirst { viewer.show() }
 
@@ -303,7 +303,7 @@ final class BrowserToolbox {
       guard let target = BrowserAddress.url(from: address, in: project) else { throw ToolFailure("\(address) is not an address.") }
 
       let viewer = conversation.viewer
-      let tab = viewer.page(showing: target)
+      let tab = viewer.page(showing: target, isUsers: false)
 
       viewer.bring(tab)
       viewer.show()

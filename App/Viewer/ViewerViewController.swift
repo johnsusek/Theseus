@@ -1,55 +1,76 @@
 import AppKit
+import FolderKit
 
-/// The Viewer's view, the same in the window's right panel and in its own window: the selected page or file over a grid of every item.
-/// The window's toolbar holds its address, navigation and Find. Dragging the rule above the grid gives it more rows.
+/// The Viewer's view, the same in the window's right panel and in its own window: the selected page or file, with a grid of every item
+/// on a glass panel floating over its bottom edge like the Dock, so the page shows through as it scrolls. The window's toolbar holds its
+/// address, navigation and Find. The panel's icons wrap to its width; dragging its top edge or its sides resizes it.
 final class ViewerViewController: NSViewController, NSMenuItemValidation {
   /// The least height the page or file keeps while the grid grows.
   private static let contentMinHeight = 80.0
+  /// The gap between the glass panel and the Viewer's edges.
+  private static let margin = 8.0
 
   weak var viewer: Viewer?
   /// The toolbar items of the window that holds the view.
   weak var toolbar: ViewerToolbar?
   private let content = ViewerContent()
+  private let quickLooker = FolderQuickLookController()
   private let strip = ViewerStrip()
-  private let stripRule = NSBox()
-  private let divider = ViewerDivider()
-  private var contentToStrip = NSLayoutConstraint()
-  private var contentToBottom = NSLayoutConstraint()
+  private let glass = NSGlassEffectView()
+  private let top = ViewerResizeHandle(cursor: .rowResize)
+  private let left = ViewerResizeHandle(cursor: .columnResize)
+  private let right = ViewerResizeHandle(cursor: .columnResize)
   private var stripHeight = NSLayoutConstraint()
-  private var dragStartHeight = 0.0
+  private var stripWidth = NSLayoutConstraint()
+  private var dragStart = NSSize.zero
 
   override func loadView() {
     view = NSView()
 
-    stripRule.boxType = .separator
+    glass.cornerRadius = 22
+    glass.contentView = strip
 
-    for subview in [content, stripRule, strip, divider] as [NSView] {
+    for subview in [content, glass, top, left, right] as [NSView] {
       subview.translatesAutoresizingMaskIntoConstraints = false
       view.addSubview(subview)
     }
 
-    contentToStrip = content.bottomAnchor.constraint(equalTo: stripRule.topAnchor)
-    contentToBottom = content.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-    stripHeight = strip.heightAnchor.constraint(equalToConstant: ViewerStrip.height)
-    // A short Viewer takes rows from the grid before it squeezes the page.
-    stripHeight.priority = .defaultHigh
+    // `viewDidLayout` sizes the panel to fit the Viewer. These sit just above the glass view's own hosting view, which hugs a 10 pt
+    // size at the default low priority, and below the conversation's holding priority, so they never hold the Viewer open.
+    stripHeight = glass.heightAnchor.constraint(equalToConstant: 0)
+    stripHeight.priority = .defaultLow + 1
+    stripWidth = glass.widthAnchor.constraint(equalToConstant: 0)
+    stripWidth.priority = .defaultLow + 1
 
     NSLayoutConstraint.activate([
       view.widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
       view.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
-      content.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.contentMinHeight),
       content.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-      contentToStrip,
-      stripRule.heightAnchor.constraint(equalToConstant: 1),
-      stripRule.bottomAnchor.constraint(equalTo: strip.topAnchor),
+      content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      glass.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: Self.contentMinHeight),
+      glass.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -Self.margin),
+      glass.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      glass.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -2 * Self.margin),
       stripHeight,
-      strip.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-      divider.centerYAnchor.constraint(equalTo: stripRule.centerYAnchor),
-      divider.heightAnchor.constraint(equalToConstant: 7)
-    ] + [content, stripRule, strip, divider].flatMap { [$0.leadingAnchor.constraint(equalTo: view.leadingAnchor), $0.trailingAnchor.constraint(equalTo: view.trailingAnchor)] })
+      stripWidth,
+      top.centerYAnchor.constraint(equalTo: glass.topAnchor),
+      top.heightAnchor.constraint(equalToConstant: 7),
+      top.leadingAnchor.constraint(equalTo: glass.leadingAnchor, constant: 11),
+      top.trailingAnchor.constraint(equalTo: glass.trailingAnchor, constant: -11),
+      left.centerXAnchor.constraint(equalTo: glass.leadingAnchor),
+      right.centerXAnchor.constraint(equalTo: glass.trailingAnchor)
+    ] + [left, right].flatMap { side in
+      [side.widthAnchor.constraint(equalToConstant: 7), side.topAnchor.constraint(equalTo: glass.topAnchor, constant: 11), side.bottomAnchor.constraint(equalTo: glass.bottomAnchor, constant: -11)]
+    })
 
-    divider.onBegin = { [unowned self] in dragStartHeight = strip.frame.height }
-    divider.onDrag = { [unowned self] rise in resizeStrip(to: dragStartHeight + rise) }
+    for handle in [top, left, right] { handle.onBegin = { [unowned self] in dragStart = glass.frame.size } }
+
+    // The panel stays centered, so a side moves half as far as the width changes.
+    top.onDrag = { [unowned self] moved in resizeStrip(height: dragStart.height + moved.height) }
+    left.onDrag = { [unowned self] moved in resizeStrip(width: dragStart.width - 2 * moved.width) }
+    right.onDrag = { [unowned self] moved in resizeStrip(width: dragStart.width + 2 * moved.width) }
     content.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
@@ -79,18 +100,14 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   func refresh() {
     guard isViewLoaded, let viewer else { return }
 
-    let items = viewer.items
+    let items = viewer.items.filter { !$0.isPinned }
     let showsStrip = !items.isEmpty && !ViewerStrip.isOff
     let selected = viewer.selected
 
-    strip.isHidden = !showsStrip
-    stripRule.isHidden = !showsStrip
-    divider.isHidden = !showsStrip
+    for part in [glass, top, left, right] as [NSView] { part.isHidden = !showsStrip }
 
-    if stripHeight.constant != ViewerStrip.height { stripHeight.constant = ViewerStrip.height }
-
-    swap(contentToStrip, contentToBottom, to: showsStrip)
     strip.show(items, selected: viewer.selectedId, thumbnails: viewer.thumbnails)
+    view.needsLayout = true
     content.show(showing(selected, in: viewer))
 
     if let toolbar, toolbar.controller === self { toolbar.content = toolbarContent(selected, in: viewer) }
@@ -98,22 +115,34 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     if view.window?.windowController is ViewerWindowController { view.window?.title = selected?.label ?? String(localized: .viewerTitle) }
   }
 
-  /// Activates `first` when `isFirst`, and `second` otherwise.
-  private func swap(_ first: NSLayoutConstraint, _ second: NSLayoutConstraint, to isFirst: Bool) {
-    guard first.isActive != isFirst || second.isActive == isFirst else { return }
+  /// Fits the glass panel in the Viewer: the size the user dragged it to, or its fitted size, no wider than the Viewer and no taller
+  /// than its rows or than the page or file's least height allows. The page or file keeps its end clear of the panel.
+  override func viewDidLayout() {
+    super.viewDidLayout()
 
-    NSLayoutConstraint.deactivate([first, second])
-    (isFirst ? first : second).isActive = true
+    guard !glass.isHidden else { return content.bottomInset = 0 }
+
+    let widest = max(ViewerStrip.leastWidth, view.bounds.width - 2 * Self.margin)
+    let width = min(ViewerStrip.savedWidth > 0 ? ViewerStrip.savedWidth : strip.fittedWidth, widest)
+    let tallest = max(ViewerStrip.leastHeight, view.safeAreaRect.height - Self.margin - Self.contentMinHeight)
+    let wanted = ViewerStrip.savedHeight > 0 ? ViewerStrip.savedHeight : strip.fittedHeight(forWidth: width)
+    let height = min(wanted, strip.contentHeight(forWidth: width), tallest)
+
+    if stripWidth.constant != width { stripWidth.constant = width }
+
+    if stripHeight.constant != height { stripHeight.constant = height }
+
+    content.bottomInset = height + Self.margin
   }
 
-  /// Sizes the grid to the whole number of rows nearest `height`, leaving the page or file its least height.
-  private func resizeStrip(to height: Double) {
-    let most = strip.frame.height + content.frame.height - Self.contentMinHeight
-    let rows = Int(((height - ViewerStrip.inset) / ViewerStrip.rowHeight).rounded())
-    let fitting = Int(((most - ViewerStrip.inset) / ViewerStrip.rowHeight).rounded(.down))
+  private func resizeStrip(width: Double) {
+    ViewerStrip.savedWidth = min(max(width, ViewerStrip.leastWidth), view.bounds.width - 2 * Self.margin)
+    view.needsLayout = true
+  }
 
-    ViewerStrip.rows = max(1, min(rows, fitting))
-    refresh()
+  private func resizeStrip(height: Double) {
+    ViewerStrip.savedHeight = min(max(height, ViewerStrip.leastHeight), view.safeAreaRect.height - Self.margin - Self.contentMinHeight)
+    view.needsLayout = true
   }
 
   private func selectedMenuItems() -> [NSMenuItem] { viewer.flatMap { viewer in viewer.selectedId.map(viewer.menuItems) } ?? [] }
@@ -150,6 +179,41 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   func find(_ text: String, backwards: Bool) { content.file.find(text, backwards: backwards) }
 
+  /// The file's thumbnail in the Attachments popover while it is open, or in the grid while it shows.
+  private func cell(for url: URL) -> ViewerIconItem? {
+    let id = ViewerItems.fileId(url)
+
+    return viewer?.attachmentsController?.strip.cell(for: id) ?? strip.cell(for: id)
+  }
+
+  var isQuickLookShown: Bool { quickLooker.isShowing }
+
+  /// Whether Quick Look shows `url`.
+  func isQuickLooking(_ url: URL) -> Bool { quickLooker.isShowing && quickLooker.previewURL == url }
+
+  func closeQuickLook() { quickLooker.close() }
+
+  /// Shows Quick Look over the file's thumbnail, or over the Viewer when no thumbnail shows.
+  func quickLook(_ url: URL) {
+    guard let cell = cell(for: url) else { return quickLooker.show(url: url, relativeTo: view.bounds, of: view) }
+
+    quickLooker.show(url: url, relativeTo: cell.view.bounds, of: cell.view)
+  }
+
+  /// Edits the file's name on its thumbnail; with no thumbnail showing there is nowhere to type it.
+  func beginRename(_ url: URL) {
+    guard let viewer, let cell = cell(for: url) else { return NSSound.beep() }
+
+    cell.beginRename(url.lastPathComponent, settings: ViewerStrip.settings) { [weak viewer] name in viewer?.fileActions.rename(url, to: name) }
+  }
+
+  // MARK: Undo
+
+  /// Undoes the file commands of the Viewer's menu while the Viewer has the keyboard and nothing in it takes undo itself.
+  @objc func undo(_ sender: Any?) { viewer?.fileActions.undoStack.undo() }
+
+  @objc func redo(_ sender: Any?) { viewer?.fileActions.undoStack.redo() }
+
   /// Gives the keyboard to the page or file showing.
   func focusContent() {
     guard let viewer else { return }
@@ -175,9 +239,17 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if let undoStack = viewer?.fileActions.undoStack, menuItem.action == #selector(undo(_:)) || menuItem.action == #selector(redo(_:)) {
+      let isUndo = menuItem.action == #selector(undo(_:))
+
+      menuItem.title = isUndo ? undoStack.undoMenuItemTitle : undoStack.redoMenuItemTitle
+      return isUndo ? undoStack.canUndo : undoStack.canRedo
+    }
+
     guard menuItem.action == #selector(performTextFinderAction(_:)) else { return true }
     guard findsInFile, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
 
     return [.showFindInterface, .nextMatch, .previousMatch, .hideFindInterface].contains(action)
   }
 }
+

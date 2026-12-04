@@ -31,7 +31,7 @@ extension Viewer: NSMenuItemValidation {
 
   /// A blank page, kept once an address typed into it has loaded.
   @objc func newViewerPage(_ sender: Any?) {
-    openPage()
+    openPage(isUsers: true)
     openViewerLocation(sender)
   }
 
@@ -90,26 +90,26 @@ extension Viewer: NSMenuItemValidation {
     return entries + [.separator()] + menuItems(for: page.itemId)
   }
 
-  /// An item's context menu, the same on its icon and on the item showing. Remove is only for a page the user opened.
+  /// An item's context menu, the same on its icon and on the item showing. A file's starts with the file browser's menu.
+  /// Remove is for any item the conversation did not show.
   func menuItems(for id: String) -> [NSMenuItem] {
     guard let item = items.first(where: { $0.id == id }) else { return [] }
 
-    let isFile = item.kind == .file
-    var entries: [(LocalizedStringResource, Selector)] = [
-      (isFile ? .viewerItemCopyPath : .viewerItemCopyAddress, #selector(copyItemAddress(_:))),
-      (isFile ? .viewerItemRevealInFinder : .viewerItemOpenInBrowser, #selector(openItemOutside(_:))),
-      (.viewerItemShowInConversation, #selector(showItemInConversation(_:)))
-    ]
+    var entries: [(LocalizedStringResource, Selector)] = [(.viewerItemShowInConversation, #selector(showItemInConversation(_:)))]
 
-    if item.source == .user { entries.append((.viewerItemRemove, #selector(removeFromViewer(_:)))) }
+    if item.kind == .page { entries.insert(contentsOf: [(.viewerItemCopyAddress, #selector(copyItemAddress(_:))), (.viewerItemOpenInBrowser, #selector(openItemInBrowser(_:)))], at: 0) }
 
-    return entries.map { title, action in
+    if !item.isPinned { entries.append((.viewerItemRemove, #selector(removeFromViewer(_:)))) }
+
+    let own = entries.map { title, action in
       let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
 
       entry.target = self
       entry.representedObject = id
       return entry
     }
+
+    return item.kind == .file ? fileActions.menuItems(for: [URL(filePath: item.address)]) + [.separator()] + own : own
   }
 
   /// The item a context menu was opened on, or the selection for a menu bar command.
@@ -124,13 +124,8 @@ extension Viewer: NSMenuItemValidation {
     NSPasteboard.general.setString(item.address, forType: .string)
   }
 
-  /// A page opens in the user's own browser; a file is selected in Finder.
-  @objc func openItemOutside(_ sender: Any?) {
-    guard let item = item(sender) else { return }
-
-    if item.kind == .file { return NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: item.address)]) }
-
-    if let url = URL(string: item.address) { NSWorkspace.shared.open(url) }
+  @objc func openItemInBrowser(_ sender: Any?) {
+    if let url = item(sender).flatMap({ URL(string: $0.address) }) { NSWorkspace.shared.open(url) }
   }
 
   @objc func showItemInConversation(_ sender: Any?) {
@@ -149,7 +144,7 @@ extension Viewer: NSMenuItemValidation {
       menuItem.title = String(localized: ViewerStrip.isOff ? .menuViewerShowThumbnails : .menuViewerHideThumbnails)
       return true
     case #selector(removeFromViewer(_:)):
-      return item(menuItem)?.source == .user
+      return item(menuItem).map { !$0.isPinned } ?? false
     case #selector(showNextViewerItem(_:)), #selector(showPreviousViewerItem(_:)):
       return isOnScreen && items.count > 1
     case #selector(viewerBack(_:)):

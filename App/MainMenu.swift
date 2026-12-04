@@ -165,6 +165,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuViewerShowNextItem, #selector(Viewer.showNextViewerItem(_:)), "}"),
       item(.menuViewerShowPreviousItem, #selector(Viewer.showPreviousViewerItem(_:)), "{"),
       item(.menuViewerHideThumbnails, #selector(Viewer.toggleViewerThumbnails(_:))),
+      item(.menuViewerShowAttachments, #selector(ConversationController.showAttachments(_:)), "a", [.command, .shift]),
       .separator(),
       item(.menuViewerBack, #selector(Viewer.viewerBack(_:))),
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:))),

@@ -22,6 +22,13 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
   private var reloading: Task<Void, Never>?
   private var isMissing = false
 
+  /// How much of the bottom edge the grid's bar covers. Markdown scrolls under it; Quick Look and the missing-file note stop above it.
+  var bottomInset = 0.0 {
+    didSet {
+      if bottomInset != oldValue { needsLayout = true }
+    }
+  }
+
   static func isMarkdown(_ url: URL) -> Bool { markdownExtensions.contains(url.pathExtension.lowercased()) }
 
   var isMarkdown: Bool { url.map(Self.isMarkdown) ?? false }
@@ -86,7 +93,15 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
     super.layout()
 
     for view in subviews {
-      view.frame = view is QLPreviewView ? NSRect(x: 16, y: 16, width: max(bounds.width - 32, 0), height: max(bounds.height - 32, 0)) : bounds
+      if view === webView {
+        webView.frame = bounds
+        webView.obscuredContentInsets.bottom = bottomInset
+        continue
+      }
+
+      let margin = view is QLPreviewView ? 16.0 : 0
+
+      view.frame = NSRect(x: margin, y: bottomInset + margin, width: max(bounds.width - margin * 2, 0), height: max(bounds.height - bottomInset - margin * 2, 0))
     }
   }
 

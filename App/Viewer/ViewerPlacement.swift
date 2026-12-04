@@ -61,6 +61,6 @@ extension Viewer {
       if wantsShown && isCurrent { windowController.window?.orderFront(nil) } else { windowController.window?.orderOut(nil) }
     }
 
-    viewController.refresh()
+    refresh()
   }
 }

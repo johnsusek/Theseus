@@ -6,6 +6,8 @@ import FolderKit
 final class ViewerCollectionView: NSCollectionView {
   var onClick: (IndexPath) -> Void = { _ in }
   var onOpen: () -> Void = {}
+  /// Takes Space in place of `onOpen` when set.
+  var onSpace: (() -> Void)?
   var menuForItem: (IndexPath) -> NSMenu? = { _ in nil }
   private var menuTarget: IndexPath?
   private var keyObservers: [NSObjectProtocol] = []
@@ -26,6 +28,8 @@ final class ViewerCollectionView: NSCollectionView {
   }
 
   override func keyDown(with event: NSEvent) {
+    if event.keyCode == 49, let onSpace { return onSpace() }
+
     // Return, Enter and Space.
     if [36, 76, 49].contains(event.keyCode) { return onOpen() }
 
@@ -118,8 +122,26 @@ final class ViewerIconItem: NSCollectionViewItem {
 
   override func mouseExited(with event: NSEvent) { updateClose() }
 
+  /// Edits the item's name in place, with the name selected up to its extension, and hands the typed name to `commit` unless
+  /// Escape cancels.
+  func beginRename(_ name: String, settings: FolderIconViewSettings, commit: @escaping (String) -> Void) {
+    let end = { [weak self] in
+      self?.cell.endRename()
+      self?.view.window?.makeFirstResponder(self?.collectionView)
+    }
+
+    cell.configureForRename(initialText: name, textSize: settings.textSize, commit: { typed in
+      end()
+      commit(typed)
+    }, cancel: end)
+
+    guard let field = cell.renameField, view.window?.makeFirstResponder(field) == true else { return }
+
+    field.currentEditor()?.selectedRange = NSRange(location: 0, length: ((name as NSString).deletingPathExtension as NSString).length)
+  }
+
   func show(_ item: ViewerItem, icon: NSImage, settings: FolderIconViewSettings) {
-    cell.configure(name: item.label, icon: icon, iconViewSettings: settings, selectionStyle: .icon)
+    cell.configure(name: item.label, icon: icon, iconViewSettings: settings, selectionStyle: .icon, symbol: item.origin.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) })
     cell.toolTip = item.address
     cell.setAccessibilityElement(true)
     cell.setAccessibilityRole(.button)
@@ -149,23 +171,30 @@ final class ViewerIconItem: NSCollectionViewItem {
   }
 }
 
-/// The line between the kept items and the passing ones.
-final class ViewerSeparatorItem: NSCollectionViewItem {
-  static let identifier = NSUserInterfaceItemIdentifier("ViewerSeparatorItem")
-  static let width = 13.0
+/// The line above a group of items after the first.
+final class ViewerSeparatorView: NSView, NSCollectionViewElement {
+  static let identifier = NSUserInterfaceItemIdentifier("ViewerSeparatorView")
+  static let height = 11.0
 
-  override func loadView() {
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+
     let line = NSBox()
 
-    view = NSView()
     line.boxType = .separator
     line.translatesAutoresizingMaskIntoConstraints = false
-    view.addSubview(line)
+    addSubview(line)
     NSLayoutConstraint.activate([
-      line.widthAnchor.constraint(equalToConstant: 1),
-      line.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-      line.topAnchor.constraint(equalTo: view.topAnchor, constant: FolderIconViewSettings.iconTopInset),
-      line.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -FolderIconViewSettings.labelBottomInset)
+      line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+      line.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+      line.centerYAnchor.constraint(equalTo: centerYAnchor)
     ])
+    setAccessibilityElement(false)
   }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("ViewerSeparatorView is built in code") }
+
+  /// Clicks on it land on the empty space around the items.
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

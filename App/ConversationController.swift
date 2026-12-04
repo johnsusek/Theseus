@@ -80,6 +80,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
     content.prompt.meter.target = self
     content.prompt.meter.action = #selector(showContext(_:))
+    content.prompt.attachedButton.target = self
+    content.prompt.attachedButton.action = #selector(showAttachments(_:))
+    viewer.onRefresh = { [unowned self] in content.prompt.attachedCount = viewer.attachedItems.count }
 
     content.prompt.menus.menuItems = { [unowned self] kind in
       if kind == .model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
@@ -512,6 +515,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
+  /// The Attachments button's popover: the pages and files the conversation showed.
+  @objc func showAttachments(_ sender: Any?) {
+    let button = content.prompt.attachedButton
+
+    viewer.attachments.open(ViewerAttachmentsController(viewer: viewer)) { popover in popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY) }
+  }
+
   // MARK: Model, effort and permission mode
 
   /// No process runs this conversation, so its picks are the settings its next launch passes.
@@ -665,6 +675,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return canPick && (pickedFast || pickedModel?.supportsFastMode == true)
     case #selector(stopSession(_:)):
       return isBusy
+    case #selector(showAttachments(_:)):
+      return !content.prompt.attachedButton.isHidden
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):
       let isQuestion = content.transcript.oldestRequestKind == .question
       let isAllow = menuItem.action == #selector(allowRequest(_:))

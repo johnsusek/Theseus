@@ -5,9 +5,6 @@ import Foundation
 struct OpenedPage: Codable, Equatable {
   var address: String
   var title: String
-  /// The last tool call that could show something before the page was opened, which places the page among the conversation's items.
-  /// Nil for a page opened before any.
-  var after: String?
 }
 
 /// Something a conversation's Viewer lists: a page, one per site, or a file, one per path.
@@ -16,14 +13,34 @@ struct ViewerItem: Equatable, Identifiable {
     case page, file
   }
 
-  /// Who showed it. The conversation's and the user's are kept; a passing one lasts while its page is live, or until another file is browsed.
-  enum Source: Equatable {
-    case conversation, user, passing
+  /// Its group in the list, in this order: web pages, then files and pages of files.
+  enum Group: CaseIterable {
+    case remote, local
+  }
+
+  /// What showed it: a `preview_start`, `show_file` or SendUserFile call, Claude's other browser tools, the user opening a page,
+  /// or the user picking a file in the file browser.
+  enum Origin {
+    case preview, showFile, sendFile, browser, opened, browsed
+
+    /// What the conversation showed is pinned: it comes from the transcript, leads its group and can't be removed. Everything else
+    /// lasts while its page is live, until the user removes it, or until another file is browsed.
+    var isPinned: Bool { [.preview, .showFile, .sendFile].contains(self) }
+
+    /// The SF Symbol before a pinned item's name in the grid.
+    var symbol: String? {
+      switch self {
+      case .preview: "play"
+      case .showFile: "eye"
+      case .sendFile: "paperplane"
+      case .browser, .opened, .browsed: nil
+      }
+    }
   }
 
   let id: String
   var kind: Kind
-  var source: Source
+  var origin: Origin
   /// A page's address as last loaded, or a file's path.
   var address: String
   /// A page's title. A file goes by its name.
@@ -32,6 +49,10 @@ struct ViewerItem: Equatable, Identifiable {
   var turn: Int?
   /// The picture of the page its `preview_start` call returned.
   var picture: Thumbnail?
+
+  var isPinned: Bool { origin.isPinned }
+
+  var group: Group { kind == .file || URL(string: address)?.isFileURL == true ? .local : .remote }
 
   /// A page's site, or a file page's name.
   private var site: String {
@@ -67,14 +88,13 @@ enum ViewerItems {
 
   static func fileId(_ url: URL) -> String { "file:" + url.standardizedFileURL.path }
 
-  /// The items a conversation keeps, in the order they first appeared: the pages its `preview_start` calls loaded, the files
-  /// `show_file` and SendUserFile showed, and the pages the user opened. A page or file shown again keeps its place and its first
+  /// The items a conversation keeps: the pages the user opened, then the pages its `preview_start` calls loaded and the files
+  /// `show_file` and SendUserFile showed, in the order they first appeared. A page or file shown again keeps its place and its first
   /// turn, and a page takes the later address, title and picture. Relative paths resolve in `folder`.
   static func kept(in transcript: Transcript, opened: [OpenedPage], folder: URL) -> [ViewerItem] {
     var items: [ViewerItem] = []
     var places: [String: Int] = [:]
     var turns: [String: Int] = [:]
-    var anchors: Set<String> = []
 
     for turn in transcript.turns {
       for id in turn.toolCallIds { turns[id] = turn.id }
@@ -93,16 +113,9 @@ enum ViewerItems {
 
       if !item.title.isEmpty { items[place].title = item.title }
 
-      if item.source == .conversation { items[place].source = .conversation }
+      if item.isPinned, !items[place].isPinned { items[place].origin = item.origin }
     }
 
-    func addOpened(_ pages: [OpenedPage]) {
-      for page in pages {
-        guard let id = URL(string: page.address).flatMap(pageId) else { continue }
-
-        add(ViewerItem(id: id, kind: .page, source: .user, address: page.address, title: page.title))
-      }
-    }
 
     /// A subagent's call belongs to the turn of the Agent call that started it.
     func turn(of call: ToolCall) -> Int? {
@@ -113,48 +126,37 @@ enum ViewerItems {
       return turns[call.id]
     }
 
-    addOpened(opened.filter { $0.after == nil })
-
-    for call in transcript.toolCalls where [previewToolName, showFileToolName, sendFileToolName].contains(call.name) {
-      anchors.insert(call.id)
-
-      if call.status == .completed {
-        let turn = turn(of: call)
-
-        switch call.name {
-        case previewToolName:
-          if let page = PageCard(id: call.id, call: call), let id = URL(string: page.address).flatMap(pageId) {
-            add(ViewerItem(id: id, kind: .page, source: .conversation, address: page.address, turn: turn, picture: page.thumbnail))
-          }
-        case showFileToolName:
-          if let path = call.input["path"]?.string { add(file(path, in: folder, turn: turn)) }
-        default:
-          for path in (call.input["files"]?.array ?? []).compactMap(\.string) { add(file(path, in: folder, turn: turn)) }
-        }
-      }
-
-      addOpened(opened.filter { $0.after == call.id })
+    for page in opened {
+      if let id = URL(string: page.address).flatMap(pageId) { add(ViewerItem(id: id, kind: .page, origin: .opened, address: page.address, title: page.title)) }
     }
 
-    // A page whose call the transcript no longer has still belongs to the conversation.
-    addOpened(opened.filter { $0.after.map { !anchors.contains($0) } ?? false })
+    for call in transcript.toolCalls where call.status == .completed && [previewToolName, showFileToolName, sendFileToolName].contains(call.name) {
+      let turn = turn(of: call)
+
+      switch call.name {
+      case previewToolName:
+        if let page = PageCard(id: call.id, call: call), let id = URL(string: page.address).flatMap(pageId) {
+          add(ViewerItem(id: id, kind: .page, origin: .preview, address: page.address, turn: turn, picture: page.thumbnail))
+        }
+      case showFileToolName:
+        if let path = call.input["path"]?.string { add(file(path, in: folder, origin: .showFile, turn: turn)) }
+      default:
+        for path in (call.input["files"]?.array ?? []).compactMap(\.string) { add(file(path, in: folder, origin: .sendFile, turn: turn)) }
+      }
+    }
+
     return items
   }
 
-  private static func file(_ path: String, in folder: URL, turn: Int?) -> ViewerItem {
+  private static func file(_ path: String, in folder: URL, origin: ViewerItem.Origin, turn: Int?) -> ViewerItem {
     let url = FilePaths.resolve(path, in: folder)
 
-    return ViewerItem(id: fileId(url), kind: .file, source: .conversation, address: url.path, turn: turn)
+    return ViewerItem(id: fileId(url), kind: .file, origin: origin, address: url.path, turn: turn)
   }
 
-  /// The id of the last call in the transcript that could show something, which is where a page opened now goes.
-  static func lastAnchor(in transcript: Transcript) -> String? {
-    transcript.toolCalls.last { [previewToolName, showFileToolName, sendFileToolName].contains($0.name) }?.id
-  }
-
-  /// The Viewer's list: the kept items, then the passing ones. Within each group what was listed keeps its place and takes its newer
-  /// values, anything new goes to the end, and what is neither kept nor passing any longer leaves. A kept item wins over a passing one
-  /// of the same id, which moves it into the kept group.
+  /// The Viewer's list: web pages, then files, each pinned items first. Within each run what was listed keeps its place and takes its
+  /// newer values, anything new goes to the end, and what is neither kept nor passing any longer leaves. A kept item wins over a
+  /// passing one of the same id, so a pinned item stays pinned.
   static func listed(_ current: [ViewerItem], kept: [ViewerItem], passing: [ViewerItem]) -> [ViewerItem] {
     var latest: [String: ViewerItem] = [:]
     var listed: [ViewerItem] = []
@@ -168,7 +170,7 @@ enum ViewerItems {
       listed.append(item)
     }
 
-    return listed.filter { $0.source != .passing } + listed.filter { $0.source == .passing }
+    return ViewerItem.Group.allCases.flatMap { group in [true, false].flatMap { pinned in listed.filter { $0.group == group && $0.isPinned == pinned } } }
   }
 
   /// The item to select once `id` has left the list: the one that took its place, or the last.

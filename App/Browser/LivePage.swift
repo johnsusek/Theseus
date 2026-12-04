@@ -19,6 +19,8 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   var lastUsed = 0
   /// The user asked for the address being loaded, so the page it lands on is kept.
   var opensForUser = false
+  /// The user opened the page, or a page they opened opened it, so it lists with their items and not Claude's.
+  var isUsers = false
   private var observations: [NSKeyValueObservation] = []
   /// Why the last load failed, until the next one starts.
   private var loadFailure: String?
@@ -230,7 +232,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   /// A window the page opens becomes a page of its own, unless a Command-click opened it.
   func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-    guard opensOutside(navigationAction) else { return viewer.openPage(configuration: configuration).webView }
+    guard opensOutside(navigationAction) else { return viewer.openPage(isUsers: isUsers, configuration: configuration).webView }
 
     return nil
   }

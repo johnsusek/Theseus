@@ -50,8 +50,8 @@ final class WindowServers: NSObject, NSMenuItemValidation {
     Task { await start(name) }
   }
 
-  /// A start that fails opens the bottom panel on the server's log. Only a launch.json that changed under the click fails before
-  /// there is a log, and that one is reported in a sheet.
+  /// A server that starts opens its page in the Viewer, if its project still shows. A start that fails opens the bottom panel on the
+  /// server's log. Only a launch.json that changed under the click fails before there is a log, and that one is reported in a sheet.
   func start(_ name: String) async {
     guard let project else { return }
 
@@ -59,7 +59,9 @@ final class WindowServers: NSObject, NSMenuItemValidation {
     let previous = runner.server(named: name, in: project).flatMap { $0.isRunning ? nil : $0 }
 
     do {
-      _ = try await runner.start(name, in: project)
+      let server = try await runner.start(name, in: project)
+
+      if self.project == project { openPage(server) }
     } catch {
       guard let server = runner.server(named: name, in: project), server !== previous else {
         return await report(String(localized: .serverStartFailed(server: name)), error.localizedDescription)
