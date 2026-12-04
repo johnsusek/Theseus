@@ -59,6 +59,12 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSTool
     viewer.responds(to: action) ? viewer : super.supplementalTarget(forAction: action, sender: sender)
   }
 
+  func closeSelectedTabOrWindow() {
+    guard let window, !viewer.viewController.closeFocusedFileTab(in: window) else { return }
+
+    window.performClose(nil)
+  }
+
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     viewer.hide()
     return false

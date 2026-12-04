@@ -53,13 +53,15 @@ Get the notarized DMG from the [latest release](https://github.com/johnsusek/The
 git clone https://github.com/johnsusek/Theseus.git
 ```
 
+Put the MacTabs checkout at `../../MacTabs` relative to Theseus. For example, use `~/Code/MacTabs` if Theseus is at `~/Code/MacClaude/Theseus`.
+
 ```bash
 cd Theseus && xcodegen generate && open Theseus.xcodeproj
 ```
 
-Set `DEVELOPMENT_TEAM` in `project.yml` to your own team ID (or pick your team under Signing & Capabilities), then build and run the Theseus scheme. Xcode fetches ClaudeEngine and the other Swift packages from GitHub.
+Set `DEVELOPMENT_TEAM` in `project.yml` to your team ID, then build the Theseus scheme. Xcode fetches the remote packages from GitHub.
 
-To work on ClaudeEngine at the same time, clone it beside this folder. `scripts/install.sh` builds a Debug copy against that checkout instead of the GitHub one, replaces `/Applications/Theseus.app` and relaunches it:
+To work on ClaudeEngine at the same time, clone it beside this folder. Run `scripts/install.sh` to install a Debug build from that checkout at `/Applications/Theseus.app`:
 
 ```bash
 git clone https://github.com/johnsusek/ClaudeEngine.git ../ClaudeEngine

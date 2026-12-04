@@ -54,6 +54,7 @@ extension FileSidebar: NSMenuItemValidation {
     if isRenaming, menuItem.action == #selector(moveFilesToTrash(_:)) { return false }
 
     switch menuItem.action {
+    case #selector(openFileInTab(_:)): return selectedNodes.count == 1 && selectedNodes.first?.isFolder == false
     case #selector(undo(_:)):
       menuItem.title = actions.undoStack.undoMenuItemTitle
       return actions.undoStack.canUndo
@@ -69,6 +70,12 @@ extension FileSidebar: NSMenuItemValidation {
   @objc func redo(_ sender: Any?) { actions.undoStack.redo() }
 
   @objc func openFiles(_ sender: Any?) { actions.openFiles(sender) }
+
+  @objc func openFileInTab(_ sender: Any?) {
+    guard selectedNodes.count == 1, let node = selectedNodes.first, !node.isFolder else { return }
+
+    onOpenTab(node.url)
+  }
 
   @objc func quickLookFiles(_ sender: Any?) { actions.quickLookFiles(sender) }
 

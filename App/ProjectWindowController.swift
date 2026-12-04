@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import MacTabs
 import WebKit
 
 /// A project's window: the session sidebar, one conversation beside it, and that conversation's Viewer at the right. Picking a session
@@ -10,13 +11,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   unowned let app: AppDelegate
   lazy var servers = WindowServers(runner: app.previewServers)
   private lazy var split = ProjectSplitController(project: project, servers: servers, runner: app.previewServers)
-  /// The conversations the window has shown. A blank one, at most one per window, is what New Conversation returns to.
-  private var history = NavigationHistory<ConversationController>()
+  private var tabs = ConversationTabs<ConversationController>()
+  private var history: NavigationHistory<ConversationController> {
+    get { tabs.history }
+    set { tabs.history = newValue }
+  }
   /// The conversation on screen, which can trail `current` while a removal picks the next one.
   private weak var shown: ConversationController?
   private var inputMonitor: Any?
-  var conversations: [ConversationController] { history.unique }
-  var current: ConversationController? { history.current }
+  var conversations: [ConversationController] { tabs.entries }
+  var current: ConversationController? { tabs.current }
   var sidebar: SessionSidebar { split.sidebar }
   var files: FileSidebar { split.filesPanel.files }
   var sidebarCommandSelection: [Session]? { split.sidebarItem.isCollapsed ? nil : sidebar.commandSelection }
@@ -68,10 +72,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.delegate = self
     servers.window = window
     split.sessionId = { [unowned self] in current?.session?.id }
+    split.slot.tabs.onAction = { [weak self] in self?.performTabAction($0) }
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.commandTarget = self
-    files.onPreview = { [unowned self] url in current?.showInViewer(.file(url)) }
+    files.onPreview = { [unowned self] url in current?.viewer.openFileTab(url, preview: true) }
+    files.onOpenTab = { [unowned self] url in current?.viewer.openFileTab(url, preview: false) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self, planMeter: { [unowned self] in planMeter })
     projectPopover.onClose = { [unowned self] in chrome?.breadcrumb.project.isOpen = false }
     sessionPopover.onClose = { [unowned self] in chrome?.breadcrumb.session.isOpen = false }
@@ -120,14 +126,90 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.makeKeyAndOrderFront(nil)
   }
 
-  /// Shows `conversation` as the newest entry in the window's history, adding it to the window when it is new here.
-  /// Conversations the visit drops from the forward history close, as they would with the window.
   func show(_ conversation: ConversationController) {
-    let before = history.unique
-    history.visit(conversation)
+    let before = conversations
+    tabs.show(conversation, title: conversation.conversationTitle)
     present(conversation)
+    finishTabChange(before)
+  }
 
-    for dropped in before where !history.entries.contains(where: { $0 === dropped }) { dropped.close() }
+  private func finishTabChange(_ before: [ConversationController]) {
+    let remaining = Set(conversations.map(ObjectIdentifier.init))
+
+    for dropped in before where !remaining.contains(ObjectIdentifier(dropped)) { dropped.close() }
+
+    retitle()
+    app.saveWindows()
+  }
+
+  private func performTabAction(_ action: TabAction) {
+    let before = conversations
+
+    switch action {
+    case .newTab: return newTab(nil)
+    case .select(let id): tabs.select(id)
+    case .close(let id):
+      guard tabs.group.items.count > 1 else {
+        window?.performClose(nil)
+        return
+      }
+
+      tabs.close(id)
+    case .closeOthers(let id): tabs.closeOthers(keeping: id)
+    case .togglePin(let id): tabs.togglePin(id)
+    case .move(let id, let before): tabs.move(id, before: before)
+    case .promote: return
+    }
+
+    if let current { present(current) }
+
+    finishTabChange(before)
+  }
+
+  @objc func newTab(_ sender: Any?) {
+    let conversation = ConversationController(app: app, host: self, session: nil)
+    tabs.add(conversation, title: conversation.conversationTitle)
+    present(conversation)
+  }
+
+  @objc func selectNextConversationTab(_ sender: Any?) { selectTab(offset: 1) }
+
+  @objc func selectPreviousConversationTab(_ sender: Any?) { selectTab(offset: -1) }
+
+  @objc func toggleConversationTabPin(_ sender: Any?) {
+    if let id = tabs.group.selection { performTabAction(.togglePin(id)) }
+  }
+
+  @objc func closeOtherConversationTabs(_ sender: Any?) {
+    if let id = tabs.group.selection { performTabAction(.closeOthers(id)) }
+  }
+
+  func validateTabMenuItem(_ menuItem: NSMenuItem) -> Bool? {
+    switch menuItem.action {
+    case #selector(selectNextConversationTab(_:)), #selector(selectPreviousConversationTab(_:)):
+      return tabs.group.items.count > 1
+    case #selector(toggleConversationTabPin(_:)):
+      menuItem.title = String(localized: tabs.group.selected?.kind == .pinned ? .menuTabUnpin : .menuTabPin)
+      return tabs.group.selection != nil
+    case #selector(closeOtherConversationTabs(_:)):
+      return tabs.group.items.contains { $0.id != tabs.group.selection && $0.kind != .pinned }
+    default: return nil
+    }
+  }
+
+  private func selectTab(offset: Int) {
+    tabs.cycle(offset)
+
+    if let id = tabs.group.selection { performTabAction(.select(id)) }
+  }
+
+  func closeSelectedTabOrWindow() {
+    guard let selected = tabs.group.selection else {
+      window?.performClose(nil)
+      return
+    }
+
+    performTabAction(.close(selected))
   }
 
   /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
@@ -161,10 +243,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// Takes `conversation` out of the window and its history.
   func remove(_ conversation: ConversationController) {
     let wasCurrent = conversation === current
-    history.remove(conversation)
-    guard wasCurrent else { return }
+    tabs.remove(conversation)
+    guard wasCurrent else {
+      retitle()
+      app.saveWindows()
+      return
+    }
 
-    // The entry before the removed one is now current but not yet on screen.
     guard let current, isListed(current) else { return leave() }
 
     present(current)
@@ -275,7 +360,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     return true
   }
 
-  /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus.
+  /// File > New Conversation reuses a blank conversation and focuses its prompt.
   @objc func newConversation(_ sender: Any?) {
     let conversation = conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
     show(conversation)
@@ -407,6 +492,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// The breadcrumb names the project and the conversation on screen. The window title joins them for the Window menu and Mission
   /// Control.
   func retitle() {
+    tabs.updateTitles(\.conversationTitle)
+    split.slot.tabs.render(tabs.group)
+
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let title = String(localized: .windowTitle(project: projectName, conversation: conversation))
 
@@ -457,7 +545,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// What a relaunch needs to open the window again as it is now.
   var saved: SavedWindow {
-    SavedWindow(project: project.path, session: current?.restorableSessionId, messageAge: split.filters.messageAge, fileScope: split.filters.fileScope, viewerWidth: split.slot.viewerSplit.viewerWidth, frame: window?.frame ?? .zero)
+    let group = tabs.group
+    let ordered = group.items.map { item in
+      SavedConversationTabs.Tab(session: tabs.current(in: item.id)?.restorableSessionId, isPinned: item.kind == .pinned)
+    }
+    let selected = group.items.firstIndex { $0.id == group.selection } ?? 0
+    return SavedWindow(project: project.path, session: current?.restorableSessionId, messageAge: split.filters.messageAge, fileScope: split.filters.fileScope, viewerWidth: split.slot.viewerSplit.viewerWidth, frame: window?.frame ?? .zero, tabLayout: SavedConversationTabs(tabs: ordered, selected: selected))
   }
 
   /// Takes the filters and the Viewer's width the window had at quit, before its conversation shows.
@@ -465,6 +558,28 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.filters.messageAge = saved.messageAge
     split.filters.fileScope = saved.fileScope
     split.slot.viewerSplit.viewerWidth = saved.viewerWidth
+  }
+
+  func restoreTabs(_ saved: SavedWindow, resolve: (String) -> Session?) {
+    let layout = saved.tabLayout ?? SavedConversationTabs(tabs: [.init(session: saved.session, isPinned: false)], selected: 0)
+    let existing = tabs.group.selection
+    var selected: String?
+
+    for (index, tab) in layout.tabs.enumerated() {
+      let session = tab.session.flatMap(resolve)
+      guard existing == nil || session != nil else { continue }
+
+      let conversation = ConversationController(app: app, host: self, session: session)
+      let id = tabs.add(conversation, title: conversation.conversationTitle, pinned: tab.isPinned)
+
+      if index == layout.selected { selected = id }
+    }
+
+    if let selection = existing ?? selected { tabs.select(selection) }
+
+    if let current { present(current) } else { newTab(nil) }
+
+    retitle()
   }
 
   func windowDidMove(_ notification: Notification) {
@@ -492,7 +607,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     for conversation in conversations { conversation.close() }
 
     app.closed(self)
-    history = NavigationHistory()
+    tabs = ConversationTabs()
 
     if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
 
@@ -650,4 +765,5 @@ struct SavedWindow: Codable {
   var fileScope: FileScope
   var viewerWidth: Double
   var frame: CGRect
+  var tabLayout: SavedConversationTabs?
 }
