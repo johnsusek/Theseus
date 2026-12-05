@@ -6,7 +6,7 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
   private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
-  private(set) lazy var viewerStore = ViewerStore(file: workspace.recordsURL.deletingLastPathComponent().appending(path: "viewer-tabs.json"))
+  private(set) lazy var viewerStore = ViewerStore(directory: workspace.recordsURL.deletingLastPathComponent())
   private var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
   private var conversations: [ConversationController] { windows.flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()

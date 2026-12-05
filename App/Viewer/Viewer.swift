@@ -65,6 +65,34 @@ final class Viewer: NSObject {
     // A renamed file shows under its new name; a new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, isNew in if !isNew { show(.file(url)) } }
     NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged), name: Self.settingsChanged, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
+    syncPins()
+  }
+
+  @objc private func pinsChanged() {
+    guard tabs.group.items.filter(\.isPinned).map(\.id) != store.pinned.map(\.id) else { return }
+
+    syncPins()
+    update()
+  }
+
+  /// Opens the shared pinned tabs at the front in their order and closes pinned tabs that were unpinned or closed in another Viewer.
+  private func syncPins() {
+    let ids = store.pinned.map(\.id)
+
+    for tab in tabs.group.items where tab.isPinned && !ids.contains(tab.id) {
+      closePages(of: tab.id)
+      tabs.discard(tab.id)
+    }
+
+    for (index, entry) in store.pinned.enumerated() {
+      places[entry.id] = entry
+
+      if !tabs.contains(entry.id) { tabs.group.open(tabItem(entry.id, pinned: true), selecting: false) }
+
+      tabs.group.setPinned(true, for: entry.id)
+      tabs.group.move(entry.id, to: index)
+    }
   }
 
   @objc private func settingsChanged() {
@@ -149,34 +177,38 @@ final class Viewer: NSObject {
     opened = (state?.opened ?? []) + opened.filter { entry in state?.opened.contains { $0.id == entry.id } != true }
     messageCount = -1
 
-    if let state, tabs.group.items.map(\.id) == [ViewerTabs.homeId] {
+    if let state, tabs.group.items.filter({ !$0.isPinned }).map(\.id) == [ViewerTabs.homeId] {
       var group = TabGroup()
 
       for entry in state.tabs where entry.id != ViewerTabs.homeId { places[entry.id] = entry }
 
       for entry in state.tabs {
-        let item = entry.id == ViewerTabs.homeId ? ViewerTabs.homeItem : tabItem(entry.id, pinned: state.pinned.contains(entry.id))
+        let item = entry.id == ViewerTabs.homeId ? ViewerTabs.homeItem : tabItem(entry.id)
 
         group.open(item, preview: entry.id == state.preview, selecting: false)
       }
 
-      if let selection = state.selection { group.select(selection) }
-
       tabs.group = group
+      syncPins()
 
-      if group.items.isEmpty { tabs.openHome() }
+      if let selection = state.selection { tabs.group.select(selection) }
+
+      if tabs.group.items.isEmpty { tabs.openHome() }
     }
 
     save()
   }
 
-  /// Saves the tabs with what was opened. A blank page's tab is not kept.
+  /// Saves the pinned tabs for every Viewer, and the session's other tabs with what was opened. A blank page's tab is not kept.
   private func save() {
+    let open = tabs.group.items.filter { $0.id == ViewerTabs.homeId || item($0.id)?.address.isEmpty == false }
+    let entry = { (tab: TabItem) in self.item(tab.id)?.entry ?? ViewerEntry(id: tab.id, address: "") }
+
+    store.pinned = open.filter(\.isPinned).map(entry)
+
     guard let sessionId else { return }
 
-    let open = tabs.group.items.filter { $0.id == ViewerTabs.homeId || item($0.id)?.address.isEmpty == false }
-
-    store[sessionId] = ViewerState(opened: opened, tabs: open.map { item($0.id)?.entry ?? ViewerEntry(id: $0.id, address: "") }, pinned: open.filter(\.isPinned).map(\.id), preview: tabs.group.previewID, selection: tabs.selection)
+    store[sessionId] = ViewerState(opened: opened, tabs: open.filter { !$0.isPinned }.map(entry), preview: tabs.group.previewID, selection: tabs.selection)
   }
 
   /// A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
