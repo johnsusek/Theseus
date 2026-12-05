@@ -1,77 +1,48 @@
 import AppKit
-import WebKit
 import FolderKit
+import TabKit
 
-/// The Viewer's view, the same in the window's right panel and in its own window: the selected page or file above a glass panel holding
-/// a grid of every item. The window's toolbar holds its address, navigation and Find. The panel's icons wrap to its width; dragging its
-/// top edge resizes it.
+/// The Viewer's view, the same in the window's right panel and in its own window: the tab strip over the selected page or file, or
+/// over the start page. The window's toolbar holds its address, navigation and Find.
 final class ViewerViewController: NSViewController, NSMenuItemValidation {
-  /// The least height the page or file keeps while the grid grows.
-  private static let contentMinHeight = 80.0
-
   weak var viewer: Viewer?
   /// The toolbar items of the window that holds the view.
   weak var toolbar: ViewerToolbar?
+  private let strip = TabStrip()
   private let content = ViewerContent()
   private let quickLooker = FolderQuickLookController()
-  private let strip = ViewerStrip()
-  private let glass = NSGlassEffectView()
-  private let top = ViewerResizeHandle(cursor: .rowResize)
-  private var stripHeight = NSLayoutConstraint()
-  private var contentAboveStrip = NSLayoutConstraint()
-  private var contentToBottom = NSLayoutConstraint()
-  private var dragStart = 0.0
-  /// The shown page, whose color tints the panel the way Safari tints its toolbar.
-  private weak var tintSource: WKWebView?
-  private var tintWatch: [NSKeyValueObservation] = []
 
   override func loadView() {
     view = NSView()
 
-    glass.cornerRadius = 0
-    glass.contentView = strip
-
-    for subview in [content, glass, top] as [NSView] {
+    for subview in [strip, content] as [NSView] {
       subview.translatesAutoresizingMaskIntoConstraints = false
       view.addSubview(subview)
     }
 
-    // `viewDidLayout` sizes the panel to fit the Viewer. This sits just above the glass view's own hosting view, which hugs a 10 pt
-    // size at the default low priority, and below the conversation's holding priority, so it never holds the Viewer open.
-    stripHeight = glass.heightAnchor.constraint(equalToConstant: 0)
-    stripHeight.priority = .defaultLow + 1
-    contentAboveStrip = content.bottomAnchor.constraint(equalTo: glass.topAnchor)
-    contentToBottom = content.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-
     NSLayoutConstraint.activate([
       view.widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
       view.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
-      content.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      strip.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 4),
+      strip.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
+      strip.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
+      content.topAnchor.constraint(equalTo: strip.bottomAnchor, constant: 4),
       content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      glass.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: Self.contentMinHeight),
-      glass.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-      glass.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      glass.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      stripHeight,
-      top.centerYAnchor.constraint(equalTo: glass.topAnchor),
-      top.heightAnchor.constraint(equalToConstant: 7),
-      top.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
-      top.trailingAnchor.constraint(equalTo: glass.trailingAnchor)
+      content.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
 
-    top.onBegin = { [unowned self] in dragStart = glass.frame.height }
-    top.onDrag = { [unowned self] moved in
-      ViewerStrip.savedHeight = min(max(dragStart + moved.height, ViewerStrip.leastHeight), view.safeAreaRect.height - Self.contentMinHeight)
-      view.needsLayout = true
-    }
+    strip.minimumTabWidth = 100
+    strip.allowsTearOff = false
+    strip.onAction = { [unowned self] action in viewer?.handle(action) }
+    strip.onNewTab = { [unowned self] in viewer?.newTab() }
+    strip.menuItems = { [unowned self] id in viewer?.menuItems(for: id) ?? [] }
     content.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
     content.file.onLink = { [unowned self] target in viewer?.show(target) }
-    strip.onPresent = { [unowned self] id in viewer?.present(id) }
-    strip.onRemove = { [unowned self] id in viewer?.remove(id) }
-    strip.menuForItem = { [unowned self] id in
+    content.home.onChoose = { [unowned self] id in viewer?.present(id) }
+    content.home.menuForItem = { [unowned self] id in
       let menu = NSMenu()
 
       menu.items = viewer?.menuItems(for: id) ?? []
@@ -90,34 +61,13 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   func stop() { content.file.stop() }
 
-  /// Brings the view in line with the Viewer: its items and what is selected, in the view and in its window's toolbar.
+  /// Brings the view in line with the Viewer: its tabs and what is selected, in the view and in its window's toolbar.
   func refresh() {
     guard isViewLoaded, let viewer else { return }
 
-    let items = viewer.items.filter { !$0.isPinned }
-    let showsStrip = !items.isEmpty && !ViewerStrip.isOff
     let selected = viewer.selected
 
-    for part in [glass, top] as [NSView] { part.isHidden = !showsStrip }
-
-    contentToBottom.isActive = !showsStrip
-    contentAboveStrip.isActive = showsStrip
-
-    glass.tintColor = nil
-
-    let webView = selected?.kind == .file ? nil : viewer.shownPage?.webView
-
-    if webView !== tintSource {
-      let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self?.tintPanel() } }
-
-      tintSource = webView
-      tintWatch = webView.map { [$0.observe(\.themeColor, changeHandler: changed), $0.observe(\.underPageBackgroundColor, changeHandler: changed)] } ?? []
-    }
-
-    tintPanel()
-
-    strip.show(items, selected: viewer.selectedId, thumbnails: viewer.thumbnails)
-    view.needsLayout = true
+    strip.group = viewer.tabs.group
     content.show(showing(selected, in: viewer))
 
     if let toolbar, toolbar.controller === self { toolbar.content = toolbarContent(selected, in: viewer) }
@@ -125,32 +75,10 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     if view.window?.windowController is ViewerWindowController { view.window?.title = selected?.label ?? String(localized: .viewerTitle) }
   }
 
-  /// Fits the glass panel in the Viewer: the height the user dragged it to, or its fitted height, no taller than its rows or than the
-  /// page or file's least height allows.
-  override func viewDidLayout() {
-    super.viewDidLayout()
-
-    guard !glass.isHidden else { return }
-
-    let width = view.bounds.width
-    let tallest = max(ViewerStrip.leastHeight, view.safeAreaRect.height - Self.contentMinHeight)
-    let wanted = ViewerStrip.savedHeight > 0 ? ViewerStrip.savedHeight : strip.fittedHeight(forWidth: width)
-    let height = min(wanted, strip.contentHeight(forWidth: width), tallest)
-
-    if stripHeight.constant != height { stripHeight.constant = height }
-  }
-
-  /// The page's theme color, or else its background color, which WebKit samples from the page.
-  private func tintPanel() {
-    guard let tintSource else { return }
-
-    glass.tintColor = tintSource.themeColor ?? tintSource.underPageBackgroundColor
-  }
-
   private func selectedMenuItems() -> [NSMenuItem] { viewer.flatMap { viewer in viewer.selectedId.map(viewer.menuItems) } ?? [] }
 
   private func showing(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerContent.Showing {
-    guard let selected else { return .nothing }
+    guard let selected else { return .home(viewer.kept, viewer.thumbnails) }
 
     if selected.kind == .file { return .file(URL(filePath: selected.address)) }
 
@@ -181,32 +109,21 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   func find(_ text: String, backwards: Bool) { content.file.find(text, backwards: backwards) }
 
-  /// The file's thumbnail in the Attachments popover while it is open, or in the grid while it shows.
-  private func cell(for url: URL) -> ViewerIconItem? {
-    let id = ViewerItems.fileId(url)
+  /// The file's icon on the start page while that shows.
+  private func cell(for url: URL) -> ViewerIconItem? { content.home.cell(for: ViewerItems.fileId(url)) }
 
-    return viewer?.attachmentsController?.strip.cell(for: id) ?? strip.cell(for: id)
-  }
-
-  var isQuickLookShown: Bool { quickLooker.isShowing }
-
-  /// Whether Quick Look shows `url`.
-  func isQuickLooking(_ url: URL) -> Bool { quickLooker.isShowing && quickLooker.previewURL == url }
-
-  func closeQuickLook() { quickLooker.close() }
-
-  /// Shows Quick Look over the file's thumbnail, or over the Viewer when no thumbnail shows.
+  /// Shows Quick Look over the file's icon on the start page, or over the Viewer when that does not show.
   func quickLook(_ url: URL) {
     guard let cell = cell(for: url) else { return quickLooker.show(url: url, relativeTo: view.bounds, of: view) }
 
     quickLooker.show(url: url, relativeTo: cell.view.bounds, of: cell.view)
   }
 
-  /// Edits the file's name on its thumbnail; with no thumbnail showing there is nowhere to type it.
+  /// Edits the file's name on its icon on the start page; with no icon showing there is nowhere to type it.
   func beginRename(_ url: URL) {
     guard let viewer, let cell = cell(for: url) else { return NSSound.beep() }
 
-    cell.beginRename(url.lastPathComponent, settings: ViewerStrip.settings) { [weak viewer] name in viewer?.fileActions.rename(url, to: name) }
+    cell.beginRename(url.lastPathComponent, settings: ViewerHome.settings) { [weak viewer] name in viewer?.fileActions.rename(url, to: name) }
   }
 
   // MARK: Undo

@@ -14,7 +14,7 @@ import Testing
     return ["type": "user", "uuid": .string("r-" + id), "message": ["content": [["type": "tool_result", "tool_use_id": .string(id), "content": content, "is_error": false]]], "parent_tool_use_id": nil, "tool_use_result": ["content": content, "_meta": [pageAddressKey: .string(address)]]]
   }
 
-  private func kept(_ frames: [JSONValue], opened: [OpenedPage] = []) throws -> [ViewerItem] {
+  private func kept(_ frames: [JSONValue], opened: [ViewerEntry] = []) throws -> [ViewerItem] {
     ViewerItems.kept(in: try transcript(frames), opened: opened, folder: folder)
   }
 
@@ -32,7 +32,6 @@ import Testing
     #expect(items.map(\.turn) == [turns[0], turns[0], turns[1], turns[1]])
     #expect(items.map(\.origin) == [.preview, .showFile, .sendFile, .sendFile])
     #expect(items.map(\.label) == ["localhost:5173", "plan.md", "chart.png", "report.pdf"])
-    #expect(items.map(\.place) == ["localhost:5173", "notes", "out", "tmp"])
   }
 
   @Test func aPageTakesItsPictureFromThePreviewResult() throws {
@@ -64,7 +63,7 @@ import Testing
     ])
 
     #expect(items.map(\.id) == ["page:localhost:5173", "page:localhost:3000", "page:example.com", "page:example.com:8080", "page:/work/app/site/index.html"])
-    #expect(items.map(\.place) == ["localhost:5173", "localhost:3000", "example.com", "example.com:8080", "index.html"])
+    #expect(items.map(\.label) == ["localhost:5173", "localhost:3000", "example.com", "example.com:8080", "index.html"])
   }
 
   @Test func aCallThatFailedOrStillRunsShowsNothing() throws {
@@ -94,24 +93,25 @@ import Testing
     #expect(try kept(frames).map(\.turn) == [second])
   }
 
-  @Test func openedPagesComeFirstInTheOrderTheyWereOpened() throws {
+  @Test func openedPagesAndFilesComeFirstInTheOrderTheyWereOpened() throws {
     let frames = [
       prompt("go"), call("p1", preview, [:]), loaded("p1", "http://localhost:5173/"), call("f1", showFile, ["path": "missing.md"]), returned("f1", "No file.", isError: true),
       call("f2", showFile, ["path": "a.md"]), returned("f2", "Shown.")
     ]
-    let opened = [OpenedPage(address: "https://later.example/", title: "Later"), OpenedPage(address: "https://docs.example/a", title: "Docs")]
+    let opened = [ViewerEntry(id: "page:later.example", address: "https://later.example/", title: "Later"), ViewerEntry(id: "file:/work/b.md", address: "/work/b.md"), ViewerEntry(id: "page:docs.example", address: "https://docs.example/a", title: "Docs")]
     let items = try kept(frames, opened: opened)
 
-    #expect(items.map(\.id) == ["page:later.example", "page:docs.example", "page:localhost:5173", "file:/work/app/a.md"])
-    #expect(items.map(\.isPinned) == [false, false, true, true])
+    #expect(items.map(\.id) == ["page:later.example", "file:/work/b.md", "page:docs.example", "page:localhost:5173", "file:/work/app/a.md"])
+    #expect(items.map(\.kind) == [.page, .file, .page, .page, .file])
+    #expect(items.map(\.isFromClaude) == [false, false, false, true, true])
     #expect(items[0].turn == nil)
-    #expect(items[1].label == "Docs")
+    #expect(items[2].label == "Docs")
   }
 
   @Test func aPageTheConversationAlsoShowedIsTheConversations() throws {
     let frames = [prompt("go"), call("p1", preview, [:]), loaded("p1", "http://localhost:5173/")]
     let turn = try transcript(frames).turns[0].id
-    let items = try kept(frames, opened: [OpenedPage(address: "http://localhost:5173/admin", title: "Admin")])
+    let items = try kept(frames, opened: [ViewerEntry(id: "page:localhost:5173", address: "http://localhost:5173/admin", title: "Admin")])
 
     #expect(items.map(\.id) == ["page:localhost:5173"])
     #expect(items[0].origin == .preview)
@@ -123,51 +123,5 @@ import Testing
     #expect(ViewerItems.pageId(URL(string: "about:blank")!) == nil)
     #expect(ViewerItems.pageId(URL(string: "https://Example.com:8443/a?b#c")!) == "page:example.com:8443")
     #expect(ViewerItems.fileId(URL(filePath: "/work/app/docs/../a.md")) == "file:/work/app/a.md")
-  }
-
-  // MARK: The list
-
-  private func page(_ site: String, title: String = "", origin: ViewerItem.Origin = .preview) -> ViewerItem {
-    ViewerItem(id: "page:\(site)", kind: .page, origin: origin, address: "http://\(site)/", title: title)
-  }
-
-  private func file(_ path: String, origin: ViewerItem.Origin = .showFile) -> ViewerItem {
-    ViewerItem(id: "file:\(path)", kind: .file, origin: origin, address: path)
-  }
-
-  @Test func webPagesComeBeforeFilesEachPinnedFirst() {
-    let filePage = ViewerItem(id: "page:/work/doc.html", kind: .page, origin: .opened, address: "file:///work/doc.html")
-    let current = [file("/browsed.md", origin: .browsed), page("u.test", origin: .opened), page("b.test", origin: .browser), file("/a.md"), page("a.test")]
-    let kept = [page("u.test", origin: .opened), page("a.test", title: "A"), page("c.test"), file("/a.md"), filePage]
-    let listed = ViewerItems.listed(current, kept: kept, passing: [file("/browsed.md", origin: .browsed), page("b.test", origin: .browser), page("d.test", origin: .browser)])
-
-    #expect(listed.map(\.id) == ["page:a.test", "page:c.test", "page:u.test", "page:b.test", "page:d.test", "file:/a.md", "file:/browsed.md", "page:/work/doc.html"])
-    #expect(listed.map(\.group) == [.remote, .remote, .remote, .remote, .remote, .local, .local, .local])
-    #expect(listed[0].title == "A")
-  }
-
-  @Test func whatIsNoLongerKeptOrPassingLeavesTheList() {
-    let current = [page("a.test"), page("gone.test", origin: .browser), file("/old.md", origin: .browsed), file("/a.md")]
-    let listed = ViewerItems.listed(current, kept: [page("a.test"), file("/a.md")], passing: [file("/new.md", origin: .browsed)])
-
-    #expect(listed.map(\.id) == ["page:a.test", "file:/a.md", "file:/new.md"])
-  }
-
-  @Test func aKeptItemWinsOverAPassingOne() {
-    let current = [page("a.test"), page("live.test", origin: .browser), file("/a.md")]
-    let listed = ViewerItems.listed(current, kept: [page("a.test"), file("/a.md"), page("live.test", title: "Kept")], passing: [page("live.test", origin: .browser)])
-
-    #expect(listed.map(\.id) == ["page:a.test", "page:live.test", "file:/a.md"])
-    #expect(listed[1].isPinned)
-    #expect(listed[1].title == "Kept")
-  }
-
-  @Test func theSelectionMovesToTheNeighborOfAnItemThatLeft() {
-    let old = [page("a.test"), page("b.test"), page("c.test")]
-
-    #expect(ViewerItems.neighbor(of: "page:b.test", in: old, now: [old[0], old[2]]) == "page:c.test")
-    #expect(ViewerItems.neighbor(of: "page:c.test", in: old, now: [old[0], old[1]]) == "page:b.test")
-    #expect(ViewerItems.neighbor(of: "page:a.test", in: old, now: []) == nil)
-    #expect(ViewerItems.neighbor(of: "page:unknown", in: old, now: old) == "page:c.test")
   }
 }

@@ -1,10 +1,10 @@
 import AppKit
 
 /// A Viewer's own window. It holds the Viewer's view whenever the conversation's window does not, and is on screen only while the
-/// Viewer is shown detached; its close button hides the Viewer and keeps its items. Its toolbar holds the Viewer's items.
+/// Viewer is shown detached; its close button hides the Viewer and keeps its tabs. Its toolbar holds the Viewer's controls.
 final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
   private static let frameName = "Viewer"
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.viewerControls, .flexibleSpace, .viewerThumbnails]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.viewerControls]
   private unowned let viewer: Viewer
   private let viewerToolbar = ViewerToolbar()
 

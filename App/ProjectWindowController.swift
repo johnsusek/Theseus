@@ -71,7 +71,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.commandTarget = self
-    files.onPreview = { [unowned self] url in current?.showInViewer(.file(url)) }
+    files.onPreview = { [unowned self] url in current?.showInViewer(.file(url, preview: true)) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self, planMeter: { [unowned self] in planMeter })
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }

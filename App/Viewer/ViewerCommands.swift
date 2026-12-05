@@ -8,7 +8,7 @@ extension Viewer: NSMenuItemValidation {
 
     show()
 
-    if items.isEmpty { viewController.focusAddress() }
+    if tabs.isHomeSelected { viewController.focusAddress() }
   }
 
   @objc func toggleViewerDetached(_ sender: Any?) {
@@ -19,38 +19,22 @@ extension Viewer: NSMenuItemValidation {
     if isDetached { windowController.window?.makeKeyAndOrderFront(nil) }
   }
 
-  @objc func toggleViewerThumbnails(_ sender: Any?) {
-    ViewerStrip.isOff.toggle()
-    NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
-  }
-
   @objc func openViewerLocation(_ sender: Any?) {
     show()
     viewController.focusAddress()
   }
 
-  /// A blank page, kept once an address typed into it has loaded.
-  @objc func newViewerPage(_ sender: Any?) {
-    openPage(isUsers: true)
-    openViewerLocation(sender)
+  @objc func newViewerTab(_ sender: Any?) { newTab() }
+
+  @objc func closeViewerTab(_ sender: Any?) {
+    if let selection = tabs.selection { closeTab(selection) }
   }
 
-  @objc func removeFromViewer(_ sender: Any?) {
-    if let id = itemId(sender) { remove(id) }
-  }
+  @objc func reopenClosedViewerTab(_ sender: Any?) { reopenClosedTab() }
 
-  @objc func showNextViewerItem(_ sender: Any?) { step(1) }
+  @objc func showNextViewerTab(_ sender: Any?) { step(1) }
 
-  @objc func showPreviousViewerItem(_ sender: Any?) { step(-1) }
-
-  /// Moves the selection, around the ends, and shows the item.
-  private func step(_ offset: Int) {
-    guard !items.isEmpty else { return }
-
-    let place = items.firstIndex { $0.id == selectedId }
-
-    present(items[place.map { ($0 + offset + items.count) % items.count } ?? (offset > 0 ? 0 : items.count - 1)].id)
-  }
+  @objc func showPreviousViewerTab(_ sender: Any?) { step(-1) }
 
   @objc func viewerBack(_ sender: Any?) { shownPage?.webView.goBack() }
 
@@ -90,16 +74,14 @@ extension Viewer: NSMenuItemValidation {
     return entries + [.separator()] + menuItems(for: page.itemId)
   }
 
-  /// An item's context menu, the same on its icon and on the item showing. A file's starts with the file browser's menu.
-  /// Remove is for any item the conversation did not show.
+  /// An item's context menu, the same on its tab, on its icon on the start page and on the item showing. A file's starts with the
+  /// file browser's menu.
   func menuItems(for id: String) -> [NSMenuItem] {
-    guard let item = items.first(where: { $0.id == id }) else { return [] }
+    guard let item = item(id) else { return [] }
 
     var entries: [(LocalizedStringResource, Selector)] = [(.viewerItemShowInConversation, #selector(showItemInConversation(_:)))]
 
     if item.kind == .page { entries.insert(contentsOf: [(.viewerItemCopyAddress, #selector(copyItemAddress(_:))), (.viewerItemOpenInBrowser, #selector(openItemInBrowser(_:)))], at: 0) }
-
-    if !item.isPinned { entries.append((.viewerItemRemove, #selector(removeFromViewer(_:)))) }
 
     let own = entries.map { title, action in
       let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
@@ -115,21 +97,21 @@ extension Viewer: NSMenuItemValidation {
   /// The item a context menu was opened on, or the selection for a menu bar command.
   private func itemId(_ sender: Any?) -> String? { (sender as? NSMenuItem)?.representedObject as? String ?? selectedId }
 
-  private func item(_ sender: Any?) -> ViewerItem? { itemId(sender).flatMap { id in items.first { $0.id == id } } }
+  private func target(_ sender: Any?) -> ViewerItem? { itemId(sender).flatMap { item($0) } }
 
   @objc func copyItemAddress(_ sender: Any?) {
-    guard let item = item(sender) else { return }
+    guard let item = target(sender) else { return }
 
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(item.address, forType: .string)
   }
 
   @objc func openItemInBrowser(_ sender: Any?) {
-    if let url = item(sender).flatMap({ URL(string: $0.address) }) { NSWorkspace.shared.open(url) }
+    if let url = target(sender).flatMap({ URL(string: $0.address) }) { NSWorkspace.shared.open(url) }
   }
 
   @objc func showItemInConversation(_ sender: Any?) {
-    if let turn = item(sender)?.turn { conversation.showTurn(turn) }
+    if let turn = target(sender)?.turn { conversation.showTurn(turn) }
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -140,13 +122,12 @@ extension Viewer: NSMenuItemValidation {
     case #selector(toggleViewerDetached(_:)):
       menuItem.title = String(localized: isDetached ? .menuViewAttachViewer : .menuViewDetachViewer)
       return true
-    case #selector(toggleViewerThumbnails(_:)):
-      menuItem.title = String(localized: ViewerStrip.isOff ? .menuViewerShowThumbnails : .menuViewerHideThumbnails)
-      return true
-    case #selector(removeFromViewer(_:)):
-      return item(menuItem).map { !$0.isPinned } ?? false
-    case #selector(showNextViewerItem(_:)), #selector(showPreviousViewerItem(_:)):
-      return isOnScreen && items.count > 1
+    case #selector(closeViewerTab(_:)):
+      return isOnScreen && !(tabs.isHomeSelected && tabs.group.items.count == 1)
+    case #selector(reopenClosedViewerTab(_:)):
+      return !tabs.closed.isEmpty
+    case #selector(showNextViewerTab(_:)), #selector(showPreviousViewerTab(_:)):
+      return isOnScreen && tabs.group.items.count > 1
     case #selector(viewerBack(_:)):
       return shownPage?.webView.canGoBack == true
     case #selector(viewerForward(_:)):
@@ -155,7 +136,7 @@ extension Viewer: NSMenuItemValidation {
       menuItem.title = String(localized: shownPage?.webView.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
       return selected?.kind == .page
     case #selector(showItemInConversation(_:)):
-      return item(menuItem)?.turn != nil
+      return target(menuItem)?.turn != nil
     default:
       return true
     }

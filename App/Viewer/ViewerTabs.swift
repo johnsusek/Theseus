@@ -1,0 +1,85 @@
+import TabKit
+
+/// A Viewer's tabs: TabKit's group, plus the start page and the tabs closed most recently. There is at most one start page, it fills a
+/// Viewer that has nothing else open, and an item opened while it is selected takes its place.
+@MainActor
+struct ViewerTabs {
+  static let homeId = "home"
+  static let homeItem = TabItem(id: homeId, title: String(localized: .viewerHome), icon: .symbol("square.grid.2x2"))
+
+  var group = TabGroup()
+  /// The ids of the closed tabs, the latest last, for Reopen Closed Tab.
+  private(set) var closed: [String] = []
+
+  init() { openHome() }
+
+  var selection: String? { group.selection }
+  var isHomeSelected: Bool { group.selection == Self.homeId }
+
+  func contains(_ id: String) -> Bool { group.items.contains { $0.id == id } }
+
+  mutating func openHome() {
+    if contains(Self.homeId) { return group.select(Self.homeId) }
+
+    group.open(Self.homeItem)
+  }
+
+  mutating func open(_ item: TabItem, preview: Bool = false, selecting: Bool = true) {
+    closed.removeAll { $0 == item.id }
+
+    guard selecting, isHomeSelected, !contains(item.id), let home = group.items.firstIndex(where: { $0.id == Self.homeId }) else {
+      return group.open(item, preview: preview, selecting: selecting)
+    }
+
+    group.open(item, preview: preview)
+    group.close(Self.homeId)
+    group.move(item.id, to: home)
+  }
+
+  mutating func close(_ id: String) { apply(.close(id)) }
+
+  /// Closes a tab that has nothing to reopen, such as a blank page's.
+  mutating func discard(_ id: String) { apply(.release(id)) }
+
+  /// Takes the latest closed tab off the list, for the Viewer to open again.
+  mutating func popClosed() -> String? { closed.popLast() }
+
+  /// A page moved to another site: its tab takes the site's id in place, or gives way to the site's tab when there is one.
+  mutating func rename(_ id: String, to item: TabItem) {
+    guard let index = group.items.firstIndex(where: { $0.id == id }), id != item.id else { return }
+
+    let wasSelected = group.selection == id
+    let selection = group.selection
+
+    if contains(item.id) {
+      group.close(id)
+
+      if wasSelected { group.select(item.id) }
+
+      return
+    }
+
+    let renamed = TabItem(id: item.id, title: item.title, icon: item.icon, toolTip: item.toolTip, isPinned: group.items[index].isPinned)
+
+    group.close(id)
+    group.insert(renamed, at: index)
+
+    if !wasSelected, let selection { group.select(selection) }
+  }
+
+  /// Applies an action from the strip. Tabs it closes go on the closed list, except a discarded one, and the start page comes back
+  /// when nothing is left.
+  mutating func apply(_ action: TabAction) {
+    let before = group.items.map(\.id)
+
+    group.apply(action)
+
+    if case .release = action {} else {
+      let open = Set(group.items.map(\.id))
+
+      closed += before.filter { $0 != Self.homeId && !open.contains($0) }
+    }
+
+    if group.items.isEmpty { openHome() }
+  }
+}

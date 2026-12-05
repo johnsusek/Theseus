@@ -1,39 +1,34 @@
 import ClaudeEngine
 import Foundation
 
-/// A page the user opened in the Viewer, kept with the conversation.
-struct OpenedPage: Codable, Equatable {
+/// A page or file in a conversation's Viewer by its id, where it last was and its title, as the Viewer keeps it with the conversation.
+struct ViewerEntry: Codable, Equatable {
+  var id: String
+  /// A page's address, or a file's path.
   var address: String
-  var title: String
+  var title = ""
 }
 
-/// Something a conversation's Viewer lists: a page, one per site, or a file, one per path.
+/// Something a conversation's Viewer shows: a page, one per site, or a file, one per path.
 struct ViewerItem: Equatable, Identifiable {
   enum Kind: Equatable {
     case page, file
   }
 
-  /// Its group in the list, in this order: web pages, then files and pages of files.
-  enum Group: CaseIterable {
-    case remote, local
-  }
-
-  /// What showed it: a `preview_start`, `show_file` or SendUserFile call, Claude's other browser tools, the user opening a page,
-  /// or the user picking a file in the file browser.
+  /// What showed it: a `preview_start`, `show_file` or SendUserFile call, Claude's other browser tools, or the user.
   enum Origin {
-    case preview, showFile, sendFile, browser, opened, browsed
+    case preview, showFile, sendFile, browser, opened
 
-    /// What the conversation showed is pinned: it comes from the transcript, leads its group and can't be removed. Everything else
-    /// lasts while its page is live, until the user removes it, or until another file is browsed.
-    var isPinned: Bool { [.preview, .showFile, .sendFile].contains(self) }
+    /// The start page lists what the transcript showed under From Claude.
+    var isFromClaude: Bool { [.preview, .showFile, .sendFile].contains(self) }
 
-    /// The SF Symbol before a pinned item's name in the grid.
+    /// The SF Symbol before the name of an item from Claude on the start page.
     var symbol: String? {
       switch self {
       case .preview: "play"
       case .showFile: "eye"
       case .sendFile: "paperplane"
-      case .browser, .opened, .browsed: nil
+      case .browser, .opened: nil
       }
     }
   }
@@ -50,9 +45,9 @@ struct ViewerItem: Equatable, Identifiable {
   /// The picture of the page its `preview_start` call returned.
   var picture: Thumbnail?
 
-  var isPinned: Bool { origin.isPinned }
+  var isFromClaude: Bool { origin.isFromClaude }
 
-  var group: Group { kind == .file || URL(string: address)?.isFileURL == true ? .local : .remote }
+  var entry: ViewerEntry { ViewerEntry(id: id, address: address, title: title) }
 
   /// A page's site, or a file page's name.
   private var site: String {
@@ -61,18 +56,15 @@ struct ViewerItem: Equatable, Identifiable {
     return url.isFileURL ? url.lastPathComponent : [url.host(), url.port.map(String.init)].compactMap(\.self).joined(separator: ":")
   }
 
-  /// The one line under a thumbnail: a page's title or site, a file's name.
+  /// A tab's title and the line under a thumbnail: a page's title or site, a file's name.
   var label: String {
     if kind == .file { return URL(filePath: address).lastPathComponent }
 
     return title.isEmpty ? site : title
   }
-
-  /// The second line of a card: a page's site, a file's folder.
-  var place: String { kind == .file ? URL(filePath: address).deletingLastPathComponent().lastPathComponent : site }
 }
 
-/// Which items a conversation's Viewer has, and in what order.
+/// Which items a conversation's Viewer keeps for its start page, and how their ids are made.
 enum ViewerItems {
   static let showFileToolName = "mcp__theseus__show_file"
   static let sendFileToolName = "SendUserFile"
@@ -88,10 +80,13 @@ enum ViewerItems {
 
   static func fileId(_ url: URL) -> String { "file:" + url.standardizedFileURL.path }
 
-  /// The items a conversation keeps: the pages the user opened, then the pages its `preview_start` calls loaded and the files
-  /// `show_file` and SendUserFile showed, in the order they first appeared. A page or file shown again keeps its place and its first
-  /// turn, and a page takes the later address, title and picture. Relative paths resolve in `folder`.
-  static func kept(in transcript: Transcript, opened: [OpenedPage], folder: URL) -> [ViewerItem] {
+  static func kind(of id: String) -> ViewerItem.Kind { id.hasPrefix("file:") ? .file : .page }
+
+  /// The items a conversation keeps: the pages and files the user opened, then the pages its `preview_start` calls loaded and the
+  /// files `show_file` and SendUserFile showed, in the order they first appeared. A page or file shown again keeps its place and its
+  /// first turn, takes the transcript's origin over the user's, and a page takes the later address, title and picture. Relative
+  /// paths resolve in `folder`.
+  static func kept(in transcript: Transcript, opened: [ViewerEntry], folder: URL) -> [ViewerItem] {
     var items: [ViewerItem] = []
     var places: [String: Int] = [:]
     var turns: [String: Int] = [:]
@@ -113,9 +108,8 @@ enum ViewerItems {
 
       if !item.title.isEmpty { items[place].title = item.title }
 
-      if item.isPinned, !items[place].isPinned { items[place].origin = item.origin }
+      if item.isFromClaude, !items[place].isFromClaude { items[place].origin = item.origin }
     }
-
 
     /// A subagent's call belongs to the turn of the Agent call that started it.
     func turn(of call: ToolCall) -> Int? {
@@ -126,9 +120,7 @@ enum ViewerItems {
       return turns[call.id]
     }
 
-    for page in opened {
-      if let id = URL(string: page.address).flatMap(pageId) { add(ViewerItem(id: id, kind: .page, origin: .opened, address: page.address, title: page.title)) }
-    }
+    for entry in opened { add(ViewerItem(id: entry.id, kind: kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title)) }
 
     for call in transcript.toolCalls where call.status == .completed && [previewToolName, showFileToolName, sendFileToolName].contains(call.name) {
       let turn = turn(of: call)
@@ -152,33 +144,5 @@ enum ViewerItems {
     let url = FilePaths.resolve(path, in: folder)
 
     return ViewerItem(id: fileId(url), kind: .file, origin: origin, address: url.path, turn: turn)
-  }
-
-  /// The Viewer's list: web pages, then files, each pinned items first. Within each run what was listed keeps its place and takes its
-  /// newer values, anything new goes to the end, and what is neither kept nor passing any longer leaves. A kept item wins over a
-  /// passing one of the same id, so a pinned item stays pinned.
-  static func listed(_ current: [ViewerItem], kept: [ViewerItem], passing: [ViewerItem]) -> [ViewerItem] {
-    var latest: [String: ViewerItem] = [:]
-    var listed: [ViewerItem] = []
-    var ids: Set<String> = []
-
-    for item in passing + kept { latest[item.id] = item }
-
-    for id in current.map(\.id) + kept.map(\.id) + passing.map(\.id) {
-      guard let item = latest[id], ids.insert(id).inserted else { continue }
-
-      listed.append(item)
-    }
-
-    return ViewerItem.Group.allCases.flatMap { group in [true, false].flatMap { pinned in listed.filter { $0.group == group && $0.isPinned == pinned } } }
-  }
-
-  /// The item to select once `id` has left the list: the one that took its place, or the last.
-  static func neighbor(of id: String, in old: [ViewerItem], now items: [ViewerItem]) -> String? {
-    guard let place = old.firstIndex(where: { $0.id == id }), !items.isEmpty else { return items.last?.id }
-
-    let later = old[place...].lazy.compactMap { item in items.first { $0.id == item.id } }.first
-
-    return (later ?? old[..<place].reversed().lazy.compactMap { item in items.first { $0.id == item.id } }.first ?? items[items.count - 1]).id
   }
 }

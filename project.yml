@@ -30,6 +30,8 @@ packages:
   FolderKit:
     url: https://github.com/johnsusek/FolderKit
     exactVersion: 0.3.0
+  TabKit:
+    path: ../TabKit
 schemes:
   Theseus:
     build:
@@ -79,6 +81,7 @@ targets:
       - package: SwiftTerm
         product: SwiftTerm
       - package: FolderKit
+      - package: TabKit
     info:
       path: App/Info.plist
       properties:
@@ -141,6 +144,7 @@ targets:
       - path: App/ToolFailure.swift
       - path: App/Viewer/ViewerCooling.swift
       - path: App/Viewer/ViewerItems.swift
+      - path: App/Viewer/ViewerTabs.swift
     dependencies:
       - package: ClaudeEngine
         product: ClaudeEngine
@@ -152,6 +156,7 @@ targets:
         product: cmark-gfm-extensions
       - package: Subprocess
         product: Subprocess
+      - package: TabKit
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

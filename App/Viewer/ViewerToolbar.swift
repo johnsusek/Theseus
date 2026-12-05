@@ -9,12 +9,11 @@ extension NSToolbarItem.Identifier {
   static let viewerAddress = NSToolbarItem.Identifier("viewerAddress")
   static let viewerProxy = NSToolbarItem.Identifier("viewerProxy")
   static let viewerFind = NSToolbarItem.Identifier("viewerFind")
-  static let viewerThumbnails = NSToolbarItem.Identifier("viewerThumbnails")
 }
 
 /// The Viewer's controls in one window's toolbar, one group item over the Viewer in a project window or in the Viewer's own window.
 /// The group holds what the selection can use: back, forward, reload and the address for a page; the file's proxy, and Find for
-/// Markdown, for a file. The thumbnails toggle is a toolbar item of its own, hidden with the group.
+/// Markdown, for a file.
 @MainActor
 final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate {
   enum Content {
@@ -38,7 +37,6 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
   private lazy var back = Self.button(.viewerBack)
   private lazy var forward = Self.button(.viewerForward)
   private lazy var reload = Self.button(.viewerReload)
-  private lazy var thumbnails = Self.button(.viewerThumbnails)
   private lazy var addressItem = Self.viewItem(.viewerAddress, address, label: String(localized: .viewerAddress))
   private lazy var proxyItem = Self.viewItem(.viewerProxy, proxy, label: String(localized: .viewerAddress))
   private lazy var findItem = Self.viewItem(.viewerFind, search, label: String(localized: .viewerFind))
@@ -71,13 +69,6 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
   /// A new item for `identifier`, or nil for one that is not the Viewer's. Only items for the toolbar, not for its customization
   /// palette, hold the Viewer's controls.
   func item(_ identifier: NSToolbarItem.Identifier, forToolbar: Bool) -> NSToolbarItem? {
-    if identifier == .viewerThumbnails {
-      guard forToolbar else { return Self.button(.viewerThumbnails) }
-
-      apply()
-      return thumbnails
-    }
-
     guard identifier == .viewerControls else { return nil }
 
     let group = NSToolbarItemGroup(itemIdentifier: identifier)
@@ -99,8 +90,7 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
     let (title, symbol, action): (String, String, Selector) = switch identifier {
     case .viewerBack: (String(localized: .menuViewerBack), "chevron.left", #selector(Viewer.viewerBack(_:)))
     case .viewerForward: (String(localized: .menuViewerForward), "chevron.right", #selector(Viewer.viewerForward(_:)))
-    case .viewerReload: (String(localized: .menuViewerReloadPage), "arrow.clockwise", #selector(Viewer.reloadViewerPage(_:)))
-    default: (String(localized: .toolbarViewerThumbnails), "rectangle.grid.3x1", #selector(Viewer.toggleViewerThumbnails(_:)))
+    default: (String(localized: .menuViewerReloadPage), "arrow.clockwise", #selector(Viewer.reloadViewerPage(_:)))
     }
     let item = NSToolbarItem(itemIdentifier: identifier)
     item.label = title
@@ -149,7 +139,6 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
     }
 
     separator?.isHidden = !isShown
-    thumbnails.isHidden = !isShown
     guard let group else { return }
 
     group.isHidden = !isShown

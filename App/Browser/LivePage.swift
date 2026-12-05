@@ -45,7 +45,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   }
 
   var url: URL? { webView.url }
-  var title: String { webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? webView.url?.host() ?? String(localized: .menuViewerNewPage) }
+  var title: String { webView.title.flatMap { $0.isEmpty ? nil : $0 } ?? webView.url?.host() ?? String(localized: .viewerUntitled) }
   /// A page with nothing loaded yet reports no address or about:blank.
   var isBlank: Bool { url == nil || url?.absoluteString == "about:blank" }
   /// The item of a page with nothing loaded, which is the page's own.

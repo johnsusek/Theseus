@@ -1915,17 +1915,6 @@
         }
       }
     },
-    "menu.view.showHistory": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show History"
-          }
-        }
-      }
-    },
     "menu.view.showFilterBar": {
       "extractionState": "manual",
       "localizations": {
@@ -1933,6 +1922,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Filter Bar"
+          }
+        }
+      }
+    },
+    "menu.view.showHistory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show History"
           }
         }
       }
@@ -2091,6 +2091,17 @@
         }
       }
     },
+    "menu.viewer.closeTab": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Tab"
+          }
+        }
+      }
+    },
     "menu.viewer.forward": {
       "extractionState": "manual",
       "localizations": {
@@ -2102,24 +2113,13 @@
         }
       }
     },
-    "menu.viewer.hideThumbnails": {
+    "menu.viewer.newTab": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Thumbnails"
-          }
-        }
-      }
-    },
-    "menu.viewer.newPage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Page"
+            "value": "New Tab"
           }
         }
       }
@@ -2146,57 +2146,35 @@
         }
       }
     },
-    "menu.viewer.remove": {
+    "menu.viewer.reopenClosedTab": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove from Viewer"
+            "value": "Reopen Closed Tab"
           }
         }
       }
     },
-    "menu.viewer.showAttachments": {
+    "menu.viewer.showNextTab": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Attachments"
+            "value": "Show Next Tab"
           }
         }
       }
     },
-    "menu.viewer.showNextItem": {
+    "menu.viewer.showPreviousTab": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Next Item"
-          }
-        }
-      }
-    },
-    "menu.viewer.showPreviousItem": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Previous Item"
-          }
-        }
-      }
-    },
-    "menu.viewer.showThumbnails": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Thumbnails"
+            "value": "Show Previous Tab"
           }
         }
       }
@@ -2982,17 +2960,6 @@
         }
       }
     },
-    "prompt.attachments": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attachments"
-          }
-        }
-      }
-    },
     "prompt.context": {
       "extractionState": "manual",
       "localizations": {
@@ -3268,6 +3235,17 @@
         }
       }
     },
+    "server.approveStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start %(server)@?"
+          }
+        }
+      }
+    },
     "server.copyAddress": {
       "extractionState": "manual",
       "localizations": {
@@ -3275,6 +3253,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copy Address"
+          }
+        }
+      }
+    },
+    "server.environmentOverrides": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Environment overrides: %(keys)@"
           }
         }
       }
@@ -3451,28 +3440,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Log"
-          }
-        }
-      }
-    },
-    "server.approveStart": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start %(server)@?"
-          }
-        }
-      }
-    },
-    "server.environmentOverrides": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Environment overrides: %(keys)@"
           }
         }
       }
@@ -4357,17 +4324,6 @@
         }
       }
     },
-    "toolbar.viewerThumbnails": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thumbnails"
-          }
-        }
-      }
-    },
     "transcript.copied": {
       "extractionState": "manual",
       "localizations": {
@@ -4434,6 +4390,17 @@
         }
       }
     },
+    "transcript.sendNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send Now"
+          }
+        }
+      }
+    },
     "transcript.showInViewer": {
       "extractionState": "manual",
       "localizations": {
@@ -4445,17 +4412,6 @@
         }
       }
     },
-    "transcript.showMore": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show more"
-          }
-        }
-      }
-    },
     "transcript.showLess": {
       "extractionState": "manual",
       "localizations": {
@@ -4463,6 +4419,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show less"
+          }
+        }
+      }
+    },
+    "transcript.showMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more"
           }
         }
       }
@@ -4506,7 +4473,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Pages or Files"
+            "value": "Nothing Opened Yet"
           }
         }
       }
@@ -4555,6 +4522,39 @@
         }
       }
     },
+    "viewer.home": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Page"
+          }
+        }
+      }
+    },
+    "viewer.home.fromClaude": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From Claude"
+          }
+        }
+      }
+    },
+    "viewer.home.opened": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opened by You"
+          }
+        }
+      }
+    },
     "viewer.item.copyAddress": {
       "extractionState": "manual",
       "localizations": {
@@ -4577,17 +4577,6 @@
         }
       }
     },
-    "viewer.item.remove": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove"
-          }
-        }
-      }
-    },
     "viewer.item.showInConversation": {
       "extractionState": "manual",
       "localizations": {
@@ -4595,17 +4584,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show in Conversation"
-          }
-        }
-      }
-    },
-    "viewer.items": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pages and Files"
           }
         }
       }
@@ -4654,6 +4632,17 @@
         }
       }
     },
+    "viewer.untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled"
+          }
+        }
+      }
+    },
     "window.title": {
       "extractionState": "manual",
       "localizations": {
@@ -4661,17 +4650,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%(project)@ – %(conversation)@"
-          }
-        }
-      }
-    },
-    "transcript.sendNow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send Now"
           }
         }
       }

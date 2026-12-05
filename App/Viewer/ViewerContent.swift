@@ -1,17 +1,18 @@
 import AppKit
 
-/// The Viewer's large area: the selected page or file. Every live page's web view stays in it, hidden unless it is the one showing,
-/// so each keeps its size.
+/// The Viewer's area under its tabs: the selected page or file, or the start page. Every live page's web view stays in it, hidden
+/// unless it is the one showing, so each keeps its size.
 final class ViewerContent: NSView {
   enum Showing {
     case page(LivePage)
     /// A page that has gone cold while its Viewer is off screen. It loads again when the Viewer shows.
     case cold(ViewerItem)
     case file(URL)
-    case nothing
+    case home([ViewerItem], ViewerThumbnails)
   }
 
   let file = ViewerFileView()
+  let home = ViewerHome()
   /// The selected item's context menu, for a right click on a file or a cold page.
   var menuItems: () -> [NSMenuItem] = { [] }
   private let placeholder = ViewerPlaceholder()
@@ -20,7 +21,7 @@ final class ViewerContent: NSView {
   init() {
     super.init(frame: .zero)
 
-    for view in [file, placeholder] as [NSView] {
+    for view in [file, home, placeholder] as [NSView] {
       view.frame = bounds
       view.autoresizingMask = [.width, .height]
       view.isHidden = true
@@ -62,8 +63,9 @@ final class ViewerContent: NSView {
     case .file(let url):
       file.show(url)
       shown = file
-    case .nothing:
-      placeholder.show(symbol: "rectangle.on.rectangle", title: String(localized: .viewerEmpty))
+    case .home(let items, let thumbnails):
+      home.show(items, thumbnails: thumbnails)
+      shown = home
     }
 
     for view in subviews where view.isHidden != (view !== shown) { view.isHidden = view !== shown }

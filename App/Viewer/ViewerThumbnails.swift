@@ -14,7 +14,7 @@ final class ViewerThumbnails {
   private var files: [String: NSImage] = [:]
   private var requested: Set<String> = []
 
-  /// The picture as an icon `width` wide for the grid: a file's thumbnail as Quick Look made it, or a card with the
+  /// The picture as an icon `width` wide for the start page: a file's thumbnail as Quick Look made it, or a card with the
   /// top of a page, or with a symbol while there is no picture.
   func icon(for item: ViewerItem, width: Double) -> NSImage {
     let image = image(for: item)

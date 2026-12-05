@@ -1,13 +1,11 @@
 import AppKit
 import FolderKit
 
-/// The collection view of the Viewer's grid. A click on an item counts even when the item is already selected,
-/// Return and Space open the selection, and a right click offers the item's menu with that item marked and the selection left alone.
+/// The collection view of the start page. A click on an item counts even when the item is already selected, Return and Space open
+/// the selection, and a right click offers the item's menu with that item marked and the selection left alone.
 final class ViewerCollectionView: NSCollectionView {
   var onClick: (IndexPath) -> Void = { _ in }
   var onOpen: () -> Void = {}
-  /// Takes Space in place of `onOpen` when set.
-  var onSpace: (() -> Void)?
   var menuForItem: (IndexPath) -> NSMenu? = { _ in nil }
   private var menuTarget: IndexPath?
   private var keyObservers: [NSObjectProtocol] = []
@@ -28,8 +26,6 @@ final class ViewerCollectionView: NSCollectionView {
   }
 
   override func keyDown(with event: NSEvent) {
-    if event.keyCode == 49, let onSpace { return onSpace() }
-
     // Return, Enter and Space.
     if [36, 76, 49].contains(event.keyCode) { return onOpen() }
 
@@ -81,46 +77,17 @@ final class ViewerCollectionView: NSCollectionView {
   }
 }
 
-/// An item of the grid: FolderKit's icon cell, as Finder's icon view draws one. The selection puts a gray backdrop
-/// behind the picture and the selection color behind the name; the item under a context menu gets the backdrop alone.
-/// An item the user can remove shows a close button on the picture's corner while the pointer is over it.
+/// An item of the start page: FolderKit's icon cell, as Finder's icon view draws one. The selection puts a gray backdrop behind the
+/// picture and the selection color behind the name; the item under a context menu gets the backdrop alone.
 final class ViewerIconItem: NSCollectionViewItem {
   static let identifier = NSUserInterfaceItemIdentifier("ViewerIconItem")
   private let cell = FolderIconItemView()
-  private let close = NSButton()
-  private var closeX: NSLayoutConstraint?
-  private var closeY: NSLayoutConstraint?
 
   var isMenuTarget = false { didSet { updateMark() } }
-  var onRemove: (() -> Void)? { didSet { updateClose() } }
 
   override var isSelected: Bool { didSet { updateMark() } }
 
-  override func loadView() {
-    view = cell
-
-    let symbol = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 15, weight: .regular).applying(.init(paletteColors: [.white, NSColor(white: 0.25, alpha: 0.85)])))
-
-    close.image = symbol
-    close.isBordered = false
-    close.imagePosition = .imageOnly
-    close.isHidden = true
-    close.target = self
-    close.action = #selector(remove)
-    close.setAccessibilityLabel(String(localized: .viewerItemRemove))
-    close.translatesAutoresizingMaskIntoConstraints = false
-    cell.addSubview(close)
-    closeX = close.centerXAnchor.constraint(equalTo: cell.centerXAnchor)
-    closeY = close.centerYAnchor.constraint(equalTo: cell.topAnchor)
-    NSLayoutConstraint.activate([closeX, closeY].compactMap(\.self))
-    cell.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
-  }
-
-  @objc private func remove() { onRemove?() }
-
-  override func mouseEntered(with event: NSEvent) { updateClose() }
-
-  override func mouseExited(with event: NSEvent) { updateClose() }
+  override func loadView() { view = cell }
 
   /// Edits the item's name in place, with the name selected up to its extension, and hands the typed name to `commit` unless
   /// Escape cancels.
@@ -146,18 +113,7 @@ final class ViewerIconItem: NSCollectionViewItem {
     cell.setAccessibilityElement(true)
     cell.setAccessibilityRole(.button)
     cell.setAccessibilityLabel(item.label)
-    // On the top left corner of a page's card, which is three quarters as tall as wide and centered in the icon square.
-    closeX?.constant = -settings.iconSize / 2
-    closeY?.constant = FolderIconViewSettings.iconTopInset + (settings.iconSize - (settings.iconSize * 0.75).rounded()) / 2
     updateMark()
-    updateClose()
-  }
-
-  /// Reads where the pointer is, because a reused item may already be under it.
-  private func updateClose() {
-    guard let window = view.window else { return close.isHidden = true }
-
-    close.isHidden = onRemove == nil || !view.bounds.contains(view.convert(window.mouseLocationOutsideOfEventStream, from: nil))
   }
 
   func updateMark() {
@@ -171,29 +127,29 @@ final class ViewerIconItem: NSCollectionViewItem {
   }
 }
 
-/// The line above a group of items after the first.
-final class ViewerSeparatorView: NSView, NSCollectionViewElement {
-  static let identifier = NSUserInterfaceItemIdentifier("ViewerSeparatorView")
-  static let height = 11.0
+/// A section's title on the start page.
+final class ViewerSectionHeader: NSView, NSCollectionViewElement {
+  static let identifier = NSUserInterfaceItemIdentifier("ViewerSectionHeader")
+  static let height = 36.0
+  let title = NSTextField(labelWithString: "")
 
   override init(frame: NSRect) {
     super.init(frame: frame)
 
-    let line = NSBox()
-
-    line.boxType = .separator
-    line.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(line)
+    title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+    title.textColor = .secondaryLabelColor
+    title.setAccessibilityRole(.staticText)
+    title.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(title)
     NSLayoutConstraint.activate([
-      line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-      line.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-      line.centerYAnchor.constraint(equalTo: centerYAnchor)
+      title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+      title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -16),
+      title.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
     ])
-    setAccessibilityElement(false)
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ViewerSeparatorView is built in code") }
+  required init?(coder: NSCoder) { fatalError("ViewerSectionHeader is built in code") }
 
   /// Clicks on it land on the empty space around the items.
   override func hitTest(_ point: NSPoint) -> NSView? { nil }

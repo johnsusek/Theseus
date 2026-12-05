@@ -41,7 +41,7 @@ extension Viewer {
 
     if wantsShown, isCurrent {
       isPlaced = true
-      list()
+      update()
     }
 
     guard isPlaced else {

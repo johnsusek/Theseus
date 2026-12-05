@@ -18,8 +18,6 @@ final class PromptField: NSView, NSTextViewDelegate {
   let attachmentStrip = PromptAttachmentStrip()
   /// The favorite a draft starts with, in place of its code.
   let prefix = StatusChip()
-  /// Opens the popover of the pages and files the conversation showed, which are not the draft's `attachments`.
-  let attachedButton = NSButton()
   /// The conversation's model, effort and permission mode.
   let menus = PickMenus()
   /// Favorites whose code a draft can start with, and their chip titles.
@@ -68,18 +66,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     }
   }
 
-  /// How many pages and files the conversation showed. The button hides while there are none.
-  var attachedCount = 0 {
-    didSet {
-      guard attachedCount != oldValue else { return }
-
-      attachedButton.title = attachedCount.formatted()
-      attachedButton.setAccessibilityValue(attachedButton.title)
-      attachedButton.isHidden = attachedCount == 0
-      updateLeading()
-    }
-  }
-
   var attachments: [PromptAttachment] {
     get { attachmentStrip.attachments }
     set {
@@ -120,7 +106,7 @@ final class PromptField: NSView, NSTextViewDelegate {
   let meter = NSButton()
   private lazy var height = heightAnchor.constraint(equalToConstant: Self.restingHeight)
   private lazy var textLeading = scrollView.leadingAnchor.constraint(equalTo: scrollView.superview!.leadingAnchor, constant: 14)
-  /// The Attachments button and the favorite's chip, before the text on its first line.
+  /// The favorite's chip, before the text on its first line.
   private let leading = NSStackView()
   private lazy var textAfterLeading = scrollView.leadingAnchor.constraint(equalTo: leading.trailingAnchor, constant: 6)
   private lazy var textAtTop = scrollView.topAnchor.constraint(equalTo: scrollView.superview!.topAnchor, constant: Self.padding)
@@ -177,19 +163,9 @@ final class PromptField: NSView, NSTextViewDelegate {
     prefix.target = self
     prefix.action = #selector(clickPrefix)
 
-    let attachedLabel = String(localized: .promptAttachments)
-    attachedButton.image = NSImage(systemSymbolName: "paperclip", accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular))
-    attachedButton.imagePosition = .imageLeading
-    attachedButton.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-    attachedButton.isBordered = false
-    attachedButton.contentTintColor = .secondaryLabelColor
-    attachedButton.isHidden = true
-    attachedButton.toolTip = attachedLabel
-    attachedButton.setAccessibilityLabel(attachedLabel)
-
     menus.isHidden = true
 
-    leading.setViews([attachedButton, prefix], in: .leading)
+    leading.setViews([prefix], in: .leading)
     leading.spacing = 6
     leading.alignment = .centerY
 
@@ -303,12 +279,10 @@ final class PromptField: NSView, NSTextViewDelegate {
     prefix.setAccessibilityValue(title)
   }
 
-  /// The text starts after the Attachments button and the chip, or near the capsule's edge without them.
+  /// The text starts after the chip, or near the capsule's edge without it.
   private func updateLeading() {
-    let isEmpty = attachedButton.isHidden && prefix.isHidden
-
-    textAfterLeading.isActive = !isEmpty
-    textLeading.isActive = isEmpty
+    textAfterLeading.isActive = !prefix.isHidden
+    textLeading.isActive = prefix.isHidden
   }
 
   private func updateButton() {
