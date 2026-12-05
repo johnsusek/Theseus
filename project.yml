@@ -112,36 +112,36 @@ targets:
       - path: Tests
       - path: App/Browser/BrowserAddress.swift
       - path: App/Browser/BrowserKeys.swift
-      - path: App/Favorites.swift
+      - path: App/Prompt/Favorites.swift
       - path: App/FilePaths.swift
       - path: App/Files/FileMarks.swift
       - path: App/Files/TreeWatcher.swift
       - path: App/Localizable.xcstrings
       - path: App/Log.swift
       - path: App/Panel/PanelRows.swift
-      - path: App/Markdown.swift
-      - path: App/MarkdownPage.swift
+      - path: App/Transcript/Markdown.swift
+      - path: App/Transcript/MarkdownPage.swift
       - path: App/NavigationHistory.swift
-      - path: App/CodeHighlighter.swift
+      - path: App/Transcript/CodeHighlighter.swift
       - path: App/Highlight
         buildPhase: resources
-      - path: App/PermissionPrompt.swift
-      - path: App/PromptAttachment.swift
-      - path: App/ProjectList.swift
+      - path: App/Transcript/Cards/PermissionPrompt.swift
+      - path: App/Prompt/PromptAttachment.swift
+      - path: App/Sidebar/ProjectList.swift
       - path: App/Servers/LoggedProcess.swift
       - path: App/Servers/PreviewServers.swift
       - path: App/Servers/ServerActivity.swift
-      - path: App/SessionStatus.swift
-      - path: App/SidebarMessageDates.swift
-      - path: App/SidebarModel.swift
-      - path: App/StatusModel.swift
-      - path: App/StorageDiff.swift
-      - path: App/ToolPhrases.swift
-      - path: App/TranscriptElement.swift
-      - path: App/TranscriptRenderer.swift
-      - path: App/TranscriptSettings.swift
-      - path: App/TranscriptStyle.swift
-      - path: App/ToolFailure.swift
+      - path: App/Sidebar/SessionStatus.swift
+      - path: App/Sidebar/SidebarMessageDates.swift
+      - path: App/Sidebar/SidebarModel.swift
+      - path: App/Conversation/StatusModel.swift
+      - path: App/Transcript/StorageDiff.swift
+      - path: App/Transcript/ToolPhrases.swift
+      - path: App/Transcript/TranscriptElement.swift
+      - path: App/Transcript/TranscriptRenderer.swift
+      - path: App/Transcript/TranscriptSettings.swift
+      - path: App/Transcript/TranscriptStyle.swift
+      - path: App/Transcript/ToolFailure.swift
       - path: App/Viewer/ViewerCooling.swift
       - path: App/Viewer/ViewerItems.swift
       - path: App/Viewer/ViewerTabs.swift
