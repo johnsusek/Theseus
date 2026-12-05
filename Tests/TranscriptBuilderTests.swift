@@ -97,6 +97,14 @@ struct TranscriptBuilderTests {
     ])
   }
 
+  @Test func limitMessageShowsAsNotice() throws {
+    let limit: JSONValue = ["type": "assistant", "uuid": "l1", "error": "rate_limit", "message": ["id": "m", "model": "<synthetic>", "content": [["type": "text", "text": "You've hit your session limit \u{00B7} resets 7:10pm (America/New_York)"]]], "parent_tool_use_id": nil]
+    let shown = shapes(try transcript([prompt("Go"), said("Starting."), limit, finished()]))
+
+    #expect(shown.contains("reply(Starting.)"))
+    #expect(shown.contains("notice(hourglass, You've hit your session limit \u{00B7} resets 7:10pm (America/New_York))"))
+  }
+
   @Test func commandTagsReadAsTypedAndNotificationsHide() throws {
     let command = "<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args>opus</command-args>"
     let notification = "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n<summary>Background command done</summary>\n</task-notification>"

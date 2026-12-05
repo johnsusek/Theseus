@@ -386,6 +386,8 @@ struct TranscriptBuilder {
     case prompt(id: String, text: String, images: [Thumbnail], origin: String?, handback: Handback?)
     /// The CLI compacted the conversation here, on its own when `trigger` is `auto`.
     case compaction(id: String, trigger: String?)
+    /// The CLI's own message that a usage limit stopped the turn.
+    case limit(id: String, text: String)
     case tool(id: String, name: String, input: JSONValue, call: ToolCall?)
     /// An answered AskUserQuestion.
     case question(id: String, call: ToolCall)
@@ -553,7 +555,7 @@ struct TranscriptBuilder {
       context.isRunning = true
       context.activity = nil
       context.runs = []
-      elements += blocks(entries(turnId: "tail", items: [], streaming: input.streaming, context: context), tasks: [], context: context).elements
+      elements += blocks(entries(turnId: "tail", items: [], streaming: input.streaming, limits: [], context: context), tasks: [], context: context).elements
     }
 
     let activity = showsActivity ? nil : input.activity.map { TranscriptElement(id: "activity", kind: .activity(text: $0.text, since: $0.since)) }
@@ -703,7 +705,9 @@ struct TranscriptBuilder {
       built.elements.append(TranscriptElement(id: "\(turn.id)/prompt", kind: kind, spacing: 22))
     }
 
-    var body = blocks(leading + entries(turnId: String(turn.id), items: turn.items, streaming: streaming, context: context), tasks: key.tasks, context: context)
+    // The CLI writes its message that a usage limit was hit as an assistant reply.
+    let limits = Set(context.transcript.messages[turn.messageRange].filter { $0.raw["error"]?.string == "rate_limit" }.compactMap(\.uuid))
+    var body = blocks(leading + entries(turnId: String(turn.id), items: turn.items, streaming: streaming, limits: limits, context: context), tasks: key.tasks, context: context)
 
     // The desktop app leaves more room under a prompt than between a turn's own blocks.
     if !built.elements.isEmpty, !body.elements.isEmpty { body.elements[0].spacing = 34 }
@@ -831,7 +835,8 @@ struct TranscriptBuilder {
 
   /// A turn's items, then the blocks still streaming. An item's id is its place in the turn,
   /// so a streamed block keeps its id, and its text in the view, when its frame arrives.
-  private func entries(turnId: String, items: [TurnItem], streaming: [StreamingMessage.Block], context: Context) -> [Entry] {
+  /// Text from a message in `limits` shows as a notice.
+  private func entries(turnId: String, items: [TurnItem], streaming: [StreamingMessage.Block], limits: Set<String>, context: Context) -> [Entry] {
     var entries: [Entry] = []
 
     for (index, item) in items.enumerated() {
@@ -839,7 +844,9 @@ struct TranscriptBuilder {
 
       switch item.content {
       case .text(let text):
-        if !text.allSatisfy(\.isWhitespace) { entries.append(.reply(id: id, text: text)) }
+        guard !text.allSatisfy(\.isWhitespace) else { break }
+
+        entries.append(limits.contains(String(item.id.prefix { $0 != "#" })) ? .limit(id: id, text: text) : .reply(id: id, text: text))
       case .thinking(let text):
         if !text.allSatisfy(\.isWhitespace) { entries.append(.thought(id: id, text: text)) }
       case .toolCall(let callId):
@@ -1012,6 +1019,8 @@ struct TranscriptBuilder {
       built.elements.append(TranscriptElement(id: id, kind: kind, spacing: isBubble ? 22 : 18))
     case .compaction(let id, let trigger):
       built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "arrow.down.right.and.arrow.up.left", text: trigger == "auto" ? "Conversation compacted automatically" : "Conversation compacted", source: "")))
+    case .limit(let id, let text):
+      built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "hourglass", text: text.trimmingCharacters(in: .whitespacesAndNewlines), source: "")))
     case .question(let id, let call):
       question(id: id, call: call, into: &built, context: context)
     case .review(let id, let call):
