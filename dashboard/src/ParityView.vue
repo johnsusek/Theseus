@@ -12,7 +12,7 @@ let props = defineProps<{
   selected: "xml" | "transcript" | "tools";
   heading: string;
 }>();
-let common = ref(true);
+let common = ref(false);
 let category = ref("");
 let status = ref("");
 let { query, searchTerm, isExpanded, toggleGroup } = useSearchGroups();

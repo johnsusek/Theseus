@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from official_scan import report
-from parity_dashboard.inventory_groups import inventory_group
+from parity_dashboard.inventory_groups import INTEGRATIONS, inventory_group
 
 ROOT = Path(__file__).resolve().parents[2]
 DASHBOARD = ROOT / "dashboard"
@@ -134,8 +134,8 @@ def coverage_rows(entries):
     if entry["importance"] == "common":
       counts[category, "Common"][status] += 1
 
-  priority = {"XML tags": 0, "MCP tools": 1, "Built-in tools": 2}
-  categories = sorted({entry["category"] for entry in entries}, key=lambda category: (priority.get(category, 3), category))
+  priority = {"XML tags": 0, "MCP tools": 1, "Integrations": 2, "Built-in tools": 3}
+  categories = sorted({entry["category"] for entry in entries}, key=lambda category: (priority.get(category, 4), category))
 
   return [
     {"category": category, "scope": scope, "counts": dict(counts[category, scope])}
@@ -173,12 +173,16 @@ def model():
     entry = classification.get(item, {})
     category = report.CATEGORIES[prefix]
 
+    group = inventory_group(prefix, name)
+
     if prefix == "tool":
-      category = "MCP tools" if name.startswith("mcp__") else "Built-in tools"
+      category = "Built-in tools"
+
+    if name.startswith("mcp__"):
+      category = "Integrations" if group in INTEGRATIONS else "MCP tools"
 
     entries.append({
-      "id": item, "name": name, "category": category, "sources": sources,
-      "group": inventory_group(prefix, name),
+      "id": item, "name": name, "category": category, "sources": sources, "group": group,
       "status": entry.get("status", "unclassified"), "importance": entry.get("importance"),
     })
 
