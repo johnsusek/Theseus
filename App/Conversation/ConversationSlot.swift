@@ -7,10 +7,11 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
   /// Runs when the panel hides while it has the keyboard.
   var onPanelFocusLost: () -> Void = {}
   private let split = NSSplitView()
-  let viewerSplit = ViewerSplit()
+  let viewerSplit: ViewerSplit
   private let panelView: PanelView
 
-  init(servers: WindowServers, runner: PreviewServers) {
+  init(project: URL, servers: WindowServers, runner: PreviewServers) {
+    viewerSplit = ViewerSplit(project: project)
     panel = BottomPanel(servers: servers, runner: runner)
     panelView = PanelView(panel: panel)
     servers.panel = panel

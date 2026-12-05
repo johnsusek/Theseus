@@ -68,7 +68,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.contentViewController = split
     window.delegate = self
     servers.window = window
-    split.sessionId = { [unowned self] in current?.session?.id }
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.commandTarget = self
@@ -147,7 +146,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     previous?.viewer.place()
     conversation.viewer.place()
     shownContext.show(conversation.session?.live?.contextUsage)
-    split.showFiles(SessionPanels.isShown(.files, session: conversation.session?.id))
     servers.show(conversation.folder, for: conversation)
     shownModel.show(conversation.session?.live?.model)
     sidebar.current = conversation.session
@@ -453,14 +451,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// What a relaunch needs to open the window again as it is now.
   var saved: SavedWindow {
-    SavedWindow(project: project.path, session: current?.restorableSessionId, messageAge: split.filters.messageAge, changedFilesOnly: split.filters.changedFilesOnly, viewerWidth: split.slot.viewerSplit.viewerWidth, frame: window?.frame ?? .zero)
+    SavedWindow(project: project.path, session: current?.restorableSessionId, messageAge: split.filters.messageAge, changedFilesOnly: split.filters.changedFilesOnly, frame: window?.frame ?? .zero)
   }
 
-  /// Takes the filters and the Viewer's width the window had at quit, before its conversation shows.
+  /// Takes the filters the window had at quit, before its conversation shows.
   func restore(_ saved: SavedWindow) {
     split.filters.messageAge = saved.messageAge
     split.filters.changedFilesOnly = saved.changedFilesOnly
-    split.slot.viewerSplit.viewerWidth = saved.viewerWidth
   }
 
   func windowDidMove(_ notification: Notification) {
@@ -498,13 +495,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
 /// A project window's content: the session sidebar, a slot that holds the conversation on screen and the Viewer over the bottom
 /// panel, and the files sidebar at the right edge. Showing or hiding the session sidebar is remembered for every window, the files
-/// sidebar for each session, and the window grows and shrinks with the files sidebar so the conversation keeps its width. A window too
+/// sidebar for each project, and the window grows and shrinks with the files sidebar so the conversation keeps its width. A window too
 /// narrow for everything hides the files sidebar and the Viewer, and widening brings them back; the session sidebar and the
 /// conversation stay.
 final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
   private static let placedSidebarKey = "PlacedSidebar"
+  /// The project paths whose files sidebar is open.
+  private static let showsFilesKey = "ProjectsShowingFiles"
+  private let project: URL
   let sidebar = SessionSidebar()
   let filters = WindowFilters()
   let uncommitted: UncommittedFiles
@@ -514,13 +514,12 @@ final class ProjectSplitController: NSSplitViewController {
   let contentItem: NSSplitViewItem
   let filesPanel: FilesPanel
   private let filesItem: NSSplitViewItem
-  /// The session on screen, whose files sidebar the toggle opens or closes.
-  var sessionId: () -> String? = { nil }
   /// The first window's sidebar starts 300 points wide once the split view has a width; later ones take the last width set.
   private var placesSidebar = !UserDefaults.standard.bool(forKey: ProjectSplitController.placedSidebarKey)
 
   init(project: URL, servers: WindowServers, runner: PreviewServers) {
-    slot = ConversationSlot(servers: servers, runner: runner)
+    self.project = project
+    slot = ConversationSlot(project: project, servers: servers, runner: runner)
     container = SidebarContainer(sessions: sidebar, commands: SessionListCommands(sidebar: filters))
     uncommitted = UncommittedFiles(root: project)
     filesPanel = FilesPanel(root: project, filters: filters, git: uncommitted)
@@ -554,6 +553,7 @@ final class ProjectSplitController: NSSplitViewController {
     splitView.autosaveName = Self.autosaveName
     sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
     filesItem.isCollapsed = true
+    showFiles(UserDefaults.standard.stringArray(forKey: Self.showsFilesKey)?.contains(project.path) == true)
   }
 
   override func viewDidLayout() {
@@ -571,7 +571,11 @@ final class ProjectSplitController: NSSplitViewController {
   }
 
   override func toggleInspector(_ sender: Any?) {
-    SessionPanels.set(.files, shown: filesItem.isCollapsed, session: sessionId())
+    var paths = UserDefaults.standard.stringArray(forKey: Self.showsFilesKey)?.filter { $0 != project.path } ?? []
+
+    if filesItem.isCollapsed { paths.append(project.path) }
+
+    UserDefaults.standard.set(paths, forKey: Self.showsFilesKey)
     showFiles(filesItem.isCollapsed)
   }
 
@@ -652,12 +656,11 @@ final class ShownContext {
   }
 }
 
-/// A project window open at quit: its project, the session it showed once that had a turn, its filters, Viewer width and frame.
+/// A project window open at quit: its project, the session it showed once that had a turn, its filters and frame.
 struct SavedWindow: Codable {
   var project: String
   var session: String?
   var messageAge: Int?
   var changedFilesOnly: Bool
-  var viewerWidth: Double
   var frame: CGRect
 }

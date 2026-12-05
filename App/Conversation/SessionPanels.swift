@@ -1,13 +1,9 @@
 import AppKit
 
-/// Which right-side panels each session had open, kept across launches. A new session opens with its panels closed; what it shows before its process has started is held in memory and saved once the
-/// session has an id.
+/// Whether each session had its Viewer open, kept across launches. A new session opens with it closed; what it shows before its
+/// process has started is held in memory and saved once the session has an id.
 @MainActor enum SessionPanels {
-  enum Panel: String {
-    case viewer = "ViewerShown"
-    case files = "ShowsFiles"
-  }
-
+  private static let viewerKey = "ViewerShown"
   private static let key = "SessionPanels"
   private static var unsaved: [String: Any] = [:]
 
@@ -30,9 +26,9 @@ import AppKit
     UserDefaults.standard.set(all, forKey: key)
   }
 
-  static func isShown(_ panel: Panel, session id: String?) -> Bool { values(session: id)[panel.rawValue] as? Bool ?? false }
+  static func showsViewer(session id: String?) -> Bool { values(session: id)[viewerKey] as? Bool ?? false }
 
-  static func set(_ panel: Panel, shown: Bool, session id: String?) { store(shown, for: panel.rawValue, session: id) }
+  static func setShowsViewer(_ shown: Bool, session id: String?) { store(shown, for: viewerKey, session: id) }
 
   /// Forgets what a session that has not started showed, for a new one starting.
   static func clearUnsaved() { unsaved = [:] }

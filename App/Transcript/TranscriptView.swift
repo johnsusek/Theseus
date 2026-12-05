@@ -165,7 +165,10 @@ final class TranscriptView: NSView {
     windowActiveChanged()
   }
 
-  /// The text sits in a centered column at most 920 pt wide, at least 20 pt from the edges of what a legacy scroller leaves.
+  static let columnWidth = 920.0
+  static let columnMargin = 20.0
+
+  /// The text sits in a centered column at most `columnWidth` wide, at least `columnMargin` from the edges of what a legacy scroller leaves.
   /// Its first item starts `topGap` below the toolbar, while the scroller still reaches the toolbar.
   override func layout() {
     super.layout()
@@ -175,7 +178,7 @@ final class TranscriptView: NSView {
       scrollView.scrollerInsets.top = -Self.topGap
     }
 
-    let inset = NSSize(width: max(20, floor((scrollView.contentSize.width - 920) / 2)), height: 20)
+    let inset = NSSize(width: max(Self.columnMargin, floor((scrollView.contentSize.width - Self.columnWidth) / 2)), height: 20)
 
     if textView.textContainerInset != inset { textView.textContainerInset = inset }
 

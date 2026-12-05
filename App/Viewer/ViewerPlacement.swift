@@ -6,9 +6,9 @@ extension Viewer {
   var isDetached: Bool { UserDefaults.standard.bool(forKey: Self.detachedKey) }
   /// Whether the Viewer shows, kept for its session across launches. Setting it places the Viewer.
   var wantsShown: Bool {
-    get { SessionPanels.isShown(.viewer, session: conversation.session?.id) }
+    get { SessionPanels.showsViewer(session: conversation.session?.id) }
     set {
-      SessionPanels.set(.viewer, shown: newValue, session: conversation.session?.id)
+      SessionPanels.setShowsViewer(newValue, session: conversation.session?.id)
       place()
     }
   }
