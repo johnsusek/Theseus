@@ -41,7 +41,7 @@ final class ConversationView: NSView {
     NSLayoutConstraint.activate([
       widthAnchor.constraint(greaterThanOrEqualToConstant: 500),
       heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
-      transcript.topAnchor.constraint(equalTo: topAnchor),
+      transcript.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor),
       transcript.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.promptMargin),
       transcript.leadingAnchor.constraint(equalTo: leadingAnchor),
       transcript.trailingAnchor.constraint(equalTo: trailingAnchor),

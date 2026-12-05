@@ -20,7 +20,7 @@ extension NSToolbarItem.Identifier {
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
 /// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
-/// edge, stands in for the window title, which never shows, with Back and Forward before it. The sidebar's section holds the system sidebar toggle, and the files sidebar's
+/// edge, stands in for the window title, which shows only while the toolbar is hidden, with Back and Forward before it. The sidebar's section holds the system sidebar toggle, and the files sidebar's
 /// section its toggle, so both sidebars run full height; New Conversation and the sidebar's sort and filter menus live in its bottom
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's group, after a separator that keeps it over the Viewer while it is open, holds its address, navigation and Find; the Viewer toggle follows at its right edge, before the files sidebar's toggle.
 @MainActor
@@ -51,10 +51,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     toolbar.autosavesConfiguration = true
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
-    window.titleVisibility = .hidden
-    // With the toolbar hidden, the title bar draws nothing, so the sidebar and transcript reach the window's top edge.
     toolbarShown = toolbar.observe(\.isVisible, options: [.initial, .new]) { [weak window] toolbar, _ in
-      MainActor.assumeIsolated { window?.titlebarAppearsTransparent = !toolbar.isVisible }
+      MainActor.assumeIsolated { window?.titleVisibility = toolbar.isVisible ? .hidden : .visible }
     }
     split.sidebarItem.allowsFullHeightLayout = true
     split.sidebarItem.automaticallyAdjustsSafeAreaInsets = false

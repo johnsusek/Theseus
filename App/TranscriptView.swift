@@ -166,13 +166,12 @@ final class TranscriptView: NSView {
   }
 
   /// The text sits in a centered column at most 920 pt wide, at least 20 pt from the edges of what a legacy scroller leaves.
-  /// The transcript runs up to the window's top edge and scrolls under the toolbar, or the title bar while the toolbar is hidden.
-  /// Its first item starts `topGap` further down, while the scroller still reaches the toolbar.
+  /// Its first item starts `topGap` below the toolbar, while the scroller still reaches the toolbar.
   override func layout() {
     super.layout()
 
-    if scrollView.contentInsets.top != safeAreaInsets.top + Self.topGap {
-      scrollView.contentInsets.top = safeAreaInsets.top + Self.topGap
+    if scrollView.contentInsets.top != Self.topGap {
+      scrollView.contentInsets.top = Self.topGap
       scrollView.scrollerInsets.top = -Self.topGap
     }
 

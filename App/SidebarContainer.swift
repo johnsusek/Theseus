@@ -31,7 +31,15 @@ final class SidebarContainer: NSViewController {
     stack.orientation = .vertical
     stack.alignment = .width
     stack.spacing = 0
-    view = stack
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    view = NSView()
+    view.addSubview(stack)
+    NSLayoutConstraint.activate([
+      stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      stack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      stack.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+    ])
     filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in filterState() }
     keepCurrent(self) { $0.followFilterBar() }
   }
