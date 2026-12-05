@@ -23,7 +23,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var generation = 0
   /// When the session last went from idle to busy, which the activity timer counts from until the turn has a date.
   private var busySince: Date?
-  private let contextPopover = ControlPopover()
   /// How many of the session's issues are already in the log.
   private var loggedIssues = 0
   private(set) lazy var viewer = Viewer(conversation: self, store: app.viewerStore)
@@ -78,8 +77,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
-    content.prompt.meter.target = self
-    content.prompt.meter.action = #selector(showContext(_:))
 
     content.prompt.menus.menuItems = { [unowned self] kind in
       if kind == .model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
@@ -286,12 +283,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     showPicks()
     content.prompt.prefixes = favoritePrefixes()
 
-    if let live {
-      let context = ContextMeter(used: live.contextUsage?.totalTokens ?? 0, max: live.contextUsage?.maxTokens ?? 0)
-      content.prompt.context = context
-      (contextPopover.popover?.contentViewController as? MeterListController)?.rows = context.rows(live.contextUsage?.categories ?? [])
-    }
-
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
     var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder)
@@ -306,7 +297,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.show(input, requests: requests, projectName: projectTitle(project, scratch: app.workspace.scratchDirectory))
     renderedTranscriptRevision = session.transcriptRevision
 
-    if isShown { host.showChanges(of: session) }
+    if isShown {
+      host.showChanges(of: session)
+      host.shownContext.show(live?.contextUsage)
+    }
 
     guard let live else { return }
 
@@ -502,16 +496,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     app.showConversation(agent, in: host)
-  }
-
-  /// The context ring's popover: how full the context is and what fills it.
-  @objc func showContext(_ sender: Any?) {
-    let ring = content.prompt.meter
-
-    contextPopover.open(MeterListController()) { popover in
-      refresh()
-      popover.show(relativeTo: ring.bounds, of: ring, preferredEdge: .minY)
-    }
   }
 
   // MARK: Model, effort and permission mode

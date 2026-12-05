@@ -11,7 +11,7 @@ final class PromptSettings {
   }
 }
 
-/// The prompt, in a glass capsule: a text view that grows from one line to eight, then how full the context is, and the Send or Stop button.
+/// The prompt, in a glass capsule: a text view that grows from one line to eight, then the Send or Stop button.
 final class PromptField: NSView, NSTextViewDelegate {
   let textView = PromptTextView(usingTextLayoutManager: true)
   /// Files and images dropped or pasted into the draft, sent with it.
@@ -52,20 +52,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     }
   }
 
-  /// Hidden until the session has reported its context.
-  var context = ContextMeter() {
-    didSet {
-      guard context != oldValue else { return }
-
-      let tooltip = context.tooltip()
-
-      meter.isHidden = context.max == 0
-      meter.image = usageRing(context.fraction, color: .secondaryLabelColor, label: tooltip)
-      meter.toolTip = tooltip
-      meter.setAccessibilityValue(tooltip)
-    }
-  }
-
   var attachments: [PromptAttachment] {
     get { attachmentStrip.attachments }
     set {
@@ -102,8 +88,6 @@ final class PromptField: NSView, NSTextViewDelegate {
   static let restingHeight = oneLineHeight + padding * 2
   private let scrollView = NSScrollView()
   private let button = NSButton()
-  /// How full the context is. A click opens its popover.
-  let meter = NSButton()
   private lazy var height = heightAnchor.constraint(equalToConstant: Self.restingHeight)
   private lazy var textLeading = scrollView.leadingAnchor.constraint(equalTo: scrollView.superview!.leadingAnchor, constant: 14)
   /// The favorite's chip, before the text on its first line.
@@ -153,11 +137,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     button.target = self
     button.action = #selector(pressButton)
 
-    meter.isBordered = false
-    meter.imagePosition = .imageOnly
-    meter.isHidden = true
-    meter.setAccessibilityLabel(String(localized: .promptContext))
-
     prefix.fill = .quaternarySystemFill
     prefix.isHidden = true
     prefix.target = self
@@ -170,7 +149,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     leading.alignment = .centerY
 
     // A stack lets the text take the room of whatever is hidden.
-    let trailing = NSStackView(views: [menus, meter, button])
+    let trailing = NSStackView(views: [menus, button])
     trailing.spacing = 10
     trailing.alignment = .centerY
 

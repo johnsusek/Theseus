@@ -25,7 +25,7 @@ struct MeterRow: Equatable {
   var level = Level.normal
 }
 
-/// How full the context is, shown in the prompt next to Send.
+/// How full the context is, shown by the toolbar's context ring.
 struct ContextMeter: Equatable {
   var used = 0
   var max = 0

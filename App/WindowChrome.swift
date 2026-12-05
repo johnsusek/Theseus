@@ -8,6 +8,7 @@ extension NSToolbarItem.Identifier {
   static let planUsage = NSToolbarItem.Identifier("planUsage")
   static let servers = NSToolbarItem.Identifier("servers")
   static let changes = NSToolbarItem.Identifier("changes")
+  static let context = NSToolbarItem.Identifier("context")
   static let titleBreadcrumb = NSToolbarItem.Identifier("titleBreadcrumb")
   static let projectPicker = NSToolbarItem.Identifier("projectPicker")
   static let sessionPicker = NSToolbarItem.Identifier("sessionPicker")
@@ -24,7 +25,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's group, after a separator that keeps it over the Viewer while it is open, holds its address, navigation and Find; the Viewer toggle follows at its right edge, before the files sidebar's toggle.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .space, .titleBreadcrumb, .changes, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerControls, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .space, .titleBreadcrumb, .changes, .context, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerControls, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -123,6 +124,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .changes { return changesItem() }
 
+    if itemIdentifier == .context { return contextItem() }
+
     if itemIdentifier == .planUsage { return planUsageItem() }
 
     if itemIdentifier == .sidebarOrder || itemIdentifier == .sidebarFilter {
@@ -190,6 +193,22 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
+  /// A ring filled as far as the context is full, which opens the context popover. Hidden until the session has reported its context.
+  private func contextItem() -> NSToolbarItem {
+    let item = NSToolbarItem(itemIdentifier: .context)
+    let title = String(localized: .toolbarContext)
+    item.label = title
+    item.action = #selector(ProjectWindowController.showContext(_:))
+    keepCurrent(item) { [unowned host] item in
+      let meter = host.shownContext.meter
+      let tooltip = meter.tooltip()
+      item.isHidden = meter.max == 0
+      item.image = usageRing(meter.fraction, color: .secondaryLabelColor, label: tooltip)
+      item.toolTip = tooltip
+    }
+    return item
+  }
+
   /// A ring filled as far as the fullest plan limit, orange or red when a limit warns. Its popover lists the limits. Hidden until a
   /// session has read them, and for an account without any.
   private func planUsageItem() -> NSToolbarItem {
@@ -213,7 +232,7 @@ func changeCountImage(_ count: Int, label: String) -> NSImage {
   let text = "\(count)" as NSString
   let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
   let textSize = text.size(withAttributes: [.font: font])
-  let symbol = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular).applying(.init(paletteColors: [.labelColor])))
+  let symbol = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .regular).applying(.init(paletteColors: [.labelColor])))
   let symbolSize = symbol?.size ?? .zero
   let size = NSSize(width: ceil(symbolSize.width + 4 + textSize.width), height: 18)
 

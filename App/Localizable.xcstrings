@@ -2960,17 +2960,6 @@
         }
       }
     },
-    "prompt.context": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Context"
-          }
-        }
-      }
-    },
     "prompt.label": {
       "extractionState": "manual",
       "localizations": {
@@ -4243,6 +4232,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 Changed File"
+          }
+        }
+      }
+    },
+    "toolbar.context": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context"
           }
         }
       }
