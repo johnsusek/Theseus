@@ -186,7 +186,7 @@ def model():
   payload = {
     "repository": REPO, "officialDocs": OFFICIAL_DOCS,
     "main": {"commit": git("rev-parse", "HEAD"), "date": git("show", "-s", "--format=%cs", "HEAD")},
-    "review": source["review"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries,
+    "review": source["review"], "sections": source["sections"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries,
     "coverage": coverage_rows(entries), "chartColors": report.CHART_COLORS,
     "scans": scan_history(scans), "releases": releases(),
   }

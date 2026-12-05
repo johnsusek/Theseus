@@ -723,3 +723,15 @@ th[aria-sort] .sort-heading {
 .status-icon {
   vertical-align: -2px;
 }
+.overview td[data-plan] {
+  font-weight: 600;
+}
+.overview td[data-plan="yes"] {
+  color: #176548;
+}
+.overview td[data-plan="undecided"] {
+  color: #67388f;
+}
+.overview td[data-plan="no"] {
+  color: #8a96a6;
+}

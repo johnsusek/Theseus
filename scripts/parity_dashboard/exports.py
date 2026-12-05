@@ -9,7 +9,7 @@ def comparison(payload):
   scopes = {"Planned": "Yes", "Undecided": "Undecided", "No plan": "No"}
   updated = date.fromisoformat(payload["review"]["date"])
   lines = [
-    "# Theseus and Claude Code Desktop", "",
+    "# Theseus Feature Comparison and Roadmap", "",
     f"Updated {updated:%B} {updated.day}, {updated.year}", "",
     "![Full][full] Full support · ![Partial][partial] Partial support · ![None][none] No current support",
   ]
@@ -32,7 +32,12 @@ def comparison(payload):
 
     if feature["section"] != section:
       section = feature["section"]
-      lines.extend(["", f"### {section}", "", "| Feature | Theseus | Claude Code Desktop | Planned |", "| --- | :---: | --- | --- |"])
+      summary = payload["sections"].get(section)
+      table = ["| Feature | Theseus | Claude Code Desktop | Planned |", "| --- | :---: | --- | --- |"]
+      lines.extend(["", f"### {section}", "", *([summary] if summary else table)])
+
+    if section in payload["sections"]:
+      continue
 
     icon = f"![{feature['support'].title()}][{feature['support']}]"
     note = " ".join(feature.get("notes", []))
