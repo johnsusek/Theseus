@@ -46,11 +46,10 @@ final class TranscriptView: NSView {
     }
   }
 
-  /// A verbose transcript expands every tool call.
-  var isVerbose: Bool {
-    get { builder.isVerbose }
+  var level: TranscriptLevel {
+    get { builder.level }
     set {
-      builder.isVerbose = newValue
+      builder.level = newValue
       update(keepsPosition: true)
     }
   }

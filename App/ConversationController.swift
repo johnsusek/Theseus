@@ -444,8 +444,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.answerOldestRequest(allow: false)
   }
 
-  @objc func toggleVerboseTranscript(_ sender: Any?) {
-    content.transcript.isVerbose.toggle()
+  @objc func showTranscriptLevel(_ sender: NSMenuItem) {
+    guard let level = TranscriptLevel(rawValue: sender.tag) else { return }
+
+    content.transcript.level = level
   }
 
   // MARK: History
@@ -685,8 +687,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     case #selector(toggleHistory(_:)):
       menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuViewShowHistory)
       return true
-    case #selector(toggleVerboseTranscript(_:)):
-      menuItem.title = String(localized: content.transcript.isVerbose ? .conversationMenuShowNormalTranscript : .menuViewShowVerboseTranscript)
+    case #selector(showTranscriptLevel(_:)):
+      menuItem.state = menuItem.tag == content.transcript.level.rawValue ? .on : .off
       return true
     default:
       return true

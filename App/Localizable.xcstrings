@@ -342,17 +342,6 @@
         }
       }
     },
-    "conversation.menu.showNormalTranscript": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Normal Transcript"
-          }
-        }
-      }
-    },
     "conversation.menu.skipQuestion": {
       "extractionState": "manual",
       "localizations": {
@@ -1992,17 +1981,6 @@
         }
       }
     },
-    "menu.view.showVerboseTranscript": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Verbose Transcript"
-          }
-        }
-      }
-    },
     "menu.view.showViewer": {
       "extractionState": "manual",
       "localizations": {
@@ -2043,6 +2021,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Switch Session…"
+          }
+        }
+      }
+    },
+    "menu.view.transcript": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
+          }
+        }
+      }
+    },
+    "menu.view.transcript.everything": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything"
+          }
+        }
+      }
+    },
+    "menu.view.transcript.normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        }
+      }
+    },
+    "menu.view.transcript.verbose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbose"
           }
         }
       }

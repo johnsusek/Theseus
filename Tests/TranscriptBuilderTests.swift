@@ -261,6 +261,40 @@ struct TranscriptBuilderTests {
     #expect(builder.elements(for: TranscriptInput(transcript: transcript)).count == 2)
   }
 
+  @Test func levelsOpenRowsWithRowsOfTheirOwnThenEveryRow() throws {
+    let transcript = try transcript([
+      prompt("Go"),
+      call("t1", "Read", ["file_path": "/tmp/A.swift"]), returned("t1", "a"),
+      call("t2", "Bash", ["command": "swift test"]), returned("t2", "6 tests passed"),
+      said("Next."),
+      call("t3", "Bash", ["command": "ls"]), returned("t3", "a")
+    ])
+    var builder = makeBuilder()
+    func shown() -> [String] { builder.elements(for: TranscriptInput(transcript: transcript)).map(\.shape) }
+    func notes() -> [String] {
+      builder.elements(for: TranscriptInput(transcript: transcript)).compactMap { element in
+        if case .tool(let row) = element.kind { row.note } else { nil }
+      }
+    }
+
+    #expect(shown() == ["prompt(Go)", "group(Read A.swift, ran a command)", "reply(Next.)", "tool(Ran a command)"])
+
+    builder.level = .verbose
+    #expect(shown() == ["prompt(Go)", "group(Read A.swift, ran a command)", "tool(Read A.swift)", "tool(Ran swift test)", "reply(Next.)", "tool(Ran a command)"])
+    #expect(notes() == ["", "", ""])
+
+    builder.toggle("group/t1")
+    builder.toggle("t3")
+    #expect(shown() == ["prompt(Go)", "group(Read A.swift, ran a command)", "reply(Next.)", "tool(Ran a command)", "detail"])
+
+    builder.level = .everything
+    #expect(shown() == ["prompt(Go)", "group(Read A.swift, ran a command)", "tool(Read A.swift)", "detail", "tool(Ran swift test)", "detail", "reply(Next.)", "tool(Ran a command)", "detail"])
+    #expect(notes() == ["1.0s", "1.0s", "1.0s"])
+
+    builder.toggle("t2")
+    #expect(shown() == ["prompt(Go)", "group(Read A.swift, ran a command)", "tool(Read A.swift)", "detail", "tool(Ran swift test)", "reply(Next.)", "tool(Ran a command)", "detail"])
+  }
+
   @Test func detailShowsPatchesAndCapsLongOutput() throws {
     let output = (1...40).map { "line \($0)" }.joined(separator: "\n")
     let transcript = try transcript([
@@ -272,7 +306,7 @@ struct TranscriptBuilderTests {
       call("t3", "Bash", ["command": "seq 40"]), returned("t3", output)
     ])
     var builder = makeBuilder()
-    builder.isVerbose = true
+    builder.level = .everything
 
     func details() -> [[DetailBlock]] {
       builder.elements(for: TranscriptInput(transcript: transcript)).compactMap { element in
@@ -665,5 +699,24 @@ struct TranscriptBuilderTests {
     #expect(shown.contains("tool(Ran a command)"))
     #expect(shown.contains("review(High effort, 2 findings: important fixed Throws, nit skipped Slow)"))
     #expect(shown.contains("group(Code review 1 fixed, 1 skipped)"))
+  }
+
+  @Test func verboseOpensAReviewOutcomeButNotItsFindings() throws {
+    let findings: JSONValue = ["level": "high", "findings": [["file": "Ext/Write.swift", "summary": "Long.", "short_summary": "Throws", "severity": "important", "outcome": "fixed"]]]
+    let transcript = try transcript([prompt("Fix it"), call("f1", "ReportFindings", findings), returned("f1", "1 finding reported.")])
+    var builder = makeBuilder()
+    func opened() -> [Bool]? {
+      builder.elements(for: TranscriptInput(transcript: transcript)).compactMap { element in
+        if case .review(let card) = element.kind { card.findings.map(\.isExpanded) } else { nil }
+      }.first
+    }
+
+    #expect(opened() == nil)
+
+    builder.level = .verbose
+    #expect(opened() == [false])
+
+    builder.level = .everything
+    #expect(opened() == [true])
   }
 }

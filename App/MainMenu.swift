@@ -128,7 +128,11 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:))),
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),
       .separator(),
-      item(.menuViewShowVerboseTranscript, #selector(ConversationController.toggleVerboseTranscript(_:))),
+      menu(.menuViewTranscript, [
+        item(.menuViewTranscriptNormal, #selector(ConversationController.showTranscriptLevel(_:)), tag: TranscriptLevel.normal.rawValue),
+        item(.menuViewTranscriptVerbose, #selector(ConversationController.showTranscriptLevel(_:)), tag: TranscriptLevel.verbose.rawValue),
+        item(.menuViewTranscriptEverything, #selector(ConversationController.showTranscriptLevel(_:)), tag: TranscriptLevel.everything.rawValue)
+      ]),
       menu(.menuViewFontSize, [
         item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseTranscriptFontSize(_:)), "+"),
         hidden(item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseTranscriptFontSize(_:)), "=")),

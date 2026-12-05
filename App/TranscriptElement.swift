@@ -12,7 +12,7 @@ struct ToolRow: Equatable {
   var id: String
   var verb: String
   var target: String
-  /// Gray text after the target: an agent's type and usage, and the duration in a verbose transcript.
+  /// Gray text after the target: an agent's type and usage, and the duration in an Everything transcript.
   var note = ""
   var added = 0
   var removed = 0
@@ -300,12 +300,22 @@ struct Activity: Equatable {
   var since: Date
 }
 
+/// How much of each turn's tool calls a transcript opens: Verbose opens every row that has rows of its own, Everything opens every row and shows durations.
+enum TranscriptLevel: Int {
+  case normal, verbose, everything
+}
+
 /// Turns a transcript into elements. Finished turns are kept between calls, so a streaming reply rebuilds only the last turn.
 struct TranscriptBuilder {
-  /// A verbose transcript expands every row.
-  var isVerbose = false { didSet { cache = [:] } }
-  /// Rows and groups the user opened.
-  var expanded: Set<String> = [] { didSet { cache = [:] } }
+  /// Changing it forgets the rows the user opened or closed.
+  var level = TranscriptLevel.normal {
+    didSet {
+      toggled = []
+      cache = [:]
+    }
+  }
+  /// Rows and groups the user opened or closed against what the level shows, and the prompts' `<details>` blocks and recaps they opened.
+  var toggled: Set<String> = [] { didSet { cache = [:] } }
   /// Tool calls whose capped output is shown in full, and long prompts shown in full.
   var unfolded: Set<String> = [] { didSet { cache = [:] } }
   /// Next-step cards the user closed, which show as an earlier turn's question row.
@@ -417,8 +427,14 @@ struct TranscriptBuilder {
     if id.hasSuffix("/more") {
       unfolded.formSymmetricDifference([String(id.dropLast(5))])
     } else {
-      expanded.formSymmetricDifference([id])
+      toggled.formSymmetricDifference([id])
     }
+  }
+
+  /// A row with rows of its own opens from Verbose up, any other row only at Everything, and a click flips either.
+  private func isOpen(_ id: String, hasRows: Bool = false) -> Bool {
+    let opensAtLevel = level == .everything || (hasRows && level == .verbose)
+    return opensAtLevel != toggled.contains(id)
   }
 
   mutating func elements(for input: TranscriptInput) -> [TranscriptElement] {
@@ -711,7 +727,7 @@ struct TranscriptBuilder {
       built.elements.append(TranscriptElement(id: "\(turn.id)/next", kind: .nextStep(NextStep(input: wrapUp.input))))
     } else if let wrapUp, !key.isFollowedByRun, let ask = NextStep(input: wrapUp.input).ask {
       let id = "\(turn.id)/ask"
-      let isExpanded = expanded.contains(id)
+      let isExpanded = toggled.contains(id)
       let recap = NextStep(input: wrapUp.input).recap
       built.elements.append(TranscriptElement(id: id, kind: .ask(ask, isExpanded: isExpanded), spacing: 30))
 
@@ -741,7 +757,7 @@ struct TranscriptBuilder {
   private func messages(id: String, text: String, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
     if let handback {
       let task = context.agents.values.first { $0.taskId == handback.agentId }
-      let row = ToolRow(id: id, verb: "Message from subagent", target: task?.description ?? "", isExpanded: isVerbose || expanded.contains(id))
+      let row = ToolRow(id: id, verb: "Message from subagent", target: task?.description ?? "", isExpanded: isOpen(id))
       return [(row, [.report(handback.report)], "SubagentMessage")]
     }
 
@@ -762,12 +778,12 @@ struct TranscriptBuilder {
     }
 
     for finished in EnglishMarkers.finishedSessions(text) {
-      let row = ToolRow(id: rowId(), verb: "Message from nested session", target: finished.title, isExpanded: isVerbose || expanded.contains(rowId()))
+      let row = ToolRow(id: rowId(), verb: "Message from nested session", target: finished.title, isExpanded: isOpen(rowId()))
       rows.append((row, [.report(finished.report)], "SubagentMessage"))
     }
 
     if let event = text.firstMatch(of: /<side-sessions-event>([\s\S]*?)<\/side-sessions-event>/) {
-      let row = ToolRow(id: rowId(), verb: "The app asked Claude to report back", target: "", isExpanded: isVerbose || expanded.contains(rowId()))
+      let row = ToolRow(id: rowId(), verb: "The app asked Claude to report back", target: "", isExpanded: isOpen(rowId()))
       rows.append((row, [.report(String(event.1).trimmingCharacters(in: .whitespacesAndNewlines))], ""))
     }
 
@@ -938,7 +954,7 @@ struct TranscriptBuilder {
     var number = 0
     return text.replacing(/(?s)<details>\s*(?:<summary>(.*?)<\/summary>)?(.*?)<\/details>/) { match in
       let detailsId = "\(id)/details\(number)"
-      let isOpen = expanded.contains(detailsId)
+      let isOpen = toggled.contains(detailsId)
       let summary = match.1.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? "\u{2026}"
       let link = "[\(isOpen ? "\u{25BE}" : "\u{25B8}") \(summary)](\(toggleScheme):\(detailsId))"
       number += 1
@@ -1074,7 +1090,7 @@ struct TranscriptBuilder {
     }
 
     let id = "group/\(rows[0].row.id)"
-    let isExpanded = isVerbose || expanded.contains(id)
+    let isExpanded = isOpen(id, hasRows: true)
     let failed = rows.count { $0.row.state == .failed }
     var summary = toolSummary(calls)
 
@@ -1129,7 +1145,7 @@ struct TranscriptBuilder {
       let findingId = "\(id)/\(index)"
       let title = item["short_summary"]?.string ?? oneLine(item["summary"]?.string ?? "", limit: 80)
       let detail = [item["summary"]?.string, item["failure_scenario"]?.string].compactMap { $0 }.joined(separator: "\n\n")
-      return ReviewFinding(id: findingId, file: ((item["file"]?.string ?? "") as NSString).lastPathComponent, title: title, detail: detail, severity: item["severity"]?.string, outcome: item["outcome"]?.string ?? context.outcomes[findingKey(item)], isExpanded: isVerbose || expanded.contains(findingId))
+      return ReviewFinding(id: findingId, file: ((item["file"]?.string ?? "") as NSString).lastPathComponent, title: title, detail: detail, severity: item["severity"]?.string, outcome: item["outcome"]?.string ?? context.outcomes[findingKey(item)], isExpanded: isOpen(findingId))
     }
     let card = TranscriptElement(id: id, kind: .review(ReviewCard(heading: [level, total].compactMap { $0 }.joined(separator: ", "), findings: findings)), box: BoxSlot(isFirst: true, isLast: true))
 
@@ -1140,7 +1156,7 @@ struct TranscriptBuilder {
       return count > 0 ? "\(count) \(words)" : nil
     }
     let rowId = "\(id)/outcome"
-    let isExpanded = isVerbose || expanded.contains(rowId)
+    let isExpanded = isOpen(rowId, hasRows: true)
     built.elements.append(TranscriptElement(id: rowId, kind: .group(GroupRow(id: rowId, summary: ["Code review", counts.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: " "), isExpanded: isExpanded))))
 
     if isExpanded {
@@ -1162,7 +1178,7 @@ struct TranscriptBuilder {
       target = started?.input["title"]?.string ?? ""
     }
 
-    var row = ToolRow(id: id, verb: phrase.present, target: target, isExpanded: isVerbose || expanded.contains(id))
+    var row = ToolRow(id: id, verb: phrase.present, target: target, isExpanded: isOpen(id))
     var notes: [String] = []
     var tips: [String] = []
 
@@ -1220,7 +1236,7 @@ struct TranscriptBuilder {
     if let duration {
       tips.append(duration)
 
-      if isVerbose { notes.append(duration) }
+      if level == .everything { notes.append(duration) }
     }
 
     // A command reads as its description as written; the row's mark shows whether it runs or finished.
