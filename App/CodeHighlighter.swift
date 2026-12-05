@@ -78,6 +78,18 @@ enum CodeHighlighter {
     return colored
   }
 
+  /// `code` as text in `font`, colored as `language`.
+  static func text(_ code: String, language: String, font: NSFont, color: NSColor) -> NSMutableAttributedString {
+    let text = NSMutableAttributedString(string: code, attributes: [.font: font, .foregroundColor: color])
+
+    for run in runs(code, language: language) { text.addAttribute(.foregroundColor, value: run.color, range: run.range) }
+
+    return text
+  }
+
+  /// Whether highlight.js knows `language` as a name or an alias.
+  static func knows(_ language: String) -> Bool { hljs?.invokeMethod("getLanguage", withArguments: [language])?.isObject == true }
+
   private static func load() -> JSValue? {
     guard let context = JSContext() else { return nil }
 
@@ -126,7 +138,7 @@ enum CodeHighlighter {
 
     if let cached = cache[key] { return cached }
 
-    guard let hljs, hljs.invokeMethod("getLanguage", withArguments: [language])?.isObject == true else { return [] }
+    guard let hljs, knows(language) else { return [] }
 
     let options: [String: Any] = ["language": language, "ignoreIllegals": true]
     guard let html = hljs.invokeMethod("highlight", withArguments: [code, options])?.objectForKeyedSubscript("value")?.toString(), let parsed = runs(html: html), parsed.length == (code as NSString).length else {
