@@ -86,13 +86,15 @@ final class ViewerSplit: NSSplitViewController {
     view.window?.widen(by: -width)
   }
 
-  /// Any resize, a collapse included, shows or hides the Viewer's controls in the toolbar.
+  /// Any resize, a collapse included, shows or hides the Viewer's controls in the toolbar. Only a mouse drag of the divider sets
+  /// `viewerWidth`: opening the panel first lays it out at its narrowest in a later layout pass, after `isPlacing` is cleared, and resizing
+  /// the window squeezes it, and neither is a width anyone chose.
   override func splitViewDidResizeSubviews(_ notification: Notification) {
     super.splitViewDidResizeSubviews(notification)
 
     if panel.toolbar.isShown == viewerItem.isCollapsed { panel.toolbar.isShown = !viewerItem.isCollapsed }
 
-    guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, !isPlacing, !viewerItem.isCollapsed else { return }
+    guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, !isPlacing, !viewerItem.isCollapsed, NSApp.currentEvent?.type == .leftMouseDragged, view.window?.inLiveResize == false else { return }
 
     viewerWidth = panel.view.frame.width
   }
