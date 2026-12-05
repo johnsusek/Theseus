@@ -29,8 +29,6 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
     // The conversation and Viewer take the window's growth and the panel keeps its height.
     split.setHoldingPriority(.defaultLow - 1, forSubviewAt: 0)
     panelView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
-    view = split
-    #if DEBUG
     let container = NSView()
     let backing = TitlebarBacking()
     split.frame = container.bounds
@@ -45,7 +43,6 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
       backing.trailingAnchor.constraint(equalTo: container.trailingAnchor)
     ])
     view = container
-    #endif
     keepCurrent(self) { $0.followPanel() }
   }
 
