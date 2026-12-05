@@ -181,6 +181,10 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
     submenu(help)
   ]
 
+  #if DEBUG
+  main.insertItem(TitlebarLook.shared.menuItem(), at: main.numberOfItems - 2)
+  #endif
+
   session.items = [
     // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
     item(.menuSessionBack, #selector(ProjectWindowController.goBack(_:)), "["),

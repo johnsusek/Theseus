@@ -30,6 +30,22 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
     split.setHoldingPriority(.defaultLow - 1, forSubviewAt: 0)
     panelView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
     view = split
+    #if DEBUG
+    let container = NSView()
+    let backing = TitlebarBacking()
+    split.frame = container.bounds
+    split.autoresizingMask = [.width, .height]
+    backing.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(split)
+    container.addSubview(backing)
+    NSLayoutConstraint.activate([
+      backing.topAnchor.constraint(equalTo: container.topAnchor),
+      backing.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+      backing.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+      backing.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+    ])
+    view = container
+    #endif
     keepCurrent(self) { $0.followPanel() }
   }
 
