@@ -30,13 +30,11 @@ So, in short I couldn't find any:
 
 ### Engine 
 
-Theseus runs one `claude` process per conversation and drives it over the control protocol the official app uses. 
+Each conversation runs in a separate `claude` process, driven over the control protocol the official app uses.
 
-It also:
-
-- Provides tools to Claude the same way the official app does: attached file previews, and a browser.
-- Reads the same session files as the official app, so conversations started there show up in our sidebar, with streaming updates.
-- Has near parity with the official app's transcript rendering. 
+- Claude gets the same tools as in the official app: attached file previews and a browser.
+- Conversations started in the official app show up in the sidebar, with streaming updates, because both read the same session files.
+- Transcripts render with near parity to the official app.
 
 ## Requirements
 
