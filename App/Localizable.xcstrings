@@ -815,6 +815,28 @@
         }
       }
     },
+    "menu.account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        }
+      }
+    },
+    "menu.account.settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account Settings"
+          }
+        }
+      }
+    },
     "menu.app": {
       "extractionState": "manual",
       "localizations": {

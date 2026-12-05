@@ -50,11 +50,17 @@ struct PlanMeter {
   let plan: String?
   let limits: [PlanUsage.Limit]
 
+  /// Every limit, whatever model it is scoped to.
+  init(_ usage: PlanUsage?) {
+    plan = usage?.subscriptionType?.capitalized
+    limits = usage?.rateLimitsAvailable == true ? usage?.limits ?? [] : []
+  }
+
   /// `model` is the resolved id the session runs, such as `claude-fable-5-2`.
   init(_ usage: PlanUsage?, model: String?) {
-    let all = usage?.rateLimitsAvailable == true ? usage?.limits ?? [] : []
-    plan = usage?.subscriptionType?.capitalized
-    limits = all.filter { limit in limit.scopeName.map { model?.lowercased().contains($0.lowercased()) == true } ?? true }
+    let all = PlanMeter(usage)
+    plan = all.plan
+    limits = all.limits.filter { limit in limit.scopeName.map { model?.lowercased().contains($0.lowercased()) == true } ?? true }
   }
 
   /// How full the fullest limit is.
