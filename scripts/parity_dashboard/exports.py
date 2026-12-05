@@ -2,33 +2,52 @@
 
 import re
 from collections import defaultdict
+from datetime import date
 
 
 def comparison(payload):
-  review = payload["review"]
-  commit = review["commit"]
+  scopes = {"Planned": "Yes", "Undecided": "Undecided", "No plan": "No"}
+  updated = date.fromisoformat(payload["review"]["date"])
   lines = [
     "# Theseus and Claude Code Desktop", "",
-    f"Theseus main `{payload['main']['commit'][:7]}`. [Feature audit]({payload['repository']}/tree/{commit}) from {review['date']}.",
-    "", f"[Claude Code Desktop documentation]({payload['officialDocs']})", "",
+    f"Updated {updated:%B} {updated.day}, {updated.year}", "",
+    "![Full][full] Full support · ![Partial][partial] Partial support · ![None][none] No current support",
   ]
   group = section = None
+  notes = []
+
+  def end_section():
+    if notes:
+      lines.extend(["", *(f"- [{number}] {note}" for number, note in enumerate(notes, 1))])
+
+    notes.clear()
 
   for feature in payload["features"]:
+    if feature["section"] != section:
+      end_section()
+
     if feature["group"] != group:
-      group, section = feature["group"], None
-      lines.extend(["", f"## {group}", ""])
+      group = feature["group"]
+      lines.extend(["", f"## {group}"])
 
     if feature["section"] != section:
       section = feature["section"]
-      lines.extend(["", f"### {section}", "", "| Feature | Theseus | Claude Code Desktop | Scope | Notes |", "| --- | --- | --- | --- | --- |"])
+      lines.extend(["", f"### {section}", "", "| Feature | Theseus | Claude Code Desktop | Planned |", "| --- | :---: | --- | --- |"])
 
+    icon = f"![{feature['support'].title()}][{feature['support']}]"
     note = " ".join(feature.get("notes", []))
-    status = feature["supportStatus"]
-    scope = "" if feature["support"] == "none" else (feature["scope"] or "")
-    row = (feature["name"], payload["supportLabels"][status], feature["desktop"] or "Unverified", scope, note)
+
+    if note:
+      if note not in notes:
+        notes.append(note)
+
+      icon += f" [{notes.index(note) + 1}]"
+
+    row = (feature["name"], icon, feature["desktop"] or "", scopes.get(feature["scope"], ""))
     lines.append("| " + " | ".join(value.replace("|", "\\|") for value in row) + " |")
 
+  end_section()
+  lines.extend(["", *(f"[{icon}]: icons/{icon}.svg" for icon in ("full", "partial", "none"))])
   return "\n".join(lines) + "\n"
 
 

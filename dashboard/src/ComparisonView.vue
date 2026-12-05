@@ -7,6 +7,7 @@ import SortHeading from "./SortHeading.vue";
 import StatusTabs from "./StatusTabs.vue";
 import { useSearchGroups } from "./useSearchGroups";
 import { useTable } from "./useTable";
+import { markdown } from "./markdown";
 
 let props = defineProps<{ selected: string }>();
 let support = ref("");
@@ -173,9 +174,8 @@ watch(
                       v-for="note in feature.notes"
                       :key="note"
                       class="feature-note"
-                    >
-                      {{ note }}
-                    </p>
+                      v-html="markdown.renderInline(note)"
+                    ></p>
                   </div>
                 </th>
                 <td>

@@ -45,6 +45,7 @@ def main():
     for name in ("data.json", "parity.svg", "comparison.md", "official-app-report.md"):
       shutil.copyfile(GENERATED / name, DIST / name)
 
+    shutil.copytree(data.DASHBOARD / "src/icons", DIST / "icons", dirs_exist_ok=True)
     (DIST / "dashboard.html").write_text(exports.standalone(DIST), encoding="utf-8")
   elif args.command in ("sync-chart", "check-chart"):
     _, rows = data.model()

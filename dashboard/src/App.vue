@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import ComparisonView from "./ComparisonView.vue";
 import ParityView from "./ParityView.vue";
+import OverviewView from "./OverviewView.vue";
 import ChangesView from "./ChangesView.vue";
 import { dashboard, formatDate } from "./data";
 import appIcon from "../../App/AppIcon.icon/Assets/labyrinth.svg?inline";
@@ -15,7 +16,11 @@ let inventories: { id: "xml" | "transcript" | "tools"; label: string }[] = [
   { id: "transcript", label: "Transcript" },
   { id: "tools", label: "Tools" },
 ];
-let showingChanges = computed(() => view.value === "progress");
+let tab = computed(() => {
+  if (view.value === "" || view.value === "overview") return "overview";
+
+  return view.value === "progress" ? "progress" : "tracker";
+});
 let latest = dashboard.scans[0];
 let artifact = new URL("./dashboard.html", window.location.href).href;
 
@@ -46,17 +51,24 @@ watch(
   >
   <header class="masthead">
     <div class="frame masthead-inner">
-      <a href="#comparison" class="brand">
+      <a href="#overview" class="brand">
         <img :src="appIcon" alt="" width="30" height="30" />
         <span>Theseus</span>
       </a>
       <nav class="navigation" aria-label="Dashboard">
         <a
+          href="#overview"
+          :aria-current="tab === 'overview' ? 'page' : undefined"
+          >Overview</a
+        >
+        <a
           href="#comparison"
-          :aria-current="showingChanges ? undefined : 'page'"
+          :aria-current="tab === 'tracker' ? 'page' : undefined"
           >Tracker</a
         >
-        <a href="#progress" :aria-current="showingChanges ? 'page' : undefined"
+        <a
+          href="#progress"
+          :aria-current="tab === 'progress' ? 'page' : undefined"
           >Changes</a
         >
       </nav>
@@ -67,7 +79,12 @@ watch(
   </header>
 
   <main class="frame" id="dashboard-content" tabindex="-1">
-    <ChangesView v-if="showingChanges" id="progress" :selected="selected" />
+    <OverviewView v-if="tab === 'overview'" id="overview" />
+    <ChangesView
+      v-else-if="tab === 'progress'"
+      id="progress"
+      :selected="selected"
+    />
     <template v-else>
       <h1 class="visually-hidden">Theseus Tracker</h1>
       <ComparisonView

@@ -675,3 +675,51 @@ th[aria-sort] .sort-heading {
     max-width: 100%;
   }
 }
+
+.overview {
+  max-width: 900px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.overview h1 {
+  font-size: clamp(22px, 3vw, 31px);
+  letter-spacing: -0.034em;
+}
+.overview h2 {
+  margin-top: 36px;
+  font-size: 22px;
+}
+.overview h3 {
+  margin-top: 24px;
+  font-size: 17px;
+}
+.overview p,
+.overview ul {
+  margin-block: 10px;
+}
+.overview ul {
+  padding-inline-start: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.overview table {
+  display: block;
+  overflow-x: auto;
+  margin-top: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.overview th:first-child,
+.overview td:first-child {
+  width: 100%;
+}
+.overview td {
+  white-space: nowrap;
+}
+.overview td:first-child {
+  white-space: normal;
+}
+.status-icon {
+  vertical-align: -2px;
+}

@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {"name": "dashboard", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "cwd": "dashboard", "port": 5173},
+    {"name": "dashboard-preview", "runtimeExecutable": "npm", "runtimeArgs": ["run", "preview"], "cwd": "dashboard", "port": 4173}
+  ]
+}
