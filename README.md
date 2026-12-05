@@ -4,7 +4,9 @@
 
 Theseus is the best native Mac app for [Claude Code](https://code.claude.com). If `claude` works in your terminal, Theseus works: it uses your subscription not API tokens.
 
-![A conversation where Claude explains two failing tests, edits scaler.py and asks to run the tests again](docs/screenshots/conversation.png)
+![A conversation showing the git diff for a new --round flag and explaining it, beside a sidebar of pinned sessions, sessions and subagents](docs/screenshots/conversation.png)
+
+More in [SCREENSHOTS.md](SCREENSHOTS.md).
 
 ## Theseus Tracker
 
@@ -35,6 +37,8 @@ Each conversation runs in a separate `claude` process, driven over the control p
 - Claude gets the same tools as in the official app: attached file previews and a browser.
 - Conversations started in the official app show up in the sidebar, with streaming updates, because both read the same session files.
 - Transcripts render with near parity to the official app.
+
+![A conversation about a rounding helper, with scaler.py open in the Viewer beside it](docs/screenshots/viewer.png)
 
 ## Requirements
 
