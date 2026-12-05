@@ -37,6 +37,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   var isMenu = false
   private var pointer: PointerSelection?
 
+  /// The listed sessions in sidebar order, each followed by its subsessions, collapsed or not.
+  var listedSessions: [Session] {
+    func flatten(_ sessions: [Session]) -> [Session] { sessions.flatMap { [$0] + flatten(subsessions[ObjectIdentifier($0)] ?? []) } }
+
+    return flatten(rows.compactMap { $0 as? Session })
+  }
+
   private var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
 
   var commandSelection: [Session]? {

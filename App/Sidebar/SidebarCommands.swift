@@ -162,6 +162,29 @@ extension ProjectWindowController: NSMenuItemValidation {
     for session in commandSessions(sender) { app.showConversationInNewWindow(session) }
   }
 
+  /// The first unread session after the one on screen in this window's sidebar, wrapping around, then the first in each other
+  /// project window's sidebar, front to back.
+  private var nextUnread: (Session, ProjectWindowController)? {
+    let listed = sidebar.listedSessions
+    let start = listed.firstIndex { $0 === current?.session }.map { $0 + 1 } ?? 0
+
+    if let session = (listed[start...] + listed[..<start]).first(where: \.isUnread) { return (session, self) }
+
+    let others = NSApp.orderedWindows.compactMap { $0.windowController as? ProjectWindowController }.filter { $0 !== self }
+
+    for host in others {
+      if let session = host.sidebar.listedSessions.first(where: \.isUnread) { return (session, host) }
+    }
+
+    return nil
+  }
+
+  @objc func showNextUnread(_ sender: Any?) {
+    guard let (session, host) = nextUnread else { return }
+
+    app.showConversation(session, in: host)
+  }
+
   @objc func markSessionsRead(_ sender: Any?) {
     let sessions = commandSessions(sender)
 
@@ -277,6 +300,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
+    case #selector(showNextUnread(_:)): return nextUnread != nil
     default: break
     }
 
@@ -289,6 +313,7 @@ extension ProjectWindowController: NSToolbarItemValidation {
     switch item.action {
     case #selector(goBack(_:)): canGoBack
     case #selector(goForward(_:)): canGoForward
+    case #selector(showNextUnread(_:)): nextUnread != nil
     default: true
     }
   }

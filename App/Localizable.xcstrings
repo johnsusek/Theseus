@@ -1343,6 +1343,17 @@
         }
       }
     },
+    "menu.session.nextUnread": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Unread"
+          }
+        }
+      }
+    },
     "menu.session.openInNewWindow": {
       "extractionState": "manual",
       "localizations": {

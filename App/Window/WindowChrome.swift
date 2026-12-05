@@ -14,6 +14,7 @@ extension NSToolbarItem.Identifier {
   static let sessionPicker = NSToolbarItem.Identifier("sessionPicker")
   static let sessionBack = NSToolbarItem.Identifier("sessionBack")
   static let sessionForward = NSToolbarItem.Identifier("sessionForward")
+  static let nextUnread = NSToolbarItem.Identifier("nextUnread")
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let sidebarFilter = NSToolbarItem.Identifier("sidebarFilter")
 }
@@ -25,7 +26,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's group, after a separator that keeps it over the Viewer while it is open, holds its address, navigation and Find; the Viewer toggle follows at its right edge, before the files sidebar's toggle.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .space, .titleBreadcrumb, .changes, .context, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerControls, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .changes, .context, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerControls, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -145,6 +146,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
       .newConversation: (String(localized: .conversationNew), "plus", #selector(ProjectWindowController.newConversation(_:))),
+      .nextUnread: (String(localized: .menuSessionNextUnread), "envelope.badge", #selector(ProjectWindowController.showNextUnread(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),
       .viewerToggle: (String(localized: .toolbarViewer), "inset.filled.righthalf.rectangle", #selector(Viewer.toggleViewer(_:))),
       .filesToggle: (String(localized: .sidebarFiles), "sidebar.right", #selector(NSSplitViewController.toggleInspector(_:)))

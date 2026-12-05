@@ -85,7 +85,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
         find(.menuFindFindAndReplace, .showReplaceInterface, "f", [.command, .option]),
         find(.menuFindFindNext, .nextMatch, "g"),
         find(.menuFindFindPrevious, .previousMatch, "g", [.command, .shift]),
-        find(.menuFindUseSelectionForFind, .setSearchString, "e"),
+        find(.menuFindUseSelectionForFind, .setSearchString, ""),
         item(.menuFindJumpToSelection, #selector(NSResponder.centerSelectionInVisibleArea(_:)), "j")
       ]),
       menu(.menuEditSpellingAndGrammar, [
@@ -185,6 +185,7 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
     // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
     item(.menuSessionBack, #selector(ProjectWindowController.goBack(_:)), "["),
     item(.menuSessionForward, #selector(ProjectWindowController.goForward(_:)), "]"),
+    item(.menuSessionNextUnread, #selector(ProjectWindowController.showNextUnread(_:)), "e"),
     .separator(),
     item(.menuSessionAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
     item(.menuSessionDeny, #selector(ConversationController.denyRequest(_:)), "d"),
