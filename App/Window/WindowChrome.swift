@@ -98,7 +98,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     if itemIdentifier == .sessionBack || itemIdentifier == .sessionForward {
       let isBack = itemIdentifier == .sessionBack
       let title = String(localized: isBack ? .menuSessionBack : .menuSessionForward)
-      let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
+      let item = HistoryToolbarItem(itemIdentifier: itemIdentifier)
       item.label = title
       item.toolTip = title
       item.image = NSImage(systemSymbolName: isBack ? "chevron.left" : "chevron.right", accessibilityDescription: title)
@@ -127,6 +127,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .planUsage { return planUsageItem() }
 
+    if itemIdentifier == .nextUnread { return nextUnreadItem() }
+
     if itemIdentifier == .sidebarOrder || itemIdentifier == .sidebarFilter {
       let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
       item.showsIndicator = false
@@ -146,7 +148,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
       .newConversation: (String(localized: .conversationNew), "plus", #selector(ProjectWindowController.newConversation(_:))),
-      .nextUnread: (String(localized: .menuSessionNextUnread), "envelope.badge", #selector(ProjectWindowController.showNextUnread(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),
       .viewerToggle: (String(localized: .toolbarViewer), "inset.filled.righthalf.rectangle", #selector(Viewer.toggleViewer(_:))),
       .filesToggle: (String(localized: .sidebarFiles), "sidebar.right", #selector(NSSplitViewController.toggleInspector(_:)))
@@ -204,6 +205,22 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.isHidden = meter.max == 0
       item.image = usageRing(meter.fraction, color: .secondaryLabelColor, label: tooltip)
       item.toolTip = tooltip
+    }
+    return item
+  }
+
+  /// Opens the next unread conversation. Validation sets its symbol, so it validates again whenever a session's read state changes.
+  private func nextUnreadItem() -> NSToolbarItem {
+    let item = NSToolbarItem(itemIdentifier: .nextUnread)
+    let title = String(localized: .menuSessionNextUnread)
+    item.label = title
+    item.toolTip = title
+    item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)
+    item.target = host
+    item.action = #selector(ProjectWindowController.showNextUnread(_:))
+    keepCurrent(item) { [unowned host] item in
+      _ = host.app.workspace.projects.map { $0.sessions.map(\.isUnread) }
+      item.validate()
     }
     return item
   }
@@ -287,4 +304,9 @@ func usageRing(_ fraction: Double, color: NSColor, number: Int? = nil, isFull: B
 
   image.accessibilityDescription = label
   return image
+}
+
+/// Back or Forward, enabled only while its target says there is somewhere to go, since an NSMenuToolbarItem stays enabled for its menu.
+final class HistoryToolbarItem: NSMenuToolbarItem {
+  override func validate() { isEnabled = (target as? NSToolbarItemValidation)?.validateToolbarItem(self) ?? true }
 }

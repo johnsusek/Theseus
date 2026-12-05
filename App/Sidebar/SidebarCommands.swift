@@ -311,10 +311,13 @@ extension ProjectWindowController: NSMenuItemValidation {
 extension ProjectWindowController: NSToolbarItemValidation {
   func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
     switch item.action {
-    case #selector(goBack(_:)): canGoBack
-    case #selector(goForward(_:)): canGoForward
-    case #selector(showNextUnread(_:)): nextUnread != nil
-    default: true
+    case #selector(goBack(_:)): return canGoBack
+    case #selector(goForward(_:)): return canGoForward
+    case #selector(showNextUnread(_:)):
+      let hasUnread = nextUnread != nil
+      item.image = NSImage(systemSymbolName: hasUnread ? "tray.badge" : "tray", accessibilityDescription: item.label)
+      return hasUnread
+    default: return true
     }
   }
 }

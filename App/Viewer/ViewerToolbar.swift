@@ -79,6 +79,8 @@ final class ViewerToolbar: NSObject, NSTextFieldDelegate, NSSearchFieldDelegate 
       return group
     }
 
+    // apply() sets Back and Forward from the page; the group's own validation would enable them whenever the Viewer is reachable.
+    group.autovalidates = false
     self.group = group
     apply()
     // The spaces after the group join the toolbar after it, so they hide on the next turn.
