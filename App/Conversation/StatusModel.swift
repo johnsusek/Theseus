@@ -60,6 +60,16 @@ struct PlanMeter {
   /// How full the fullest limit is.
   var fraction: Double { min((limits.map(\.percent).max() ?? 0) / 100, 1) }
   var level: MeterRow.Level { limits.map { MeterRow.Level(severity: $0.severity) }.max() ?? .normal }
+
+  /// Whether a limit is used up, which turns the toolbar ring into a red disc. Rounded as the popover rounds, so it agrees with a row reading 100%.
+  var isFull: Bool { limits.contains { $0.percent.rounded() >= 100 } }
+
+  /// The fullest weekly limit's percent once it reaches 75, which the toolbar ring then shows as a number.
+  var weeklyPercent: Int? {
+    let percent = Int((limits.filter { $0.group == "weekly" }.map(\.percent).max() ?? 0).rounded())
+    return percent >= 75 ? percent : nil
+  }
+
   var header: String { plan.map { String(localized: .planUsageHeaderPlan(plan: $0)) } ?? String(localized: .planUsageHeader) }
 
   /// "5-hour limit 76%, Weekly all models 29%"

@@ -25,6 +25,38 @@ struct PlanMeterTests {
     #expect(fableMeter.level == .critical)
   }
 
+  @Test func weeklyPercentShowsFromSeventyFive() throws {
+    let nearly = #"{"kind": "weekly", "group": "weekly", "percent": 74.6, "severity": "warning"}"#
+    let hotSession = #"{"kind": "session", "group": "session", "percent": 95, "severity": "critical"}"#
+
+    #expect(PlanMeter(try usage([hotSession, weekly]), model: nil).weeklyPercent == nil)
+    #expect(PlanMeter(try usage([fiveHour, nearly]), model: nil).weeklyPercent == 75)
+    #expect(PlanMeter(try usage([weekly, fable]), model: "claude-fable-5-2").weeklyPercent == 90)
+    #expect(PlanMeter(try usage([weekly, fable]), model: "claude-opus-5-5").weeklyPercent == nil)
+  }
+
+  @Test func usedUpLimitIsFull() throws {
+    let spent = #"{"kind": "session", "group": "session", "percent": 100, "severity": "critical"}"#
+    let over = #"{"kind": "weekly", "group": "weekly", "percent": 104, "severity": "critical"}"#
+    let rounding = #"{"kind": "weekly", "group": "weekly", "percent": 99.6, "severity": "critical"}"#
+    let close = #"{"kind": "weekly", "group": "weekly", "percent": 99.4, "severity": "critical"}"#
+    let session = PlanMeter(try usage([spent, weekly]), model: nil)
+    let overMeter = PlanMeter(try usage([fiveHour, over]), model: nil)
+
+    #expect(session.isFull)
+    #expect(session.fraction == 1)
+    #expect(session.level == .critical)
+    #expect(session.summary == "5-hour limit 100%, Weekly · all models 29%")
+    #expect(session.rows().map(\.value) == ["100%", "29%"])
+    #expect(overMeter.isFull)
+    #expect(overMeter.fraction == 1)
+    #expect(overMeter.rows().map(\.value) == ["76%", "104%"])
+    #expect(PlanMeter(try usage([fiveHour, rounding]), model: nil).isFull)
+    #expect(!PlanMeter(try usage([fiveHour, close]), model: nil).isFull)
+    #expect(PlanMeter(try usage([fiveHour, close]), model: nil).weeklyPercent == 99)
+    #expect(!PlanMeter(try usage([fiveHour, weekly]), model: "claude-opus-5-5").isFull)
+  }
+
   @Test func headerNamesThePlan() throws {
     #expect(PlanMeter(try usage([weekly]), model: nil).header == "Plan usage limits · Max")
   }

@@ -208,8 +208,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
-  /// A ring filled as far as the fullest plan limit, orange or red when a limit warns. Its popover lists the limits. Hidden until a
-  /// session has read them, and for an account without any.
+  /// A ring filled as far as the fullest plan limit, orange or red when a limit warns, with the weekly percent inside it from 75 up,
+  /// and a red disc once a limit is used up. Its popover lists the limits. Hidden until a session has read them, and for an account
+  /// without any.
   private func planUsageItem() -> NSToolbarItem {
     let item = NSToolbarItem(itemIdentifier: .planUsage)
     let title = String(localized: .toolbarPlanUsage)
@@ -218,7 +219,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     keepCurrent(item) { [planMeter] item in
       let meter = planMeter()
       item.isHidden = meter.limits.isEmpty
-      item.image = usageRing(meter.fraction, color: meter.level.color, label: meter.summary ?? title)
+      item.image = usageRing(meter.fraction, color: meter.level.color, number: meter.weeklyPercent, isFull: meter.isFull, label: meter.summary ?? title)
       item.toolTip = meter.summary ?? title
     }
     return item
@@ -245,10 +246,17 @@ func countImage(_ count: Int, symbol name: String, label: String) -> NSImage {
   return image
 }
 
-/// A ring over a faint track, filled clockwise from the top to `fraction`. Drawn when shown, so the colors follow the appearance.
+/// A ring over a faint track, filled clockwise from the top to `fraction`, with `number` inside it, or a red disc when `isFull`.
+/// Drawn when shown, so the colors follow the appearance.
 @MainActor
-func usageRing(_ fraction: Double, color: NSColor, label: String) -> NSImage {
+func usageRing(_ fraction: Double, color: NSColor, number: Int? = nil, isFull: Bool = false, label: String) -> NSImage {
   let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+    if isFull {
+      NSColor.systemRed.setFill()
+      NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+      return true
+    }
+
     let width = 2.5
     let circle = rect.insetBy(dx: 1 + width / 2, dy: 1 + width / 2)
     let track = NSBezierPath(ovalIn: circle)
@@ -257,13 +265,23 @@ func usageRing(_ fraction: Double, color: NSColor, label: String) -> NSImage {
     NSColor.tertiaryLabelColor.setStroke()
     track.stroke()
 
-    guard fraction > 0 else { return true }
+    if fraction > 0 {
+      arc.appendArc(withCenter: NSPoint(x: circle.midX, y: circle.midY), radius: circle.width / 2, startAngle: 90, endAngle: 90 - 360 * fraction, clockwise: true)
+      arc.lineWidth = width
+      arc.lineCapStyle = .round
+      color.setStroke()
+      arc.stroke()
+    }
 
-    arc.appendArc(withCenter: NSPoint(x: circle.midX, y: circle.midY), radius: circle.width / 2, startAngle: 90, endAngle: 90 - 360 * fraction, clockwise: true)
-    arc.lineWidth = width
-    arc.lineCapStyle = .round
-    color.setStroke()
-    arc.stroke()
+    guard let number, let context = NSGraphicsContext.current?.cgContext else { return true }
+
+    // Centered on the digits' ink, since the advance width leaves more space after the last digit than before the first.
+    let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 7, weight: .semibold, width: .condensed), NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]
+    let line = CTLineCreateWithAttributedString(NSAttributedString(string: "\(number)", attributes: attributes))
+    let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+    NSColor.labelColor.setFill()
+    context.textPosition = CGPoint(x: rect.midX - ink.midX, y: rect.midY - ink.midY)
+    CTLineDraw(line, context)
     return true
   }
 
