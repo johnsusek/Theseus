@@ -25,10 +25,10 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, accountMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, accountMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
-  let projects = NSMenu(title: String(localized: .menuProjects))
+  let history = NSMenu(title: String(localized: .menuHistory))
   let session = NSMenu(title: String(localized: .menuSession))
   let servers = NSMenu(title: String(localized: .menuServers))
   let account = NSMenu(title: String(localized: .menuAccount))
@@ -36,8 +36,8 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
 
-  recent.delegate = projectMenus
-  projects.delegate = projectMenus
+  recent.delegate = recentMenus
+  history.delegate = historyMenus
   session.delegate = sessionMenus
   servers.delegate = serverMenus
   account.delegate = accountMenus
@@ -143,7 +143,6 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
         item(.menuViewFontSizeReset, #selector(AppDelegate.resetTranscriptFontSize(_:)), "0")
       ]),
       item(.menuViewShowSendButton, #selector(AppDelegate.toggleSendButton(_:))),
-      item(.menuViewShowHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
@@ -176,17 +175,22 @@ func makeMainMenu(projectMenus: any NSMenuDelegate, sessionMenus: any NSMenuDele
       item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r")
     ]),
     submenu(servers),
-    submenu(projects),
+    submenu(history),
     submenu(session),
     submenu(account),
     submenu(window),
     submenu(help)
   ]
 
-  session.items = [
+  // The history's delegate lists projects and conversations below these, after a separator.
+  history.items = [
+    item(.menuHistoryShowAll, #selector(ConversationController.toggleHistory(_:)), "y"),
     // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
-    item(.menuSessionBack, #selector(ProjectWindowController.goBack(_:)), "["),
-    item(.menuSessionForward, #selector(ProjectWindowController.goForward(_:)), "]"),
+    item(.menuHistoryBack, #selector(ProjectWindowController.goBack(_:)), "["),
+    item(.menuHistoryForward, #selector(ProjectWindowController.goForward(_:)), "]")
+  ]
+
+  session.items = [
     item(.menuSessionNextUnread, #selector(ProjectWindowController.showNextUnread(_:)), "e"),
     .separator(),
     item(.menuSessionAllow, #selector(ConversationController.allowRequest(_:)), "\r"),

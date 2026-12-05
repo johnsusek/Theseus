@@ -1189,6 +1189,94 @@
         }
       }
     },
+    "menu.history": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        }
+      }
+    },
+    "menu.history.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
+    "menu.history.earlierToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier Today"
+          }
+        }
+      }
+    },
+    "menu.history.forward": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward"
+          }
+        }
+      }
+    },
+    "menu.history.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Conversations"
+          }
+        }
+      }
+    },
+    "menu.history.recentConversations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent Conversations"
+          }
+        }
+      }
+    },
+    "menu.history.recentProjects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent Projects"
+          }
+        }
+      }
+    },
+    "menu.history.showAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show All History"
+          }
+        }
+      }
+    },
     "menu.openRecent": {
       "extractionState": "manual",
       "localizations": {
@@ -1207,17 +1295,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear Menu"
-          }
-        }
-      }
-    },
-    "menu.projects": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Projects"
           }
         }
       }
@@ -1277,17 +1354,6 @@
         }
       }
     },
-    "menu.session.back": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back"
-          }
-        }
-      }
-    },
     "menu.session.deny": {
       "extractionState": "manual",
       "localizations": {
@@ -1317,17 +1383,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fast Mode"
-          }
-        }
-      }
-    },
-    "menu.session.forward": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forward"
           }
         }
       }
@@ -1944,17 +1999,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Filter Bar"
-          }
-        }
-      }
-    },
-    "menu.view.showHistory": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show History"
           }
         }
       }
@@ -2960,17 +3004,6 @@
         }
       }
     },
-    "projects.none": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Projects"
-          }
-        }
-      }
-    },
     "projects.order.name": {
       "extractionState": "manual",
       "localizations": {
@@ -2978,6 +3011,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Name"
+          }
+        }
+      }
+    },
+    "projects.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects"
           }
         }
       }

@@ -76,6 +76,10 @@ struct ProjectListing: Equatable {
 /// "Scratch" for the scratch directory, else the folder's name.
 func projectTitle(_ path: URL, scratch: URL) -> String { path.standardizedFileURL.path == scratch.path ? String(localized: .projectScratch) : path.lastPathComponent }
 
+/// The name of the project `session` lists under.
+@MainActor
+func projectTitle(of session: Session, scratch: URL) -> String { projectTitle(session.project?.path ?? session.workingDirectory, scratch: scratch) }
+
 /// The marks a strip shows for `sessions`, archived ones left out, and how many of them need input.
 @MainActor
 func projectMarks(_ sessions: [Session]) -> (marks: [StatusMark], waiting: Int) {
@@ -104,7 +108,7 @@ func projectListing(_ projects: [Project], open: [URL], recent: [URL], scratch: 
 }
 
 @MainActor
-private func projectEntry(_ path: String, project: Project?, isOpen: Bool, scratch: URL) -> ProjectEntry {
+func projectEntry(_ path: String, project: Project?, isOpen: Bool, scratch: URL) -> ProjectEntry {
   let folder = URL(filePath: path, directoryHint: .isDirectory)
   let sessions = project?.sessions ?? []
   let status = projectMarks(sessions)

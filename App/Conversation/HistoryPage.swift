@@ -1,7 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 
-/// View > Show History's page: every session in the project by day, with a search field.
+/// History > Show All History's page: every session of every project by day, with a search field.
 final class HistoryPage: NSStackView {
   let history = HistoryView()
 

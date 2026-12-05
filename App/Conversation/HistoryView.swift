@@ -42,7 +42,7 @@ final class HistoryOutlineView: NSOutlineView {
 
 /// The history's columns. The raw value is the column identifier.
 enum HistoryColumn: String, CaseIterable {
-  case title, status, updated
+  case title, project, status, updated
 
   var identifier: NSUserInterfaceItemIdentifier { NSUserInterfaceItemIdentifier(rawValue) }
 }
@@ -57,11 +57,13 @@ final class HistoryDay {
   }
 }
 
-/// Every session in a project, archived ones too, newest first and grouped by day, as an outline without headers.
+/// Every session of every project, archived ones too, newest first and grouped by day, as an outline without headers.
 final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDelegate {
   let outline = HistoryOutlineView()
   var onOpen: (Session) -> Void = { _ in }
-  /// Shows only sessions whose title contains it, with every day open.
+  /// The name the Project column shows for a session.
+  var projectName: (Session) -> String = { _ in "" }
+  /// Shows only sessions whose title or project contains it, with every day open.
   var search = "" {
     didSet {
       // Days open and close with the search even when the same sessions match, and a search that matches nothing still empties the list.
@@ -86,7 +88,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   init() {
     super.init(frame: .zero)
 
-    for (column, width) in zip(HistoryColumn.allCases, [(200.0, 300.0), (200, 320), (70, 90)]) {
+    for (column, width) in zip(HistoryColumn.allCases, [(200.0, 300.0), (90, 140), (200, 320), (70, 90)]) {
       let tableColumn = NSTableColumn(identifier: column.identifier)
       tableColumn.minWidth = width.0
       tableColumn.width = width.1
@@ -127,15 +129,15 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("HistoryView is built in code") }
 
-  /// Updated keeps its width; Name and Activity share the rest of the visible width.
+  /// Project and Updated keep their widths; Name and Activity share the rest of the visible width.
   override func layout() {
     super.layout()
     let columns = outline.tableColumns
     let spacing = outline.intercellSpacing.width * CGFloat(columns.count)
-    let shared = max(contentView.bounds.width - columns[2].width - spacing, 0) / 2
+    let shared = max(contentView.bounds.width - columns[1].width - columns[3].width - spacing, 0) / 2
 
     columns[0].width = shared
-    columns[1].width = shared
+    columns[2].width = shared
   }
 
   /// Reloads the rows when the days or their sessions changed, keeping the selection, and otherwise updates the cells on screen.
@@ -151,7 +153,12 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
 
   func show(_ sessions: [Session]) {
     all = sessions
-    let matching = sessions.filter { listsSession($0, archived: true) && (search.isEmpty || $0.rowTitle.localizedCaseInsensitiveContains(search)) }.sorted { $0.lastActive > $1.lastActive }
+    let listed = sessions.filter { session in
+      guard listsSession(session, archived: true) else { return false }
+
+      return search.isEmpty || session.rowTitle.localizedCaseInsensitiveContains(search) || projectName(session).localizedCaseInsensitiveContains(search)
+    }
+    let matching = listed.sorted { $0.lastActive > $1.lastActive }
     let grouped = sessionsByDay(matching)
     let unchanged = grouped.map(\.day) == days.map(\.day) && zip(grouped, days).allSatisfy { new, old in new.sessions.map(ObjectIdentifier.init) == old.sessions.map(ObjectIdentifier.init) }
 
@@ -227,6 +234,8 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     switch column {
     case .title:
       (view as? NameCellView)?.show(title: session.rowTitle, status: StatusMark(session), isDimmed: session.isArchived)
+    case .project:
+      (view as? NSTableCellView)?.textField?.stringValue = projectName(session)
     case .status:
       (view as? ActivityCellView)?.show(session.activityText, request: session.request, of: session)
     case .updated:
@@ -272,7 +281,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
       let cell: NSView = switch column {
       case .title: NameCellView()
       case .status: ActivityCellView()
-      case .updated: TextCellView()
+      case .project, .updated: TextCellView()
       }
 
       cell.identifier = tableColumn.identifier

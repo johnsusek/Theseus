@@ -127,6 +127,7 @@ targets:
         buildPhase: resources
       - path: App/Transcript/Cards/PermissionPrompt.swift
       - path: App/Prompt/PromptAttachment.swift
+      - path: App/Sidebar/HistoryList.swift
       - path: App/Sidebar/ProjectList.swift
       - path: App/Servers/LoggedProcess.swift
       - path: App/Servers/PreviewServers.swift

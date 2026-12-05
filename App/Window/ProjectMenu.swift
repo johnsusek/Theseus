@@ -25,10 +25,10 @@ func statusStrip(_ marks: [StatusMark], slots: Int) -> NSImage? {
 }
 
 /// Items for each group of projects, separated: the name after an orange dot when sessions need input, a badge counting them, and a
-/// check on `current`. Each item carries its folder.
+/// check on `current`. Each item carries its folder. A menu that lists other marked rows too passes the `slots` they share.
 @MainActor
-func projectItems(_ groups: [[ProjectEntry]], current: URL?, action: Selector, target: AnyObject?) -> [NSMenuItem] {
-  let slots = groups.joined().contains { $0.waiting > 0 } ? 1 : 0
+func projectItems(_ groups: [[ProjectEntry]], current: URL?, action: Selector, target: AnyObject?, slots shared: Int? = nil) -> [NSMenuItem] {
+  let slots = shared ?? (groups.joined().contains { $0.waiting > 0 } ? 1 : 0)
   var items: [NSMenuItem] = []
 
   for group in groups where !group.isEmpty {

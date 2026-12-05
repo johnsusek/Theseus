@@ -86,8 +86,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     content.historyPage.history.onOpen = { [unowned self] picked in
       content.showsHistory = false
-      app.showConversation(picked, in: self.host)
+      app.showConversation(picked)
     }
+    content.historyPage.history.projectName = { [unowned app] in projectTitle(of: $0, scratch: app.workspace.scratchDirectory) }
     content.historyPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
 
     if let existing {
@@ -449,11 +450,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       guard controller.historyWatch == generation, controller.content.showsHistory else { return }
 
       // Subagents list only under their session in the sidebar.
-      controller.content.historyPage.history.show(controller.app.workspace.projects.first { $0.path.standardizedFileURL.path == controller.project.path }?.sessions.filter { $0.agent == nil } ?? [])
+      controller.content.historyPage.history.show(controller.app.workspace.projects.flatMap(\.sessions).filter { $0.agent == nil })
     }
   }
 
-  /// View > Show History, and the history's Hide History.
+  /// History > Show All History, and the history's Hide History.
   @objc func toggleHistory(_ sender: Any?) {
     content.showsHistory.toggle()
     window?.makeFirstResponder(content.showsHistory ? content.historyPage.history.outline : content.prompt.textView)
@@ -482,7 +483,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   func reviewRow(_ sender: NSControl) {
     guard let picked = content.historyPage.history.session(for: sender) else { return }
 
-    app.showConversation(picked, in: host)
+    app.showConversation(picked)
   }
 
   // MARK: Agents
@@ -656,7 +657,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       menuItem.title = String(localized: isQuestion ? (isAllow ? .conversationMenuAnswer : .conversationMenuSkipQuestion) : (isAllow ? .menuSessionAllow : .menuSessionDeny))
       return content.transcript.oldestRequestKind != nil
     case #selector(toggleHistory(_:)):
-      menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuViewShowHistory)
+      menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuHistoryShowAll)
       return true
     case #selector(showTranscriptLevel(_:)):
       menuItem.state = menuItem.tag == content.transcript.level.rawValue ? .on : .off

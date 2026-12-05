@@ -48,7 +48,7 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
     table.delegate = self
     table.target = self
     table.action = #selector(clickRow(_:))
-    table.setAccessibilityLabel(String(localized: .menuProjects))
+    table.setAccessibilityLabel(String(localized: .projectsTitle))
     pointer = PointerSelection(table) { [unowned self] row in
       if entry(at: row) != nil { table.selectRowIndexes([row], byExtendingSelection: false) }
     }

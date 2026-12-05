@@ -12,12 +12,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private lazy var accountMenus = AccountMenuDelegate(workspace: workspace)
+  private lazy var historyMenus = HistoryMenuDelegate(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   private var isRestoring = false
   private var isSaveScheduled = false
-  /// The projects the project menus list, with their status.
+  /// The projects the Dock menu and Open Recent list, with their status.
   var listing: ProjectListing { projectListing(workspace.projects, open: openProjects, recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory) }
   /// The projects shown in a window.
   var openProjects: [URL] { windows.map(\.project) }
@@ -32,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    NSApp.mainMenu = makeMainMenu(projectMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus, accountMenus: accountMenus)
+    NSApp.mainMenu = makeMainMenu(recentMenus: self, historyMenus: historyMenus, sessionMenus: sessionMenus, serverMenus: serverMenus, accountMenus: accountMenus)
   }
 
   /// Launch opens only the project windows that were open at quit.
@@ -83,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return false
   }
 
-  /// The Dock menu lists the projects the project menus do.
+  /// The Dock menu lists projects in a window or with a mark, then the other recent ones.
   func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
     let menu = NSMenu()
     let listing = self.listing
@@ -332,7 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     openConversation(in: url)
   }
 
-  /// Every project menu item, in the Projects menu and the Dock menu.
+  /// Every project menu item, in the History menu and the Dock menu.
   @objc func showProject(_ sender: NSMenuItem) {
     guard let url = sender.representedObject as? URL else { return }
 
@@ -346,22 +347,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     host.window?.makeKeyAndOrderFront(nil)
   }
 
-  // MARK: Projects and Open Recent
+  // MARK: Open Recent
 
-  /// The Projects menu lists the project menus' groups, with a check on the front window's project. Open Recent lists the recent
-  /// folders, newest first, with the same strips and badges.
+  /// Open Recent lists the recent folders, newest first, with the Dock menu's strips and badges.
   func menuNeedsUpdate(_ menu: NSMenu) {
     let listing = self.listing
-    let front = (NSApp.mainWindow?.windowController as? ProjectWindowController)?.project
-
-    if menu.title == String(localized: .menuProjects) {
-      menu.items = projectItems([listing.shown, listing.recent], current: front, action: #selector(showProject(_:)), target: self)
-
-      if menu.numberOfItems == 0 { menu.addItem(withTitle: String(localized: .projectsNone), action: nil, keyEquivalent: "").isEnabled = false }
-
-      return
-    }
-
     let entries = Dictionary((listing.shown + listing.recent).map { ($0.path.path, $0) }) { first, _ in first }
     let recent = NSDocumentController.shared.recentDocumentURLs.compactMap { entries[$0.standardizedFileURL.path] }
     menu.items = projectItems([recent], current: nil, action: #selector(openRecentProject(_:)), target: self)
@@ -371,7 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(withTitle: String(localized: .menuOpenRecentClear), action: #selector(NSDocumentController.clearRecentDocuments(_:)), keyEquivalent: "").target = NSDocumentController.shared
   }
 
-  /// The menus have no shortcuts, so AppKit need not rebuild them to look for one on every key press.
+  /// Open Recent has no shortcuts, so AppKit need not rebuild it to look for one on every key press.
   func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
 }
 

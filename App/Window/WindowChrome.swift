@@ -97,7 +97,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .sessionBack || itemIdentifier == .sessionForward {
       let isBack = itemIdentifier == .sessionBack
-      let title = String(localized: isBack ? .menuSessionBack : .menuSessionForward)
+      let title = String(localized: isBack ? .menuHistoryBack : .menuHistoryForward)
       let item = HistoryToolbarItem(itemIdentifier: itemIdentifier)
       item.label = title
       item.toolTip = title
