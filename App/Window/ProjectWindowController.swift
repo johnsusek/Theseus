@@ -26,7 +26,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var chrome: WindowChrome?
   private let planPopover = ControlPopover()
   private let serversPopover = ControlPopover()
-  private let changesPopover = ControlPopover()
   private let contextPopover = ControlPopover()
   private let projectPopover = ControlPopover()
   private let sessionPopover = ControlPopover()
@@ -46,8 +45,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }()
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   let shownModel = ShownModel()
-  /// The files the conversation on screen changed, for the toolbar's changes item and its popover.
-  let shownChanges = ShownChanges()
   /// How full the context of the conversation on screen is, for the toolbar's context ring and its popover.
   let shownContext = ShownContext()
   private var sidebarTicker: Timer?
@@ -82,7 +79,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     keepCurrent(self) { $0.refreshSidebar() }
     keepCurrent(self) { $0.retitle() }
     keepCurrent(self) { host in
-      _ = (host.split.filters.messageAge, host.split.filters.fileScope)
+      _ = (host.split.filters.messageAge, host.split.filters.changedFilesOnly)
       host.app.saveWindows()
     }
     NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
@@ -149,7 +146,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     conversation.setShown(true)
     previous?.viewer.place()
     conversation.viewer.place()
-    showChanges(of: conversation.session)
     shownContext.show(conversation.session?.live?.contextUsage)
     split.showFiles(SessionPanels.isShown(.files, session: conversation.session?.id))
     servers.show(conversation.folder, for: conversation)
@@ -324,18 +320,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// The toolbar's changes popover.
-  @objc func showChanges(_ sender: Any?) {
-    guard let item = sender as? NSToolbarItem else { return }
-
-    let list = ChangeListController()
-
-    changesPopover.open(list) { popover in
-      keepCurrent(list) { [unowned self] list in list.rows = shownChanges.rows }
-      popover.show(relativeTo: item)
-    }
-  }
-
   /// The toolbar's context popover: how full the context is and what fills it.
   @objc func showContext(_ sender: Any?) {
     guard let item = sender as? NSToolbarItem else { return }
@@ -346,13 +330,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       keepCurrent(list) { [unowned self] list in list.rows = shownContext.meter.rows(shownContext.categories) }
       popover.show(relativeTo: item)
     }
-  }
-
-  /// Marks the files `session` changed in the files sidebar and lists them under the toolbar's changes item.
-  func showChanges(of session: Session?) {
-    let changed = session?.transcript.changedFiles ?? []
-    files.changedFiles = changed.map(\.path)
-    shownChanges.show(changeRows(changed, base: session?.workingDirectory ?? project))
   }
 
   /// View > Switch Project… and the breadcrumb's project: the projects popover.
@@ -476,13 +453,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// What a relaunch needs to open the window again as it is now.
   var saved: SavedWindow {
-    SavedWindow(project: project.path, session: current?.restorableSessionId, messageAge: split.filters.messageAge, fileScope: split.filters.fileScope, viewerWidth: split.slot.viewerSplit.viewerWidth, frame: window?.frame ?? .zero)
+    SavedWindow(project: project.path, session: current?.restorableSessionId, messageAge: split.filters.messageAge, changedFilesOnly: split.filters.changedFilesOnly, viewerWidth: split.slot.viewerSplit.viewerWidth, frame: window?.frame ?? .zero)
   }
 
   /// Takes the filters and the Viewer's width the window had at quit, before its conversation shows.
   func restore(_ saved: SavedWindow) {
     split.filters.messageAge = saved.messageAge
-    split.filters.fileScope = saved.fileScope
+    split.filters.changedFilesOnly = saved.changedFilesOnly
     split.slot.viewerSplit.viewerWidth = saved.viewerWidth
   }
 
@@ -530,6 +507,7 @@ final class ProjectSplitController: NSSplitViewController {
   private static let placedSidebarKey = "PlacedSidebar"
   let sidebar = SessionSidebar()
   let filters = WindowFilters()
+  let uncommitted: UncommittedFiles
   let container: SidebarContainer
   let slot: ConversationSlot
   let sidebarItem: NSSplitViewItem
@@ -544,7 +522,8 @@ final class ProjectSplitController: NSSplitViewController {
   init(project: URL, servers: WindowServers, runner: PreviewServers) {
     slot = ConversationSlot(servers: servers, runner: runner)
     container = SidebarContainer(sessions: sidebar, commands: SessionListCommands(sidebar: filters))
-    filesPanel = FilesPanel(root: project, filters: filters)
+    uncommitted = UncommittedFiles(root: project)
+    filesPanel = FilesPanel(root: project, filters: filters, git: uncommitted)
     sidebarItem = NSSplitViewItem(sidebarWithViewController: container)
     contentItem = NSSplitViewItem(viewController: slot)
     filesItem = NSSplitViewItem(inspectorWithViewController: filesPanel)
@@ -619,15 +598,21 @@ final class ProjectSplitController: NSSplitViewController {
     window.widen(by: filesPanel.view.frame.width + splitView.dividerThickness)
   }
 
-  /// Turns on the files filter the item's tag names, or off when it is already on.
-  @objc func showFileScope(_ sender: NSMenuItem) {
-    let scope = FileScope(rawValue: sender.tag) ?? .all
-    filters.fileScope = filters.fileScope == scope ? .all : scope
+  /// The toolbar's uncommitted item: the files sidebar narrowed to the changed files, or closed when it already shows them.
+  @objc func showUncommitted(_ sender: Any?) {
+    if !filesItem.isCollapsed, filters.changedFilesOnly { return toggleInspector(sender) }
+
+    filters.changedFilesOnly = true
+
+    if filesItem.isCollapsed { toggleInspector(sender) }
   }
 
+  /// Narrows the files sidebar to the files git has changes to, or shows every file again.
+  @objc func toggleChangedFiles(_ sender: Any?) { filters.changedFilesOnly.toggle() }
+
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-    if item.action == #selector(showFileScope(_:)) {
-      (item as? NSMenuItem)?.state = filters.fileScope.rawValue == item.tag ? .on : .off
+    if item.action == #selector(toggleChangedFiles(_:)) {
+      (item as? NSMenuItem)?.state = filters.changedFilesOnly ? .on : .off
       return !filesItem.isCollapsed
     }
 
@@ -648,16 +633,6 @@ final class ShownModel {
 
   func show(_ id: String?) {
     if id != self.id { self.id = id }
-  }
-}
-
-/// The changed files of the conversation on screen, observable so the toolbar follows its edits and a switch of conversation.
-@MainActor @Observable
-final class ShownChanges {
-  private(set) var rows: [ChangeRow] = []
-
-  func show(_ rows: [ChangeRow]) {
-    if rows != self.rows { self.rows = rows }
   }
 }
 
@@ -682,7 +657,7 @@ struct SavedWindow: Codable {
   var project: String
   var session: String?
   var messageAge: Int?
-  var fileScope: FileScope
+  var changedFilesOnly: Bool
   var viewerWidth: Double
   var frame: CGRect
 }

@@ -17,44 +17,25 @@ final class FileNode {
   }
 }
 
-/// Which files a tree shows, with the folders that hold them: every file, the ones git has uncommitted changes to, or the ones Claude
-/// changed in the session on screen.
-enum FileScope: Int, Codable {
-  case all, uncommitted, session
-}
-
 /// The project's files as an outline. Folders list when first expanded and follow their changes on disk; expanded folders are
 /// remembered per project, and filtering leaves them as they were. Selecting a file previews it, Return or a double-click opens it
-/// and Space shows Quick Look. Files Claude changed in the shown session carry a dot, as do the folders holding them, and
+/// and Space shows Quick Look. Files git has changes to carry a dot, as do the folders holding them, and
 /// git-ignored and hidden items are dimmed.
 final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   static let skippedNames: Set<String> = [".git", ".DS_Store"]
   let root: URL
   let rootPath: String
   let filters: WindowFilters
+  let git: UncommittedFiles
   let outline = FileOutlineView()
   let quickLook = FolderQuickLookController()
   let actions = FileActions()
   var onPreview: (URL) -> Void = { _ in }
-  /// Paths of files Claude changed in the shown session.
-  var changedFiles: [String] = [] {
-    didSet {
-      guard changedFiles != oldValue else { return }
-
-      marked = markedPaths(changedFiles, root: root)
-      guard scope == .session else { return refreshCells() }
-
-      reloadFiltered()
-    }
-  }
-
   private(set) var listings: [String: [FileNode]] = [:]
   private var watchers: [String: Task<Void, Never>] = [:]
-  private var marked: Set<String> = []
-  /// Files git has uncommitted changes to and the folders holding them, followed while the tree shows only those.
-  private var uncommitted: Set<String> = []
-  private var gitWatch: Task<Void, Never>?
-  private var scope = FileScope.all
+  /// Files git has changes to and the folders holding them.
+  private var changed: Set<String> = []
+  private var changedOnly = false
   /// Paths whose name contains the filter field's text, the folders holding them and everything in a matching folder; nil while the
   /// field is empty.
   private var matches: Set<String>?
@@ -80,8 +61,9 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     set { UserDefaults.standard.set(newValue.sorted(), forKey: expandedKey) }
   }
 
-  init(root: URL, filters: WindowFilters) {
+  init(root: URL, filters: WindowFilters, git: UncommittedFiles) {
     self.filters = filters
+    self.git = git
     self.root = root.standardizedFileURL
     rootPath = self.root.path
     super.init(nibName: nil, bundle: nil)
@@ -95,7 +77,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
     ignoreRefresh?.cancel()
     search?.cancel()
-    gitWatch?.cancel()
   }
 
   override func loadView() {
@@ -124,7 +105,20 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.menu = NSMenu()
     outline.menu?.delegate = self
     connectActions()
-    keepCurrent(self) { $0.filter($0.filters.fileScope) }
+    keepCurrent(self) { sidebar in
+      guard sidebar.filters.changedFilesOnly != sidebar.changedOnly else { return }
+
+      sidebar.changedOnly = sidebar.filters.changedFilesOnly
+      sidebar.reloadFiltered()
+    }
+    keepCurrent(self) { sidebar in
+      let paths = markedPaths(sidebar.git.paths, root: sidebar.root)
+      guard paths != sidebar.changed else { return }
+
+      sidebar.changed = paths
+
+      if sidebar.changedOnly { sidebar.reloadFiltered() } else { sidebar.refreshCells() }
+    }
     outline.registerForDraggedTypes([.fileURL] + DroppedContent.pasteboardTypes)
     outline.setDraggingSourceOperationMask([.copy, .link, .generic], forLocal: false)
     outline.setDraggingSourceOperationMask(.every, forLocal: true)
@@ -273,15 +267,13 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     }
   }
 
-  private var isFiltered: Bool { scope != .all || matches != nil }
+  private var isFiltered: Bool { changedOnly || matches != nil }
 
   /// The listed items the tree shows: all of them, or with a filter on, the changed or matching files and the folders holding them.
   private func visible(_ path: String) -> [FileNode] {
     var nodes = listings[path] ?? []
 
-    if scope == .session { nodes = nodes.filter { marked.contains($0.path) } }
-
-    if scope == .uncommitted { nodes = nodes.filter { uncommitted.contains($0.path) } }
+    if changedOnly { nodes = nodes.filter { changed.contains($0.path) } }
 
     if let matches { nodes = nodes.filter { matches.contains($0.path) } }
 
@@ -305,37 +297,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
       matches = found
       reloadFiltered()
-    }
-  }
-
-  private func filter(_ scope: FileScope) {
-    guard scope != self.scope else { return }
-
-    self.scope = scope
-    gitWatch?.cancel()
-    gitWatch = scope == .uncommitted ? watchGit() : nil
-    reloadFiltered()
-  }
-
-  /// Asks git for the uncommitted files now and after every change in the repository, its `.git` included, so a commit counts. The
-  /// status takes no index lock, whose file would set off another change.
-  private func watchGit() -> Task<Void, Never> {
-    Task { [weak self, root] in
-      let git = ["-C", root.path]
-      let found = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["rev-parse", "--show-toplevel", "--show-prefix"]), output: .string(limit: 1 << 16), error: .discarded)
-      let lines = (found?.standardOutput ?? "").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-      guard found?.terminationStatus.isSuccess == true, lines.count >= 2 else { return }
-
-      for await _ in treeChanges(in: URL(filePath: lines[0], directoryHint: .isDirectory)) {
-        let status = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."]), output: .string(limit: 1 << 22), error: .discarded)
-        guard !Task.isCancelled, let self else { return }
-
-        let paths = status?.terminationStatus.isSuccess == true ? markedPaths(uncommittedPaths(status?.standardOutput ?? "", prefix: lines[1], root: root), root: root) : []
-        guard paths != uncommitted else { continue }
-
-        uncommitted = paths
-        reloadFiltered()
-      }
     }
   }
 
@@ -382,7 +343,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
   private func show(_ node: FileNode, in cell: FileCell) {
     let dimmed = node.entry.isHidden || node.name.hasPrefix(".") || isIgnored(node.path, in: ignored, root: rootPath)
-    cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, marked: marked.contains(node.path))
+    cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, marked: changed.contains(node.path))
   }
 
   // MARK: Outline

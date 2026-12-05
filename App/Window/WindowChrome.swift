@@ -7,7 +7,7 @@ extension NSToolbarItem.Identifier {
   static let filesToggle = NSToolbarItem.Identifier("filesToggle")
   static let planUsage = NSToolbarItem.Identifier("planUsage")
   static let servers = NSToolbarItem.Identifier("servers")
-  static let changes = NSToolbarItem.Identifier("changes")
+  static let uncommitted = NSToolbarItem.Identifier("uncommitted")
   static let context = NSToolbarItem.Identifier("context")
   static let titleBreadcrumb = NSToolbarItem.Identifier("titleBreadcrumb")
   static let projectPicker = NSToolbarItem.Identifier("projectPicker")
@@ -26,7 +26,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's group, after a separator that keeps it over the Viewer while it is open, holds its address, navigation and Find; the Viewer toggle follows at its right edge, before the files sidebar's toggle.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .changes, .context, .flexibleSpace, .planUsage, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerControls, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .context, .flexibleSpace, .planUsage, .uncommitted, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerControls, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -121,7 +121,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .servers { return serversItem() }
 
-    if itemIdentifier == .changes { return changesItem() }
+    if itemIdentifier == .uncommitted { return uncommittedItem() }
 
     if itemIdentifier == .context { return contextItem() }
 
@@ -177,17 +177,16 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
-  /// How many files the conversation on screen changed, which opens the changes popover. Hidden while it has changed none.
-  private func changesItem() -> NSToolbarItem {
-    let item = NSToolbarItem(itemIdentifier: .changes)
-    let title = String(localized: .toolbarChanges)
-    item.label = title
-    item.action = #selector(ProjectWindowController.showChanges(_:))
-    keepCurrent(item) { [unowned host] item in
-      let count = host.shownChanges.rows.count
-      let summary = count == 1 ? String(localized: .toolbarChangesOne) : String(localized: .toolbarChangesMany(count: count))
+  /// How many files under the project git has uncommitted changes to, which shows them in the files sidebar. Hidden while there are none.
+  private func uncommittedItem() -> NSToolbarItem {
+    let item = NSToolbarItem(itemIdentifier: .uncommitted)
+    item.label = String(localized: .toolbarUncommitted)
+    item.action = #selector(ProjectSplitController.showUncommitted(_:))
+    keepCurrent(item) { [unowned split] item in
+      let count = split.uncommitted.paths.count
+      let summary = count == 1 ? String(localized: .toolbarUncommittedOne) : String(localized: .toolbarUncommittedMany(count: count))
       item.isHidden = count == 0
-      item.image = changeCountImage(count, label: summary)
+      item.image = countImage(count, symbol: "plus.forwardslash.minus", label: summary)
       item.toolTip = summary
     }
     return item
@@ -226,13 +225,13 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   }
 }
 
-/// A document symbol followed by `count`.
+/// `symbol` followed by `count`.
 @MainActor
-func changeCountImage(_ count: Int, label: String) -> NSImage {
+func countImage(_ count: Int, symbol name: String, label: String) -> NSImage {
   let text = "\(count)" as NSString
   let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
   let textSize = text.size(withAttributes: [.font: font])
-  let symbol = NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .regular).applying(.init(paletteColors: [.labelColor])))
+  let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .regular).applying(.init(paletteColors: [.labelColor])))
   let symbolSize = symbol?.size ?? .zero
   let size = NSSize(width: ceil(symbolSize.width + 4 + textSize.width), height: 18)
 

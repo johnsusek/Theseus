@@ -683,6 +683,17 @@
         }
       }
     },
+    "files.changedOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Only Changed"
+          }
+        }
+      }
+    },
     "files.duplicate": {
       "extractionState": "manual",
       "localizations": {
@@ -745,28 +756,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename"
-          }
-        }
-      }
-    },
-    "files.sessionOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Only Changed in Session"
-          }
-        }
-      }
-    },
-    "files.uncommittedOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Only Uncommitted"
           }
         }
       }
@@ -3631,17 +3620,6 @@
         }
       }
     },
-    "sidebar.filterFiles": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter Files"
-          }
-        }
-      }
-    },
     "sidebar.grouping.date": {
       "extractionState": "manual",
       "localizations": {
@@ -4214,39 +4192,6 @@
         }
       }
     },
-    "toolbar.changes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes"
-          }
-        }
-      }
-    },
-    "toolbar.changes.many": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(count)lld Changed Files"
-          }
-        }
-      }
-    },
-    "toolbar.changes.one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 Changed File"
-          }
-        }
-      }
-    },
     "toolbar.context": {
       "extractionState": "manual",
       "localizations": {
@@ -4320,6 +4265,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Switch Session"
+          }
+        }
+      }
+    },
+    "toolbar.uncommitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uncommitted"
+          }
+        }
+      }
+    },
+    "toolbar.uncommitted.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(count)lld Uncommitted Files"
+          }
+        }
+      }
+    },
+    "toolbar.uncommitted.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Uncommitted File"
           }
         }
       }

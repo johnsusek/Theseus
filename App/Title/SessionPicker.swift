@@ -34,7 +34,7 @@ final class SessionPicker: NSViewController {
     bar.loopKeyViews()
     grip.onChange = { [unowned self] in fit() }
 
-    bar.show(query: "", sortMenu: SidebarMenu.order.menu(.picker)) { (SidebarMenu.messageAge.menu(.picker), SidebarSettings.shared.pickerStyle.messageAge != nil) }
+    bar.show(query: "", sortMenu: SidebarMenu.order.menu(.picker)) { (.menu(SidebarMenu.messageAge.menu(.picker)), SidebarSettings.shared.pickerStyle.messageAge != nil) }
     bar.onQuery = { [unowned self] query in
       list.query = query
       fit()

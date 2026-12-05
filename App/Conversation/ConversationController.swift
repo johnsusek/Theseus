@@ -298,7 +298,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     renderedTranscriptRevision = session.transcriptRevision
 
     if isShown {
-      host.showChanges(of: session)
       host.shownContext.show(live?.contextUsage)
     }
 

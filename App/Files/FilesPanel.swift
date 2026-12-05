@@ -1,13 +1,12 @@
 import AppKit
 
-/// A project window's right sidebar: the file tree over a filter bar whose menu narrows the tree to the files with uncommitted changes
-/// or to those the session on screen changed.
+/// A project window's right sidebar: the file tree over a filter bar whose button narrows the tree to the files git has changes to.
 final class FilesPanel: NSViewController {
   let files: FileSidebar
   private let filterBar = SidebarFilterBar()
 
-  init(root: URL, filters: WindowFilters) {
-    files = FileSidebar(root: root, filters: filters)
+  init(root: URL, filters: WindowFilters, git: UncommittedFiles) {
+    files = FileSidebar(root: root, filters: filters, git: git)
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -31,14 +30,6 @@ final class FilesPanel: NSViewController {
       filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       filterBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
-    filterBar.show(query: files.query, sortMenu: nil) { [unowned self] in
-      let menu = NSMenu(title: String(localized: .sidebarFilterFiles))
-
-      for (title, scope) in [(String(localized: .filesUncommittedOnly), FileScope.uncommitted), (String(localized: .filesSessionOnly), .session)] {
-        menu.addItem(withTitle: title, action: #selector(ProjectSplitController.showFileScope(_:)), keyEquivalent: "").tag = scope.rawValue
-      }
-
-      return (menu, files.filters.fileScope != .all)
-    }
+    filterBar.show(query: files.query, sortMenu: nil) { [unowned self] in (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files.filters.changedFilesOnly) }
   }
 }

@@ -78,7 +78,7 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
     bar.loopKeyViews()
     grip.onChange = { [unowned self] in fit() }
 
-    bar.show(query: "", sortMenu: ProjectListCommands.shared.sortMenu) { (ProjectListCommands.shared.filterMenu, SidebarSettings.shared.projectStyle.isFiltered) }
+    bar.show(query: "", sortMenu: ProjectListCommands.shared.sortMenu) { (.menu(ProjectListCommands.shared.filterMenu), SidebarSettings.shared.projectStyle.isFiltered) }
     bar.onQuery = { [unowned self] query in
       self.query = query
       refresh()

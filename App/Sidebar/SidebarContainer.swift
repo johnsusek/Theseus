@@ -6,7 +6,7 @@ import Observation
 final class WindowFilters {
   /// Hours since a session's last message, nil for any time.
   var messageAge: Int?
-  var fileScope = FileScope.all
+  var changedFilesOnly = false
 }
 
 /// A project window's left sidebar: the session list over the filter bar.
@@ -40,7 +40,10 @@ final class SidebarContainer: NSViewController {
       stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       stack.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
-    filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in filterState() }
+    filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in
+      let state = filterState()
+      return (.menu(state.menu), state.isOn)
+    }
     keepCurrent(self) { $0.followFilterBar() }
   }
 
