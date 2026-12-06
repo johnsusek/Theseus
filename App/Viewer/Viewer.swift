@@ -19,6 +19,8 @@ final class Viewer: NSObject {
   var tabs = ViewerTabs()
   /// What the transcript showed and what the user opened, which the start page lists.
   private(set) var kept: [ViewerItem] = []
+  /// The images the transcript's tools returned and its prompts attached, which the start page lists too.
+  private(set) var images: [ViewerImage] = []
   /// The pages loaded now, which Claude's browser tools call tabs.
   private(set) var pages: [LivePage] = []
   let thumbnails = ViewerThumbnails()
@@ -54,10 +56,7 @@ final class Viewer: NSObject {
     self.store = store
     super.init()
     viewController.viewer = self
-    thumbnails.onChange = { [unowned self] in
-      refresh()
-      conversation.content.gallery.thumbnailsChanged()
-    }
+    thumbnails.onChange = { [unowned self] in refresh() }
     fileActions.window = { [unowned self] in viewController.view.window }
     fileActions.selection = { [unowned self] in selected.flatMap { $0.kind == .file ? [URL(filePath: $0.address)] : nil } ?? [] }
     fileActions.quickLook = { [unowned self] url in viewController.quickLook(url) }
@@ -152,6 +151,7 @@ final class Viewer: NSObject {
 
     messageCount = session.transcript.messages.count
     kept = ViewerItems.kept(in: session.transcript, opened: opened, folder: folder)
+    images = ViewerItems.images(in: session.transcript)
     update()
   }
 

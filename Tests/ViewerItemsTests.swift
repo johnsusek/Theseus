@@ -119,6 +119,22 @@ import Testing
     #expect(items[0].address == "http://localhost:5173/")
   }
 
+  @Test func imagesComeInOrderAndLeavePreviewPicturesToTheirPages() throws {
+    let image: JSONValue = ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": "aW1hZ2U="]]
+    let content: JSONValue = [["type": "text", "text": "Read."], image]
+    let pictured: JSONValue = ["type": "user", "uuid": "r-r1", "message": ["content": [["type": "tool_result", "tool_use_id": "r1", "content": content, "is_error": false]]], "parent_tool_use_id": nil, "tool_use_result": ["content": content]]
+    let attached: JSONValue = ["type": "user", "isReplay": true, "uuid": "u-1", "timestamp": "2026-11-20T10:00:00.000Z", "message": ["content": [["type": "text", "text": "look"], image]], "parent_tool_use_id": nil]
+    let frames = [attached, call("r1", "Read", ["file_path": "/tmp/shot.png"]), pictured, call("p1", preview, ["name": "dev"]), loaded("p1", "http://localhost:5173/"), finished()]
+    let transcript = try transcript(frames)
+    let turn = transcript.turns[0].id
+    let images = ViewerItems.images(in: transcript)
+
+    #expect(images.map(\.id) == ["\(turn)/prompt/1", "r1/1"])
+    #expect(images.map(\.isAttached) == [true, false])
+    #expect(images[1].name == "shot.png")
+    #expect(images[1].thumbnail.data == Data("image".utf8))
+  }
+
   @Test func aBlankPageHasNoSite() {
     #expect(ViewerItems.pageId(URL(string: "about:blank")!) == nil)
     #expect(ViewerItems.pageId(URL(string: "https://Example.com:8443/a?b#c")!) == "page:example.com:8443")

@@ -42,8 +42,6 @@ struct ViewerItem: Equatable, Identifiable {
   var title = ""
   /// The turn that first showed it.
   var turn: Int?
-  /// The main-thread call that first showed it: the Agent call for a subagent's.
-  var call: String?
   /// The picture of the page its `preview_start` call returned.
   var picture: Thumbnail?
 
@@ -64,6 +62,16 @@ struct ViewerItem: Equatable, Identifiable {
 
     return title.isEmpty ? site : title
   }
+}
+
+/// An image a tool call returned or a prompt attached, which the start page lists by its kind and Quick Look shows.
+struct ViewerImage: Equatable, Identifiable {
+  var thumbnail: Thumbnail
+  var name: String
+  var isAttached: Bool
+
+  /// The transcript thumbnail's id.
+  var id: String { thumbnail.id }
 }
 
 /// Which items a conversation's Viewer keeps for its start page, and how their ids are made.
@@ -105,7 +113,6 @@ enum ViewerItems {
       }
 
       items[place].turn = items[place].turn ?? item.turn
-      items[place].call = items[place].call ?? item.call
       items[place].address = item.address
       items[place].picture = item.picture ?? items[place].picture
 
@@ -114,39 +121,75 @@ enum ViewerItems {
       if item.isFromClaude, !items[place].isFromClaude { items[place].origin = item.origin }
     }
 
-    /// A subagent's call shows in the transcript as the Agent call that started it.
-    func mainCall(of call: ToolCall) -> ToolCall {
+    /// A subagent's call belongs to the turn of the Agent call that started it.
+    func turn(of call: ToolCall) -> Int? {
       var call = call
 
       while turns[call.id] == nil, let parent = call.parentToolUseId.flatMap(transcript.toolCall) { call = parent }
 
-      return call
+      return turns[call.id]
     }
 
     for entry in opened { add(ViewerItem(id: entry.id, kind: kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title)) }
 
     for call in transcript.toolCalls where call.status == .completed && [previewToolName, showFileToolName, sendFileToolName].contains(call.name) {
-      let main = mainCall(of: call).id
-      let turn = turns[main]
+      let turn = turn(of: call)
 
       switch call.name {
       case previewToolName:
         if let page = PageCard(id: call.id, call: call), let id = URL(string: page.address).flatMap(pageId) {
-          add(ViewerItem(id: id, kind: .page, origin: .preview, address: page.address, turn: turn, call: main, picture: page.thumbnail))
+          add(ViewerItem(id: id, kind: .page, origin: .preview, address: page.address, turn: turn, picture: page.thumbnail))
         }
       case showFileToolName:
-        if let path = call.input["path"]?.string { add(file(path, in: folder, origin: .showFile, turn: turn, call: main)) }
+        if let path = call.input["path"]?.string { add(file(path, in: folder, origin: .showFile, turn: turn)) }
       default:
-        for path in (call.input["files"]?.array ?? []).compactMap(\.string) { add(file(path, in: folder, origin: .sendFile, turn: turn, call: main)) }
+        for path in (call.input["files"]?.array ?? []).compactMap(\.string) { add(file(path, in: folder, origin: .sendFile, turn: turn)) }
       }
     }
 
     return items
   }
 
-  private static func file(_ path: String, in folder: URL, origin: ViewerItem.Origin, turn: Int?, call: String) -> ViewerItem {
+  /// The images in a transcript's main thread, in order: each turn's prompt images, and each call's returned images. A
+  /// `preview_start` call's picture is its page's.
+  static func images(in transcript: Transcript) -> [ViewerImage] {
+    var images: [ViewerImage] = []
+
+    func add(_ blocks: [ContentBlock], id: String, name: String, isAttached: Bool) {
+      for (index, block) in blocks.enumerated() {
+        guard case .image(.base64(let data, _)) = block else { continue }
+
+        images.append(ViewerImage(thumbnail: Thumbnail(id: "\(id)/\(index)", data: data), name: name, isAttached: isAttached))
+      }
+    }
+
+    let attached = String(localized: .viewerHomeAttachedImage)
+
+    for turn in transcript.turns {
+      if let prompt = turn.prompt { add(prompt, id: "\(turn.id)/prompt", name: attached, isAttached: true) }
+
+      for (index, item) in turn.items.enumerated() {
+        switch item.content {
+        case .prompt(let blocks, _, _):
+          add(blocks, id: "\(turn.id)/\(index)", name: attached, isAttached: true)
+        case .toolCall(let id):
+          guard let call = transcript.toolCall(id), call.name != previewToolName else { continue }
+
+          let names = phraseNames(call.name, input: call.input)
+          let target = toolTarget(call.name, input: call.input)
+          add(call.result ?? [], id: id, name: target.isEmpty ? toolPhrase(for: names.count == 1 ? names[0] : call.name).past : target, isAttached: false)
+        default:
+          break
+        }
+      }
+    }
+
+    return images
+  }
+
+  private static func file(_ path: String, in folder: URL, origin: ViewerItem.Origin, turn: Int?) -> ViewerItem {
     let url = FilePaths.resolve(path, in: folder)
 
-    return ViewerItem(id: fileId(url), kind: .file, origin: origin, address: url.path, turn: turn, call: call)
+    return ViewerItem(id: fileId(url), kind: .file, origin: origin, address: url.path, turn: turn)
   }
 }

@@ -771,149 +771,6 @@
         }
       }
     },
-    "gallery.attachedImage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attached Image"
-          }
-        }
-      }
-    },
-    "gallery.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Images or Files"
-          }
-        }
-      }
-    },
-    "gallery.group.kind": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Group by Kind"
-          }
-        }
-      }
-    },
-    "gallery.group.none": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Groups"
-          }
-        }
-      }
-    },
-    "gallery.group.source": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Group by Source"
-          }
-        }
-      }
-    },
-    "gallery.kind.files": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Files"
-          }
-        }
-      }
-    },
-    "gallery.kind.images": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Images"
-          }
-        }
-      }
-    },
-    "gallery.kind.pages": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pages"
-          }
-        }
-      }
-    },
-    "gallery.source.attached": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attached"
-          }
-        }
-      }
-    },
-    "gallery.source.previewed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previewed"
-          }
-        }
-      }
-    },
-    "gallery.source.sent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sent"
-          }
-        }
-      }
-    },
-    "gallery.source.shown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shown"
-          }
-        }
-      }
-    },
-    "gallery.source.toolResults": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tool Results"
-          }
-        }
-      }
-    },
     "history.search": {
       "extractionState": "manual",
       "localizations": {
@@ -1981,17 +1838,6 @@
         }
       }
     },
-    "menu.view.hideGallery": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Gallery"
-          }
-        }
-      }
-    },
     "menu.view.hideLastPrompt": {
       "extractionState": "manual",
       "localizations": {
@@ -2142,17 +1988,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Filter Bar"
-          }
-        }
-      }
-    },
-    "menu.view.showGallery": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Gallery"
           }
         }
       }
@@ -4456,17 +4291,6 @@
         }
       }
     },
-    "toolbar.gallery": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gallery"
-          }
-        }
-      }
-    },
     "toolbar.planUsage": {
       "extractionState": "manual",
       "localizations": {
@@ -4808,6 +4632,28 @@
         }
       }
     },
+    "viewer.home.attached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attached"
+          }
+        }
+      }
+    },
+    "viewer.home.attachedImage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attached Image"
+          }
+        }
+      }
+    },
     "viewer.home.fromClaude": {
       "extractionState": "manual",
       "localizations": {
@@ -4826,6 +4672,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opened by You"
+          }
+        }
+      }
+    },
+    "viewer.home.toolResults": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tool Results"
           }
         }
       }

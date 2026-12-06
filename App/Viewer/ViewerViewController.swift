@@ -90,7 +90,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   private func selectedMenuItems() -> [NSMenuItem] { viewer.flatMap { viewer in viewer.selectedId.map(viewer.menuItems) } ?? [] }
 
   private func showing(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerContent.Showing {
-    guard let selected else { return .home(viewer.kept, viewer.thumbnails) }
+    guard let selected else { return .home(viewer.kept, viewer.images, viewer.thumbnails) }
 
     if selected.kind == .file { return .file(URL(filePath: selected.address)) }
 

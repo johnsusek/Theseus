@@ -8,7 +8,7 @@ final class ViewerContent: NSView {
     /// A page that has gone cold while its Viewer is off screen. It loads again when the Viewer shows.
     case cold(ViewerItem)
     case file(URL)
-    case home([ViewerItem], ViewerThumbnails)
+    case home([ViewerItem], [ViewerImage], ViewerThumbnails)
   }
 
   let file = ViewerFileView()
@@ -63,8 +63,8 @@ final class ViewerContent: NSView {
     case .file(let url):
       file.show(url)
       shown = file
-    case .home(let items, let thumbnails):
-      home.show(items, thumbnails: thumbnails)
+    case .home(let items, let images, let thumbnails):
+      home.show(items, images: images, thumbnails: thumbnails)
       shown = home
     }
 

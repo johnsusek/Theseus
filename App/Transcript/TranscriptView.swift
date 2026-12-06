@@ -599,60 +599,6 @@ final class TranscriptView: NSView {
     textView.scroll(NSPoint(x: 0, y: max(0, frame.minY - 8) - scrollView.contentInsets.top))
   }
 
-  // MARK: Gallery
-
-  /// Where a Gallery item sits in the transcript, in this view's coordinates: its thumbnail, or the right end of its line or its card,
-  /// while on screen; otherwise the edge it is off.
-  func galleryPlace(of item: GalleryItem) -> GalleryPlace {
-    if let view = thumbnailView(item.id), !view.visibleRect.isEmpty { return .onScreen(convert(view.bounds, from: view)) }
-
-    let length = textView.textStorage?.length ?? 0
-    guard let id = galleryElement(of: item), let range = text.range(of: id, in: length) else { return .below }
-    guard let content = textView.textContentStorage, let viewport = textView.textLayoutManager?.textViewportLayoutController.viewportRange else { return .below }
-
-    // Measuring an element far off screen would lay out everything between, so the viewport's text range settles those.
-    if NSMaxRange(range) <= content.offset(from: content.documentRange.location, to: viewport.location) { return .above }
-
-    if range.location >= content.offset(from: content.documentRange.location, to: viewport.endLocation) { return .below }
-
-    let visible = textView.visibleRect
-    guard let frame = frame(of: id) else { return .below }
-
-    if frame.maxY < visible.minY { return .above }
-
-    if frame.minY > visible.maxY { return .below }
-
-    let size = TranscriptStyle.thumbnailSize
-    let rect = frame.height > size.height * 1.5 ? frame : CGRect(x: textView.textContainerOrigin.x + renderer.columnWidth - size.width, y: frame.midY - size.height / 2, width: size.width, height: size.height)
-    return .onScreen(convert(rect, from: textView))
-  }
-
-  /// A transcript thumbnail while it is laid out.
-  func thumbnailView(_ id: String) -> ThumbnailView? { views(ThumbnailView.self).first { $0.thumbnailId == id } }
-
-  /// Puts an item's line in the middle of the view, for an item opened from the Gallery.
-  func reveal(_ item: GalleryItem) {
-    guard let frame = galleryElement(of: item).flatMap(frame(of:)) else { return }
-
-    isPinned = false
-    textView.scroll(NSPoint(x: 0, y: max(-scrollView.contentInsets.top, frame.midY - scrollView.contentView.bounds.height / 2)))
-    isPinned = isAtBottom
-  }
-
-  /// The element an item shows in: its own, or the folded group row its call is in, or its turn's first.
-  private func galleryElement(of item: GalleryItem) -> String? {
-    let length = textView.textStorage?.length ?? 0
-
-    if let anchor = item.anchors.first(where: { text.range(of: $0, in: length) != nil }) { return anchor }
-
-    // A group is named for its first call, the nearest one at or before the item's that has a group row.
-    if let call = item.call, let calls = input.transcript.turns.first(where: { $0.id == item.turn })?.toolCallIds, let end = calls.firstIndex(of: call) {
-      if let group = calls[...end].reversed().first(where: { text.range(of: "group/\($0)", in: length) != nil }) { return "group/\(group)" }
-    }
-
-    return text.firstElement(of: item.turn)?.id
-  }
-
   /// Pins the view to the bottom again, for a prompt the user just sent.
   func followBottom() {
     isPinned = true

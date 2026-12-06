@@ -141,11 +141,9 @@ final class ClockView: NSTextField {
 
 /// An image a tool call returned or a prompt holds, cropped to fill a small rounded frame, which shows the image larger when clicked.
 final class ThumbnailView: NSView {
-  let thumbnailId: String
   private let onClick: () -> Void
 
   init(_ thumbnail: Thumbnail, size: NSSize, onClick: @escaping () -> Void) {
-    thumbnailId = thumbnail.id
     self.onClick = onClick
     super.init(frame: NSRect(origin: .zero, size: size))
     wantsLayer = true

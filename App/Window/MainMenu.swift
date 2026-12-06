@@ -146,7 +146,6 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       ]),
       item(.menuViewShowSendButton, #selector(AppDelegate.toggleSendButton(_:))),
       .separator(),
-      item(.menuViewShowGallery, #selector(ConversationController.toggleGallery(_:)), "g", [.control]),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
       item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),

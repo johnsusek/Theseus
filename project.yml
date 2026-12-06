@@ -114,7 +114,6 @@ targets:
       - path: App/Browser/BrowserKeys.swift
       - path: App/Prompt/Favorites.swift
       - path: App/FilePaths.swift
-      - path: App/Gallery/GalleryItems.swift
       - path: App/Files/FileMarks.swift
       - path: App/Files/TreeWatcher.swift
       - path: App/Localizable.xcstrings
