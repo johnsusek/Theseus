@@ -292,7 +292,7 @@ final class Viewer: NSObject {
     update()
   }
 
-  func reopenClosedTab() {
+  @objc func reopenClosedViewerTab(_ sender: Any?) {
     guard let id = tabs.popClosed() else { return NSSound.beep() }
 
     tabs.open(tabItem(id))
@@ -300,7 +300,7 @@ final class Viewer: NSObject {
   }
 
   /// Opens the start page with the keyboard in the address field, where an address typed loads in its place.
-  func newTab() {
+  @objc func newViewerTab(_ sender: Any?) {
     tabs.openHome()
     show()
     refresh()

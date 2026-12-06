@@ -24,8 +24,6 @@ extension Viewer: NSMenuItemValidation {
     viewController.focusAddress()
   }
 
-  @objc func newViewerTab(_ sender: Any?) { newTab() }
-
   @objc func closeViewerTab(_ sender: Any?) {
     if let selection = tabs.selection { closeTab(selection) }
   }
@@ -45,8 +43,6 @@ extension Viewer: NSMenuItemValidation {
 
     if let nearest = items[index...].first(where: { !$0.isPinned }) ?? items[..<index].last(where: { !$0.isPinned }) { present(nearest.id) }
   }
-
-  @objc func reopenClosedViewerTab(_ sender: Any?) { reopenClosedTab() }
 
   @objc func showNextViewerTab(_ sender: Any?) { step(1) }
 
