@@ -297,7 +297,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     button.setAccessibilityLabel(label)
     button.isEnabled = !isLocked && (stops || !isDraftEmpty)
     button.isHidden = !stops && !PromptSettings.shared.showsSendButton
-    menus.isHidden = !showsMenus || !isDraftEmpty
+    menus.isHidden = !showsMenus
     layoutInline()
   }
 
