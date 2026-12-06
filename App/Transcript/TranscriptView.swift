@@ -550,11 +550,12 @@ final class TranscriptView: NSView {
   private func contextItems(at offset: Int) -> [NSMenuItem] {
     var source: CopySource?
     var file: String?
+    let element = text.element(at: offset)
 
-    switch text.element(at: offset)?.kind {
+    switch element?.kind {
     case .prompt(let text, _, let files, _): source = CopySource(title: "Copy Prompt", text: PromptAttachment.text(text, paths: files.map(\.path)))
     case .notice(_, _, let text) where !text.isEmpty: source = CopySource(title: "Copy Prompt", text: text)
-    case .reply(let text): source = CopySource(title: "Copy Reply", text: text)
+    case .reply(let text): source = CopySource(title: "Copy Reply", text: element?.source ?? text)
     case .tool(let row):
       source = row.copy
       file = row.file

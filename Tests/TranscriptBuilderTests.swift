@@ -616,6 +616,21 @@ struct TranscriptBuilderTests {
     ])
   }
 
+  @Test func replyKeepsItsDetailsBlocksAsItsCopySource() throws {
+    let reply = "Before.\n\n<details>\n<summary>More</summary>\n\nHidden.\n</details>\n\nAfter."
+    let transcript = try transcript([prompt("Go"), said(reply), finished()])
+    var builder = makeBuilder()
+    func shown() throws -> TranscriptElement { try #require(builder.elements(for: TranscriptInput(transcript: transcript)).first { $0.shape.hasPrefix("reply(") }) }
+
+    let toggle = try "\(shown().id)/details0"
+    #expect(try shown().shape == "reply(Before.\n\n[\u{25B8} More](\(toggleScheme):\(toggle))\n\nAfter.)")
+    #expect(try shown().source == reply)
+
+    builder.toggle(toggle)
+    #expect(try shown().shape == "reply(Before.\n\n[\u{25BE} More](\(toggleScheme):\(toggle))\n\nHidden.\n\nAfter.)")
+    #expect(try shown().source == reply)
+  }
+
   @Test func shellRunsShowAFailedExitCodeAndUnwrapSavedOutput() throws {
     let saved = "<bash-input>cat big.log</bash-input><bash-stdout><persisted-output>\nOutput too large (2MB). Full output saved to: /tmp/out.txt\n\nPreview (first 2KB):\nline 1\n</persisted-output></bash-stdout><bash-stderr></bash-stderr>"
     let remote = prompt("<bash-stdout></bash-stdout><bash-stderr>no such file</bash-stderr><bash-exit-code>1</bash-exit-code>", at: "10:01:00")

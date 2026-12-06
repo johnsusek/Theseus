@@ -147,6 +147,8 @@ struct TranscriptElement: Equatable, Identifiable {
   /// Points of space above.
   var spacing = 18.0
   var box: BoxSlot?
+  /// A reply's markdown as Claude wrote it, which Copy Reply takes because the text shown has links in place of its `<details>` blocks.
+  var source: String?
 }
 
 /// A row of the task list card: a step of the desktop app's `update_plan` list, or a task from the CLI's task list.
@@ -999,7 +1001,7 @@ struct TranscriptBuilder {
       let piece = rest.trimmingCharacters(in: .whitespacesAndNewlines)
       let pieceId = pieces == 0 ? id : "\(id)/\(pieces)"
 
-      if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieceId, kind: .reply(details(piece, id: pieceId)))) }
+      if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieceId, kind: .reply(details(piece, id: pieceId)), source: piece)) }
     case .thought(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines))))
     case .prompt(let id, let text, let images, let origin, let handback):

@@ -148,6 +148,11 @@ final class TranscriptTextView: NSTextView {
 
     text.removeAttribute(.attachment, range: NSRange(location: 0, length: text.length))
 
+    // A `<details>` summary's link only opens its block in this view, so the rich text leaves the link out.
+    text.enumerateAttribute(.link, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+      if (value as? URL)?.scheme == toggleScheme { text.removeAttribute(.link, range: range) }
+    }
+
     // A table row reads as its cells, each whole, rather than as its wrapped lines.
     text.enumerateAttribute(.copyText, in: NSRange(location: 0, length: text.length), options: .reverse) { value, range, _ in
       guard let value = value as? String, let copy = value.split(separator: "\u{1F}", maxSplits: 1, omittingEmptySubsequences: false).last else { return }
