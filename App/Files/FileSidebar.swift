@@ -34,7 +34,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private(set) var listings: [String: [FileNode]] = [:]
   private var watchers: [String: Task<Void, Never>] = [:]
   /// Files git has changes to and the folders holding them.
-  private var changed: Set<String> = []
+  private var changed: [String: FileChange] = [:]
   private var changedOnly = false
   /// Paths whose name contains the filter field's text, the folders holding them and everything in a matching folder; nil while the
   /// field is empty.
@@ -273,7 +273,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private func visible(_ path: String) -> [FileNode] {
     var nodes = listings[path] ?? []
 
-    if changedOnly { nodes = nodes.filter { changed.contains($0.path) } }
+    if changedOnly { nodes = nodes.filter { changed[$0.path] != nil } }
 
     if let matches { nodes = nodes.filter { matches.contains($0.path) } }
 
@@ -343,7 +343,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
   private func show(_ node: FileNode, in cell: FileCell) {
     let dimmed = node.entry.isHidden || node.name.hasPrefix(".") || isIgnored(node.path, in: ignored, root: rootPath)
-    cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, marked: changed.contains(node.path))
+    cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path])
   }
 
   // MARK: Outline
@@ -413,10 +413,10 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   }
 }
 
-/// A file row: icon, name, and a dot when Claude changed the file or something inside the folder.
+/// A file row: icon, name, and a dot colored by how git sees the file or what changed inside the folder.
 final class FileCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("FileCell")
-  private let mark = NSImageView(image: NSImage(systemSymbolName: "circle.fill", accessibilityDescription: String(localized: .filesEdited)) ?? NSImage())
+  private let mark = NSImageView(image: NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil) ?? NSImage())
 
   init() {
     super.init(frame: .zero)
@@ -427,8 +427,6 @@ final class FileCell: NSTableCellView {
     name.cell?.isScrollable = false
     name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     mark.symbolConfiguration = .init(pointSize: 6, weight: .regular)
-    mark.contentTintColor = .systemOrange
-    mark.toolTip = String(localized: .filesEdited)
     mark.setContentHuggingPriority(.required, for: .horizontal)
     imageView = icon
     textField = name
@@ -454,14 +452,17 @@ final class FileCell: NSTableCellView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("FileCell is built in code") }
 
-  func show(name: String, icon: NSImage, dimmed: Bool, marked: Bool) {
+  func show(name: String, icon: NSImage, dimmed: Bool, change: FileChange?) {
     guard textField?.currentEditor() == nil else { return }
 
     textField?.stringValue = name
     textField?.textColor = dimmed ? .tertiaryLabelColor : .labelColor
     imageView?.image = icon
     imageView?.alphaValue = dimmed ? 0.5 : 1
-    mark.isHidden = !marked
+    mark.isHidden = change == nil
+    mark.contentTintColor = change?.color
+    mark.toolTip = change?.title
+    mark.setAccessibilityLabel(change?.title)
   }
 }
 

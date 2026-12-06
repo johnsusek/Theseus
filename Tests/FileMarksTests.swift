@@ -5,9 +5,9 @@ struct FileMarksTests {
   let root = URL(filePath: "/Users/me/project", directoryHint: .isDirectory)
 
   @Test func changedFilesMarkTheirFoldersUpToTheRoot() {
-    let marked = markedPaths(["/Users/me/project/App/Files/Tree.swift", "/Users/me/project/README.md", "/Users/me/other/Notes.md"], root: root)
+    let marked = markedPaths(["/Users/me/project/App/Files/Tree.swift": .added, "/Users/me/project/App/Main.swift": .deleted, "/Users/me/project/README.md": .renamed, "/Users/me/other/Notes.md": .added], root: root)
 
-    #expect(marked == ["/Users/me/project/App/Files/Tree.swift", "/Users/me/project/App/Files", "/Users/me/project/App", "/Users/me/project/README.md"])
+    #expect(marked == ["/Users/me/project/App/Files/Tree.swift": .added, "/Users/me/project/App/Files": .added, "/Users/me/project/App/Main.swift": .deleted, "/Users/me/project/App": .modified, "/Users/me/project/README.md": .renamed])
   }
 
   @Test func ignoredFoldersCoverEverythingInside() {
@@ -20,10 +20,10 @@ struct FileMarksTests {
   }
 
   @Test func uncommittedPathsTakeOffThePrefixAndSkipRenameOrigins() {
-    let output = " M Theseus/App/Tree.swift\0R  Theseus/New.swift\0Theseus/Old.swift\0?? Theseus/notes/a.md\0 M Engine/Other.swift\0"
+    let output = " M Theseus/App/Tree.swift\0R  Theseus/New.swift\0Theseus/Old.swift\0?? Theseus/notes/a.md\0A  Theseus/b.md\0 D Theseus/c.md\0 M Engine/Other.swift\0"
     let paths = uncommittedPaths(output, prefix: "Theseus/", root: root)
 
-    #expect(paths == ["/Users/me/project/App/Tree.swift", "/Users/me/project/New.swift", "/Users/me/project/notes/a.md"])
+    #expect(paths == ["/Users/me/project/App/Tree.swift": .modified, "/Users/me/project/New.swift": .renamed, "/Users/me/project/notes/a.md": .added, "/Users/me/project/b.md": .added, "/Users/me/project/c.md": .deleted])
   }
 
   @Test func searchKeepsMatchingFilesTheirFoldersAndMatchingFoldersWhole() throws {

@@ -1,16 +1,61 @@
-import Foundation
+import AppKit
 
-/// The paths the file tree marks for `changed` absolute file paths: each file under `root`, and every folder between it and `root`,
-/// so a collapsed folder shows that something inside it changed.
-func markedPaths(_ changed: [String], root: URL) -> Set<String> {
+/// How git sees an uncommitted file.
+enum FileChange: Equatable {
+  case added, modified, deleted, renamed
+
+  /// The kind for a `git status --porcelain` XY code: untracked counts as added, and a file both renamed and edited as renamed.
+  init(status: Substring) {
+    if status == "??" || status.contains("A") {
+      self = .added
+    } else if status.contains("D") {
+      self = .deleted
+    } else if status.contains("R") || status.contains("C") {
+      self = .renamed
+    } else {
+      self = .modified
+    }
+  }
+
+  var color: NSColor {
+    switch self {
+      case .added: .systemGreen
+      case .modified: .systemOrange
+      case .deleted: .systemRed
+      case .renamed: .systemBlue
+    }
+  }
+
+  var title: String {
+    switch self {
+      case .added: String(localized: .filesAdded)
+      case .modified: String(localized: .filesEdited)
+      case .deleted: String(localized: .filesDeleted)
+      case .renamed: String(localized: .filesRenamed)
+    }
+  }
+}
+
+/// The marks the file tree shows for `changed` absolute file paths: each file under `root` with its own kind, and every folder between
+/// it and `root`, so a collapsed folder shows that something inside it changed. A folder takes its files' kind when they share one,
+/// and shows as modified when they differ.
+func markedPaths(_ changed: [String: FileChange], root: URL) -> [String: FileChange] {
   let rootPath = root.standardizedFileURL.path
-  var marked: Set<String> = []
+  var marked: [String: FileChange] = [:]
 
-  for path in changed {
+  for (path, change) in changed {
     var url = URL(filePath: path).standardizedFileURL
     guard url.path.hasPrefix(rootPath + "/") else { continue }
 
-    while url.path.count > rootPath.count, marked.insert(url.path).inserted {
+    marked[url.path] = change
+    url = url.deletingLastPathComponent()
+
+    while url.path.count > rootPath.count {
+      let folder = marked[url.path]
+      let merged = folder == nil || folder == change ? change : .modified
+      guard folder != merged else { break }
+
+      marked[url.path] = merged
       url = url.deletingLastPathComponent()
     }
   }
@@ -63,7 +108,7 @@ func matchingPaths(_ query: String, root: URL, skipped: Set<String>, limit: Int 
 
     if matchedFolder == nil, (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { matchedFolder = path }
 
-    found.formUnion(markedPaths([path], root: root))
+    found.formUnion(markedPaths([path: .modified], root: root).keys)
 
     if found.count >= limit { break }
   }
@@ -74,9 +119,9 @@ func matchingPaths(_ query: String, root: URL, skipped: Set<String>, limit: Int 
 /// The absolute paths under `root` in the output of `git status --porcelain=v1 -z --untracked-files=all -- .` run there: staged,
 /// unstaged and untracked. Status paths start at the repository's top, so `prefix` (from `git rev-parse --show-prefix`) is taken off
 /// each. A rename or copy names its new path, then its old one, which is skipped.
-func uncommittedPaths(_ output: String, prefix: String, root: URL) -> [String] {
+func uncommittedPaths(_ output: String, prefix: String, root: URL) -> [String: FileChange] {
   let base = root.standardizedFileURL
-  var paths: [String] = []
+  var paths: [String: FileChange] = [:]
   var skipsNext = false
 
   for entry in output.split(separator: "\0") {
@@ -92,7 +137,7 @@ func uncommittedPaths(_ output: String, prefix: String, root: URL) -> [String] {
     let path = entry.dropFirst(3)
     guard path.hasPrefix(prefix) else { continue }
 
-    paths.append(base.appending(path: String(path.dropFirst(prefix.count))).standardizedFileURL.path)
+    paths[base.appending(path: String(path.dropFirst(prefix.count))).standardizedFileURL.path] = FileChange(status: status)
   }
 
   return paths

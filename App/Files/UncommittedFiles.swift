@@ -6,7 +6,7 @@ import Subprocess
 /// whose file would set off another change.
 @MainActor @Observable
 final class UncommittedFiles {
-  private(set) var paths: [String] = []
+  private(set) var paths: [String: FileChange] = [:]
   @ObservationIgnored private var watch: Task<Void, Never>?
 
   init(root: URL) {
@@ -22,7 +22,7 @@ final class UncommittedFiles {
         let status = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."]), output: .string(limit: 1 << 22), error: .discarded)
         guard !Task.isCancelled, let self else { return }
 
-        let paths = status?.terminationStatus.isSuccess == true ? uncommittedPaths(status?.standardOutput ?? "", prefix: lines[1], root: root) : []
+        let paths = status?.terminationStatus.isSuccess == true ? uncommittedPaths(status?.standardOutput ?? "", prefix: lines[1], root: root) : [:]
 
         if paths != self.paths { self.paths = paths }
       }

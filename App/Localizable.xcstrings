@@ -683,6 +683,17 @@
         }
       }
     },
+    "files.added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added"
+          }
+        }
+      }
+    },
     "files.changedOnly": {
       "extractionState": "manual",
       "localizations": {
@@ -690,6 +701,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Only Changed"
+          }
+        }
+      }
+    },
+    "files.deleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted"
           }
         }
       }
@@ -756,6 +778,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename"
+          }
+        }
+      }
+    },
+    "files.renamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renamed"
           }
         }
       }
