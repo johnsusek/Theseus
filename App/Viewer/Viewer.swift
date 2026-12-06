@@ -67,8 +67,11 @@ final class Viewer: NSObject {
     syncPins()
   }
 
+  /// A pinned page that is cold here follows where another Viewer left it, so this Viewer's next save does not put the old address back.
   @objc private func pinsChanged() {
-    guard tabs.group.items.filter(\.isPinned).map(\.id) != store.pinned(in: conversation.project).map(\.id) else { return }
+    let pinned = store.pinned(in: conversation.project)
+    let hasMoved = pinned.contains { livePage(for: $0.id) == nil && places[$0.id] != $0 }
+    guard hasMoved || tabs.group.items.filter(\.isPinned).map(\.id) != pinned.map(\.id) else { return }
 
     syncPins()
     update()
