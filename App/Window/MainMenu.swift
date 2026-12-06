@@ -205,6 +205,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
     item(.menuSessionArchive, #selector(ProjectWindowController.toggleArchived(_:))),
     .separator(),
     item(.menuSessionStop, #selector(ConversationController.stopSession(_:)), "."),
+    item(.menuSessionCompact, #selector(ConversationController.compactConversation(_:))),
     .separator(),
     sessionSubmenu(.favoritesMenu, .favorites),
     sessionSubmenu(.menuSessionModel, .model),

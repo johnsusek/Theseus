@@ -1,6 +1,13 @@
 import AppKit
 
-/// A popover's list of meters, for the context ring and the plan usage ring: an optional header with a link at its trailing edge,
+/// A button at the trailing edge of a meter list's first line.
+struct MeterListAction {
+  var title: String
+  var symbol: String?
+  var run: () -> Void
+}
+
+/// A popover's list of meters, for the context ring and the plan usage ring: an optional header with an action at its trailing edge,
 /// then each meter's title, detail and value on one line over a bar in its level's color.
 final class MeterListController: NSViewController {
   var header: String? {
@@ -9,8 +16,11 @@ final class MeterListController: NSViewController {
     }
   }
 
-  /// Opens in the browser from the header's trailing edge.
-  var link: (title: String, url: URL)?
+  var action: MeterListAction?
+
+  var isActionEnabled = true {
+    didSet { actionButton?.isEnabled = isActionEnabled }
+  }
 
   var rows: [MeterRow] = [] {
     didSet {
@@ -19,6 +29,7 @@ final class MeterListController: NSViewController {
   }
 
   private let stack = NSStackView()
+  private weak var actionButton: NSButton?
 
   override func loadView() {
     stack.orientation = .vertical
@@ -33,16 +44,18 @@ final class MeterListController: NSViewController {
   private func build() {
     for view in stack.arrangedSubviews { view.removeFromSuperview() }
 
-    if let header {
-      let title = label(header, color: .secondaryLabelColor)
-      var line: [NSView] = [title]
+    if header != nil || action != nil {
+      var line: [NSView] = [label(header ?? "", color: .secondaryLabelColor)]
 
-      if let link {
-        let button = NSButton(title: link.title, image: NSImage(systemSymbolName: "arrow.right", accessibilityDescription: nil)!, target: self, action: #selector(openLink))
+      if let action {
+        let button = NSButton(title: action.title, target: self, action: #selector(runAction))
+        button.image = action.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         button.isBordered = false
         button.imagePosition = .imageTrailing
         button.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
         button.contentTintColor = .labelColor
+        button.isEnabled = isActionEnabled
+        actionButton = button
         line.append(button)
       }
 
@@ -99,11 +112,7 @@ final class MeterListController: NSViewController {
     return label
   }
 
-  @objc private func openLink() {
-    guard let link else { return }
-
-    NSWorkspace.shared.open(link.url)
-  }
+  @objc private func runAction() { action?.run() }
 }
 
 /// A thin capsule filled from the leading edge to `fraction` in `color`, over a faint track.

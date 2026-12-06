@@ -1409,6 +1409,17 @@
         }
       }
     },
+    "menu.session.compact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact"
+          }
+        }
+      }
+    },
     "menu.session.deny": {
       "extractionState": "manual",
       "localizations": {

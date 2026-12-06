@@ -433,6 +433,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     host.runInTerminal(sender.block.code, in: folder)
   }
 
+  /// A conversation with a turn whose process is free can compact, which the CLI's `/compact` does.
+  var canCompact: Bool { !isBlank && session?.owner == nil && session?.agent == nil && !isBusy }
+
+  /// Session > Compact and the context popover's Compact: summarizes the conversation so far to free its context.
+  @objc func compactConversation(_ sender: Any?) {
+    guard canCompact else { return NSSound.beep() }
+
+    send("/compact")
+  }
+
   @objc func stopSession(_ sender: Any?) {
     guard let live = session?.live else { return }
 
@@ -664,6 +674,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return canPick && (pickedFast || pickedModel?.supportsFastMode == true)
     case #selector(stopSession(_:)):
       return isBusy
+    case #selector(compactConversation(_:)):
+      return canCompact
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):
       let isQuestion = content.transcript.oldestRequestKind == .question
       let isAllow = menuItem.action == #selector(allowRequest(_:))

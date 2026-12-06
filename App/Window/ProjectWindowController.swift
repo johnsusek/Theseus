@@ -289,7 +289,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     guard let item = sender as? NSToolbarItem else { return }
 
     let list = MeterListController()
-    list.link = (String(localized: .planUsageSeeAll), URL(string: "https://claude.ai/settings/usage")!)
+    list.action = MeterListAction(title: String(localized: .planUsageSeeAll), symbol: "arrow.right") { NSWorkspace.shared.open(URL(string: "https://claude.ai/settings/usage")!) }
     planPopover.open(list) { popover in
       keepCurrent(list) { [unowned self] list in
         let meter = planMeter
@@ -326,9 +326,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     guard let item = sender as? NSToolbarItem else { return }
 
     let list = MeterListController()
+    list.action = MeterListAction(title: String(localized: .menuSessionCompact)) { [unowned self] in
+      contextPopover.popover?.close()
+      current?.compactConversation(nil)
+    }
 
     contextPopover.open(list) { popover in
-      keepCurrent(list) { [unowned self] list in list.rows = shownContext.meter.rows(shownContext.categories) }
+      keepCurrent(list) { [unowned self] list in
+        list.rows = shownContext.meter.rows(shownContext.categories)
+        list.isActionEnabled = current?.canCompact == true
+      }
       popover.show(relativeTo: item)
     }
   }
