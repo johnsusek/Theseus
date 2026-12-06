@@ -519,6 +519,8 @@ final class ProjectSplitController: NSSplitViewController {
   private let filesItem: NSSplitViewItem
   /// The first window's sidebar starts 300 points wide once the split view has a width; later ones take the last width set.
   private var placesSidebar = !UserDefaults.standard.bool(forKey: ProjectSplitController.placedSidebarKey)
+  /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it closes the files sidebar.
+  private var filteredByUncommitted = false
 
   init(project: URL, servers: WindowServers, runner: PreviewServers) {
     self.project = project
@@ -605,17 +607,29 @@ final class ProjectSplitController: NSSplitViewController {
     window.widen(by: filesPanel.view.frame.width + splitView.dividerThickness)
   }
 
-  /// The toolbar's uncommitted item: the files sidebar narrowed to the changed files, or closed when it already shows them.
+  /// The toolbar's uncommitted item: the files sidebar narrowed to the changed files, or closed when it already shows them. Closing
+  /// takes the filter off again unless the user put it on.
   @objc func showUncommitted(_ sender: Any?) {
-    if !filesItem.isCollapsed, filters.changedFilesOnly { return toggleInspector(sender) }
+    if !filesItem.isCollapsed, filters.changedFilesOnly {
+      if filteredByUncommitted { filters.changedFilesOnly = false }
 
-    filters.changedFilesOnly = true
+      filteredByUncommitted = false
+      return toggleInspector(sender)
+    }
+
+    if !filters.changedFilesOnly {
+      filters.changedFilesOnly = true
+      filteredByUncommitted = true
+    }
 
     if filesItem.isCollapsed { toggleInspector(sender) }
   }
 
   /// Narrows the files sidebar to the files git has changes to, or shows every file again.
-  @objc func toggleChangedFiles(_ sender: Any?) { filters.changedFilesOnly.toggle() }
+  @objc func toggleChangedFiles(_ sender: Any?) {
+    filteredByUncommitted = false
+    filters.changedFilesOnly.toggle()
+  }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
     if item.action == #selector(toggleChangedFiles(_:)) {
