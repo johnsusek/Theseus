@@ -31,7 +31,8 @@ packages:
     url: https://github.com/johnsusek/FolderKit
     exactVersion: 0.3.0
   TabKit:
-    path: ../TabKit
+    url: https://github.com/johnsusek/TabKit
+    exactVersion: 0.1.0
 schemes:
   Theseus:
     build:
