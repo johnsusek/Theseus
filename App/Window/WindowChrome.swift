@@ -189,7 +189,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       let count = split.uncommitted.paths.count
       let summary = count == 1 ? String(localized: .toolbarUncommittedOne) : String(localized: .toolbarUncommittedMany(count: count))
       item.isHidden = count == 0
-      item.image = countImage(count, symbol: "plus.forwardslash.minus", label: summary)
+      item.image = countImage(count, symbol: "document.text", label: summary)
       item.toolTip = summary
     }
     return item
@@ -295,7 +295,7 @@ func usageRing(_ fraction: Double, color: NSColor, number: Int? = nil, isFull: B
     guard let number, let context = NSGraphicsContext.current?.cgContext else { return true }
 
     // Centered on the digits' ink, since the advance width leaves more space after the last digit than before the first.
-    let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 7, weight: .semibold, width: .condensed), NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]
+    let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 7, weight: .medium, width: .condensed), NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]
     let line = CTLineCreateWithAttributedString(NSAttributedString(string: "\(number)", attributes: attributes))
     let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
     NSColor.labelColor.setFill()
