@@ -1218,6 +1218,9 @@ struct TranscriptBuilder {
     }
 
     if let task = context.agents[id], !task.isBackground {
+      // While it runs, the summary is the agent's own one-line status; once it ends, it is the final report.
+      if task.status.isActive, let summary = task.summary { notes.append(summary) }
+
       if let type = task.subagentType { notes.append(type) }
 
       if let usage = task.usage {
