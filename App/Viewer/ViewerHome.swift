@@ -24,7 +24,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private var sections: [(title: String, entries: [Entry])] = []
   private var pictures: [String: NSImage] = [:]
   /// What Quick Look steps through: the images on the page in order.
-  fileprivate var previews: [(id: String, url: URL)] = []
+  fileprivate var previews: [ImagePreview] = []
   private var version = -1
   private weak var thumbnails: ViewerThumbnails?
 
@@ -154,11 +154,11 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   private func quickLook(_ image: ViewerImage) {
     previews = sections.flatMap(\.entries).compactMap { entry in
-      guard case .image(let image) = entry, let url = image.thumbnail.previewURL else { return nil }
+      guard case .image(let image) = entry else { return nil }
 
-      return (image.id, url)
+      return ImagePreview(image.thumbnail)
     }
-    guard let start = previews.firstIndex(where: { $0.id == image.id }), let panel = QLPreviewPanel.shared() else { return NSSound.beep() }
+    guard let start = previews.firstIndex(where: { $0.thumbnail.id == image.id }), let panel = QLPreviewPanel.shared() else { return NSSound.beep() }
 
     window?.makeFirstResponder(collection)
 
@@ -203,9 +203,9 @@ extension ViewerHome: @preconcurrency QLPreviewPanelDataSource, @preconcurrency 
 
   func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previews.count }
 
-  func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! { previews[index].url as NSURL }
+  func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! { previews[index] }
 
   func previewPanel(_ panel: QLPreviewPanel!, sourceFrameOnScreenFor item: (any QLPreviewItem)!) -> NSRect {
-    previews.first { $0.url == item.previewItemURL }.flatMap { iconFrame($0.id) } ?? .zero
+    (item as? ImagePreview).flatMap { iconFrame($0.thumbnail.id) } ?? .zero
   }
 }

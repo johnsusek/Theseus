@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import ImageIO
+import Quartz
 import UniformTypeIdentifiers
 
 /// A view in the transcript whose colors follow whether its window is main.
@@ -184,6 +185,15 @@ extension Thumbnail {
       return nil
     }
   }
+}
+
+/// An image as a Quick Look item. Its file is written when the panel first asks where it is, so a list of every image costs nothing until one shows.
+final class ImagePreview: NSObject, QLPreviewItem {
+  let thumbnail: Thumbnail
+  /// Nil when the file could not be written.
+  lazy var previewItemURL: URL? = thumbnail.previewURL
+
+  init(_ thumbnail: Thumbnail) { self.thumbnail = thumbnail }
 }
 
 /// An image SendUserFile showed the user, at half its pixel size, fit to at most 520 x 400 points. A click opens Quick Look.

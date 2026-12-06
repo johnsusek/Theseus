@@ -130,21 +130,21 @@ final class TranscriptView: NSView {
               return Thumbnail(id: "\(callId)/\(index)", data: data)
             }
           }
-          let previews = (images.contains(thumbnail) ? images : [thumbnail]).compactMap { image in image.previewURL.map { (image, $0) } }
-          textView.quickLook(previews.map(\.1), at: previews.firstIndex { $0.0 == thumbnail } ?? 0)
+          let shown = images.contains(thumbnail) ? images : [thumbnail]
+          textView.quickLook(shown.map(ImagePreview.init), at: shown.firstIndex(of: thumbnail) ?? 0)
         }
       }
     }
     renderer.promptImage = { images, index in
       let size = TranscriptStyle.promptImageSize(images[index])
-      return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.compactMap(\.previewURL), at: index) } }
+      return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.map(ImagePreview.init), at: index) } }
     }
     renderer.promptFile = { url in
       ViewAttachment(size: NSSize(width: PromptAttachmentStrip.tileSize, height: PromptAttachmentStrip.tileSize)) { AttachmentTile(url: url, imageData: nil) }
     }
     renderer.picture = { image, width in
       let size = SentImageView.size(of: image, columnWidth: width)
-      return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0)], at: 0) } }
+      return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0) as NSURL], at: 0) } }
     }
 
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size) }

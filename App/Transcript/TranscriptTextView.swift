@@ -9,8 +9,8 @@ final class TranscriptTextView: NSTextView {
   var contextItems: (Int) -> [NSMenuItem] = { _ in [] }
   /// The character offset of the paragraph under the pointer, or nil once it leaves the text.
   var onHover: (Int?) -> Void = { _ in }
-  /// The files the Quick Look panel shows while this view controls it.
-  fileprivate var previewURLs: [URL] = []
+  /// What the Quick Look panel shows while this view controls it.
+  fileprivate var previewItems: [any QLPreviewItem] = []
 
   /// The tracking loop inside `super` returns at mouse up. A click that neither moved nor selected anything is a toggle,
   /// so dragging across a tool sentence still selects it.
@@ -199,10 +199,10 @@ final class TranscriptTextView: NSTextView {
 
 /// The Quick Look panel takes its items from the first responder that accepts it.
 extension TranscriptTextView: @preconcurrency QLPreviewPanelDataSource {
-  func quickLook(_ urls: [URL], at index: Int) {
-    guard !urls.isEmpty, let panel = QLPreviewPanel.shared() else { return }
+  func quickLook(_ items: [any QLPreviewItem], at index: Int) {
+    guard !items.isEmpty, let panel = QLPreviewPanel.shared() else { return }
 
-    previewURLs = urls
+    previewItems = items
     window?.makeFirstResponder(self)
 
     if panel.isVisible, panel.dataSource === self {
@@ -211,19 +211,19 @@ extension TranscriptTextView: @preconcurrency QLPreviewPanelDataSource {
       panel.makeKeyAndOrderFront(nil)
     }
 
-    panel.currentPreviewItemIndex = min(index, urls.count - 1)
+    panel.currentPreviewItemIndex = min(index, items.count - 1)
   }
 
-  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { !previewURLs.isEmpty }
+  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { !previewItems.isEmpty }
 
   override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { panel.dataSource = self }
 
   override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
     panel.dataSource = nil
-    previewURLs = []
+    previewItems = []
   }
 
-  func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewURLs.count }
+  func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewItems.count }
 
-  func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! { previewURLs[index] as NSURL }
+  func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! { previewItems[index] }
 }
