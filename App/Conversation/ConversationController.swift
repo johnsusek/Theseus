@@ -117,7 +117,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     SessionPanels.clearUnsaved()
     loggedIssues = 0
     generation += 1
-    let starting = Task { [workspace = app.workspace, project] in try await workspace.start(in: project, settings: .lastChosen) { $0.enableTaskTools = true } }
+    let starting = Task { [workspace = app.workspace, project] in try await workspace.start(in: project, settings: .lastChosen, configure: configureLaunch) }
     self.starting = starting
     startFailed = false
 
@@ -363,7 +363,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         // A failed start has already put up its own alert.
         guard let session = try? await starting?.value else { return restore(prompt) }
 
-        let live = try await app.workspace.open(session) { $0.enableTaskTools = true }
+        let live = try await app.workspace.open(session, configure: configureLaunch)
 
         if let favorite {
           do {
@@ -414,7 +414,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     Task {
       do {
-        let forked = try await app.workspace.fork(session, at: messageId) { $0.enableTaskTools = true }
+        let forked = try await app.workspace.fork(session, at: messageId, configure: configureLaunch)
         if let draft { Drafts.set(draft, for: forked.id) }
 
         // The window may have closed during the fork, which leaves `host` unusable.
@@ -583,8 +583,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     case .effort:
       items = (pickedModel?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
     case .mode:
-      // The CLI refuses to enter bypassPermissions in a session launched without it, so it is not offered.
-      let modes: [PermissionMode] = pickedModel?.supportsAutoMode == true ? [.default, .acceptEdits, .plan, .auto] : [.default, .acceptEdits, .plan]
+      var modes: [PermissionMode] = pickedModel?.supportsAutoMode == true ? [.default, .acceptEdits, .plan, .auto] : [.default, .acceptEdits, .plan]
+
+      // The CLI refuses bypassPermissions in a session launched without the flag Settings adds, so it is offered only then.
+      if GeneralSettings.shared.allowsBypassPermissions { modes.append(.bypassPermissions) }
 
       items = modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .favorites:
@@ -796,3 +798,13 @@ extension SessionSettings {
   }
 }
 
+/// Every launch turns on the task tools, and offers Bypass when Settings allows it. A conversation saved in Bypass after Settings
+/// stopped allowing it starts in Ask instead, since the CLI would refuse the mode.
+@MainActor
+func configureLaunch(_ options: inout SessionOptions) {
+  options.enableTaskTools = true
+
+  if GeneralSettings.shared.allowsBypassPermissions { return options.extraArguments.append("--allow-dangerously-skip-permissions") }
+
+  if options.permissionMode == .bypassPermissions { options.permissionMode = .default }
+}

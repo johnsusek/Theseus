@@ -3719,6 +3719,28 @@
         }
       }
     },
+    "settings.allowBypassPermissions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Bypass Permissions"
+          }
+        }
+      }
+    },
+    "settings.allowBypassPermissions.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds Bypass Permissions to the mode menu. In that mode Claude runs every tool without asking, so use it only where nothing can be harmed. Applies from a conversation's next start or resume."
+          }
+        }
+      }
+    },
     "settings.general": {
       "extractionState": "manual",
       "localizations": {

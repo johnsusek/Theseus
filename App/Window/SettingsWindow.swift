@@ -6,10 +6,16 @@ import SwiftUI
 final class GeneralSettings {
   static let shared = GeneralSettings()
   private static let promptSuggestionsKey = "PromptSuggestions"
+  private static let allowsBypassPermissionsKey = "AllowsBypassPermissions"
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
   var promptSuggestions = UserDefaults.standard.bool(forKey: promptSuggestionsKey) {
     didSet { UserDefaults.standard.set(promptSuggestions, forKey: Self.promptSuggestionsKey) }
+  }
+
+  /// Adds Bypass Permissions to the mode menu. Applies from a conversation's next start or resume.
+  var allowsBypassPermissions = UserDefaults.standard.bool(forKey: allowsBypassPermissionsKey) {
+    didSet { UserDefaults.standard.set(allowsBypassPermissions, forKey: Self.allowsBypassPermissionsKey) }
   }
 }
 
@@ -48,6 +54,13 @@ private struct GeneralPane: View {
         Toggle(String(localized: .settingsPromptSuggestions), isOn: $settings.promptSuggestions)
       } footer: {
         Text(.settingsPromptSuggestionsFooter)
+          .foregroundStyle(.secondary)
+      }
+
+      Section {
+        Toggle(String(localized: .settingsAllowBypassPermissions), isOn: $settings.allowsBypassPermissions)
+      } footer: {
+        Text(.settingsAllowBypassPermissionsFooter)
           .foregroundStyle(.secondary)
       }
     }
