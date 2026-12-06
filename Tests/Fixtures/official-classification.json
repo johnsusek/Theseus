@@ -2339,10 +2339,9 @@
     "note": "The history loader skips these lines. Seen on 28650 local lines."
   },
   "record:ai-title": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 4309 local lines.",
-    "planned": true
+    "note": "The app that writes the AI title also saves it as the custom title, which the session list reads, and Theseus titles the sessions it starts. Seen on 4309 local lines."
   },
   "record:api-request": {
     "status": "ignored",
