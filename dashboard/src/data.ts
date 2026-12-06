@@ -3,19 +3,6 @@ import compiledData from "../.generated/data.json";
 export type SupportStatus =
   "full" | "partial" | "planned" | "undecided" | "not-planned";
 
-export interface Feature {
-  id: string;
-  group: string;
-  section: string;
-  name: string;
-  support: "full" | "partial" | "none";
-  supportStatus: SupportStatus;
-  desktop: string | null;
-  scope: string | null;
-  notes?: string[];
-  highlight?: string;
-}
-
 export interface InventoryItem {
   id: string;
   name: string;
@@ -24,6 +11,9 @@ export interface InventoryItem {
   sources: string[];
   status: "handled" | "ignored" | "pinned" | "unclassified";
   importance: string | null;
+  partial: boolean;
+  planned: boolean;
+  notPlanned: boolean;
 }
 
 export interface Scan {
@@ -42,7 +32,6 @@ interface Dashboard {
   officialDocs: string;
   main: { commit: string; date: string };
   review: { commit: string; date: string };
-  features: Feature[];
   supportLabels: Record<SupportStatus, string>;
   inventory: InventoryItem[];
   chartColors: Record<InventoryItem["status"], string>;
@@ -61,6 +50,28 @@ interface Dashboard {
 }
 
 export let dashboard = compiledData as Dashboard;
+let statusMap = {
+  handled: "full",
+  ignored: "undecided",
+  unclassified: "unclassified",
+} as const;
+export let publishedItems = dashboard.inventory.flatMap((entry) => {
+  if (entry.status === "pinned") return [];
+
+  let status: SupportStatus | "unclassified" = statusMap[entry.status];
+
+  if (entry.partial) status = "partial";
+
+  if (entry.planned) status = "planned";
+
+  if (
+    entry.status === "ignored" &&
+    (entry.category === "Integrations" || entry.notPlanned)
+  )
+    status = "not-planned";
+
+  return [{ ...entry, status }];
+});
 export let sourceLabels: Record<string, string> = {
   desktop: "Desktop",
   cli: "CLI",

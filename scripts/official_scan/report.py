@@ -186,7 +186,10 @@ def chart_rows(classification, snapshot):
   rows = []
 
   for prefix, title in (("tag", "XML tags"), ("tool", "Tools")):
-    entries = [entry for item, entry in classification.items() if item.startswith(prefix + ":") and item in snapshot["items"]]
+    entries = [
+      entry for item, entry in classification.items()
+      if item.startswith(prefix + ":") and item in snapshot["items"] and not entry.get("scanArtifact")
+    ]
 
     for scope in ("Common", "All"):
       rows.append((title, scope, Counter(entry["status"] for entry in entries if scope == "All" or entry["importance"] == "common")))

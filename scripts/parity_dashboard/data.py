@@ -171,6 +171,10 @@ def model():
   for item, sources in scan["items"].items():
     prefix, name = item.split(":", 1)
     entry = classification.get(item, {})
+
+    if entry.get("scanArtifact"):
+      continue
+
     category = report.CATEGORIES[prefix]
 
     group = inventory_group(prefix, name)
@@ -184,6 +188,7 @@ def model():
     entries.append({
       "id": item, "name": name, "category": category, "sources": sources, "group": group,
       "status": entry.get("status", "unclassified"), "importance": entry.get("importance"),
+      **{flag: entry.get(flag, False) for flag in ("partial", "planned", "notPlanned")},
     })
 
   chart = report.chart_rows(classification, scan)

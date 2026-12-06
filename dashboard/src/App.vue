@@ -1,26 +1,36 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import ComparisonView from "./ComparisonView.vue";
 import ParityView from "./ParityView.vue";
 import OverviewView from "./OverviewView.vue";
 import ChangesView from "./ChangesView.vue";
-import { dashboard, formatDate } from "./data";
+import { dashboard, formatDate, publishedItems } from "./data";
+import {
+  hideUncommon,
+  hideUnplanned,
+  matchesFilters,
+  query,
+} from "./useSearchGroups";
 import appIcon from "../../App/AppIcon.icon/Assets/labyrinth.svg?inline";
 
 let hash = ref(window.location.hash.slice(1));
 let view = computed(() => hash.value.split("/")[0]);
 let selected = computed(() => hash.value.split("/")[1] ?? "");
 let standalone = document.documentElement.hasAttribute("data-standalone");
-let inventories: { id: "xml" | "transcript" | "tools"; label: string }[] = [
+let inventories: {
+  id: "xml" | "transcript" | "tools" | "integrations";
+  label: string;
+}[] = [
   { id: "xml", label: "XML tags" },
   { id: "transcript", label: "Transcript" },
   { id: "tools", label: "Tools" },
+  { id: "integrations", label: "Integrations" },
 ];
 let tab = computed(() => {
   if (view.value === "" || view.value === "overview") return "overview";
 
   return view.value === "progress" ? "progress" : "tracker";
 });
+let hasMatches = computed(() => publishedItems.some(matchesFilters));
 let latest = dashboard.scans[0];
 let artifact = new URL("./dashboard.html", window.location.href).href;
 
@@ -62,7 +72,7 @@ watch(
           >Overview</a
         >
         <a
-          href="#comparison"
+          href="#parity/xml"
           :aria-current="tab === 'tracker' ? 'page' : undefined"
           >Tracker</a
         >
@@ -87,10 +97,24 @@ watch(
     />
     <template v-else>
       <h1 class="visually-hidden">Theseus Tracker</h1>
-      <ComparisonView
-        id="comparison"
-        :selected="view === 'comparison' ? selected : ''"
-      />
+      <div class="filters tracker-search">
+        <label class="search-field"
+          >Search<input v-model="query" type="search"
+        /></label>
+        <div class="tracker-toggles">
+          <label class="check"
+            ><input v-model="hideUncommon" type="checkbox" /> Hide
+            uncommon</label
+          >
+          <label class="check"
+            ><input v-model="hideUnplanned" type="checkbox" /> Hide
+            unplanned</label
+          >
+        </div>
+      </div>
+      <div v-if="!hasMatches" class="view">
+        <p class="panel empty">No matches.</p>
+      </div>
       <ParityView
         v-for="{ id, label } in inventories"
         :id="`parity/${id}`"

@@ -30,9 +30,6 @@ export function summarizeCoverage(statuses: CoverageStatus[]) {
 
   return {
     count: `${full}/${statuses.length - notPlanned}`,
-    detail: notPlanned
-      ? `${notPlanned} ${coverageLabels["not-planned"].toLowerCase()}`
-      : "",
     summary: counts
       .map(({ label, count }) => `${count} ${label.toLowerCase()}`)
       .join(", "),

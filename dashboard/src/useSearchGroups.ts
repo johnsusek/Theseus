@@ -1,8 +1,23 @@
 import { computed, ref, watch } from "vue";
 
+export let query = ref("");
+export let hideUncommon = ref(false);
+export let hideUnplanned = ref(false);
+let searchTerm = computed(() => query.value.trim().toLowerCase());
+
+export function matchesFilters(entry: {
+  name: string;
+  importance: string | null;
+  status: string;
+}) {
+  return (
+    entry.name.toLowerCase().includes(searchTerm.value) &&
+    (!hideUncommon.value || entry.importance === "common") &&
+    (!hideUnplanned.value || entry.status !== "not-planned")
+  );
+}
+
 export function useSearchGroups() {
-  let query = ref("");
-  let searchTerm = computed(() => query.value.trim().toLowerCase());
   let expandedGroups = ref(new Set<string>());
   let collapsedSearchGroups = ref(new Set<string>());
 
@@ -30,8 +45,6 @@ export function useSearchGroups() {
   }
 
   return {
-    query,
-    searchTerm,
     isExpanded,
     toggleGroup,
     openGroup,

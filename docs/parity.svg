@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="140" viewBox="0 0 520 140" role="img" aria-labelledby="title description">
   <title id="title">Claude Code support in Theseus</title>
-  <desc id="description">XML tags, common: 11 handled, 9 ignored. XML tags, all: 15 handled, 185 ignored. Tools, common: 27 handled, 5 ignored. Tools, all: 53 handled, 277 ignored.</desc>
+  <desc id="description">XML tags, common: 17 handled, 3 ignored. XML tags, all: 22 handled, 175 ignored. Tools, common: 27 handled, 5 ignored. Tools, all: 54 handled, 276 ignored.</desc>
   <style>
     text { fill: #24292f }
     line { stroke: #d0d7de }
@@ -18,19 +18,19 @@
     <text x="100" y="54">Common</text>
     <text x="174" y="54" text-anchor="middle">20</text>
     <svg x="205" y="44" width="132" height="12" viewBox="0 0 20 1" preserveAspectRatio="none">
-      <rect width="11" height="1" fill="#27815d"/>
-      <rect x="11" width="9" height="1" fill="#dce3eb"/>
+      <rect width="17" height="1" fill="#27815d"/>
+      <rect x="17" width="3" height="1" fill="#dce3eb"/>
     </svg>
-    <text x="390" y="54" text-anchor="middle">11</text>
-    <text x="470" y="54" text-anchor="middle">9</text>
+    <text x="390" y="54" text-anchor="middle">17</text>
+    <text x="470" y="54" text-anchor="middle">3</text>
     <text x="100" y="76">All</text>
-    <text x="174" y="76" text-anchor="middle">200</text>
-    <svg x="205" y="66" width="132" height="12" viewBox="0 0 200 1" preserveAspectRatio="none">
-      <rect width="15" height="1" fill="#27815d"/>
-      <rect x="15" width="185" height="1" fill="#dce3eb"/>
+    <text x="174" y="76" text-anchor="middle">197</text>
+    <svg x="205" y="66" width="132" height="12" viewBox="0 0 197 1" preserveAspectRatio="none">
+      <rect width="22" height="1" fill="#27815d"/>
+      <rect x="22" width="175" height="1" fill="#dce3eb"/>
     </svg>
-    <text x="390" y="76" text-anchor="middle">15</text>
-    <text x="470" y="76" text-anchor="middle">185</text>
+    <text x="390" y="76" text-anchor="middle">22</text>
+    <text x="470" y="76" text-anchor="middle">175</text>
     <text x="12" y="114" font-weight="bold">Tools</text>
     <text x="100" y="103">Common</text>
     <text x="174" y="103" text-anchor="middle">32</text>
@@ -43,10 +43,10 @@
     <text x="100" y="125">All</text>
     <text x="174" y="125" text-anchor="middle">330</text>
     <svg x="205" y="115" width="132" height="12" viewBox="0 0 330 1" preserveAspectRatio="none">
-      <rect width="53" height="1" fill="#27815d"/>
-      <rect x="53" width="277" height="1" fill="#dce3eb"/>
+      <rect width="54" height="1" fill="#27815d"/>
+      <rect x="54" width="276" height="1" fill="#dce3eb"/>
     </svg>
-    <text x="390" y="125" text-anchor="middle">53</text>
-    <text x="470" y="125" text-anchor="middle">277</text>
+    <text x="390" y="125" text-anchor="middle">54</text>
+    <text x="470" y="125" text-anchor="middle">276</text>
   </g>
 </svg>

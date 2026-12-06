@@ -1,40 +1,35 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { coverageLabels, summarizeCoverage } from "./coverage";
-import { dashboard, sourceLabels } from "./data";
+import { publishedItems, sourceLabels } from "./data";
 import GroupHeading from "./GroupHeading.vue";
 import SortHeading from "./SortHeading.vue";
 import StatusTabs from "./StatusTabs.vue";
-import { useSearchGroups } from "./useSearchGroups";
+import {
+  hideUnplanned,
+  matchesFilters,
+  useSearchGroups,
+} from "./useSearchGroups";
 import { useTable } from "./useTable";
 
 let props = defineProps<{
-  selected: "xml" | "transcript" | "tools";
+  selected: "xml" | "transcript" | "tools" | "integrations";
   heading: string;
 }>();
-let common = ref(false);
 let category = ref("");
 let status = ref("");
-let { query, searchTerm, isExpanded, toggleGroup } = useSearchGroups();
-let statusMap = {
-  handled: "full",
-  ignored: "undecided",
-  unclassified: "unclassified",
-} as const;
-let publishedItems = dashboard.inventory.flatMap((entry) =>
-  entry.status === "pinned"
-    ? []
-    : [{ ...entry, status: statusMap[entry.status] }],
-);
+let { isExpanded, toggleGroup } = useSearchGroups();
 type InventoryRow = (typeof publishedItems)[number];
-let pageByPrefix: Record<string, "xml" | "tools"> = {
-  tag: "xml",
-  tool: "tools",
+let pageByCategory: Record<string, typeof props.selected> = {
+  "XML tags": "xml",
+  "Built-in tools": "tools",
+  "MCP tools": "tools",
+  Integrations: "integrations",
 };
 let categoryPages = new Map(
   publishedItems.map((entry) => [
     entry.category,
-    pageByPrefix[entry.id.split(":", 1)[0]] ?? "transcript",
+    pageByCategory[entry.category] ?? "transcript",
   ]),
 );
 let categories = computed(() =>
@@ -48,17 +43,16 @@ let inventory = computed(() =>
   publishedItems.filter(
     (entry) =>
       categories.value.includes(entry.category) &&
-      (!category.value || entry.category === category.value) &&
-      (!common.value || entry.importance === "common"),
+      (!category.value || entry.category === category.value),
   ),
 );
-let searchResults = computed(() =>
-  searchTerm.value
-    ? inventory.value.filter((entry) =>
-        entry.name.toLowerCase().includes(searchTerm.value),
-      )
-    : inventory.value,
+let hasMatches = computed(() =>
+  publishedItems.some(
+    (entry) =>
+      categories.value.includes(entry.category) && matchesFilters(entry),
+  ),
 );
+let searchResults = computed(() => inventory.value.filter(matchesFilters));
 let tabs = computed(() =>
   Object.entries(coverageLabels)
     .map(([key, label]) => ({
@@ -66,13 +60,11 @@ let tabs = computed(() =>
       label,
       count: searchResults.value.filter((entry) => entry.status === key).length,
     }))
-    .filter((tab) => tab.status !== "unclassified" || tab.count > 0),
+    .filter((tab) => tab.status !== "unclassified" || tab.count > 0)
+    .filter((tab) => tab.status !== "not-planned" || !hideUnplanned.value),
 );
 watch(tabs, (visible) => {
-  if (
-    status.value === "unclassified" &&
-    !visible.some((tab) => tab.status === status.value)
-  )
+  if (status.value && !visible.some((tab) => tab.status === status.value))
     status.value = "";
 });
 let groupCoverage = computed(() => {
@@ -134,19 +126,20 @@ function inventorySource(entry: InventoryRow) {
 </script>
 
 <template>
-  <section class="view" :aria-labelledby="`${selected}-heading`">
+  <section
+    v-if="hasMatches"
+    class="view"
+    :aria-labelledby="`${selected}-heading`"
+  >
     <div class="section-head">
       <h2 :id="`${selected}-heading`">{{ heading }}</h2>
-      <label class="check shared-filter"
-        ><input v-model="common" type="checkbox" /> Common only</label
-      >
     </div>
 
-    <div class="filters">
-      <label class="search-field"
-        >Search inventory<input v-model="query" type="search"
-      /></label>
-      <label v-if="selected === 'transcript' && categories.length > 1"
+    <div
+      v-if="selected === 'transcript' && categories.length > 1"
+      class="filters"
+    >
+      <label
         >Category<select v-model="category">
           <option value="">All categories</option>
           <option v-for="item in categories" :key="item">{{ item }}</option>

@@ -3,7 +3,6 @@ defineProps<{
   expanded: boolean;
   count: string;
   summary: string;
-  detail?: string;
   segments: { status: string; label: string; count: number }[];
 }>();
 defineEmits<{ toggle: [] }>();
@@ -30,9 +29,6 @@ defineEmits<{ toggle: [] }>();
             :title="`${segment.count} ${segment.label.toLowerCase()}`"
           ></span>
         </span>
-        <span v-if="detail" class="table-group-detail" aria-hidden="true">{{
-          detail
-        }}</span>
       </button>
     </th>
   </tr>

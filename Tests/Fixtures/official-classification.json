@@ -62,7 +62,8 @@
   "attachment:directory": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 6 local lines."
+    "note": "The history loader skips this attachment. Seen on 6 local lines.",
+    "planned": true
   },
   "attachment:edited_text_file": {
     "status": "ignored",
@@ -77,7 +78,8 @@
   "attachment:file": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 147 local lines."
+    "note": "The history loader skips this attachment. Seen on 147 local lines.",
+    "planned": true
   },
   "attachment:hook_additional_context": {
     "status": "ignored",
@@ -122,7 +124,8 @@
   "attachment:pdf_reference": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 1 local lines."
+    "note": "The history loader skips this attachment. Seen on 1 local lines.",
+    "planned": true
   },
   "attachment:plan_mode": {
     "status": "ignored",
@@ -152,7 +155,8 @@
   "attachment:remote_session_change": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1921 local lines."
+    "note": "The history loader skips this attachment. Seen on 1921 local lines.",
+    "notPlanned": true
   },
   "attachment:session_context": {
     "status": "ignored",
@@ -212,7 +216,8 @@
   "control:background_tasks": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:can_use_tool": {
     "status": "handled",
@@ -242,7 +247,8 @@
   "control:dictate": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:elicitation": {
     "status": "handled",
@@ -257,7 +263,8 @@
   "control:file_suggestions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:get_binary_version": {
     "status": "ignored",
@@ -277,12 +284,14 @@
   "control:get_cloud_session": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:get_cloud_session_transcript": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:get_context_usage": {
     "status": "handled",
@@ -312,7 +321,8 @@
   "control:get_session_cost": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:get_settings": {
     "status": "handled",
@@ -347,7 +357,8 @@
   "control:hook_callback": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:host_auth_token_refresh": {
     "status": "ignored",
@@ -367,7 +378,8 @@
   "control:list_cloud_sessions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:list_directory": {
     "status": "ignored",
@@ -377,7 +389,8 @@
   "control:list_models": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:list_permission_rules": {
     "status": "handled",
@@ -477,32 +490,38 @@
   "control:remote_control_work_secret": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:remote_plumbing_call": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:remote_tool_call": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:remote_tools_announce": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:remote_tools_probe": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:remote_tools_reannounce": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:rename_session": {
     "status": "handled",
@@ -512,7 +531,8 @@
   "control:request_user_dialog": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine declares no dialog kinds and reports the request as unhandled."
+    "note": "ClaudeEngine declares no dialog kinds and reports the request as unhandled.",
+    "planned": true
   },
   "control:rewind_files": {
     "status": "handled",
@@ -585,9 +605,9 @@
     "note": "Sent or answered in ClaudeSession.swift, HostTools.swift."
   },
   "control:set_prompt_suggestions_paused": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "Theseus pauses suggestions while a conversation is off screen, in ConversationController.swift."
   },
   "control:start_shell_task": {
     "status": "ignored",
@@ -732,7 +752,8 @@
   "control:update_cloud_session": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:update_settings": {
     "status": "handled",
@@ -782,252 +803,302 @@
   "env:ANTHROPIC_API_KEY": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ANTHROPIC_AUTH_TOKEN": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ANTHROPIC_BASE_URL": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ANTHROPIC_BEDROCK_BASE_URL": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ANTHROPIC_BEDROCK_SERVICE_TIER": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ANTHROPIC_BETAS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ANTHROPIC_CUSTOM_HEADERS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ANTHROPIC_FOUNDRY_AUTH_TOKEN": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ANTHROPIC_UNIX_SOCKET": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:API_FORCE_IDLE_TIMEOUT": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:API_TIMEOUT_MS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:API_VERSION": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_AGENT_SDK_MCP_NO_PREFIX": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_AGENT_SDK_VERSION": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_AI_AUTHORIZE_URL": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_AI_ORIGIN": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_ATTRIBUTION_HEADER": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_AUTO_COMPACT_WINDOW": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_AUTO_MODE_MODEL": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_AUTO_MODE_SERVER": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_BRIEF": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_BRIEF_UPLOAD": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_CLASSIFIER_SUMMARY": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_CONFIG_PROBE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_COORDINATOR_MODE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_COWORK_FRAME_ARTIFACTS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DESKTOP_SKILL_SWITCHES": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_ATTACHMENTS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_AUTO_MEMORY": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_CRON": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_FAST_MODE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_FILE_MENTIONS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_POWERSHELL_LIBRARY_LOAD_GUARD": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_SHIP": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_DISABLE_TERMINAL_TITLE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_EAGER_FLUSH": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "planned": true
   },
   "env:CLAUDE_CODE_ENABLE_APPEND_SUBAGENT_PROMPT": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "planned": true
   },
   "env:CLAUDE_CODE_ENABLE_FUNCTION_HOOKS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING": {
     "status": "handled",
@@ -1037,17 +1108,20 @@
   "env:CLAUDE_CODE_ENABLE_TASKS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_ENABLE_TELEMETRY": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_ENHANCED_TELEMETRY_BETA": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_ENTRYPOINT": {
     "status": "handled",
@@ -1057,342 +1131,410 @@
   "env:CLAUDE_CODE_ENTRYPOINT_ON_REQUESTS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_FORCE_WINDOWS_CREDMAN": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_HARBOR_KITE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_HIDE_SETTINGS_HINT": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_HOST_AUTH_ENV_VAR": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_HOST_FIRST_TURN_PLUGIN_FETCH_TIMEOUT_MS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_HOST_GUARDS_ARTIFACTS_MCP": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_HOST_SCHEDULED_RUN": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_HOST_WORKTREE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_HOST_WORKTREE_FENCE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_INLINE_TOOLS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_IS_COWORK": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_LANTERN_PRISM": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_MAX_CONTEXT_TOKENS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_MAX_RETRIES": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_MCP_APPS_HOST": {
     "status": "ignored",
     "importance": "common",
-    "note": "The desktop app sets it. Theseus does not set it. Turns on MCP Apps UI metadata."
+    "note": "The desktop app sets it. Theseus does not set it. Turns on MCP Apps UI metadata.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_MCP_APPS_NO_TOOL_ROUTE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_MODEL_CATALOG": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_OAUTH_TOKEN": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_OTEL_CONTENT_MAX_LENGTH": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_OVERLOADED_RETRY_MAX_DELAY_MS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_OVERLOADED_RETRY_MAX_WAIT_MS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_PLUGIN_PREFER_HTTPS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_PROMPT_CACHE_TTL": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_QUESTION_EXTENDED": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "planned": true
   },
   "env:CLAUDE_CODE_RESULT_NONCE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_RESUME_INTERRUPTED_TURN": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_RESUME_SOURCE_ALIVE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SDK_HAS_OAUTH_REFRESH": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SDK_MCP_TOOL_IDLE_TIMEOUT": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SESSIONS_OAUTH_TOKEN": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SESSION_BEGAN_AS_COPY": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SIMPLE": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SKIP_PLUGIN_LOCAL_MCP_SERVERS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SKIP_PLUGIN_MCP_BUNDLES": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SKIP_PLUGIN_MCP_SERVERS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SKIP_PLUGIN_MCP_SERVERS_EXCEPT": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SKIP_VERTEX_AUTH": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_STARTUP_FAILURE_RESULTS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_STREAM_EVENT_HOLD_MS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SUBAGENT_PROMPT_SNAPSHOT": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SYNC_PLUGIN_INSTALL": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_TAGS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_UPFRONT_TOOLS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_CODE_USE_GATEWAY": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_IMPORT_CONVERSATIONS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_SSH_DAEMON_CHILD": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_SSH_RUN_DIR": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:CLAUDE_STREAM_IDLE_TIMEOUT_MS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:DISABLE_AUTOUPDATER": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:DISABLE_BRIEF_MODE_STOP_HOOK": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:DISABLE_ERROR_REPORTING": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:DISABLE_FEEDBACK_COMMAND": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:DISABLE_GROWTHBOOK": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:DISABLE_TELEMETRY": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ENABLE_BETA_TRACING_DETAILED": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ENABLE_PROMPT_CACHING_1H": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:ENABLE_TOOL_SEARCH": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:MCP_CONNECTION_NONBLOCKING": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:MCP_CONNECT_TIMEOUT_MS": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:MCP_PROXY_PATH": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:MCP_PROXY_URL": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "env:MCP_TOOL_TIMEOUT": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app sets it. Theseus does not set it."
+    "note": "The desktop app sets it. Theseus does not set it.",
+    "notPlanned": true
   },
   "field:attachment": {
     "status": "handled",
@@ -1502,62 +1644,74 @@
   "flag:--agent": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--allow-dangerously-skip-permissions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--args": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--await-claim": {
     "status": "ignored",
     "importance": "common",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--await-initialize": {
     "status": "ignored",
     "importance": "common",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--background": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--betas": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--branch": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--channels": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--continue": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--debug": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--debug-file": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--effort": {
     "status": "handled",
@@ -1567,7 +1721,8 @@
   "flag:--fallback-model": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--fork-session": {
     "status": "handled",
@@ -1577,12 +1732,14 @@
   "flag:--header": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--include-hook-events": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "planned": true
   },
   "flag:--include-partial-messages": {
     "status": "handled",
@@ -1592,12 +1749,14 @@
   "flag:--initialize-fields": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--input": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--input-format": {
     "status": "handled",
@@ -1607,32 +1766,38 @@
   "flag:--json-schema": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--managed-settings-in-initialize": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--max-budget-usd": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--max-thinking-tokens": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--max-turns": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--method": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--model": {
     "status": "handled",
@@ -1642,22 +1807,26 @@
   "flag:--new": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--no-checkout": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--no-session-persistence": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--no-verify": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--output-format": {
     "status": "handled",
@@ -1677,12 +1846,14 @@
   "flag:--permission-prompts": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--project-config-root": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--replay-user-messages": {
     "status": "handled",
@@ -1697,7 +1868,8 @@
   "flag:--resume-drops-turn": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--resume-session-at": {
     "status": "handled",
@@ -1717,12 +1889,14 @@
   "flag:--session-mirror": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--setting-sources": {
     "status": "ignored",
     "importance": "common",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "planned": true
   },
   "flag:--strict-mcp-config": {
     "status": "handled",
@@ -1732,27 +1906,32 @@
   "flag:--task-budget": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--thinking": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--thinking-display": {
     "status": "ignored",
     "importance": "common",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "planned": true
   },
   "flag:--token-file": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--tools": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "flag:--verbose": {
     "status": "handled",
@@ -1762,12 +1941,13 @@
   "flag:--wait-apps": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it."
+    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
+    "notPlanned": true
   },
   "init:agentProgressSummaries": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "ClaudeEngine's initialize leaves it out. A cheap flag Theseus does not send."
+    "note": "Always on; a running agent's row shows its task_progress summary."
   },
   "init:agents": {
     "status": "ignored",
@@ -1780,7 +1960,7 @@
     "note": "ClaudeEngine's initialize leaves it out."
   },
   "init:appendSystemPrompt": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
     "note": "The desktop app sends it. Theseus passes --append-system-prompt instead."
   },
@@ -1792,12 +1972,14 @@
   "init:cloudEchoBeforeInit": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:cloudStatusBeforeInit": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:codeRunningMcpTools": {
     "status": "ignored",
@@ -1827,7 +2009,8 @@
   "init:hooks": {
     "status": "ignored",
     "importance": "common",
-    "note": "ClaudeEngine's initialize leaves it out. Registers hook matchers; the CLI then sends hook_callback when one fires."
+    "note": "ClaudeEngine's initialize leaves it out. Registers hook matchers; the CLI then sends hook_callback when one fires.",
+    "planned": true
   },
   "init:ignored_count": {
     "status": "ignored",
@@ -1862,7 +2045,8 @@
   "init:outcome": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Not an initialize field: a key of a neighboring object the scan picked up."
+    "note": "Not an initialize field: a key of a neighboring object the scan picked up.",
+    "scanArtifact": true
   },
   "init:perTaskStopAffordance": {
     "status": "ignored",
@@ -1880,9 +2064,9 @@
     "note": "ClaudeEngine's initialize leaves it out."
   },
   "init:promptSuggestions": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "ClaudeEngine's initialize leaves it out. A cheap flag Theseus does not send."
+    "note": "Sent when Settings turns on prompt suggestions; the prompt shows each suggestion and Tab takes it."
   },
   "init:rapidFollowupPreempt": {
     "status": "ignored",
@@ -1902,7 +2086,8 @@
   "init:sdkMcpServerManifests": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine's initialize leaves it out. Pre-answers the host servers' handshake and first tools/list to speed up startup."
+    "note": "ClaudeEngine's initialize leaves it out. Pre-answers the host servers' handshake and first tools/list to speed up startup.",
+    "planned": true
   },
   "init:sdkMcpServerManifestsOrigin": {
     "status": "ignored",
@@ -1927,7 +2112,8 @@
   "init:supportedDialogKinds": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine's initialize leaves it out. A cheap flag; ClaudeEngine declares no dialog kinds today."
+    "note": "ClaudeEngine's initialize leaves it out. Each declared kind needs a dialog that answers its request_user_dialog, so it is not a flag on its own.",
+    "planned": true
   },
   "init:systemPrompt": {
     "status": "ignored",
@@ -1952,7 +2138,8 @@
   "init:trigger": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Not an initialize field: a key of a neighboring object the scan picked up."
+    "note": "Not an initialize field: a key of a neighboring object the scan picked up.",
+    "scanArtifact": true
   },
   "init:webSearchIsolationExemptMcpServers": {
     "status": "ignored",
@@ -1967,22 +2154,26 @@
   "origin-key:body": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus does not read it. Seen on 211 local lines."
+    "note": "Theseus does not read it. Seen on 211 local lines.",
+    "notPlanned": true
   },
   "origin-key:fireReason": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus does not read it. Seen on 38 local lines."
+    "note": "Theseus does not read it. Seen on 38 local lines.",
+    "notPlanned": true
   },
   "origin-key:from": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus does not read it. Seen on 215 local lines."
+    "note": "Theseus does not read it. Seen on 215 local lines.",
+    "notPlanned": true
   },
   "origin-key:fromMode": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus does not read it. Seen on 2 local lines."
+    "note": "Theseus does not read it. Seen on 2 local lines.",
+    "notPlanned": true
   },
   "origin-key:handback": {
     "status": "handled",
@@ -1992,7 +2183,8 @@
   "origin-key:handbackNote": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus does not read it. Seen on 1 local lines."
+    "note": "Theseus does not read it. Seen on 1 local lines.",
+    "planned": true
   },
   "origin-key:handbackReportText": {
     "status": "handled",
@@ -2002,12 +2194,14 @@
   "origin-key:handbackToolUseId": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus does not read it. Seen on 52 local lines."
+    "note": "Theseus does not read it. Seen on 52 local lines.",
+    "planned": true
   },
   "origin-key:hostInjected": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus does not read it. Seen on 18 local lines."
+    "note": "Theseus does not read it. Seen on 18 local lines.",
+    "notPlanned": true
   },
   "origin-key:kind": {
     "status": "handled",
@@ -2017,22 +2211,26 @@
   "origin-key:msg_id": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus does not read it. Seen on 2 local lines."
+    "note": "Theseus does not read it. Seen on 2 local lines.",
+    "notPlanned": true
   },
   "origin-key:name": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus does not read it. Seen on 209 local lines."
+    "note": "Theseus does not read it. Seen on 209 local lines.",
+    "notPlanned": true
   },
   "origin-key:producer": {
     "status": "ignored",
     "importance": "common",
-    "note": "Theseus does not read it. Seen on 1289 local lines."
+    "note": "Theseus does not read it. Seen on 1289 local lines.",
+    "notPlanned": true
   },
   "origin-key:runId": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus does not read it. Seen on 236 local lines."
+    "note": "Theseus does not read it. Seen on 236 local lines.",
+    "notPlanned": true
   },
   "origin-key:senderTaskId": {
     "status": "handled",
@@ -2042,32 +2240,37 @@
   "origin-key:subkind": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus does not read it. Seen on 38 local lines."
+    "note": "Theseus does not read it. Seen on 38 local lines.",
+    "notPlanned": true
   },
   "origin-key:verifiedPeerPid": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus does not read it. Seen on 2 local lines."
+    "note": "Theseus does not read it. Seen on 2 local lines.",
+    "notPlanned": true
   },
   "origin:auto-continuation": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "No handling for this origin.",
+    "planned": true
   },
   "origin:channel": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "No handling for this origin.",
+    "notPlanned": true
   },
   "origin:composer": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "Shows as a typed prompt, which is what it is."
   },
   "origin:coordinator": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "No handling for this origin. Seen on 28 local lines."
+    "note": "No handling for this origin. Seen on 28 local lines.",
+    "notPlanned": true
   },
   "origin:human": {
     "status": "handled",
@@ -2077,7 +2280,8 @@
   "origin:observer-activity": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "No handling for this origin.",
+    "notPlanned": true
   },
   "origin:peer": {
     "status": "handled",
@@ -2085,24 +2289,27 @@
     "note": "Read in TranscriptElement.swift, TranscriptHistory.swift. Seen on 215 local lines."
   },
   "origin:person": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "Shows as a typed prompt, which is what it is."
   },
   "origin:plugin": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "No handling for this origin.",
+    "planned": true
   },
   "origin:remote": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "No handling for this origin.",
+    "notPlanned": true
   },
   "origin:suggestion": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "No handling for this origin.",
+    "planned": true
   },
   "origin:task-notification": {
     "status": "handled",
@@ -2112,17 +2319,20 @@
   "origin:tool": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "No handling for this origin.",
+    "planned": true
   },
   "origin:unclassified": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "No handling for this origin.",
+    "notPlanned": true
   },
   "origin:voice-call": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this origin."
+    "note": "No handling for this origin.",
+    "notPlanned": true
   },
   "record:agent-name": {
     "status": "ignored",
@@ -2132,32 +2342,38 @@
   "record:ai-title": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 4309 local lines."
+    "note": "The history loader skips these lines. Seen on 4309 local lines.",
+    "planned": true
   },
   "record:api-request": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 50463 local lines."
+    "note": "The history loader skips these lines. Seen on 50463 local lines.",
+    "notPlanned": true
   },
   "record:api-request-blob": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 41294 local lines."
+    "note": "The history loader skips these lines. Seen on 41294 local lines.",
+    "notPlanned": true
   },
   "record:api-request-shape": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 2294 local lines."
+    "note": "The history loader skips these lines. Seen on 2294 local lines.",
+    "notPlanned": true
   },
   "record:artifact-autoreact-ledger": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 462 local lines."
+    "note": "The history loader skips these lines. Seen on 462 local lines.",
+    "notPlanned": true
   },
   "record:artifact-comment-monitor": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 251 local lines."
+    "note": "The history loader skips these lines. Seen on 251 local lines.",
+    "notPlanned": true
   },
   "record:assistant": {
     "status": "handled",
@@ -2167,7 +2383,8 @@
   "record:atis-latch": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 31008 local lines."
+    "note": "The history loader skips these lines. Seen on 31008 local lines.",
+    "notPlanned": true
   },
   "record:attachment": {
     "status": "handled",
@@ -2177,7 +2394,8 @@
   "record:cost-state": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 1904 local lines."
+    "note": "The history loader skips these lines. Seen on 1904 local lines.",
+    "notPlanned": true
   },
   "record:custom-title": {
     "status": "handled",
@@ -2187,22 +2405,26 @@
   "record:data-flow-incomplete": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips these lines. Seen on 4 local lines."
+    "note": "The history loader skips these lines. Seen on 4 local lines.",
+    "notPlanned": true
   },
   "record:data-flow-records": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 17410 local lines."
+    "note": "The history loader skips these lines. Seen on 17410 local lines.",
+    "notPlanned": true
   },
   "record:derived-from": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 106 local lines."
+    "note": "The history loader skips these lines. Seen on 106 local lines.",
+    "planned": true
   },
   "record:failed": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 15 local lines."
+    "note": "The history loader skips these lines. Seen on 15 local lines.",
+    "notPlanned": true
   },
   "record:file-history-delta": {
     "status": "ignored",
@@ -2217,12 +2439,14 @@
   "record:fork-context-ref": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips these lines. Seen on 1 local lines."
+    "note": "The history loader skips these lines. Seen on 1 local lines.",
+    "notPlanned": true
   },
   "record:frame-link": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 930 local lines."
+    "note": "The history loader skips these lines. Seen on 930 local lines.",
+    "notPlanned": true
   },
   "record:last-prompt": {
     "status": "handled",
@@ -2232,17 +2456,20 @@
   "record:launched": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips these lines. Seen on 1 local lines."
+    "note": "The history loader skips these lines. Seen on 1 local lines.",
+    "notPlanned": true
   },
   "record:mode": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 3392 local lines."
+    "note": "The history loader skips these lines. Seen on 3392 local lines.",
+    "planned": true
   },
   "record:permission-mode": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 10 local lines."
+    "note": "The history loader skips these lines. Seen on 10 local lines.",
+    "planned": true
   },
   "record:pr-link": {
     "status": "ignored",
@@ -2257,22 +2484,26 @@
   "record:relocated": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 11296 local lines."
+    "note": "The history loader skips these lines. Seen on 11296 local lines.",
+    "notPlanned": true
   },
   "record:result": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 96 local lines."
+    "note": "The history loader skips these lines. Seen on 96 local lines.",
+    "notPlanned": true
   },
   "record:session-owner": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 2261 local lines."
+    "note": "The history loader skips these lines. Seen on 2261 local lines.",
+    "notPlanned": true
   },
   "record:started": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 133 local lines."
+    "note": "The history loader skips these lines. Seen on 133 local lines.",
+    "notPlanned": true
   },
   "record:system": {
     "status": "handled",
@@ -2282,7 +2513,8 @@
   "record:tools-used": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 5384 local lines."
+    "note": "The history loader skips these lines. Seen on 5384 local lines.",
+    "notPlanned": true
   },
   "record:user": {
     "status": "handled",
@@ -2342,17 +2574,20 @@
   "system:api_error": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype. Seen on 183 local lines."
+    "note": "Theseus ignores this subtype. Seen on 183 local lines.",
+    "planned": true
   },
   "system:api_retry": {
     "status": "ignored",
     "importance": "common",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:away_summary": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:background_tasks_changed": {
     "status": "handled",
@@ -2362,7 +2597,8 @@
   "system:cloud_session_delta": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:code_change_published": {
     "status": "ignored",
@@ -2417,22 +2653,26 @@
   "system:hook_progress": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:hook_response": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:hook_started": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:informational": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype. Seen on 15 local lines."
+    "note": "Theseus ignores this subtype. Seen on 15 local lines.",
+    "planned": true
   },
   "system:inherited_asks_settled": {
     "status": "ignored",
@@ -2457,12 +2697,14 @@
   "system:local_command": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype. Seen on 15 local lines."
+    "note": "Theseus ignores this subtype. Seen on 15 local lines.",
+    "planned": true
   },
   "system:local_command_output": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:memory_recall": {
     "status": "ignored",
@@ -2472,7 +2714,8 @@
   "system:memory_saved": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:mirror_error": {
     "status": "ignored",
@@ -2482,27 +2725,32 @@
   "system:model_consent_fallback": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:model_fallback": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:model_refusal_fallback": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:model_refusal_no_fallback": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:notification": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:peer_message_hold": {
     "status": "ignored",
@@ -2522,7 +2770,8 @@
   "system:permission_denied": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:permission_retry": {
     "status": "ignored",
@@ -2562,7 +2811,8 @@
   "system:session_writes_lost": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:shell_cwd": {
     "status": "ignored",
@@ -2622,7 +2872,8 @@
   "system:turn_duration": {
     "status": "ignored",
     "importance": "common",
-    "note": "Theseus ignores this subtype. Seen on 667 local lines."
+    "note": "Theseus ignores this subtype. Seen on 667 local lines.",
+    "planned": true
   },
   "system:turn_handoff_available": {
     "status": "ignored",
@@ -2702,92 +2953,110 @@
   "tag:agent-message": {
     "status": "handled",
     "importance": "common",
-    "note": "Partial: Observed in messages. Theseus shows subagent hand-back reports."
+    "note": "Observed in messages. Theseus shows subagent hand-back reports.",
+    "partial": true
   },
   "tag:agent_count": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:agents_done": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:agents_empty_result": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:agents_error": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:agents_skipped": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:amd-dependency": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "A TypeScript triple-slash directive, not a transcript tag.",
+    "scanArtifact": true
   },
   "tag:amd-module": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "A TypeScript triple-slash directive, not a transcript tag.",
+    "scanArtifact": true
   },
   "tag:antArtifact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:application_details": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:artifact-content-authored-by-others": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:artifact-file-content": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:artifact-start-context": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:artifact-type-instructions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:artifact-view-context": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed in messages. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed in messages. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:aside_instructions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:available_skills": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:bash-exit-code": {
     "status": "ignored",
     "importance": "common",
-    "note": "Found in the installed apps. The desktop app reads this field. The Theseus shell parser has no exit-code case."
+    "note": "Found in the installed apps. The desktop app reads this field. The Theseus shell parser has no exit-code case.",
+    "planned": true
   },
   "tag:bash-input": {
     "status": "handled",
@@ -2807,132 +3076,155 @@
   "tag:browser_surfaces": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:cc-memory": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Model-authored form referenced in the installed apps. Assistant reply text retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Model-authored form referenced in the installed apps. Assistant reply text retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:cc_automode": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:cc_automode_permissions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:cc_automode_session_rules": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:cell_type": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:channel": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of MCP or event paths. A human prompt retains the markup. Peer origin produces the same notice for an unknown tag. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of MCP or event paths. A human prompt retains the markup. Peer origin produces the same notice for an unknown tag. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:channel_activity": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:ci-monitor-event": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:claude_behavior": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:claude_md": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:claude_restart_nudge": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:claudeai_review_comments": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:cloud-session-mentions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:code-stats": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:column": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:command-args": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Observed in messages. A turn-opening prompt shows the three slash-command tags literally. Renaming the tag in a fixture changes no rendered row."
+    "note": "A slash-command prompt shows as the command and its arguments."
   },
   "tag:command-message": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Observed in messages. A turn-opening prompt shows the three slash-command tags literally. Renaming the tag in a fixture changes no rendered row."
+    "note": "A slash-command prompt shows as the command and its arguments. This copy of the name is dropped."
   },
   "tag:command-name": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Observed in messages. A turn-opening prompt shows the three slash-command tags literally. Renaming the tag in a fixture changes no rendered row."
+    "note": "A slash-command prompt shows as the command and its arguments."
   },
   "tag:comment-anchor-context": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:commit_analysis": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:connected_office_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:coordinator-relay": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:coordinator-task": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:cowritten-artifact-html": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:credential_autofill": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:cross-session-message": {
     "status": "handled",
@@ -2942,127 +3234,152 @@
   "tag:ctx_window": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:cu_window_hints": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:custom_instructions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:dc-import": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:diagnostics": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:duration_ms": {
     "status": "handled",
     "importance": "common",
-    "note": "Partial: Observed under `task-notification/usage`. Theseus uses this field for completion duration."
+    "note": "Observed under `task-notification/usage`. Theseus uses this field for completion duration.",
+    "partial": true
   },
   "tag:earlier_message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:element_description": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:element_selector": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:element_text": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:event": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. The desktop app also reads `wake/event`, which needs its own fixture. The completion row ignores this field. In a human-origin `wake/event` prompt, both tags remain visible. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The desktop app also reads `wake/event`, which needs its own fixture. The completion row ignores this field. In a human-origin `wake/event` prompt, both tags remain visible. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:exit_code": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:failures": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:fetched-web-content": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:file_content": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:file_path": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:file_uuid": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:fork-boilerplate": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "A forked session's first message can wrap its instructions in this tag. The desktop app's renderer matches the wrapper before the directive. Theseus shows the wrapper and the directive together in a prompt. Renaming the tag in a fixture changes no rendered row."
+    "note": "A forked session's first message can wrap its instructions in this tag. The desktop app's renderer matches the wrapper before the directive. Theseus shows the wrapper and the directive together in a prompt. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:fork-source": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:forked-skill-launch": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:forwarded_turn": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:forwarded_user_turns": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:function_analysis": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:github-webhook-activity": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:github_issue": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:ide_diagnostics": {
     "status": "ignored",
@@ -3072,157 +3389,185 @@
   "tag:ide_opened_file": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of IDE, skill, or file-notice paths. The IDE markup stays visible in a human prompt. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of IDE, skill, or file-notice paths. The IDE markup stays visible in a human prompt. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:ide_selection": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of IDE, skill, or file-notice paths. The IDE markup stays visible in a human prompt. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of IDE, skill, or file-notice paths. The IDE markup stays visible in a human prompt. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:inPlace": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:installed-apps": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:interrupted-output": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:invoke_with": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:knowledge_source": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:launch-selected-element": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:local-command-caveat": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Observed in messages. A human prompt shows the markup. The saved-history loader skips meta and system/local_command records by record type or flag. Renaming the tag in a fixture changes no rendered row."
+    "note": "Removed from the prompt before it shows."
   },
   "tag:local-command-std": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "A fragment of `local-command-stdout` and `local-command-stderr`, not a tag of its own.",
+    "scanArtifact": true
   },
   "tag:local-command-stderr": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Found in the installed apps. CLI 2.1.327 produces it and the desktop app parses it. A human prompt shows the markup. The saved-history loader skips meta and system/local_command records by record type or flag. Renaming the tag in a fixture changes no rendered row."
+    "note": "A local command's output shows as a notice row."
   },
   "tag:local-command-stdout": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Observed in messages. A human prompt shows the markup. The saved-history loader skips meta and system/local_command records by record type or flag. Renaming the tag in a fixture changes no rendered row."
+    "note": "A local command's output shows as a notice row."
   },
   "tag:mcp-polling-update": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:mcp-resource": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in static review of MCP or event paths. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of MCP or event paths. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:mcp-resource-update": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:mcp-server-note": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:memory_listing": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:memory_listing_additions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:memory_updates": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:message-files-missing": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:message-files-moved": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:mobile-simulator-selected-element": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:new-diagnostics": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:new_lines": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:no-element": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:note": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:output": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Contains the returned text in a polled `TaskOutput` result. The default view shows the tool row. Its expanded detail prints this field as XML. Renaming the tag in a fixture changes no rendered row."
+    "note": "Contains the returned text in a polled `TaskOutput` result. The default view shows the tool row. Its expanded detail prints this field as XML. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:output-file": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:owner_message_attachments": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:page_question": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:partial-response": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:pasted_content": {
     "status": "handled",
@@ -3232,112 +3577,134 @@
   "tag:persisted-output": {
     "status": "ignored",
     "importance": "common",
-    "note": "Observed in tool results. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed in tool results. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:piped_input": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:post-tool-use-hook": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Referenced by a sanitizer. Producer unverified. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Referenced by a sanitizer. Producer unverified. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:pr-created": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Model-authored form referenced in the installed apps. Assistant reply text retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Model-authored form referenced in the installed apps. Assistant reply text retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:pr_analysis": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:preview-annotation-context": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:previous-body": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:previous-conversation": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:project-activity": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:project_folders": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:project_instructions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:project_links": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:reason": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:recent-project-folders": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed in reminder or compaction content. The surrounding `system-reminder` hides this content. A human prompt containing the tag alone shows the markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed in reminder or compaction content. The surrounding `system-reminder` hides this content. A human prompt containing the tag alone shows the markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:recovery": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:remote-control-device-report": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:remote-review": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The remote review session wraps its final result in this tag. The installed CLI and the desktop app renderer reference the name. Assistant reply text retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "The remote review session wraps its final result in this tag. The installed CLI and the desktop app renderer reference the name. Assistant reply text retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:remote-review-progress": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The remote review poller reads this progress wrapper. The desktop app also matches it in its renderer. Assistant reply text retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "The remote review poller reads this progress wrapper. The desktop app also matches it in its renderer. Assistant reply text retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:repl-output": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:reply-to": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:responsive-mode": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:result": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:retrieval_status": {
     "status": "ignored",
@@ -3347,37 +3714,44 @@
   "tag:review-bug": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:review_comment": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:review_group": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:routine_summary": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:run-summary": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:sandbox_violations": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:sc-helmet": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:scheduled-task": {
     "status": "handled",
@@ -3387,112 +3761,134 @@
   "tag:scratch_directory_path": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:search_tree": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:selected-inside": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:selected_text": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:session-context": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:session-mentions": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:side-sessions-event": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Partial: Observed in messages. Theseus shows selected nested-session updates."
+    "note": "Observed in messages. Theseus shows selected nested-session updates.",
+    "partial": true
   },
   "tag:side_chat_history": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:simulator_tools": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:skill-format": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of IDE, skill, or file-notice paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:slack-messages": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:slack_context": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:standing_owner_message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:status": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. Changing the tag name leaves the completion row unchanged. Expanded `TaskOutput` results show the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. Changing the tag name leaves the completion row unchanged. Expanded `TaskOutput` results show the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:subagent_hand_back": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:subagent_tokens": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:summary": {
     "status": "handled",
     "importance": "common",
-    "note": "Partial: Observed under `task-notification`. Theseus uses this field for selected notices."
+    "note": "Observed under `task-notification`. Theseus uses this field for selected notices.",
+    "partial": true
   },
   "tag:surrounding_context": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:survey_results": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:survey_results_edit": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:sync_sources": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:system-note": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:system-reminder": {
     "status": "handled",
@@ -3502,47 +3898,56 @@
   "tag:task-id": {
     "status": "handled",
     "importance": "common",
-    "note": "Partial: Observed under `task-notification`. ClaudeEngine uses this field for selected agent state changes."
+    "note": "Observed under `task-notification`. ClaudeEngine uses this field for selected agent state changes.",
+    "partial": true
   },
   "tag:task-notification": {
     "status": "handled",
     "importance": "common",
-    "note": "Partial: Observed in messages. Theseus shows a background-agent completion variant and suppresses generic task notices. ClaudeEngine also handles selected agent state changes."
+    "note": "Observed in messages. Theseus shows a background-agent completion variant and suppresses generic task notices. ClaudeEngine also handles selected agent state changes.",
+    "partial": true
   },
   "tag:task-type": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:task_id": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Identifies the task in a polled `TaskOutput` result. The completion notification spells its identifier `task-id`. The default view shows the tool row. Its expanded detail prints this field as XML. Renaming the tag in a fixture changes no rendered row."
+    "note": "Identifies the task in a polled `TaskOutput` result. The completion notification spells its identifier `task-id`. The default view shows the tool row. Its expanded detail prints this field as XML. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:teammate-message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. CLI 2.1.327 produces it and the desktop app filters it. A human prompt retains the markup. Peer origin produces the same notice for an unknown tag. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. CLI 2.1.327 produces it and the desktop app filters it. A human prompt retains the markup. Peer origin produces the same notice for an unknown tag. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:terminal-selection": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:thread_activity": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:tick": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. A human prompt retains the markup. Peer origin produces the same notice for an unknown tag. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the markup. Peer origin produces the same notice for an unknown tag. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:tool-use-id": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:tool_use_error": {
     "status": "handled",
@@ -3552,7 +3957,8 @@
   "tag:tool_uses": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification/usage`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:tools-used-before-summary": {
     "status": "handled",
@@ -3562,152 +3968,182 @@
   "tag:total_tokens": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The public parser accepts this child of `task-notification/usage` as an alternate spelling of `subagent_tokens`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row."
+    "note": "The public parser accepts this child of `task-notification/usage` as an alternate spelling of `subagent_tokens`. This XML counter adds nothing to the completion row. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:truncated-output": {
     "status": "ignored",
     "importance": "common",
-    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:turn_so_far": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:ultraplan": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:untrusted_repo_pr_template": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:untrusted_submission": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:uploaded_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:usage": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. The completion row still shows the duration when this wrapper is renamed. Theseus reads the nested `duration_ms` directly. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row shows the nested `duration_ms`, not the token and tool counts.",
+    "partial": true
   },
   "tag:user-instruction": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:user-memory-input": {
     "status": "ignored",
     "importance": "niche",
-    "note": "User-message wrapper for a memory entry. The public parser recognizes it and the installed the desktop app checks for it. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "User-message wrapper for a memory entry. The public parser recognizes it and the installed the desktop app checks for it. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:user-prompt-submit-hook": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Referenced by a sanitizer. Producer unverified. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Referenced by a sanitizer. Producer unverified. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:user-selected-folders": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:user_allow_rules_to_replace": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:user_preferences": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:user_role": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:voice-call-talk": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:wake": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the installed apps. A human prompt retains the markup. Peer origin produces the same notice for an unknown tag. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in the installed apps. A human prompt retains the markup. Peer origin produces the same notice for an unknown tag. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:watch-record-demonstration": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:webhook-payload": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row."
+    "note": "Found in static review of MCP or event paths. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:when_to_verify": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:widget_context_hint": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:worktree": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. The completion row shows neither the worktree path nor the branch. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification`. The completion row shows neither the worktree path nor the branch. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:worktreeBranch": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification/worktree`. The completion row shows neither the worktree path nor the branch. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification/worktree`. The completion row shows neither the worktree path nor the branch. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:worktreePath": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed under `task-notification/worktree`. The completion row shows neither the worktree path nor the branch. Renaming the tag in a fixture changes no rendered row."
+    "note": "Observed under `task-notification/worktree`. The completion row shows neither the worktree path nor the branch. Renaming the tag in a fixture changes no rendered row.",
+    "planned": true
   },
   "tag:x-connector": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:x-dc": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:x-embed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:x-icon": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:x-import": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:x-shape": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "task-status:completed": {
     "status": "handled",
@@ -3752,17 +4188,20 @@
   "tool:Artifact": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used Artifact\" row. Seen on 374 local lines."
+    "note": "Theseus shows the generic \"Used Artifact\" row. Seen on 374 local lines.",
+    "planned": true
   },
   "tool:ArtifactComments": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used ArtifactComments\" row. Seen on 29 local lines."
+    "note": "Theseus shows the generic \"Used ArtifactComments\" row. Seen on 29 local lines.",
+    "notPlanned": true
   },
   "tool:ArtifactData": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used ArtifactData\" row. Seen on 184 local lines."
+    "note": "Theseus shows the generic \"Used ArtifactData\" row. Seen on 184 local lines.",
+    "planned": true
   },
   "tool:AskUserQuestion": {
     "status": "handled",
@@ -3812,7 +4251,8 @@
   "tool:ListAgents": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used ListAgents\" row. Seen on 23 local lines."
+    "note": "Theseus shows the generic \"Used ListAgents\" row. Seen on 23 local lines.",
+    "planned": true
   },
   "tool:ListMcpResourcesTool": {
     "status": "ignored",
@@ -3847,7 +4287,8 @@
   "tool:ScheduleWakeup": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used ScheduleWakeup\" row. Seen on 14 local lines."
+    "note": "Theseus shows the generic \"Used ScheduleWakeup\" row. Seen on 14 local lines.",
+    "planned": true
   },
   "tool:SendMessage": {
     "status": "handled",
@@ -3867,12 +4308,14 @@
   "tool:StructuredOutput": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used StructuredOutput\" row. Seen on 93 local lines."
+    "note": "Theseus shows the generic \"Used StructuredOutput\" row. Seen on 93 local lines.",
+    "planned": true
   },
   "tool:SubagentHandback": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used SubagentHandback\" row. Seen on 243 local lines."
+    "note": "Theseus shows the generic \"Used SubagentHandback\" row. Seen on 243 local lines.",
+    "planned": true
   },
   "tool:TaskCreate": {
     "status": "handled",
@@ -3942,7 +4385,8 @@
   "tool:mcp__Claude_Browser__file_upload": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus's browser does not register it.",
+    "planned": true
   },
   "tool:mcp__Claude_Browser__find": {
     "status": "handled",
@@ -4057,7 +4501,8 @@
   "tool:mcp__Claude_Browser__resize_window": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed in transcript calls. The browser tool registry has no resize command."
+    "note": "Observed in transcript calls. The browser tool registry has no resize command.",
+    "planned": true
   },
   "tool:mcp__Claude_Browser__tabs_close": {
     "status": "handled",
@@ -4157,17 +4602,20 @@
   "tool:mcp__ccd_host__open_in_editor": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Reported in a desktop app session and defined in the installed bundle. Theseus opens the path in its default app. Its tool accepts no editor choice, line or column."
+    "note": "Theseus has only a narrower counterpart. Reported in a desktop app session and defined in the installed bundle. Theseus opens the path in its default app. Its tool accepts no editor choice, line or column.",
+    "planned": true
   },
   "tool:mcp__ccd_host__request_keep_awake": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed in transcript calls. An IOPMAssertion would cover it, a small job."
+    "note": "Observed in transcript calls. An IOPMAssertion would cover it, a small job.",
+    "planned": true
   },
   "tool:mcp__ccd_host__reveal_path": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Observed in transcript calls. `mcp__theseus__reveal_in_finder` covers revealing a local path."
+    "note": "Theseus has only a narrower counterpart. Observed in transcript calls. `mcp__theseus__reveal_in_finder` covers revealing a local path.",
+    "partial": true
   },
   "tool:mcp__ccd_host__sync_with_base_branch": {
     "status": "ignored",
@@ -4177,27 +4625,32 @@
   "tool:mcp__ccd_pr__bind_pr": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_pr__get_status": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified. PR and CI watching is possible with gh but probably out of scope."
+    "note": "Found in the desktop app bundle. Session availability unverified. PR and CI watching is possible with gh but probably out of scope.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_pr__set_auto_merge": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_pr__set_monitor": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_pr__unbind_pr": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_session__dismiss_task": {
     "status": "ignored",
@@ -4207,7 +4660,8 @@
   "tool:mcp__ccd_session__hand_off_to_session": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Observed in transcript calls.",
+    "planned": true
   },
   "tool:mcp__ccd_session__list_start_targets": {
     "status": "ignored",
@@ -4222,7 +4676,8 @@
   "tool:mcp__ccd_session__move_to_cloud": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_session__read_widget_context": {
     "status": "ignored",
@@ -4232,7 +4687,8 @@
   "tool:mcp__ccd_session__spawn_task": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Observed in transcript calls.",
+    "planned": true
   },
   "tool:mcp__ccd_session__start_session": {
     "status": "handled",
@@ -4242,7 +4698,8 @@
   "tool:mcp__ccd_session_mgmt__archive_session": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Observed in transcript calls.",
+    "planned": true
   },
   "tool:mcp__ccd_session_mgmt__clear_session": {
     "status": "ignored",
@@ -4287,7 +4744,8 @@
   "tool:mcp__ccd_session_mgmt__read_cloud_session": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_session_mgmt__search_session_transcripts": {
     "status": "handled",
@@ -4297,17 +4755,20 @@
   "tool:mcp__ccd_session_mgmt__send_message": {
     "status": "ignored",
     "importance": "common",
-    "note": "Found in the desktop app bundle. Session availability unverified. Agent-run sessions would be host tools on Workspace and LiveSession, a large job."
+    "note": "Found in the desktop app bundle. Session availability unverified. Agent-run sessions would be host tools on Workspace and LiveSession, a large job.",
+    "planned": true
   },
   "tool:mcp__ccd_session_mgmt__set_remote_control": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_effort": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_effort` changes the current session."
+    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_effort` changes the current session.",
+    "planned": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_fast_mode": {
     "status": "ignored",
@@ -4317,7 +4778,8 @@
   "tool:mcp__ccd_session_mgmt__set_session_model": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_model` changes the current session."
+    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_model` changes the current session.",
+    "planned": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_output_style": {
     "status": "ignored",
@@ -4327,22 +4789,26 @@
   "tool:mcp__ccd_session_mgmt__set_session_permission_mode": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_permission_mode` targets the current session and requires approval."
+    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_permission_mode` targets the current session and requires approval.",
+    "planned": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_title": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_title` renames the current session."
+    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_title` renames the current session.",
+    "planned": true
   },
   "tool:mcp__ccd_session_mgmt__stop_session": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_session_mgmt__unarchive_session": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_settings__get_settings": {
     "status": "ignored",
@@ -4387,7 +4853,8 @@
   "tool:mcp__ccd_sidebar__mark_completed": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__move_sessions": {
     "status": "ignored",
@@ -4407,12 +4874,14 @@
   "tool:mcp__ccd_sidebar__set_pinned": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__set_unread": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__set_view": {
     "status": "ignored",
@@ -5072,52 +5541,62 @@
   "tool:mcp__memory__memory_append": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__memory__memory_delete": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__memory__memory_list": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__memory__memory_read": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__memory__memory_str_replace": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__memory__memory_write": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `memory` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__plugin_claude-science_code__submit": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `plugin_claude-science_code` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `plugin_claude-science_code` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__plugin_documents_Documents__doc_create": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `plugin_documents_Documents` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `plugin_documents_Documents` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__plugin_documents_Documents__doc_edit": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `plugin_documents_Documents` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `plugin_documents_Documents` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__plugin_documents_Documents__doc_export": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `plugin_documents_Documents` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `plugin_documents_Documents` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__plugins__list_plugins": {
     "status": "ignored",
@@ -5287,12 +5766,14 @@
   "tool:mcp__session_info__list_sessions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `session_info` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `session_info` server, which Theseus does not host; its calls get the generic row.",
+    "planned": true
   },
   "tool:mcp__session_info__read_transcript": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `session_info` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `session_info` server, which Theseus does not host; its calls get the generic row.",
+    "planned": true
   },
   "tool:mcp__skills__list_skills": {
     "status": "ignored",
@@ -5397,7 +5878,8 @@
   "turn-origin:auto_continuation": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling for this turn origin. Seen on 9 local lines."
+    "note": "No handling for this turn origin. Seen on 9 local lines.",
+    "planned": true
   },
   "turn-origin:host_synthetic": {
     "status": "handled",
@@ -5420,9 +5902,9 @@
     "note": "Read in TranscriptElement.swift. Seen on 38 local lines."
   },
   "turn-origin:sdk": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "No handling for this turn origin. Seen on 650 local lines."
+    "note": "Shows as a typed prompt, which is what it is. Seen on 650 local lines."
   },
   "turn-origin:task_notification": {
     "status": "handled",

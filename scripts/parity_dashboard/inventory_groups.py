@@ -47,7 +47,7 @@ TOOL_GROUPS = {
 }
 
 INTEGRATIONS = {
-  "Claude AI", "Claude Code Android Emulator", "Claude Code Remote", "Claude Code iOS Simulator", "Claude Device", "Claude in Chrome",
+  "Claude AI", "Claude Code Android Emulator", "Claude Code Remote", "Claude Device", "Claude in Chrome",
   "Cowork", "Cowork Onboarding", "Hearth Bot", "Remote Devices", "Slack Bot", "Teams Bot", "Web Agent",
 }
 
