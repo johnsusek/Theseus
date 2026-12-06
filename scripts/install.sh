@@ -17,7 +17,7 @@ cat >build/Dev.xcworkspace/contents.xcworkspacedata <<'XML'
 <Workspace version="1.0">
   <FileRef location="group:../Theseus.xcodeproj"></FileRef>
   <FileRef location="group:../../ClaudeEngine"></FileRef>
-  <FileRef location="group:../../../FolderKit"></FileRef>
+  <FileRef location="group:../../FolderKit"></FileRef>
 </Workspace>
 XML
 # A failed build can leave a partial bundle behind, so gate on xcodebuild's status rather than the bundle existing.
