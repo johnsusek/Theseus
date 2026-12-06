@@ -173,11 +173,12 @@ enum ViewerItems {
         case .prompt(let blocks, _, _):
           add(blocks, id: "\(turn.id)/\(index)", name: attached, isAttached: true)
         case .toolCall(let id):
-          guard let call = transcript.toolCall(id), call.name != previewToolName else { continue }
+          guard let call = transcript.toolCall(id), call.name != previewToolName, let result = call.result else { continue }
+          guard result.contains(where: { if case .image = $0 { true } else { false } }) else { continue }
 
           let names = phraseNames(call.name, input: call.input)
           let target = toolTarget(call.name, input: call.input)
-          add(call.result ?? [], id: id, name: target.isEmpty ? toolPhrase(for: names.count == 1 ? names[0] : call.name).past : target, isAttached: false)
+          add(result, id: id, name: target.isEmpty ? toolPhrase(for: names.count == 1 ? names[0] : call.name).past : target, isAttached: false)
         default:
           break
         }
