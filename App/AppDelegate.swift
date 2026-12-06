@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     super.init()
     workspace.hostServers = { [unowned self] session in HostTools.servers(for: session, app: self) }
     workspace.appendSystemPrompt = HostTools.prompt
+    keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
   }
 
   func applicationWillFinishLaunching(_ notification: Notification) {

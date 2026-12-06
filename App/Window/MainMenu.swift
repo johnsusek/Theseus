@@ -46,6 +46,8 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
     menu(.menuApp, [
       item(.menuAppAbout, #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
       .separator(),
+      item(.menuAppSettings, #selector(AppDelegate.showSettings(_:)), ","),
+      .separator(),
       submenu(services),
       .separator(),
       item(.menuAppHide, #selector(NSApplication.hide(_:)), "h"),
@@ -273,6 +275,7 @@ extension AppDelegate {
   @objc func decreaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: -1) }
   @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
   @objc func toggleSendButton(_ sender: Any?) { PromptSettings.shared.showsSendButton.toggle() }
+  @objc func showSettings(_ sender: Any?) { SettingsWindowController.shared.showWindow(sender) }
 }
 
 extension AppDelegate: NSMenuItemValidation {

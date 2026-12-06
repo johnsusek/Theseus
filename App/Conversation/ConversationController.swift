@@ -155,6 +155,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     display.isShown = isShown
 
+    // Suggestions for a conversation nobody sees are model requests for nothing.
+    if app.workspace.promptSuggestions, let live = session?.live, live.isRunning {
+      Task {
+        do {
+          try await live.engine.setPromptSuggestionsPaused(!isShown)
+        } catch {
+          log.error("Could not pause prompt suggestions: \(error.localizedDescription)")
+        }
+      }
+    }
+
     if isShown {
       historyRelease?.cancel()
       historyRelease = nil
@@ -277,7 +288,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       content.prompt.textView.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
     }
 
-    content.prompt.menus.isHidden = owner != nil
+    content.prompt.textView.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty ? live?.promptSuggestion : nil
+
+    content.prompt.showsMenus = owner == nil
 
     if let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
 

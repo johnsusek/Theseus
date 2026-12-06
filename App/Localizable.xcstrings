@@ -892,6 +892,17 @@
         }
       }
     },
+    "menu.app.settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings…"
+          }
+        }
+      }
+    },
     "menu.app.showAll": {
       "extractionState": "manual",
       "localizations": {
@@ -3649,6 +3660,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waiting in %(app)@"
+          }
+        }
+      }
+    },
+    "settings.general": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        }
+      }
+    },
+    "settings.promptSuggestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prompt suggestions"
+          }
+        }
+      }
+    },
+    "settings.promptSuggestions.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After each reply, the prompt suggests what to send next; press Tab to use it. Each suggestion is one more model request."
           }
         }
       }

@@ -11,9 +11,22 @@ final class PromptTextView: NSTextView {
 
   var placeholder = "" {
     didSet {
-      setAccessibilityPlaceholderValue(placeholder)
+      setAccessibilityPlaceholderValue(suggestion ?? placeholder)
       needsDisplay = true
     }
+  }
+  /// The CLI's guess at the next prompt, drawn in place of the placeholder. Tab in an empty draft takes it.
+  var suggestion: String? {
+    didSet {
+      setAccessibilityPlaceholderValue(suggestion ?? placeholder)
+      needsDisplay = true
+    }
+  }
+
+  override func insertTab(_ sender: Any?) {
+    guard let suggestion, textStorage?.length == 0 else { return super.insertTab(sender) }
+
+    insertText(suggestion, replacementRange: selectedRange())
   }
 
   /// Option-Return arrives as `insertNewlineIgnoringFieldEditor`, which the text view already handles.
@@ -83,7 +96,14 @@ final class PromptTextView: NSTextView {
     super.draw(dirtyRect)
     guard textStorage?.length == 0, let font else { return }
 
-    let origin = NSPoint(x: textContainerOrigin.x + (textContainer?.lineFragmentPadding ?? 0), y: textContainerOrigin.y)
-    placeholder.draw(at: origin, withAttributes: [.font: font, .foregroundColor: NSColor.placeholderTextColor])
+    // The placeholder fills the first line between whatever the line wraps around.
+    let first = (textContainer?.exclusionPaths ?? []).map(\.bounds).filter { $0.minY == 0 }
+    let padding = textContainer?.lineFragmentPadding ?? 0
+    let start = first.filter { $0.minX == 0 }.map(\.maxX).max() ?? 0
+    let end = first.filter { $0.minX > 0 }.map(\.minX).min() ?? bounds.width
+    let rect = NSRect(x: textContainerOrigin.x + start + padding, y: textContainerOrigin.y, width: max(end - start - padding * 2, 0), height: font.ascender - font.descender + font.leading)
+    let style = NSMutableParagraphStyle()
+    style.lineBreakMode = .byTruncatingTail
+    (suggestion ?? placeholder).draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: [.font: font, .foregroundColor: NSColor.placeholderTextColor, .paragraphStyle: style])
   }
 }
