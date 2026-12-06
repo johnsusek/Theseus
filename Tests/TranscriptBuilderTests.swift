@@ -613,6 +613,37 @@ struct TranscriptBuilderTests {
     ])
   }
 
+  @Test func shellRunsShowAFailedExitCodeAndUnwrapSavedOutput() throws {
+    let saved = "<bash-input>cat big.log</bash-input><bash-stdout><persisted-output>\nOutput too large (2MB). Full output saved to: /tmp/out.txt\n\nPreview (first 2KB):\nline 1\n</persisted-output></bash-stdout><bash-stderr></bash-stderr>"
+    let remote = prompt("<bash-stdout></bash-stdout><bash-stderr>no such file</bash-stderr><bash-exit-code>1</bash-exit-code>", at: "10:01:00")
+    let passed = prompt("<bash-stdout>ok</bash-stdout><bash-stderr></bash-stderr><bash-exit-code>0</bash-exit-code>", at: "10:02:00")
+
+    #expect(shapes(try transcript([prompt(saved), finished(), remote, finished(), passed])) == [
+      "shell(cat big.log | Output too large (2MB). Full output saved to: /tmp/out.txt\n\nPreview (first 2KB):\nline 1)", "footer(1m 52s)",
+      "shell(no such file\nExit code 1)", "footer(1m 52s)", "shell(ok)"
+    ])
+  }
+
+  @Test func toolOutputTooLargeToKeepShowsWhatIsInsideItsWrapper() throws {
+    let transcript = try transcript([
+      prompt("Go"),
+      call("t1", "Bash", ["command": "cat big.log"]), returned("t1", "<persisted-output>\nOutput too large (2MB). Full output saved to: /tmp/out.txt\n\nPreview (first 2KB):\nline 1\n</persisted-output>"),
+      call("t2", "mcp__drive__download", ["id": "a"]), returned("t2", "<truncated-output>\nOutput too large (9MB). It could not be saved.\n\nline 1\n</truncated-output>")
+    ])
+    var builder = makeBuilder()
+    builder.toggle("group/t1")
+    builder.toggle("t1")
+    builder.toggle("t2")
+    let outputs = builder.elements(for: TranscriptInput(transcript: transcript)).flatMap { element -> [String] in
+      guard case .detail(let blocks) = element.kind else { return [] }
+
+      return blocks.compactMap { if case .output(let text, _) = $0 { text } else { nil } }
+    }
+
+    #expect(outputs.contains("Output too large (2MB). Full output saved to: /tmp/out.txt\n\nPreview (first 2KB):\nline 1"))
+    #expect(outputs.contains("Output too large (9MB). It could not be saved.\n\nline 1"))
+  }
+
   @Test func turnStartedByARunKeepsWhatClaudeDidNext() throws {
     let reply = "Run this:\n\n```bash\nlook.sh 1\n```"
     let wrapUp: JSONValue = ["recap": "Staged.", "ask": "Did look.sh 1 run?", "actions": [["label": "Done"]]]

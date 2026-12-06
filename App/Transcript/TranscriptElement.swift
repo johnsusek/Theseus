@@ -53,19 +53,22 @@ struct GroupRow: Equatable {
   var thumbnails: [Thumbnail] = []
 }
 
-/// A command the user ran from the desktop app, which records it as a prompt of its own: `<bash-input>` with its output.
+/// A command the user ran from the desktop app, which records it as a prompt of its own: `<bash-input>` with its output. A command
+/// run remotely records only its output and `<bash-exit-code>`.
 struct ShellRun: Equatable {
-  var command: String
+  var command: String?
   var output: String
 
   init?(prompt: String?) {
-    guard let prompt, prompt.hasPrefix("<bash-input>"), let match = prompt.firstMatch(of: /<bash-input>([\s\S]*?)<\/bash-input>(?:<bash-stdout>([\s\S]*?)<\/bash-stdout>)?(?:<bash-stderr>([\s\S]*?)<\/bash-stderr>)?/) else { return nil }
+    guard let prompt, prompt.hasPrefix("<bash-input>") || prompt.hasPrefix("<bash-stdout>") else { return nil }
+    guard let match = prompt.firstMatch(of: /^(?:<bash-input>([\s\S]*?)<\/bash-input>)?(?:<bash-stdout>([\s\S]*?)<\/bash-stdout>)?(?:<bash-stderr>([\s\S]*?)<\/bash-stderr>)?(?:<bash-exit-code>(\d+)<\/bash-exit-code>)?/) else { return nil }
 
     let entities = [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")]
-    command = String(match.1).trimmingCharacters(in: .whitespacesAndNewlines)
-    output = [match.2, match.3].compactMap { $0 }.map { stream in
-      entities.reduce(String(stream)) { $0.replacingOccurrences(of: $1.0, with: $1.1) }.trimmingCharacters(in: .whitespacesAndNewlines)
-    }.filter { !$0.isEmpty }.joined(separator: "\n")
+    command = match.1.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+    let failed = match.4.flatMap { Int($0) }.flatMap { $0 == 0 ? nil : "Exit code \($0)" }
+    output = ([match.2, match.3].compactMap { $0 }.map { stream in
+      entities.reduce(String(stream).unwrappingOutput) { $0.replacingOccurrences(of: $1.0, with: $1.1) }.trimmingCharacters(in: .whitespacesAndNewlines)
+    } + [failed].compactMap { $0 }).filter { !$0.isEmpty }.joined(separator: "\n")
   }
 }
 
@@ -1288,7 +1291,7 @@ struct TranscriptBuilder {
   /// What an expanded row shows: Bash's command and output, an edit's patch, anything else's result text.
   private func detail(id: String, name: String, input: JSONValue, call: ToolCall?, context: Context) -> [DetailBlock] {
     var blocks: [DetailBlock] = []
-    let result = call?.result.map { $0.text.trimmingCharacters(in: .newlines) } ?? ""
+    let result = call?.result.map { $0.text.trimmingCharacters(in: .newlines).unwrappingOutput } ?? ""
 
     if name == "Bash", let command = input["command"]?.string {
       let shown = bounded("$ " + command)
@@ -1385,6 +1388,14 @@ private func findingKey(_ finding: JSONValue) -> String {
 extension String {
   /// The desktop app wraps pasted text in `<pasted_content id="...">` and repeats the id on the closing tag.
   var withoutPasteTags: String { replacing(/<\/?pasted[_-]content(?:\s[^>]*)?>\n?/, with: "") }
+
+  /// The CLI wraps an output too large to keep whole in `<persisted-output>` or `<truncated-output>`, around a note and a preview;
+  /// the desktop app shows what is inside.
+  var unwrappingOutput: String {
+    guard let match = firstMatch(of: /^<(persisted-output|truncated-output)>\n([\s\S]*?)\n?<\/\1>\s*$/) else { return self }
+
+    return String(match.2)
+  }
 }
 
 /// Files SendUserFile shows as an image.

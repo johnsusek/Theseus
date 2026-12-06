@@ -3053,10 +3053,9 @@
     "notPlanned": true
   },
   "tag:bash-exit-code": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Found in the installed apps. The desktop app reads this field. The Theseus shell parser has no exit-code case.",
-    "planned": true
+    "note": "Found in the installed apps. A shell run with a nonzero exit code ends its output with the code, and a run recorded with only its output still reads as a shell run."
   },
   "tag:bash-input": {
     "status": "handled",
@@ -3575,10 +3574,9 @@
     "note": "TranscriptElement.swift strips the wrapper and its id from prompts and the sidebar's last prompt."
   },
   "tag:persisted-output": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Observed in tool results. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Observed in tool results. Theseus shows what is inside the wrapper, in tool output and in a shell run's output, as the desktop app does."
   },
   "tag:piped_input": {
     "status": "ignored",
@@ -3972,10 +3970,9 @@
     "notPlanned": true
   },
   "tag:truncated-output": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Found in static review of tool results or model context. Theseus shows what is inside the wrapper in tool output."
   },
   "tag:turn_so_far": {
     "status": "ignored",
