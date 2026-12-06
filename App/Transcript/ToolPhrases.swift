@@ -110,6 +110,7 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__theseus__set_model": ToolPhrase("Switched model to", "Switching model to", "Could not switch model to", "switched model", "switched model %d times"),
   "mcp__theseus__set_effort": ToolPhrase("Changed effort to", "Changing effort to", "Could not change effort to", "changed effort", "changed effort %d times"),
   "mcp__theseus__set_permission_mode": ToolPhrase("Asked to switch to", "Asking to switch to", "Could not switch to", "asked to switch permission mode", "asked to switch permission mode %d times"),
+  "mcp__theseus__keep_awake": ToolPhrase("Kept the Mac awake", "Keeping the Mac awake", "Could not keep the Mac awake", "kept the Mac awake", "kept the Mac awake %d times"),
   "mcp__theseus__set_title": ToolPhrase("Renamed conversation", "Renaming conversation", "Could not rename conversation", "renamed the conversation", "renamed the conversation %d times")
 ]
 

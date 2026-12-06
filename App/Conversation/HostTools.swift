@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import IOKit.pwr_mgt
 import UniformTypeIdentifiers
 import UserNotifications
 
@@ -127,10 +128,38 @@ enum HostTools {
 
         try app.workspace.rename(session, to: title.isEmpty ? nil : title)
         return title.isEmpty ? "Title cleared." : "Title set to \(title)."
+      },
+      tool("keep_awake", "Keeps the Mac from idle sleep until this session's turn and its background agents finish.", ["reason": ["type": "string", "description": "One sentence on why sleep would cut the work off."]]) { call, session in
+        try keepAwake(session, reason: try call.string("reason"))
+        return "The Mac stays awake until this session goes idle."
       }
     ]
 
     return [HostServer(name: serverName, tools: tools), BrowserTools.server(for: session, app: app)]
+  }
+}
+
+/// The sessions holding an idle-sleep assertion, so a second call while one is held adds nothing.
+@MainActor private var awakeSessions: Set<String> = []
+
+/// Holds an assertion against idle sleep, checked every 30 seconds and released once the session's turn and background agents are done or it closes.
+@MainActor
+private func keepAwake(_ session: Session, reason: String) throws {
+  guard !awakeSessions.contains(session.id) else { return }
+
+  var assertion: IOPMAssertionID = 0
+  guard IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), reason as CFString, &assertion) == kIOReturnSuccess else {
+    throw ToolFailure("macOS refused to keep the Mac awake.")
+  }
+
+  let id = session.id
+  awakeSessions.insert(id)
+
+  Task { @MainActor [weak session] in
+    repeat { try? await Task.sleep(for: .seconds(30)) } while session.map { $0.live.map { $0.state != .idle } == true || $0.isAgentRunning } == true
+
+    IOPMAssertionRelease(assertion)
+    awakeSessions.remove(id)
   }
 }
 

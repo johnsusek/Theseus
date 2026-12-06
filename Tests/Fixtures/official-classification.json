@@ -4598,7 +4598,7 @@
   "tool:mcp__ccd_host__request_keep_awake": {
     "status": "handled",
     "importance": "niche",
-    "note": "Theseus has a dedicated tool-row label but does not host the tool. Observed in transcript calls. An IOPMAssertion would cover it, a small job.",
+    "note": "Theseus has a dedicated tool-row label, and `mcp__theseus__keep_awake` holds an idle-sleep assertion until the session goes idle. Observed in transcript calls.",
     "partial": true
   },
   "tool:mcp__ccd_host__reveal_path": {
