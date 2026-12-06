@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "activity.retrying": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API error, retrying (%(attempt)lld of %(limit)lld)"
+          }
+        }
+      }
+    },
     "activity.thinking": {
       "extractionState": "manual",
       "localizations": {

@@ -74,7 +74,7 @@ extension Session {
     case .waiting:
       return String(localized: .activityWaitingForApproval)
     case .running:
-      return activityLine(summary: live.activity, isWaiting: false, transcript: transcript)
+      return activityLine(summary: live.activity, isWaiting: false, isStreaming: !live.streamingSnapshot.blocks.isEmpty, transcript: transcript)
     case .failed:
       if let failure = live.exit?.failure { return failure }
 

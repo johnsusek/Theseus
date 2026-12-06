@@ -52,4 +52,11 @@ struct StatusModelTests {
     let described = try transcript([prompt("Go"), call("t1", "Bash", ["command": "cd /tmp/project && sed -n 1,40p a.swift", "description": "Read the header"])])
     #expect(activityLine(summary: "Running cd /tmp/project && sed -n 1,40p a.swift", isWaiting: false, transcript: described) == "Read the header")
   }
+
+  @Test func activityShowsARetryUntilTheReplyStreams() throws {
+    let retrying = try transcript([prompt("Go"), ["type": "system", "subtype": "api_retry", "attempt": 2, "max_retries": 10, "retry_delay_ms": 4000, "error_status": 529, "error": "overloaded"]])
+
+    #expect(activityLine(summary: "Reading files", isWaiting: false, transcript: retrying) == "API error, retrying (2 of 10)")
+    #expect(activityLine(summary: "Reading files", isWaiting: false, isStreaming: true, transcript: retrying) == "Reading files")
+  }
 }

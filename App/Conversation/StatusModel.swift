@@ -102,10 +102,14 @@ struct PlanMeter {
   }
 }
 
-/// What the running turn is doing: waiting on a permission request, else the CLI's own summary unless it quotes the running command, else the running tool call,
-/// else the agents it waits for, else "Thinking". A session whose reply has ended stays busy while its background agents run.
-func activityLine(summary: String?, isWaiting: Bool, transcript: Transcript) -> String {
+/// What the running turn is doing: waiting on a permission request, else retrying a failed request until a reply streams, else the CLI's own summary unless it quotes
+/// the running command, else the running tool call, else the agents it waits for, else "Thinking". A session whose reply has ended stays busy while its background agents run.
+func activityLine(summary: String?, isWaiting: Bool, isStreaming: Bool = false, transcript: Transcript) -> String {
   if isWaiting { return String(localized: .activityWaitingForApproval) }
+
+  if !isStreaming, let last = transcript.messages.last, last.raw["subtype"]?.string == "api_retry", let attempt = last.raw["attempt"]?.int, let limit = last.raw["max_retries"]?.int {
+    return String(localized: .activityRetrying(attempt: attempt, limit: limit))
+  }
 
   let running = transcript.turns.last?.toolCallIds.reversed().lazy.compactMap { transcript.toolCall($0) }.first { $0.status == .running }
 

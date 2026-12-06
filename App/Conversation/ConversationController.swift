@@ -304,7 +304,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     if let busySince {
       let turn = session.transcript.turns.last.flatMap { $0.status == .running ? $0 : nil }
-      let text = requests.first.map(RequestKind.init) == .question ? String(localized: .conversationWaitingForAnswer) : activityLine(summary: live?.activity, isWaiting: isWaiting, transcript: session.transcript)
+      let text = requests.first.map(RequestKind.init) == .question ? String(localized: .conversationWaitingForAnswer) : activityLine(summary: live?.activity, isWaiting: isWaiting, isStreaming: live?.streamingSnapshot.blocks.isEmpty == false, transcript: session.transcript)
       input.activity = Activity(text: text, since: turn?.startedAt ?? busySince)
     }
 

@@ -2578,10 +2578,9 @@
     "planned": true
   },
   "system:api_retry": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Theseus ignores this subtype.",
-    "planned": true
+    "note": "The activity line shows the attempt while the CLI waits to retry; saved transcripts do not keep it."
   },
   "system:away_summary": {
     "status": "ignored",
