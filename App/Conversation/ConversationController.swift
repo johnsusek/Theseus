@@ -470,7 +470,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// History > Show All History, and the history's Hide History.
   @objc func toggleHistory(_ sender: Any?) {
     content.showsHistory.toggle()
-    window?.makeFirstResponder(content.showsHistory ? content.historyPage.history.outline : content.prompt.textView)
+    window?.makeFirstResponder(content.showsHistory ? content.historyPage.history.outline : focusView)
     watchHistory()
   }
 
