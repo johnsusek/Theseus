@@ -5,7 +5,7 @@ import Observation
 
 /// One conversation, shown in its project's window beside the sidebar while it is the window's current one.
 final class ConversationController: NSObject, NSMenuItemValidation, RowRequestActions {
-  private let project: URL
+  let project: URL
   private unowned let app: AppDelegate
   /// The window the conversation belongs to, which can change when it moves to a new window.
   unowned var host: ProjectWindowController

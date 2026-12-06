@@ -68,22 +68,23 @@ final class Viewer: NSObject {
   }
 
   @objc private func pinsChanged() {
-    guard tabs.group.items.filter(\.isPinned).map(\.id) != store.pinned.map(\.id) else { return }
+    guard tabs.group.items.filter(\.isPinned).map(\.id) != store.pinned(in: conversation.project).map(\.id) else { return }
 
     syncPins()
     update()
   }
 
-  /// Opens the shared pinned tabs at the front in their order and closes pinned tabs that were unpinned or closed in another Viewer.
+  /// Opens the project's pinned tabs at the front in their order and closes pinned tabs that were unpinned or closed in another Viewer.
   private func syncPins() {
-    let ids = store.pinned.map(\.id)
+    let pinned = store.pinned(in: conversation.project)
+    let ids = pinned.map(\.id)
 
     for tab in tabs.group.items where tab.isPinned && !ids.contains(tab.id) {
       closePages(of: tab.id)
       tabs.discard(tab.id)
     }
 
-    for (index, entry) in store.pinned.enumerated() {
+    for (index, entry) in pinned.enumerated() {
       places[entry.id] = entry
 
       if !tabs.contains(entry.id) { tabs.group.open(tabItem(entry.id, pinned: true), selecting: false) }
@@ -197,12 +198,12 @@ final class Viewer: NSObject {
     save()
   }
 
-  /// Saves the pinned tabs for every Viewer, and the session's other tabs with what was opened. A blank page's tab is not kept.
+  /// Saves the pinned tabs for the project's Viewers, and the session's other tabs with what was opened. A blank page's tab is not kept.
   private func save() {
     let open = tabs.group.items.filter { $0.id == ViewerTabs.homeId || item($0.id)?.address.isEmpty == false }
     let entry = { (tab: TabItem) in self.item(tab.id)?.entry ?? ViewerEntry(id: tab.id, address: "") }
 
-    store.pinned = open.filter(\.isPinned).map(entry)
+    store.setPinned(open.filter(\.isPinned).map(entry), in: conversation.project)
 
     guard let sessionId else { return }
 

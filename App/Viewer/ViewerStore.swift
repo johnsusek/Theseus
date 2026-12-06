@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a conversation's Viewer keeps across launches: what the user opened, for the start page, and the open tabs apart from the
-/// pinned ones, which every Viewer shares.
+/// pinned ones, which every Viewer in the project shares.
 struct ViewerState: Codable, Equatable {
   var opened: [ViewerEntry] = []
   /// The open tabs in order, the start page's by its id alone.
@@ -10,29 +10,32 @@ struct ViewerState: Codable, Equatable {
   var selection: String?
 }
 
-/// Each conversation's Viewer state, by session id, and the pinned tabs every Viewer shows, in files beside the workspace's records.
+/// Each conversation's Viewer state, by session id, and each project's pinned tabs, by its path, in files beside the workspace's records.
 @MainActor
 final class ViewerStore {
-  /// Posted when the pinned tabs change, for every Viewer to show them.
+  /// Posted when a project's pinned tabs change, for its Viewers to show them.
   static let pinsChanged = Notification.Name("ViewerPinsChanged")
   private let file: URL
   private let pinsFile: URL
   private var states: [String: ViewerState] = [:]
-  /// The pinned tabs in order, in every project's Viewers.
-  var pinned: [ViewerEntry] = [] {
-    didSet {
-      guard pinned != oldValue else { return }
-
-      write(pinned, to: pinsFile)
-      NotificationCenter.default.post(name: Self.pinsChanged, object: self)
-    }
-  }
+  private var pins: [String: [ViewerEntry]] = [:]
 
   init(directory: URL) {
     file = directory.appending(path: "viewer-tabs.json")
     pinsFile = directory.appending(path: "viewer-pins.json")
     states = read(file) ?? [:]
-    pinned = read(pinsFile) ?? []
+    pins = read(pinsFile) ?? [:]
+  }
+
+  /// A project's pinned tabs in order.
+  func pinned(in project: URL) -> [ViewerEntry] { pins[project.path] ?? [] }
+
+  func setPinned(_ entries: [ViewerEntry], in project: URL) {
+    guard entries != pinned(in: project) else { return }
+
+    pins[project.path] = entries.isEmpty ? nil : entries
+    write(pins, to: pinsFile)
+    NotificationCenter.default.post(name: Self.pinsChanged, object: self)
   }
 
   private func read<Value: Decodable>(_ url: URL) -> Value? {
