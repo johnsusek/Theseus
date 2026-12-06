@@ -279,10 +279,10 @@ select {
   color: var(--ink);
   font-weight: 680;
 }
-.status-tabs + .panel {
+.tabs-row + .panel {
   border-start-start-radius: 0;
 }
-.status-tabs + .panel thead th {
+.tabs-row + .panel thead th {
   border-block-start: 0;
 }
 .check,
@@ -416,6 +416,40 @@ th[aria-sort] .sort-heading {
   color: inherit;
   font-weight: inherit;
   text-align: left;
+}
+.tabs-row {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tabs-row .status-tabs {
+  min-width: 0;
+}
+.expand-all {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--neutral);
+  opacity: 0.75;
+}
+.expand-all:hover {
+  color: var(--accent);
+  opacity: 1;
+}
+.expand-all path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .table-group-toggle:hover {
   color: var(--accent);

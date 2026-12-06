@@ -1,8 +1,8 @@
 import { computed, ref, watch } from "vue";
 
 export let query = ref("");
-export let hideUncommon = ref(false);
-export let hideUnplanned = ref(false);
+export let hideUncommon = ref(true);
+export let hideUnplanned = ref(true);
 let searchTerm = computed(() => query.value.trim().toLowerCase());
 
 export function matchesFilters(entry: {
@@ -39,14 +39,15 @@ export function useSearchGroups() {
     toggledGroups.add(key);
   }
 
-  function openGroup(key: string) {
-    expandedGroups.value.add(key);
-    collapsedSearchGroups.value.delete(key);
+  function setGroups(keys: string[], expanded: boolean) {
+    for (let key of keys) {
+      if (isExpanded(key) !== expanded) toggleGroup(key);
+    }
   }
 
   return {
     isExpanded,
     toggleGroup,
-    openGroup,
+    setGroups,
   };
 }

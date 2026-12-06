@@ -18,7 +18,7 @@ let props = defineProps<{
 }>();
 let category = ref("");
 let status = ref("");
-let { isExpanded, toggleGroup } = useSearchGroups();
+let { isExpanded, toggleGroup, setGroups } = useSearchGroups();
 type InventoryRow = (typeof publishedItems)[number];
 let pageByCategory: Record<string, typeof props.selected> = {
   "XML tags": "xml",
@@ -117,6 +117,11 @@ let groups = computed(() => {
     }));
 });
 
+let groupLabels = computed(() =>
+  groups.value.filter((group) => group.coverage).map((group) => group.label),
+);
+let allExpanded = computed(() => groupLabels.value.every(isExpanded));
+
 function inventorySource(entry: InventoryRow) {
   return (
     entry.sources.map((source) => sourceLabels[source]).join(", ") ||
@@ -146,7 +151,25 @@ function inventorySource(entry: InventoryRow) {
         </select></label
       >
     </div>
-    <StatusTabs v-model="status" label="Theseus status" :tabs="tabs" />
+    <div class="tabs-row">
+      <StatusTabs v-model="status" label="Theseus status" :tabs="tabs" />
+      <button
+        v-if="groupLabels.length"
+        class="expand-all"
+        type="button"
+        :aria-label="allExpanded ? 'Collapse all' : 'Expand all'"
+        :title="allExpanded ? 'Collapse all' : 'Expand all'"
+        @click="setGroups(groupLabels, !allExpanded)"
+      >
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <path
+            v-if="allExpanded"
+            d="M4.5 2.5 8 6l3.5-3.5M4.5 13.5 8 10l3.5 3.5"
+          />
+          <path v-else d="M4.5 6 8 2.5 11.5 6M4.5 10 8 13.5l3.5-3.5" />
+        </svg>
+      </button>
+    </div>
     <div class="panel">
       <div v-if="rows.length" class="table-scroll">
         <table class="inventory-table">
