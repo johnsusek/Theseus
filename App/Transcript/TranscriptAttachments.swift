@@ -1,5 +1,7 @@
 import AppKit
+import CryptoKit
 import ImageIO
+import UniformTypeIdentifiers
 
 /// A view in the transcript whose colors follow whether its window is main.
 @MainActor
@@ -139,9 +141,11 @@ final class ClockView: NSTextField {
 
 /// An image a tool call returned or a prompt holds, cropped to fill a small rounded frame, which shows the image larger when clicked.
 final class ThumbnailView: NSView {
+  let thumbnailId: String
   private let onClick: () -> Void
 
   init(_ thumbnail: Thumbnail, size: NSSize, onClick: @escaping () -> Void) {
+    thumbnailId = thumbnail.id
     self.onClick = onClick
     super.init(frame: NSRect(origin: .zero, size: size))
     wantsLayer = true
@@ -160,6 +164,28 @@ final class ThumbnailView: NSView {
   override func updateLayer() { layer?.borderColor = NSColor.separatorColor.cgColor }
 
   override func mouseDown(with event: NSEvent) { onClick() }
+}
+
+extension Thumbnail {
+  /// The image's data as a file Quick Look can open, written once per image to the temporary folder.
+  var previewURL: URL? {
+    let type = CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
+    let folder = FileManager.default.temporaryDirectory.appending(path: "Transcript Images")
+    // Ids restart in every conversation, so the file is named for its content.
+    let name = SHA256.hash(data: data).prefix(16).map { String(format: "%02x", $0) }.joined()
+    let url = folder.appending(path: name).appendingPathExtension(type?.preferredFilenameExtension ?? "png")
+
+    if FileManager.default.fileExists(atPath: url.path) { return url }
+
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try data.write(to: url)
+      return url
+    } catch {
+      log.error("Could not write the transcript image \(id, privacy: .public): \(error, privacy: .public)")
+      return nil
+    }
+  }
 }
 
 /// An image SendUserFile showed the user, at half its pixel size, fit to at most 520 x 400 points. A click opens Quick Look.

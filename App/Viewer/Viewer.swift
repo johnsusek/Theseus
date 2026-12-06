@@ -54,7 +54,10 @@ final class Viewer: NSObject {
     self.store = store
     super.init()
     viewController.viewer = self
-    thumbnails.onChange = { [unowned self] in refresh() }
+    thumbnails.onChange = { [unowned self] in
+      refresh()
+      conversation.content.gallery.thumbnailsChanged()
+    }
     fileActions.window = { [unowned self] in viewController.view.window }
     fileActions.selection = { [unowned self] in selected.flatMap { $0.kind == .file ? [URL(filePath: $0.address)] : nil } ?? [] }
     fileActions.quickLook = { [unowned self] url in viewController.quickLook(url) }

@@ -184,6 +184,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       display.isLoadingHistory = false
       streamingRefresh?.cancel()
       streamingRefresh = nil
+      content.dropGallery()
       content.transcript.suspend()
       viewer.suspend()
 
@@ -310,6 +311,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     content.transcript.show(input, requests: requests, projectName: projectTitle(project, scratch: app.workspace.scratchDirectory))
     renderedTranscriptRevision = session.transcriptRevision
+
+    if content.showsGallery { content.gallery.show(galleryItems, thumbnails: viewer.thumbnails) }
 
     if isShown {
       host.shownContext.show(live?.contextUsage)
@@ -466,6 +469,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       controller.content.historyPage.history.show(controller.app.workspace.projects.flatMap(\.sessions).filter { $0.agent == nil })
     }
   }
+
+  /// View > Show Gallery and the toolbar's Gallery button.
+  @objc func toggleGallery(_ sender: Any?) {
+    if content.showsGallery { return content.hideGallery() }
+
+    content.showGallery(galleryItems, thumbnails: viewer.thumbnails)
+  }
+
+  private var galleryItems: [GalleryItem] { session.map { GalleryItems.collect(in: $0.transcript, kept: viewer.kept, folder: folder) } ?? [] }
 
   /// History > Show All History, and the history's Hide History.
   @objc func toggleHistory(_ sender: Any?) {
@@ -671,6 +683,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return content.transcript.oldestRequestKind != nil
     case #selector(toggleHistory(_:)):
       menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuHistoryShowAll)
+      return true
+    case #selector(toggleGallery(_:)):
+      menuItem.title = String(localized: content.showsGallery ? .menuViewHideGallery : .menuViewShowGallery)
       return true
     case #selector(showTranscriptLevel(_:)):
       menuItem.state = menuItem.tag == content.transcript.level.rawValue ? .on : .off

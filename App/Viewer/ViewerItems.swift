@@ -42,6 +42,8 @@ struct ViewerItem: Equatable, Identifiable {
   var title = ""
   /// The turn that first showed it.
   var turn: Int?
+  /// The main-thread call that first showed it: the Agent call for a subagent's.
+  var call: String?
   /// The picture of the page its `preview_start` call returned.
   var picture: Thumbnail?
 
@@ -103,6 +105,7 @@ enum ViewerItems {
       }
 
       items[place].turn = items[place].turn ?? item.turn
+      items[place].call = items[place].call ?? item.call
       items[place].address = item.address
       items[place].picture = item.picture ?? items[place].picture
 
@@ -111,38 +114,39 @@ enum ViewerItems {
       if item.isFromClaude, !items[place].isFromClaude { items[place].origin = item.origin }
     }
 
-    /// A subagent's call belongs to the turn of the Agent call that started it.
-    func turn(of call: ToolCall) -> Int? {
+    /// A subagent's call shows in the transcript as the Agent call that started it.
+    func mainCall(of call: ToolCall) -> ToolCall {
       var call = call
 
       while turns[call.id] == nil, let parent = call.parentToolUseId.flatMap(transcript.toolCall) { call = parent }
 
-      return turns[call.id]
+      return call
     }
 
     for entry in opened { add(ViewerItem(id: entry.id, kind: kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title)) }
 
     for call in transcript.toolCalls where call.status == .completed && [previewToolName, showFileToolName, sendFileToolName].contains(call.name) {
-      let turn = turn(of: call)
+      let main = mainCall(of: call).id
+      let turn = turns[main]
 
       switch call.name {
       case previewToolName:
         if let page = PageCard(id: call.id, call: call), let id = URL(string: page.address).flatMap(pageId) {
-          add(ViewerItem(id: id, kind: .page, origin: .preview, address: page.address, turn: turn, picture: page.thumbnail))
+          add(ViewerItem(id: id, kind: .page, origin: .preview, address: page.address, turn: turn, call: main, picture: page.thumbnail))
         }
       case showFileToolName:
-        if let path = call.input["path"]?.string { add(file(path, in: folder, origin: .showFile, turn: turn)) }
+        if let path = call.input["path"]?.string { add(file(path, in: folder, origin: .showFile, turn: turn, call: main)) }
       default:
-        for path in (call.input["files"]?.array ?? []).compactMap(\.string) { add(file(path, in: folder, origin: .sendFile, turn: turn)) }
+        for path in (call.input["files"]?.array ?? []).compactMap(\.string) { add(file(path, in: folder, origin: .sendFile, turn: turn, call: main)) }
       }
     }
 
     return items
   }
 
-  private static func file(_ path: String, in folder: URL, origin: ViewerItem.Origin, turn: Int?) -> ViewerItem {
+  private static func file(_ path: String, in folder: URL, origin: ViewerItem.Origin, turn: Int?, call: String) -> ViewerItem {
     let url = FilePaths.resolve(path, in: folder)
 
-    return ViewerItem(id: fileId(url), kind: .file, origin: origin, address: url.path, turn: turn)
+    return ViewerItem(id: fileId(url), kind: .file, origin: origin, address: url.path, turn: turn, call: call)
   }
 }

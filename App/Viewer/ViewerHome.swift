@@ -35,7 +35,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     collection.backgroundColors = [.clear]
     collection.setAccessibilityLabel(String(localized: .viewerHome))
     collection.onClick = { [unowned self] index in onChoose(item(at: index).id) }
-    collection.onOpen = { [unowned self] in collection.selectionIndexPaths.first.map { onChoose(item(at: $0).id) } }
+    collection.onOpen = { [unowned self] _ in collection.selectionIndexPaths.first.map { onChoose(item(at: $0).id) } }
     collection.menuForItem = { [unowned self] index in menuForItem(item(at: index).id) }
     scroll.documentView = collection
     scroll.drawsBackground = false

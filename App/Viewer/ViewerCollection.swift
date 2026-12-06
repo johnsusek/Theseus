@@ -5,7 +5,8 @@ import FolderKit
 /// the selection, and a right click offers the item's menu with that item marked and the selection left alone.
 final class ViewerCollectionView: NSCollectionView {
   var onClick: (IndexPath) -> Void = { _ in }
-  var onOpen: () -> Void = {}
+  /// Return, Enter or Space, with the key's event.
+  var onOpen: (NSEvent) -> Void = { _ in }
   var menuForItem: (IndexPath) -> NSMenu? = { _ in nil }
   private var menuTarget: IndexPath?
   private var keyObservers: [NSObjectProtocol] = []
@@ -27,7 +28,7 @@ final class ViewerCollectionView: NSCollectionView {
 
   override func keyDown(with event: NSEvent) {
     // Return, Enter and Space.
-    if [36, 76, 49].contains(event.keyCode) { return onOpen() }
+    if [36, 76, 49].contains(event.keyCode) { return onOpen(event) }
 
     super.keyDown(with: event)
   }
@@ -81,7 +82,7 @@ final class ViewerCollectionView: NSCollectionView {
 /// picture and the selection color behind the name; the item under a context menu gets the backdrop alone.
 final class ViewerIconItem: NSCollectionViewItem {
   static let identifier = NSUserInterfaceItemIdentifier("ViewerIconItem")
-  private let cell = FolderIconItemView()
+  let cell = FolderIconItemView()
 
   var isMenuTarget = false { didSet { updateMark() } }
 
@@ -108,11 +109,15 @@ final class ViewerIconItem: NSCollectionViewItem {
   }
 
   func show(_ item: ViewerItem, icon: NSImage, settings: FolderIconViewSettings) {
-    cell.configure(name: item.label, icon: icon, iconViewSettings: settings, selectionStyle: .icon, symbol: item.origin.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) })
-    cell.toolTip = item.address
+    show(name: item.label, icon: icon, symbol: item.origin.symbol, toolTip: item.address, settings: settings)
+  }
+
+  func show(name: String, icon: NSImage, symbol: String?, toolTip: String?, settings: FolderIconViewSettings) {
+    cell.configure(name: name, icon: icon, iconViewSettings: settings, selectionStyle: .icon, symbol: symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) })
+    cell.toolTip = toolTip
     cell.setAccessibilityElement(true)
     cell.setAccessibilityRole(.button)
-    cell.setAccessibilityLabel(item.label)
+    cell.setAccessibilityLabel(name)
     updateMark()
   }
 
