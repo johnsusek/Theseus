@@ -540,12 +540,15 @@ struct TranscriptBuilderTests {
     let transcript = try transcript([
       prompt("<task-notification><task-id>7</task-id><summary>Agent finished scanning</summary></task-notification>", origin: "task_notification"), said("Noted."), finished(milliseconds: 2400),
       prompt("Nightly check\nwith details", at: "11:00:00", origin: "scheduled"), said("Fine."), finished(milliseconds: 900),
+      prompt("The app was quit while you were working. Please continue from where you left off.", at: "11:30:00", origin: "auto_continuation"), said("Resuming."), finished(milliseconds: 500),
       prompt("Typed by a person", at: "12:00:00", origin: "human")
     ])
 
     #expect(shapes(transcript) == [
       "reply(Noted.)", "footer(2.4s)",
-      "notice(clock, Nightly check \u{2026})", "reply(Fine.)", "footer(0.9s)", "prompt(Typed by a person)"
+      "notice(clock, Nightly check \u{2026})", "reply(Fine.)", "footer(0.9s)",
+      "notice(arrow.clockwise, The app was quit while you were working. Please continue from where you left off.)", "reply(Resuming.)", "footer(0.5s)",
+      "prompt(Typed by a person)"
     ])
   }
 

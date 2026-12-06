@@ -819,7 +819,7 @@ struct TranscriptBuilder {
 
     guard !prompt.allSatisfy(\.isWhitespace) || !images.isEmpty else { return nil }
 
-    let symbols = ["scheduled": "clock", "peer": "arrow.left.arrow.right"]
+    let symbols = ["scheduled": "clock", "peer": "arrow.left.arrow.right", "auto_continuation": "arrow.clockwise"]
     guard let symbol = origin.flatMap({ symbols[$0] }) else {
       // Files attached in the prompt field arrive as paths on the first line, and show as they did there.
       let attached = folder.flatMap { PromptAttachment.files(in: prompt.trimmingCharacters(in: .whitespacesAndNewlines), base: $0) }

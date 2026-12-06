@@ -2250,10 +2250,9 @@
     "notPlanned": true
   },
   "origin:auto-continuation": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "No handling for this origin.",
-    "planned": true
+    "note": "The prompt the desktop app sends to resume after it quit shows as a notice."
   },
   "origin:channel": {
     "status": "ignored",
@@ -5866,10 +5865,9 @@
     "note": "Tool of the desktop app's `workspace` server, which Theseus does not host; its calls get the generic row."
   },
   "turn-origin:auto_continuation": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "No handling for this turn origin. Seen on 9 local lines.",
-    "planned": true
+    "note": "The prompt the desktop app sends to resume after it quit shows as a notice. Seen on 9 local lines."
   },
   "turn-origin:host_synthetic": {
     "status": "handled",
