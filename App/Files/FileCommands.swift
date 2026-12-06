@@ -19,10 +19,11 @@ extension FileSidebar: NSMenuItemValidation {
 
       return anchor.isFolder && outline.isItemExpanded(anchor) ? anchor.url : anchor.url.deletingLastPathComponent()
     }
-    actions.onPlace = { [weak self] url, renames in
+    actions.onPlace = { [weak self] url, source in
       guard let self else { return }
 
       let parent = url.deletingLastPathComponent().standardizedFileURL.path
+      let renames = source == nil
 
       if renames, parent != rootPath, let node = node(forPath: parent) { outline.expandItem(node) }
 

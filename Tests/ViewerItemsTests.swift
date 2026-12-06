@@ -18,6 +18,8 @@ import Testing
     ViewerItems.kept(in: try transcript(frames), opened: opened, folder: folder)
   }
 
+  private func file(_ path: String) -> ViewerEntry { ViewerEntry(id: "file:" + path, address: path) }
+
   @Test func pagesAndFilesComeInTheOrderTheyFirstAppeared() throws {
     let frames = [
       prompt("show me"), call("p1", preview, ["name": "dev"]), loaded("p1", "http://localhost:5173/"),
@@ -117,6 +119,36 @@ import Testing
     #expect(items[0].origin == .preview)
     #expect(items[0].turn == turn)
     #expect(items[0].address == "http://localhost:5173/")
+  }
+
+  @Test func aRenamedFileTakesWhatTheUserOpenedToItsNewPathInPlace() throws {
+    let frames = [prompt("go"), call("f1", showFile, ["path": "shown.md"]), returned("f1", "Shown.")]
+    var opened = [file("/work/app/a.md"), ViewerEntry(id: "page:docs.example", address: "https://docs.example/a", title: "Docs")]
+    var items = try kept(frames, opened: opened)
+
+    ViewerItems.rename("file:/work/app/a.md", to: file("/work/app/b.md"), opened: &opened, kept: &items)
+    #expect(opened.map(\.id) == ["file:/work/app/b.md", "page:docs.example"])
+    #expect(items.map(\.label) == ["b.md", "Docs", "shown.md"])
+    #expect(try kept(frames, opened: opened) == items)
+
+    ViewerItems.rename("file:/work/app/b.md", to: file("/work/app/a.md"), opened: &opened, kept: &items)
+    #expect(items.map(\.id) == ["file:/work/app/a.md", "page:docs.example", "file:/work/app/shown.md"])
+    #expect(try kept(frames, opened: opened) == items)
+  }
+
+  @Test func aRenameLeavesWhatTheConversationShowedAndWhatTheNewPathKeeps() throws {
+    let frames = [prompt("go"), call("f1", showFile, ["path": "a.md"]), returned("f1", "Shown.")]
+    var opened = [file("/work/app/a.md"), file("/work/app/c.md")]
+    var items = try kept(frames, opened: opened)
+
+    ViewerItems.rename("file:/work/app/a.md", to: file("/work/app/b.md"), opened: &opened, kept: &items)
+    #expect(opened == [file("/work/app/c.md")])
+    #expect(items.map(\.id) == ["file:/work/app/a.md", "file:/work/app/c.md"])
+    #expect(items[0].origin == .showFile)
+
+    ViewerItems.rename("file:/work/app/c.md", to: file("/work/app/a.md"), opened: &opened, kept: &items)
+    #expect(opened.isEmpty)
+    #expect(items.map(\.id) == ["file:/work/app/a.md"])
   }
 
   @Test func imagesComeInOrderAndLeavePreviewPicturesToTheirPages() throws {

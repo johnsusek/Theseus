@@ -61,8 +61,8 @@ final class Viewer: NSObject {
     fileActions.selection = { [unowned self] in selected.flatMap { $0.kind == .file ? [URL(filePath: $0.address)] : nil } ?? [] }
     fileActions.quickLook = { [unowned self] url in viewController.quickLook(url) }
     fileActions.beginRename = { [unowned self] url in viewController.beginRename(url) }
-    // A renamed file shows under its new name; a new folder has nothing to show.
-    fileActions.onPlace = { [unowned self] url, isNew in if !isNew { show(.file(url)) } }
+    // A new folder has nothing to show.
+    fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     syncPins()
   }
@@ -374,6 +374,22 @@ final class Viewer: NSObject {
     guard let url = page.url, ViewerItems.pageId(url) == page.itemId else { return }
 
     keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
+  }
+
+  /// Shows a file the start page renamed under its new name. What the user opened and the file's tab go there with it; what the
+  /// transcript showed stays under the old path.
+  private func showRenamed(_ url: URL, from source: URL) {
+    let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
+
+    // A path under /private gets a different id once its file is gone, so the old item is found by the path it showed.
+    if let old = kept.first(where: { $0.kind == .file && item($0.id)?.address == source.path })?.id {
+      places[entry.id] = entry
+      ViewerItems.rename(old, to: entry, opened: &opened, kept: &kept)
+
+      if tabs.contains(old) { tabs.rename(old, to: tabItem(entry.id)) }
+    }
+
+    show(.file(url))
   }
 
   // MARK: Live pages

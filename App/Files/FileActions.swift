@@ -29,8 +29,9 @@ final class FileActions: NSObject, NSMenuItemValidation {
   var beginRename: (URL) -> Void = { _ in }
   /// The folder a new folder goes in, given the items the command acts on.
   var newFolderParent: ([URL]) -> URL? = { urls in urls.last?.deletingLastPathComponent() }
-  /// An item landed at a URL after a rename, a new folder or an undo; true when its name should be edited next.
-  var onPlace: (URL, Bool) -> Void = { _, _ in }
+  /// An item landed at a URL after a rename, a new folder or an undo. A moved item comes with where it was; a new folder has nil and
+  /// its name should be edited next.
+  var onPlace: (URL, URL?) -> Void = { _, _ in }
 
   func menuItems(for urls: [URL]) -> [NSMenuItem] {
     Self.contextItems.map { entry in
@@ -100,7 +101,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
       return showError(error, .createFolder, names: [url.lastPathComponent])
     }
 
-    onPlace(url, true)
+    onPlace(url, nil)
     undoStack.registerUndo(withTarget: self) { actions in actions.trash([url], action: .filesNewFolder) }
     undoStack.setActionName(String(localized: .filesNewFolder))
   }
@@ -126,7 +127,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
       return showError(error, .rename, names: [source.lastPathComponent])
     }
 
-    onPlace(destination, false)
+    onPlace(destination, source)
     undoStack.registerUndo(withTarget: self) { actions in actions.move(destination, to: source, action: action) }
     undoStack.setActionName(String(localized: action))
   }

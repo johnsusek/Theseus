@@ -150,6 +150,22 @@ enum ViewerItems {
     return items
   }
 
+  /// A file was renamed: what the user opened under its old id takes `entry`, the new path's, in its place among `opened` and `kept`.
+  /// When the transcript showed the file too, or the new path is kept already, the old entry goes and nothing takes its place.
+  static func rename(_ old: String, to entry: ViewerEntry, opened: inout [ViewerEntry], kept: inout [ViewerItem]) {
+    let place = kept.firstIndex { $0.id == old && $0.origin == .opened }
+
+    if let place, let opening = opened.firstIndex(where: { $0.id == old }), !kept.contains(where: { $0.id == entry.id }) {
+      opened[opening] = entry
+      kept[place] = ViewerItem(id: entry.id, kind: kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title)
+      return
+    }
+
+    opened.removeAll { $0.id == old }
+
+    if let place { kept.remove(at: place) }
+  }
+
   /// The images in a transcript's main thread, in order: each turn's prompt images, and each call's returned images. A
   /// `preview_start` call's picture is its page's.
   static func images(in transcript: Transcript) -> [ViewerImage] {
