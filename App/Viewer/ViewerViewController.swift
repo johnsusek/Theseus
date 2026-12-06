@@ -46,6 +46,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     strip.onAction = { [unowned self] action in viewer?.handle(action) }
     strip.showsNewTab = false
     strip.titleFont = .systemFont(ofSize: NSFont.systemFontSize)
+    // Safari's lone address field.
+    strip.loneTabWidth = 280
+    strip.loneTabCenteringView = view
     strip.menuItems = { [unowned self] id in viewer?.menuItems(for: id) ?? [] }
     content.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
