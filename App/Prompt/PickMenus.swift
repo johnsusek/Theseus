@@ -26,6 +26,8 @@ final class PickMenus: NSStackView {
       NotificationCenter.default.addObserver(self, selector: #selector(fillMenu(_:)), name: NSPopUpButton.willPopUpNotification, object: menu)
       addArrangedSubview(menu)
     }
+
+    keepCurrent(self) { $0.updateModeVisibility() }
   }
 
   @available(*, unavailable)
@@ -35,11 +37,15 @@ final class PickMenus: NSStackView {
   func show(model modelTitle: String, effort effortTitle: String, mode modeTitle: String, isFast: Bool) {
     model.isHidden = modelTitle.isEmpty
     effort.isHidden = effortTitle.isEmpty
-    mode.isHidden = modeTitle.isEmpty
     model.menu?.items.first?.title = modelTitle
     model.menu?.items.first?.image = isFast ? fastModeImage : nil
     effort.menu?.items.first?.title = effortTitle
     mode.menu?.items.first?.title = modeTitle
+    updateModeVisibility()
+  }
+
+  private func updateModeVisibility() {
+    mode.isHidden = mode.menu?.items.first?.title.isEmpty != false || PromptSettings.shared.hidesPermissionPicker
   }
 
   /// A pull-down's first item is its title. The rest are built when the menu opens, so they are current.

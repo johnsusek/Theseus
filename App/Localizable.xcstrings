@@ -1882,6 +1882,17 @@
         }
       }
     },
+    "menu.view.hidePermissionPicker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Permission Picker"
+          }
+        }
+      }
+    },
     "menu.view.hideSendButton": {
       "extractionState": "manual",
       "localizations": {
@@ -2032,6 +2043,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Last Prompt"
+          }
+        }
+      }
+    },
+    "menu.view.showPermissionPicker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Permission Picker"
           }
         }
       }

@@ -145,6 +145,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
         item(.menuViewFontSizeReset, #selector(AppDelegate.resetTranscriptFontSize(_:)), "0")
       ]),
       item(.menuViewShowSendButton, #selector(AppDelegate.toggleSendButton(_:))),
+      item(.menuViewHidePermissionPicker, #selector(AppDelegate.togglePermissionPicker(_:))),
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
@@ -274,6 +275,7 @@ extension AppDelegate {
   @objc func decreaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: -1) }
   @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
   @objc func toggleSendButton(_ sender: Any?) { PromptSettings.shared.showsSendButton.toggle() }
+  @objc func togglePermissionPicker(_ sender: Any?) { PromptSettings.shared.hidesPermissionPicker.toggle() }
   @objc func showSettings(_ sender: Any?) { SettingsWindowController.shared.showWindow(sender) }
 
   /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
@@ -286,6 +288,10 @@ extension AppDelegate: NSMenuItemValidation {
 
     if menuItem.action == #selector(toggleSendButton(_:)) {
       menuItem.title = String(localized: PromptSettings.shared.showsSendButton ? .menuViewHideSendButton : .menuViewShowSendButton)
+    }
+
+    if menuItem.action == #selector(togglePermissionPicker(_:)) {
+      menuItem.title = String(localized: PromptSettings.shared.hidesPermissionPicker ? .menuViewShowPermissionPicker : .menuViewHidePermissionPicker)
     }
 
     return true

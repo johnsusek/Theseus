@@ -1,6 +1,6 @@
 import AppKit
 
-/// Whether the prompt shows its Send button, kept in UserDefaults and changed from the View menu. Stop shows either way.
+/// Whether the prompt shows its Send button and permission picker, kept in UserDefaults and changed from the View menu. Stop shows either way.
 @MainActor @Observable
 final class PromptSettings {
   static let shared = PromptSettings()
@@ -8,6 +8,10 @@ final class PromptSettings {
 
   var showsSendButton = UserDefaults.standard.bool(forKey: key) {
     didSet { UserDefaults.standard.set(showsSendButton, forKey: Self.key) }
+  }
+
+  var hidesPermissionPicker = UserDefaults.standard.bool(forKey: "HidesPermissionPicker") {
+    didSet { UserDefaults.standard.set(hidesPermissionPicker, forKey: "HidesPermissionPicker") }
   }
 }
 
