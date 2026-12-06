@@ -16,11 +16,7 @@ enum ViewerTarget {
 /// page has gone cold keeps its place and loads again when it is selected.
 @MainActor
 final class Viewer: NSObject {
-  static let detachedKey = "ViewerDetached"
-  /// Posted when the detached default changes, which every Viewer shares.
-  static let settingsChanged = Notification.Name("ViewerSettingsChanged")
-
-  private(set) var tabs = ViewerTabs()
+  var tabs = ViewerTabs()
   /// What the transcript showed and what the user opened, which the start page lists.
   private(set) var kept: [ViewerItem] = []
   /// The pages loaded now, which Claude's browser tools call tabs.
@@ -29,7 +25,8 @@ final class Viewer: NSObject {
   /// The file browser's commands, for the file showing.
   let fileActions = FileActions()
   let viewController = ViewerViewController()
-  lazy var windowController = ViewerWindowController(viewer: self)
+  /// The off-screen window that holds the view while the conversation's window does not.
+  var shelf: NSWindow?
   unowned let conversation: ConversationController
   private let store: ViewerStore
   private var sessionId: String?
@@ -41,7 +38,7 @@ final class Viewer: NSObject {
   private var driven: Set<String> = []
   private var pageCount = 0
   private var uses = 0
-  /// The view has a window: the conversation's, or the Viewer's own.
+  /// The view has a window: the conversation's, or the off-screen one.
   var isPlaced = false
   private(set) var isClosed = false
 
@@ -64,7 +61,6 @@ final class Viewer: NSObject {
     fileActions.beginRename = { [unowned self] url in viewController.beginRename(url) }
     // A renamed file shows under its new name; a new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, isNew in if !isNew { show(.file(url)) } }
-    NotificationCenter.default.addObserver(self, selector: #selector(settingsChanged), name: Self.settingsChanged, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     syncPins()
   }
@@ -95,11 +91,6 @@ final class Viewer: NSObject {
     }
   }
 
-  @objc private func settingsChanged() {
-    place()
-    refresh()
-  }
-
   /// Brings the tabs' titles, the saved state and the view in line.
   func refresh() {
     for tab in tabs.group.items where tab.id != ViewerTabs.homeId {
@@ -108,6 +99,8 @@ final class Viewer: NSObject {
       if tab.title != title(of: item) { tabs.group.setTitle(title(of: item), for: tab.id) }
 
       if tab.toolTip != item.address { tabs.group.setToolTip(item.address, for: tab.id) }
+
+      if tab.fieldText != item.address { tabs.group.setFieldText(item.address, for: tab.id) }
     }
 
     save()
@@ -135,11 +128,13 @@ final class Viewer: NSObject {
   private func title(of item: ViewerItem) -> String { item.label.isEmpty ? String(localized: .viewerUntitled) : item.label }
 
   private func tabItem(_ id: String, pinned: Bool = false) -> TabItem {
-    guard let item = item(id) else { return TabItem(id: id, title: String(localized: .viewerUntitled), icon: .symbol("globe"), isPinned: pinned) }
+    let buttons = [TabButton(id: "reload", symbol: "arrow.clockwise", label: String(localized: .viewerTabReload))]
+
+    guard let item = item(id) else { return TabItem(id: id, title: String(localized: .viewerUntitled), icon: .symbol("globe"), buttons: buttons, isPinned: pinned) }
 
     let icon: TabItem.Icon = item.kind == .file ? .image(NSWorkspace.shared.icon(forFile: item.address)) : .symbol("globe")
 
-    return TabItem(id: id, title: title(of: item), icon: icon, toolTip: item.address, isPinned: pinned)
+    return TabItem(id: id, title: title(of: item), icon: icon, toolTip: item.address, fieldText: item.address, buttons: buttons, isPinned: pinned)
   }
 
   // MARK: Session
@@ -247,6 +242,15 @@ final class Viewer: NSObject {
   func handle(_ action: TabAction) {
     if case .select(let id) = action { return present(id) }
 
+    if case .submit(let id, let text) = action {
+      // A file's own path, submitted unchanged, would load the file as a page.
+      if item(id)?.kind != .file || text != item(id)?.address { openTyped(text) }
+
+      return viewController.focusContent()
+    }
+
+    if case .button(let id, "reload") = action { return reload(id) }
+
     let before = Set(tabs.group.items.map(\.id))
 
     tabs.apply(action)
@@ -254,6 +258,18 @@ final class Viewer: NSObject {
     for id in before.subtracting(tabs.group.items.map(\.id)) { closePages(of: id) }
 
     update()
+  }
+
+  /// Reloads a tab's live page, or its file when that shows. A cold page loads when shown, and a file is read again when shown.
+  private func reload(_ id: String) {
+    if let webView = livePage(for: id)?.webView {
+      webView.reload()
+      return
+    }
+
+    guard id == selectedId else { return }
+
+    if item(id)?.kind == .file { viewController.reloadFile() } else { present(id) }
   }
 
   /// Selects the next or previous tab, around the ends.
@@ -553,6 +569,6 @@ final class Viewer: NSObject {
 
     if discarding, let sessionId { store[sessionId] = nil }
 
-    if isPlaced { windowController.close() }
+    shelf?.close()
   }
 }

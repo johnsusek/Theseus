@@ -1,22 +1,22 @@
 import AppKit
 
 /// The Viewer's menu commands, its toolbar buttons and the context menus of an item and of a page. They reach the Viewer of the conversation on screen
-/// through its window, or through the Viewer's own window.
+/// through its window.
 extension Viewer: NSMenuItemValidation {
   @objc func toggleViewer(_ sender: Any?) {
     guard !isOnScreen else { return hide() }
 
     show()
 
+    let unpinned = tabs.group.items.filter { !$0.isPinned }.map(\.id)
+
+    // A Viewer with only the start page open shows the first pinned tab in its place.
+    if tabs.isHomeSelected, unpinned == [ViewerTabs.homeId], let pinned = tabs.group.items.first(where: \.isPinned) {
+      tabs.discard(ViewerTabs.homeId)
+      return present(pinned.id)
+    }
+
     if tabs.isHomeSelected { viewController.focusAddress() }
-  }
-
-  @objc func toggleViewerDetached(_ sender: Any?) {
-    UserDefaults.standard.set(!isDetached, forKey: Self.detachedKey)
-    wantsShown = true
-    NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
-
-    if isDetached { windowController.window?.makeKeyAndOrderFront(nil) }
   }
 
   @objc func openViewerLocation(_ sender: Any?) {
@@ -28,6 +28,22 @@ extension Viewer: NSMenuItemValidation {
 
   @objc func closeViewerTab(_ sender: Any?) {
     if let selection = tabs.selection { closeTab(selection) }
+  }
+
+  /// File > Close: closes the selected unpinned tab, or moves off a pinned one to the nearest unpinned tab. With none open but the
+  /// start page, or the Viewer hidden, it closes the window.
+  @objc func closeTabOrWindow(_ sender: Any?) {
+    let items = tabs.group.items
+    let unpinned = items.filter { !$0.isPinned && $0.id != ViewerTabs.homeId }
+
+    guard isOnScreen, !unpinned.isEmpty, let selection = tabs.selection, let index = items.firstIndex(where: { $0.id == selection }) else {
+      NSApp.keyWindow?.performClose(sender)
+      return
+    }
+
+    guard items[index].isPinned else { return closeTab(selection) }
+
+    if let nearest = items[index...].first(where: { !$0.isPinned }) ?? items[..<index].last(where: { !$0.isPinned }) { present(nearest.id) }
   }
 
   @objc func reopenClosedViewerTab(_ sender: Any?) { reopenClosedTab() }
@@ -118,9 +134,6 @@ extension Viewer: NSMenuItemValidation {
     switch menuItem.action {
     case #selector(toggleViewer(_:)):
       menuItem.title = String(localized: isOnScreen ? .menuViewHideViewer : .menuViewShowViewer)
-      return true
-    case #selector(toggleViewerDetached(_:)):
-      menuItem.title = String(localized: isDetached ? .menuViewAttachViewer : .menuViewDetachViewer)
       return true
     case #selector(closeViewerTab(_:)):
       return isOnScreen && !(tabs.isHomeSelected && tabs.group.items.count == 1)

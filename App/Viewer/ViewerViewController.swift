@@ -1,46 +1,58 @@
 import AppKit
 import FolderKit
 import TabKit
+import WebKit
 
-/// The Viewer's view, the same in the window's right panel and in its own window: the tab strip over the selected page or file, or
-/// over the start page. The window's toolbar holds its address, navigation and Find.
+/// The Viewer's view in the window's right panel: the selected page or file, or the start page. Its
+/// tab strip sits in the window's toolbar with navigation, and clicking the selected tab edits its address, like Safari's. Find opens a
+/// bar under the toolbar.
 final class ViewerViewController: NSViewController, NSMenuItemValidation {
   weak var viewer: Viewer?
   /// The toolbar items of the window that holds the view.
   weak var toolbar: ViewerToolbar?
-  private let strip = TabStrip()
+  /// Placed by the toolbar of the window that holds the view.
+  let strip = TabStrip()
   private let content = ViewerContent()
+  private let findBar = ViewerFindBar()
   private let quickLooker = FolderQuickLookController()
 
   override func loadView() {
     view = NSView()
 
-    for subview in [strip, content] as [NSView] {
-      subview.translatesAutoresizingMaskIntoConstraints = false
-      view.addSubview(subview)
-    }
+    let column = NSStackView(views: [findBar, content])
+    column.orientation = .vertical
+    column.spacing = 0
+    column.translatesAutoresizingMaskIntoConstraints = false
+    findBar.isHidden = true
+    view.addSubview(column)
 
     NSLayoutConstraint.activate([
       view.widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
       view.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
-      strip.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 4),
-      strip.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 6),
-      strip.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -6),
-      content.topAnchor.constraint(equalTo: strip.bottomAnchor, constant: 4),
-      content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      content.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+      column.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      column.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      column.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      column.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      findBar.widthAnchor.constraint(equalTo: column.widthAnchor),
+      content.widthAnchor.constraint(equalTo: column.widthAnchor)
     ])
 
     strip.minimumTabWidth = 100
     strip.allowsTearOff = false
+    // A glass track blurs what scrolls under the toolbar, where a fill would show through the tabs.
+    strip.hasGlassTrack = true
+    strip.editsSelectedTab = true
+    strip.fieldPlaceholder = String(localized: .viewerAddress)
     strip.onAction = { [unowned self] action in viewer?.handle(action) }
-    strip.onNewTab = { [unowned self] in viewer?.newTab() }
+    strip.showsNewTab = false
+    strip.titleFont = .systemFont(ofSize: NSFont.systemFontSize)
     strip.menuItems = { [unowned self] id in viewer?.menuItems(for: id) ?? [] }
     content.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
     content.file.onLink = { [unowned self] target in viewer?.show(target) }
+    findBar.onFind = { [unowned self] text, backwards in find(text, backwards: backwards) }
+    findBar.onClose = { [unowned self] in closeFind() }
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
     content.home.menuForItem = { [unowned self] id in
       let menu = NSMenu()
@@ -70,9 +82,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     strip.group = viewer.tabs.group
     content.show(showing(selected, in: viewer))
 
-    if let toolbar, toolbar.controller === self { toolbar.content = toolbarContent(selected, in: viewer) }
+    if !canFind { findBar.isHidden = true }
 
-    if view.window?.windowController is ViewerWindowController { view.window?.title = selected?.label ?? String(localized: .viewerTitle) }
+    if let toolbar, toolbar.controller === self { toolbar.content = toolbarContent(selected, in: viewer) }
   }
 
   private func selectedMenuItems() -> [NSMenuItem] { viewer.flatMap { viewer in viewer.selectedId.map(viewer.menuItems) } ?? [] }
@@ -88,26 +100,22 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   }
 
   private func toolbarContent(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerToolbar.Content {
-    guard let selected else { return .address }
+    guard let selected else { return .empty }
 
-    if selected.kind == .file {
-      let url = URL(filePath: selected.address)
+    if selected.kind == .file { return .file }
 
-      return .file(url, isMarkdown: ViewerFileView.isMarkdown(url))
-    }
+    guard let page = viewer.shownPage else { return .page(canGoBack: false, canGoForward: false) }
 
-    guard let page = viewer.shownPage else { return .page(address: selected.address, canGoBack: false, canGoForward: false, isLoading: false) }
-
-    return .page(address: page.isBlank ? "" : page.url?.absoluteString ?? "", canGoBack: page.webView.canGoBack, canGoForward: page.webView.canGoForward, isLoading: page.webView.isLoading)
+    return .page(canGoBack: page.webView.canGoBack, canGoForward: page.webView.canGoForward)
   }
 
-  /// Puts the keyboard in the window's address field.
+  /// Turns the selected tab into its address field, once a Viewer just shown is in its window.
   func focusAddress() {
     loadViewIfNeeded()
-    toolbar?.focusAddress()
+    Task { strip.beginEditing() }
   }
 
-  func find(_ text: String, backwards: Bool) { content.file.find(text, backwards: backwards) }
+  func reloadFile() { content.file.reload() }
 
   /// The file's icon on the start page while that shows.
   private func cell(for url: URL) -> ViewerIconItem? { content.home.cell(for: ViewerItems.fileId(url)) }
@@ -142,17 +150,41 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   // MARK: Find
 
-  private var findsInFile: Bool { viewer?.selected?.kind == .file && content.file.isMarkdown }
+  /// A page, a Markdown file or a code file shows.
+  private var canFind: Bool {
+    guard let viewer else { return false }
 
-  /// WKWebView has no find bar of its own, so the menu's find items drive the toolbar's Find field while a Markdown file shows.
+    return viewer.shownPage != nil || (viewer.selected?.kind == .file && content.file.canFind)
+  }
+
+  private func find(_ text: String, backwards: Bool) {
+    guard !text.isEmpty else { return }
+    guard let page = viewer?.shownPage else { return content.file.find(text, backwards: backwards) }
+
+    let configuration = WKFindConfiguration()
+    configuration.backwards = backwards
+
+    page.webView.find(text, configuration: configuration) { result in
+      if !result.matchFound { NSSound.beep() }
+    }
+  }
+
+  private func closeFind() {
+    findBar.isHidden = true
+    focusContent()
+  }
+
+  /// The menu's find items open and drive the find bar.
   override func performTextFinderAction(_ sender: Any?) {
-    guard findsInFile, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
+    guard canFind, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
 
     switch action {
-    case .showFindInterface: _ = toolbar?.focusFind()
-    case .nextMatch: find(toolbar?.findText ?? "", backwards: false)
-    case .previousMatch: find(toolbar?.findText ?? "", backwards: true)
-    case .hideFindInterface: focusContent()
+    case .showFindInterface:
+      findBar.isHidden = false
+      findBar.focus()
+    case .nextMatch: find(findBar.text, backwards: false)
+    case .previousMatch: find(findBar.text, backwards: true)
+    case .hideFindInterface: closeFind()
     default: break
     }
   }
@@ -166,7 +198,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     }
 
     guard menuItem.action == #selector(performTextFinderAction(_:)) else { return true }
-    guard findsInFile, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
+    guard canFind, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
 
     return [.showFindInterface, .nextMatch, .previousMatch, .hideFindInterface].contains(action)
   }

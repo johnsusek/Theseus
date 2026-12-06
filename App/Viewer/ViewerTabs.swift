@@ -59,7 +59,7 @@ struct ViewerTabs {
       return
     }
 
-    let renamed = TabItem(id: item.id, title: item.title, icon: item.icon, toolTip: item.toolTip, isPinned: group.items[index].isPinned)
+    let renamed = TabItem(id: item.id, title: item.title, icon: item.icon, toolTip: item.toolTip, fieldText: item.fieldText, buttons: item.buttons, isPinned: group.items[index].isPinned)
 
     group.close(id)
     group.insert(renamed, at: index)

@@ -16,7 +16,7 @@ final class ViewerPanel: NSViewController {
 
     guard let controller else {
       toolbar.controller = nil
-      toolbar.content = .address
+      toolbar.content = .empty
       return
     }
     guard controller.parent !== self else { return }

@@ -1,9 +1,8 @@
 import AppKit
 
-/// Where a Viewer's view sits. Shown and attached it fills the right panel of the conversation's window while that conversation is on
-/// screen; otherwise it is in the Viewer's own window, which is on screen only for a Viewer shown detached, so pages always have a size.
+/// Where a Viewer's view sits. Shown, it fills the right panel of the conversation's window while that conversation is on screen;
+/// otherwise it is in a window kept off screen, so pages always have a size.
 extension Viewer {
-  var isDetached: Bool { UserDefaults.standard.bool(forKey: Self.detachedKey) }
   /// Whether the Viewer shows, kept for its session across launches. Setting it places the Viewer.
   var wantsShown: Bool {
     get { SessionPanels.showsViewer(session: conversation.session?.id) }
@@ -12,10 +11,10 @@ extension Viewer {
       place()
     }
   }
-  /// On screen in the panel or in its own window.
+  /// On screen in the conversation window's panel.
   var isOnScreen: Bool { !isClosed && isPlaced && wantsShown && conversation.isShown }
   /// The view for the window's right panel, while the Viewer is shown attached.
-  var attachedController: ViewerViewController? { isPlaced && wantsShown && !isDetached ? viewController : nil }
+  var attachedController: ViewerViewController? { isPlaced && wantsShown ? viewController : nil }
 
   /// Brings the Viewer on screen where it was last kept, without taking the keyboard. A conversation off screen, such as one whose
   /// browser tools run in the background, has it shown when it comes on screen.
@@ -32,8 +31,8 @@ extension Viewer {
     wantsShown = false
   }
 
-  /// Puts the view where it belongs now. Runs when the Viewer shows or hides, when its conversation comes on screen or leaves it, and
-  /// when the detached default changes. A conversation on screen while the Viewer shows gets its Viewer placed, with an item selected.
+  /// Puts the view where it belongs now. Runs when the Viewer shows or hides, and when its conversation comes on screen or leaves it.
+  /// A conversation on screen while the Viewer shows gets its Viewer placed, with an item selected.
   func place() {
     guard !isClosed else { return }
 
@@ -50,17 +49,28 @@ extension Viewer {
       return
     }
 
-    if wantsShown && !isDetached && isCurrent {
-      windowController.window?.orderOut(nil)
-      conversation.host.placeViewer()
-    } else {
-      windowController.host(viewController)
+    if !(wantsShown && isCurrent) { shelve() }
 
-      if isCurrent { conversation.host.placeViewer() }
-
-      if wantsShown && isCurrent { windowController.window?.orderFront(nil) } else { windowController.window?.orderOut(nil) }
-    }
+    if isCurrent { conversation.host.placeViewer() }
 
     refresh()
+  }
+
+  /// Moves the view into the off-screen window.
+  private func shelve() {
+    let window = shelf ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 720), styleMask: [.borderless], backing: .buffered, defer: false)
+
+    window.isReleasedWhenClosed = false
+    shelf = window
+
+    guard let content = window.contentView, viewController.view.superview !== content else { return }
+
+    viewController.removeFromParent()
+    viewController.view.removeFromSuperview()
+    viewController.view.frame = content.bounds
+    viewController.view.autoresizingMask = [.width, .height]
+    viewController.view.translatesAutoresizingMaskIntoConstraints = true
+    content.addSubview(viewController.view)
+    viewController.toolbar = nil
   }
 }

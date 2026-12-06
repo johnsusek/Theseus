@@ -71,7 +71,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       item(.filesDuplicate, #selector(FileSidebar.duplicateFiles(_:))),
       item(.filesMoveToTrash, #selector(FileSidebar.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
-      item(.menuFileClose, #selector(NSWindow.performClose(_:)), "w")
+      item(.menuFileClose, #selector(AppDelegate.closeTabOrWindow(_:)), "w")
     ]),
     menu(.menuEdit, [
       item(.menuEditUndo, Selector(("undo:")), "z"),
@@ -150,7 +150,6 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       item(.menuViewNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
       item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "2", [.control]),
-      item(.menuViewDetachViewer, #selector(Viewer.toggleViewerDetached(_:))),
       .separator(),
       item(.menuViewShowFiles, #selector(NSSplitViewController.toggleInspector(_:)), "3", [.control]),
       item(.filesChangedOnly, #selector(ProjectSplitController.toggleChangedFiles(_:))),
@@ -276,10 +275,15 @@ extension AppDelegate {
   @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
   @objc func toggleSendButton(_ sender: Any?) { PromptSettings.shared.showsSendButton.toggle() }
   @objc func showSettings(_ sender: Any?) { SettingsWindowController.shared.showWindow(sender) }
+
+  /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
+  @objc func closeTabOrWindow(_ sender: Any?) { NSApp.keyWindow?.performClose(sender) }
 }
 
 extension AppDelegate: NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if menuItem.action == #selector(closeTabOrWindow(_:)) { return NSApp.keyWindow != nil }
+
     if menuItem.action == #selector(toggleSendButton(_:)) {
       menuItem.title = String(localized: PromptSettings.shared.showsSendButton ? .menuViewHideSendButton : .menuViewShowSendButton)
     }

@@ -1717,17 +1717,6 @@
         }
       }
     },
-    "menu.view.attachViewer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attach Viewer"
-          }
-        }
-      }
-    },
     "menu.view.customizeToolbar": {
       "extractionState": "manual",
       "localizations": {
@@ -1735,17 +1724,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Customize Toolbar…"
-          }
-        }
-      }
-    },
-    "menu.view.detachViewer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detach Viewer"
           }
         }
       }
@@ -4423,6 +4401,17 @@
         }
       }
     },
+    "toolbar.viewerNavigation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back/Forward"
+          }
+        }
+      }
+    },
     "transcript.copied": {
       "extractionState": "manual",
       "localizations": {
@@ -4621,6 +4610,17 @@
         }
       }
     },
+    "viewer.findDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
     "viewer.home": {
       "extractionState": "manual",
       "localizations": {
@@ -4720,13 +4720,24 @@
         }
       }
     },
-    "viewer.title": {
+    "viewer.tab.reload": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Viewer"
+            "value": "Reload"
+          }
+        }
+      }
+    },
+    "viewer.tabs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs"
           }
         }
       }

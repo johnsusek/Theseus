@@ -30,9 +30,9 @@ final class ViewerFileView: NSView, WKNavigationDelegate, NSTextViewDelegate {
   private var reloading: Task<Void, Never>?
   private var isMissing = false
 
-  static func isMarkdown(_ url: URL) -> Bool { markdownExtensions.contains(url.pathExtension.lowercased()) }
-
-  var isMarkdown: Bool { url.map(Self.isMarkdown) ?? false }
+  var isMarkdown: Bool { url.map { Self.markdownExtensions.contains($0.pathExtension.lowercased()) } ?? false }
+  /// Markdown and code have Find; Quick Look does not.
+  var canFind: Bool { !isMissing && (isMarkdown || language != nil) }
   /// What takes the keyboard to scroll the file.
   var focusView: NSView {
     if isMissing { return self }
@@ -57,13 +57,11 @@ final class ViewerFileView: NSView, WKNavigationDelegate, NSTextViewDelegate {
     return webView
   }
 
-  /// Read-only, with the find bar, in the transcript's code font.
+  /// Read-only, in the transcript's code font.
   private func codeTextView() -> NSTextView {
     let textView = NSTextView(usingTextLayoutManager: true)
 
     textView.isEditable = false
-    textView.usesFindBar = true
-    textView.isIncrementalSearchingEnabled = true
     textView.textContainerInset = NSSize(width: 12, height: 12)
     textView.isVerticallyResizable = true
     textView.autoresizingMask = [.width]
@@ -100,6 +98,8 @@ final class ViewerFileView: NSView, WKNavigationDelegate, NSTextViewDelegate {
     load(keepingScroll: false)
     watchFile()
   }
+
+  func reload() { load(keepingScroll: true) }
 
   /// Reads the file again. A file that changed on disk keeps its scroll position; a newly shown one starts at the top.
   private func load(keepingScroll: Bool) {
@@ -249,15 +249,33 @@ final class ViewerFileView: NSView, WKNavigationDelegate, NSTextViewDelegate {
     return .cancel
   }
 
-  /// Finds the next or previous match in a Markdown file.
+  /// Finds the next or previous match in a Markdown or code file, wrapping around its end.
   func find(_ text: String, backwards: Bool) {
-    guard isMarkdown, !isMissing, !text.isEmpty else { return }
+    guard canFind, !text.isEmpty else { return }
+    guard !isMarkdown else {
+      let configuration = WKFindConfiguration()
+      configuration.backwards = backwards
 
-    let configuration = WKFindConfiguration()
-    configuration.backwards = backwards
-
-    webView.find(text, configuration: configuration) { result in
-      if !result.matchFound { NSSound.beep() }
+      return webView.find(text, configuration: configuration) { result in
+        if !result.matchFound { NSSound.beep() }
+      }
     }
+
+    let source = codeText.string as NSString
+    let selected = codeText.selectedRange()
+    var options: NSString.CompareOptions = [.caseInsensitive]
+
+    if backwards { options.insert(.backwards) }
+
+    let ahead = backwards ? NSRange(location: 0, length: selected.location) : NSRange(location: selected.upperBound, length: source.length - selected.upperBound)
+    var match = source.range(of: text, options: options, range: ahead)
+
+    if match.location == NSNotFound { match = source.range(of: text, options: options) }
+
+    guard match.location != NSNotFound else { return NSSound.beep() }
+
+    codeText.setSelectedRange(match)
+    codeText.scrollRangeToVisible(match)
+    codeText.showFindIndicator(for: match)
   }
 }
