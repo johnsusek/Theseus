@@ -67,12 +67,50 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__ccd_session_mgmt__get_session": ToolPhrase("Checked session", "Checking session", "Could not check session", "checked a session", "checked %d sessions"),
   "mcp__ccd_session_mgmt__list_sessions": ToolPhrase("Listed sessions", "Listing sessions", "Could not list sessions", "listed sessions", "listed sessions %d times"),
   "mcp__ccd_session_mgmt__search_session_transcripts": ToolPhrase("Searched sessions", "Searching sessions", "Could not search sessions", "searched sessions", "searched sessions %d times"),
+  "mcp__ccd_session_mgmt__send_message": ToolPhrase("Sent a message to", "Sending a message to", "Could not send a message to", "sent a message to a session", "sent %d messages to sessions"),
+  "mcp__ccd_session_mgmt__archive_session": ToolPhrase("Archived session", "Archiving session", "Could not archive session", "archived a session", "archived %d sessions"),
+  "mcp__ccd_session_mgmt__unarchive_session": ToolPhrase("Restored session", "Restoring session", "Could not restore session", "restored a session", "restored %d sessions"),
+  "mcp__ccd_session_mgmt__stop_session": ToolPhrase("Stopped session", "Stopping session", "Could not stop session", "stopped a session", "stopped %d sessions"),
+  "mcp__ccd_session_mgmt__set_session_title": ToolPhrase("Renamed session", "Renaming session", "Could not rename session", "renamed a session", "renamed %d sessions"),
+  "mcp__ccd_session_mgmt__set_session_model": ToolPhrase("Changed the model of", "Changing the model of", "Could not change the model of", "changed a session's model", "changed %d sessions' models"),
+  "mcp__ccd_session_mgmt__set_session_effort": ToolPhrase("Changed the effort of", "Changing the effort of", "Could not change the effort of", "changed a session's effort", "changed %d sessions' effort"),
+  "mcp__ccd_session_mgmt__set_session_permission_mode": ToolPhrase("Changed the permission mode of", "Changing the permission mode of", "Could not change the permission mode of", "changed a session's permission mode", "changed %d sessions' permission modes"),
+  "mcp__ccd_session__spawn_task": ToolPhrase("Suggested task", "Suggesting task", "Could not suggest task", "suggested a task", "suggested %d tasks"),
+  "mcp__ccd_session__hand_off_to_session": ToolPhrase("Handed off to session", "Handing off to session", "Could not hand off to session", "handed off to a session", "handed off %d times"),
+  "mcp__ccd_sidebar__mark_completed": ToolPhrase("Marked session done", "Marking session done", "Could not mark session done", "marked a session done", "marked %d sessions done"),
+  "mcp__ccd_sidebar__set_pinned": ToolPhrase("Changed pin of", "Changing pin of", "Could not change pin of", "changed a pin", "changed %d pins"),
+  "mcp__ccd_sidebar__set_unread": ToolPhrase("Marked session unread", "Marking session unread", "Could not mark session unread", "marked a session unread", "marked %d sessions unread"),
+  "mcp__session_info__list_sessions": ToolPhrase("Listed sessions", "Listing sessions", "Could not list sessions", "listed sessions", "listed sessions %d times"),
+  "mcp__session_info__read_transcript": ToolPhrase("Read session transcript", "Reading session transcript", "Could not read session transcript", "read session transcript", "read session transcript %d times"),
+  "mcp__ccd_host__open_in_editor": ToolPhrase("Opened in editor", "Opening in editor", "Could not open in editor", "opened %@ in an editor", "opened %d files in an editor"),
+  "mcp__ccd_host__reveal_path": ToolPhrase("Revealed", "Revealing", "Could not reveal", "revealed %@", "revealed %d files"),
+  "mcp__ccd_host__request_keep_awake": ToolPhrase("Kept the Mac awake", "Keeping the Mac awake", "Could not keep the Mac awake", "kept the Mac awake", "kept the Mac awake %d times"),
+  "ListAgents": ToolPhrase("Listed agents", "Listing agents", "Could not list agents", "listed agents", "listed agents %d times"),
+  "ScheduleWakeup": ToolPhrase("Scheduled a wakeup", "Scheduling a wakeup", "Could not schedule a wakeup", "scheduled a wakeup", "scheduled %d wakeups"),
+  "ScheduleWakeup/stop": ToolPhrase("Ended the loop", "Ending the loop", "Could not end the loop", "ended the loop", "ended the loop %d times"),
+  "StructuredOutput": ToolPhrase("Returned the result", "Returning the result", "Could not return the result", "returned the result", "returned the result %d times"),
+  "SubagentHandback": ToolPhrase("Handed back", "Handing back", "Could not hand back", "handed back", "handed back %d times"),
+  // The Artifact tools, by action.
+  "Artifact/publish": ToolPhrase("Published artifact", "Publishing artifact", "Could not publish artifact", "published an artifact", "published %d artifacts"),
+  "Artifact/read": ToolPhrase("Read artifact", "Reading artifact", "Could not read artifact", "read an artifact", "read %d artifacts"),
+  "Artifact/list": ToolPhrase("Listed artifacts", "Listing artifacts", "Could not list artifacts", "listed artifacts", "listed artifacts %d times"),
+  "Artifact/open": ToolPhrase("Opened artifact", "Opening artifact", "Could not open artifact", "opened an artifact", "opened %d artifacts"),
+  "Artifact/delete": ToolPhrase("Deleted artifact", "Deleting artifact", "Could not delete artifact", "deleted an artifact", "deleted %d artifacts"),
+  "Artifact/pin": ToolPhrase("Pinned artifact", "Pinning artifact", "Could not pin artifact", "pinned an artifact", "pinned %d artifacts"),
+  "Artifact/unpin": ToolPhrase("Unpinned artifact", "Unpinning artifact", "Could not unpin artifact", "unpinned an artifact", "unpinned %d artifacts"),
+  "Artifact/quickstart": ToolPhrase("Read artifact types", "Reading artifact types", "Could not read artifact types", "read artifact types", "read artifact types %d times"),
+  "ArtifactData/read": ToolPhrase("Read artifact data", "Reading artifact data", "Could not read artifact data", "read artifact data", "read artifact data %d times"),
+  "ArtifactData/write": ToolPhrase("Saved artifact data", "Saving artifact data", "Could not save artifact data", "saved artifact data", "saved artifact data %d times"),
   // Theseus's own tools.
   "mcp__theseus__show_file": ToolPhrase("Showed", "Showing", "Could not show", "showed %@", "showed %d files"),
   "mcp__theseus__reveal_in_finder": ToolPhrase("Revealed", "Revealing", "Could not reveal", "revealed %@", "revealed %d files"),
   "mcp__theseus__open_file": ToolPhrase("Opened", "Opening", "Could not open", "opened %@", "opened %d files"),
   "mcp__theseus__notify": ToolPhrase("Sent a notification", "Sending a notification", "Could not send a notification", "sent a notification", "sent %d notifications"),
-  "mcp__theseus__viewer_item": ToolPhrase("Checked the Viewer", "Checking the Viewer", "Could not check the Viewer", "checked the Viewer", "checked the Viewer %d times")
+  "mcp__theseus__viewer_item": ToolPhrase("Checked the Viewer", "Checking the Viewer", "Could not check the Viewer", "checked the Viewer", "checked the Viewer %d times"),
+  "mcp__theseus__set_model": ToolPhrase("Switched model to", "Switching model to", "Could not switch model to", "switched model", "switched model %d times"),
+  "mcp__theseus__set_effort": ToolPhrase("Changed effort to", "Changing effort to", "Could not change effort to", "changed effort", "changed effort %d times"),
+  "mcp__theseus__set_permission_mode": ToolPhrase("Asked to switch to", "Asking to switch to", "Could not switch to", "asked to switch permission mode", "asked to switch permission mode %d times"),
+  "mcp__theseus__set_title": ToolPhrase("Renamed conversation", "Renaming conversation", "Could not rename conversation", "renamed the conversation", "renamed the conversation %d times")
 ]
 
 /// The desktop app's browser tools, keyed by tool name, or by name and action for its `computer` tool.
@@ -132,7 +170,17 @@ func phraseNames(_ name: String, input: JSONValue) -> [String] {
 
   if name == browser + "computer", let action = input["action"]?.string { return [name + "/" + action] }
 
-  return [name]
+  switch name {
+  case "Artifact":
+    let action = name + "/" + (input["action"]?.string ?? "publish")
+    return [toolPhrases[action] == nil ? name : action]
+  case "ArtifactData":
+    return [["get", "list", "query"].contains(input["action"]?.string) ? "ArtifactData/read" : "ArtifactData/write"]
+  case "ScheduleWakeup":
+    return [input["stop"]?.bool == true ? "ScheduleWakeup/stop" : name]
+  default:
+    return [name]
+  }
 }
 
 /// `mcp__SafariPilot__get_page_text` reads "SafariPilot get page text". A server named by a UUID is left out.
@@ -168,9 +216,14 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   case "WebSearch": return oneLine(input["query"]?.string ?? "", limit: 60)
   case "TaskCreate": return oneLine(input["subject"]?.string ?? "", limit: 60)
   case "Skill": return input["skill"]?.string ?? ""
-  case "mcp__ccd_session__start_session", "mcp__ccd_session__mark_chapter": return oneLine(input["title"]?.string ?? "", limit: 80)
+  case "mcp__ccd_session__start_session", "mcp__ccd_session__mark_chapter", "mcp__ccd_session__spawn_task", "mcp__ccd_session__hand_off_to_session": return oneLine(input["title"]?.string ?? "", limit: 80)
   case "mcp__visualize__show_widget": return (input["title"]?.string ?? "").replacingOccurrences(of: "_", with: " ")
-  case "mcp__theseus__show_file", "mcp__theseus__reveal_in_finder", "mcp__theseus__open_file": return input["path"]?.string.map { URL(filePath: $0).lastPathComponent } ?? ""
+  case "mcp__theseus__show_file", "mcp__theseus__reveal_in_finder", "mcp__theseus__open_file", "mcp__ccd_host__open_in_editor", "mcp__ccd_host__reveal_path": return (input["path"]?.string ?? input["file_path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
+  case "mcp__theseus__set_model": return input["model"]?.string ?? ""
+  case "mcp__theseus__set_effort": return input["level"]?.string ?? ""
+  case "mcp__theseus__set_permission_mode": return input["mode"]?.string ?? ""
+  case "mcp__theseus__set_title": return oneLine(input["title"]?.string ?? "", limit: 80)
+  case "Artifact": return oneLine(input["title"]?.string ?? input["file_path"]?.string.map { URL(filePath: $0).lastPathComponent } ?? "", limit: 60)
   // "select:mcp__ccd_session_mgmt__get_session" reads "ccd session mgmt: get session".
   case "ToolSearch":
     guard let query = input["query"]?.string, query.hasPrefix("select:") else { return oneLine(input["query"]?.string ?? "", limit: 60) }

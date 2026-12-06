@@ -4183,10 +4183,9 @@
     "note": "Named in ToolPhrases.swift, Transcript.swift, TranscriptElement.swift. Seen on 290 local lines."
   },
   "tool:Artifact": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used Artifact\" row. Seen on 374 local lines.",
-    "planned": true
+    "note": "Theseus has tool-row labels for each action. Seen on 374 local lines."
   },
   "tool:ArtifactComments": {
     "status": "ignored",
@@ -4195,10 +4194,9 @@
     "notPlanned": true
   },
   "tool:ArtifactData": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used ArtifactData\" row. Seen on 184 local lines.",
-    "planned": true
+    "note": "Theseus has tool-row labels for reads and writes. Seen on 184 local lines."
   },
   "tool:AskUserQuestion": {
     "status": "handled",
@@ -4246,10 +4244,9 @@
     "note": "Named in ToolPhrases.swift. Seen on 3 local lines."
   },
   "tool:ListAgents": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used ListAgents\" row. Seen on 23 local lines.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label. Seen on 23 local lines."
   },
   "tool:ListMcpResourcesTool": {
     "status": "ignored",
@@ -4282,10 +4279,9 @@
     "note": "TranscriptElement.swift renders its findings. Seen on 16 local lines."
   },
   "tool:ScheduleWakeup": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used ScheduleWakeup\" row. Seen on 14 local lines.",
-    "planned": true
+    "note": "Theseus has tool-row labels for scheduling and ending the loop. Seen on 14 local lines."
   },
   "tool:SendMessage": {
     "status": "handled",
@@ -4303,16 +4299,14 @@
     "note": "Named in ToolPhrases.swift. Seen on 425 local lines."
   },
   "tool:StructuredOutput": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used StructuredOutput\" row. Seen on 93 local lines.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label. Seen on 93 local lines."
   },
   "tool:SubagentHandback": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus shows the generic \"Used SubagentHandback\" row. Seen on 243 local lines.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label. Seen on 243 local lines."
   },
   "tool:TaskCreate": {
     "status": "handled",
@@ -4597,16 +4591,16 @@
     "note": "Found in the desktop app bundle. Session availability unverified."
   },
   "tool:mcp__ccd_host__open_in_editor": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Reported in a desktop app session and defined in the installed bundle. Theseus opens the path in its default app. Its tool accepts no editor choice, line or column.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Theseus has only a narrower counterpart. Reported in a desktop app session and defined in the installed bundle. Theseus opens the path in its default app. Its tool accepts no editor choice, line or column.",
+    "partial": true
   },
   "tool:mcp__ccd_host__request_keep_awake": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed in transcript calls. An IOPMAssertion would cover it, a small job.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Observed in transcript calls. An IOPMAssertion would cover it, a small job.",
+    "partial": true
   },
   "tool:mcp__ccd_host__reveal_path": {
     "status": "handled",
@@ -4655,10 +4649,10 @@
     "note": "Observed in transcript calls."
   },
   "tool:mcp__ccd_session__hand_off_to_session": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed in transcript calls.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Observed in transcript calls.",
+    "partial": true
   },
   "tool:mcp__ccd_session__list_start_targets": {
     "status": "ignored",
@@ -4682,10 +4676,10 @@
     "note": "Tool of the desktop app's `ccd_session` server, which Theseus does not host; its calls get the generic row."
   },
   "tool:mcp__ccd_session__spawn_task": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed in transcript calls.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Observed in transcript calls.",
+    "partial": true
   },
   "tool:mcp__ccd_session__start_session": {
     "status": "handled",
@@ -4693,10 +4687,10 @@
     "note": "Observed in transcript calls. Theseus labels the call and uses its result to link plan steps to sessions. Agent-run sessions would be host tools on Workspace and LiveSession, a large job."
   },
   "tool:mcp__ccd_session_mgmt__archive_session": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed in transcript calls.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Observed in transcript calls.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__clear_session": {
     "status": "ignored",
@@ -4750,10 +4744,10 @@
     "note": "Observed in transcript calls. Theseus has a dedicated tool-row label."
   },
   "tool:mcp__ccd_session_mgmt__send_message": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Found in the desktop app bundle. Session availability unverified. Agent-run sessions would be host tools on Workspace and LiveSession, a large job.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Found in the desktop app bundle. Session availability unverified. Agent-run sessions would be host tools on Workspace and LiveSession, a large job.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__set_remote_control": {
     "status": "ignored",
@@ -4762,10 +4756,10 @@
     "notPlanned": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_effort": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_effort` changes the current session.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_effort` changes the current session.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_fast_mode": {
     "status": "ignored",
@@ -4773,10 +4767,10 @@
     "note": "Found in the desktop app bundle. Session availability unverified."
   },
   "tool:mcp__ccd_session_mgmt__set_session_model": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_model` changes the current session.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_model` changes the current session.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_output_style": {
     "status": "ignored",
@@ -4784,28 +4778,28 @@
     "note": "Found in the desktop app bundle. Session availability unverified."
   },
   "tool:mcp__ccd_session_mgmt__set_session_permission_mode": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_permission_mode` targets the current session and requires approval.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_permission_mode` targets the current session and requires approval.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_title": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_title` renames the current session.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Theseus has only a narrower counterpart. Found in the desktop app bundle. Session availability unverified. `mcp__theseus__set_title` renames the current session.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__stop_session": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Found in the desktop app bundle. Session availability unverified.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__unarchive_session": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Found in the desktop app bundle. Session availability unverified.",
+    "partial": true
   },
   "tool:mcp__ccd_settings__get_settings": {
     "status": "ignored",
@@ -4848,10 +4842,10 @@
     "note": "Found in the desktop app bundle. Session availability unverified."
   },
   "tool:mcp__ccd_sidebar__mark_completed": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Found in the desktop app bundle. Session availability unverified.",
+    "partial": true
   },
   "tool:mcp__ccd_sidebar__move_sessions": {
     "status": "ignored",
@@ -4869,16 +4863,16 @@
     "note": "Found in the desktop app bundle. Session availability unverified."
   },
   "tool:mcp__ccd_sidebar__set_pinned": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Found in the desktop app bundle. Session availability unverified.",
+    "partial": true
   },
   "tool:mcp__ccd_sidebar__set_unread": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Found in the desktop app bundle. Session availability unverified.",
+    "partial": true
   },
   "tool:mcp__ccd_sidebar__set_view": {
     "status": "ignored",
@@ -5761,16 +5755,16 @@
     "note": "Tool of the desktop app's `secrets` server, which Theseus does not host; its calls get the generic row."
   },
   "tool:mcp__session_info__list_sessions": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `session_info` server, which Theseus does not host; its calls get the generic row.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Tool of the desktop app's `session_info` server, which Theseus does not host; its calls get the generic row.",
+    "partial": true
   },
   "tool:mcp__session_info__read_transcript": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `session_info` server, which Theseus does not host; its calls get the generic row.",
-    "planned": true
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Tool of the desktop app's `session_info` server, which Theseus does not host; its calls get the generic row.",
+    "partial": true
   },
   "tool:mcp__skills__list_skills": {
     "status": "ignored",

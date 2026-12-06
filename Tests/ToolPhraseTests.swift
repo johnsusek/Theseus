@@ -6,7 +6,18 @@ struct ToolPhraseTests {
     #expect(toolDisplayName("mcp__SafariPilot__get_page_text") == "SafariPilot get page text")
     #expect(toolDisplayName("mcp__1a59c906-04da-521d-bda7-7f71b9f9e01c__batch") == "batch")
     #expect(toolDisplayName("WebFetch") == "WebFetch")
-    #expect(toolPhrase(for: "mcp__ccd_sidebar__set_pinned").past == "Used ccd sidebar set pinned")
+    #expect(toolPhrase(for: "mcp__ccd_sidebar__set_color").past == "Used ccd sidebar set color")
+  }
+
+  @Test func artifactAndSessionToolsHavePhrases() {
+    #expect(phraseNames("Artifact", input: ["file_path": "/tmp/report.html"]) == ["Artifact/publish"])
+    #expect(phraseNames("Artifact", input: ["action": "share"]) == ["Artifact"])
+    #expect(toolTarget("Artifact", input: ["file_path": "/tmp/report.html"]) == "report.html")
+    #expect(toolSummary([("ArtifactData/read", ""), ("Artifact/list", "")]) == "Read artifact data, listed artifacts")
+    #expect(phraseNames("ArtifactData", input: ["action": "batch"]) == ["ArtifactData/write"])
+    #expect(phraseNames("ScheduleWakeup", input: ["stop": true]) == ["ScheduleWakeup/stop"])
+    #expect(toolActivity("mcp__ccd_session__spawn_task", input: ["title": "Fix stale copy"]) == "Suggesting task Fix stale copy")
+    #expect(toolActivity("mcp__theseus__set_model", input: ["model": "opus"]) == "Switching model to opus")
   }
 
   @Test func tooltipsCutLongTextWithAnEllipsis() {
