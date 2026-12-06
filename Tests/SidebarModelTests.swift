@@ -47,7 +47,7 @@ struct SidebarModelTests {
     #expect(layout(roots, style) == ["Last Hour: hour", "Last 2 Hours: two", "Last 4 Hours: four", "Last 8 Hours: eight", "Yesterday: yesterday", "Previous 7 Days: week", "Older: old"])
   }
 
-  @Test func groupsByStatusWithUnreadInsideIdle() {
+  @Test func groupsByStatusWithUnreadApartFromIdle() {
     var style = SidebarStyle()
     style.grouping = .status
     let roots = sessions([("read", 5), ("unread", 10), ("working", 15), ("waiting", 20)])
@@ -55,7 +55,7 @@ struct SidebarModelTests {
     roots[2].owner = SessionOwner(pid: 1, status: "busy", entrypoint: nil)
     roots[3].owner = SessionOwner(pid: 2, status: "waiting", entrypoint: nil)
 
-    #expect(layout(roots, style) == ["Waiting: waiting", "Working: working", "Idle: unread read"])
+    #expect(layout(roots, style) == ["Waiting: waiting", "Working: working", "Unread: unread", "Idle: read"])
     roots[1].readAt = now
     #expect(layout(roots, style) == ["Waiting: waiting", "Working: working", "Idle: read unread"])
   }

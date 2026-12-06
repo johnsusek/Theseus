@@ -565,13 +565,13 @@ private final class SidebarCell: NSTableCellView {
     switch status {
     case .waiting: color = .systemOrange
     case .working: color = .systemGray
-    case .idle: color = session.isUnread ? .systemBlue : nil
+    case .unread, .idle: color = session.isUnread ? .systemBlue : nil
     }
 
     dot.isHidden = color == nil
     dot.image = color == nil ? nil : Self.dotImage
     dot.contentTintColor = color
-    dot.setAccessibilityLabel(status == .idle && session.isUnread ? String(localized: .sidebarUnread) : status.title)
+    dot.setAccessibilityLabel(status.title)
     if let layer = dot.layer {
       if status == .working && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
         if layer.animation(forKey: "pulse") == nil {

@@ -149,7 +149,9 @@ func projectSections(_ projects: [Project], open: [URL], recent: [URL], scratch:
     let status = { (entry: ProjectEntry) -> SidebarStatus in
       if entry.marks.contains(.waiting) { return .waiting }
 
-      return entry.marks.contains(.running) ? .working : .idle
+      if entry.marks.contains(.running) { return .working }
+
+      return entry.unread > 0 ? .unread : .idle
     }
     return SidebarStatus.allCases.map { group in ProjectSection(title: group.title, entries: sorted.filter { status($0) == group }) }.filter { !$0.entries.isEmpty }
   case .location:

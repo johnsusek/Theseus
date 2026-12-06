@@ -3,9 +3,9 @@ import ClaudeWorkspace
 import Observation
 
 enum SidebarStatus: Int, CaseIterable, Codable {
-  case waiting, working, idle
+  case waiting, working, unread, idle
 
-  var title: String { [String(localized: .sidebarStatusWaiting), String(localized: .sidebarStatusWorking), String(localized: .sidebarStatusIdle)][rawValue] }
+  var title: String { [String(localized: .sidebarStatusWaiting), String(localized: .sidebarStatusWorking), String(localized: .sidebarUnread), String(localized: .sidebarStatusIdle)][rawValue] }
 
   @MainActor
   init(_ session: Session) {
@@ -26,6 +26,8 @@ enum SidebarStatus: Int, CaseIterable, Codable {
     } else {
       self = .idle
     }
+
+    if self == .idle && !session.isArchived && ranksUnread(session) { self = .unread }
   }
 }
 
@@ -98,7 +100,7 @@ final class SidebarSettings {
   var showsFilterBar = UserDefaults.standard.object(forKey: "ShowsSidebarFilterBar") as? Bool ?? true {
     didSet { UserDefaults.standard.set(showsFilterBar, forKey: "ShowsSidebarFilterBar") }
   }
-  /// Sessions marked read while the app is active keep their unread rank until the app moves to the background.
+  /// Sessions marked read while on screen keep their unread rank until another session replaces them or the app moves to the background.
   var readInView: Set<String> = []
 
   /// The sessions popover draws its rows as the sidebar does.
@@ -145,18 +147,12 @@ struct SidebarLayout {
 @MainActor
 private func ranksUnread(_ session: Session) -> Bool { session.isUnread || SidebarSettings.shared.readInView.contains(session.id) }
 
-/// Attention puts waiting sessions first, then running, then unread, each newest first, then the rest newest first.
+/// Attention orders sessions by status (waiting, running, unread, idle), each newest first.
 @MainActor
 func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Session] {
   switch order {
   case .attention:
-    let rank = { (session: Session) in
-      switch SidebarStatus(session) {
-      case .waiting: return 0
-      case .working: return 1
-      case .idle: return ranksUnread(session) && !session.isArchived ? 2 : 3
-      }
-    }
+    let rank = { (session: Session) in SidebarStatus(session).rawValue }
     return sessions.sorted { (rank($0), $1.lastActive) < (rank($1), $0.lastActive) }
   case .lastActive:
     return sessions.sorted { $0.lastActive > $1.lastActive }
@@ -178,10 +174,11 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
   let cutoff = query.isEmpty ? style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) } : nil
 
   func includes(_ session: Session, underRecent: Bool) -> Bool {
-    guard listsSession(session, archived: style.showsArchived) || SidebarStatus(session) != .idle else { return false }
+    let status = SidebarStatus(session)
+
+    guard listsSession(session, archived: style.showsArchived) || status == .waiting || status == .working else { return false }
 
     let id = ObjectIdentifier(session)
-    let status = SidebarStatus(session)
     let recent = underRecent || session.isPinned || cutoff.map { start in messageDate(session).map { $0 >= start } ?? false } ?? true
     let shown = session.children.filter { includes($0, underRecent: recent) }.sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
     let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true

@@ -141,6 +141,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     guard conversation !== previous else { return }
 
     previous?.setShown(false)
+
+    if let id = previous?.session?.id { SidebarSettings.shared.readInView.remove(id) }
+
     split.slot.show(conversation.content)
     conversation.setShown(true)
     previous?.viewer.place()

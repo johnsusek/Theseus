@@ -117,10 +117,10 @@ struct ProjectListTests {
   }
 
   @Test func groupsByStatus() throws {
-    let projects = [try project("asks", ["waiting", "running"]), try project("runs", ["running", "unread"]), try project("rests", ["failed"])]
+    let projects = [try project("asks", ["waiting", "running"]), try project("runs", ["running", "unread"]), try project("news", ["unread"]), try project("rests", ["failed"])]
     let listed = sections(projects, style: ProjectListStyle(grouping: .status))
 
     #expect(listed.map(\.title) == SidebarStatus.allCases.map(\.title))
-    #expect(listed.map { $0.entries.map(\.name) } == [["asks"], ["runs"], ["rests"]])
+    #expect(listed.map { $0.entries.map(\.name) } == [["asks"], ["runs"], ["news"], ["rests"]])
   }
 }
