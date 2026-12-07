@@ -28,6 +28,10 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   private var failurePage: WKNavigation?
   /// When the page's process last quit, so a page that crashes on every load stops reloading.
   private var crashes: [Date] = []
+  /// The page size `resize_window` emulates, in page px, which the Viewer scales down to fit. Nil fills the Viewer.
+  var viewport: NSSize? {
+    didSet { webView.superview?.needsLayout = true }
+  }
   /// Tool calls driving the page now. A dialog the page raises meanwhile is dismissed and reported, since nobody may be there to answer it.
   var driving = 0
   private var dismissedDialogs: [String] = []

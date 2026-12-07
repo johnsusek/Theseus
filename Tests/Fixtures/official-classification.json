@@ -4371,10 +4371,9 @@
     "note": "Observed in transcript calls. Registered under the same name."
   },
   "tool:mcp__Claude_Browser__file_upload": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it.",
-    "planned": true
+    "note": "Registered under the same name, through the page script upload op."
   },
   "tool:mcp__Claude_Browser__find": {
     "status": "handled",
@@ -4487,10 +4486,9 @@
     "note": "Found in the desktop app bundle. Session availability unverified. Theseus has no tool with this name."
   },
   "tool:mcp__Claude_Browser__resize_window": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed in transcript calls. The browser tool registry has no resize command.",
-    "planned": true
+    "note": "Registered under the same name: viewport emulation with presets and color scheme. Observed in transcript calls."
   },
   "tool:mcp__Claude_Browser__tabs_close": {
     "status": "handled",

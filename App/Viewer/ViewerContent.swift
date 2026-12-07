@@ -41,10 +41,30 @@ final class ViewerContent: NSView {
 
   func add(_ page: LivePage) {
     pages.append(page)
-    page.webView.frame = bounds
-    page.webView.autoresizingMask = [.width, .height]
     page.webView.isHidden = true
     addSubview(page.webView, positioned: .below, relativeTo: nil)
+    fit(page)
+  }
+
+  override func layout() {
+    super.layout()
+
+    for page in pages { fit(page) }
+  }
+
+  /// A page fills the area, or shows its emulated viewport at the top, centered and scaled down when it is larger than the area.
+  private func fit(_ page: LivePage) {
+    guard let viewport = page.viewport, bounds.width > 0, bounds.height > 0 else {
+      page.webView.frame = bounds
+      page.webView.pageZoom = 1
+      return
+    }
+
+    let scale = min(1, bounds.width / viewport.width, bounds.height / viewport.height)
+    let size = NSSize(width: (viewport.width * scale).rounded(), height: (viewport.height * scale).rounded())
+
+    page.webView.frame = NSRect(x: ((bounds.width - size.width) / 2).rounded(), y: isFlipped ? 0 : bounds.height - size.height, width: size.width, height: size.height)
+    page.webView.pageZoom = scale
   }
 
   func remove(_ page: LivePage) {

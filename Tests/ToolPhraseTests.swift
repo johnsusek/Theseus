@@ -35,7 +35,7 @@ struct ToolPhraseTests {
     #expect(toolTarget("mcp__visualize__show_widget", input: ["title": "cli_to_scaler_flow"]) == "cli to scaler flow")
     #expect(toolPhrase(for: "mcp__visualize__read_me").past == "Read widget guide")
     #expect(toolSummary([("EnterPlanMode", ""), ("ExitPlanMode", "")]) == "Entered plan mode, proposed a plan")
-    #expect(toolPhrase(for: "mcp__Claude_Browser__resize_window").past == "Resized window")
+    #expect(toolPhrase(for: "mcp__Claude_Browser__resize_window").past == "Set viewport")
     #expect(toolSummary([("mcp__theseus__show_file", toolTarget("mcp__theseus__show_file", input: ["path": "docs/README.md"]))]) == "Showed README.md")
   }
 

@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import UniformTypeIdentifiers
 
 /// The tools that drive the Viewer's pages, served under the names the Claude desktop app gives its own browser's, which the model
 /// has used before and `ToolPhrases` already words. A tab is a page that is loaded now.
@@ -85,6 +86,15 @@ enum BrowserTools {
       "urlPattern": ["type": "string", "description": "Text the URL must contain."],
       "requestId": ["type": "string", "description": "A requestId from the list."], "tabId": tabId
     ], optional: ["limit", "urlPattern", "requestId", "tabId"]),
+    Definition(name: "resize_window", description: "Emulates a viewport size in a tab until preset desktop clears it, scaled down to fit the Viewer when larger, and sets the color scheme the page sees.", properties: [
+      "preset": ["type": "string", "enum": ["desktop", "mobile", "tablet"], "description": "mobile is 375 x 812, tablet 768 x 1024, and desktop clears the emulated size."],
+      "width": ["type": "number", "description": "In page px, with height."],
+      "height": ["type": "number", "description": "In page px, with width."],
+      "colorScheme": ["type": "string", "enum": ["light", "dark", "auto"], "description": "What prefers-color-scheme reports; auto follows the app."], "tabId": tabId
+    ], optional: ["preset", "width", "height", "colorScheme", "tabId"]),
+    Definition(name: "file_upload", description: "Gives local files to a file input, a label or element holding one, or a drop zone, named by ref.", properties: [
+      "paths": ["type": "array", "items": ["type": "string"], "description": "Absolute paths, at most 32 MB together; an input without the multiple attribute takes one."], "ref": ref, "tabId": tabId
+    ], optional: ["tabId"]),
     Definition(name: "tabs_context", description: "Lists the loaded tabs with their ids, titles and addresses, and says whether the Viewer is on screen."),
     Definition(name: "tabs_create", description: "Opens a new tab in front, shows the Viewer and returns the tab's id.", properties: ["url": ["type": "string", "description": "An address to load in it."]], optional: ["url"]),
     Definition(name: "tabs_select", description: "Brings a tab to the front and shows the Viewer.", properties: ["tabId": ["type": "string"]]),
@@ -217,6 +227,17 @@ final class BrowserToolbox {
       return HostToolResult(try await tab.requestsText(limit: input["limit"]?.int ?? 50, pattern: input["urlPattern"]?.string, id: requestId))
     case "computer":
       return try await computer(input, in: tab)
+    case "resize_window":
+      return HostToolResult(try resize(tab, input))
+    case "file_upload":
+      let ref = try LivePage.ref(input["ref"])
+      let files = try uploadFiles(input["paths"]?.array?.compactMap(\.string) ?? [])
+
+      return HostToolResult(try await tab.acting {
+        let result = try await tab.ask(["op": "upload", "ref": ref, "files": files])
+        let names = files.compactMap { $0["name"] as? String }.joined(separator: ", ")
+        return result["via"]?.string == "drop" ? "Dropped \(names) on \(result["target"]?.string ?? "ref \(ref)")." : "Set \(result["target"]?.string ?? "ref \(ref)") to \(names)."
+      })
     default:
       throw ToolFailure("The browser has no tool named \(name).")
     }
@@ -276,6 +297,67 @@ final class BrowserToolbox {
       return HostToolResult("That region at \(Int(shot.scale * 100))%.", images: [shot.image])
     default:
       throw ToolFailure(action == "hover" ? "The browser cannot hover; click the element, or read what it would show with read_page." : "computer has no action named \(action).")
+    }
+  }
+
+  private func resize(_ tab: LivePage, _ input: JSONValue) throws -> String {
+    var lines: [String] = []
+
+    if let scheme = input["colorScheme"]?.string {
+      let names = ["light": NSAppearance.Name.aqua, "dark": .darkAqua]
+      guard scheme == "auto" || names[scheme] != nil else { throw ToolFailure("colorScheme is light, dark or auto.") }
+
+      tab.webView.appearance = names[scheme].flatMap(NSAppearance.init(named:))
+      lines.append("The page sees the \(scheme == "auto" ? "app's" : scheme) color scheme.")
+    }
+
+    let presets = ["mobile": NSSize(width: 375, height: 812), "tablet": NSSize(width: 768, height: 1024)]
+    let preset = input["preset"]?.string
+
+    if preset == "desktop" {
+      tab.viewport = nil
+      lines.append("Viewport emulation cleared; the tab fills the Viewer again.")
+    } else if let size = preset.flatMap({ presets[$0] }) ?? input["width"]?.number.flatMap({ width in input["height"]?.number.map { NSSize(width: width, height: $0) } }) {
+      guard size.width >= 100, size.height >= 100, size.width <= 4000, size.height <= 4000 else { throw ToolFailure("width and height are 100 to 4000 page px.") }
+
+      tab.viewport = size
+      tab.webView.superview?.layoutSubtreeIfNeeded()
+      let shown = tab.webView.pageZoom < 1 ? ", shown at \(Int((tab.webView.pageZoom * 100).rounded()))% to fit" : ""
+      lines.append("Viewport set to \(Int(size.width)) x \(Int(size.height)) page px\(shown). Clear it with preset desktop when done.")
+    } else if preset != nil || input["width"] != nil || input["height"] != nil {
+      throw ToolFailure("Give preset desktop, mobile or tablet, or both width and height.")
+    }
+
+    guard !lines.isEmpty else { throw ToolFailure("Give a preset, a width and height, or a colorScheme.") }
+
+    return lines.joined(separator: "\n")
+  }
+
+  /// Each file's name, type, date and bytes as the page script's `upload` takes them. Sizes are checked before anything is read.
+  private func uploadFiles(_ paths: [String]) throws -> [[String: Any]] {
+    guard !paths.isEmpty else { throw ToolFailure("file_upload needs paths.") }
+
+    var total = 0
+    var files: [(url: URL, modified: Date)] = []
+
+    for path in paths {
+      guard path.hasPrefix("/") else { throw ToolFailure("\(path) is not an absolute path; nothing was uploaded.") }
+
+      let url = URL(filePath: path)
+      let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
+      guard let values, values.isRegularFile == true else { throw ToolFailure("\(path) is not a file that can be read; nothing was uploaded.") }
+
+      total += values.fileSize ?? 0
+      guard total <= 32 * 1_048_576 else { throw ToolFailure("The files come to more than 32 MB; nothing was uploaded.") }
+
+      files.append((url, values.contentModificationDate ?? .now))
+    }
+
+    return try files.map { url, modified in
+      [
+        "name": url.lastPathComponent, "mimeType": UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "",
+        "lastModified": (modified.timeIntervalSince1970 * 1000).rounded(), "data": try Data(contentsOf: url).base64EncodedString()
+      ]
     }
   }
 

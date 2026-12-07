@@ -62,8 +62,12 @@ extension LivePage {
   /// The page as shown, or `region` of it in page points, as a PNG one pixel per point times `scale`.
   func picture(of region: CGRect? = nil, scale: Double = 1) async throws -> (image: HostToolImage, size: NSSize, scale: Double) {
     let configuration = WKSnapshotConfiguration()
+    let zoom = webView.pageZoom
+    let area = region.map { CGRect(x: $0.minX * zoom, y: $0.minY * zoom, width: $0.width * zoom, height: $0.height * zoom) } ?? webView.bounds
 
-    if let region { configuration.rect = region }
+    // Page px, which are fewer view points while an emulated viewport is scaled down.
+    configuration.rect = area
+    configuration.snapshotWidth = NSNumber(value: area.width / zoom)
 
     let snapshot = try await webView.takeSnapshot(configuration: configuration)
     let fitted = min(scale, Self.widestPicture / max(snapshot.size.width, 1))
