@@ -131,13 +131,13 @@ final class TranscriptView: NSView {
             }
           }
           let shown = images.contains(thumbnail) ? images : [thumbnail]
-          textView.quickLook(shown.map(ImagePreview.init), at: shown.firstIndex(of: thumbnail) ?? 0)
+          textView.quickLook(shown.map { ImagePreview($0) }, at: shown.firstIndex(of: thumbnail) ?? 0)
         }
       }
     }
     renderer.promptImage = { images, index in
       let size = TranscriptStyle.promptImageSize(images[index])
-      return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.map(ImagePreview.init), at: index) } }
+      return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.map { ImagePreview($0) }, at: index) } }
     }
     renderer.promptFile = { url in
       ViewAttachment(size: NSSize(width: PromptAttachmentStrip.tileSize, height: PromptAttachmentStrip.tileSize)) { AttachmentTile(url: url, imageData: nil) }

@@ -1,5 +1,6 @@
 import AppKit
 import FolderKit
+import Quartz
 import Subprocess
 
 /// One item in the file tree. Nodes keep their identity across relistings, so expansion and selection survive a change on disk.
@@ -19,7 +20,7 @@ final class FileNode {
 
 /// The project's files as an outline. Folders list when first expanded and follow their changes on disk; expanded folders are
 /// remembered per project, and filtering leaves them as they were. Selecting a file previews it, Return or a double-click opens it
-/// and Space shows Quick Look. Files git has changes to carry a dot, as do the folders holding them, and
+/// and Space shows the selection in Quick Look, which follows the selection. Files git has changes to carry a dot, as do the folders holding them, and
 /// git-ignored and hidden items are dimmed.
 final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   static let skippedNames: Set<String> = [".git", ".DS_Store"]
@@ -28,7 +29,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   let filters: WindowFilters
   let git: UncommittedFiles
   let outline = FileOutlineView()
-  let quickLook = FolderQuickLookController()
+  let panelControl = QuickLook()
   let actions = FileActions()
   var onPreview: (URL) -> Void = { _ in }
   private(set) var listings: [String: [FileNode]] = [:]
@@ -99,8 +100,16 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       beginRename(node)
     }
     outline.onOpen = { [unowned self] in openItems(selectedNodes.map(\.url)) }
-    outline.onSpace = { [unowned self] in toggleQuickLook() }
-    outline.onCancel = { [unowned self] in quickLook.close() }
+    outline.onSpace = { [unowned self] in panelControl.toggle(from: outline) }
+    outline.onCancel = { [unowned self] in panelControl.close() }
+    panelControl.items = { [unowned self] in selectedNodes.map { $0.url as NSURL } }
+    panelControl.sourceFrame = { [unowned self] item in
+      let row = item.previewItemURL.flatMap { node(forPath: $0.path) }.map(outline.row(forItem:)) ?? -1
+      guard row >= 0, let window = outline.window else { return nil }
+
+      return window.convertToScreen(outline.convert(outline.rect(ofRow: row), to: nil))
+    }
+    panelControl.onKey = { [unowned self] event in outline.keyDown(with: event) }
     outline.setAccessibilityLabel(String(localized: .sidebarFiles))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
@@ -383,12 +392,10 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   func outlineViewSelectionDidChange(_ notification: Notification) {
     guard !isReloading else { return }
 
+    panelControl.refresh()
+
     let nodes = selectedNodes
-    guard nodes.count == 1, let node = nodes.first else { return }
-
-    if quickLook.isShowing { showQuickLook(node) }
-
-    guard !node.isFolder else { return }
+    guard nodes.count == 1, let node = nodes.first, !node.isFolder else { return }
 
     onPreview(node.url)
   }
@@ -399,18 +406,13 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     openItems([node.url])
   }
 
-  func toggleQuickLook() {
-    guard !quickLook.isShowing, let node = selectedNodes.last else { return quickLook.close() }
+  // MARK: Quick Look
 
-    showQuickLook(node)
-  }
+  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { panelControl.accepts } }
 
-  func showQuickLook(_ node: FileNode) {
-    let row = outline.row(forItem: node)
-    guard row >= 0 else { return }
+  override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { MainActor.assumeIsolated { panelControl.begin(panel) } }
 
-    quickLook.show(url: node.url, relativeTo: outline.rect(ofRow: row), of: outline)
-  }
+  override func endPreviewPanelControl(_ panel: QLPreviewPanel!) { MainActor.assumeIsolated { panelControl.end(panel) } }
 }
 
 /// A file row: icon, name, and a dot colored by how git sees the file or what changed inside the folder.

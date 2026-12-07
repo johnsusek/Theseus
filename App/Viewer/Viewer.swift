@@ -59,7 +59,7 @@ final class Viewer: NSObject {
     thumbnails.onChange = { [unowned self] in refresh() }
     fileActions.window = { [unowned self] in viewController.view.window }
     fileActions.selection = { [unowned self] in selected.flatMap { $0.kind == .file ? [URL(filePath: $0.address)] : nil } ?? [] }
-    fileActions.quickLook = { [unowned self] url in viewController.quickLook(url) }
+    fileActions.quickLook = { [unowned self] urls in urls.first.map(viewController.quickLook) }
     fileActions.beginRename = { [unowned self] url in viewController.beginRename(url) }
     // A new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }

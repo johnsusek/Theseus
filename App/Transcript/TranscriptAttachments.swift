@@ -166,13 +166,15 @@ final class ThumbnailView: NSView {
 }
 
 extension Thumbnail {
-  /// The image's data as a file Quick Look can open, written once per image to the temporary folder.
-  var previewURL: URL? {
+  /// The image's data as a file Quick Look and the Viewer can open, written once per image to the temporary folder and called `name`
+  /// when given one.
+  func previewURL(named name: String?) -> URL? {
     let type = CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
-    let folder = FileManager.default.temporaryDirectory.appending(path: "Transcript Images")
-    // Ids restart in every conversation, so the file is named for its content.
-    let name = SHA256.hash(data: data).prefix(16).map { String(format: "%02x", $0) }.joined()
-    let url = folder.appending(path: name).appendingPathExtension(type?.preferredFilenameExtension ?? "png")
+    // Ids restart in every conversation, so the folder is named for the content.
+    let hash = SHA256.hash(data: data).prefix(16).map { String(format: "%02x", $0) }.joined()
+    let folder = FileManager.default.temporaryDirectory.appending(path: "Transcript Images").appending(path: hash)
+    let stem = (name ?? hash).replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+    let url = folder.appending(path: stem).appendingPathExtension(type?.preferredFilenameExtension ?? "png")
 
     if FileManager.default.fileExists(atPath: url.path) { return url }
 
@@ -190,10 +192,14 @@ extension Thumbnail {
 /// An image as a Quick Look item. Its file is written when the panel first asks where it is, so a list of every image costs nothing until one shows.
 final class ImagePreview: NSObject, QLPreviewItem {
   let thumbnail: Thumbnail
+  let name: String?
   /// Nil when the file could not be written.
-  lazy var previewItemURL: URL? = thumbnail.previewURL
+  lazy var previewItemURL: URL? = thumbnail.previewURL(named: name)
 
-  init(_ thumbnail: Thumbnail) { self.thumbnail = thumbnail }
+  init(_ thumbnail: Thumbnail, name: String? = nil) {
+    self.thumbnail = thumbnail
+    self.name = name
+  }
 }
 
 /// An image SendUserFile showed the user, at half its pixel size, fit to at most 520 x 400 points. A click opens Quick Look.

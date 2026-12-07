@@ -1,5 +1,4 @@
 import AppKit
-import FolderKit
 import TabKit
 import WebKit
 
@@ -14,7 +13,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   let strip = TabStrip()
   private let content = ViewerContent()
   private let findBar = ViewerFindBar()
-  private let quickLooker = FolderQuickLookController()
 
   override func loadView() {
     view = NSView()
@@ -49,7 +47,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     // Safari's lone address field.
     strip.loneTabWidth = 280
     strip.loneTabCenteringView = view
-    strip.menuItems = { [unowned self] id in viewer?.menuItems(for: id) ?? [] }
+    // Quick Look shows only from the start page; a tab already shows its file.
+    strip.menuItems = { [unowned self] id in (viewer?.menuItems(for: id) ?? []).filter { $0.action != #selector(FileActions.quickLookFiles(_:)) } }
     content.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
@@ -57,6 +56,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     findBar.onFind = { [unowned self] text, backwards in find(text, backwards: backwards) }
     findBar.onClose = { [unowned self] in closeFind() }
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
+    content.home.onOpenImage = { [unowned self] url in viewer?.show(.file(url, preview: true)) }
     content.home.menuForItem = { [unowned self] id in
       let menu = NSMenu()
 
@@ -90,7 +90,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     if let toolbar, toolbar.controller === self { toolbar.content = toolbarContent(selected, in: viewer) }
   }
 
-  private func selectedMenuItems() -> [NSMenuItem] { viewer.flatMap { viewer in viewer.selectedId.map(viewer.menuItems) } ?? [] }
+  private func selectedMenuItems() -> [NSMenuItem] {
+    (viewer.flatMap { viewer in viewer.selectedId.map(viewer.menuItems) } ?? []).filter { $0.action != #selector(FileActions.quickLookFiles(_:)) }
+  }
 
   private func showing(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerContent.Showing {
     guard let selected else { return .home(viewer.kept, viewer.images, viewer.thumbnails) }
@@ -123,12 +125,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   /// The file's icon on the start page while that shows.
   private func cell(for url: URL) -> ViewerIconItem? { content.home.cell(for: ViewerItems.fileId(url)) }
 
-  /// Shows Quick Look over the file's icon on the start page, or over the Viewer when that does not show.
-  func quickLook(_ url: URL) {
-    guard let cell = cell(for: url) else { return quickLooker.show(url: url, relativeTo: view.bounds, of: view) }
-
-    quickLooker.show(url: url, relativeTo: cell.view.bounds, of: cell.view)
-  }
+  /// Shows the file's icon on the start page in Quick Look.
+  func quickLook(_ url: URL) { content.home.quickLook(ViewerItems.fileId(url)) }
 
   /// Edits the file's name on its icon on the start page; with no icon showing there is nowhere to type it.
   func beginRename(_ url: URL) {

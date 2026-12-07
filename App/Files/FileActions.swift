@@ -25,7 +25,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
   var window: () -> NSWindow? = { nil }
   var selection: () -> [URL] = { [] }
   var open: ([URL]) -> Void = { urls in for url in urls { NSWorkspace.shared.open(url) } }
-  var quickLook: (URL) -> Void = { _ in }
+  var quickLook: ([URL]) -> Void = { _ in }
   var beginRename: (URL) -> Void = { _ in }
   /// The folder a new folder goes in, given the items the command acts on.
   var newFolderParent: ([URL]) -> URL? = { urls in urls.last?.deletingLastPathComponent() }
@@ -53,14 +53,14 @@ final class FileActions: NSObject, NSMenuItemValidation {
 
     switch menuItem.action {
     case #selector(newFolder(_:)): return newFolderParent(targets(menuItem)) != nil
-    case #selector(renameFile(_:)), #selector(quickLookFiles(_:)): return count == 1
+    case #selector(renameFile(_:)): return count == 1
     default: return count > 0
     }
   }
 
   @objc func openFiles(_ sender: Any?) { open(targets(sender)) }
 
-  @objc func quickLookFiles(_ sender: Any?) { targets(sender).first.map(quickLook) }
+  @objc func quickLookFiles(_ sender: Any?) { quickLook(targets(sender)) }
 
   @objc func revealFiles(_ sender: Any?) { NSWorkspace.shared.activateFileViewerSelecting(targets(sender)) }
 

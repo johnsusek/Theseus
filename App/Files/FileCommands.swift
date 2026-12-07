@@ -5,13 +5,19 @@ import FolderKit
 /// or on the whole selection when the clicked row is part of it. Renames, new folders, duplicates and trashing undo with the tree's own
 /// undo stack.
 extension FileSidebar: NSMenuItemValidation {
-  /// Hooks `actions` up to the tree: what is selected, opening folders in place, Quick Look and renaming on rows, and selecting
-  /// where an item lands.
+  /// Hooks `actions` up to the tree: what is selected, opening folders in place, selecting what Quick Look shows, renaming on rows,
+  /// and selecting where an item lands.
   func connectActions() {
     actions.window = { [weak self] in self?.view.window }
     actions.selection = { [weak self] in self?.selectedNodes.map(\.url) ?? [] }
     actions.open = { [weak self] urls in self?.openItems(urls) }
-    actions.quickLook = { [weak self] url in self?.node(forPath: url.path).map { self?.showQuickLook($0) } }
+    actions.quickLook = { [weak self] urls in
+      guard let self else { return }
+
+      let rows = urls.compactMap { node(forPath: $0.path) }.map(outline.row(forItem:)).filter { $0 >= 0 }
+      outline.selectRowIndexes(IndexSet(rows), byExtendingSelection: false)
+      panelControl.show(from: outline)
+    }
     actions.beginRename = { [weak self] url in self?.node(forPath: url.path).map { self?.beginRename($0) } }
     actions.newFolderParent = { [weak self] urls in
       guard let self else { return nil }

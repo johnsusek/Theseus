@@ -3,8 +3,8 @@ import FolderKit
 import Quartz
 
 /// The start page: what the transcript showed, the images its tools returned and its prompts attached, and what the user opened, as
-/// icons with one line under them in a section each. A click or Return opens a page or file in a tab and shows an image in Quick Look,
-/// whose arrow keys step through every image on the page.
+/// icons with one line under them in a section each. A click or Return opens the item in a tab, and Space shows the selected file or
+/// image in Quick Look, which follows the selection.
 final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
   private enum Entry {
     case item(ViewerItem)
@@ -15,6 +15,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private static let inset = 12.0
 
   var onChoose: (String) -> Void = { _ in }
+  /// An image's file, to open in a tab.
+  var onOpenImage: (URL) -> Void = { _ in }
   var menuForItem: (String) -> NSMenu? = { _ in nil }
   let collection = ViewerCollectionView()
   private let scroll = NSScrollView()
@@ -23,8 +25,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private var images: [ViewerImage] = []
   private var sections: [(title: String, entries: [Entry])] = []
   private var pictures: [String: NSImage] = [:]
-  /// What Quick Look steps through: the images on the page in order.
-  fileprivate var previews: [ImagePreview] = []
+  let panelControl = QuickLook()
   private var version = -1
   private weak var thumbnails: ViewerThumbnails?
 
@@ -47,6 +48,14 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     collection.setAccessibilityLabel(String(localized: .viewerHome))
     collection.onClick = { [unowned self] index in open(entry(at: index)) }
     collection.onOpen = { [unowned self] in collection.selectionIndexPaths.first.map { open(entry(at: $0)) } }
+    collection.onSpace = { [unowned self] in panelControl.toggle(from: collection) }
+    panelControl.items = { [unowned self] in collection.selectionIndexPaths.compactMap { preview(of: entry(at: $0)) } }
+    panelControl.sourceFrame = { [unowned self] _ in
+      guard let index = collection.selectionIndexPaths.first, let window, let cell = collection.item(at: index) else { return nil }
+
+      return window.convertToScreen(cell.view.convert(cell.view.bounds, to: nil))
+    }
+    panelControl.onKey = { [unowned self] event in collection.keyDown(with: event) }
     collection.menuForItem = { [unowned self] index in
       guard case .item(let item) = entry(at: index) else { return nil }
 
@@ -93,8 +102,27 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private func open(_ entry: Entry) {
     switch entry {
     case .item(let item): onChoose(item.id)
-    case .image(let image): quickLook(image)
+    case .image(let image):
+      guard let url = ImagePreview(image.thumbnail, name: image.name).previewItemURL else { return NSSound.beep() }
+
+      onOpenImage(url)
     }
+  }
+
+  /// What Quick Look shows for an entry: a file or an image, not a page.
+  private func preview(of entry: Entry) -> (any QLPreviewItem)? {
+    switch entry {
+    case .item(let item): item.kind == .file ? URL(filePath: item.address) as NSURL : nil
+    case .image(let image): ImagePreview(image.thumbnail, name: image.name)
+    }
+  }
+
+  /// Selects the item's icon and shows it in Quick Look.
+  func quickLook(_ id: String) {
+    guard let index = indexPath(of: id) else { return NSSound.beep() }
+
+    collection.selectionIndexPaths = [index]
+    panelControl.show(from: collection)
   }
 
   private func picture(of image: ViewerImage) -> NSImage {
@@ -105,8 +133,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     return picture
   }
 
-  /// The item's icon cell, scrolled into view, while the start page shows.
-  func cell(for id: String) -> ViewerIconItem? {
+  /// Where an item's icon is while the start page shows, scrolled into view.
+  private func indexPath(of id: String) -> IndexPath? {
     let index = sections.indices.lazy.compactMap { section in
       self.sections[section].entries.firstIndex { entry in if case .item(let item) = entry { item.id == id } else { false } }.map { IndexPath(item: $0, section: section) }
     }.first
@@ -114,10 +142,17 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
     collection.scrollToItems(at: [index], scrollPosition: .nearestHorizontalEdge)
     collection.layoutSubtreeIfNeeded()
-    return collection.item(at: index) as? ViewerIconItem
+    return index
   }
 
+  /// The item's icon cell, scrolled into view, while the start page shows.
+  func cell(for id: String) -> ViewerIconItem? { indexPath(of: id).flatMap { collection.item(at: $0) as? ViewerIconItem } }
+
   func numberOfSections(in collectionView: NSCollectionView) -> Int { sections.count }
+
+  func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) { panelControl.refresh() }
+
+  func collectionView(_ collectionView: NSCollectionView, didDeselectItemsAt indexPaths: Set<IndexPath>) { panelControl.refresh() }
 
   func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { sections[section].entries.count }
 
@@ -152,60 +187,9 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   // MARK: Quick Look
 
-  private func quickLook(_ image: ViewerImage) {
-    previews = sections.flatMap(\.entries).compactMap { entry in
-      guard case .image(let image) = entry else { return nil }
+  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { panelControl.accepts } }
 
-      return ImagePreview(image.thumbnail)
-    }
-    guard let start = previews.firstIndex(where: { $0.thumbnail.id == image.id }), let panel = QLPreviewPanel.shared() else { return NSSound.beep() }
+  override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { MainActor.assumeIsolated { panelControl.begin(panel) } }
 
-    window?.makeFirstResponder(collection)
-
-    if panel.isVisible, panel.dataSource === self {
-      panel.reloadData()
-    } else {
-      panel.makeKeyAndOrderFront(nil)
-    }
-
-    panel.currentPreviewItemIndex = start
-  }
-
-  /// Where an image's icon draws on screen, which Quick Look zooms from and back to.
-  private func iconFrame(_ id: String) -> NSRect? {
-    let index = sections.indices.lazy.compactMap { section in
-      self.sections[section].entries.firstIndex { entry in if case .image(let image) = entry { image.id == id } else { false } }.map { IndexPath(item: $0, section: section) }
-    }.first
-    guard let index, let window, let cell = collection.item(at: index) as? ViewerIconItem else { return nil }
-
-    return window.convertToScreen(cell.view.convert(cell.view.bounds, to: nil))
-  }
-}
-
-extension ViewerHome: @preconcurrency QLPreviewPanelDataSource, @preconcurrency QLPreviewPanelDelegate {
-  // Quick Look calls these on the main thread, though AppKit leaves them nonisolated.
-  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { !previews.isEmpty } }
-
-  override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
-    MainActor.assumeIsolated {
-      panel.dataSource = self
-      panel.delegate = self
-    }
-  }
-
-  override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
-    MainActor.assumeIsolated {
-      panel.dataSource = nil
-      panel.delegate = nil
-      previews = []
-    }
-  }
-
-  func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previews.count }
-
-  func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! { previews[index] }
-
-  func previewPanel(_ panel: QLPreviewPanel!, sourceFrameOnScreenFor item: (any QLPreviewItem)!) -> NSRect {
-    (item as? ImagePreview).flatMap { iconFrame($0.thumbnail.id) } ?? .zero
-  }
+  override func endPreviewPanelControl(_ panel: QLPreviewPanel!) { MainActor.assumeIsolated { panelControl.end(panel) } }
 }

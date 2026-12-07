@@ -9,8 +9,13 @@ final class TranscriptTextView: NSTextView {
   var contextItems: (Int) -> [NSMenuItem] = { _ in [] }
   /// The character offset of the paragraph under the pointer, or nil once it leaves the text.
   var onHover: (Int?) -> Void = { _ in }
-  /// What the Quick Look panel shows while this view controls it.
-  fileprivate var previewItems: [any QLPreviewItem] = []
+  /// The images a click chose, which the Quick Look panel steps through.
+  private var previewItems: [any QLPreviewItem] = []
+  private lazy var panelControl = {
+    let quickLook = QuickLook()
+    quickLook.items = { [unowned self] in previewItems }
+    return quickLook
+  }()
 
   /// The tracking loop inside `super` returns at mouse up. A click that neither moved nor selected anything is a toggle,
   /// so dragging across a tool sentence still selects it.
@@ -203,32 +208,21 @@ final class TranscriptTextView: NSTextView {
 }
 
 /// The Quick Look panel takes its items from the first responder that accepts it.
-extension TranscriptTextView: @preconcurrency QLPreviewPanelDataSource {
+extension TranscriptTextView {
   func quickLook(_ items: [any QLPreviewItem], at index: Int) {
-    guard !items.isEmpty, let panel = QLPreviewPanel.shared() else { return }
-
     previewItems = items
-    window?.makeFirstResponder(self)
-
-    if panel.isVisible, panel.dataSource === self {
-      panel.reloadData()
-    } else {
-      panel.makeKeyAndOrderFront(nil)
-    }
-
-    panel.currentPreviewItemIndex = min(index, items.count - 1)
+    panelControl.show(at: index, from: self)
   }
 
-  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { !previewItems.isEmpty }
+  // Quick Look calls these on the main thread, though AppKit leaves them nonisolated.
+  override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { MainActor.assumeIsolated { panelControl.accepts } }
 
-  override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { panel.dataSource = self }
+  override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) { MainActor.assumeIsolated { panelControl.begin(panel) } }
 
   override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
-    panel.dataSource = nil
-    previewItems = []
+    MainActor.assumeIsolated {
+      panelControl.end(panel)
+      previewItems = []
+    }
   }
-
-  func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { previewItems.count }
-
-  func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! { previewItems[index] }
 }

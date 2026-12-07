@@ -1,11 +1,12 @@
 import AppKit
 import FolderKit
 
-/// The collection view of the start page. A click on an item counts even when the item is already selected, Return and Space open
-/// the selection, and a right click offers the item's menu with that item marked and the selection left alone.
+/// The collection view of the start page. A click on an item counts even when the item is already selected, Return opens the
+/// selection, Space toggles Quick Look, and a right click offers the item's menu with that item marked and the selection left alone.
 final class ViewerCollectionView: NSCollectionView {
   var onClick: (IndexPath) -> Void = { _ in }
   var onOpen: () -> Void = {}
+  var onSpace: () -> Void = {}
   var menuForItem: (IndexPath) -> NSMenu? = { _ in nil }
   private var menuTarget: IndexPath?
   private var keyObservers: [NSObjectProtocol] = []
@@ -26,8 +27,10 @@ final class ViewerCollectionView: NSCollectionView {
   }
 
   override func keyDown(with event: NSEvent) {
-    // Return, Enter and Space.
-    if [36, 76, 49].contains(event.keyCode) { return onOpen() }
+    // Return and Enter.
+    if [36, 76].contains(event.keyCode) { return onOpen() }
+
+    if event.keyCode == 49 { return onSpace() }
 
     super.keyDown(with: event)
   }
