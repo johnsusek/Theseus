@@ -18,6 +18,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
     let images: ViewerMarkdownImages
     let onEdit: (String) -> Void
     let menuItems: () -> [NSMenuItem]
+    let onLink: (String, Bool) -> Void
 
     var body: some View {
       let text = Binding(get: { document.text }, set: { text in
@@ -30,7 +31,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       return GeometryReader { geometry in
         let configuration = configuration(for: geometry.size.width)
 
-        NativeTextViewWrapper(text: text, configuration: configuration, fontName: NSFont.systemFont(ofSize: 0).fontName, fontSize: 14, documentId: documentId, onBuildContextMenu: { menu, _ in
+        NativeTextViewWrapper(text: text, configuration: configuration, fontName: NSFont.systemFont(ofSize: 0).fontName, fontSize: 14, documentId: documentId, onExtendedSyntaxLink: onLink, onBuildContextMenu: { menu, _ in
           let items = menuItems()
 
           if !items.isEmpty { menu.addItem(.separator()) }
@@ -54,7 +55,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
     var configuration = MarkdownEditorConfiguration.default
     configuration.services.syntaxHighlighter = HighlightJSBridge()
     configuration.extensions = [StrikethroughExtension()]
-    configuration.rendersReadmeHTML = true
+    configuration.rendersExtendedSyntax = true
     configuration.textInsets.vertical = 64
     configuration.paragraph = ParagraphStyle(spacingFactor: 0.25, lineHeightExtraSpacing: 4, blankLineHeight: 10)
     configuration.headings.topSpacingEm = [0, 1, 0.8, 0.65, 0.5, 0.4]
@@ -68,6 +69,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   private let document: Document
   var onEdit: (String) -> Void = { _ in }
   var menuItems: () -> [NSMenuItem] = { [] }
+  var onLink: (String, Bool) -> Void = { _, _ in }
 
   /// The engine keeps its text view private, so Find and focus look it up in the hosted view tree.
   var editingText: NSTextView? {
@@ -89,7 +91,11 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
     super.init(frame: .zero)
 
     let images = ViewerMarkdownImages(file: URL(filePath: documentId)) { [weak document] in document?.imageRevision += 1 }
-    let hosting = NSHostingView(rootView: Editor(document: document, documentId: documentId, images: images, onEdit: { [weak self] text in self?.onEdit(text) }, menuItems: { [weak self] in self?.menuItems() ?? [] }))
+    let hosting = NSHostingView(rootView: Editor(
+      document: document, documentId: documentId, images: images,
+      onEdit: { [weak self] text in self?.onEdit(text) }, menuItems: { [weak self] in self?.menuItems() ?? [] },
+      onLink: { [weak self] target, external in self?.onLink(target, external) }
+    ))
     hosting.sizingOptions = []
     addSubview(hosting)
     setAccessibilityLabel(String(localized: .viewerFile))

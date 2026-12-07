@@ -60,6 +60,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
       strip.group = viewer.tabs.group
     }
     content.file.onFind = { [unowned self] sender in performTextFinderAction(sender) }
+    content.file.onOpenLink = { [unowned self] target, source, external in
+      openFileLink(target, from: source, external: external)
+    }
     findBar.onFind = { [unowned self] text, backwards in find(text, backwards: backwards) }
     findBar.onClose = { [unowned self] in closeFind() }
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
@@ -82,6 +85,35 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   func remove(_ page: LivePage) { content.remove(page) }
 
   func stop() { content.file.stop() }
+
+  private func openFileLink(_ target: String, from source: URL, external: Bool) {
+    guard let link = URL(string: target) else { return NSSound.beep() }
+
+    switch link.scheme?.lowercased() {
+    case "http", "https":
+      if external { NSWorkspace.shared.open(link) } else { viewer?.show(.page(link.absoluteString)) }
+      return
+    case "mailto":
+      NSWorkspace.shared.open(link)
+      return
+    case nil, "file": break
+    default: return NSSound.beep()
+    }
+
+    if target.hasPrefix("#") {
+      guard external, let url = URL(string: target, relativeTo: source) else { return NSSound.beep() }
+
+      NSWorkspace.shared.open(url.absoluteURL)
+      return
+    }
+
+    guard let file = FilePaths.target(ofLink: link, in: source.deletingLastPathComponent()) else { return NSSound.beep() }
+
+    var directory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: file.path, isDirectory: &directory) else { return NSSound.beep() }
+
+    if external || directory.boolValue { NSWorkspace.shared.open(file) } else { viewer?.show(.file(file)) }
+  }
 
   /// Brings the view in line with the Viewer: its tabs and what is selected, in the view and in its window's toolbar.
   func refresh() {

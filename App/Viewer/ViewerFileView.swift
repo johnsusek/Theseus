@@ -32,6 +32,7 @@ final class ViewerFileView: NSView {
   var onChange: (URL) -> Void = { _ in }
   var onDraftChange: () -> Void = {}
   var onFind: (Any?) -> Void = { _ in }
+  var onOpenLink: (String, URL, Bool) -> Void = { _, _, _ in }
   var menuItems: () -> [NSMenuItem] = { [] }
   private let quickLook = ViewerQuickLookView()
   private lazy var readOnlySource = sourceView()
@@ -108,6 +109,7 @@ final class ViewerFileView: NSView {
     if Self.markdownExtensions.contains(url.pathExtension.lowercased()) {
       let markdown = ViewerMarkdownEditor(text: draft.text, documentId: url.path)
       markdown.menuItems = { [weak self] in self?.menuItems() ?? [] }
+      markdown.onLink = { [weak self] target, external in self?.onOpenLink(target, url, external) }
       view = markdown
     } else {
       let source = sourceView()
