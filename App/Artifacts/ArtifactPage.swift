@@ -11,6 +11,7 @@ final class ArtifactPage: NSViewController, WKUIDelegate {
     let configuration = WKWebViewConfiguration()
 
     configuration.applicationNameForUserAgent = LivePage.safariName
+    configuration.userContentController.addUserScript(WKUserScript(source: "let style = document.createElement('style'); style.textContent = 'body > header { display: none !important; } body > main { position: absolute !important; top: 0 !important; }'; document.documentElement.appendChild(style);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     webView = WKWebView(frame: .zero, configuration: configuration)
     super.init(nibName: nil, bundle: nil)
     webView.uiDelegate = self
