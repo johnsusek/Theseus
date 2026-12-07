@@ -518,6 +518,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   // MARK: Agents
 
   /// An Agent call's row opens the subagent it started, which lists under this session.
+  /// The session a prompt @-mentions, matched by title, in this project first.
+  private func openMentioned(_ title: String) {
+    let projects = app.workspace.projects.filter { $0.path == host.project } + app.workspace.projects.filter { $0.path != host.project }
+    guard let mentioned = projects.lazy.flatMap(\.sessions).first(where: { $0.title == title || $0.rowTitle == title }) else {
+      log.error("No session titled \(title)")
+      return NSSound.beep()
+    }
+
+    app.showConversation(mentioned)
+  }
+
   private func openAgent(_ toolUseId: String) {
     guard let agent = session?.children.first(where: { $0.agent?.toolUseId == toolUseId }) else {
       log.error("No subagent session for the Agent call \(toolUseId)")
@@ -762,6 +773,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// default app instead.
   private func openLink(_ link: Any) -> Bool {
     let isCommand = NSApp.currentEvent?.modifierFlags.contains(.command) == true
+
+    if let url = link as? URL, url.scheme == sessionLinkScheme {
+      openMentioned(url.absoluteString.dropFirst(sessionLinkScheme.count + 1).removingPercentEncoding ?? "")
+      return true
+    }
 
     guard let target = FilePaths.target(ofLink: link, in: folder) else {
       guard let web = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else { return false }

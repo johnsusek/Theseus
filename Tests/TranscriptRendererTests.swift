@@ -49,6 +49,16 @@ struct TranscriptRendererTests {
     #expect(style?.defaultTabInterval == 28)
   }
 
+  @Test func aPromptsSessionMentionsAreChipsThatLink() {
+    let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Compare @[Fix footer] with `@[Not one]`", images: [])))
+    let start = (text.string as NSString).range(of: "Fix footer").location
+
+    #expect(!text.string.contains("@[Fix footer]"))
+    #expect(text.attribute(.link, at: start, effectiveRange: nil) as? URL == URL(string: "theseus-session:Fix%20footer"))
+    #expect(text.attribute(.inlineCode, at: start, effectiveRange: nil) != nil)
+    #expect(text.string.contains("@[Not one]"))
+  }
+
   @Test func aPromptsWebAddressesAreLinks() {
     let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("See https://github.com/bitomule/koubou and `https://example.com`", images: [])))
     let start = (text.string as NSString).range(of: "https").location

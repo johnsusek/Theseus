@@ -430,6 +430,8 @@ struct TranscriptBuilder {
     var runs: [ShellRun] = []
     /// What later reports said was done about findings, by `findingKey`.
     var outcomes: [String: String] = [:]
+    /// The task ids of subagents whose report came back as a message of its own.
+    var handedBack: Set<String> = []
   }
 
   private struct Tail {
@@ -460,6 +462,11 @@ struct TranscriptBuilder {
   mutating func elements(for input: TranscriptInput) -> [TranscriptElement] {
     let turns = input.transcript.turns
     var context = Context(transcript: input.transcript, pending: input.pending, agents: Dictionary(input.transcript.tasks.map { ($0.id, $0) }) { first, _ in first }, folder: input.folder, attachedPaths: input.attachedPaths)
+    context.handedBack = Set(turns.flatMap { turn in
+      [turn.handback?.agentId] + turn.items.map { item in
+        if case .prompt(_, _, let handback) = item.content { handback?.agentId } else { nil }
+      }
+    }.compactMap { $0 })
     let today = calendar.startOfDay(for: .now)
     var elements: [TranscriptElement] = []
     var placed: Set<String> = []
@@ -779,7 +786,8 @@ struct TranscriptBuilder {
   /// the desktop app's request to report back on those sessions reads "The app asked Claude to report back".
   /// A subagent's hand-back reads "Message from subagent" and the agent's description, and opens to the report.
   /// Its notice that it ended reads "Background subagent completed · Seed transcripts · took 4m 1s", with the branch of a worktree it worked in
-  /// after that, or says it failed or was stopped; a click shows the subagent's conversation.
+  /// after that, or says it failed or was stopped. It opens to the report the notice carries when no hand-back brought it; otherwise a click shows
+  /// the subagent's conversation.
   private func messages(id: String, text: String, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
     if let handback {
       let task = context.agents.values.first { $0.taskId == handback.agentId }
@@ -800,8 +808,16 @@ struct TranscriptBuilder {
 
       let took = body.firstMatch(of: /<duration_ms>(\d+)<\/duration_ms>/).flatMap { Int($0.1) }.map { "took " + durationText(.milliseconds($0)) }
       let branch = body.firstMatch(of: /<worktreeBranch>([^<]+)<\/worktreeBranch>/).map { "on " + $0.1 }
-      var row = ToolRow(id: rowId(), verb: [ending.verb, task.description, took, branch].compactMap { $0 }.joined(separator: " \u{B7} "), target: "")
+      let report = body.firstMatch(of: /<result>([\s\S]*?)<\/result>/).map { String($0.1).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+      var row = ToolRow(id: rowId(), verb: [ending.verb, task.description, took, branch].compactMap { $0 }.joined(separator: " \u{B7} "), target: "", isExpanded: isOpen(rowId()))
+
+      guard report.isEmpty || context.handedBack.contains(String(fields.1)) else {
+        rows.append((row, [.report(report)], ending.name))
+        continue
+      }
+
       row.opens = false
+      row.isExpanded = false
       row.agent = task.id
       rows.append((row, [], ending.name))
     }
@@ -830,6 +846,11 @@ struct TranscriptBuilder {
 
     // A fork's first message wraps Claude's instructions around its directive, and the desktop app shows only the directive.
     if let fork = prompt.firstMatch(of: /^\s*<fork-boilerplate>[\s\S]*?<\/fork-boilerplate>\s*(\S[\s\S]*)/) { prompt = String(fork.1.trimmingPrefix("Your directive: ")) }
+
+    // Context the desktop app sends ahead of a prompt closes with its nonce, and only what follows shows.
+    if let context = prompt.firstMatch(of: /^\s*<session-context nonce="([0-9A-Za-z_-]{1,64})">/), let end = prompt.range(of: "</session-context nonce=\"\(context.1)\">", range: context.range.upperBound..<prompt.endIndex) {
+      prompt = String(prompt[end.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     if let output = commandOutput(prompt) {
       guard !output.isEmpty else { return nil }

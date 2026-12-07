@@ -182,8 +182,26 @@ struct TranscriptRenderer {
 
   /// A prompt's lines share one rounded fill that hugs the column's right edge. Each line is a paragraph, drawn as a slice of the fill.
   /// A prompt longer than `foldedLines` wrapped lines shows its first ones, the last two fading, and "Show more", as the desktop app does.
+  /// A session the prompt @-mentions, written `@[Title]` outside code, reads as a chip with its title that opens it.
+  private func mentionChips(_ line: NSAttributedString) -> NSAttributedString {
+    let result = NSMutableAttributedString(attributedString: line)
+
+    for match in line.string.matches(of: /@\[([^\]\[\n]{1,120})\]/).reversed() {
+      let range = NSRange(match.range, in: line.string)
+      guard result.attribute(.inlineCode, at: range.location, effectiveRange: nil) == nil, let link = URL(string: sessionLinkScheme + ":" + (String(match.1).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "")) else { continue }
+
+      let chip = NSMutableAttributedString(string: String(match.1), attributes: [.font: TranscriptStyle.font, .foregroundColor: NSColor.labelColor, .inlineCode: true, .link: link])
+      chip.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: chip.length - 1, length: 1))
+      result.replaceCharacters(in: range, with: chip)
+
+      if range.location > 0 { result.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: range.location - 1, length: 1)) }
+    }
+
+    return result
+  }
+
   private func bubble(_ text: String, id: String, isExpanded: Bool) -> [Paragraph] {
-    var lines = text.components(separatedBy: "\n").map { Markdown.codeSpans($0, font: TranscriptStyle.font, color: .labelColor) }
+    var lines = text.components(separatedBy: "\n").map { mentionChips(Markdown.codeSpans($0, font: TranscriptStyle.font, color: .labelColor)) }
     let textWidth = columnWidth - Decoration.bubbleLead - 2 * Decoration.bubbleInset - 1
     let wrapped = lines.map { wrappedLines($0, width: textWidth) }
     let isLong = wrapped.reduce(0) { $0 + $1.count } > Self.foldsAfter
@@ -586,6 +604,8 @@ struct TranscriptRenderer {
 /// Starts the toggle id of a row whose click shows its file in the Viewer, before the file's path.
 let openFilePrefix = "open-file:"
 let openAgentPrefix = "open-agent:"
+/// A link to the session a prompt @-mentions, by its title.
+let sessionLinkScheme = "theseus-session"
 /// The scheme of a link that toggles the element id after it, as a reply's `<details>` summary does.
 let toggleScheme = "theseus-toggle"
 

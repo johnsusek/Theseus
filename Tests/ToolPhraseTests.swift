@@ -63,6 +63,13 @@ struct ToolPhraseTests {
     #expect(toolSummary(phraseNames("mcp__computer-use__app_batch", input: appBatch).map { ($0, "") }) == "Clicked, captured window")
   }
 
+  @Test func paneAndUsageToolsHavePhrases() {
+    #expect(toolActivity("mcp__theseus__show_pane", input: ["pane": "bottom_panel"]) == "Opening the bottom panel")
+    #expect(toolActivity("mcp__ccd_view__show_pane", input: ["pane": "preview"]) == "Opening the browser")
+    #expect(toolActivity("mcp__ccd_view__close_pane", input: ["pane": "tasks"]) == "Closing the tasks pane")
+    #expect(toolSummary([("mcp__theseus__get_usage", ""), ("mcp__theseus__close_pane", "")]) == "Checked usage, closed a pane")
+  }
+
   @Test func terminalCommandsReadLikeBash() {
     #expect(toolActivity("mcp__terminal__run_in_terminal", input: ["command": "scripts/restart-runner", "title": "restart runner"]) == "Starting in terminal scripts/restart-runner")
     #expect(toolSummary([("mcp__terminal__run_in_terminal", ""), ("mcp__terminal__read_terminal", "")]) == "Started a command in terminal, read terminal")

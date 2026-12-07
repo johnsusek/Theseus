@@ -410,6 +410,34 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   func closeTerminals() { panel.closeTerminals() }
 
+  /// The panes show_pane and close_pane name. The Viewer is the conversation's own; the others belong to the window.
+  enum Pane: String, CaseIterable {
+    case viewer, bottomPanel = "bottom_panel", files, changedFiles = "changed_files", sidebar
+  }
+
+  func isShown(_ pane: Pane, for conversation: ConversationController) -> Bool {
+    switch pane {
+    case .viewer: conversation.viewer.wantsShown
+    case .bottomPanel: panel.isShown
+    case .files: split.showsFiles
+    case .changedFiles: split.showsFiles && split.filters.changedFilesOnly
+    case .sidebar: !split.sidebarItem.isCollapsed
+    }
+  }
+
+  /// Opens or closes `pane` without taking the keyboard. Closing the changed files closes the files sidebar.
+  func setPane(_ pane: Pane, shown: Bool, for conversation: ConversationController) {
+    guard isShown(pane, for: conversation) != shown else { return }
+
+    switch pane {
+    case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
+    case .bottomPanel: panel.toggle(in: current?.folder ?? project)
+    case .files: split.toggleInspector(nil)
+    case .changedFiles: shown ? split.showUncommitted(nil) : split.toggleInspector(nil)
+    case .sidebar: split.toggleSidebar(nil)
+    }
+  }
+
   /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing.
   func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer) }
 
@@ -618,6 +646,8 @@ final class ProjectSplitController: NSSplitViewController {
     UserDefaults.standard.set(paths, forKey: Self.showsFilesKey)
     showFiles(filesItem.isCollapsed)
   }
+
+  var showsFiles: Bool { !filesItem.isCollapsed }
 
   /// Opens or closes the files sidebar. In a window on screen the window grows or shrinks by the sidebar's width; one still opening
   /// takes its saved frame afterwards.

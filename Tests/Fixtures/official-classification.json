@@ -3690,10 +3690,10 @@
     "notPlanned": true
   },
   "tag:result": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. The completion row ignores this field. A queued task notice without a recognized summary adds no notice row. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Observed under `task-notification`. When no hand-back brought the report, the completion row opens to it.",
+    "partial": true
   },
   "tag:retrieval_status": {
     "status": "ignored",
@@ -3771,16 +3771,15 @@
     "notPlanned": true
   },
   "tag:session-context": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "The desktop app sends context ahead of a prompt in this tag, closed with its nonce. Theseus shows only the prompt after it, as the desktop app does."
   },
   "tag:session-mentions": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Found in the installed apps. A human prompt retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Lists the sessions a prompt @-mentions, by the desktop app's own ids, inside a system reminder Theseus hides. Theseus shows each @[Title] as a chip that opens the session with that title.",
+    "partial": true
   },
   "tag:side-sessions-event": {
     "status": "handled",
@@ -4713,9 +4712,10 @@
     "note": "Observed in transcript calls. Theseus has a dedicated tool-row label."
   },
   "tool:mcp__ccd_session_mgmt__get_usage": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Its own get_usage reports plan limits and this session's tokens per model.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__list_events": {
     "status": "handled",
@@ -4885,14 +4885,16 @@
     "note": "Observed in transcript calls. `mcp__theseus__wrap_up` supplies the recap and question card. Theseus also reads the desktop app call from history. The argument schemas differ."
   },
   "tool:mcp__ccd_view__close_pane": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Its own close_pane closes the Viewer, bottom panel, files sidebar or sessions sidebar.",
+    "partial": true
   },
   "tool:mcp__ccd_view__get_layout": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Its show_pane and close_pane report the open panes.",
+    "partial": true
   },
   "tool:mcp__ccd_view__set_transcript_view": {
     "status": "ignored",
@@ -4900,9 +4902,10 @@
     "note": "Found in the desktop app bundle. Session availability unverified."
   },
   "tool:mcp__ccd_view__show_pane": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Its own show_pane opens the Viewer, bottom panel, files sidebar or sessions sidebar.",
+    "partial": true
   },
   "tool:mcp__ccd_window__close_split": {
     "status": "ignored",

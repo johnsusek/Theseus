@@ -28,6 +28,9 @@ private let finishedPhrase = ToolPhrase("Finished a background subagent", "Finis
 private let failedAgentPhrase = ToolPhrase("Background subagent failed", "Background subagent failing", "Background subagent failed", "a background subagent failed", "%d background subagents failed")
 private let stoppedAgentPhrase = ToolPhrase("Background subagent stopped", "Background subagent stopping", "Background subagent stopped", "a background subagent stopped", "%d background subagents stopped")
 private let skillPhrase = ToolPhrase("Ran skill", "Running skill", "Could not run skill", "ran skill", "ran skill %d times")
+private let showPanePhrase = ToolPhrase("Opened", "Opening", "Could not open", "opened a pane", "opened %d panes")
+private let closePanePhrase = ToolPhrase("Closed", "Closing", "Could not close", "closed a pane", "closed %d panes")
+private let usagePhrase = ToolPhrase("Checked usage", "Checking usage", "Could not check usage", "checked usage", "checked usage %d times")
 private let taskListPhrase = ToolPhrase("Checked the task list", "Checking the task list", "Could not check the task list", "checked the task list", "checked the task list %d times")
 
 private let toolPhrases: [String: ToolPhrase] = [
@@ -116,6 +119,13 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__theseus__set_permission_mode": ToolPhrase("Asked to switch to", "Asking to switch to", "Could not switch to", "asked to switch permission mode", "asked to switch permission mode %d times"),
   "mcp__theseus__keep_awake": ToolPhrase("Kept the Mac awake", "Keeping the Mac awake", "Could not keep the Mac awake", "kept the Mac awake", "kept the Mac awake %d times"),
   "mcp__theseus__set_title": ToolPhrase("Renamed conversation", "Renaming conversation", "Could not rename conversation", "renamed the conversation", "renamed the conversation %d times"),
+  "mcp__theseus__show_pane": showPanePhrase,
+  "mcp__theseus__close_pane": closePanePhrase,
+  "mcp__theseus__get_usage": usagePhrase,
+  "mcp__ccd_view__show_pane": showPanePhrase,
+  "mcp__ccd_view__close_pane": closePanePhrase,
+  "mcp__ccd_view__get_layout": ToolPhrase("Checked open panes", "Checking open panes", "Could not check open panes", "checked open panes", "checked open panes %d times"),
+  "mcp__ccd_session_mgmt__get_usage": usagePhrase,
   // The desktop app's terminal tools.
   "mcp__terminal__run_in_terminal": ToolPhrase("Started in terminal", "Starting in terminal", "Could not start in terminal", "started a command in terminal", "started %d commands in terminal"),
   "mcp__terminal__read_terminal": ToolPhrase("Read terminal", "Reading terminal", "Could not read terminal", "read terminal", "read terminal %d times"),
@@ -361,6 +371,10 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   case "mcp__theseus__set_effort": return input["level"]?.string ?? ""
   case "mcp__theseus__set_permission_mode": return input["mode"]?.string ?? ""
   case "mcp__theseus__set_title": return oneLine(input["title"]?.string ?? "", limit: 80)
+  // "Opened the Viewer", "Closed the bottom panel".
+  case "mcp__theseus__show_pane", "mcp__theseus__close_pane", "mcp__ccd_view__show_pane", "mcp__ccd_view__close_pane":
+    let pane = input["pane"]?.string ?? ""
+    return ["viewer": "the Viewer", "preview": "the browser", "bottom_panel": "the bottom panel", "files": "the files sidebar", "changed_files": "the changed files", "sidebar": "the sidebar"][pane] ?? "the \(pane.replacingOccurrences(of: "_", with: " ")) pane"
   case "Artifact": return oneLine(input["title"]?.string ?? input["file_path"]?.string.map { URL(filePath: $0).lastPathComponent } ?? "", limit: 60)
   // "select:mcp__ccd_session_mgmt__get_session" reads "ccd session mgmt: get session".
   case "ToolSearch":

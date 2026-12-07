@@ -38,7 +38,17 @@ enum HostTools {
       return live
     }
 
+    func setPane(_ call: HostToolCall, _ session: Session, shown: Bool, app: AppDelegate?) throws -> HostToolResult {
+      guard let conversation = app?.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
+      guard let pane = ProjectWindowController.Pane(rawValue: try call.string("pane")) else { throw ToolFailure("No pane named \(try call.string("pane")).") }
+
+      conversation.host.setPane(pane, shown: shown, for: conversation)
+      let open = ProjectWindowController.Pane.allCases.filter { conversation.host.isShown($0, for: conversation) }.map(\.rawValue)
+      return "Open panes: \(open.isEmpty ? "none" : open.joined(separator: ", "))."
+    }
+
     let path: [String: JSONValue] = ["path": ["type": "string", "description": "Absolute, or relative to the working directory."]]
+    let pane: [String: JSONValue] = ["pane": ["type": "string", "enum": .array(ProjectWindowController.Pane.allCases.map { .string($0.rawValue) })]]
 
     let tools = [
       tool("show_file", "Shows a file to the user in Theseus's Viewer; call it whenever the user wants to see a file, instead of quoting the file in your reply.", path) { [weak app] call, session in
@@ -129,6 +139,15 @@ enum HostTools {
         try app.workspace.rename(session, to: title.isEmpty ? nil : title)
         return title.isEmpty ? "Title cleared." : "Title set to \(title)."
       },
+      tool("show_pane", "Opens a pane of this conversation's window without taking the keyboard: the Viewer, the bottom panel of servers and terminals, the files sidebar or it narrowed to changed files, or the sessions sidebar.", pane) { [weak app] call, session in
+        try setPane(call, session, shown: true, app: app)
+      },
+      tool("close_pane", "Closes a pane of this conversation's window.", pane) { [weak app] call, session in
+        try setPane(call, session, shown: false, app: app)
+      },
+      tool("get_usage", "Reports how much of the plan's usage limits is used and this session's tokens per model.") { _, session in
+        usageReport(try await live(session).engine.usage())
+      },
       tool("keep_awake", "Keeps the Mac from idle sleep until this session's turn and its background agents finish.", ["reason": ["type": "string", "description": "One sentence on why sleep would cut the work off."]]) { call, session in
         try keepAwake(session, reason: try call.string("reason"))
         return "The Mac stays awake until this session goes idle."
@@ -137,6 +156,29 @@ enum HostTools {
 
     return [HostServer(name: serverName, tools: tools), BrowserTools.server(for: session, app: app)]
   }
+}
+
+/// Plan limits and the session's tokens per model as get_usage reports them. Costs are left out: a subscription is not billed them.
+private func usageReport(_ usage: PlanUsage) -> HostToolResult {
+  var lines = ["Plan: \(usage.subscriptionType ?? "unknown")."]
+  lines.append(usage.rateLimitsAvailable ? "Limits:" : "Plan limits are not available.")
+
+  for limit in usage.limits where usage.rateLimitsAvailable {
+    let name = [limit.kind, limit.scopeName.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ")
+    lines.append("- \(name): \(Int(limit.percent.rounded()))% used" + (limit.resetsAt.map { ", resets \($0)" } ?? ""))
+  }
+
+  lines.append("This session:")
+
+  if case .object(let models) = usage.raw["session"]?["model_usage"] ?? .null {
+    for (model, tokens) in models.sorted(by: { $0.key < $1.key }) {
+      let counts = [("inputTokens", "input"), ("outputTokens", "output"), ("cacheReadInputTokens", "cache read"), ("cacheCreationInputTokens", "cache write")].map { key, name in "\(tokens[key]?.int ?? 0) \(name)" }
+      lines.append("- \(model): \(counts.joined(separator: ", ")) tokens")
+    }
+  }
+
+  lines.append("- \(usage.session.totalLinesAdded) lines added, \(usage.session.totalLinesRemoved) removed")
+  return HostToolResult(lines.joined(separator: "\n"))
 }
 
 /// The sessions holding an idle-sleep assertion, so a second call while one is held adds nothing.

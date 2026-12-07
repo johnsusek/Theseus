@@ -469,6 +469,32 @@ struct TranscriptBuilderTests {
     #expect(elements.contains { $0.kind == .detail([.report("Found two files.")]) })
   }
 
+  @Test func aCompletionNoticeOpensToTheReportNoHandBackBrought() throws {
+    func notice(_ agent: String) -> String {
+      "<task-notification>\n<task-id>\(agent)</task-id>\n<status>completed</status>\n<summary>Agent \"Scan\" finished</summary>\n<result>Found two files.</result>\n<usage><duration_ms>240934</duration_ms></usage>\n</task-notification>"
+    }
+    let launch = [prompt("Go"), call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]), finished()]
+    var builder = makeBuilder()
+    builder.toggle("1/prompt")
+    let elements = builder.elements(for: TranscriptInput(transcript: try transcript(launch + [prompt(notice("x1"), at: "10:01:00", origin: "task_notification"), said("Done."), finished()])))
+
+    #expect(elements.contains { if case .tool(let row) = $0.kind { row.opens && row.agent == nil && row.verb.hasPrefix("Background subagent completed") } else { false } })
+    #expect(elements.contains { $0.kind == .detail([.report("Found two files.")]) })
+
+    // A hand-back already showed the report, so the notice opens the subagent's conversation instead.
+    let handedBack = launch + [handBack("x1", "Found two files.", at: "10:00:30"), said("Got it."), finished(), prompt(notice("x1"), at: "10:01:00", origin: "task_notification"), said("Done."), finished()]
+    let rows = builder.elements(for: TranscriptInput(transcript: try transcript(handedBack))).compactMap { element -> ToolRow? in
+      if case .tool(let row) = element.kind, row.verb.hasPrefix("Background subagent completed") { row } else { nil }
+    }
+    #expect(rows.map(\.opens) == [false])
+  }
+
+  @Test func sessionContextShowsOnlyThePromptAfterIt() throws {
+    let shown = shapes(try transcript([prompt("<session-context nonce=\"ab_1\">\nThe user is looking at Notes.\n</session-context nonce=\"ab_1\">\n\nSummarize it"), said("Done."), finished()]))
+
+    #expect(shown.first == "prompt(Summarize it)")
+  }
+
   @Test func subagentMessagesFoldWithTheCallsAroundThem() throws {
     func notice(_ agent: String, _ name: String, status: String = "completed", summary: String = "finished") -> String {
       "<task-notification>\n<task-id>\(agent)</task-id>\n<tool-use-id>t-\(agent)</tool-use-id>\n<status>\(status)</status>\n<summary>Agent \"\(name)\" \(summary)</summary>\n<usage><duration_ms>240934</duration_ms></usage>\n</task-notification>"
