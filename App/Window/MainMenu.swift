@@ -210,7 +210,6 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
     item(.menuSessionStop, #selector(ConversationController.stopSession(_:)), "."),
     item(.menuSessionCompact, #selector(ConversationController.compactConversation(_:))),
     .separator(),
-    item(.menuSessionShowConversationSettings, #selector(ConversationController.toggleConversationSettings(_:)), "m", [.command, .shift]),
     sessionSubmenu(.favoritesMenu, .favorites),
     sessionSubmenu(.menuSessionModel, .model),
     sessionSubmenu(.menuSessionEffort, .effort),

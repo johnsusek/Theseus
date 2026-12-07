@@ -672,17 +672,6 @@
         }
       }
     },
-    "conversationSettings.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversation Settings"
-          }
-        }
-      }
-    },
     "date.minutesAgo": {
       "extractionState": "manual",
       "localizations": {
@@ -1607,17 +1596,6 @@
         }
       }
     },
-    "menu.session.hideConversationSettings": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Conversation Settings"
-          }
-        }
-      }
-    },
     "menu.session.markAsRead": {
       "extractionState": "manual",
       "localizations": {
@@ -1713,17 +1691,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename…"
-          }
-        }
-      }
-    },
-    "menu.session.showConversationSettings": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Conversation Settings"
           }
         }
       }
@@ -3257,6 +3224,17 @@
         }
       }
     },
+    "prompt.attach": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attach Files"
+          }
+        }
+      }
+    },
     "prompt.label": {
       "extractionState": "manual",
       "localizations": {
@@ -3286,6 +3264,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        }
+      }
+    },
+    "prompt.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
           }
         }
       }

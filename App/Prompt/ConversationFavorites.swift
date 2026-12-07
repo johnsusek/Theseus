@@ -2,7 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 
-/// A conversation's favorites: the menu items that pick, save and edit them, and what the settings popover shows of them.
+/// A conversation's favorites: the menu items that pick, save and edit them.
 extension ConversationController {
   private var favorites: [Favorite] { FavoriteStore.shared.favorites }
 
@@ -15,33 +15,25 @@ extension ConversationController {
 
   var canSaveFavorite: Bool { canPick && pickedModel != nil && appliedFavorite == nil }
 
-  /// Session > Favorites: one item per favorite, picked by its tag, then Save and Edit.
-  func favoriteMenuItems() -> [NSMenuItem] {
+  /// One item per favorite, picked by its tag, for Session > Favorites and the prompt's Model pull-down.
+  func favoriteItems() -> [NSMenuItem] {
     let models = models
-    let items = favorites.enumerated().map { index, favorite in
+    return favorites.enumerated().map { index, favorite in
       let item = NSMenuItem(title: favorite.title(among: models), action: #selector(pickFavorite(_:)), keyEquivalent: "")
       item.target = self
       item.tag = index
       return item
     }
-
-    return items + [.separator(), pickItem(String(localized: .favoritesSave), #selector(saveFavorite(_:)), nil), pickItem(String(localized: .favoritesEdit), #selector(editFavorites(_:)), nil)]
   }
 
-  /// The favorites as the settings popover lists them, each with why the session cannot apply it.
-  func favoriteChoices() -> [ConversationSettings.FavoriteChoice] {
-    let models = models
-    return favorites.enumerated().map { index, favorite in
-      ConversationSettings.FavoriteChoice(id: index, title: favorite.title(among: models), model: favorite.model, effort: favorite.effort, problem: favorite.problem(among: models).map(problemText))
-    }
+  func favoriteEditItems() -> [NSMenuItem] {
+    [pickItem(String(localized: .favoritesSave), #selector(saveFavorite(_:)), nil), pickItem(String(localized: .favoritesEdit), #selector(editFavorites(_:)), nil)]
   }
 
-  @objc func pickFavorite(_ sender: NSMenuItem) { pickFavorite(at: sender.tag) }
+  @objc func pickFavorite(_ sender: NSMenuItem) {
+    guard favorites.indices.contains(sender.tag) else { return }
 
-  func pickFavorite(at index: Int) {
-    guard favorites.indices.contains(index) else { return }
-
-    pick(favorites[index], failure: String(localized: .favoritesApplyFailed))
+    pick(favorites[sender.tag], failure: String(localized: .favoritesApplyFailed))
   }
 
   /// Applies a model and an effort together, for a favorite or a shortcode.
