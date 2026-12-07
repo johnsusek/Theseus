@@ -3326,10 +3326,9 @@
     "notPlanned": true
   },
   "tag:fork-boilerplate": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "A forked session's first message can wrap its instructions in this tag. The desktop app's renderer matches the wrapper before the directive. Theseus shows the wrapper and the directive together in a prompt. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "A forked session's first message wraps its instructions in this tag. Theseus shows only the directive after it, as the desktop app does."
   },
   "tag:fork-source": {
     "status": "ignored",
@@ -3456,7 +3455,7 @@
   "tag:mcp-resource": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in static review of MCP or event paths. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
+    "note": "The CLI writes it in an isMeta prompt for an attached MCP resource, and the history loader skips meta prompts, so it never reaches the transcript.",
     "planned": true
   },
   "tag:mcp-resource-update": {
@@ -3532,10 +3531,9 @@
     "notPlanned": true
   },
   "tag:output": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Contains the returned text in a polled `TaskOutput` result. The default view shows the tool row. Its expanded detail prints this field as XML. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Contains the returned text in a polled `TaskOutput` result. Theseus shows it as the row's expanded output."
   },
   "tag:output-file": {
     "status": "ignored",
@@ -3700,7 +3698,7 @@
   "tag:retrieval_status": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Reports the retrieval state in a polled `TaskOutput` tool result. Theseus labels the tool call. The default view shows the tool row. Its expanded detail prints this field as XML. Renaming the tag in a fixture changes no rendered row."
+    "note": "Opens a polled `TaskOutput` tool result in local transcripts; the current bundles no longer have it. Theseus reads such a result for its status and output."
   },
   "tag:review-bug": {
     "status": "ignored",
@@ -3733,10 +3731,9 @@
     "notPlanned": true
   },
   "tag:sandbox_violations": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Found in static review of tool results or model context. Expanded tool output retains the literal markup. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "The CLI appends it to a sandboxed command's result for Claude and its display strips it. Theseus leaves it out of expanded tool output."
   },
   "tag:sc-helmet": {
     "status": "ignored",
@@ -3904,10 +3901,9 @@
     "notPlanned": true
   },
   "tag:task_id": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Identifies the task in a polled `TaskOutput` result. The completion notification spells its identifier `task-id`. The default view shows the tool row. Its expanded detail prints this field as XML. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Identifies the task in a polled `TaskOutput` result. Theseus leaves it out of the row's expanded output. The completion notification spells its identifier `task-id`."
   },
   "tag:teammate-message": {
     "status": "ignored",
@@ -4394,29 +4390,34 @@
     "note": "Observed in transcript calls. Registered under the same name."
   },
   "tool:mcp__Claude_Browser__preview_click": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__Claude_Browser__preview_console_logs": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__Claude_Browser__preview_eval": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__Claude_Browser__preview_fill": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__Claude_Browser__preview_inspect": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__Claude_Browser__preview_list": {
     "status": "handled",
@@ -4429,24 +4430,28 @@
     "note": "Observed in transcript calls. Registered under the same name."
   },
   "tool:mcp__Claude_Browser__preview_network": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__Claude_Browser__preview_resize": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__Claude_Browser__preview_screenshot": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__Claude_Browser__preview_snapshot": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__Claude_Browser__preview_start": {
     "status": "handled",
@@ -4524,14 +4529,16 @@
     "note": "Tool of the desktop app's built-in Claude_Code_iOS_Simulator pane, outside Theseus's separate-tools scope."
   },
   "tool:mcp__Claude_Preview__preview_start": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's built-in Claude_Preview pane, outside Theseus's separate-tools scope."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__Claude_Preview__tabs_create": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's built-in Claude_Preview pane, outside Theseus's separate-tools scope."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__ccd_connectors__reconnect_session_connector": {
     "status": "ignored",
@@ -4933,9 +4940,10 @@
     "note": "Tool of the desktop app's `claude-device` server, which Theseus does not host; its calls get the generic row."
   },
   "tool:mcp__claude-in-chrome__browser_batch": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 2011 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__browser_row": {
     "status": "ignored",
@@ -4943,109 +4951,130 @@
     "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row."
   },
   "tool:mcp__claude-in-chrome__computer": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 1174 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__file_upload": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 12 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__find": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 117 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__form_input": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__get_page_text": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 40 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__gif_creator": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__javascript_tool": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 351 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__list_connected_browsers": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 3 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__navigate": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 181 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__read_console_messages": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 3 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__read_network_requests": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 9 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__read_page": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 6 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__resize_window": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 1 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__select_browser": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__shortcuts_execute": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__shortcuts_list": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__switch_browser": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__tabs_close_mcp": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 119 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__tabs_context_mcp": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 147 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__tabs_create_mcp": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row. Seen on 22 local lines."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude-in-chrome__upload_image": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-in-chrome` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Reads as the Viewer browser tool of the same job, as in the desktop app.",
+    "partial": true
   },
   "tool:mcp__claude_ai__us_election_info": {
     "status": "ignored",
@@ -5053,229 +5082,274 @@
     "note": "Tool of the desktop app's `claude_ai` server, which Theseus does not host; its calls get the generic row."
   },
   "tool:mcp__computer-use__app_ax_find": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_batch": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_bring_to_current_space": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_click": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_drag": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_focus": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_key": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_list_windows": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_menu": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_release": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_screenshot": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_scroll": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_type": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__app_zoom": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__computer": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__computer_batch": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__cursor_position": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__double_click": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__hold_key": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__key": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__left_click": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__left_click_drag": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__left_mouse_down": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__left_mouse_up": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__list_apps": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__list_granted_applications": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__middle_click": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__mouse_move": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__open_application": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__read_clipboard": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__release_full_control": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__request_access": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__request_full_control": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__request_teach_access": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__right_click": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__screenshot": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__scroll": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__switch_display": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__teach_batch": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__teach_step": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__triple_click": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__type": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__wait": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__write_clipboard": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Tool of the desktop app's `computer-use` server, which Theseus does not host; its calls get the generic row."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__computer-use__zoom": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed on a first-party optional surface."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__conversation__reply": {
     "status": "ignored",
@@ -5790,29 +5864,34 @@
     "note": "Tool of the desktop app's `teamsbot` server, which Theseus does not host; its calls get the generic row."
   },
   "tool:mcp__terminal__list_terminal_tabs": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Lists the terminal tabs in the session. The public inventory and the installed the desktop app handler name this tool."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__terminal__open_terminal_tab": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Opens a terminal tab in the session. The public inventory and the installed the desktop app handler name this tool."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__terminal__read_terminal": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Reads output from the integrated terminal. The public inventory and the installed the desktop app handler name this tool."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__terminal__run_in_terminal": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Runs a command in the integrated terminal. The public inventory and the installed the desktop app handler name this tool."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__terminal__stop_terminal_tab": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Stops a terminal tab in the session. The installed the desktop app handler accepts this fifth terminal tool."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool.",
+    "partial": true
   },
   "tool:mcp__visualize__read_me": {
     "status": "handled",

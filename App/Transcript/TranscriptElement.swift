@@ -828,6 +828,9 @@ struct TranscriptBuilder {
     // A notification that lands mid-turn has no origin, so its tags are dropped here too.
     var prompt = prompt.replacing(/<(system-reminder|task-notification|local-command-caveat)>[\s\S]*?<\/\1>/, with: "").withoutPasteTags
 
+    // A fork's first message wraps Claude's instructions around its directive, and the desktop app shows only the directive.
+    if let fork = prompt.firstMatch(of: /^\s*<fork-boilerplate>[\s\S]*?<\/fork-boilerplate>\s*(\S[\s\S]*)/) { prompt = String(fork.1.trimmingPrefix("Your directive: ")) }
+
     if let output = commandOutput(prompt) {
       guard !output.isEmpty else { return nil }
 
@@ -1304,7 +1307,7 @@ struct TranscriptBuilder {
       }
     }
 
-    if let command = input["command"]?.string, name == "Bash" {
+    if let command = input["command"]?.string, name == "Bash" || name == terminalRun {
       row.copy = CopySource(title: "Copy Command", text: command)
       tips.append(command)
     } else if let path = toolPath(name, input: input) {
@@ -1319,6 +1322,9 @@ struct TranscriptBuilder {
     } else if !target.isEmpty {
       tips.append(target)
     }
+
+    // A polled task's state: "running", "completed".
+    if name == "TaskOutput", let status = call?.result?.text.firstMatch(of: /<status>([^<]*)<\/status>/) { notes.append(status.1.replacingOccurrences(of: "_", with: " ")) }
 
     if let duration {
       tips.append(duration)
@@ -1363,9 +1369,13 @@ struct TranscriptBuilder {
   /// What an expanded row shows: Bash's command and output, an edit's patch, anything else's result text.
   private func detail(id: String, name: String, input: JSONValue, call: ToolCall?, context: Context) -> [DetailBlock] {
     var blocks: [DetailBlock] = []
-    let result = call?.result.map { $0.text.trimmingCharacters(in: .newlines).unwrappingOutput } ?? ""
+    // The CLI's display leaves out the sandbox's report of denied access, which is for Claude.
+    var result = call?.result.map { $0.text.replacing(/<sandbox_violations>[\s\S]*?<\/sandbox_violations>/, with: "").trimmingCharacters(in: .newlines).unwrappingOutput } ?? ""
 
-    if name == "Bash", let command = input["command"]?.string {
+    // A polled task's result tags its fields; only its output is for the user.
+    if name == "TaskOutput", result.hasPrefix("<retrieval_status>") { result = result.firstMatch(of: /<output>\n?([\s\S]*?)\n?<\/output>/).map { String($0.1) } ?? "" }
+
+    if name == "Bash" || name == terminalRun, let command = input["command"]?.string {
       let shown = bounded("$ " + command)
       blocks.append(.command(shown.text))
       blocks += shown.trailer
@@ -1469,6 +1479,9 @@ extension String {
     return String(match.2)
   }
 }
+
+/// The desktop app's tool that runs a command in its terminal, whose row and detail read like Bash's.
+private let terminalRun = "mcp__terminal__run_in_terminal"
 
 /// Files SendUserFile shows as an image.
 private let imageExtensions: Set = ["png", "jpg", "jpeg", "gif", "heic", "webp", "tiff", "bmp"]

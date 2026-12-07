@@ -39,6 +39,35 @@ struct ToolPhraseTests {
     #expect(toolSummary([("mcp__theseus__show_file", toolTarget("mcp__theseus__show_file", input: ["path": "docs/README.md"]))]) == "Showed README.md")
   }
 
+  @Test func otherBrowsersReadAsTheViewerBrowsersTools() {
+    #expect(toolPhrase(for: "mcp__claude-in-chrome__tabs_create_mcp").past == "Opened tab")
+    #expect(toolPhrase(for: "mcp__claude-in-chrome__upload_image").past == "Uploaded image")
+    #expect(toolPhrase(for: "mcp__Claude_Preview__preview_start").past == "Started preview")
+    #expect(toolPhrase(for: "mcp__Claude_Browser__preview_snapshot").past == "Read page")
+    #expect(phraseNames("mcp__claude-in-chrome__computer", input: ["action": "screenshot"]) == ["mcp__claude-in-chrome__computer/screenshot"])
+    #expect(phraseNames("mcp__claude-in-chrome__gif_creator", input: ["action": "export"]) == ["mcp__claude-in-chrome__gif_creator/export"])
+
+    let batch: JSONValue = ["actions": [["name": "navigate", "input": ["url": "https://example.com"]], ["name": "computer", "input": ["action": "left_click"]], ["name": "tabs_close_mcp", "input": [:]]]]
+    #expect(toolSummary(phraseNames("mcp__claude-in-chrome__browser_batch", input: batch).map { ($0, "") }) == "Opened page, clicked, closed tab")
+  }
+
+  @Test func computerUseCallsReadAsTheirActions() {
+    #expect(toolPhrase(for: "mcp__computer-use__open_application").past == "Opened app")
+    #expect(toolPhrase(for: "mcp__computer-use__screenshot").past == "Captured screen")
+    #expect(phraseNames("mcp__computer-use__computer", input: ["action": "dance"]) == ["mcp__computer-use__computer"])
+
+    let batch: JSONValue = ["actions": [["action": "double_click"], ["action": "wait"], ["action": "zoom"]]]
+    #expect(toolSummary(phraseNames("mcp__computer-use__computer_batch", input: batch).map { ($0, "") }) == "Clicked, waited, zoomed in")
+
+    let appBatch: JSONValue = ["app": "com.apple.Notes", "actions": [["action": "click"], ["action": "screenshot"]]]
+    #expect(toolSummary(phraseNames("mcp__computer-use__app_batch", input: appBatch).map { ($0, "") }) == "Clicked, captured window")
+  }
+
+  @Test func terminalCommandsReadLikeBash() {
+    #expect(toolActivity("mcp__terminal__run_in_terminal", input: ["command": "scripts/restart-runner", "title": "restart runner"]) == "Starting in terminal scripts/restart-runner")
+    #expect(toolSummary([("mcp__terminal__run_in_terminal", ""), ("mcp__terminal__read_terminal", "")]) == "Started a command in terminal, read terminal")
+  }
+
   @Test func targetsAreFileNamesCommandsAndPatterns() {
     #expect(toolTarget("Read", input: ["file_path": "/tmp/Sources/TerminalView.swift"]) == "TerminalView.swift")
     #expect(toolTarget("NotebookEdit", input: ["notebook_path": "/tmp/a.ipynb"]) == "a.ipynb")

@@ -283,6 +283,33 @@ struct TranscriptBuilderTests {
     #expect(builder.elements(for: TranscriptInput(transcript: transcript)).count == 2)
   }
 
+  @Test func detailsLeaveOutTagsMeantForClaude() throws {
+    let polled = "<retrieval_status>success</retrieval_status>\n\n<task_id>a1</task_id>\n\n<task_type>local_agent</task_type>\n\n<status>completed</status>\n\n<output>\nThe report.\n</output>"
+    let transcript = try transcript([
+      prompt("Go"),
+      call("t1", "TaskOutput", ["task_id": "a1"]), returned("t1", polled),
+      call("t2", "Bash", ["command": "curl example.com"]), returned("t2", "403\n<sandbox_violations>\nexample.com denied\n</sandbox_violations>"),
+      call("t3", "mcp__terminal__run_in_terminal", ["command": "npm run dev"]), returned("t3", "Started in tab 1.")
+    ])
+    var builder = makeBuilder()
+    ["group/t1", "t1", "t2", "t3"].forEach { builder.toggle($0) }
+    let elements = builder.elements(for: TranscriptInput(transcript: transcript))
+    let details = elements.compactMap { element -> [DetailBlock]? in
+      if case .detail(let blocks) = element.kind { blocks } else { nil }
+    }
+
+    #expect(elements.contains { if case .tool(let row) = $0.kind { row.verb == "Read task output" && row.note == "completed" } else { false } })
+    #expect(details[0] == [.output("The report.", language: CodeHighlighter.language(ofOutput: "The report."))])
+    #expect(details[1] == [.command("$ curl example.com"), .output("403", language: "output")])
+    #expect(details[2].first == .command("$ npm run dev"))
+  }
+
+  @Test func forkShowsOnlyItsDirective() throws {
+    let shown = shapes(try transcript([prompt("<fork-boilerplate>\nYou are a fork.\n</fork-boilerplate>\n\nYour directive: Fix the footer"), said("Done."), finished()]))
+
+    #expect(shown.first == "prompt(Fix the footer)")
+  }
+
   @Test func levelsOpenRowsWithRowsOfTheirOwnThenEveryRow() throws {
     let transcript = try transcript([
       prompt("Go"),

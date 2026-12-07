@@ -115,21 +115,124 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__theseus__set_effort": ToolPhrase("Changed effort to", "Changing effort to", "Could not change effort to", "changed effort", "changed effort %d times"),
   "mcp__theseus__set_permission_mode": ToolPhrase("Asked to switch to", "Asking to switch to", "Could not switch to", "asked to switch permission mode", "asked to switch permission mode %d times"),
   "mcp__theseus__keep_awake": ToolPhrase("Kept the Mac awake", "Keeping the Mac awake", "Could not keep the Mac awake", "kept the Mac awake", "kept the Mac awake %d times"),
-  "mcp__theseus__set_title": ToolPhrase("Renamed conversation", "Renaming conversation", "Could not rename conversation", "renamed the conversation", "renamed the conversation %d times")
+  "mcp__theseus__set_title": ToolPhrase("Renamed conversation", "Renaming conversation", "Could not rename conversation", "renamed the conversation", "renamed the conversation %d times"),
+  // The desktop app's terminal tools.
+  "mcp__terminal__run_in_terminal": ToolPhrase("Started in terminal", "Starting in terminal", "Could not start in terminal", "started a command in terminal", "started %d commands in terminal"),
+  "mcp__terminal__read_terminal": ToolPhrase("Read terminal", "Reading terminal", "Could not read terminal", "read terminal", "read terminal %d times"),
+  "mcp__terminal__list_terminal_tabs": ToolPhrase("Listed terminal tabs", "Listing terminal tabs", "Could not list terminal tabs", "listed terminal tabs", "listed terminal tabs %d times"),
+  "mcp__terminal__open_terminal_tab": ToolPhrase("Opened terminal tab", "Opening terminal tab", "Could not open terminal tab", "opened a terminal tab", "opened %d terminal tabs"),
+  "mcp__terminal__stop_terminal_tab": ToolPhrase("Stopped terminal tab", "Stopping terminal tab", "Could not stop terminal tab", "stopped a terminal tab", "stopped %d terminal tabs"),
+  // Claude in Chrome's tools that the Viewer's browser has no counterpart for.
+  "mcp__claude-in-chrome__upload_image": ToolPhrase("Uploaded image", "Uploading image", "Could not upload image", "uploaded an image", "uploaded %d images"),
+  "mcp__claude-in-chrome__shortcuts_list": ToolPhrase("Listed shortcuts", "Listing shortcuts", "Could not list shortcuts", "listed shortcuts", "listed shortcuts %d times"),
+  "mcp__claude-in-chrome__shortcuts_execute": ToolPhrase("Started shortcut", "Starting shortcut", "Could not start shortcut", "started a shortcut", "started %d shortcuts"),
+  "mcp__claude-in-chrome__switch_browser": ToolPhrase("Asked you to choose a browser", "Waiting for you to choose a browser", "Could not ask you to choose a browser", "asked you to choose a browser", "asked you to choose a browser %d times"),
+  "mcp__claude-in-chrome__list_connected_browsers": ToolPhrase("Checked connected browsers", "Checking connected browsers", "Could not check connected browsers", "checked connected browsers", "checked connected browsers %d times"),
+  "mcp__claude-in-chrome__select_browser": ToolPhrase("Connected to browser", "Connecting to browser", "Could not connect to browser", "connected to a browser", "connected to a browser %d times"),
+  "mcp__claude-in-chrome__gif_creator": ToolPhrase("Managed GIF recording", "Managing GIF recording", "Could not manage GIF recording", "managed GIF recording", "managed GIF recording %d times"),
+  "mcp__claude-in-chrome__gif_creator/start_recording": ToolPhrase("Started GIF recording", "Starting GIF recording", "Could not start GIF recording", "started GIF recording", "started GIF recording %d times"),
+  "mcp__claude-in-chrome__gif_creator/stop_recording": ToolPhrase("Stopped GIF recording", "Stopping GIF recording", "Could not stop GIF recording", "stopped GIF recording", "stopped GIF recording %d times"),
+  "mcp__claude-in-chrome__gif_creator/export": ToolPhrase("Created GIF", "Creating GIF", "Could not create GIF", "created a GIF", "created %d GIFs"),
+  "mcp__claude-in-chrome__gif_creator/clear": ToolPhrase("Discarded GIF frames", "Discarding GIF frames", "Could not discard GIF frames", "discarded GIF frames", "discarded GIF frames %d times")
+].merging(computerPhrases) { own, _ in own }
+
+/// The desktop app's computer-use tools, keyed by tool name, or by `computer/` and action for its `computer` tool and its batches.
+/// Most actions are also tools of their own under the same name.
+private let computer = "mcp__computer-use__"
+private let screenClickPhrase = ToolPhrase("Clicked", "Clicking", "Could not click", "clicked", "clicked")
+private let screenTypePhrase = ToolPhrase("Typed", "Typing", "Could not type", "typed", "typed")
+private let screenKeyPhrase = ToolPhrase("Pressed key", "Pressing key", "Could not press key", "pressed key", "pressed keys")
+private let screenScrollPhrase = ToolPhrase("Scrolled", "Scrolling", "Could not scroll", "scrolled", "scrolled")
+private let screenDragPhrase = ToolPhrase("Dragged", "Dragging", "Could not drag", "dragged", "dragged")
+private let screenZoomPhrase = ToolPhrase("Zoomed in", "Zooming in", "Could not zoom in", "zoomed in", "zoomed in")
+private let screenWaitPhrase = ToolPhrase("Waited", "Waiting", "Could not wait", "waited", "waited")
+private let screenCapturePhrase = ToolPhrase("Captured screen", "Capturing screen", "Could not capture screen", "captured screen", "captured screen")
+private let usedComputerPhrase = ToolPhrase("Used your computer", "Using your computer", "Could not use your computer", "used your computer", "used your computer %d times")
+
+private let screenActions: [String: ToolPhrase] = [
+  "screenshot": screenCapturePhrase,
+  "zoom": screenZoomPhrase,
+  "left_click": screenClickPhrase,
+  "right_click": screenClickPhrase,
+  "double_click": screenClickPhrase,
+  "triple_click": screenClickPhrase,
+  "middle_click": screenClickPhrase,
+  "click": screenClickPhrase,
+  "type": screenTypePhrase,
+  "key": screenKeyPhrase,
+  "hold_key": ToolPhrase("Held key", "Holding key", "Could not hold key", "held key", "held keys"),
+  "scroll": screenScrollPhrase,
+  "left_click_drag": screenDragPhrase,
+  "drag": screenDragPhrase,
+  "mouse_move": ToolPhrase("Hovered", "Hovering", "Could not hover", "hovered", "hovered"),
+  "left_mouse_down": ToolPhrase("Pressed mouse button", "Pressing mouse button", "Could not press mouse button", "pressed mouse button", "pressed mouse button"),
+  "left_mouse_up": ToolPhrase("Released mouse button", "Releasing mouse button", "Could not release mouse button", "released mouse button", "released mouse button"),
+  "cursor_position": ToolPhrase("Checked pointer position", "Checking pointer position", "Could not check pointer position", "checked pointer position", "checked pointer position"),
+  "wait": screenWaitPhrase
 ]
+
+private let computerPhrases: [String: ToolPhrase] = Dictionary(uniqueKeysWithValues: screenActions.flatMap { [(computer + "computer/" + $0.key, $0.value), (computer + $0.key, $0.value)] }).merging([
+  computer + "computer": usedComputerPhrase,
+  computer + "computer_batch": usedComputerPhrase,
+  computer + "app_batch": usedComputerPhrase,
+  computer + "app_click": screenClickPhrase,
+  computer + "app_type": screenTypePhrase,
+  computer + "app_key": screenKeyPhrase,
+  computer + "app_scroll": screenScrollPhrase,
+  computer + "app_drag": screenDragPhrase,
+  computer + "app_zoom": screenZoomPhrase,
+  computer + "app_screenshot": ToolPhrase("Captured window", "Capturing window", "Could not capture window", "captured window", "captured window"),
+  computer + "app_list_windows": ToolPhrase("Listed windows", "Listing windows", "Could not list windows", "listed windows", "listed windows"),
+  computer + "app_ax_find": ToolPhrase("Found in window", "Finding in window", "Could not find in window", "found in window", "found in window"),
+  computer + "app_focus": ToolPhrase("Moved keyboard focus", "Moving keyboard focus", "Could not move keyboard focus", "moved keyboard focus", "moved keyboard focus"),
+  computer + "app_menu": ToolPhrase("Used menu bar", "Using menu bar", "Could not use menu bar", "used the menu bar", "used the menu bar %d times"),
+  computer + "app_release": ToolPhrase("Released app control", "Releasing app control", "Could not release app control", "released app control", "released app control"),
+  computer + "app_bring_to_current_space": ToolPhrase("Moved app to this space", "Moving app to this space", "Could not move app to this space", "moved an app to this space", "moved %d apps to this space"),
+  computer + "open_application": ToolPhrase("Opened app", "Opening app", "Could not open app", "opened an app", "opened %d apps"),
+  computer + "list_apps": ToolPhrase("Listed apps", "Listing apps", "Could not list apps", "listed apps", "listed apps"),
+  computer + "list_granted_applications": ToolPhrase("Checked allowed apps", "Checking allowed apps", "Could not check allowed apps", "checked allowed apps", "checked allowed apps"),
+  computer + "request_access": ToolPhrase("Asked to use apps", "Asking to use apps", "Could not ask to use apps", "asked to use apps", "asked to use apps %d times"),
+  computer + "request_full_control": ToolPhrase("Asked for full control", "Asking for full control", "Could not ask for full control", "asked for full control", "asked for full control %d times"),
+  computer + "release_full_control": ToolPhrase("Released control of your screen", "Releasing control of your screen", "Could not release control of your screen", "released control of your screen", "released control of your screen"),
+  computer + "switch_display": ToolPhrase("Switched display", "Switching display", "Could not switch display", "switched display", "switched display"),
+  computer + "read_clipboard": ToolPhrase("Read clipboard", "Reading clipboard", "Could not read clipboard", "read the clipboard", "read the clipboard %d times"),
+  computer + "write_clipboard": ToolPhrase("Copied to clipboard", "Copying to clipboard", "Could not copy to clipboard", "copied to the clipboard", "copied to the clipboard %d times"),
+  computer + "request_teach_access": ToolPhrase("Asked to guide you", "Asking to guide you", "Could not ask to guide you", "asked to guide you", "asked to guide you %d times"),
+  computer + "teach_step": ToolPhrase("Showed a step", "Showing a step", "Could not show a step", "showed a step", "showed %d steps"),
+  computer + "teach_batch": ToolPhrase("Showed steps", "Showing steps", "Could not show steps", "showed steps", "showed steps %d times")
+]) { _, listed in listed }
 
 /// The desktop app's browser tools, keyed by tool name, or by name and action for its `computer` tool.
 private let browser = "mcp__Claude_Browser__"
 private let clickPhrase = ToolPhrase("Clicked", "Clicking", "Could not click", "clicked", "clicked")
 private let readPagePhrase = ToolPhrase("Read page", "Reading page", "Could not read page", "read page", "read page")
+private let capturePagePhrase = ToolPhrase("Captured page", "Capturing page", "Could not capture page", "captured page", "captured page")
+private let consolePhrase = ToolPhrase("Read console", "Reading console", "Could not read console", "read console", "read console")
+private let requestsPhrase = ToolPhrase("Read requests", "Reading requests", "Could not read requests", "read requests", "read requests")
+private let formPhrase = ToolPhrase("Filled form", "Filling form", "Could not fill form", "filled form", "filled form")
+private let pageScriptPhrase = ToolPhrase("Ran page script", "Running page script", "Could not run page script", "ran page script", "ran %d page scripts")
+
+/// Claude in Chrome's tools and the older Claude_Preview server's read as the browser tool of the same job, as in the desktop app.
+private let chrome = "mcp__claude-in-chrome__"
+private let chromeNames = ["tabs_context_mcp": "tabs_context", "tabs_create_mcp": "tabs_create", "tabs_close_mcp": "tabs_close"]
+
+/// A browser tool's name past its server, "computer/screenshot" for an action: the Viewer browser's, Claude in Chrome's or Claude_Preview's.
+private func browserTool(_ name: String) -> String? {
+  for prefix in [browser, "mcp__Claude_Preview__"] where name.hasPrefix(prefix) { return String(name.dropFirst(prefix.count)) }
+
+  guard name.hasPrefix(chrome) else { return nil }
+
+  let tool = String(name.dropFirst(chrome.count))
+  return chromeNames[tool] ?? tool
+}
 
 private let browserPhrases: [String: ToolPhrase] = [
   "preview_start": ToolPhrase("Started preview", "Starting preview", "Could not start preview", "started preview", "started %d previews"),
   "preview_stop": ToolPhrase("Stopped preview", "Stopping preview", "Could not stop preview", "stopped preview", "stopped %d previews"),
   "preview_list": ToolPhrase("Listed previews", "Listing previews", "Could not list previews", "listed previews", "listed previews"),
   "preview_logs": ToolPhrase("Read preview log", "Reading preview log", "Could not read preview log", "read preview log", "read preview log"),
-  "read_console_messages": ToolPhrase("Read console", "Reading console", "Could not read console", "read console", "read console"),
-  "read_network_requests": ToolPhrase("Read requests", "Reading requests", "Could not read requests", "read requests", "read requests"),
+  "read_console_messages": consolePhrase,
+  "read_network_requests": requestsPhrase,
   "tabs_context": ToolPhrase("Listed tabs", "Listing tabs", "Could not list tabs", "listed tabs", "listed tabs"),
   "tabs_create": ToolPhrase("Opened tab", "Opening tab", "Could not open tab", "opened tab", "opened %d tabs"),
   "tabs_select": ToolPhrase("Switched tab", "Switching tab", "Could not switch tab", "switched tab", "switched tab"),
@@ -137,13 +240,23 @@ private let browserPhrases: [String: ToolPhrase] = [
   "navigate": ToolPhrase("Opened page", "Opening page", "Could not open page", "opened page", "opened %d pages"),
   "resize_window": ToolPhrase("Set viewport", "Setting viewport", "Could not set viewport", "set viewport", "set viewport"),
   "file_upload": ToolPhrase("Uploaded files", "Uploading files", "Could not upload files", "uploaded files", "uploaded files"),
-  "javascript_tool": ToolPhrase("Ran page script", "Running page script", "Could not run page script", "ran page script", "ran %d page scripts"),
+  "javascript_tool": pageScriptPhrase,
   "find": ToolPhrase("Found", "Finding", "Could not find", "found", "found"),
   "read_page": readPagePhrase,
   "get_page_text": readPagePhrase,
-  "form_input": ToolPhrase("Filled form", "Filling form", "Could not fill form", "filled form", "filled form"),
-  "computer/screenshot": ToolPhrase("Captured page", "Capturing page", "Could not capture page", "captured page", "captured page"),
-  "computer/zoom": ToolPhrase("Captured page", "Capturing page", "Could not capture page", "captured page", "captured page"),
+  "form_input": formPhrase,
+  // The desktop app's earlier preview tools.
+  "preview_screenshot": capturePagePhrase,
+  "preview_snapshot": readPagePhrase,
+  "preview_click": clickPhrase,
+  "preview_fill": formPhrase,
+  "preview_eval": pageScriptPhrase,
+  "preview_console_logs": consolePhrase,
+  "preview_network": requestsPhrase,
+  "preview_inspect": ToolPhrase("Inspected element", "Inspecting element", "Could not inspect element", "inspected an element", "inspected %d elements"),
+  "preview_resize": ToolPhrase("Resized preview", "Resizing preview", "Could not resize preview", "resized preview", "resized preview"),
+  "computer/screenshot": capturePagePhrase,
+  "computer/zoom": capturePagePhrase,
   "computer/left_click": clickPhrase,
   "computer/right_click": clickPhrase,
   "computer/double_click": clickPhrase,
@@ -161,20 +274,36 @@ private let fileTools: Set<String> = ["Read", "Write", "Edit", "MultiEdit", "Not
 
 /// A tool without a phrase of its own reads "Used <name>".
 func toolPhrase(for name: String) -> ToolPhrase {
-  if let phrase = toolPhrases[name] ?? (name.hasPrefix(browser) ? browserPhrases[String(name.dropFirst(browser.count))] : nil) { return phrase }
+  if let phrase = toolPhrases[name] ?? browserTool(name).flatMap({ browserPhrases[$0] }) { return phrase }
 
   let display = toolDisplayName(name)
   return ToolPhrase("Used \(display)", "Using \(display)", "Could not use \(display)", "used \(display)", "used \(display) %d times")
 }
 
-/// The names a call's phrases are looked up by: its own, a browser `computer` call's with its action, or one per action of a browser batch.
+/// The names a call's phrases are looked up by: its own, a `computer` call's with its action, or one per action of a batch.
 func phraseNames(_ name: String, input: JSONValue) -> [String] {
-  if name == browser + "browser_batch" {
-    let names = (input["actions"]?.array ?? []).flatMap { phraseNames(browser + ($0["name"]?.string ?? ""), input: $0["input"] ?? [:]) }
+  let actions = input["actions"]?.array ?? []
+
+  if browserTool(name) == "browser_batch" {
+    let server = String(name.dropLast("browser_batch".count))
+    let names = actions.flatMap { phraseNames(server + ($0["name"]?.string ?? ""), input: $0["input"] ?? [:]) }
     return names.isEmpty ? [name] : names
   }
 
-  if name == browser + "computer", let action = input["action"]?.string { return [name + "/" + action] }
+  if browserTool(name) == "computer", let action = input["action"]?.string { return [name + "/" + action] }
+
+  // A computer-use batch's actions read as its `computer` tool's, except that an app batch captures a window.
+  if name == computer + "computer_batch" || name == computer + "app_batch" {
+    let names = actions.map { action in
+      let key = action["action"]?.string ?? ""
+      guard screenActions[key] != nil else { return name }
+
+      return name == computer + "app_batch" && key == "screenshot" ? computer + "app_screenshot" : computer + "computer/" + key
+    }
+    return names.isEmpty ? [name] : names
+  }
+
+  if name == computer + "computer", let action = input["action"]?.string, screenActions[action] != nil { return [name + "/" + action] }
 
   switch name {
   case "Artifact":
@@ -184,6 +313,9 @@ func phraseNames(_ name: String, input: JSONValue) -> [String] {
     return [["get", "list", "query"].contains(input["action"]?.string) ? "ArtifactData/read" : "ArtifactData/write"]
   case "ScheduleWakeup":
     return [input["stop"]?.bool == true ? "ScheduleWakeup/stop" : name]
+  case chrome + "gif_creator":
+    let action = name + "/" + (input["action"]?.string ?? "")
+    return [toolPhrases[action] == nil ? name : action]
   default:
     return [name]
   }
@@ -215,7 +347,7 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   if let path = toolPath(name, input: input) { return URL(filePath: path).lastPathComponent }
 
   switch name {
-  case "Bash": return commandLine(input["command"]?.string ?? "")
+  case "Bash", "mcp__terminal__run_in_terminal": return commandLine(input["command"]?.string ?? "")
   case "Grep", "Glob": return oneLine(input["pattern"]?.string ?? "", limit: 60)
   case "Agent", "Task", "Monitor": return oneLine(input["description"]?.string ?? "", limit: 80)
   case "WebFetch": return input["url"]?.string.flatMap { URL(string: $0)?.host() } ?? oneLine(input["url"]?.string ?? "", limit: 60)
