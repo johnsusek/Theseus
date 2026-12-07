@@ -17,6 +17,8 @@ final class ViewerContent: NSView {
   var menuItems: () -> [NSMenuItem] = { [] }
   private let placeholder = ViewerPlaceholder()
   private var pages: [LivePage] = []
+  /// The view a swipe slides, and its frame before the swipe.
+  private var swiping: (view: NSView, frame: NSRect)?
 
   init() {
     super.init(frame: .zero)
@@ -89,5 +91,33 @@ final class ViewerContent: NSView {
     }
 
     for view in subviews where view.isHidden != (view !== shown) { view.isHidden = view !== shown }
+  }
+
+  /// Starts a swipe of the view showing, over the start page when the swipe goes back to it.
+  func beginSwipe(revealing behind: Showing?) {
+    guard let shown = subviews.last(where: { !$0.isHidden }) else { return }
+
+    swiping = (shown, shown.frame)
+    guard case .home(let items, let images, let thumbnails) = behind else { return }
+
+    home.show(items, images: images, thumbnails: thumbnails)
+    addSubview(home, positioned: .below, relativeTo: shown)
+    home.isHidden = false
+  }
+
+  /// Slides the swiped view by `amount` of the area's width, right for Back.
+  func swipe(_ amount: CGFloat) {
+    guard let swiping else { return }
+
+    swiping.view.frame.origin.x = swiping.frame.origin.x + amount * bounds.width
+  }
+
+  func endSwipe() {
+    guard let swiping else { return }
+
+    swiping.view.frame = swiping.frame
+    self.swiping = nil
+
+    if swiping.view !== home { home.isHidden = true }
   }
 }

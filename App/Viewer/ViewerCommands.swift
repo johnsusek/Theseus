@@ -48,9 +48,56 @@ extension Viewer: NSMenuItemValidation {
 
   @objc func showPreviousViewerTab(_ sender: Any?) { step(-1) }
 
-  @objc func viewerBack(_ sender: Any?) { shownPage?.webView.goBack() }
+  /// The page showing can go back, or its tab took the start page's place.
+  var canGoBack: Bool { shownPage?.webView.canGoBack == true || selectedId.map(tabs.fromHome.contains) == true }
 
-  @objc func viewerForward(_ sender: Any?) { shownPage?.webView.goForward() }
+  /// The page showing can go forward, or the start page can open again the tab Back left.
+  var canGoForward: Bool { shownPage?.webView.canGoForward == true || (tabs.isHomeSelected && tabs.homeForward != nil) }
+
+  /// Follows a two-finger swipe to and from the start page, with what shows sliding over it. A page's own history leaves the swipe
+  /// to its web view.
+  func trackSwipe(_ event: NSEvent) -> Bool {
+    let webView = shownPage?.webView
+    let back = selectedId.map(tabs.fromHome.contains) == true && webView?.canGoBack != true
+    let forward = canGoForward
+    guard back || forward, webView?.canGoBack != true else { return false }
+
+    viewController.beginSwipe(toHome: back)
+    event.trackSwipeEvent(options: [.lockDirection, .clampGestureAmount], dampenAmountThresholdMin: forward ? -1 : 0, max: back ? 1 : 0) { [weak self] amount, _, isComplete, _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+
+        self.viewController.swipe(amount)
+        guard isComplete else { return }
+
+        self.viewController.endSwipe()
+
+        if amount >= 1 { self.viewerBack(nil) } else if amount <= -1 { self.viewerForward(nil) }
+      }
+    }
+
+    return true
+  }
+
+  @objc func viewerBack(_ sender: Any?) {
+    if let webView = shownPage?.webView, webView.canGoBack {
+      webView.goBack()
+      return
+    }
+
+    guard let selectedId, tabs.fromHome.contains(selectedId) else { return }
+
+    change { $0.backToHome(from: selectedId) }
+  }
+
+  @objc func viewerForward(_ sender: Any?) {
+    if let webView = shownPage?.webView, webView.canGoForward {
+      webView.goForward()
+      return
+    }
+
+    if tabs.isHomeSelected, let id = tabs.homeForward { present(id) }
+  }
 
   /// Reloads the page or file showing, or stops a page while it loads.
   @objc func reloadViewerPage(_ sender: Any?) {
@@ -154,9 +201,9 @@ extension Viewer: NSMenuItemValidation {
     case #selector(showNextViewerTab(_:)), #selector(showPreviousViewerTab(_:)):
       return isOnScreen && tabs.group.items.count > 1
     case #selector(viewerBack(_:)):
-      return shownPage?.webView.canGoBack == true
+      return canGoBack
     case #selector(viewerForward(_:)):
-      return shownPage?.webView.canGoForward == true
+      return canGoForward
     case #selector(reloadViewerPage(_:)):
       if selected?.kind == .file {
         menuItem.title = String(localized: .viewerReloadFile)

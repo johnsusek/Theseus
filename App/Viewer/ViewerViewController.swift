@@ -86,6 +86,17 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   func stop() { content.file.stop() }
 
+  /// Starts a swipe of what shows, with the start page under it when `toHome`.
+  func beginSwipe(toHome: Bool) {
+    guard let viewer else { return }
+
+    content.beginSwipe(revealing: toHome ? .home(viewer.kept, viewer.images, viewer.thumbnails) : nil)
+  }
+
+  func swipe(_ amount: CGFloat) { content.swipe(amount) }
+
+  func endSwipe() { content.endSwipe() }
+
   private func openFileLink(_ target: String, from source: URL, external: Bool) {
     guard let link = URL(string: target) else { return NSSound.beep() }
 
@@ -147,11 +158,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   }
 
   private func toolbarContent(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerToolbar.Content {
-    guard selected?.kind == .page else { return .tabs }
+    guard selected?.kind == .page || viewer.canGoBack || viewer.canGoForward else { return .tabs }
 
-    guard let page = viewer.shownPage else { return .page(canGoBack: false, canGoForward: false) }
-
-    return .page(canGoBack: page.webView.canGoBack, canGoForward: page.webView.canGoForward)
+    return .page(canGoBack: viewer.canGoBack, canGoForward: viewer.canGoForward)
   }
 
   private func refreshToolbar() {

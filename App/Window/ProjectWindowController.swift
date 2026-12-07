@@ -223,7 +223,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// The mouse's back and forward buttons, and swipes over the conversation, which the window takes when this returns true. Over a
-  /// web page the buttons go back and forward in it.
+  /// web page the buttons go back and forward in it, and over the Viewer they take its Back and Forward.
   private func navigate(_ event: NSEvent) -> Bool {
     guard event.window === window, let content = window?.contentView, let hit = content.hitTest(event.locationInWindow) else { return false }
 
@@ -232,6 +232,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       guard event.buttonNumber == 3 || event.buttonNumber == 4 else { return false }
 
       let back = event.buttonNumber == 3
+
+      if let viewer = current?.viewer, hit.isDescendant(of: viewer.viewController.view) {
+        if back { viewer.viewerBack(nil) } else { viewer.viewerForward(nil) }
+
+        return true
+      }
+
       var view: NSView? = hit
 
       while let candidate = view, !(candidate is WKWebView) { view = candidate.superview }
@@ -246,6 +253,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
       return true
     case .swipe:
+      if let viewer = current?.viewer, hit.isDescendant(of: viewer.viewController.view), event.deltaX != 0 {
+        if event.deltaX > 0 { viewer.viewerBack(nil) } else { viewer.viewerForward(nil) }
+
+        return true
+      }
+
       guard let current, hit.isDescendant(of: current.content), event.deltaX != 0 else { return false }
 
       if event.deltaX > 0 { goBack(nil) } else { goForward(nil) }
@@ -259,19 +272,27 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// Follows a horizontal two-finger swipe over the conversation, when the system setting allows it and nothing under the pointer
-  /// scrolls sideways, and goes back or forward once the swipe completes.
+  /// scrolls sideways, and goes back or forward once the swipe completes. Over the Viewer the swipe is the Viewer's.
   private func trackSwipe(_ event: NSEvent, over hit: NSView) -> Bool {
     guard event.phase == .began, NSEvent.isSwipeTrackingFromScrollEventsEnabled, abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else { return false }
 
-    guard let current, hit.isDescendant(of: current.content), canGoBack || canGoForward else { return false }
+    let scrollsSideways = { (top: NSView) in
+      var view: NSView? = hit
 
-    var view: NSView? = hit
+      while let candidate = view, candidate !== top {
+        if let scroll = candidate as? NSScrollView, let document = scroll.documentView, document.frame.width > scroll.contentView.bounds.width { return true }
 
-    while let candidate = view, candidate !== current.content {
-      if let scroll = candidate as? NSScrollView, let document = scroll.documentView, document.frame.width > scroll.contentView.bounds.width { return false }
+        view = candidate.superview
+      }
 
-      view = candidate.superview
+      return false
     }
+
+    if let viewer = current?.viewer, hit.isDescendant(of: viewer.viewController.view) {
+      return !scrollsSideways(viewer.viewController.view) && viewer.trackSwipe(event)
+    }
+
+    guard let current, hit.isDescendant(of: current.content), canGoBack || canGoForward, !scrollsSideways(current.content) else { return false }
 
     event.trackSwipeEvent(options: [.lockDirection, .clampGestureAmount], dampenAmountThresholdMin: canGoForward ? -1 : 0, max: canGoBack ? 1 : 0) { [weak self] amount, _, isComplete, _ in
       guard isComplete else { return }

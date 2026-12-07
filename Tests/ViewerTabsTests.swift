@@ -23,6 +23,32 @@ import Testing
     #expect(tabs.selection == "b")
   }
 
+  @Test func backFromAnItemOpenedFromTheStartPageBringsTheStartPageBack() {
+    var tabs = ViewerTabs()
+
+    tabs.open(tab("a"))
+    tabs.openHome()
+    tabs.open(tab("b"))
+    #expect(tabs.fromHome == ["a", "b"])
+    tabs.backToHome(from: "b")
+    #expect(ids(tabs) == ["a", ViewerTabs.homeId])
+    #expect(tabs.isHomeSelected)
+    #expect(tabs.homeForward == "b")
+    tabs.open(tab("b"))
+    #expect(ids(tabs) == ["a", "b"])
+    #expect(tabs.homeForward == nil)
+  }
+
+  @Test func anItemOpenedBesideTheStartPageHasNoWayBack() {
+    var tabs = ViewerTabs()
+
+    tabs.open(tab("a"))
+    tabs.open(tab("b"))
+    #expect(tabs.fromHome == ["a"])
+    tabs.close("a")
+    #expect(tabs.fromHome.isEmpty)
+  }
+
   @Test func anItemOpenedInTheBackgroundLeavesTheStartPage() {
     var tabs = ViewerTabs()
 

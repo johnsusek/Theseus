@@ -263,8 +263,13 @@ final class Viewer: NSObject {
 
     if case .button(let id, "reload") = action { return reload(id) }
 
+    change { $0.apply(action) }
+  }
+
+  /// Changes the tabs, first asking about unsaved files in the tabs the change closes.
+  func change(_ mutate: @escaping (inout ViewerTabs) -> Void) {
     var next = tabs
-    next.apply(action)
+    mutate(&next)
     let removing = tabs.group.items.map(\.id).filter { !next.contains($0) }
     let drafts = dirtyFileDraftURLs(for: removing)
     guard !drafts.isEmpty else { return applyTabs(next) }
@@ -273,7 +278,7 @@ final class Viewer: NSObject {
       guard let self, await viewController.confirmClosingFileDrafts(drafts, in: conversation.window), !isClosed else { return }
 
       var updated = tabs
-      updated.apply(action)
+      mutate(&updated)
       let removesNewTabs = tabs.group.items.contains { !updated.contains($0.id) && !removing.contains($0.id) }
 
       if removesNewTabs {

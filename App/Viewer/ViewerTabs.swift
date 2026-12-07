@@ -10,6 +10,10 @@ struct ViewerTabs {
   var group = TabGroup()
   /// The ids of the closed tabs, the latest last, for Reopen Closed Tab.
   private(set) var closed: [String] = []
+  /// The tabs that took the start page's place, where Back brings the start page back.
+  private(set) var fromHome: Set<String> = []
+  /// The tab Back left for the start page, which Forward opens again.
+  private(set) var homeForward: String?
 
   init() { openHome() }
 
@@ -34,6 +38,23 @@ struct ViewerTabs {
     group.open(item, preview: preview)
     group.close(Self.homeId)
     group.move(item.id, to: home)
+    fromHome.insert(item.id)
+    homeForward = nil
+  }
+
+  /// Puts the start page back in the place of a tab that took it.
+  mutating func backToHome(from id: String) {
+    guard fromHome.contains(id), let index = group.items.firstIndex(where: { $0.id == id }) else { return }
+
+    let hadHome = contains(Self.homeId)
+
+    group.close(id)
+    fromHome.remove(id)
+    openHome()
+
+    if !hadHome { group.move(Self.homeId, to: min(index, group.items.count - 1)) }
+
+    homeForward = id
   }
 
   mutating func close(_ id: String) { apply(.close(id)) }
@@ -64,6 +85,8 @@ struct ViewerTabs {
     group.close(id)
     group.insert(renamed, at: index)
 
+    if fromHome.remove(id) != nil { fromHome.insert(item.id) }
+
     if !wasSelected, let selection { group.select(selection) }
   }
 
@@ -81,5 +104,9 @@ struct ViewerTabs {
     }
 
     if group.items.isEmpty { openHome() }
+
+    fromHome.formIntersection(group.items.map(\.id))
+
+    if !contains(Self.homeId) { homeForward = nil }
   }
 }
