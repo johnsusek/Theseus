@@ -786,7 +786,7 @@ struct TranscriptBuilder {
   /// the desktop app's request to report back on those sessions reads "The app asked Claude to report back".
   /// A subagent's hand-back reads "Message from subagent" and the agent's description, and opens to the report.
   /// Its notice that it ended reads "Background subagent completed · Seed transcripts · took 4m 1s", with the branch of a worktree it worked in
-  /// after that, or says it failed or was stopped. It opens to the report the notice carries when no hand-back brought it; otherwise a click shows
+  /// after that and its path as the tooltip, or says it failed or was stopped. It opens to the report the notice carries when no hand-back brought it; otherwise a click shows
   /// the subagent's conversation.
   private func messages(id: String, text: String, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
     if let handback {
@@ -810,6 +810,7 @@ struct TranscriptBuilder {
       let branch = body.firstMatch(of: /<worktreeBranch>([^<]+)<\/worktreeBranch>/).map { "on " + $0.1 }
       let report = body.firstMatch(of: /<result>([\s\S]*?)<\/result>/).map { String($0.1).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
       var row = ToolRow(id: rowId(), verb: [ending.verb, task.description, took, branch].compactMap { $0 }.joined(separator: " \u{B7} "), target: "", isExpanded: isOpen(rowId()))
+      row.tooltip = body.firstMatch(of: /<worktreePath>([^<]+)<\/worktreePath>/).map { String($0.1) } ?? ""
 
       guard report.isEmpty || context.handedBack.contains(String(fields.1)) else {
         rows.append((row, [.report(report)], ending.name))

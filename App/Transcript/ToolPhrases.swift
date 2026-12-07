@@ -31,6 +31,9 @@ private let skillPhrase = ToolPhrase("Ran skill", "Running skill", "Could not ru
 private let showPanePhrase = ToolPhrase("Opened", "Opening", "Could not open", "opened a pane", "opened %d panes")
 private let closePanePhrase = ToolPhrase("Closed", "Closing", "Could not close", "closed a pane", "closed %d panes")
 private let usagePhrase = ToolPhrase("Checked usage", "Checking usage", "Could not check usage", "checked usage", "checked usage %d times")
+private let fastModePhrase = ToolPhrase("Turned fast mode", "Turning fast mode", "Could not turn fast mode", "turned fast mode %@", "changed fast mode %d times")
+private let mcpServersPhrase = ToolPhrase("Checked MCP servers", "Checking MCP servers", "Could not check MCP servers", "checked MCP servers", "checked MCP servers %d times")
+private let exportPhrase = ToolPhrase("Exported transcript", "Exporting transcript", "Could not export transcript", "exported the transcript", "exported the transcript %d times")
 private let taskListPhrase = ToolPhrase("Checked the task list", "Checking the task list", "Could not check the task list", "checked the task list", "checked the task list %d times")
 
 private let toolPhrases: [String: ToolPhrase] = [
@@ -57,6 +60,11 @@ private let toolPhrases: [String: ToolPhrase] = [
   "TaskGet": taskListPhrase,
   "TodoWrite": ToolPhrase("Updated the task list", "Updating the task list", "Could not update the task list", "updated the task list", "updated the task list %d times"),
   "Skill": skillPhrase,
+  "EnterWorktree": ToolPhrase("Entered worktree", "Entering worktree", "Could not enter worktree", "entered a worktree", "entered %d worktrees"),
+  "ExitWorktree": ToolPhrase("Left the worktree", "Leaving the worktree", "Could not leave the worktree", "left the worktree", "left worktrees %d times"),
+  "ExitWorktree/remove": ToolPhrase("Removed the worktree", "Removing the worktree", "Could not remove the worktree", "removed the worktree", "removed %d worktrees"),
+  "ListMcpResourcesTool": ToolPhrase("Listed MCP resources of", "Listing MCP resources of", "Could not list MCP resources of", "listed MCP resources", "listed MCP resources %d times"),
+  "ReadMcpResourceTool": ToolPhrase("Read MCP resource", "Reading MCP resource", "Could not read MCP resource", "read an MCP resource", "read %d MCP resources"),
   "ToolSearch": ToolPhrase("Loaded tools", "Loading tools", "Could not load tools", "loaded tools", "loaded tools %d times"),
   "EnterPlanMode": ToolPhrase("Entered plan mode", "Entering plan mode", "Could not enter plan mode", "entered plan mode", "entered plan mode %d times"),
   "ExitPlanMode": ToolPhrase("Proposed a plan", "Proposing a plan", "Proposed a plan", "proposed a plan", "proposed %d plans"),
@@ -122,6 +130,11 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__theseus__show_pane": showPanePhrase,
   "mcp__theseus__close_pane": closePanePhrase,
   "mcp__theseus__get_usage": usagePhrase,
+  "mcp__theseus__set_fast_mode": fastModePhrase,
+  "mcp__theseus__list_mcp_servers": mcpServersPhrase,
+  "mcp__theseus__export_transcript": exportPhrase,
+  "mcp__ccd_connectors__session_connectors_status": mcpServersPhrase,
+  "mcp__ccd_session_mgmt__export_transcript": exportPhrase,
   "mcp__ccd_view__show_pane": showPanePhrase,
   "mcp__ccd_view__close_pane": closePanePhrase,
   "mcp__ccd_view__get_layout": ToolPhrase("Checked open panes", "Checking open panes", "Could not check open panes", "checked open panes", "checked open panes %d times"),
@@ -323,6 +336,8 @@ func phraseNames(_ name: String, input: JSONValue) -> [String] {
     return [["get", "list", "query"].contains(input["action"]?.string) ? "ArtifactData/read" : "ArtifactData/write"]
   case "ScheduleWakeup":
     return [input["stop"]?.bool == true ? "ScheduleWakeup/stop" : name]
+  case "ExitWorktree":
+    return [input["action"]?.string == "remove" ? "ExitWorktree/remove" : name]
   case chrome + "gif_creator":
     let action = name + "/" + (input["action"]?.string ?? "")
     return [toolPhrases[action] == nil ? name : action]
@@ -370,6 +385,11 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   case "mcp__theseus__set_model": return input["model"]?.string ?? ""
   case "mcp__theseus__set_effort": return input["level"]?.string ?? ""
   case "mcp__theseus__set_permission_mode": return input["mode"]?.string ?? ""
+  case "mcp__theseus__set_fast_mode": return input["enabled"]?.bool == false ? "off" : "on"
+  case "mcp__theseus__export_transcript": return (input["path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
+  case "EnterWorktree": return (input["name"]?.string ?? input["path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
+  case "ListMcpResourcesTool": return input["server"]?.string ?? "all servers"
+  case "ReadMcpResourceTool": return oneLine(input["uri"]?.string ?? "", limit: 60)
   case "mcp__theseus__set_title": return oneLine(input["title"]?.string ?? "", limit: 80)
   // "Opened the Viewer", "Closed the bottom panel".
   case "mcp__theseus__show_pane", "mcp__theseus__close_pane", "mcp__ccd_view__show_pane", "mcp__ccd_view__close_pane":

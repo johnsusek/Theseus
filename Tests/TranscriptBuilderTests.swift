@@ -535,6 +535,7 @@ struct TranscriptBuilderTests {
     }
 
     #expect(rows.map(\.verb) == ["Background subagent failed \u{B7} Scan \u{B7} on worktree-agent-x1"])
+    #expect(rows.first?.tooltip == "/tmp/w")
     #expect(rows.first?.agent == "a1")
   }
 

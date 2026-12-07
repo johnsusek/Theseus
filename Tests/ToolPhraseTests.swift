@@ -70,6 +70,17 @@ struct ToolPhraseTests {
     #expect(toolSummary([("mcp__theseus__get_usage", ""), ("mcp__theseus__close_pane", "")]) == "Checked usage, closed a pane")
   }
 
+  @Test func worktreeMcpAndSessionToolsHavePhrases() {
+    #expect(toolActivity("EnterWorktree", input: ["path": "/r/.claude/worktrees/mcp"]) == "Entering worktree mcp")
+    #expect(phraseNames("ExitWorktree", input: ["action": "remove"]) == ["ExitWorktree/remove"])
+    #expect(toolPhrase(for: phraseNames("ExitWorktree", input: ["action": "keep"])[0]).past == "Left the worktree")
+    #expect(toolActivity("ListMcpResourcesTool", input: ["server": "kinocut"]) == "Listing MCP resources of kinocut")
+    #expect(toolActivity("ListMcpResourcesTool", input: [:]) == "Listing MCP resources of all servers")
+    #expect(toolActivity("mcp__theseus__set_fast_mode", input: ["enabled": false]) == "Turning fast mode off")
+    #expect(toolActivity("mcp__theseus__export_transcript", input: ["path": "notes/chat.md"]) == "Exporting transcript chat.md")
+    #expect(toolSummary([("mcp__theseus__list_mcp_servers", ""), ("mcp__theseus__set_fast_mode", "on")]) == "Checked MCP servers, turned fast mode on")
+  }
+
   @Test func terminalCommandsReadLikeBash() {
     #expect(toolActivity("mcp__terminal__run_in_terminal", input: ["command": "scripts/restart-runner", "title": "restart runner"]) == "Starting in terminal scripts/restart-runner")
     #expect(toolSummary([("mcp__terminal__run_in_terminal", ""), ("mcp__terminal__read_terminal", "")]) == "Started a command in terminal, read terminal")

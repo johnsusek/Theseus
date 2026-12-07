@@ -58,6 +58,14 @@ enum HostTools {
         conversation.showInViewer(.file(url))
         return "Shown \(url.path) in the Viewer."
       },
+      tool("show_artifact", "Serves a folder as a local artifact at a stable http://localhost address while Theseus runs, and shows it in the Viewer; the folder needs an index.html, gets an artifact.json manifest, and its pages read and write top-level JSON files through GET and PUT /_data/<name>.json and hear about file changes from the event stream /_data/events.", path) { [weak app] call, session in
+        let folder = try existingFile(call, session)
+        guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
+
+        let artifact = try app.localArtifacts.open(folder)
+        conversation.showInViewer(.page(artifact.url.absoluteString))
+        return "Serving \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString), shown in the Viewer."
+      },
       tool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.") { [weak app] _, session in
         guard let viewer = app?.conversation(for: session)?.viewer else { throw ToolFailure("This conversation's window is closed.") }
 
@@ -118,6 +126,14 @@ enum HostTools {
         try await live.setEffort(level)
         return "Effort set to \(effortName(level))."
       },
+      tool("set_fast_mode", "Turns this session's fast mode on or off.", ["enabled": ["type": "boolean"]]) { call, session in
+        let live = try live(session)
+        guard let enabled = call.arguments["enabled"]?.bool else { throw ToolFailure("enabled must be true or false.") }
+        guard !enabled || live.modelInfo?.supportsFastMode == true else { throw ToolFailure("This model does not support fast mode.") }
+
+        try await live.setFastMode(enabled)
+        return "Fast mode \(enabled ? "on" : "off")."
+      },
       tool("set_permission_mode", "Asks the user to switch this session's permission mode.", ["mode": ["type": "string", "enum": ["default", "acceptEdits", "plan", "auto"]], "reason": ["type": "string", "description": "One sentence the user reads before approving."]], optional: ["reason"], asksPermission: true) { call, session in
         guard call.wasAllowed else { throw ToolFailure("Changing permission mode needs the user's approval in Theseus.") }
 
@@ -147,6 +163,22 @@ enum HostTools {
       },
       tool("get_usage", "Reports how much of the plan's usage limits is used and this session's tokens per model.") { _, session in
         usageReport(try await live(session).engine.usage())
+      },
+      tool("list_mcp_servers", "Lists this session's MCP servers with their status (connected, failed, needs-auth, pending or disabled) and tool counts.") { _, session in
+        let servers = try await live(session).engine.mcpStatus()
+        guard !servers.isEmpty else { return "No MCP servers." }
+
+        return HostToolResult(servers.map { server in
+          let tools = server.tools.map { ", \($0.count) tools" } ?? ""
+          return "- \(server.name): \(server.status)\(tools)" + (server.error.map { ". \($0)" } ?? "")
+        }.joined(separator: "\n"))
+      },
+      tool("export_transcript", "Writes this conversation's prompts, replies and one line per tool call to a new Markdown file.", path) { call, session in
+        let url = FilePaths.resolve(try call.string("path"), in: session.workingDirectory)
+        guard !FileManager.default.fileExists(atPath: url.path) else { throw ToolFailure("\(url.path) already exists.") }
+
+        try transcriptMarkdown(session.transcript).write(to: url, atomically: true, encoding: .utf8)
+        return "Wrote the transcript to \(url.path)."
       },
       tool("keep_awake", "Keeps the Mac from idle sleep until this session's turn and its background agents finish.", ["reason": ["type": "string", "description": "One sentence on why sleep would cut the work off."]]) { call, session in
         try keepAwake(session, reason: try call.string("reason"))
@@ -179,6 +211,40 @@ private func usageReport(_ usage: PlanUsage) -> HostToolResult {
 
   lines.append("- \(usage.session.totalLinesAdded) lines added, \(usage.session.totalLinesRemoved) removed")
   return HostToolResult(lines.joined(separator: "\n"))
+}
+
+/// The main thread as Markdown: the user's prompts, Claude's replies, and each tool call as its row sentence.
+private func transcriptMarkdown(_ transcript: Transcript) -> String {
+  var sections: [String] = []
+
+  func prompt(_ blocks: [ContentBlock]?, origin: String?) {
+    guard origin == nil || origin == "human", let blocks else { return }
+
+    let text = blocks.text.replacing(/<(system-reminder|task-notification|local-command-caveat)>[\s\S]*?<\/\1>/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+
+    if !text.isEmpty { sections.append("## User\n\n" + text) }
+  }
+
+  for turn in transcript.turns {
+    prompt(turn.prompt, origin: turn.origin)
+
+    for item in turn.items {
+      switch item.content {
+      case .text(let text) where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+        sections.append("## Claude\n\n" + text)
+      case .toolCall(let id):
+        guard let call = transcript.toolCall(id) else { continue }
+
+        sections.append("> " + [toolPhrase(for: phraseNames(call.name, input: call.input)[0]).past, toolTarget(call.name, input: call.input)].filter { !$0.isEmpty }.joined(separator: " "))
+      case .prompt(let blocks, let origin, _):
+        prompt(blocks, origin: origin)
+      default:
+        break
+      }
+    }
+  }
+
+  return sections.joined(separator: "\n\n") + "\n"
 }
 
 /// The sessions holding an idle-sleep assertion, so a second call while one is held adds nothing.

@@ -4086,10 +4086,9 @@
     "note": "Observed under `task-notification/worktree`. The background subagent row names it."
   },
   "tag:worktreePath": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed under `task-notification/worktree`. The completion row shows neither the worktree path nor the branch. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Observed under `task-notification/worktree`. The background subagent row shows it as its tooltip."
   },
   "tag:x-connector": {
     "status": "ignored",
@@ -4204,9 +4203,9 @@
     "note": "Named in ToolPhrases.swift. Seen on 8 local lines."
   },
   "tool:EnterWorktree": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus shows the generic \"Used EnterWorktree\" row. Seen on 2 local lines."
+    "note": "Named in ToolPhrases.swift. Seen on 2 local lines."
   },
   "tool:ExitPlanMode": {
     "status": "handled",
@@ -4214,9 +4213,9 @@
     "note": "Named in PermissionPrompt.swift, Permissions.swift, SessionStatus.swift, ToolPhrases.swift. Seen on 12 local lines."
   },
   "tool:ExitWorktree": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus shows the generic \"Used ExitWorktree\" row. Seen on 2 local lines."
+    "note": "Named in ToolPhrases.swift. Seen on 2 local lines."
   },
   "tool:Glob": {
     "status": "handled",
@@ -4234,9 +4233,9 @@
     "note": "Theseus has a dedicated tool-row label. Seen on 23 local lines."
   },
   "tool:ListMcpResourcesTool": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus shows the generic \"Used ListMcpResourcesTool\" row. Seen on 1 local lines."
+    "note": "Named in ToolPhrases.swift. Seen on 1 local lines."
   },
   "tool:Monitor": {
     "status": "handled",
@@ -4545,9 +4544,10 @@
     "note": "Found in the desktop app bundle. Session availability unverified."
   },
   "tool:mcp__ccd_connectors__session_connectors_status": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Its own list_mcp_servers reports each MCP server's status and tool count.",
+    "partial": true
   },
   "tool:mcp__ccd_connectors__set_session_connector_enabled": {
     "status": "ignored",
@@ -4702,9 +4702,10 @@
     "note": "Found in the desktop app bundle. Session availability unverified."
   },
   "tool:mcp__ccd_session_mgmt__export_transcript": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Theseus has a dedicated tool-row label but does not host the tool. Its own export_transcript writes the main thread to a new Markdown file.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__get_session": {
     "status": "handled",
@@ -4757,9 +4758,10 @@
     "partial": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_fast_mode": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Theseus does not host the tool. Its own set_fast_mode turns this session's fast mode on or off.",
+    "partial": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_model": {
     "status": "handled",
