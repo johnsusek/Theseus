@@ -1,10 +1,54 @@
+import ClaudeEngine
 import Foundation
 import Subprocess
+import System
 
 /// Lists the account's hosted artifacts with the Claude Code sign-in from the Keychain.
-/// The token is read for each fetch and never kept, logged or refreshed: a refresh rotates the refresh token the CLI holds and can sign it out.
+/// The token is read for each fetch and never kept or logged. Theseus never refreshes it itself, since a refresh rotates the refresh token
+/// the CLI holds and two programs refreshing can sign the CLI out; an expired token is renewed by the CLI.
 enum ArtifactsClient {
   static func fetch() async throws(ArtifactsFailure) -> [ArtifactRow] {
+    do {
+      return try await fetchOnce()
+    } catch .signInExpired {
+      await renewSignIn()
+      return try await fetchOnce()
+    }
+  }
+
+  /// `/usage` makes the CLI call the API without a model turn, which refreshes and stores an expired token. No session is saved and no
+  /// settings are read, so nothing shows up in History and no hooks run. Failures are only logged: the retry that follows reports them.
+  private static func renewSignIn() async {
+    do {
+      let installation = try await ClaudeInstallation.locate()
+      let arguments: Arguments = ["-p", "/usage", "--no-session-persistence", "--setting-sources", ""]
+
+      let renewed = try await withThrowingTaskGroup(of: Bool.self) { group in
+        group.addTask {
+          let result = try await run(.path(FilePath(installation.executable.path)), arguments: arguments, environment: .inherit.updating(["PATH": installation.searchPath]), workingDirectory: FilePath(FileManager.default.temporaryDirectory.path), output: .discarded, error: .string(limit: 1 << 12))
+
+          if !result.terminationStatus.isSuccess { log.error("claude -p /usage failed while renewing the sign-in: \(result.standardError, privacy: .public)") }
+
+          return result.terminationStatus.isSuccess
+        }
+
+        group.addTask {
+          try await Task.sleep(for: .seconds(30))
+          log.error("claude -p /usage took over 30 seconds while renewing the sign-in")
+          return false
+        }
+
+        defer { group.cancelAll() }
+        return try await group.next() ?? false
+      }
+
+      if renewed { log.info("Renewed the Claude Code sign-in for the artifact list") }
+    } catch {
+      log.error("Could not run claude to renew the sign-in: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  private static func fetchOnce() async throws(ArtifactsFailure) -> [ArtifactRow] {
     let token = try await accessToken()
 
     do {

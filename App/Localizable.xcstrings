@@ -183,7 +183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Claude Code sign-in has expired. Use any session to renew it, then retry."
+            "value": "The Claude Code sign-in has expired and could not be renewed. Run claude auth login in Terminal, then retry."
           }
         }
       }
