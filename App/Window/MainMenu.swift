@@ -174,7 +174,10 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       .separator(),
       item(.menuViewerBack, #selector(Viewer.viewerBack(_:))),
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:))),
-      item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r")
+      item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r"),
+      .separator(),
+      item(.viewerItemCopyAddress, #selector(Viewer.copyItemAddress(_:))),
+      item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:)))
     ]),
     submenu(servers),
     submenu(history),
@@ -220,6 +223,8 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
   window.items = [
     item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
     item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
+    .separator(),
+    item(.menuWindowArtifacts, #selector(AppDelegate.showArtifacts(_:)), "a", [.command, .shift]),
     .separator(),
     item(.menuWindowBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
   ]

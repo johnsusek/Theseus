@@ -111,6 +111,7 @@ targets:
     platform: macOS
     sources:
       - path: Tests
+      - path: App/Artifacts/ArtifactList.swift
       - path: App/Browser/BrowserAddress.swift
       - path: App/Browser/BrowserKeys.swift
       - path: App/Prompt/Favorites.swift

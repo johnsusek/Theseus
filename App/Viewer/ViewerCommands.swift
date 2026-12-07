@@ -167,6 +167,8 @@ extension Viewer: NSMenuItemValidation {
       return selected?.kind == .page
     case #selector(saveViewerFile(_:)):
       return canSaveViewerFile
+    case #selector(copyItemAddress(_:)), #selector(openItemInBrowser(_:)):
+      return target(menuItem)?.kind == .page && (isOnScreen || menuItem.representedObject != nil)
     case #selector(showItemInConversation(_:)):
       return target(menuItem)?.turn != nil
     default:

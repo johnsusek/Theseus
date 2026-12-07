@@ -94,7 +94,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   /// The installed Safari's name in a user agent, since without a Safari version some sites serve their fallback for unknown browsers.
   /// Nil keeps WebKit's own, which names no browser.
-  private static let safariName: String? = {
+  static let safariName: String? = {
     let safari = URL(filePath: "/Applications/Safari.app")
     guard let version = Bundle(url: safari)?.infoDictionary?["CFBundleShortVersionString"] as? String else {
       log.error("Could not read Safari's version from \(safari.path, privacy: .public), so pages see WebKit's user agent without one")
