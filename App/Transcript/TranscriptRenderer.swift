@@ -72,9 +72,12 @@ struct TranscriptRenderer {
       if !bubble.isEmpty { bubble[0].restyle { $0.paragraphSpacingBefore += 6 } }
 
       return [promptAttachments(images, files: files)] + bubble
-    case .notice(let symbol, let text, _):
+    case .notice(let symbol, let text, _, let link):
       let content = NSMutableAttributedString(attributedString: TranscriptStyle.symbol(symbol, pointSize: 11, in: TranscriptStyle.callout))
       content.append(TranscriptStyle.text("  " + text, font: TranscriptStyle.callout, color: .secondaryLabelColor))
+
+      if let link { content.addAttributes(Markdown.linkAttributes(link), range: NSRange(location: content.length - (text as NSString).length, length: (text as NSString).length)) }
+
       return [line(content)]
     case .reply(let text), .thought(let text):
       return Markdown.paragraphs(text, style: MarkdownStyle(font: TranscriptStyle.font, lineSpacing: TranscriptStyle.lineSpacing, width: columnWidth))

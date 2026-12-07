@@ -107,7 +107,7 @@ struct TranscriptElement: Equatable, Identifiable {
     /// sent, their paths on a line ahead of the text. A long one shows only its start until it is expanded.
     case prompt(String, images: [Thumbnail], files: [URL] = [], source: String? = nil, isExpanded: Bool = false)
     /// A turn something other than a person started, or a line about the conversation itself, such as its compaction, with no `source`.
-    case notice(symbol: String, text: String, source: String)
+    case notice(symbol: String, text: String, source: String, link: URL? = nil)
     /// Markdown.
     case reply(String)
     /// A thinking block's text, which reads as prose like a reply.
@@ -403,6 +403,8 @@ struct TranscriptBuilder {
     case compaction(id: String, trigger: String?)
     /// The CLI's own message that a usage limit stopped the turn.
     case limit(id: String, text: String)
+    /// A line the CLI wrote for the user, as `notice(_:_:)` words it.
+    case notice(id: String, symbol: String, text: String, source: String, link: URL?)
     case tool(id: String, name: String, input: JSONValue, call: ToolCall?)
     /// An answered AskUserQuestion.
     case question(id: String, call: ToolCall)
@@ -826,11 +828,10 @@ struct TranscriptBuilder {
     // A notification that lands mid-turn has no origin, so its tags are dropped here too.
     var prompt = prompt.replacing(/<(system-reminder|task-notification|local-command-caveat)>[\s\S]*?<\/\1>/, with: "").withoutPasteTags
 
-    if let output = prompt.firstMatch(of: /<local-command-(stdout|stderr)>([\s\S]*?)<\/local-command-\1>/) {
-      let text = String(output.2).replacing(/\u{1B}\[[0-9;]*[A-Za-z]/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !text.isEmpty else { return nil }
+    if let output = commandOutput(prompt) {
+      guard !output.isEmpty else { return nil }
 
-      return .notice(symbol: "terminal", text: oneLine(text, limit: 120), source: text)
+      return .notice(symbol: "terminal", text: oneLine(output, limit: 120), source: output)
     }
 
     if let name = prompt.firstMatch(of: /<command-name>([^<]*)<\/command-name>/) {
@@ -861,11 +862,46 @@ struct TranscriptBuilder {
     return .notice(symbol: symbol, text: oneLine(line.replacing(/<[^>]+>/, with: ""), limit: 120), source: prompt)
   }
 
+  /// What a local slash command printed, without its color codes. Nil for text that holds no output; a CLI before the `local_command`
+  /// line wrote it as a prompt.
+  private func commandOutput(_ text: String) -> String? {
+    guard let output = text.firstMatch(of: /<local-command-(stdout|stderr)>([\s\S]*?)<\/local-command-\1>/) else { return nil }
+
+    return String(output.2).replacing(/\u{1B}\[[0-9;]*[A-Za-z]/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  /// How a line the CLI wrote for the user reads: "Connection lost while your computer was asleep · retry 2 of 10", a note such as an idle
+  /// compaction, a local command's output, or "Pull request owner/repo#12", which links to it. Nil for a line with nothing to show.
+  private func notice(_ type: String, _ line: JSONValue) -> (symbol: String, text: String, source: String, link: URL?)? {
+    switch type {
+    case "api_error":
+      guard let error = line["error"]?["formatted"]?.string ?? line["error"]?["message"]?.string else { return nil }
+
+      let retry = line["retryAttempt"]?.int.flatMap { attempt in line["maxRetries"]?.int.map { "retry \(attempt) of \($0)" } }
+      return ("exclamationmark.triangle", [error, retry].compactMap { $0 }.joined(separator: " \u{B7} "), "", nil)
+    case "informational":
+      guard let text = line["content"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+
+      return ("info.circle", oneLine(text, limit: 120), text, nil)
+    case "local_command":
+      guard let output = commandOutput(line["content"]?.string ?? ""), !output.isEmpty else { return nil }
+
+      return ("terminal", oneLine(output, limit: 120), output, nil)
+    case "pr-link":
+      guard let number = line["prNumber"]?.int, let repository = line["prRepository"]?.string, let link = line["prUrl"]?.string.flatMap(URL.init(string:)) else { return nil }
+
+      return ("arrow.triangle.pull", "Pull request \(repository)#\(number)", link.absoluteString, link)
+    default:
+      return nil
+    }
+  }
+
   /// A turn's items, then the blocks still streaming. An item's id is its place in the turn,
   /// so a streamed block keeps its id, and its text in the view, when its frame arrives.
   /// Text from a message in `limits` shows as a notice.
   private func entries(turnId: String, items: [TurnItem], streaming: [StreamingMessage.Block], limits: Set<String>, context: Context) -> [Entry] {
     var entries: [Entry] = []
+    var retryId: String?
 
     for (index, item) in items.enumerated() {
       let id = "\(turnId)/\(index)"
@@ -899,6 +935,15 @@ struct TranscriptBuilder {
         entries.append(.prompt(id: id, text: blocks.text, images: images, paths: context.attachedPaths[String(item.id.prefix { $0 != "#" })] ?? [], origin: origin, handback: handback))
       case .compaction(let trigger):
         entries.append(.compaction(id: id, trigger: trigger))
+      case .notice(let type, let line):
+        guard let notice = notice(type, line) else { break }
+
+        // A request retried several times reads as its last retry.
+        if type == "api_error", case .notice(let lastId, _, _, _, _)? = entries.last, lastId == retryId { entries.removeLast() }
+
+        if type == "api_error" { retryId = id }
+
+        entries.append(.notice(id: id, symbol: notice.symbol, text: notice.text, source: notice.source, link: notice.link))
       }
     }
 
@@ -1049,6 +1094,8 @@ struct TranscriptBuilder {
       built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "arrow.down.right.and.arrow.up.left", text: trigger == "auto" ? "Conversation compacted automatically" : "Conversation compacted", source: "")))
     case .limit(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "hourglass", text: text.trimmingCharacters(in: .whitespacesAndNewlines), source: "")))
+    case .notice(let id, let symbol, let text, let source, let link):
+      built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: symbol, text: text, source: source, link: link)))
     case .question(let id, let call):
       question(id: id, call: call, into: &built, context: context)
     case .review(let id, let call):

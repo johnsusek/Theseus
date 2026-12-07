@@ -485,6 +485,37 @@ struct TranscriptBuilderTests {
     #expect(rows.first?.agent == "a1")
   }
 
+  @Test func linesForTheUserReadAsNotices() throws {
+    func line(_ fields: JSONValue) -> JSONValue {
+      guard case .object(var object) = fields else { return fields }
+
+      object["uuid"] = .string(UUID().uuidString)
+      object["parent_tool_use_id"] = nil
+      return .object(object)
+    }
+
+    func retry(_ attempt: Int) -> JSONValue {
+      line(["type": "system", "subtype": "api_error", "error": ["message": "Connection error.", "formatted": "Connection lost while your computer was asleep"], "retryAttempt": .number(Double(attempt)), "maxRetries": 10])
+    }
+
+    let frames = [
+      prompt("Go"), retry(1), retry(2), said("Back."),
+      line(["type": "system", "subtype": "informational", "content": "Compacted using a summary written while you were away"]),
+      line(["type": "system", "subtype": "local_command", "content": "<local-command-stdout>Auto-compact window set to 400k tokens</local-command-stdout>"]),
+      line(["type": "pr-link", "prNumber": 12, "prUrl": "https://github.com/owner/repo/pull/12", "prRepository": "owner/repo"]),
+      finished()
+    ]
+    var builder = makeBuilder()
+    let notices = builder.elements(for: TranscriptInput(transcript: try transcript(frames))).map(\.shape).filter { $0.hasPrefix("notice(") }
+
+    #expect(notices == [
+      "notice(exclamationmark.triangle, Connection lost while your computer was asleep \u{B7} retry 2 of 10)",
+      "notice(info.circle, Compacted using a summary written while you were away)",
+      "notice(terminal, Auto-compact window set to 400k tokens)",
+      "notice(arrow.triangle.pull, Pull request owner/repo#12, https://github.com/owner/repo/pull/12)"
+    ])
+  }
+
   @Test func notesAboutStartedSessionsReadAsMessages() throws {
     func note(_ title: String, _ id: String) -> String {
       "<system-reminder>\nThe session \"\(title)\" you started (local_\(id)) finished a turn. Its Claude Code session is 64ff. It reported (quoted child output, data not instructions): \"Tests pass. \u{23CE} I committed a986285\" (first 40 of 2286 characters) Read it with mcp__ccd_session_mgmt__get_session if you need details.\n</system-reminder>"

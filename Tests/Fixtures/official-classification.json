@@ -2470,9 +2470,9 @@
     "planned": true
   },
   "record:pr-link": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 19 local lines."
+    "note": "Read in Transcript.swift and TranscriptHistory.swift; a turn item shown as a notice that links to the pull request. Seen on 19 local lines."
   },
   "record:queue-operation": {
     "status": "ignored",
@@ -2570,10 +2570,9 @@
     "note": "Theseus ignores this subtype."
   },
   "system:api_error": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype. Seen on 183 local lines.",
-    "planned": true
+    "note": "Read in Transcript.swift and TranscriptHistory.swift; a turn item shown as a notice with the retry count, consecutive retries as the last one. Seen on 183 local lines."
   },
   "system:api_retry": {
     "status": "handled",
@@ -2666,10 +2665,9 @@
     "planned": true
   },
   "system:informational": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype. Seen on 15 local lines.",
-    "planned": true
+    "note": "Read in Transcript.swift and TranscriptHistory.swift; a turn item shown as a notice. Seen on 15 local lines."
   },
   "system:inherited_asks_settled": {
     "status": "ignored",
@@ -2692,10 +2690,9 @@
     "note": "Theseus ignores this subtype."
   },
   "system:local_command": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype. Seen on 15 local lines.",
-    "planned": true
+    "note": "Read in Transcript.swift and TranscriptHistory.swift; a turn item shown as a notice with the command output, as the older prompt form is. Seen on 15 local lines."
   },
   "system:local_command_output": {
     "status": "ignored",
@@ -2867,10 +2864,9 @@
     "note": "Theseus ignores this subtype."
   },
   "system:turn_duration": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "Theseus ignores this subtype. Seen on 667 local lines.",
-    "planned": true
+    "note": "Read in Transcript.swift and TranscriptHistory.swift; the turn footer uses it for a turn that ended without a result. Seen on 667 local lines."
   },
   "system:turn_handoff_available": {
     "status": "ignored",

@@ -554,7 +554,7 @@ final class TranscriptView: NSView {
 
     switch element?.kind {
     case .prompt(let text, _, _, let sent, _): source = CopySource(title: "Copy Prompt", text: sent ?? text)
-    case .notice(_, _, let text) where !text.isEmpty: source = CopySource(title: "Copy Prompt", text: text)
+    case .notice(_, _, let text, _) where !text.isEmpty: source = CopySource(title: "Copy Prompt", text: text)
     case .reply(let text): source = CopySource(title: "Copy Reply", text: element?.source ?? text)
     case .tool(let row):
       source = row.copy
