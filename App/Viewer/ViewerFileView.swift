@@ -1,6 +1,4 @@
 import AppKit
-import UniformTypeIdentifiers
-import WebKit
 
 /// An editor for one file's draft: plain text with syntax colors, or Markdown with live styling.
 @MainActor protocol ViewerEditorView: NSView {
@@ -16,13 +14,12 @@ extension ViewerSourceView: ViewerEditorView {
 }
 
 /// Shows the selected file and keeps each open editor's draft, selection and undo history.
-final class ViewerFileView: NSView, WKNavigationDelegate {
+final class ViewerFileView: NSView {
   private static let markdownExtensions: Set = ["md", "markdown", "mdown", "mkd"]
 
   private final class Editor {
     let draft: ViewerFileDraft
     let view: any ViewerEditorView
-    var isEditing = true
     var hasConflict = false
 
     init(draft: ViewerFileDraft, view: any ViewerEditorView) {
@@ -33,49 +30,24 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
 
   private var url: URL?
   var onChange: (URL) -> Void = { _ in }
-  var onEditingChange: () -> Void = {}
+  var onDraftChange: () -> Void = {}
   var onFind: (Any?) -> Void = { _ in }
-  /// A link to show in the Viewer.
-  var onLink: (ViewerTarget) -> Void = { _ in }
-  /// The file's context menu, above WebKit's for Markdown.
   var menuItems: () -> [NSMenuItem] = { [] }
-  private let pages = MarkdownSchemeHandler()
-  private lazy var webView = markdownView()
   private let quickLook = ViewerQuickLookView()
-  private var preview: ViewerSourceView?
+  private lazy var readOnlySource = sourceView()
   private var editors: [String: Editor] = [:]
   private var shown: NSView?
-  private var presentingMarkdown = false
-  private let missing = ViewerPlaceholder()
+  private let placeholder = ViewerPlaceholder()
   private lazy var conflict = conflictLabel()
   private var watch: DispatchSourceFileSystemObject?
   private var reloading: Task<Void, Never>?
-  private var updatingMarkdown: Task<Void, Never>?
   private var isMissing = false
-  private var isWritableText = false
 
   private var editor: Editor? { url.flatMap { editors[$0.path] } }
-  private var isMarkdown: Bool { url.map { Self.markdownExtensions.contains($0.pathExtension.lowercased()) } ?? false }
-  var canFind: Bool { presentingMarkdown || shown is any ViewerEditorView }
+  var canFind: Bool { shown is any ViewerEditorView }
   var focusView: NSView { (shown as? any ViewerEditorView)?.editingText ?? shown ?? self }
-  var canEdit: Bool { isWritableText || editor?.draft.isDirty == true }
-  var isEditing: Bool { editor?.isEditing == true }
+  var isEditing: Bool { editor != nil }
   var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }
-
-  /// The page's own scripts are off; GitHub's additions run in the app's script world.
-  private func markdownView() -> ViewerWebView {
-    let configuration = WKWebViewConfiguration()
-
-    configuration.setURLSchemeHandler(pages, forURLScheme: MarkdownPage.scheme)
-    configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-    MarkdownPage.scripts.forEach(configuration.userContentController.addUserScript)
-
-    let webView = ViewerWebView(frame: .zero, configuration: configuration)
-    webView.navigationDelegate = self
-    webView.menuItems = { [unowned self] in menuItems() }
-    webView.setAccessibilityLabel(String(localized: .viewerFile))
-    return webView
-  }
 
   private func sourceView() -> ViewerSourceView {
     let source = ViewerSourceView()
@@ -118,59 +90,47 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
     watchFile()
   }
 
-  func reload() { load(keepingScroll: true) }
-
-  func beginEditing() throws {
+  func reload(discardingDraft: Bool = false) {
     guard let url else { return }
 
-    if let editor {
-      editor.isEditing = true
-    } else {
-      let draft = try ViewerFileDraft(contentsOf: url)
-      let view: any ViewerEditorView
+    if discardingDraft { editors.removeValue(forKey: url.path) }
 
-      if isMarkdown {
-        let markdown = ViewerMarkdownEditor(text: draft.text, documentId: url.path)
-        markdown.menuItems = { [weak self] in self?.menuItems() ?? [] }
-        view = markdown
-      } else {
-        let source = (shown as? ViewerSourceView) ?? sourceView()
+    load(keepingScroll: true)
+    watchFile()
 
-        if source === preview { preview = nil }
-
-        if source !== shown || !source.textView.string.utf8.elementsEqual(draft.text.utf8) {
-          source.show(draft.text, language: Self.language(of: url), keepingScroll: source === shown)
-        }
-
-        view = source
-      }
-
-      let editor = Editor(draft: draft, view: view)
-
-      view.onEdit = { [weak self, weak editor] text in
-        guard let self, let editor else { return }
-
-        let wasDirty = editor.draft.isDirty
-        editor.draft.text = text
-
-        if editor.draft.isDirty != wasDirty {
-          updateConflict()
-          onEditingChange()
-        }
-      }
-      editors[url.path] = editor
-    }
-
-    present(url, keepingScroll: true)
-    onEditingChange()
+    if discardingDraft { onDraftChange() }
   }
 
-  func showPreview() {
-    guard let url, let editor else { return }
+  private func openEditor(for draft: ViewerFileDraft) {
+    let url = draft.url
+    let view: any ViewerEditorView
 
-    editor.isEditing = false
-    present(url, keepingScroll: true)
-    onEditingChange()
+    if Self.markdownExtensions.contains(url.pathExtension.lowercased()) {
+      let markdown = ViewerMarkdownEditor(text: draft.text, documentId: url.path)
+      markdown.menuItems = { [weak self] in self?.menuItems() ?? [] }
+      view = markdown
+    } else {
+      let source = sourceView()
+      source.textView.isEditable = true
+      source.show(draft.text, language: Self.language(of: url), keepingScroll: false)
+      view = source
+    }
+
+    let editor = Editor(draft: draft, view: view)
+
+    view.onEdit = { [weak self, weak editor] text in
+      guard let self, let editor else { return }
+
+      let wasDirty = editor.draft.isDirty
+      editor.draft.text = text
+
+      if editor.draft.isDirty != wasDirty {
+        updateConflict()
+        onDraftChange()
+      }
+    }
+    editors[url.path] = editor
+    display(view)
   }
 
   func saveDraft(at url: URL) throws {
@@ -182,7 +142,6 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
       if (error as? ViewerFileDraft.Failure) == .changedOnDisk {
         editor.hasConflict = true
         updateConflict()
-        onEditingChange()
       }
 
       throw error
@@ -195,92 +154,65 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
 
     updateConflict()
     onChange(url)
-    onEditingChange()
+    onDraftChange()
   }
 
   func closeDraft(at url: URL) {
-    guard editors.removeValue(forKey: url.path) != nil else { return }
+    editors.removeValue(forKey: url.path)
+    guard self.url?.path == url.path else { return }
 
-    if self.url?.path == url.path { load(keepingScroll: true) }
-
-    onEditingChange()
+    self.url = nil
+    stop()
+    shown?.removeFromSuperview()
+    shown = nil
   }
 
   /// Reads a disk change into a clean draft. Local edits survive even if the path disappears.
   private func load(keepingScroll: Bool) {
     guard let url else { return }
 
-    let before = (canEdit, isEditing, editor?.hasConflict)
     isMissing = !FileManager.default.fileExists(atPath: url.path)
-    isWritableText = !isMissing && ViewerFileDraft.canEdit(url)
 
     if let editor {
       do {
         if try editor.draft.refreshFromDisk() { editor.view.reload(editor.draft.text) }
 
         editor.hasConflict = false
+
+        if !editor.draft.isDirty, !editor.draft.isWritable { editors.removeValue(forKey: url.path) }
       } catch {
         if editor.draft.isDirty { editor.hasConflict = true } else { editors.removeValue(forKey: url.path) }
       }
     }
 
     present(url, keepingScroll: keepingScroll)
-
-    if before != (canEdit, isEditing, editor?.hasConflict) { onEditingChange() }
+    updateConflict()
   }
 
   private func present(_ url: URL, keepingScroll: Bool) {
-    updatingMarkdown?.cancel()
-    let wasMarkdown = presentingMarkdown
-    presentingMarkdown = false
-    pages.source = nil
-    updateConflict()
-
-    if let editor, editor.isEditing || (!isMarkdown && (!isMissing || editor.draft.isDirty)) {
-      (editor.view as? ViewerSourceView)?.textView.isEditable = editor.isEditing
-      return display(editor.view)
-    }
-
-    if isMarkdown, !isMissing || editor?.draft.isDirty == true {
-      let updateInPlace = keepingScroll && wasMarkdown && !webView.isLoading
-      presentingMarkdown = true
-      pages.document = url
-      pages.source = editor?.draft.isDirty == true ? editor?.draft.text : nil
-      display(webView)
-
-      if !updateInPlace {
-        webView.load(URLRequest(url: MarkdownPage.address(of: url)))
-        return
-      }
-
-      let source = pages.source ?? (try? String(contentsOf: url, encoding: .utf8))
-      let body = source.map(MarkdownPage.body) ?? String(localized: .viewerFileUnreadable(path: url.path))
-
-      updatingMarkdown = Task { [weak self] in
-        guard let self, !Task.isCancelled else { return }
-        _ = try? await webView.callAsyncJavaScript("update(html)", arguments: ["html": body], contentWorld: .defaultClient)
-      }
-      return
-    }
+    if let editor { return display(editor.view) }
 
     if isMissing {
       log.error("The Viewer's file \(url.path, privacy: .public) is gone")
-      missing.show(symbol: "doc.questionmark", title: String(localized: .viewerFileMissing), detail: url.path)
-      return display(missing)
+      placeholder.show(symbol: "doc.questionmark", title: String(localized: .viewerFileMissing), detail: url.path)
+      return display(placeholder)
     }
 
-    if let language = Self.language(of: url), UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) != true,
-       let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-       values.isRegularFile == true, let size = values.fileSize, size <= ViewerSourceView.largestHighlight,
-       let text = try? String(contentsOf: url, encoding: .utf8) {
-      let source = preview ?? sourceView()
-      preview = source
-      source.show(text, language: language, keepingScroll: keepingScroll && shown === source)
-      return display(source)
-    }
+    do {
+      let draft = try ViewerFileDraft(contentsOf: url)
 
-    display(quickLook)
-    quickLook.show(url)
+      if draft.isWritable { return openEditor(for: draft) }
+
+      readOnlySource.show(draft.text, language: Self.language(of: url), keepingScroll: keepingScroll && shown === readOnlySource)
+      display(readOnlySource)
+    } catch ViewerFileDraft.Failure.unsupported {
+      display(quickLook)
+      quickLook.show(url)
+    } catch {
+      log.error("Could not read the Viewer's file \(url.path, privacy: .public): \(error)")
+      placeholder.show(symbol: "doc.questionmark", title: String(localized: .viewerFileUnreadable(path: url.path)), detail: error.localizedDescription)
+      display(placeholder)
+    }
   }
 
   private func display(_ view: NSView) {
@@ -322,7 +254,6 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
     watch?.cancel()
     watch = nil
     reloading?.cancel()
-    updatingMarkdown?.cancel()
     quickLook.clear()
   }
 
@@ -350,7 +281,7 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
     watch = source
   }
 
-  /// Waits for a burst of writes to settle before reading the file again. Markdown swaps the article in place, so the scroll position stays.
+  /// Waits for a burst of writes to settle before reading the file again.
   private func fileChanged() {
     reloading?.cancel()
     reloading = Task { [weak self] in
@@ -363,53 +294,9 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
     }
   }
 
-  /// In-page anchors scroll. A web link shows in the Viewer, and so does a path link, resolved against the shown file's folder; a folder
-  /// opens in Finder. Command-click opens the link in its default app instead.
-  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-    guard let link = action.request.url else { return .cancel }
-    guard action.navigationType == .linkActivated else { return link.scheme == MarkdownPage.scheme ? .allow : .cancel }
-
-    let isCommand = action.modifierFlags.contains(.command)
-    let string = link.scheme == MarkdownPage.scheme ? link.path(percentEncoded: false) : link.absoluteString
-
-    guard let url, let target = FilePaths.target(ofLink: string, in: url.deletingLastPathComponent()) else {
-      if isCommand || !["http", "https"].contains(link.scheme?.lowercased()) {
-        NSWorkspace.shared.open(link)
-      } else {
-        onLink(.page(link.absoluteString))
-      }
-
-      return .cancel
-    }
-
-    if target == url.standardizedFileURL { return .allow }
-
-    var isFolder: ObjCBool = false
-
-    if !FileManager.default.fileExists(atPath: target.path, isDirectory: &isFolder) {
-      NSSound.beep()
-    } else if isFolder.boolValue || isCommand {
-      NSWorkspace.shared.open(target)
-    } else {
-      onLink(.file(target))
-    }
-
-    return .cancel
-  }
-
-  /// Finds the next or previous match in a Markdown or code file, wrapping around its end.
+  /// Finds the next or previous match in a text file, wrapping around its end.
   func find(_ text: String, backwards: Bool) {
-    guard canFind, !text.isEmpty else { return }
-    guard !presentingMarkdown else {
-      let configuration = WKFindConfiguration()
-      configuration.backwards = backwards
-
-      return webView.find(text, configuration: configuration) { result in
-        if !result.matchFound { NSSound.beep() }
-      }
-    }
-
-    guard let codeText = (shown as? any ViewerEditorView)?.editingText else { return }
+    guard !text.isEmpty, let codeText = (shown as? any ViewerEditorView)?.editingText else { return }
 
     let source = codeText.string as NSString
     let selected = codeText.selectedRange()

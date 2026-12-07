@@ -46,27 +46,19 @@ final class ViewerFileDraft {
 
   // String equality ignores differences between canonically equivalent Unicode sequences. Saving must preserve the bytes.
   var isDirty: Bool { !text.utf8.elementsEqual(baseline.text.utf8) }
+  var isWritable: Bool {
+    let manager = FileManager.default
+    let destination = baseline.destination
+
+    return manager.isWritableFile(atPath: destination.path) && manager.isWritableFile(atPath: destination.deletingLastPathComponent().path)
+  }
 
   init(contentsOf url: URL) throws {
     let snapshot = try Self.snapshot(at: url)
 
-    try Self.requireWritable(snapshot.destination)
     self.url = url
     baseline = snapshot
     text = snapshot.text
-  }
-
-  /// A quick check for menu validation. Opening the editor validates the entire file.
-  static func canEdit(_ url: URL) -> Bool {
-    guard let (destination, handle, status) = try? openFile(at: url),
-          (try? requireWritable(destination)) != nil,
-          let sample = try? handle.read(upToCount: sampleLimit) ?? Data(),
-          hasTextBytes(sample) else { return false }
-
-    if String(data: sample, encoding: .utf8) != nil { return true }
-
-    // The sample may end in the middle of a UTF-8 scalar.
-    return status.st_size > sample.count && (1...3).contains { String(data: sample.dropLast($0), encoding: .utf8) != nil }
   }
 
   /// Replaces the file only while it still matches the version loaded in the editor.
@@ -76,7 +68,8 @@ final class ViewerFileDraft {
     let destination = baseline.destination
     guard FileManager.default.fileExists(atPath: destination.path) else { throw Failure.changedOnDisk }
 
-    try Self.requireWritable(destination)
+    guard isWritable else { throw Failure.readOnly }
+
     let manager = FileManager.default
     let staging = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: destination, create: true)
     defer { try? manager.removeItem(at: staging) }
@@ -92,7 +85,8 @@ final class ViewerFileDraft {
     let current = try currentSnapshot()
     guard baseline.matches(current) else { throw Failure.changedOnDisk }
 
-    try Self.requireWritable(destination)
+    guard isWritable else { throw Failure.readOnly }
+
     _ = try manager.replaceItemAt(destination, withItemAt: replacement)
     let savedIdentity = (try? Self.status(at: destination)).map(Identity.init) ?? replacementIdentity
     baseline = Snapshot(destination: destination, identity: savedIdentity, bytes: bytes, text: text)
@@ -121,7 +115,11 @@ final class ViewerFileDraft {
 
   private static func snapshot(at url: URL) throws -> Snapshot {
     let (destination, handle, before) = try openFile(at: url)
-    let bytes = try handle.readToEnd() ?? Data()
+    var bytes = try handle.read(upToCount: sampleLimit) ?? Data()
+    guard hasTextBytes(bytes) else { throw Failure.unsupported }
+
+    if let remainder = try handle.readToEnd() { bytes.append(remainder) }
+
     let after = try status(of: handle)
     let identity = Identity(before)
 
@@ -162,12 +160,6 @@ final class ViewerFileDraft {
 
   private static func hasTextBytes(_ bytes: Data) -> Bool {
     !bytes.contains { $0 < 32 && $0 != 9 && $0 != 10 && $0 != 12 && $0 != 13 }
-  }
-
-  private static func requireWritable(_ url: URL) throws {
-    let manager = FileManager.default
-    guard manager.isWritableFile(atPath: url.path),
-          manager.isWritableFile(atPath: url.deletingLastPathComponent().path) else { throw Failure.readOnly }
   }
 
   private static func status(of handle: FileHandle) throws -> stat {

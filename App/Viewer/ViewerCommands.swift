@@ -65,23 +65,6 @@ extension Viewer: NSMenuItemValidation {
     if webView.isLoading { webView.stopLoading() } else { webView.reload() }
   }
 
-  private var canToggleViewerFileEditing: Bool {
-    isOnScreen && selected?.kind == .file && (viewController.canEditFile || viewController.isEditingFile)
-  }
-
-  private var fileEditingCommandTitle: LocalizedStringResource { viewController.isEditingFile ? .menuViewerPreviewFile : .menuViewerEditFile }
-
-  @objc func toggleViewerFileEditing(_ sender: Any?) {
-    guard canToggleViewerFileEditing else { return }
-    guard !viewController.isEditingFile else { return viewController.previewFile() }
-
-    do {
-      try beginFileEditing()
-    } catch {
-      showError(error, as: String(localized: .viewerEditFileFailed), on: conversation.window)
-    }
-  }
-
   private var canSaveViewerFile: Bool {
     isOnScreen && selectedId.flatMap(dirtyFileDraftURL(for:)) != nil
   }
@@ -127,8 +110,6 @@ extension Viewer: NSMenuItemValidation {
     var entries: [(LocalizedStringResource, Selector)] = [(.viewerItemShowInConversation, #selector(showItemInConversation(_:)))]
 
     if item.kind == .page { entries.insert(contentsOf: [(.viewerItemCopyAddress, #selector(copyItemAddress(_:))), (.viewerItemOpenInBrowser, #selector(openItemInBrowser(_:)))], at: 0) }
-
-    if id == selectedId, canToggleViewerFileEditing { entries.insert((fileEditingCommandTitle, #selector(toggleViewerFileEditing(_:))), at: 0) }
 
     let own = entries.map { title, action in
       let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
@@ -184,9 +165,6 @@ extension Viewer: NSMenuItemValidation {
 
       menuItem.title = String(localized: shownPage?.webView.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
       return selected?.kind == .page
-    case #selector(toggleViewerFileEditing(_:)):
-      menuItem.title = String(localized: fileEditingCommandTitle)
-      return canToggleViewerFileEditing
     case #selector(saveViewerFile(_:)):
       return canSaveViewerFile
     case #selector(showItemInConversation(_:)):

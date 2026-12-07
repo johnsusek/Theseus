@@ -26,7 +26,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge, before the files sidebar's toggle.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .context, .flexibleSpace, .planUsage, .uncommitted, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerEditFile, .viewerNewTab, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .context, .flexibleSpace, .planUsage, .uncommitted, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)

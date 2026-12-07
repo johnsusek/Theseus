@@ -34,15 +34,13 @@ struct ViewerFileDraftTests {
       let contents = String(repeating: "a", count: 4095) + "🧪"
       try Data(contents.utf8).write(to: text)
 
-      #expect(ViewerFileDraft.canEdit(text))
       #expect(try ViewerFileDraft(contentsOf: text).text == contents)
-      #expect(!ViewerFileDraft.canEdit(folder))
+      #expect(throws: ViewerFileDraft.Failure.unsupported) { try ViewerFileDraft(contentsOf: folder) }
 
       for (name, bytes) in [("binary", Data([65, 0, 66])), ("broken.txt", Data([0xC3, 0x28]))] {
         let file = folder.appending(path: name)
         try bytes.write(to: file)
 
-        #expect(!ViewerFileDraft.canEdit(file))
         #expect(throws: ViewerFileDraft.Failure.unsupported) { try ViewerFileDraft(contentsOf: file) }
       }
     }
@@ -54,7 +52,6 @@ struct ViewerFileDraftTests {
       let file = folder.appending(path: "image.svg")
       try Data("<svg/>".utf8).write(to: file)
 
-      #expect(!ViewerFileDraft.canEdit(file))
       #expect(throws: ViewerFileDraft.Failure.unsupported) { try ViewerFileDraft(contentsOf: file) }
     }
   }

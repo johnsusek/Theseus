@@ -53,14 +53,11 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     content.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
-    content.file.onLink = { [unowned self] target in viewer?.show(target) }
-    content.file.onEditingChange = { [unowned self] in
-      if let viewer {
-        viewer.updateFileDraftIndicators()
-        strip.group = viewer.tabs.group
-      }
+    content.file.onDraftChange = { [unowned self] in
+      guard let viewer else { return }
 
-      refreshToolbar()
+      viewer.fileDraftDidChange()
+      strip.group = viewer.tabs.group
     }
     content.file.onFind = { [unowned self] sender in performTextFinderAction(sender) }
     findBar.onFind = { [unowned self] text, backwards in find(text, backwards: backwards) }
@@ -118,9 +115,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   }
 
   private func toolbarContent(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerToolbar.Content {
-    guard let selected else { return .empty }
-
-    if selected.kind == .file { return .file(canEdit: canEditFile, isEditing: isEditingFile) }
+    guard selected?.kind == .page else { return .tabs }
 
     guard let page = viewer.shownPage else { return .page(canGoBack: false, canGoForward: false) }
 
@@ -133,19 +128,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   // MARK: File editing
 
-  var canEditFile: Bool { content.file.canEdit }
-  var isEditingFile: Bool { content.file.isEditing }
   var dirtyFileDraftURLs: [URL] { content.file.dirtyDraftURLs }
-
-  func beginEditingFile() throws {
-    try content.file.beginEditing()
-    focusContent()
-  }
-
-  func previewFile() {
-    content.file.showPreview()
-    focusContent()
-  }
 
   func saveFileDraft(at url: URL) throws { try content.file.saveDraft(at: url) }
 
@@ -203,7 +186,11 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     Task { strip.beginEditing() }
   }
 
-  func reloadFile() { content.file.reload() }
+  func reloadFile(discardingDraft: Bool = false) {
+    content.file.reload(discardingDraft: discardingDraft)
+
+    if discardingDraft, content.file.isEditing { focusContent() }
+  }
 
   /// The file's icon on the start page while that shows.
   private func cell(for url: URL) -> ViewerIconItem? { content.home.cell(for: ViewerItems.fileId(url)) }

@@ -317,16 +317,7 @@ final class Viewer: NSObject {
     Task { [weak self] in
       guard let self, await viewController.confirmReloadingFile(draft, in: conversation.window), !isClosed, id == selectedId else { return }
 
-      let wasEditing = viewController.isEditingFile
-      viewController.closeFileDraft(at: draft)
-
-      if wasEditing, viewController.canEditFile {
-        do {
-          try viewController.beginEditingFile()
-        } catch {
-          showError(error, as: String(localized: .viewerEditFileFailed), on: conversation.window)
-        }
-      }
+      viewController.reloadFile(discardingDraft: true)
     }
   }
 
@@ -378,15 +369,13 @@ final class Viewer: NSObject {
     await viewController.confirmClosingFileDrafts(viewController.dirtyFileDraftURLs, in: window)
   }
 
-  func beginFileEditing() throws {
-    guard let selected, selected.kind == .file else { return }
-    try viewController.beginEditingFile()
+  func fileDraftDidChange() {
+    updateFileDraftIndicators()
+    guard let id = tabs.group.previewID, let item = item(id), dirtyFileDraftURL(for: id) != nil else { return }
 
-    if tabs.group.previewID == selected.id {
-      tabs.group.promote(selected.id)
-      keep(selected.entry)
-      refresh()
-    }
+    tabs.group.promote(id)
+    keep(item.entry)
+    save()
   }
 
   private func fileURL(for id: String) -> URL? {
@@ -410,7 +399,7 @@ final class Viewer: NSObject {
     return drafts.first { $0.path == url.path || $0.standardizedFileURL == url.standardizedFileURL }
   }
 
-  func updateFileDraftIndicators() {
+  private func updateFileDraftIndicators() {
     let drafts = viewController.dirtyFileDraftURLs
 
     for tab in tabs.group.items {
@@ -437,7 +426,11 @@ final class Viewer: NSObject {
 
       if !preview { keep(entry) }
 
+      let priorPreview = tabs.group.previewID
       tabs.open(tabItem(entry.id), preview: preview)
+
+      if let priorPreview, !tabs.contains(priorPreview) { releaseTabContents(priorPreview) }
+
       present(entry.id)
     }
 

@@ -7,19 +7,17 @@ extension NSToolbarItem.Identifier {
   static let viewerBack = NSToolbarItem.Identifier("viewerBack")
   static let viewerForward = NSToolbarItem.Identifier("viewerForward")
   static let viewerTabs = NSToolbarItem.Identifier("viewerTabs")
-  static let viewerEditFile = NSToolbarItem.Identifier("viewerEditFile")
   static let viewerNewTab = NSToolbarItem.Identifier("viewerNewTab")
 }
 
 /// The Viewer's items in a project window's toolbar, over the Viewer: back and forward
-/// for a page, its tabs, Edit File and New Tab. The address is the selected tab's field.
+/// for a page, its tabs and New Tab. The address is the selected tab's field.
 @MainActor
 final class ViewerToolbar: NSObject {
   enum Content {
-    /// The tabs alone, for the start page and for an empty Viewer.
-    case empty
+    /// The tabs alone, for a file or the start page.
+    case tabs
     case page(canGoBack: Bool, canGoForward: Bool)
-    case file(canEdit: Bool, isEditing: Bool)
   }
 
   /// The Viewer's view the window holds, which the controls act on. Its tab strip moves into this toolbar, and leaves it only if
@@ -41,7 +39,7 @@ final class ViewerToolbar: NSObject {
       ])
     }
   }
-  var content = Content.empty { didSet { apply() } }
+  var content = Content.tabs { didSet { apply() } }
   /// The Viewer is on screen in the window. Its items hide while it is not.
   var isShown = false { didSet { apply() } }
   /// The project window's separator that starts the items over the Viewer, hidden with them.
@@ -82,7 +80,7 @@ final class ViewerToolbar: NSObject {
       item.label = String(localized: .viewerTabs)
       item.view = tabs
       item.isBordered = false
-    case .viewerNewTab, .viewerEditFile:
+    case .viewerNewTab:
       item = Self.button(identifier)
     default:
       return nil
@@ -101,7 +99,6 @@ final class ViewerToolbar: NSObject {
     let (title, symbol, action): (String, String, Selector) = switch identifier {
     case .viewerBack: (String(localized: .menuViewerBack), "chevron.left", #selector(Viewer.viewerBack(_:)))
     case .viewerForward: (String(localized: .menuViewerForward), "chevron.right", #selector(Viewer.viewerForward(_:)))
-    case .viewerEditFile: (String(localized: .menuViewerEditFile), "pencil", #selector(Viewer.toggleViewerFileEditing(_:)))
     case .viewerNewTab: (String(localized: .menuViewerNewTab), "plus", #selector(Viewer.newViewerTab(_:)))
     default: (String(localized: .viewerTabs), "square.on.square", #selector(Viewer.newViewerTab(_:)))
     }
@@ -120,17 +117,8 @@ final class ViewerToolbar: NSObject {
     var shown: Set<NSToolbarItem.Identifier> = [.viewerTabs, .viewerNewTab]
 
     switch content {
-    case .empty:
+    case .tabs:
       break
-    case .file(let canEdit, let isEditing):
-      if canEdit || isEditing, let edit = items[.viewerEditFile] {
-        let title = String(localized: isEditing ? .menuViewerPreviewFile : .menuViewerEditFile)
-
-        edit.label = title
-        edit.toolTip = title
-        edit.image = NSImage(systemSymbolName: isEditing ? "eye" : "pencil", accessibilityDescription: title)
-        shown.insert(.viewerEditFile)
-      }
     case .page(let canGoBack, let canGoForward):
       back.isEnabled = canGoBack
       forward.isEnabled = canGoForward

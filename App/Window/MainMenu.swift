@@ -172,8 +172,6 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       item(.menuViewerShowNextTab, #selector(Viewer.showNextViewerTab(_:)), "}"),
       item(.menuViewerShowPreviousTab, #selector(Viewer.showPreviousViewerTab(_:)), "{"),
       .separator(),
-      item(.menuViewerEditFile, #selector(Viewer.toggleViewerFileEditing(_:))),
-      .separator(),
       item(.menuViewerBack, #selector(Viewer.viewerBack(_:))),
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:))),
       item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r")

@@ -2245,17 +2245,6 @@
         }
       }
     },
-    "menu.viewer.editFile": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit File"
-          }
-        }
-      }
-    },
     "menu.viewer.forward": {
       "extractionState": "manual",
       "localizations": {
@@ -2285,17 +2274,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Location…"
-          }
-        }
-      }
-    },
-    "menu.viewer.previewFile": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preview File"
           }
         }
       }
@@ -4683,17 +4661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard Changes"
-          }
-        }
-      }
-    },
-    "viewer.editFileFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t Edit File"
           }
         }
       }
