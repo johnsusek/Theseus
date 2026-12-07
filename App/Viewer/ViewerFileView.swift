@@ -2,19 +2,32 @@ import AppKit
 import UniformTypeIdentifiers
 import WebKit
 
+/// An editor for one file's draft: plain text with syntax colors, or Markdown with live styling.
+@MainActor protocol ViewerEditorView: NSView {
+  var onEdit: (String) -> Void { get set }
+  var editingText: NSTextView? { get }
+  func reload(_ text: String)
+}
+
+extension ViewerSourceView: ViewerEditorView {
+  var editingText: NSTextView? { textView }
+
+  func reload(_ text: String) { show(text, language: language, keepingScroll: true) }
+}
+
 /// Shows the selected file and keeps each open editor's draft, selection and undo history.
 final class ViewerFileView: NSView, WKNavigationDelegate {
   private static let markdownExtensions: Set = ["md", "markdown", "mdown", "mkd"]
 
   private final class Editor {
     let draft: ViewerFileDraft
-    let source: ViewerSourceView
+    let view: any ViewerEditorView
     var isEditing = true
     var hasConflict = false
 
-    init(draft: ViewerFileDraft, source: ViewerSourceView) {
+    init(draft: ViewerFileDraft, view: any ViewerEditorView) {
       self.draft = draft
-      self.source = source
+      self.view = view
     }
   }
 
@@ -43,8 +56,8 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
 
   private var editor: Editor? { url.flatMap { editors[$0.path] } }
   private var isMarkdown: Bool { url.map { Self.markdownExtensions.contains($0.pathExtension.lowercased()) } ?? false }
-  var canFind: Bool { presentingMarkdown || shown is ViewerSourceView }
-  var focusView: NSView { (shown as? ViewerSourceView)?.textView ?? shown ?? self }
+  var canFind: Bool { presentingMarkdown || shown is any ViewerEditorView }
+  var focusView: NSView { (shown as? any ViewerEditorView)?.editingText ?? shown ?? self }
   var canEdit: Bool { isWritableText || editor?.draft.isDirty == true }
   var isEditing: Bool { editor?.isEditing == true }
   var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }
@@ -114,16 +127,27 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
       editor.isEditing = true
     } else {
       let draft = try ViewerFileDraft(contentsOf: url)
-      let source = (shown as? ViewerSourceView) ?? sourceView()
-      let editor = Editor(draft: draft, source: source)
+      let view: any ViewerEditorView
 
-      if source === preview { preview = nil }
+      if isMarkdown {
+        let markdown = ViewerMarkdownEditor(text: draft.text, documentId: url.path)
+        markdown.menuItems = { [weak self] in self?.menuItems() ?? [] }
+        view = markdown
+      } else {
+        let source = (shown as? ViewerSourceView) ?? sourceView()
 
-      if source !== shown || !source.textView.string.utf8.elementsEqual(draft.text.utf8) {
-        source.show(draft.text, language: Self.language(of: url), keepingScroll: source === shown)
+        if source === preview { preview = nil }
+
+        if source !== shown || !source.textView.string.utf8.elementsEqual(draft.text.utf8) {
+          source.show(draft.text, language: Self.language(of: url), keepingScroll: source === shown)
+        }
+
+        view = source
       }
 
-      source.onEdit = { [weak self, weak editor] text in
+      let editor = Editor(draft: draft, view: view)
+
+      view.onEdit = { [weak self, weak editor] text in
         guard let self, let editor else { return }
 
         let wasDirty = editor.draft.isDirty
@@ -165,7 +189,7 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
     }
 
     editor.hasConflict = false
-    editor.source.textView.breakUndoCoalescing()
+    editor.view.editingText?.breakUndoCoalescing()
 
     if editor === self.editor { watchFile() }
 
@@ -192,9 +216,7 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
 
     if let editor {
       do {
-        if try editor.draft.refreshFromDisk() {
-          editor.source.show(editor.draft.text, language: Self.language(of: url), keepingScroll: true)
-        }
+        if try editor.draft.refreshFromDisk() { editor.view.reload(editor.draft.text) }
 
         editor.hasConflict = false
       } catch {
@@ -215,8 +237,8 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
     updateConflict()
 
     if let editor, editor.isEditing || (!isMarkdown && (!isMissing || editor.draft.isDirty)) {
-      editor.source.textView.isEditable = editor.isEditing
-      return display(editor.source)
+      (editor.view as? ViewerSourceView)?.textView.isEditable = editor.isEditing
+      return display(editor.view)
     }
 
     if isMarkdown, !isMissing || editor?.draft.isDirty == true {
@@ -387,7 +409,7 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
       }
     }
 
-    guard let codeText = (shown as? ViewerSourceView)?.textView else { return }
+    guard let codeText = (shown as? any ViewerEditorView)?.editingText else { return }
 
     let source = codeText.string as NSString
     let selected = codeText.selectedRange()

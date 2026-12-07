@@ -36,6 +36,8 @@ packages:
   HighlighterSwift:
     url: https://github.com/smittytone/HighlighterSwift.git
     exactVersion: 4.0.0
+  MarkdownEngine:
+    path: ../../Repos/swift-markdown-engine
 schemes:
   Theseus:
     build:
@@ -88,6 +90,10 @@ targets:
       - package: TabKit
       - package: HighlighterSwift
         product: Highlighter
+      - package: MarkdownEngine
+        product: MarkdownEngine
+      - package: MarkdownEngine
+        product: MarkdownEngineCodeBlocks
     info:
       path: App/Info.plist
       properties:

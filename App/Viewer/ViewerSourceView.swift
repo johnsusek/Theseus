@@ -6,7 +6,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
   static let largestHighlight = 512_000
   let textView = ViewerSourceTextView(usingTextLayoutManager: true)
   private let editingUndo = UndoManager()
-  private var language: String?
+  private(set) var language: String?
   private var coloring: Task<Void, Never>?
   private var updatingStorage = false
   var onEdit: (String) -> Void = { _ in }
