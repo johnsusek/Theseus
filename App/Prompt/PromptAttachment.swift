@@ -105,56 +105,39 @@ struct PromptAttachment: Equatable {
     return CGImageDestinationFinalize(destination) ? data as Data : nil
   }
 
-  /// What a draft and its attachments send: images and PDFs as blocks ahead of the text, other files' paths on the text's first line,
-  /// relative to `base` when inside it.
+  /// What a draft and its attachments send: images and PDFs as blocks ahead of the text, other files' paths on the text's first line.
   static func blocks(text: String, attachments: [PromptAttachment], base: URL?) -> [InputBlock] {
-    let root = base?.standardizedFileURL.path
-    var blocks: [InputBlock] = []
-    var paths: [String] = []
-
-    for attachment in attachments {
+    var blocks = attachments.compactMap { attachment -> InputBlock? in
       switch attachment.content {
-      case .image(let data, let mediaType):
-        blocks.append(.image(data, mediaType: mediaType))
-      case .pdf(let data):
-        blocks.append(.document(data, mediaType: "application/pdf"))
-      case .path:
-        guard let path = attachment.url?.standardizedFileURL.path else { continue }
-
-        guard let root, path.hasPrefix(root + "/") else {
-          paths.append(path)
-          continue
-        }
-
-        paths.append(String(path.dropFirst(root.count + 1)))
+      case .image(let data, let mediaType): .image(data, mediaType: mediaType)
+      case .pdf(let data): .document(data, mediaType: "application/pdf")
+      case .path: nil
       }
     }
 
-    let prompt = Self.text(text, paths: paths)
+    let prompt = Self.text(text, paths: paths(of: attachments, base: base))
 
     if !prompt.isEmpty { blocks.append(.text(prompt)) }
 
     return blocks
   }
 
+  /// The paths a prompt's first line names its attached files by, relative to `base` when inside it. An image or PDF goes as content and has none.
+  static func paths(of attachments: [PromptAttachment], base: URL?) -> [String] {
+    let root = base?.standardizedFileURL.path
+
+    return attachments.compactMap { attachment in
+      guard attachment.content == .path, let path = attachment.url?.standardizedFileURL.path else { return nil }
+
+      guard let root, path.hasPrefix(root + "/") else { return path }
+
+      return String(path.dropFirst(root.count + 1))
+    }
+  }
+
   /// A prompt's text with attached files' paths on a line of their own ahead of it. A path with a space or quote is quoted, so the paths still split apart.
   static func text(_ text: String, paths: [String]) -> String {
     let quoted = paths.map { path in path.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" }) ? "\"\(path.replacingOccurrences(of: "\"", with: "\\\""))\"" : path }
     return ([quoted.joined(separator: " ")] + [text]).filter { !$0.isEmpty }.joined(separator: "\n\n")
-  }
-
-  /// The files a sent prompt's first line names as `text(_:paths:)` wrote them, resolved in `base`, and the text after that line.
-  /// Nil unless every word on the line is a file or folder that exists.
-  static func files(in prompt: String, base: URL) -> (urls: [URL], text: String)? {
-    let end = prompt.range(of: "\n\n")
-    let line = prompt[..<(end?.lowerBound ?? prompt.endIndex)]
-    guard !line.contains(where: \.isNewline) else { return nil }
-
-    let urls = line.matches(of: /"((?:[^"\\]|\\.)*)"|\S+/).map { match in
-      FilePaths.resolve(match.1.map { $0.replacingOccurrences(of: "\\\"", with: "\"") } ?? String(match.0), in: base)
-    }
-    guard !urls.isEmpty, urls.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else { return nil }
-
-    return (urls, end.map { String(prompt[$0.upperBound...]) } ?? "")
   }
 }

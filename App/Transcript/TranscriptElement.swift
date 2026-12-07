@@ -103,8 +103,9 @@ struct BoxSlot: Equatable {
 /// and replaces only the elements that changed.
 struct TranscriptElement: Equatable, Identifiable {
   enum Kind: Equatable {
-    /// A prompt's text, the images pasted into it and the other files attached to it. A long one shows only its start until it is expanded.
-    case prompt(String, images: [Thumbnail], files: [URL] = [], isExpanded: Bool = false)
+    /// A prompt's text, the images pasted into it and the other files attached to it. With files, `source` is the prompt as it was
+    /// sent, their paths on a line ahead of the text. A long one shows only its start until it is expanded.
+    case prompt(String, images: [Thumbnail], files: [URL] = [], source: String? = nil, isExpanded: Bool = false)
     /// A turn something other than a person started, or a line about the conversation itself, such as its compaction, with no `source`.
     case notice(symbol: String, text: String, source: String)
     /// Markdown.
@@ -298,6 +299,8 @@ struct TranscriptInput {
   var activity: Activity?
   /// The folder a prompt's attached files are named relative to.
   var folder: URL?
+  /// The paths on the first line of each prompt sent with attached files, by the uuid the prompt was sent under.
+  var attachedPaths: [String: [String]] = [:]
 }
 
 struct Activity: Equatable {
@@ -388,7 +391,7 @@ struct TranscriptBuilder {
   private enum Entry {
     case reply(id: String, text: String)
     case thought(id: String, text: String)
-    case prompt(id: String, text: String, images: [Thumbnail], origin: String?, handback: Handback?)
+    case prompt(id: String, text: String, images: [Thumbnail], paths: [String] = [], origin: String?, handback: Handback?)
     /// The CLI compacted the conversation here, on its own when `trigger` is `auto`.
     case compaction(id: String, trigger: String?)
     /// The CLI's own message that a usage limit stopped the turn.
@@ -409,6 +412,7 @@ struct TranscriptBuilder {
     var pending: [PendingRequest]
     var agents: [String: ClaudeTask]
     var folder: URL?
+    var attachedPaths: [String: [String]] = [:]
     /// The turn being built can still get results for its calls.
     var isRunning = false
     /// The turn being built is the last one, finished, with nothing sent after it.
@@ -446,7 +450,7 @@ struct TranscriptBuilder {
 
   mutating func elements(for input: TranscriptInput) -> [TranscriptElement] {
     let turns = input.transcript.turns
-    var context = Context(transcript: input.transcript, pending: input.pending, agents: Dictionary(input.transcript.tasks.map { ($0.id, $0) }) { first, _ in first }, folder: input.folder)
+    var context = Context(transcript: input.transcript, pending: input.pending, agents: Dictionary(input.transcript.tasks.map { ($0.id, $0) }) { first, _ in first }, folder: input.folder, attachedPaths: input.attachedPaths)
     let today = calendar.startOfDay(for: .now)
     var elements: [TranscriptElement] = []
     var placed: Set<String> = []
@@ -570,7 +574,8 @@ struct TranscriptBuilder {
     for prompt in input.sent {
       let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
       let files = prompt.attachments.compactMap { $0.content == .path ? $0.url : nil }
-      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images, files: files, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
+      let source = PromptAttachment.text(prompt.text, paths: PromptAttachment.paths(of: prompt.attachments, base: input.folder))
+      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images, files: files, source: source, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
     }
 
     if tail.isQueuedBehind, !input.sent.isEmpty { elements.append(TranscriptElement(id: "sendNow", kind: .sendNow, spacing: 6)) }
@@ -701,12 +706,14 @@ struct TranscriptBuilder {
     var built = BuiltTurn()
     // A subagent's message that opens the turn folds with the turn's first calls.
     var leading: [Entry] = []
+    // The turn's prompt is its first echoed message, and its attached files' paths are kept under that message's uuid.
+    let paths = context.transcript.messages[turn.messageRange].first { $0.raw["isReplay"]?.bool == true }?.uuid.flatMap { context.attachedPaths[$0] } ?? []
 
     if let run = ShellRun(prompt: turn.prompt?.text) {
       if !key.isAttached { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22)) }
     } else if let prompt = turn.prompt?.text, !messages(id: "", text: prompt, handback: turn.handback, context: context).isEmpty {
       leading = [.prompt(id: "\(turn.id)/prompt", text: prompt, images: [], origin: turn.origin, handback: turn.handback)]
-    } else if let prompt = turn.prompt, let kind = promptKind(prompt.text, images: thumbnails(prompt, id: "\(turn.id)/prompt"), origin: turn.origin, id: "\(turn.id)/prompt", folder: context.folder) {
+    } else if let prompt = turn.prompt, let kind = promptKind(prompt.text, images: thumbnails(prompt, id: "\(turn.id)/prompt"), paths: paths, origin: turn.origin, id: "\(turn.id)/prompt", folder: context.folder) {
       built.elements.append(TranscriptElement(id: "\(turn.id)/prompt", kind: kind, spacing: 22))
     }
 
@@ -800,8 +807,9 @@ struct TranscriptBuilder {
   }
 
   /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude. A slash
-  /// command reads as typed, and what a local one printed as a notice.
-  private func promptKind(_ prompt: String, images: [Thumbnail], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
+  /// command reads as typed, and what a local one printed as a notice. A prompt sent with attached files has their `paths` on its
+  /// first line, and shows the files and the text after that line.
+  private func promptKind(_ prompt: String, images: [Thumbnail], paths: [String], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
     // A notification that lands mid-turn has no origin, so its tags are dropped here too.
@@ -823,9 +831,13 @@ struct TranscriptBuilder {
 
     let symbols = ["scheduled": "clock", "peer": "arrow.left.arrow.right", "auto_continuation": "arrow.clockwise"]
     guard let symbol = origin.flatMap({ symbols[$0] }) else {
-      // Files attached in the prompt field arrive as paths on the first line, and show as they did there.
-      let attached = folder.flatMap { PromptAttachment.files(in: prompt.trimmingCharacters(in: .whitespacesAndNewlines), base: $0) }
-      return .prompt((attached?.text ?? prompt).trimmingCharacters(in: .whitespacesAndNewlines), images: images, files: attached?.urls ?? [], isExpanded: unfolded.contains(id))
+      let sent = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+      let line = PromptAttachment.text("", paths: paths)
+      guard let folder, !paths.isEmpty, sent.hasPrefix(line) else { return .prompt(sent, images: images, isExpanded: unfolded.contains(id)) }
+
+      // Files attached in the prompt field show as they did there.
+      let typed = sent.dropFirst(line.count).trimmingCharacters(in: .whitespacesAndNewlines)
+      return .prompt(typed, images: images, files: paths.map { FilePaths.resolve($0, in: folder) }, source: sent, isExpanded: unfolded.contains(id))
     }
 
     var line = prompt
@@ -873,7 +885,7 @@ struct TranscriptBuilder {
         let images = thumbnails(blocks, id: id)
         guard !blocks.text.allSatisfy(\.isWhitespace) || !images.isEmpty, origin != "task_notification" || !messages(id: id, text: blocks.text, handback: handback, context: context).isEmpty else { break }
 
-        entries.append(.prompt(id: id, text: blocks.text, images: images, origin: origin, handback: handback))
+        entries.append(.prompt(id: id, text: blocks.text, images: images, paths: context.attachedPaths[String(item.id.prefix { $0 != "#" })] ?? [], origin: origin, handback: handback))
       case .compaction(let trigger):
         entries.append(.compaction(id: id, trigger: trigger))
       }
@@ -952,7 +964,7 @@ struct TranscriptBuilder {
 
   /// A tool call folds into a group unless it waits on a permission card, which shows under its own row. So does a subagent's message.
   private func folds(_ entry: Entry, context: Context) -> Bool {
-    if case .prompt(let id, let text, _, _, let handback) = entry { return !messages(id: id, text: text, handback: handback, context: context).isEmpty }
+    if case .prompt(let id, let text, _, _, _, let handback) = entry { return !messages(id: id, text: text, handback: handback, context: context).isEmpty }
 
     guard case .tool(let id, _, _, _) = entry else { return false }
 
@@ -1004,7 +1016,7 @@ struct TranscriptBuilder {
       if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieceId, kind: .reply(details(piece, id: pieceId)), source: piece)) }
     case .thought(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines))))
-    case .prompt(let id, let text, let images, let origin, let handback):
+    case .prompt(let id, let text, let images, let paths, let origin, let handback):
       let messages = messages(id: id, text: text, handback: handback, context: context)
 
       for message in messages {
@@ -1015,7 +1027,7 @@ struct TranscriptBuilder {
 
       guard messages.isEmpty else { return }
 
-      guard let kind = promptKind(text, images: images, origin: origin, id: id, folder: context.folder) else { break }
+      guard let kind = promptKind(text, images: images, paths: paths, origin: origin, id: id, folder: context.folder) else { break }
 
       var isBubble = false
 
@@ -1083,7 +1095,7 @@ struct TranscriptBuilder {
     var calls: [(name: String, target: String)] = []
 
     for entry in run {
-      if case .prompt(let id, let text, _, _, let handback) = entry {
+      if case .prompt(let id, let text, _, _, _, let handback) = entry {
         for message in messages(id: id, text: text, handback: handback, context: context) {
           rows.append((message.row, message.row.isExpanded ? message.detail : []))
 

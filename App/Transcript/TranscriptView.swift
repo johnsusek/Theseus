@@ -473,9 +473,9 @@ final class TranscriptView: NSView {
     promptActions?.removeFromSuperview()
     promptActions = nil
 
-    guard let element, case .prompt(let text, _, let files, _) = element.kind, let bubble = frame(of: element.id) else { return }
+    guard let element, case .prompt(let text, _, _, let source, _) = element.kind, let bubble = frame(of: element.id) else { return }
 
-    let prompt = PromptAttachment.text(text, paths: files.map(\.path))
+    let prompt = source ?? text
 
     // Only a turn's opening prompt has a place in the session to fork from; a prompt taken mid-turn or still being sent offers Copy alone.
     let turn = element.id.hasSuffix("/prompt") && canFork ? element.turn : nil
@@ -553,7 +553,7 @@ final class TranscriptView: NSView {
     let element = text.element(at: offset)
 
     switch element?.kind {
-    case .prompt(let text, _, let files, _): source = CopySource(title: "Copy Prompt", text: PromptAttachment.text(text, paths: files.map(\.path)))
+    case .prompt(let text, _, _, let sent, _): source = CopySource(title: "Copy Prompt", text: sent ?? text)
     case .notice(_, _, let text) where !text.isEmpty: source = CopySource(title: "Copy Prompt", text: text)
     case .reply(let text): source = CopySource(title: "Copy Reply", text: element?.source ?? text)
     case .tool(let row):

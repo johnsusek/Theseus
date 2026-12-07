@@ -71,19 +71,33 @@ struct TranscriptBuilderTests {
   @Test func sentPromptShowsItsAttachmentsUntilEchoed() {
     var image = PromptAttachment(url: URL(filePath: "/tmp/missing.png"))
     image.content = .image(Data([1]), mediaType: "image/png")
-    let prompt = SentPrompt(uuid: "s1", text: "Which?", attachments: [image, PromptAttachment(url: URL(filePath: "/tmp/notes.txt"))])
+    let prompt = SentPrompt(uuid: "s1", text: "Which?", attachments: [image, PromptAttachment(url: URL(filePath: "/work/app/notes.txt"))])
     var builder = makeBuilder()
-    let shown = builder.elements(for: TranscriptInput(sent: [prompt])).map(\.shape)
+    let shown = builder.elements(for: TranscriptInput(sent: [prompt], folder: URL(filePath: "/work/app/", directoryHint: .isDirectory)))
 
-    #expect(shown == ["prompt(Which? +1 images +notes.txt)"])
+    #expect(shown.map(\.shape) == ["prompt(Which? +1 images +notes.txt)"])
+
+    guard case .prompt(_, _, _, let source, _) = shown.first?.kind else { return }
+
+    #expect(source == "notes.txt\n\nWhich?")
   }
 
-  @Test func attachedPathsShowAsFilesOnceEchoed() throws {
+  @Test func promptShowsFilesOnlyWhenItWasSentWithThem() throws {
     var builder = makeBuilder()
-    let echoed = try transcript([prompt("/tmp \"/no such folder\"\n\nNot both"), said("One is missing."), finished(), prompt("/tmp\n\nWhat is here?"), said("Files."), finished()])
-    let shown = builder.elements(for: TranscriptInput(transcript: echoed, folder: URL(filePath: "/", directoryHint: .isDirectory))).map(\.shape)
+    let text = "Sources/A.swift \"/elsewhere/My notes.txt\"\n\nCompare these"
+    let echoed = try transcript([
+      prompt(text), said("Alike."), finished(),
+      prompt(text, at: "10:05:00"), said("Typed."), prompt("/tmp\n\nAnd this", at: "10:05:30"), said("Looking."), prompt("/tmp", at: "10:05:40"), said("A folder."), finished()
+    ])
+    let attachedPaths = ["u-10:00:00": ["Sources/A.swift", "/elsewhere/My notes.txt"], "u-10:05:30": ["/tmp"]]
+    let prompts = builder.elements(for: TranscriptInput(transcript: echoed, folder: URL(filePath: "/work/app/", directoryHint: .isDirectory), attachedPaths: attachedPaths)).filter { $0.shape.hasPrefix("prompt") }
 
-    #expect(shown.filter { $0.hasPrefix("prompt") } == ["prompt(/tmp \"/no such folder\"\n\nNot both)", "prompt(What is here? +tmp)"])
+    #expect(prompts.map(\.shape) == ["prompt(Compare these +A.swift +My notes.txt)", "prompt(\(text))", "prompt(And this +tmp)", "prompt(/tmp)"])
+
+    guard case .prompt(_, _, let files, let source, _) = prompts.first?.kind else { return }
+
+    #expect(files.map(\.path) == ["/work/app/Sources/A.swift", "/elsewhere/My notes.txt"])
+    #expect(source == text)
   }
 
   @Test func compactionLeavesAMarker() throws {

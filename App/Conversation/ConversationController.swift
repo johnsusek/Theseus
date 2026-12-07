@@ -299,7 +299,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
-    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder)
+    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all)
     busySince = isBusy ? busySince ?? .now : nil
 
     if let busySince {
@@ -376,6 +376,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
           }
         }
 
+        // Recorded ahead of the send, so the echo finds its files.
+        app.attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid)
         try await live.send(PromptAttachment.blocks(text: text, attachments: attachments, base: folder), uuid: prompt.uuid)
         hasSent = true
       } catch {
@@ -385,10 +387,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
-  /// Puts a prompt that was not sent back in the field, after anything typed since.
+  /// Puts a prompt that was not sent back in the field, after anything typed since, and forgets the paths it was to go out with.
   private func restore(_ prompt: SentPrompt, prefix: String = "") {
     let draft = content.prompt.draft
     sent.removeAll { $0 == prompt }
+    app.attachedPaths.record([], for: prompt.uuid)
     content.prompt.replaceText(draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text)
     content.prompt.attachments = prompt.attachments + content.prompt.attachments
     refresh()

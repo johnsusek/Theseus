@@ -64,7 +64,7 @@ struct TranscriptRenderer {
     let inset = element.box == nil ? 0 : Decoration.boxInset
 
     switch element.kind {
-    case .prompt(let text, let images, let files, let isExpanded):
+    case .prompt(let text, let images, let files, _, let isExpanded):
       guard !images.isEmpty || !files.isEmpty else { return bubble(text, id: element.id, isExpanded: isExpanded) }
 
       var bubble = text.isEmpty ? [] : bubble(text, id: element.id, isExpanded: isExpanded)
