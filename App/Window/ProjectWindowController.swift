@@ -449,7 +449,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   // MARK: Window
 
+  /// A project counts as opened whenever its window comes to the front, however it got there, so macOS's recent folders (Open
+  /// Recent and the Dock menu) follow the projects in use.
   func windowDidBecomeMain(_ notification: Notification) {
+    NSDocumentController.shared.noteNewRecentDocumentURL(project)
     app.saveWindows()
     current?.windowActiveChanged()
     current?.markReadIfShown()

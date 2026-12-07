@@ -53,30 +53,28 @@ struct ProjectListTests {
     #expect(projectMarks(app.sessions).waiting == 0)
   }
 
-  @Test func groupsShownAndMarkedByNameThenRecentByRecency() throws {
-    let projects = [try project("zeta", ["running"]), try project("Alpha", ["read"]), try project("beta", ["read"]), try project("gamma", ["read"])]
-    // Open Recent's URLs come with and without a trailing slash, and the open window's project is among them.
-    let recent = [URL(filePath: "/tmp/gamma"), folder("Alpha"), folder("delta"), folder("zeta"), folder("gamma")]
-    let listing = projectListing(projects, open: [folder("Alpha")], recent: recent, scratch: scratch)
+  @Test func recentListsEachFolderOnceNewestFirst() throws {
+    let projects = [try project("zeta", ["running"]), try project("gamma", ["read"])]
+    // Open Recent's URLs come with and without a trailing slash.
+    let recent = [URL(filePath: "/tmp/gamma"), folder("delta"), folder("zeta"), folder("gamma")]
+    let entries = recentProjects(projects, open: [folder("zeta")], recent: recent, scratch: scratch)
 
-    #expect(listing.shown.map(\.name) == ["Alpha", "zeta"])
-    #expect(listing.recent.map(\.name) == ["gamma", "delta"])
-    #expect(listing.recent.map(\.marks) == [[], []])
+    #expect(entries.map(\.name) == ["gamma", "delta", "zeta"])
+    #expect(entries.map(\.marks) == [[], [], [.running]])
+    #expect(entries.map(\.isOpen) == [false, false, true])
   }
 
   @Test func scratchIsNamedScratch() {
-    let listing = projectListing([], open: [scratch], recent: [], scratch: scratch)
-
-    #expect(listing.shown.map(\.name) == ["Scratch"])
+    #expect(recentProjects([], open: [], recent: [scratch], scratch: scratch).map(\.name) == ["Scratch"])
   }
 
   @Test func needsInputCountsAcrossProjects() throws {
     let projects = [try project("app", ["waiting", "waiting", "running"]), try project("lib", ["waiting", "unread"]), try project("doc", ["read"])]
-    let listing = projectListing(projects, open: [], recent: [], scratch: scratch)
+    let entries = recentProjects(projects, open: [], recent: [folder("app"), folder("lib")], scratch: scratch)
 
-    #expect(listing.shown.map { "\($0.name) \($0.waiting)" } == ["app 2", "lib 1"])
+    #expect(entries.map { "\($0.name) \($0.waiting)" } == ["app 2", "lib 1"])
     #expect(waitingCount(projects) == 3)
-    #expect(listing.shown.map(\.unread) == [0, 1])
+    #expect(entries.map(\.unread) == [0, 1])
   }
 
   func sections(_ projects: [Project], open: [URL] = [], recent: [URL] = [], style: ProjectListStyle = ProjectListStyle(), query: String = "", missing: Set<String> = []) -> [ProjectSection] {

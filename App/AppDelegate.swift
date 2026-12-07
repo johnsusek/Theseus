@@ -19,8 +19,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   private var isRestoring = false
   private var isSaveScheduled = false
-  /// The projects the Dock menu and Open Recent list, with their status.
-  var listing: ProjectListing { projectListing(workspace.projects, open: openProjects, recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory) }
   /// The projects shown in a window.
   var openProjects: [URL] { windows.map(\.project) }
 
@@ -72,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-  /// With no window to restore the app shows nothing; File > Open and the Dock menu open a project.
+  /// With no window to restore the app shows nothing; File > Open and the Dock menu's recent folders open a project.
   func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
 
   /// A click on the Dock icon brings back a minimized window when none is showing, and opens nothing.
@@ -84,15 +82,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     projectWindows.first(where: \.isMiniaturized)?.deminiaturize(nil)
     return false
-  }
-
-  /// The Dock menu lists projects in a window or with a mark, then the other recent ones.
-  func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-    let menu = NSMenu()
-    let listing = self.listing
-    let front = (NSApp.mainWindow?.windowController as? ProjectWindowController)?.project
-    menu.items = projectItems([listing.shown, listing.recent], current: front, action: #selector(showProject(_:)), target: self)
-    return menu
   }
 
   /// A folder opened from Finder or the Dock answers an open Open panel, so the panel goes.
@@ -176,7 +165,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     UserDefaults.standard.set(project.path, forKey: "LastProject")
-    NSDocumentController.shared.noteNewRecentDocumentURL(project)
   }
 
   /// A new window of `project`, showing `session`'s conversation or a blank one.
@@ -335,7 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     openConversation(in: url)
   }
 
-  /// Every project menu item, in the History menu and the Dock menu.
+  /// Every project item in the History menu.
   @objc func showProject(_ sender: NSMenuItem) {
     guard let url = sender.representedObject as? URL else { return }
 
@@ -351,11 +339,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   // MARK: Open Recent
 
-  /// Open Recent lists the recent folders, newest first, with the Dock menu's strips and badges.
+  /// Open Recent lists the recent folders, newest first, with the History menu's strips and badges.
   func menuNeedsUpdate(_ menu: NSMenu) {
-    let listing = self.listing
-    let entries = Dictionary((listing.shown + listing.recent).map { ($0.path.path, $0) }) { first, _ in first }
-    let recent = NSDocumentController.shared.recentDocumentURLs.compactMap { entries[$0.standardizedFileURL.path] }
+    let recent = recentProjects(workspace.projects, open: openProjects, recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory)
     menu.items = projectItems([recent], current: nil, action: #selector(openRecentProject(_:)), target: self)
 
     if menu.numberOfItems > 0 { menu.addItem(.separator()) }

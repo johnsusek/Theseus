@@ -67,12 +67,6 @@ struct ProjectSection: Equatable {
   let entries: [ProjectEntry]
 }
 
-/// The project menus' two groups: projects in a window or with a mark, by name, then the other recent projects, newest first.
-struct ProjectListing: Equatable {
-  let shown: [ProjectEntry]
-  let recent: [ProjectEntry]
-}
-
 /// "Scratch" for the scratch directory, else the folder's name.
 func projectTitle(_ path: URL, scratch: URL) -> String { path.standardizedFileURL.path == scratch.path ? String(localized: .projectScratch) : path.lastPathComponent }
 
@@ -87,24 +81,20 @@ func projectMarks(_ sessions: [Session]) -> (marks: [StatusMark], waiting: Int) 
   return (Set(marks).sorted { $0.rawValue < $1.rawValue }, marks.count { $0 == .waiting })
 }
 
-/// `open` holds the projects shown in a window and `recent` the recent project folders, newest first. Folders match by path, since
-/// the same folder can come as URLs that differ in a trailing slash.
+/// Open Recent's rows: the recent project folders, newest first, once each. Folders match by path, since the same folder can come
+/// as URLs that differ in a trailing slash.
 @MainActor
-func projectListing(_ projects: [Project], open: [URL], recent: [URL], scratch: URL) -> ProjectListing {
+func recentProjects(_ projects: [Project], open: [URL], recent: [URL], scratch: URL) -> [ProjectEntry] {
   let byPath = Dictionary(projects.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
   let openPaths = Set(open.map(\.standardizedFileURL.path))
-  let entry = { (path: String) in projectEntry(path, project: byPath[path], isOpen: openPaths.contains(path), scratch: scratch) }
-  let candidates = openPaths.union(byPath.keys).map(entry).filter { openPaths.contains($0.path.path) || !$0.marks.isEmpty }
-  let shown = candidates.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-  var listed = Set(shown.map(\.path.path))
-  var others: [ProjectEntry] = []
+  var listed: Set<String> = []
+  var entries: [ProjectEntry] = []
 
-  for path in recent.map(\.standardizedFileURL.path) where !listed.contains(path) {
-    listed.insert(path)
-    others.append(entry(path))
+  for path in recent.map(\.standardizedFileURL.path) where listed.insert(path).inserted {
+    entries.append(projectEntry(path, project: byPath[path], isOpen: openPaths.contains(path), scratch: scratch))
   }
 
-  return ProjectListing(shown: shown, recent: others)
+  return entries
 }
 
 @MainActor
