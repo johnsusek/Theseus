@@ -1,17 +1,16 @@
 import AppKit
 import WebKit
 
-/// The Artifacts window's page: the artifact's claude.ai page, on the data store the Viewer's pages use so the claude.ai sign-in carries over.
+/// The Artifacts window's page: the picked artifact served on its localhost port, or why it could not be served.
 final class ArtifactPage: NSViewController, WKUIDelegate {
   let webView: WKWebView
-  private(set) var shownId: String?
+  private(set) var shown: LocalArtifact?
   private let placeholder = ViewerPlaceholder()
 
   init() {
     let configuration = WKWebViewConfiguration()
 
     configuration.applicationNameForUserAgent = LivePage.safariName
-    configuration.userContentController.addUserScript(WKUserScript(source: "let style = document.createElement('style'); style.textContent = 'body > header { display: none !important; } body > main { position: absolute !important; top: 0 !important; }'; document.documentElement.appendChild(style);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     webView = WKWebView(frame: .zero, configuration: configuration)
     super.init(nibName: nil, bundle: nil)
     webView.uiDelegate = self
@@ -43,13 +42,20 @@ final class ArtifactPage: NSViewController, WKUIDelegate {
     view = root
   }
 
-  func show(_ row: ArtifactRow) {
-    guard row.id != shownId else { return }
+  func show(_ artifact: LocalArtifact) {
+    guard artifact != shown else { return }
 
-    shownId = row.id
+    shown = artifact
     placeholder.isHidden = true
     webView.isHidden = false
-    webView.load(URLRequest(url: row.openURL))
+    webView.load(URLRequest(url: artifact.url))
+  }
+
+  func show(failure: Error, for artifact: LocalArtifact) {
+    shown = nil
+    webView.isHidden = true
+    placeholder.isHidden = false
+    placeholder.show(symbol: "exclamationmark.triangle", title: String(localized: .artifactsOpenFailed(name: artifact.manifest.name)), detail: failure.localizedDescription)
   }
 
   /// A link that asks for a new window opens in the default browser.

@@ -91,4 +91,18 @@ import Testing
     #expect(artifact.url.absoluteString == "http://localhost:\(artifact.manifest.port)/")
     #expect(try LocalArtifact.adopt(folder, taken: [artifact.manifest.port]) == artifact)
   }
+
+  @Test func findsManifestsBelowRootsButNotInHiddenOrDependencyFolders() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "FindArtifacts-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let manifest = { (name: String) in Data("{\"name\":\"\(name)\",\"port\":4400}".utf8) }
+
+    for (path, name) in [("", "Root"), ("a/b", "Nested"), ("node_modules/x", "Dependency"), (".hidden", "Hidden"), ("a/b/c/d", "Too deep")] {
+      let folder = root.appending(path: path, directoryHint: .isDirectory)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try manifest(name).write(to: folder.appending(path: "artifact.json"))
+    }
+
+    #expect(findArtifacts(in: [root, root]).map(\.manifest.name) == ["Nested", "Root"])
+    #expect(artifacts(findArtifacts(in: [root]), matching: "nest").map(\.manifest.name) == ["Nested"])
+  }
 }

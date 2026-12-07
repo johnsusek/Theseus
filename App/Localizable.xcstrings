@@ -78,46 +78,13 @@
         }
       }
     },
-    "artifacts.fetchFailed": {
+    "artifacts.empty": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The artifact list could not be loaded"
-          }
-        }
-      }
-    },
-    "artifacts.group.mine": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Artifacts"
-          }
-        }
-      }
-    },
-    "artifacts.group.pinned": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pinned"
-          }
-        }
-      }
-    },
-    "artifacts.group.shared": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared with You"
+            "value": "No Artifacts"
           }
         }
       }
@@ -133,24 +100,13 @@
         }
       }
     },
-    "artifacts.notSignedIn": {
+    "artifacts.openFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not signed in to Claude Code"
-          }
-        }
-      }
-    },
-    "artifacts.retry": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retry"
+            "value": "%(name)@ could not be opened"
           }
         }
       }
@@ -162,39 +118,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search Artifacts"
-          }
-        }
-      }
-    },
-    "artifacts.share": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share"
-          }
-        }
-      }
-    },
-    "artifacts.signInExpired": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Claude Code sign-in has expired and could not be renewed. Run claude auth login in Terminal, then retry."
-          }
-        }
-      }
-    },
-    "artifacts.status": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Status %(status)lld: %(message)@"
           }
         }
       }
