@@ -25,6 +25,8 @@ private let editPhrase = ToolPhrase("Edited", "Editing", "Could not edit", "edit
 private let searchPhrase = ToolPhrase("Searched for", "Searching for", "Could not search for", "ran a search", "ran %d searches")
 private let agentPhrase = ToolPhrase("Ran subagent", "Running subagent", "Could not run subagent", "ran a subagent", "ran %d subagents")
 private let finishedPhrase = ToolPhrase("Finished a background subagent", "Finishing a background subagent", "Could not finish a background subagent", "finished a background subagent", "finished %d background subagents")
+private let failedAgentPhrase = ToolPhrase("Background subagent failed", "Background subagent failing", "Background subagent failed", "a background subagent failed", "%d background subagents failed")
+private let stoppedAgentPhrase = ToolPhrase("Background subagent stopped", "Background subagent stopping", "Background subagent stopped", "a background subagent stopped", "%d background subagents stopped")
 private let skillPhrase = ToolPhrase("Ran skill", "Running skill", "Could not run skill", "ran skill", "ran skill %d times")
 private let taskListPhrase = ToolPhrase("Checked the task list", "Checking the task list", "Could not check the task list", "checked the task list", "checked the task list %d times")
 
@@ -32,6 +34,8 @@ private let toolPhrases: [String: ToolPhrase] = [
   // A subagent's hand-back and its notice that it finished, as the parts of a group's summary.
   "SubagentMessage": ToolPhrase("Received a message", "Receiving a message", "Could not receive a message", "received a message", "received %d messages"),
   "SubagentFinished": finishedPhrase,
+  "SubagentFailed": failedAgentPhrase,
+  "SubagentStopped": stoppedAgentPhrase,
   "Read": ToolPhrase("Read", "Reading", "Could not read", "read a file", "read %d files"),
   "Write": ToolPhrase("Created", "Creating", "Could not create", "created a file", "created %d files"),
   "Edit": editPhrase,
@@ -279,7 +283,7 @@ func tooltipText(_ text: String, limit: Int = 200) -> String {
   return text.prefix(limit - 1).trimmingCharacters(in: .whitespacesAndNewlines) + "\u{2026}"
 }
 
-/// A run of calls as one sentence: "Read 2 files, ran a command", with skills and finished subagents last. File tools count the files they touched, given as paths.
+/// A run of calls as one sentence: "Read 2 files, ran a command", with skills and ended background subagents last. File tools count the files they touched, given as paths.
 /// When every file call touched the same file, the summary names it: "ran a command, created BRIEF.md".
 func toolSummary(_ calls: [(name: String, target: String)]) -> String {
   let files = Set(calls.filter { fileTools.contains($0.name) }.map(\.target))
@@ -287,7 +291,8 @@ func toolSummary(_ calls: [(name: String, target: String)]) -> String {
 
   for call in calls where !phrases.contains(toolPhrase(for: call.name)) { phrases.append(toolPhrase(for: call.name)) }
 
-  phrases = phrases.filter { $0 != skillPhrase && $0 != finishedPhrase } + phrases.filter { $0 == skillPhrase } + phrases.filter { $0 == finishedPhrase }
+  let last = [skillPhrase, finishedPhrase, failedAgentPhrase, stoppedAgentPhrase]
+  phrases = phrases.filter { !last.contains($0) } + last.filter { phrases.contains($0) }
 
   let text = phrases.map { phrase in
     let matching = calls.filter { toolPhrase(for: $0.name) == phrase }

@@ -3832,10 +3832,9 @@
     "notPlanned": true
   },
   "tag:status": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. Changing the tag name leaves the completion row unchanged. Expanded `TaskOutput` results show the literal markup. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Observed under `task-notification`. A background subagent that completed, failed or was killed gets a row saying so."
   },
   "tag:subagent_hand_back": {
     "status": "ignored",
@@ -4086,16 +4085,14 @@
     "notPlanned": true
   },
   "tag:worktree": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Observed under `task-notification`. The completion row shows neither the worktree path nor the branch. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Observed under `task-notification`. The background subagent row names the worktree branch."
   },
   "tag:worktreeBranch": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Observed under `task-notification/worktree`. The completion row shows neither the worktree path nor the branch. Renaming the tag in a fixture changes no rendered row.",
-    "planned": true
+    "note": "Observed under `task-notification/worktree`. The background subagent row names it."
   },
   "tag:worktreePath": {
     "status": "ignored",

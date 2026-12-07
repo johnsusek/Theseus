@@ -461,13 +461,28 @@ struct TranscriptBuilderTests {
     #expect(shown.contains("tool(Background subagent completed \u{B7} Scan \u{B7} took 4m 1s)"))
     #expect(shown.contains("group(Received a message, ran 2 commands, finished a background subagent)"))
 
-    // A notice of an agent that waits on its own work, or that was stopped, adds nothing.
-    let quiet = [
+    // A notice of an agent that waits on its own work adds nothing; one that was stopped or failed says so.
+    let ended = [
       prompt("Go"), call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]),
       prompt(notice("x1", "Scan", summary: "is waiting on its own background work"), at: "10:00:03", origin: "task_notification"),
-      prompt(notice("x1", "Scan", status: "killed", summary: "was stopped by Claude"), at: "10:00:04", origin: "task_notification"), said("Ok.")
+      finished(), prompt(notice("x1", "Scan", status: "killed", summary: "was stopped by Claude"), at: "10:00:04", origin: "task_notification"), said("Ok."), finished()
     ]
-    #expect(!builder.elements(for: TranscriptInput(transcript: try transcript(quiet))).map(\.shape).contains { $0.contains("Background subagent") })
+    let endedShapes = builder.elements(for: TranscriptInput(transcript: try transcript(ended))).map(\.shape).filter { $0.contains("ackground subagent") }
+    #expect(endedShapes == ["tool(Background subagent stopped \u{B7} Scan \u{B7} took 4m 1s)"])
+  }
+
+  @Test func backgroundSubagentNamesItsWorktreeBranchAndOpensItsConversation() throws {
+    let text = "<task-notification>\n<task-id>x1</task-id>\n<status>failed</status>\n<summary>Agent \"Scan\" failed: API error</summary>\n<worktree><worktreePath>/tmp/w</worktreePath><worktreeBranch>worktree-agent-x1</worktreeBranch></worktree>\n</task-notification>"
+    let frames = [prompt("Go"), call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]), finished(), prompt(text, at: "10:00:03", origin: "task_notification"), said("Ok."), finished()]
+    var builder = makeBuilder()
+    let rows = builder.elements(for: TranscriptInput(transcript: try transcript(frames))).compactMap { element -> ToolRow? in
+      guard case .tool(let row) = element.kind, row.verb.hasPrefix("Background") else { return nil }
+
+      return row
+    }
+
+    #expect(rows.map(\.verb) == ["Background subagent failed \u{B7} Scan \u{B7} on worktree-agent-x1"])
+    #expect(rows.first?.agent == "a1")
   }
 
   @Test func notesAboutStartedSessionsReadAsMessages() throws {

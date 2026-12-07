@@ -240,6 +240,13 @@ struct TurnFooter: Equatable {
   var replies: String
 }
 
+/// How a background subagent's notice reads for each status that ends it, and its phrase in `ToolPhrases`.
+private let agentEndings = [
+  "completed": (verb: "Background subagent completed", name: "SubagentFinished"),
+  "failed": (verb: "Background subagent failed", name: "SubagentFailed"),
+  "killed": (verb: "Background subagent stopped", name: "SubagentStopped")
+]
+
 /// The model's `wrap_up` call, which the transcript draws as a card under its turn instead of a tool row.
 let wrapUpToolName = "mcp__theseus__wrap_up"
 
@@ -769,7 +776,8 @@ struct TranscriptBuilder {
   /// A note that a session this one started finished a turn reads "Message from nested session" and its title, and opens to its report;
   /// the desktop app's request to report back on those sessions reads "The app asked Claude to report back".
   /// A subagent's hand-back reads "Message from subagent" and the agent's description, and opens to the report.
-  /// Its notice that it finished reads "Background subagent completed · Seed transcripts · took 4m 1s".
+  /// Its notice that it ended reads "Background subagent completed · Seed transcripts · took 4m 1s", with the branch of a worktree it worked in
+  /// after that, or says it failed or was stopped; a click shows the subagent's conversation.
   private func messages(id: String, text: String, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
     if let handback {
       let task = context.agents.values.first { $0.taskId == handback.agentId }
@@ -783,14 +791,17 @@ struct TranscriptBuilder {
     // One prompt can carry several notices, each in tags of its own.
     for notice in text.matches(of: /<task-notification>([\s\S]*?)<\/task-notification>/) {
       let body = notice.1
-      guard let fields = body.firstMatch(of: /<task-id>([^<]+)<\/task-id>[\s\S]*?<status>([^<]+)<\/status>[\s\S]*?<summary>([^<]*)<\/summary>/), fields.2 == "completed",
+      guard let fields = body.firstMatch(of: /<task-id>([^<]+)<\/task-id>[\s\S]*?<status>([^<]+)<\/status>[\s\S]*?<summary>([^<]*)<\/summary>/),
+            let ending = agentEndings[String(fields.2)],
             !EnglishMarkers.isWaitingOnBackgroundWork(String(fields.3)),
             let task = context.agents.values.first(where: { $0.kind == .agent && $0.taskId == String(fields.1) }) else { continue }
 
       let took = body.firstMatch(of: /<duration_ms>(\d+)<\/duration_ms>/).flatMap { Int($0.1) }.map { "took " + durationText(.milliseconds($0)) }
-      var row = ToolRow(id: rowId(), verb: ["Background subagent completed", task.description, took].compactMap { $0 }.joined(separator: " \u{B7} "), target: "")
+      let branch = body.firstMatch(of: /<worktreeBranch>([^<]+)<\/worktreeBranch>/).map { "on " + $0.1 }
+      var row = ToolRow(id: rowId(), verb: [ending.verb, task.description, took, branch].compactMap { $0 }.joined(separator: " \u{B7} "), target: "")
       row.opens = false
-      rows.append((row, [], "SubagentFinished"))
+      row.agent = task.id
+      rows.append((row, [], ending.name))
     }
 
     for finished in EnglishMarkers.finishedSessions(text) {
