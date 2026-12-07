@@ -66,14 +66,6 @@ enum HostTools {
         conversation.showInViewer(.page(artifact.url.absoluteString))
         return "Serving \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString), shown in the Viewer."
       },
-      tool("show_artifact", "Serves a folder as a local artifact at a stable http://localhost address while Theseus runs, and shows it in the Viewer; the folder needs an index.html, gets an artifact.json manifest, and its pages read and write top-level JSON files through GET and PUT /_data/<name>.json and hear about file changes from the event stream /_data/events.", path) { [weak app] call, session in
-        let folder = try existingFile(call, session)
-        guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
-
-        let artifact = try app.localArtifacts.open(folder)
-        conversation.showInViewer(.page(artifact.url.absoluteString))
-        return "Serving \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString), shown in the Viewer."
-      },
       tool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.") { [weak app] _, session in
         guard let viewer = app?.conversation(for: session)?.viewer else { throw ToolFailure("This conversation's window is closed.") }
 
