@@ -121,6 +121,7 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__theseus__reveal_in_finder": ToolPhrase("Revealed", "Revealing", "Could not reveal", "revealed %@", "revealed %d files"),
   "mcp__theseus__open_file": ToolPhrase("Opened", "Opening", "Could not open", "opened %@", "opened %d files"),
   "mcp__theseus__notify": ToolPhrase("Sent a notification", "Sending a notification", "Could not send a notification", "sent a notification", "sent %d notifications"),
+  "mcp__theseus__show_artifact": ToolPhrase("Showed artifact", "Showing artifact", "Could not show artifact", "showed artifact %@", "showed %d artifacts"),
   "mcp__theseus__viewer_item": ToolPhrase("Checked the Viewer", "Checking the Viewer", "Could not check the Viewer", "checked the Viewer", "checked the Viewer %d times"),
   "mcp__theseus__set_model": ToolPhrase("Switched model to", "Switching model to", "Could not switch model to", "switched model", "switched model %d times"),
   "mcp__theseus__set_effort": ToolPhrase("Changed effort to", "Changing effort to", "Could not change effort to", "changed effort", "changed effort %d times"),
@@ -386,6 +387,7 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   case "mcp__theseus__set_effort": return input["level"]?.string ?? ""
   case "mcp__theseus__set_permission_mode": return input["mode"]?.string ?? ""
   case "mcp__theseus__set_fast_mode": return input["enabled"]?.bool == false ? "off" : "on"
+  case "mcp__theseus__show_artifact": return (input["path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
   case "mcp__theseus__export_transcript": return (input["path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
   case "EnterWorktree": return (input["name"]?.string ?? input["path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
   case "ListMcpResourcesTool": return input["server"]?.string ?? "all servers"

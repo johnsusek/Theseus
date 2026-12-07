@@ -78,6 +78,7 @@ struct ToolPhraseTests {
     #expect(toolActivity("ListMcpResourcesTool", input: [:]) == "Listing MCP resources of all servers")
     #expect(toolActivity("mcp__theseus__set_fast_mode", input: ["enabled": false]) == "Turning fast mode off")
     #expect(toolActivity("mcp__theseus__export_transcript", input: ["path": "notes/chat.md"]) == "Exporting transcript chat.md")
+    #expect(toolActivity("mcp__theseus__show_artifact", input: ["path": "/r/artifacts/recipe-board"]) == "Showing artifact recipe-board")
     #expect(toolSummary([("mcp__theseus__list_mcp_servers", ""), ("mcp__theseus__set_fast_mode", "on")]) == "Checked MCP servers, turned fast mode on")
   }
 
