@@ -154,6 +154,8 @@ targets:
       - path: App/Viewer/ViewerCooling.swift
       - path: App/Viewer/ViewerFileDraft.swift
       - path: App/Viewer/ViewerItems.swift
+      - path: App/Viewer/ViewerPlaceholder.swift
+      - path: App/Viewer/ViewerQuickLookView.swift
       - path: App/Viewer/ViewerSourceView.swift
       - path: App/Viewer/ViewerTabs.swift
     dependencies:

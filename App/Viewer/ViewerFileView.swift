@@ -1,5 +1,4 @@
 import AppKit
-import Quartz
 import UniformTypeIdentifiers
 import WebKit
 
@@ -29,7 +28,7 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
   var menuItems: () -> [NSMenuItem] = { [] }
   private let pages = MarkdownSchemeHandler()
   private lazy var webView = markdownView()
-  private lazy var quickLook = QLPreviewView(frame: .zero, style: .normal)!
+  private let quickLook = ViewerQuickLookView()
   private var preview: ViewerSourceView?
   private var editors: [String: Editor] = [:]
   private var shown: NSView?
@@ -258,13 +257,14 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
       return display(source)
     }
 
-    if shown === quickLook, keepingScroll { quickLook.refreshPreviewItem() } else { quickLook.previewItem = url as NSURL }
-
     display(quickLook)
+    quickLook.show(url)
   }
 
   private func display(_ view: NSView) {
     guard shown !== view else { return }
+
+    if shown === quickLook { quickLook.clear() }
 
     shown?.removeFromSuperview()
     shown = view
@@ -292,7 +292,7 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
       conflict.frame = NSRect(x: 12, y: area.maxY + 6, width: labelWidth, height: labelHeight)
     }
 
-    let margin = shown is QLPreviewView ? 16.0 : 0
+    let margin = shown === quickLook ? 16.0 : 0
     shown.frame = NSRect(x: margin, y: margin, width: max(area.width - margin * 2, 0), height: max(area.height - margin * 2, 0))
   }
 
@@ -301,6 +301,7 @@ final class ViewerFileView: NSView, WKNavigationDelegate {
     watch = nil
     reloading?.cancel()
     updatingMarkdown?.cancel()
+    quickLook.clear()
   }
 
   /// Watches the file's descriptor. A save that replaces the file, as many editors do, ends the watch, so every event starts a new one.
