@@ -61,6 +61,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
     configuration.headings.bottomSpacing = 0
     configuration.lists.extraLineHeight = 4
     configuration.table = TableStyle(cellInsets: TextInsets(horizontal: 12, vertical: 8.5), topSpacing: 0)
+    configuration.spellChecking = .init(continuousSpellChecking: false, grammarChecking: false, automaticSpellingCorrection: false)
     return configuration
   }()
 
