@@ -113,6 +113,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let engines = running.map(\.engine)
 
     Task {
+      for conversation in conversations {
+        guard await conversation.viewer.confirmClosingFileDrafts(in: nil) else {
+          sender.reply(toApplicationShouldTerminate: false)
+          return
+        }
+      }
+
       async let servers: Void = previewServers.stopForQuit(grace: .seconds(1.5))
 
       await withTaskGroup(of: Void.self) { group in

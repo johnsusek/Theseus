@@ -62,6 +62,8 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
       submenu(recent),
       .separator(),
+      item(.menuFileSave, #selector(Viewer.saveViewerFile(_:)), "s"),
+      .separator(),
       item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
       item(.changesOpen, #selector(FileSidebar.openFiles(_:))),
       item(.filesQuickLook, #selector(FileSidebar.quickLookFiles(_:))),
@@ -169,6 +171,8 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       // Shift-Command-] and Shift-Command-[, which type } and {.
       item(.menuViewerShowNextTab, #selector(Viewer.showNextViewerTab(_:)), "}"),
       item(.menuViewerShowPreviousTab, #selector(Viewer.showPreviousViewerTab(_:)), "{"),
+      .separator(),
+      item(.menuViewerEditFile, #selector(Viewer.toggleViewerFileEditing(_:))),
       .separator(),
       item(.menuViewerBack, #selector(Viewer.viewerBack(_:))),
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:))),

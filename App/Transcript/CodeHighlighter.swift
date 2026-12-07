@@ -78,15 +78,6 @@ enum CodeHighlighter {
     return colored
   }
 
-  /// `code` as text in `font`, colored as `language`.
-  static func text(_ code: String, language: String, font: NSFont, color: NSColor) -> NSMutableAttributedString {
-    let text = NSMutableAttributedString(string: code, attributes: [.font: font, .foregroundColor: color])
-
-    for run in runs(code, language: language) { text.addAttribute(.foregroundColor, value: run.color, range: run.range) }
-
-    return text
-  }
-
   /// Whether highlight.js knows `language` as a name or an alias.
   static func knows(_ language: String) -> Bool { hljs?.invokeMethod("getLanguage", withArguments: [language])?.isObject == true }
 

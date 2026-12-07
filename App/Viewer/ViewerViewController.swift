@@ -13,6 +13,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   let strip = TabStrip()
   private let content = ViewerContent()
   private let findBar = ViewerFindBar()
+  private var isConfirmingDrafts = false
 
   override func loadView() {
     view = NSView()
@@ -53,6 +54,15 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     content.file.menuItems = { [unowned self] in selectedMenuItems() }
     content.file.onChange = { [unowned self] url in viewer?.thumbnails.forget(url.path) }
     content.file.onLink = { [unowned self] target in viewer?.show(target) }
+    content.file.onEditingChange = { [unowned self] in
+      if let viewer {
+        viewer.updateFileDraftIndicators()
+        strip.group = viewer.tabs.group
+      }
+
+      refreshToolbar()
+    }
+    content.file.onFind = { [unowned self] sender in performTextFinderAction(sender) }
     findBar.onFind = { [unowned self] text, backwards in find(text, backwards: backwards) }
     findBar.onClose = { [unowned self] in closeFind() }
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
@@ -81,13 +91,16 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     guard isViewLoaded, let viewer else { return }
 
     let selected = viewer.selected
+    let editorHadFocus = content.file.isEditing && view.window?.firstResponder === content.file.focusView
 
     strip.group = viewer.tabs.group
     content.show(showing(selected, in: viewer))
 
     if !canFind { findBar.isHidden = true }
 
-    if let toolbar, toolbar.controller === self { toolbar.content = toolbarContent(selected, in: viewer) }
+    if editorHadFocus, selected?.kind == .file, content.file.isEditing, view.window?.firstResponder !== content.file.focusView { focusContent() }
+
+    refreshToolbar()
   }
 
   private func selectedMenuItems() -> [NSMenuItem] {
@@ -107,11 +120,81 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   private func toolbarContent(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerToolbar.Content {
     guard let selected else { return .empty }
 
-    if selected.kind == .file { return .file }
+    if selected.kind == .file { return .file(canEdit: canEditFile, isEditing: isEditingFile) }
 
     guard let page = viewer.shownPage else { return .page(canGoBack: false, canGoForward: false) }
 
     return .page(canGoBack: page.webView.canGoBack, canGoForward: page.webView.canGoForward)
+  }
+
+  private func refreshToolbar() {
+    if let viewer, let toolbar, toolbar.controller === self { toolbar.content = toolbarContent(viewer.selected, in: viewer) }
+  }
+
+  // MARK: File editing
+
+  var canEditFile: Bool { content.file.canEdit }
+  var isEditingFile: Bool { content.file.isEditing }
+  var dirtyFileDraftURLs: [URL] { content.file.dirtyDraftURLs }
+
+  func beginEditingFile() throws {
+    try content.file.beginEditing()
+    focusContent()
+  }
+
+  func previewFile() {
+    content.file.showPreview()
+    focusContent()
+  }
+
+  func saveFileDraft(at url: URL) throws { try content.file.saveDraft(at: url) }
+
+  func closeFileDraft(at url: URL) { content.file.closeDraft(at: url) }
+
+  /// Saving updates the drafts. Discarding leaves them in place until the caller closes the tabs or their window.
+  func confirmClosingFileDrafts(_ urls: [URL], in window: NSWindow?) async -> Bool {
+    guard let first = urls.first else { return true }
+
+    let alert = NSAlert()
+    alert.messageText = String(localized: urls.count == 1 ? .viewerUnsavedFile(name: first.lastPathComponent) : .viewerUnsavedFiles(count: urls.count))
+    alert.addButton(withTitle: String(localized: urls.count == 1 ? .menuFileSave : .viewerSaveAllFiles))
+    alert.addButton(withTitle: String(localized: .commonCancel))
+    alert.addButton(withTitle: String(localized: .viewerDiscardChanges)).hasDestructiveAction = true
+
+    switch await draftResponse(to: alert, in: window) {
+    case .alertFirstButtonReturn:
+      do {
+        for url in urls { try saveFileDraft(at: url) }
+      } catch {
+        showError(error, as: String(localized: .viewerSaveFileFailed), on: window)
+        return false
+      }
+
+      return true
+    case .alertThirdButtonReturn:
+      return true
+    default:
+      return false
+    }
+  }
+
+  func confirmReloadingFile(_ url: URL, in window: NSWindow?) async -> Bool {
+    let alert = NSAlert()
+    alert.messageText = String(localized: .viewerReloadFileTitle)
+    alert.informativeText = String(localized: .viewerReloadFileDetail(name: url.lastPathComponent))
+    alert.addButton(withTitle: String(localized: .commonCancel))
+    alert.addButton(withTitle: String(localized: .viewerDiscardChanges)).hasDestructiveAction = true
+    return await draftResponse(to: alert, in: window) == .alertSecondButtonReturn
+  }
+
+  private func draftResponse(to alert: NSAlert, in window: NSWindow?) async -> NSApplication.ModalResponse? {
+    guard !isConfirmingDrafts else { return nil }
+
+    isConfirmingDrafts = true
+    defer { isConfirmingDrafts = false }
+    guard let window, window.isVisible else { return alert.runModal() }
+
+    return await alert.beginSheetModal(for: window)
   }
 
   /// Turns the selected tab into its address field, once a Viewer just shown is in its window.
@@ -137,10 +220,18 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   // MARK: Undo
 
-  /// Undoes the file commands of the Viewer's menu while the Viewer has the keyboard and nothing in it takes undo itself.
-  @objc func undo(_ sender: Any?) { viewer?.fileActions.undoStack.undo() }
+  private var activeUndoStack: UndoManager? {
+    if viewer?.selected?.kind == .file, content.file.isEditing, let responder = view.window?.firstResponder, responder === content.file.focusView {
+      return responder.undoManager
+    }
 
-  @objc func redo(_ sender: Any?) { viewer?.fileActions.undoStack.redo() }
+    return viewer?.fileActions.undoStack
+  }
+
+  /// Undoes the file commands of the Viewer's menu while the Viewer has the keyboard and nothing in it takes undo itself.
+  @objc func undo(_ sender: Any?) { activeUndoStack?.undo() }
+
+  @objc func redo(_ sender: Any?) { activeUndoStack?.redo() }
 
   /// Gives the keyboard to the page or file showing.
   func focusContent() {
@@ -191,7 +282,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    if let undoStack = viewer?.fileActions.undoStack, menuItem.action == #selector(undo(_:)) || menuItem.action == #selector(redo(_:)) {
+    if let undoStack = activeUndoStack, menuItem.action == #selector(undo(_:)) || menuItem.action == #selector(redo(_:)) {
       let isUndo = menuItem.action == #selector(undo(_:))
 
       menuItem.title = isUndo ? undoStack.undoMenuItemTitle : undoStack.redoMenuItemTitle

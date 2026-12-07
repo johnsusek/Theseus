@@ -18,4 +18,11 @@ struct MarkdownPageTests {
   @Test func addressKeepsTheFilePath() {
     #expect(MarkdownPage.address(of: URL(filePath: "/Users/me/My Docs/README.md")).absoluteString == "theseus-preview://file/Users/me/My%20Docs/README.md")
   }
+
+  @Test func previewsUnsavedMarkdown() {
+    let file = URL(filePath: "/missing/README.md")
+    let html = MarkdownPage.page(of: file, source: "# Draft preview\n")
+
+    #expect(html.contains("<h1>Draft preview</h1>"))
+  }
 }

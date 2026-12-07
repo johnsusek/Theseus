@@ -83,8 +83,12 @@ final class Viewer: NSObject {
     let ids = pinned.map(\.id)
 
     for tab in tabs.group.items where tab.isPinned && !ids.contains(tab.id) {
-      closePages(of: tab.id)
-      tabs.discard(tab.id)
+      if dirtyFileDraftURL(for: tab.id) != nil {
+        tabs.group.setPinned(false, for: tab.id)
+      } else {
+        tabs.discard(tab.id)
+        releaseTabContents(tab.id)
+      }
     }
 
     for (index, entry) in pinned.enumerated() {
@@ -109,6 +113,7 @@ final class Viewer: NSObject {
       if tab.fieldText != item.address { tabs.group.setFieldText(item.address, for: tab.id) }
     }
 
+    updateFileDraftIndicators()
     save()
     viewController.refresh()
   }
@@ -258,25 +263,71 @@ final class Viewer: NSObject {
 
     if case .button(let id, "reload") = action { return reload(id) }
 
-    let before = Set(tabs.group.items.map(\.id))
+    var next = tabs
+    next.apply(action)
+    let removing = tabs.group.items.map(\.id).filter { !next.contains($0) }
+    let drafts = dirtyFileDraftURLs(for: removing)
+    guard !drafts.isEmpty else { return applyTabs(next) }
 
-    tabs.apply(action)
+    Task { [weak self] in
+      guard let self, await viewController.confirmClosingFileDrafts(drafts, in: conversation.window), !isClosed else { return }
 
-    for id in before.subtracting(tabs.group.items.map(\.id)) { closePages(of: id) }
+      var updated = tabs
+      updated.apply(action)
+      let removesNewTabs = tabs.group.items.contains { !updated.contains($0.id) && !removing.contains($0.id) }
+
+      if removesNewTabs {
+        // A page can open while the sheet is up. Limit the close to the tabs that were there when it appeared.
+        let confirmed = removing.filter { !updated.contains($0) }
+        updated = tabs
+
+        for id in confirmed { updated.close(id) }
+      }
+
+      applyTabs(updated)
+    }
+  }
+
+  private func applyTabs(_ next: ViewerTabs) {
+    let removed = tabs.group.items.map(\.id).filter { !next.contains($0) }
+    tabs = next
+
+    for id in removed { releaseTabContents(id) }
 
     update()
   }
 
+  private func releaseTabContents(_ id: String) {
+    if let url = dirtyFileDraftURL(for: id) ?? fileURL(for: id) { viewController.closeFileDraft(at: url) }
+
+    closePages(of: id)
+  }
+
   /// Reloads a tab's live page, or its file when that shows. A cold page loads when shown, and a file is read again when shown.
-  private func reload(_ id: String) {
+  func reload(_ id: String) {
     if let webView = livePage(for: id)?.webView {
       webView.reload()
       return
     }
 
     guard id == selectedId else { return }
+    guard item(id)?.kind == .file else { return present(id) }
+    guard let draft = dirtyFileDraftURL(for: id) else { return viewController.reloadFile() }
 
-    if item(id)?.kind == .file { viewController.reloadFile() } else { present(id) }
+    Task { [weak self] in
+      guard let self, await viewController.confirmReloadingFile(draft, in: conversation.window), !isClosed, id == selectedId else { return }
+
+      let wasEditing = viewController.isEditingFile
+      viewController.closeFileDraft(at: draft)
+
+      if wasEditing, viewController.canEditFile {
+        do {
+          try viewController.beginEditingFile()
+        } catch {
+          showError(error, as: String(localized: .viewerEditFileFailed), on: conversation.window)
+        }
+      }
+    }
   }
 
   /// Selects the next or previous tab, around the ends.
@@ -287,9 +338,12 @@ final class Viewer: NSObject {
   }
 
   func closeTab(_ id: String) {
-    closePages(of: id)
-    tabs.close(id)
-    update()
+    guard tabs.contains(id) else {
+      closePages(of: id)
+      return update()
+    }
+
+    handle(.close(id))
   }
 
   @objc func reopenClosedViewerTab(_ sender: Any?) {
@@ -316,6 +370,56 @@ final class Viewer: NSObject {
     pages.removeAll { $0.itemId == id }
   }
 
+  // MARK: File drafts
+
+  var hasUnsavedFileDrafts: Bool { !viewController.dirtyFileDraftURLs.isEmpty }
+
+  func confirmClosingFileDrafts(in window: NSWindow?) async -> Bool {
+    await viewController.confirmClosingFileDrafts(viewController.dirtyFileDraftURLs, in: window)
+  }
+
+  func beginFileEditing() throws {
+    guard let selected, selected.kind == .file else { return }
+    try viewController.beginEditingFile()
+
+    if tabs.group.previewID == selected.id {
+      tabs.group.promote(selected.id)
+      keep(selected.entry)
+      refresh()
+    }
+  }
+
+  private func fileURL(for id: String) -> URL? {
+    guard let item = item(id), item.kind == .file else { return nil }
+
+    return URL(filePath: item.address)
+  }
+
+  func dirtyFileDraftURL(for id: String) -> URL? {
+    matchingDraft(in: viewController.dirtyFileDraftURLs, for: id)
+  }
+
+  private func dirtyFileDraftURLs(for ids: [String]) -> [URL] {
+    let drafts = viewController.dirtyFileDraftURLs
+    return ids.compactMap { matchingDraft(in: drafts, for: $0) }
+  }
+
+  private func matchingDraft(in drafts: [URL], for id: String) -> URL? {
+    guard let url = fileURL(for: id) else { return nil }
+
+    return drafts.first { $0.path == url.path || $0.standardizedFileURL == url.standardizedFileURL }
+  }
+
+  func updateFileDraftIndicators() {
+    let drafts = viewController.dirtyFileDraftURLs
+
+    for tab in tabs.group.items {
+      let edited = matchingDraft(in: drafts, for: tab.id) != nil
+
+      if tab.isEdited != edited { tabs.group.setEdited(edited, for: tab.id) }
+    }
+  }
+
   // MARK: Showing
 
   /// Shows a page or a file and brings the Viewer on screen, without taking the keyboard. What the user opens is kept for the start
@@ -329,7 +433,7 @@ final class Viewer: NSObject {
     case .file(let url, let preview):
       let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
 
-      places[entry.id] = entry
+      if !tabs.contains(entry.id) { places[entry.id] = entry }
 
       if !preview { keep(entry) }
 
@@ -382,7 +486,8 @@ final class Viewer: NSObject {
     let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
 
     // A path under /private gets a different id once its file is gone, so the old item is found by the path it showed.
-    if let old = kept.first(where: { $0.kind == .file && item($0.id)?.address == source.path })?.id {
+    if let old = kept.first(where: { $0.kind == .file && item($0.id)?.address == source.path })?.id, dirtyFileDraftURL(for: old) == nil {
+      viewController.closeFileDraft(at: source)
       places[entry.id] = entry
       ViewerItems.rename(old, to: entry, opened: &opened, kept: &kept)
 

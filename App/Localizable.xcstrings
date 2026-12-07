@@ -1178,6 +1178,17 @@
         }
       }
     },
+    "menu.file.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
     "menu.find.find": {
       "extractionState": "manual",
       "localizations": {
@@ -2234,6 +2245,17 @@
         }
       }
     },
+    "menu.viewer.editFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit File"
+          }
+        }
+      }
+    },
     "menu.viewer.forward": {
       "extractionState": "manual",
       "localizations": {
@@ -2263,6 +2285,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Location…"
+          }
+        }
+      }
+    },
+    "menu.viewer.previewFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview File"
           }
         }
       }
@@ -4643,6 +4676,61 @@
         }
       }
     },
+    "viewer.discardChanges": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard Changes"
+          }
+        }
+      }
+    },
+    "viewer.editFileFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t Edit File"
+          }
+        }
+      }
+    },
+    "viewer.editor.changedOnDisk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file changed on disk. Your unsaved edits are still in Viewer."
+          }
+        }
+      }
+    },
+    "viewer.editor.readOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is read-only."
+          }
+        }
+      }
+    },
+    "viewer.editor.unsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only UTF-8 text files can be edited."
+          }
+        }
+      }
+    },
     "viewer.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -4661,6 +4749,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "File"
+          }
+        }
+      }
+    },
+    "viewer.file.draftKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File changed on disk. Your edits are still here."
           }
         }
       }
@@ -4841,6 +4940,61 @@
         }
       }
     },
+    "viewer.reloadFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload File"
+          }
+        }
+      }
+    },
+    "viewer.reloadFileDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reloading %(name)@ will discard your unsaved changes."
+          }
+        }
+      }
+    },
+    "viewer.reloadFileTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload File?"
+          }
+        }
+      }
+    },
+    "viewer.saveAllFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save All"
+          }
+        }
+      }
+    },
+    "viewer.saveFileFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t Save File"
+          }
+        }
+      }
+    },
     "viewer.tab.reload": {
       "extractionState": "manual",
       "localizations": {
@@ -4859,6 +5013,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tabs"
+          }
+        }
+      }
+    },
+    "viewer.unsavedFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes to %(name)@?"
+          }
+        }
+      }
+    },
+    "viewer.unsavedFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes to %(count)lld files?"
           }
         }
       }

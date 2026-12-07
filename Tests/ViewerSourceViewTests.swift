@@ -1,0 +1,48 @@
+import AppKit
+import Testing
+
+@MainActor
+struct ViewerSourceViewTests {
+  @Test func syntaxColorsKeepTheExactTextSelectionAndTextKit2() async throws {
+    let source = "let sample = \"cafe\u{0301} 🧪\"\r\n"
+    let view = ViewerSourceView()
+    view.appearance = NSAppearance(named: .aqua)
+    view.show(source, language: "swift", keepingScroll: false)
+    let selection = NSRange(location: 4, length: 6)
+    view.textView.setSelectedRange(selection)
+    let storage = try #require(view.textView.textStorage)
+    let defaultColor = storage.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+    let deadline = ContinuousClock.now + .seconds(4)
+
+    while storage.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor == defaultColor && ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+
+    #expect(storage.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor != defaultColor)
+    #expect(view.textView.string.utf8.elementsEqual(source.utf8))
+    #expect(view.textView.selectedRange() == selection)
+    #expect(view.textView.textLayoutManager != nil)
+  }
+
+  @Test func undoAndRedoStayWithTheEditorThatChanged() throws {
+    let first = ViewerSourceView()
+    let second = ViewerSourceView()
+    first.show("one", language: nil, keepingScroll: false)
+    second.show("two", language: nil, keepingScroll: false)
+    first.textView.isEditable = true
+    second.textView.isEditable = true
+    let undo = try #require(first.textView.undoManager)
+
+    first.textView.insertText("One", replacementRange: NSRange(location: 0, length: 3))
+    #expect(undo.canUndo)
+    #expect(second.textView.undoManager?.canUndo == false)
+
+    undo.undo()
+    #expect(first.textView.string == "one")
+    #expect(second.textView.string == "two")
+
+    undo.redo()
+    #expect(first.textView.string == "One")
+    #expect(second.textView.string == "two")
+  }
+}

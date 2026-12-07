@@ -43,8 +43,9 @@ enum MarkdownPage {
     return String(cString: html)
   }
 
-  static func page(of file: URL) -> String {
-    let body = (try? String(contentsOf: file, encoding: .utf8)).map(body) ?? failure(String(localized: .viewerFileUnreadable(path: file.path)))
+  static func page(of file: URL, source: String? = nil) -> String {
+    let text = source ?? (try? String(contentsOf: file, encoding: .utf8))
+    let body = text.map(body) ?? failure(String(localized: .viewerFileUnreadable(path: file.path)))
 
     return "<!doctype html><html><head><meta charset=\"utf-8\"><style>\(styles)</style></head><body><article class=\"markdown-body\">\(body)</article></body></html>"
   }
@@ -69,6 +70,7 @@ enum MarkdownPage {
 /// Serves the previewed file's address as its page, and any other path as that file from disk.
 final class MarkdownSchemeHandler: NSObject, WKURLSchemeHandler {
   var document: URL?
+  var source: String?
 
   func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
     guard let address = task.request.url else { return }
@@ -77,7 +79,7 @@ final class MarkdownSchemeHandler: NSObject, WKURLSchemeHandler {
 
     do {
       let isPage = file.standardizedFileURL == document?.standardizedFileURL
-      let data = isPage ? Data(MarkdownPage.page(of: file).utf8) : try Data(contentsOf: file)
+      let data = isPage ? Data(MarkdownPage.page(of: file, source: source).utf8) : try Data(contentsOf: file)
       let type = isPage ? "text/html" : UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
 
       task.didReceive(URLResponse(url: address, mimeType: type, expectedContentLength: data.count, textEncodingName: isPage ? "utf-8" : nil))

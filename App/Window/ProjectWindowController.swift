@@ -13,16 +13,19 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private lazy var split = ProjectSplitController(project: project, servers: servers, runner: app.previewServers)
   /// The conversations the window has shown. A blank one, at most one per window, is what New Conversation returns to.
   private var history = NavigationHistory<ConversationController>()
+  /// Conversations that left the forward history with unsaved Viewer edits.
+  private var conversationsWithDrafts: [ConversationController] = []
   /// The conversation on screen, which can trail `current` while a removal picks the next one.
   private weak var shown: ConversationController?
   private var inputMonitor: Any?
-  var conversations: [ConversationController] { history.unique }
+  var conversations: [ConversationController] { history.unique + conversationsWithDrafts }
   var current: ConversationController? { history.current }
   var sidebar: SessionSidebar { split.sidebar }
   var files: FileSidebar { split.filesPanel.files }
   var sidebarCommandSelection: [Session]? { split.sidebarItem.isCollapsed ? nil : sidebar.commandSelection }
   var panel: BottomPanel { split.slot.panel }
   private var isClosed = false
+  private var isConfirmingClose = false
   private var chrome: WindowChrome?
   private let planPopover = ControlPopover()
   private let serversPopover = ControlPopover()
@@ -121,13 +124,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// Shows `conversation` as the newest entry in the window's history, adding it to the window when it is new here.
-  /// Conversations the visit drops from the forward history close, as they would with the window.
+  /// A conversation dropped from the forward history stays open while it has unsaved Viewer edits.
   func show(_ conversation: ConversationController) {
     let before = history.unique
+    conversationsWithDrafts.removeAll { $0 === conversation }
     history.visit(conversation)
     present(conversation)
 
-    for dropped in before where !history.entries.contains(where: { $0 === dropped }) { dropped.close() }
+    for dropped in before where !history.entries.contains(where: { $0 === dropped }) {
+      if dropped.viewer.hasUnsavedFileDrafts { conversationsWithDrafts.append(dropped) } else { dropped.close() }
+    }
   }
 
   /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
@@ -163,6 +169,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// Takes `conversation` out of the window and its history.
   func remove(_ conversation: ConversationController) {
     let wasCurrent = conversation === current
+    conversationsWithDrafts.removeAll { $0 === conversation }
     history.remove(conversation)
     guard wasCurrent else { return }
 
@@ -486,6 +493,23 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// A drag of the Viewer's divider changes the width a relaunch brings back.
   @objc private func viewerResized(_ notification: Notification) { app.saveWindows() }
 
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard !isConfirmingClose else { return false }
+    guard conversations.contains(where: { $0.viewer.hasUnsavedFileDrafts }) else { return true }
+
+    isConfirmingClose = true
+    Task {
+      defer { isConfirmingClose = false }
+
+      for conversation in conversations {
+        guard await conversation.viewer.confirmClosingFileDrafts(in: sender) else { return }
+      }
+
+      sender.close()
+    }
+    return false
+  }
+
   /// Every conversation closes with the window. One that has run a turn keeps its process; one that never sent a prompt is discarded.
   func windowWillClose(_ notification: Notification) {
     guard !isClosed else { return }
@@ -499,6 +523,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     app.closed(self)
     history = NavigationHistory()
+    conversationsWithDrafts.removeAll()
 
     if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
 
