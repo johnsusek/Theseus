@@ -27,17 +27,26 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
         onEdit(text)
       })
 
+      return GeometryReader { geometry in
+        let configuration = configuration(for: geometry.size.width)
+
+        NativeTextViewWrapper(text: text, configuration: configuration, fontName: NSFont.systemFont(ofSize: 0).fontName, fontSize: 14, documentId: documentId, onBuildContextMenu: { menu, _ in
+          let items = menuItems()
+
+          if !items.isEmpty { menu.addItem(.separator()) }
+
+          items.forEach(menu.addItem)
+          return menu
+        })
+      }
+    }
+
+    private func configuration(for width: CGFloat) -> MarkdownEditorConfiguration {
+      let gutter = min(24, width / 4)
       var configuration = ViewerMarkdownEditor.configuration
+      configuration.textInsets.horizontal = max(gutter, (width - 840) / 2)
       configuration.services.images = ViewerMarkdownImages.Provider(images: images, revision: document.imageRevision)
-
-      return NativeTextViewWrapper(text: text, configuration: configuration, fontName: NSFont.systemFont(ofSize: 0).fontName, fontSize: 14, documentId: documentId, onBuildContextMenu: { menu, _ in
-        let items = menuItems()
-
-        if !items.isEmpty { menu.addItem(.separator()) }
-
-        items.forEach(menu.addItem)
-        return menu
-      })
+      return configuration
     }
   }
 
@@ -46,7 +55,12 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
     configuration.services.syntaxHighlighter = HighlightJSBridge()
     configuration.extensions = [StrikethroughExtension()]
     configuration.rendersReadmeHTML = true
-    configuration.textInsets = TextInsets(horizontal: 12, vertical: 12)
+    configuration.textInsets.vertical = 64
+    configuration.paragraph = ParagraphStyle(spacingFactor: 0.25, lineHeightExtraSpacing: 4, blankLineHeight: 10)
+    configuration.headings.topSpacingEm = [0, 1, 0.8, 0.65, 0.5, 0.4]
+    configuration.headings.bottomSpacing = 0
+    configuration.lists.extraLineHeight = 4
+    configuration.table = TableStyle(cellInsets: TextInsets(horizontal: 12, vertical: 8.5), topSpacing: 0)
     return configuration
   }()
 
