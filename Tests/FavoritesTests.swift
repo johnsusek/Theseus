@@ -8,7 +8,7 @@ struct FavoritesTests {
     model("fable", "Fable", efforts: ["low", "medium", "high", "xhigh"]),
     model("haiku", "Haiku", efforts: nil)
   ]
-  let favorites = [Favorite(model: "opus", effort: "medium", code: "om"), Favorite(model: "fable", effort: "xhigh", code: "fe"), Favorite(model: "haiku", code: "")]
+  let favorites = [Favorite(model: "opus", effort: "medium"), Favorite(model: "fable", effort: "xhigh"), Favorite(model: "haiku")]
 
   static func model(_ value: String, _ name: String, efforts: [String]?, resolved: String? = nil) -> InitializeInfo.Model {
     var json: [String: Any] = ["value": value, "displayName": name, "description": ""]
@@ -17,48 +17,17 @@ struct FavoritesTests {
     return try! JSONDecoder().decode(InitializeInfo.Model.self, from: JSONSerialization.data(withJSONObject: json))
   }
 
-  @Test func prefixMatchesKnownCodeAndSpaces() throws {
-    let match = try #require(Favorite.prefix(of: "fe:  do a thing", among: favorites))
-
-    #expect(match.favorite.code == "fe")
-    #expect(match.length == 5)
-  }
-
-  @Test func prefixIgnoresCase() {
-    #expect(Favorite.prefix(of: "OM: hi", among: favorites)?.favorite.code == "om")
-  }
-
-  @Test func prefixNeedsColonAndSpace() {
-    for draft in ["om hi", "om:hi", "om:", "om", "say om: hi", ": hi", "xx: hi"] {
-      #expect(Favorite.prefix(of: draft, among: favorites) == nil, "\(draft)")
-    }
-  }
-
-  @Test func prefixStopsAtNewline() {
-    #expect(Favorite.prefix(of: "om:\nhi", among: favorites)?.length == 3)
-  }
-
-  @Test func emptyCodeNeverMatches() {
-    #expect(Favorite.prefix(of: ": hi", among: [Favorite(model: "haiku", code: "")]) == nil)
-  }
-
-  @Test func defaultCodesUseInitials() {
-    #expect(Favorite.defaultCode(model: models[0], effort: "medium") == "om")
-    #expect(Favorite.defaultCode(model: models[1], effort: "xhigh") == "fe")
-    #expect(Favorite.defaultCode(model: models[2], effort: nil) == "h")
-  }
-
   @Test func titlesNameModelAndEffort() {
     #expect(favorites[1].title(among: models) == "Fable Extra High")
     #expect(favorites[2].title(among: models) == "Haiku")
-    #expect(Favorite(model: "sonnet", effort: "high", code: "").title(among: models) == "sonnet High")
+    #expect(Favorite(model: "sonnet", effort: "high").title(among: models) == "sonnet High")
   }
 
   @Test func problemsNameWhatIsMissing() {
     #expect(favorites[0].problem(among: models) == nil)
     #expect(favorites[2].problem(among: models) == nil)
-    #expect(Favorite(model: "sonnet", effort: "high", code: "").problem(among: models) == .missingModel)
-    #expect(Favorite(model: "fable", effort: "max", code: "").problem(among: models) == .missingEffort)
+    #expect(Favorite(model: "sonnet", effort: "high").problem(among: models) == .missingModel)
+    #expect(Favorite(model: "fable", effort: "max").problem(among: models) == .missingEffort)
   }
 
   @Test func appliedMatchesResolvedModelAndEffort() {
@@ -72,5 +41,10 @@ struct FavoritesTests {
   @Test func roundTripsThroughJSON() throws {
     let data = try JSONEncoder().encode(favorites)
     #expect(try JSONDecoder().decode([Favorite].self, from: data) == favorites)
+  }
+
+  @Test func readsFavoritesSavedWithCodes() throws {
+    let saved = Data(#"[{"code":"fe","model":"fable","effort":"xhigh"},{"code":"","model":"haiku"}]"#.utf8)
+    #expect(try JSONDecoder().decode([Favorite].self, from: saved) == [favorites[1], favorites[2]])
   }
 }

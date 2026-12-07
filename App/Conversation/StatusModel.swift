@@ -188,6 +188,3 @@ func elapsedText(_ seconds: Int) -> String {
 
   return "\(minutes / 60)h " + String(format: "%02dm", minutes % 60)
 }
-
-/// The bolt that marks fast mode on the model picker and the prompt's settings menu.
-let fastModeImage = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: String(localized: .menuSessionFastMode))

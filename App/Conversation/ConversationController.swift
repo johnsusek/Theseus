@@ -26,6 +26,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// How many of the session's issues are already in the log.
   private var loggedIssues = 0
   private(set) lazy var viewer = Viewer(conversation: self, store: app.viewerStore)
+  /// What the settings popover shows, kept current whether or not the popover is open.
+  let settings = ConversationSettings()
+  /// The open settings popover.
+  var settingsPopover: NSPopover?
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
   private var historyLoading: Task<Void, Never>?
   private var historyRelease: Task<Void, Never>?
@@ -66,8 +70,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.prompt.textView.placeholder = String(localized: .conversationPlaceholderNew)
     content.prompt.onSend = { [unowned self] in send() }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
-    content.prompt.onDraftChange = { [unowned self] text in Drafts.set(text, for: draftId) }
-    content.prompt.onPrefixChange = { [unowned self] in showPicks() }
+    content.prompt.onSettings = { [unowned self] in toggleConversationSettings(nil) }
+    // A shortcode typed or deleted at the start of the draft changes what the ring shows.
+    content.prompt.onDraftChange = { [unowned self] text in
+      Drafts.set(text, for: draftId)
+      showPicks()
+    }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
     content.transcript.onLink = { [unowned self] link in openLink(link) }
     content.transcript.onReply = { [unowned self] text in send(text) }
@@ -78,11 +86,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
 
-    content.prompt.menus.menuItems = { [unowned self] kind in
-      if kind == .model { return favoriteSection() + menuItems(.model) + [.separator(), pickItem(String(localized: .menuSessionFastMode), #selector(toggleFastMode(_:)), nil), .separator(), saveFavoriteItem(), editFavoritesItem()] }
-
-      return menuItems(kind)
-    }
+    wireSettings()
 
     content.historyPage.history.onOpen = { [unowned self] picked in
       content.showsHistory = false
@@ -290,12 +294,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     content.prompt.textView.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty ? live?.promptSuggestion : nil
 
-    content.prompt.showsMenus = owner == nil
-
     if let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
 
     showPicks()
-    content.prompt.prefixes = favoritePrefixes()
 
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
@@ -326,9 +327,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// The CLI queues a prompt sent mid-turn.
   /// A reply typed while Claude waits on a question answers it in the user's own words, rather than queueing behind it.
   private func send() {
-    let text = content.prompt.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    let draft = content.prompt.draft
     let attachments = content.prompt.attachments
-    let favorite = content.prompt.prefixFavorite
+    let match = Shortcode.prefix(of: draft, among: Shortcode.all(for: models))
+    let code = match?.shortcode.keeping(pickedEffort, among: models)
+    let text = String(draft.dropFirst(match?.length ?? 0)).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty || !attachments.isEmpty else { return }
 
     content.prompt.draft = ""
@@ -337,17 +340,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     if attachments.isEmpty, let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
       let questions = question.questions
       let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: "The user answered in their own words instead of picking options: \(text)")
-      if let favorite { change(String(localized: .favoritesApplyFailed)) { $0.model = favorite.model; $0.effort = favorite.effort } with: { try await $0.apply(favorite) } }
+      if let code { pick(code.favorite, failure: String(localized: .shortcodeApplyFailed)) }
 
       content.transcript.followBottom()
       return live.respond(to: question, with: decision)
     }
 
-    send(text, attachments: attachments, applying: favorite)
+    send(text, attachments: attachments, applying: code)
   }
 
-  /// A favorite from the draft's prefix code applies before the text goes out. If it fails, nothing is sent and the draft gets its code back.
-  private func send(_ text: String, attachments: [PromptAttachment] = [], applying favorite: Favorite? = nil) {
+  /// A shortcode from the start of the draft applies before the text goes out. If it fails, nothing is sent and the draft gets its code back.
+  private func send(_ text: String, attachments: [PromptAttachment] = [], applying code: Shortcode? = nil) {
     let prompt = SentPrompt(uuid: UUID().uuidString.lowercased(), text: text, attachments: attachments)
     sent.append(prompt)
     content.transcript.followBottom()
@@ -365,14 +368,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
         let live = try await app.workspace.open(session, configure: configureLaunch)
 
-        if let favorite {
+        if let code {
           do {
-            try await live.apply(favorite)
-            SessionSettings.lastChosen.model = favorite.model
-            SessionSettings.lastChosen.effort = favorite.effort
+            try await live.apply(code.favorite)
+            SessionSettings.lastChosen.model = code.model
+            SessionSettings.lastChosen.effort = code.effort
           } catch {
-            restore(prompt, prefix: favorite.code + ": ")
-            return report(error, as: String(localized: .favoritesApplyFailed))
+            restore(prompt, prefix: code.code + ": ")
+            return report(error, as: String(localized: .shortcodeApplyFailed))
           }
         }
 
@@ -392,7 +395,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     let draft = content.prompt.draft
     sent.removeAll { $0 == prompt }
     app.attachedPaths.record([], for: prompt.uuid)
-    content.prompt.replaceText(draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text)
+    content.prompt.draft = draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text
     content.prompt.attachments = prompt.attachments + content.prompt.attachments
     refresh()
   }
@@ -548,55 +551,73 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     return awaitsLaunch ? sent.isEmpty : session.live?.initializeInfo != nil
   }
 
-  /// The pickers' titles. Before launch a menu shows only what the settings saved. A model without effort levels hides the effort menu,
-  /// whatever level an earlier model left. A favorite's chip in the draft shows the model and effort its send applies.
+  /// The entry the session's model shows as: for the CLI's `default`, the listed model it resolves to.
+  var shownModel: InitializeInfo.Model? { pickedModel.flatMap { models.shown(for: $0) } }
+
+  /// The modes to pick from. The CLI refuses bypassPermissions in a session launched without the flag Settings adds, so it is offered only then.
+  var modes: [PermissionMode] {
+    var modes: [PermissionMode] = pickedModel?.supportsAutoMode == true ? [.default, .acceptEdits, .plan, .auto] : [.default, .acceptEdits, .plan]
+
+    if GeneralSettings.shared.allowsBypassPermissions { modes.append(.bypassPermissions) }
+
+    return modes
+  }
+
+  /// The prompt's ring and the settings popover. Before launch they show what the settings saved, and the ring hides when those name
+  /// no model. A shortcode at the start of the draft shows on the ring the model and effort its send applies.
   func showPicks() {
     guard let session else { return }
 
+    let models = models
     var model = pickedModel
     var modelId = awaitsLaunch ? session.settings.model : session.live?.model
     var effort = pickedEffort
 
-    if let favorite = content.prompt.prefixFavorite {
-      model = models.first { $0.value == favorite.model }
-      modelId = favorite.model
-      effort = favorite.effort
+    if let code = Shortcode.prefix(of: content.prompt.draft, among: Shortcode.all(for: models))?.shortcode.keeping(effort, among: models) {
+      model = models.first { $0.value == code.model }
+      modelId = code.model
+      effort = code.effort
     }
 
-    let modelTitle = modelId == nil ? "" : modelName(model, id: modelId, among: models)
-    let effortTitle = model?.supportedEffortLevels?.isEmpty == false ? effort.map(effortName) ?? "" : ""
-    let modeTitle = pickedMode.map(modeName) ?? (awaitsLaunch ? "" : String(localized: .conversationUnknownMode))
+    let levels = model?.supportedEffortLevels ?? []
+    let mode = pickedMode.map(modeName) ?? (awaitsLaunch ? nil : String(localized: .conversationUnknownMode))
+    let summary = [modelName(model, id: modelId, among: models), levels.isEmpty ? nil : effort.map(effortName), pickedFast ? String(localized: .menuSessionFastMode) : nil, mode]
+    // A model the list does not name has no initial to show.
+    let initial = model.flatMap { models.shown(for: $0) }?.displayName.first?.uppercased() ?? "?"
+    let filled = effort.flatMap { levels.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
 
-    content.prompt.menus.show(model: modelTitle, effort: effortTitle, mode: modeTitle, isFast: pickedFast)
+    content.prompt.summary = summary.compactMap(\.self).joined(separator: ", ")
+    content.prompt.showsBypass = pickedMode == .bypassPermissions
+    content.prompt.picks = session.owner == nil && modelId != nil ? RingPicks(initial: initial, levels: levels.count, filled: filled) : nil
+    showSettings()
   }
 
-  /// The items of a session menu, for the conversation's pickers and the menu bar's. `validateMenuItem` checks the current one.
+  /// The items of a session menu in the menu bar. `validateMenuItem` checks the current one.
   func menuItems(_ kind: SessionMenu) -> [NSMenuItem] {
     guard session != nil else { return [] }
 
-    let items: [NSMenuItem]
+    func modelItem(_ model: InitializeInfo.Model) -> NSMenuItem {
+      let item = pickItem(model.displayName, #selector(pickModel(_:)), model.value)
+      item.toolTip = model.description
+      return item
+    }
 
     switch kind {
     case .model:
-      items = models.map { model in
-        let item = pickItem(model.displayName, #selector(pickModel(_:)), model.value)
-        item.toolTip = model.description
-        return item
-      }
+      let older = models.older
+      guard !older.isEmpty else { return models.current.map(modelItem) }
+
+      let other = NSMenuItem(title: String(localized: .conversationSettingsOtherModels), action: nil, keyEquivalent: "")
+      other.submenu = NSMenu()
+      other.submenu?.items = older.map(modelItem)
+      return models.current.map(modelItem) + [.separator(), other]
     case .effort:
-      items = (pickedModel?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
+      return (pickedModel?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
     case .mode:
-      var modes: [PermissionMode] = pickedModel?.supportsAutoMode == true ? [.default, .acceptEdits, .plan, .auto] : [.default, .acceptEdits, .plan]
-
-      // The CLI refuses bypassPermissions in a session launched without the flag Settings adds, so it is offered only then.
-      if GeneralSettings.shared.allowsBypassPermissions { modes.append(.bypassPermissions) }
-
-      items = modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
+      return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .favorites:
-      items = favoriteMenuItems()
+      return favoriteMenuItems()
     }
-
-    return items
   }
 
   /// An item that picks `value` in this conversation, whichever window is key when it is chosen.
@@ -610,32 +631,46 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   @objc func pickModel(_ sender: NSMenuItem) {
     guard let value = sender.representedObject as? String else { return }
 
-    change(String(localized: .conversationModelFailed)) { $0.model = value } with: { try await $0.setModel(value) }
+    pick(model: value)
   }
 
   @objc func pickEffort(_ sender: NSMenuItem) {
     guard let level = sender.representedObject as? String else { return }
 
-    change(String(localized: .conversationEffortFailed)) { $0.effort = level } with: { try await $0.setEffort(level) }
+    pick(effort: level)
   }
 
   @objc func pickPermissionMode(_ sender: NSMenuItem) {
     guard let mode = (sender.representedObject as? String).map(PermissionMode.init(rawValue:)) else { return }
 
-    // A mode picked for a new conversation is what the next one starts in; one picked partway through, say Plan for one question, is not.
+    pick(mode: mode)
+  }
+
+  @objc func toggleFastMode(_ sender: Any?) { setFastMode(!pickedFast) }
+
+  func pick(model value: String) {
+    change(String(localized: .conversationModelFailed)) { $0.model = value } with: { try await $0.setModel(value) }
+  }
+
+  func pick(effort level: String) {
+    change(String(localized: .conversationEffortFailed)) { $0.effort = level } with: { try await $0.setEffort(level) }
+  }
+
+  /// A mode picked for a new conversation is what the next one starts in; one picked partway through, say Plan for one question, is not.
+  func pick(mode: PermissionMode) {
     change(String(localized: .conversationModeFailed), remembers: isBlank) { $0.permissionMode = mode } with: { try await $0.setPermissionMode(mode) }
   }
 
-  @objc func toggleFastMode(_ sender: Any?) {
-    let isOn = !pickedFast
+  func setFastMode(_ isOn: Bool) {
     change(String(localized: .conversationFastModeFailed)) { $0.fastMode = isOn } with: { try await $0.setFastMode(isOn) }
   }
 
-  /// Sends a pick to the session. One that succeeds is what the next new conversation starts with;
-  /// one that fails is reported, and the row keeps showing what the session still has.
-  /// Applies a pick to the running process, or saves it for the next launch when none runs. Either way `edit` also becomes what a new conversation starts with, unless `remembers` is false.
+  /// Applies a pick to the running process, or saves it for the next launch when none runs. One that succeeds is also what a new
+  /// conversation starts with, unless `remembers` is false. One that fails is reported, and the ring and the popover go back to
+  /// what the session still has. Either way they show the session's picks before the popover lets go of the one it held.
   func change(_ failure: String, remembers: Bool = true, _ edit: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
-    guard let session else { return }
+    settings.beginApplying()
+    guard let session else { return settings.endApplying() }
 
     guard !awaitsLaunch, let live = session.live else {
       do {
@@ -644,7 +679,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       } catch {
         report(error, as: failure)
       }
-      return
+
+      showPicks()
+      return settings.endApplying()
     }
 
     Task {
@@ -654,6 +691,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       } catch {
         report(error, as: failure)
       }
+
+      showPicks()
+      settings.endApplying()
     }
   }
 
@@ -665,7 +705,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     switch menuItem.action {
     case #selector(pickModel(_:)):
-      menuItem.state = pick == pickedModel?.value ? .on : .off
+      menuItem.state = pick == shownModel?.value ? .on : .off
       return canPick
     case #selector(pickEffort(_:)):
       menuItem.state = pick == pickedEffort ? .on : .off
@@ -677,6 +717,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       // A model without fast mode can still turn off the flag an earlier model set.
       menuItem.state = pickedFast ? .on : .off
       return canPick && (pickedFast || pickedModel?.supportsFastMode == true)
+    case #selector(toggleConversationSettings(_:)):
+      menuItem.title = String(localized: settingsPopover == nil ? .menuSessionShowConversationSettings : .menuSessionHideConversationSettings)
+      return content.prompt.picks != nil
     case #selector(stopSession(_:)):
       return isBusy
     case #selector(compactConversation(_:)):

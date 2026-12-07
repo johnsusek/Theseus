@@ -507,6 +507,50 @@
         }
       }
     },
+    "conversationSettings.otherModels": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other Models"
+          }
+        }
+      }
+    },
+    "conversationSettings.permissions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissions"
+          }
+        }
+      }
+    },
+    "conversationSettings.promptSuggestions.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After each reply, the prompt suggests what to send next; press Tab to use it. Each suggestion is one more model request."
+          }
+        }
+      }
+    },
+    "conversationSettings.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversation Settings"
+          }
+        }
+      }
+    },
     "date.minutesAgo": {
       "extractionState": "manual",
       "localizations": {
@@ -580,39 +624,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit Favorites…"
-          }
-        }
-      }
-    },
-    "favorites.editor.code": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code"
-          }
-        }
-      }
-    },
-    "favorites.editor.codeLetters": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codes are letters only."
-          }
-        }
-      }
-    },
-    "favorites.editor.codeTaken": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Another favorite uses this code."
           }
         }
       }
@@ -1453,6 +1464,17 @@
         }
       }
     },
+    "menu.session.hideConversationSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Conversation Settings"
+          }
+        }
+      }
+    },
     "menu.session.markAsRead": {
       "extractionState": "manual",
       "localizations": {
@@ -1530,6 +1552,17 @@
         }
       }
     },
+    "menu.session.promptSuggestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prompt Suggestions"
+          }
+        }
+      }
+    },
     "menu.session.rename": {
       "extractionState": "manual",
       "localizations": {
@@ -1537,6 +1570,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename…"
+          }
+        }
+      }
+    },
+    "menu.session.showConversationSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Conversation Settings"
           }
         }
       }
@@ -1904,28 +1948,6 @@
         }
       }
     },
-    "menu.view.hidePermissionPicker": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Permission Picker"
-          }
-        }
-      }
-    },
-    "menu.view.hideSendButton": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Send Button"
-          }
-        }
-      }
-    },
     "menu.view.hideSidebar": {
       "extractionState": "manual",
       "localizations": {
@@ -2065,28 +2087,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Last Prompt"
-          }
-        }
-      }
-    },
-    "menu.view.showPermissionPicker": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Permission Picker"
-          }
-        }
-      }
-    },
-    "menu.view.showSendButton": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Send Button"
           }
         }
       }
@@ -2395,6 +2395,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Auto"
+          }
+        }
+      }
+    },
+    "mode.bypass": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bypass"
           }
         }
       }
@@ -3125,17 +3136,6 @@
         }
       }
     },
-    "prompt.send": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send"
-          }
-        }
-      }
-    },
     "prompt.stop": {
       "extractionState": "manual",
       "localizations": {
@@ -3752,24 +3752,13 @@
         }
       }
     },
-    "settings.promptSuggestions": {
+    "shortcode.applyFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prompt suggestions"
-          }
-        }
-      }
-    },
-    "settings.promptSuggestions.footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "After each reply, the prompt suggests what to send next; press Tab to use it. Each suggestion is one more model request."
+            "value": "The Shortcode Could Not Be Applied"
           }
         }
       }

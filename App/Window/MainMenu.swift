@@ -144,8 +144,6 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
         .separator(),
         item(.menuViewFontSizeReset, #selector(AppDelegate.resetTranscriptFontSize(_:)), "0")
       ]),
-      item(.menuViewShowSendButton, #selector(AppDelegate.toggleSendButton(_:))),
-      item(.menuViewHidePermissionPicker, #selector(AppDelegate.togglePermissionPicker(_:))),
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
@@ -207,11 +205,14 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
     item(.menuSessionStop, #selector(ConversationController.stopSession(_:)), "."),
     item(.menuSessionCompact, #selector(ConversationController.compactConversation(_:))),
     .separator(),
+    item(.menuSessionShowConversationSettings, #selector(ConversationController.toggleConversationSettings(_:)), "m", [.command, .shift]),
     sessionSubmenu(.favoritesMenu, .favorites),
     sessionSubmenu(.menuSessionModel, .model),
     sessionSubmenu(.menuSessionEffort, .effort),
     item(.menuSessionFastMode, #selector(ConversationController.toggleFastMode(_:))),
-    sessionSubmenu(.menuSessionPermissionMode, .mode)
+    sessionSubmenu(.menuSessionPermissionMode, .mode),
+    .separator(),
+    item(.menuSessionPromptSuggestions, #selector(AppDelegate.togglePromptSuggestions(_:)))
   ]
 
   window.items = [
@@ -275,8 +276,7 @@ extension AppDelegate {
   @objc func increaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: 1) }
   @objc func decreaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: -1) }
   @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
-  @objc func toggleSendButton(_ sender: Any?) { PromptSettings.shared.showsSendButton.toggle() }
-  @objc func togglePermissionPicker(_ sender: Any?) { PromptSettings.shared.hidesPermissionPicker.toggle() }
+  @objc func togglePromptSuggestions(_ sender: Any?) { GeneralSettings.shared.promptSuggestions.toggle() }
   @objc func showSettings(_ sender: Any?) { SettingsWindowController.shared.showWindow(sender) }
 
   /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
@@ -287,12 +287,9 @@ extension AppDelegate: NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     if menuItem.action == #selector(closeTabOrWindow(_:)) { return NSApp.keyWindow != nil }
 
-    if menuItem.action == #selector(toggleSendButton(_:)) {
-      menuItem.title = String(localized: PromptSettings.shared.showsSendButton ? .menuViewHideSendButton : .menuViewShowSendButton)
-    }
-
-    if menuItem.action == #selector(togglePermissionPicker(_:)) {
-      menuItem.title = String(localized: PromptSettings.shared.hidesPermissionPicker ? .menuViewShowPermissionPicker : .menuViewHidePermissionPicker)
+    if menuItem.action == #selector(togglePromptSuggestions(_:)) {
+      menuItem.state = GeneralSettings.shared.promptSuggestions ? .on : .off
+      menuItem.toolTip = String(localized: .conversationSettingsPromptSuggestionsHelp)
     }
 
     return true

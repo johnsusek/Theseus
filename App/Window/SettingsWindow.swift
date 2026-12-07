@@ -9,6 +9,7 @@ final class GeneralSettings {
   private static let allowsBypassPermissionsKey = "AllowsBypassPermissions"
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
+  /// The conversation settings popover and the Session menu change it.
   var promptSuggestions = UserDefaults.standard.bool(forKey: promptSuggestionsKey) {
     didSet { UserDefaults.standard.set(promptSuggestions, forKey: Self.promptSuggestionsKey) }
   }
@@ -50,13 +51,6 @@ private struct GeneralPane: View {
 
   var body: some View {
     Form {
-      Section {
-        Toggle(String(localized: .settingsPromptSuggestions), isOn: $settings.promptSuggestions)
-      } footer: {
-        Text(.settingsPromptSuggestionsFooter)
-          .foregroundStyle(.secondary)
-      }
-
       Section {
         Toggle(String(localized: .settingsAllowBypassPermissions), isOn: $settings.allowsBypassPermissions)
       } footer: {

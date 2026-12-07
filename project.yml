@@ -114,6 +114,7 @@ targets:
       - path: App/Browser/BrowserAddress.swift
       - path: App/Browser/BrowserKeys.swift
       - path: App/Prompt/Favorites.swift
+      - path: App/Prompt/Shortcodes.swift
       - path: App/FilePaths.swift
       - path: App/Files/FileMarks.swift
       - path: App/Files/TreeWatcher.swift

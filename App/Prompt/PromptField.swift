@@ -1,55 +1,48 @@
 import AppKit
 
-/// Whether the prompt shows its Send button and permission picker, kept in UserDefaults and changed from the View menu. Stop shows either way.
-@MainActor @Observable
-final class PromptSettings {
-  static let shared = PromptSettings()
-  private static let key = "ShowsSendButton"
-
-  var showsSendButton = UserDefaults.standard.bool(forKey: key) {
-    didSet { UserDefaults.standard.set(showsSendButton, forKey: Self.key) }
-  }
-
-  var hidesPermissionPicker = UserDefaults.standard.bool(forKey: "HidesPermissionPicker") {
-    didSet { UserDefaults.standard.set(hidesPermissionPicker, forKey: "HidesPermissionPicker") }
-  }
-}
-
-/// The prompt, in a glass capsule: a text view that grows from one line to eight, then the Send or Stop button.
+/// The prompt, in a glass capsule: a text view that grows from one line to eight, then the ring that opens the conversation's
+/// settings and stops a running turn.
 final class PromptField: NSView, NSTextViewDelegate {
   let textView = PromptTextView(usingTextLayoutManager: true)
   /// Files and images dropped or pasted into the draft, sent with it.
   let attachmentStrip = PromptAttachmentStrip()
-  /// The favorite a draft starts with, in place of its code.
-  let prefix = StatusChip()
-  /// The conversation's model, effort and permission mode.
-  let menus = PickMenus()
-  /// Favorites whose code a draft can start with, and their chip titles.
-  var prefixes: [Favorite: String] = [:]
-  /// The favorite whose code the draft started with. Sending applies it before the text goes out.
-  private(set) var prefixFavorite: Favorite? {
-    didSet { if prefixFavorite != oldValue { onPrefixChange() } }
-  }
-  /// Backspace turned the chip back into its code, which stays text until the draft is emptied.
-  private var keepsPrefixText = false
+  /// The conversation's model and effort, at the end of the text's first line. A click opens the conversation's settings.
+  /// While a turn runs and the draft is empty it is Stop instead.
+  let ring = NSButton()
   var onSend: () -> Void = {}
   var onStop: () -> Void = {}
-  /// The draft changed, with a favorite's chip written back as its code.
+  /// A click on the ring while it is not Stop.
+  var onSettings: () -> Void = {}
   var onDraftChange: (String) -> Void = { _ in }
-  /// A favorite's chip appeared or went away.
-  var onPrefixChange: () -> Void = {}
 
-  /// A turn is running, so an empty draft offers Stop where Send would be.
-  var isBusy = false {
+  /// What the ring draws. Nil hides it: another app has the session open, or no model is known for it.
+  var picks: RingPicks? {
     didSet {
-      if isBusy != oldValue { updateTrailing() }
+      guard picks != oldValue else { return }
+
+      ringImage = picks?.image
+      updateRing()
     }
   }
 
-  /// The model, effort and mode menus can show, and do while the draft is empty.
-  var showsMenus = false {
+  /// The session runs every tool without asking, which the ring says in a word beside it.
+  var showsBypass = false {
     didSet {
-      if showsMenus != oldValue { updateTrailing() }
+      if showsBypass != oldValue { updateRing() }
+    }
+  }
+
+  /// The model, effort and modes in full, for the ring's tooltip and VoiceOver.
+  var summary = "" {
+    didSet {
+      if summary != oldValue { updateRing() }
+    }
+  }
+
+  /// A turn is running, so an empty draft turns the ring into Stop.
+  var isBusy = false {
+    didSet {
+      if isBusy != oldValue { updateRing() }
     }
   }
 
@@ -59,7 +52,6 @@ final class PromptField: NSView, NSTextViewDelegate {
       guard isLocked != oldValue else { return }
 
       textView.isEditable = !isLocked
-      updateTrailing()
     }
   }
 
@@ -71,24 +63,17 @@ final class PromptField: NSView, NSTextViewDelegate {
       textBelowStrip.isActive = !newValue.isEmpty
       textAtTop.isActive = newValue.isEmpty
       fitHeight()
-      updateTrailing()
+      updateRing()
     }
   }
 
   var draft: String {
     get { textView.string }
     set {
-      showPrefix(nil)
-      keepsPrefixText = false
-      replaceText(newValue)
+      textView.string = newValue
+      textView.undoManager?.removeAllActions()
+      textView.didChangeText()
     }
-  }
-
-  /// Replaces the draft's text and keeps the favorite chip it carries.
-  func replaceText(_ text: String) {
-    textView.string = text
-    textView.undoManager?.removeAllActions()
-    textView.didChangeText()
   }
 
   private static let font = NSFont.systemFont(ofSize: 14)
@@ -98,14 +83,12 @@ final class PromptField: NSView, NSTextViewDelegate {
   /// The field's height with one line of draft.
   static let restingHeight = oneLineHeight + padding * 2
   private let scrollView = NSScrollView()
-  private let button = NSButton()
-  /// The menus and Send or Stop, at the end of the text's first line.
-  private lazy var trailing = NSStackView(views: [menus, button])
+  private var ringImage: NSImage?
   private lazy var height = heightAnchor.constraint(equalToConstant: Self.restingHeight)
   private lazy var textAtTop = scrollView.topAnchor.constraint(equalTo: scrollView.superview!.topAnchor, constant: Self.padding)
   private lazy var textBelowStrip = scrollView.topAnchor.constraint(equalTo: attachmentStrip.bottomAnchor, constant: Self.stripGap)
   private static let stripGap = 4.0
-  /// Room kept between the text and the capsule's right edge, which the trailing controls sit inside.
+  /// Room kept between the text and the capsule's right edge, which the ring sits inside.
   private static let edgeGap = 8.0
   private var isDraftEmpty: Bool { textView.string.allSatisfy(\.isWhitespace) && attachments.isEmpty }
   private var stops: Bool { isBusy && isDraftEmpty }
@@ -132,7 +115,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     textView.autoresizingMask = [.width]
     textView.textContainer?.widthTracksTextView = true
     textView.onSubmit = { [unowned self] in if !isLocked { onSend() } }
-    textView.onDeleteAtStart = { [unowned self] in prefixToText() }
     textView.onAttach = { [unowned self] in if !isLocked { attachments += $0 } }
     attachmentStrip.onRemove = { [unowned self] id in attachments.removeAll { $0.id == id } }
     attachmentStrip.isHidden = true
@@ -143,21 +125,14 @@ final class PromptField: NSView, NSTextViewDelegate {
     scrollView.hasVerticalScroller = true
     scrollView.autohidesScrollers = true
 
-    button.isBordered = false
-    button.imagePosition = .imageOnly
-    button.target = self
-    button.action = #selector(pressButton)
+    ring.isBordered = false
+    ring.imageHugsTitle = true
+    ring.contentTintColor = .secondaryLabelColor
+    ring.target = self
+    ring.action = #selector(pressRing)
 
-    prefix.fill = .quaternarySystemFill
-    prefix.isHidden = true
-    prefix.target = self
-    prefix.action = #selector(clickPrefix)
-    trailing.spacing = 10
-    trailing.alignment = .centerY
-
-    // The chip and the trailing controls sit in the text's first line and scroll with it, so later lines run at full width.
-    textView.addSubview(prefix)
-    textView.addSubview(trailing)
+    // The ring sits in the text's first line and scrolls with it, so later lines run at full width.
+    textView.addSubview(ring)
 
     glass.cornerRadius = 21
     glass.contentView = content
@@ -182,17 +157,14 @@ final class PromptField: NSView, NSTextViewDelegate {
       attachmentStrip.heightAnchor.constraint(equalToConstant: PromptAttachmentStrip.tileSize),
       scrollView.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.padding),
       scrollView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-      scrollView.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.padding),
-      button.widthAnchor.constraint(equalToConstant: Self.oneLineHeight),
-      button.heightAnchor.constraint(equalToConstant: Self.oneLineHeight)
+      scrollView.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Self.padding)
     ])
 
     // The text rewraps when the field's width changes, which changes the height it needs.
     NotificationCenter.default.addObserver(self, selector: #selector(textFrameChanged), name: NSView.frameDidChangeNotification, object: textView)
     NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
     NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.frameDidChangeNotification, object: scrollView.contentView)
-    windowActiveChanged()
-    keepCurrent(self) { $0.updateTrailing() }
+    updateRing()
   }
 
   @available(*, unavailable)
@@ -204,79 +176,29 @@ final class PromptField: NSView, NSTextViewDelegate {
   }
 
   func textDidChange(_ notification: Notification) {
-    matchPrefix()
-    onDraftChange((prefixFavorite.map { $0.code + ": " } ?? "") + textView.string)
+    onDraftChange(textView.string)
     fitHeight()
-    updateTrailing()
+    updateRing()
   }
 
-  /// Only the main window's Send button and line counts have color.
-  func windowActiveChanged() { updateTrailing() }
+  /// Only the main window's Bypass has color.
+  func windowActiveChanged() { updateRing() }
 
-  /// A draft that starts with a known `code: ` loses those characters to the chip.
-  private func matchPrefix() {
-    let draft = textView.string
-
-    if draft.isEmpty { keepsPrefixText = false }
-
-    guard prefixFavorite == nil, !keepsPrefixText, let match = Favorite.prefix(of: draft, among: Array(prefixes.keys)) else { return }
-
-    textView.textStorage?.replaceCharacters(in: NSRange(draft.startIndex..<draft.index(draft.startIndex, offsetBy: match.length), in: draft), with: "")
-    textView.undoManager?.removeAllActions()
-    showPrefix(match.favorite)
-  }
-
-  /// Puts the chip's code back as text, caret after its colon, so `fe:` can still be sent as written.
-  private func prefixToText() -> Bool {
-    guard let favorite = prefixFavorite else { return false }
-
-    let code = favorite.code + ":"
-    keepsPrefixText = true
-    showPrefix(nil)
-    textView.textStorage?.replaceCharacters(in: NSRange(location: 0, length: 0), with: code)
-    textView.setSelectedRange(NSRange(location: code.utf16.count, length: 0))
-    textView.undoManager?.removeAllActions()
-    textView.didChangeText()
-    return true
-  }
-
-  @objc private func clickPrefix() {
-    _ = prefixToText()
-    window?.makeFirstResponder(textView)
-  }
-
-  private func showPrefix(_ favorite: Favorite?) {
-    prefixFavorite = favorite
-    prefix.isHidden = favorite == nil
-    defer { layoutInline() }
-    guard let favorite else { return }
-
-    let title = prefixes[favorite] ?? favorite.code
-    prefix.text = NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .medium), .foregroundColor: NSColor.labelColor])
-    prefix.toolTip = title
-    prefix.setAccessibilityLabel(String(localized: .favoritesMenu))
-    prefix.setAccessibilityValue(title)
-  }
-
-  /// Places the chip and the trailing controls in the first line and keeps that line's text clear of them.
-  /// Every line also keeps clear of the capsule's right edge, which the trailing controls sit closer to.
+  /// Places the ring in the first line and keeps that line's text clear of it.
+  /// Every line also keeps clear of the capsule's right edge, which the ring sits closer to.
   private func layoutInline() {
     guard let container = textView.textContainer else { return }
 
     let width = textView.bounds.width
-    let line = Self.lineHeight - 1
     var rects = [NSRect(x: width - Self.edgeGap, y: 0, width: Self.edgeGap, height: 100_000)]
 
-    if !prefix.isHidden {
-      let size = prefix.intrinsicContentSize
-      prefix.frame = NSRect(x: textView.textContainerOrigin.x, y: (Self.oneLineHeight - size.height) / 2, width: size.width, height: size.height)
-      rects.append(NSRect(x: 0, y: 0, width: size.width + 1, height: line))
+    if !ring.isHidden {
+      // Alone, the ring is centered in a square the height of the line, which centers it in the capsule's round end.
+      let titled = ring.imagePosition == .imageOnly ? 0 : ceil(ring.intrinsicContentSize.width) + 8
+      let controls = max(titled, Self.oneLineHeight)
+      ring.frame = NSRect(x: width - controls, y: 0, width: controls, height: Self.oneLineHeight)
+      rects.append(NSRect(x: width - controls - 8, y: 0, width: controls + 8, height: Self.lineHeight - 1))
     }
-
-    let controls = trailing.fittingSize.width
-    trailing.frame = NSRect(x: width - controls, y: 0, width: controls, height: Self.oneLineHeight)
-
-    if controls > 0 { rects.append(NSRect(x: width - controls - 8, y: 0, width: controls + 8, height: line)) }
 
     guard container.exclusionPaths.map(\.bounds) != rects else { return }
 
@@ -288,27 +210,39 @@ final class PromptField: NSView, NSTextViewDelegate {
     fitHeight()
   }
 
-  private func updateTrailing() {
-    let label = String(localized: stops ? .promptStop : .promptSend)
-    let symbol = stops ? "stop.circle.fill" : "arrow.up.circle.fill"
-    var tint = NSColor.secondaryLabelColor
+  private func updateRing() {
+    defer { layoutInline() }
+    ring.isHidden = !stops && picks == nil
+    ring.imagePosition = .imageOnly
+    ring.title = ""
+    ring.setAccessibilityValue(nil)
 
-    if !stops, window?.isMainWindow == true { tint = .controlAccentColor }
+    if stops {
+      let label = String(localized: .promptStop)
+      // The symbol's circle at this size is the ring's, so the two swap in place.
+      ring.image = NSImage(systemSymbolName: "stop.circle.fill", accessibilityDescription: label)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: RingPicks.diameter, weight: .regular))
+      ring.toolTip = label
+      ring.setAccessibilityLabel(label)
+      return
+    }
 
-    button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 22, weight: .regular))
-    button.contentTintColor = tint
-    button.toolTip = label
-    button.setAccessibilityLabel(label)
-    button.isEnabled = !isLocked && (stops || !isDraftEmpty)
-    button.isHidden = !stops && !PromptSettings.shared.showsSendButton
-    menus.isHidden = !showsMenus
-    layoutInline()
+    guard picks != nil else { return }
+
+    ring.image = ringImage
+    ring.toolTip = summary
+    ring.setAccessibilityLabel(String(localized: .conversationSettingsTitle))
+    ring.setAccessibilityValue(summary)
+    guard showsBypass else { return }
+
+    let color = window?.isMainWindow == true ? NSColor.systemRed : .secondaryLabelColor
+    ring.imagePosition = .imageLeading
+    ring.attributedTitle = NSAttributedString(string: String(localized: .modeBypass), attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium), .foregroundColor: color])
   }
 
-  @objc private func pressButton() {
+  @objc private func pressRing() {
     if stops { return onStop() }
 
-    onSend()
+    onSettings()
   }
 
   @objc private func fitHeight() {

@@ -15,3 +15,16 @@ func keepCurrent<Owner: AnyObject & Sendable>(_ owner: Owner, _ apply: @escaping
     }
   }
 }
+
+/// Calls `tick` once a second for as long as `owner` lives, until the task is cancelled.
+@MainActor
+func everySecond<Owner: AnyObject & Sendable>(_ owner: Owner, _ tick: @escaping @MainActor (Owner) -> Void) -> Task<Void, Never> {
+  Task { [weak owner] in
+    while !Task.isCancelled {
+      try? await Task.sleep(for: .seconds(1))
+      guard let owner, !Task.isCancelled else { return }
+
+      tick(owner)
+    }
+  }
+}
