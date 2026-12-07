@@ -520,7 +520,7 @@ final class PreviewServers {
   }
 
   /// A port nothing listens on, found by letting the system pick one.
-  private static func freePort() -> Int? {
+  nonisolated static func freePort() -> Int? {
     let descriptor = socket(AF_INET, SOCK_STREAM, 0)
     guard descriptor >= 0 else { return nil }
     defer { close(descriptor) }

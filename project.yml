@@ -112,6 +112,8 @@ targets:
     sources:
       - path: Tests
       - path: App/Artifacts/ArtifactList.swift
+      - path: App/LocalArtifacts/ArtifactRoutes.swift
+      - path: App/LocalArtifacts/LocalArtifact.swift
       - path: App/Browser/BrowserAddress.swift
       - path: App/Browser/BrowserKeys.swift
       - path: App/Prompt/Favorites.swift

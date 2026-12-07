@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
   private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
   private(set) lazy var viewerStore = ViewerStore(directory: workspace.recordsURL.deletingLastPathComponent())
+  let localArtifacts = LocalArtifacts()
   private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
   private var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
   private var conversations: [ConversationController] { windows.flatMap(\.conversations) }
@@ -42,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
     previewServers.onFailure = { [unowned self] server in announce(server) }
     previewServers.stopLeftovers()
+    localArtifacts.startAll()
 
     // The Dock badge counts the sessions that need input.
     keepCurrent(self) { app in
