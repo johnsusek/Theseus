@@ -17,7 +17,7 @@ settings:
 packages:
   ClaudeEngine:
     url: https://github.com/johnsusek/ClaudeEngine
-    exactVersion: 0.7.0
+    exactVersion: 0.8.0
   Subprocess:
     url: https://github.com/swiftlang/swift-subprocess.git
     from: 1.0.2
