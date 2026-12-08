@@ -31,7 +31,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       return GeometryReader { geometry in
         let configuration = configuration(for: geometry.size.width)
 
-        NativeTextViewWrapper(text: text, configuration: configuration, fontName: NSFont.systemFont(ofSize: 0).fontName, fontSize: 14, documentId: documentId, onExtendedSyntaxLink: onLink, onBuildContextMenu: { menu, _ in
+        NativeTextViewWrapper(text: text, configuration: configuration, fontName: NSFont.systemFont(ofSize: 0).fontName, fontSize: 14, documentId: documentId, onLinkActivation: follow, onBuildContextMenu: { menu, _ in
           let items = menuItems()
 
           if !items.isEmpty { menu.addItem(.separator()) }
@@ -40,6 +40,20 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
           return menu
         })
       }
+    }
+
+    /// Hands a link to the host, but leaves wiki links and a plain `#anchor` to the engine, which scrolls to it.
+    private func follow(_ activation: MarkdownLinkActivation) -> Bool {
+      let external = activation.modifierFlags.contains(.command)
+
+      if activation.kind == .wikiLink || (activation.destination.hasPrefix("#") && !external) { return false }
+
+      var destination = activation.destination
+
+      if activation.kind == .autolink, URL(string: destination)?.scheme == nil { destination = "https://" + destination }
+
+      onLink(destination, external)
+      return true
     }
 
     private func configuration(for width: CGFloat) -> MarkdownEditorConfiguration {
@@ -54,8 +68,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   private static let configuration = {
     var configuration = MarkdownEditorConfiguration.default
     configuration.services.syntaxHighlighter = HighlightJSBridge()
-    configuration.extensions = [StrikethroughExtension()]
-    configuration.rendersExtendedSyntax = true
+    configuration.extensions = [HTMLExtension(), StrikethroughExtension(), AlertExtension(), FootnoteExtension(), EmojiExtension(aliases: emojiAliases)]
     configuration.textInsets.vertical = 64
     configuration.paragraph = ParagraphStyle(spacingFactor: 0.25, lineHeightExtraSpacing: 4, blankLineHeight: 10)
     configuration.headings.topSpacingEm = [0, 1, 0.8, 0.65, 0.5, 0.4]
@@ -64,6 +77,18 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
     configuration.table = TableStyle(cellInsets: TextInsets(horizontal: 12, vertical: 8.5), topSpacing: 0)
     configuration.spellChecking = .init(continuousSpellChecking: false, grammarChecking: false, automaticSpellingCorrection: false)
     return configuration
+  }()
+
+  /// GitHub's emoji shortcodes, from gemoji.
+  private static let emojiAliases: [String: String] = {
+    do {
+      guard let url = Bundle.main.url(forResource: "GitHubEmoji", withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
+
+      return try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
+    } catch {
+      log.error("Emoji shortcodes failed to load: \(error)")
+      return [:]
+    }
   }()
 
   private let document: Document
