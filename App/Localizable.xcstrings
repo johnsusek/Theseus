@@ -3851,6 +3851,17 @@
         }
       }
     },
+    "shortcode.applied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(model)@ · %(effort)@"
+          }
+        }
+      }
+    },
     "sidebar.archiveFailed": {
       "extractionState": "manual",
       "localizations": {

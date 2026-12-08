@@ -30,6 +30,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// Picks made in this window and not yet taken or refused by the session, which the prompt's row shows ahead of the session's own,
   /// so a control never snaps back in between.
   private(set) var held: SessionSettings?
+  /// What the last shortcode picked, shown in place of the placeholder until the draft gets text.
+  var shortcodeEcho: String?
   /// Picks sent to the session and not yet answered.
   private var applying = 0
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
@@ -74,6 +76,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in
       Drafts.set(text, for: draftId)
+
+      if shortcodeEcho != nil, !text.isEmpty {
+        shortcodeEcho = nil
+        refresh()
+      }
+
       takeShortcode()
       showPicks()
     }
@@ -318,7 +326,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       content.prompt.textView.placeholder = String(localized: .conversationPlaceholderRunningElsewhere)
     } else {
       let asks = requests.contains { RequestKind($0) == .question }
-      content.prompt.textView.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
+      content.prompt.textView.placeholder = shortcodeEcho ?? String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
     }
 
     content.prompt.textView.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty ? live?.promptSuggestion : nil

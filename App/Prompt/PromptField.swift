@@ -48,35 +48,8 @@ final class PromptField: NSView, NSTextViewDelegate {
     }
   }
 
-  /// Drops the draft's first `length` characters, which rise a little and fade where they stood.
-  func consumePrefix(_ length: Int) {
-    let text = draft
-    let units = text.prefix(length).utf16.count
-    let screenRect = textView.firstRect(forCharacterRange: NSRange(location: 0, length: units), actualRange: nil)
-
-    if let window, !screenRect.isEmpty {
-      let rect = textView.convert(window.convertFromScreen(screenRect), from: nil).integral
-
-      if let snapshot = textView.bitmapImageRepForCachingDisplay(in: rect) {
-        textView.cacheDisplay(in: rect, to: snapshot)
-        let image = NSImage(size: rect.size)
-        image.addRepresentation(snapshot)
-        let ghost = NSImageView(frame: rect)
-        ghost.image = image
-        textView.addSubview(ghost)
-        NSAnimationContext.runAnimationGroup { context in
-          context.duration = 0.3
-          context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-          ghost.animator().alphaValue = 0
-          ghost.animator().setFrameOrigin(NSPoint(x: rect.minX, y: rect.minY - 4))
-        } completionHandler: {
-          ghost.removeFromSuperview()
-        }
-      }
-    }
-
-    draft = String(text.dropFirst(length))
-  }
+  /// Drops the draft's first `length` characters.
+  func consumePrefix(_ length: Int) { draft = String(draft.dropFirst(length)) }
 
   private static let font = NSFont.systemFont(ofSize: 14)
   private static let lineHeight = ceil(font.ascender - font.descender + font.leading)

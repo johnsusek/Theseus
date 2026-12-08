@@ -25,8 +25,10 @@ final class PromptBar: NSView, NSMenuDelegate {
   private let fast = NSImageView()
   /// The items each pull-down lists after its title item.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
-  private var isPulsing = false
-  private var pulseEnd: Task<Void, Never>?
+  /// An accent capsule behind Model and Effort, shown for a moment after a shortcode changed them.
+  private let badgeFill = NSView()
+  private var isBadged = false
+  private var badgeEnd: Task<Void, Never>?
 
   /// Nil hides the pickers and the bolt: another app has the session open.
   var picks: PromptPicks? {
@@ -79,6 +81,10 @@ final class PromptBar: NSView, NSMenuDelegate {
     leading.spacing = 6
     trailing.spacing = 8
     trailing.setCustomSpacing(4, after: effort)
+
+    badgeFill.wantsLayer = true
+    badgeFill.alphaValue = 0
+    addSubview(badgeFill)
 
     for stack in [leading, trailing] {
       stack.translatesAutoresizingMaskIntoConstraints = false
@@ -138,7 +144,7 @@ final class PromptBar: NSView, NSMenuDelegate {
     let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : .secondaryLabelColor
 
     title(mode, picks.mode, color: color)
-    let pickColor = isPulsing ? NSColor.controlAccentColor : .secondaryLabelColor
+    let pickColor = isBadged ? NSColor.white : .secondaryLabelColor
 
     title(model, picks.model, color: pickColor)
     title(effort, picks.effort, color: pickColor)
@@ -148,29 +154,50 @@ final class PromptBar: NSView, NSMenuDelegate {
     for control in [mode, model, effort] { control.isEnabled = picks.canPick }
   }
 
-  /// Fades the Model and Effort titles to the accent color and back, after a shortcode changed them.
-  func pulse() {
-    fadePicks(to: true)
-    pulseEnd?.cancel()
-    pulseEnd = Task { @MainActor [weak self] in
-      try? await Task.sleep(for: .milliseconds(600))
+  /// Shows Model and Effort as an accent badge for a moment, after a shortcode changed them.
+  func badge() {
+    setBadged(true)
+    badgeEnd?.cancel()
+    badgeEnd = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(1.2))
       guard !Task.isCancelled else { return }
 
-      self?.fadePicks(to: false)
+      self?.setBadged(false)
     }
   }
 
-  private func fadePicks(to pulsing: Bool) {
+  private func setBadged(_ badged: Bool) {
+    let duration = badged ? 0.15 : 0.5
+
     for popUp in [model, effort] {
       let fade = CATransition()
       fade.type = .fade
-      fade.duration = pulsing ? 0.15 : 0.5
+      fade.duration = duration
       popUp.wantsLayer = true
-      popUp.layer?.add(fade, forKey: "pulse")
+      popUp.layer?.add(fade, forKey: "badge")
     }
 
-    isPulsing = pulsing
+    isBadged = badged
     showPicks()
+    layoutSubtreeIfNeeded()
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = duration
+      badgeFill.animator().alphaValue = badged ? 1 : 0
+    }
+  }
+
+  override func viewDidChangeEffectiveAppearance() { needsLayout = true }
+
+  /// The badge spans the visible titles, trimmed of the pull-downs' uneven padding.
+  override func layout() {
+    super.layout()
+    let titles = [model, effort].filter { !$0.isHidden }.map { convert($0.bounds, from: $0) }
+    guard let first = titles.first else { return }
+
+    let span = titles.dropFirst().reduce(first) { $0.union($1) }
+    badgeFill.frame = NSRect(x: span.minX - 2, y: span.midY - 9, width: span.width - 2, height: 18).integral
+    badgeFill.layer?.cornerRadius = 9
+    effectiveAppearance.performAsCurrentDrawingAppearance { badgeFill.layer?.backgroundColor = NSColor.controlAccentColor.cgColor }
   }
 
   private func title(_ popUp: NSPopUpButton, _ title: String?, color: NSColor) {
