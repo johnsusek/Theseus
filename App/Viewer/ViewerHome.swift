@@ -2,12 +2,14 @@ import AppKit
 import FolderKit
 import Quartz
 
-/// The start page: what the transcript showed and the images its tools returned and its prompts attached, as icons with one line
-/// under them in a section each, sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double click opens the item
+/// The start page: the project's servers, what the transcript showed and linked to, the tabs open in the project's other
+/// conversations, and the images its tools returned and its prompts attached, as icons with one line under them in a section each,
+/// sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double click opens the item
 /// in a tab, Return opens every selected one, and Space shows the selected files and images in Quick Look, which follows the selection.
 final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
   private enum Entry {
     case item(ViewerItem)
+    case server(ViewerServer)
     case image(ViewerImage)
   }
 
@@ -20,14 +22,16 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   var onChoose: (String) -> Void = { _ in }
   /// An image's file, to open in a tab.
   var onOpenImage: (URL) -> Void = { _ in }
+  /// A server by its name, to open its page or start it.
+  var onServer: (String) -> Void = { _ in }
   var menuForItem: (String) -> NSMenu? = { _ in nil }
+  var menuForServer: (String) -> NSMenu? = { _ in nil }
   let collection = ViewerCollectionView()
   private let scroll = NSScrollView()
   private let placeholder = ViewerPlaceholder()
   private let sizeSlider = NSSlider()
   private let flow = NSCollectionViewFlowLayout()
-  private var items: [ViewerItem] = []
-  private var images: [ViewerImage] = []
+  private var content = ViewerHomeContent()
   private var sections: [(title: String, entries: [Entry])] = []
   private var pictures: [String: NSImage] = [:]
   let panelControl = QuickLook()
@@ -68,6 +72,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     collection.menuForItem = { [unowned self] index in
       switch entry(at: index) {
       case .item(let item): return menuForItem(item.id)
+      case .server(let server): return menuForServer(server.name)
       case .image: return imageMenu(at: index)
       }
     }
@@ -100,18 +105,20 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     placeholder.frame = bounds
   }
 
-  func show(_ items: [ViewerItem], images: [ViewerImage], thumbnails: ViewerThumbnails) {
+  func show(_ content: ViewerHomeContent, thumbnails: ViewerThumbnails) {
     self.thumbnails = thumbnails
-    guard items != self.items || images != self.images || thumbnails.version != version else { return }
+    guard content != self.content || thumbnails.version != version else { return }
 
-    self.items = items
-    self.images = images
+    self.content = content
     version = thumbnails.version
-    pictures = pictures.filter { picture in images.contains { $0.id == picture.key } }
+    pictures = pictures.filter { picture in content.images.contains { $0.id == picture.key } }
     sections = [
-      (String(localized: .viewerHomeFromClaude), items.filter(\.isFromClaude).map(Entry.item)),
-      (String(localized: .viewerHomeToolResults), images.filter { !$0.isAttached }.map(Entry.image)),
-      (String(localized: .viewerHomeAttached), images.filter(\.isAttached).map(Entry.image))
+      (String(localized: .viewerHomeServers), content.servers.map(Entry.server)),
+      (String(localized: .viewerHomeFromClaude), content.kept.filter(\.isFromClaude).map(Entry.item)),
+      (String(localized: .viewerHomeLinked), content.kept.filter { $0.origin == .linked }.map(Entry.item)),
+      (String(localized: .viewerHomeElsewhere), content.elsewhere.map(Entry.item)),
+      (String(localized: .viewerHomeToolResults), content.images.filter { !$0.isAttached }.map(Entry.image)),
+      (String(localized: .viewerHomeAttached), content.images.filter(\.isAttached).map(Entry.image))
     ].filter { !$0.entries.isEmpty }
     collection.reloadData()
     placeholder.isHidden = !sections.isEmpty
@@ -134,6 +141,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private func open(_ entry: Entry) {
     switch entry {
     case .item(let item): onChoose(item.id)
+    case .server(let server): onServer(server.name)
     case .image(let image):
       guard let url = ImagePreview(image.thumbnail, name: image.name).previewItemURL else { return NSSound.beep() }
 
@@ -181,6 +189,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private func preview(of entry: Entry) -> (any QLPreviewItem)? {
     switch entry {
     case .item(let item): item.kind == .file ? URL(filePath: item.address) as NSURL : nil
+    case .server: nil
     case .image(let image): ImagePreview(image.thumbnail, name: image.name)
     }
   }
@@ -236,6 +245,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     switch entry(at: index) {
     case .item(let item):
       if let thumbnails { cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize), symbol: item.origin.symbol, toolTip: item.address, settings: settings) }
+    case .server(let server):
+      if let thumbnails { cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }
     case .image(let image):
       cell.show(name: image.name, icon: picture(of: image), toolTip: image.name, settings: settings)
     }

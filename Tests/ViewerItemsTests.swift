@@ -121,6 +121,20 @@ import Testing
     #expect(items[0].address == "http://localhost:5173/")
   }
 
+  @Test func filesAndFoldersARepliesLinksToAreKeptWhenTheyExist() throws {
+    let frames = [
+      prompt("go"), call("f1", showFile, ["path": "shown.md"]), returned("f1", "Shown."),
+      said("See [Plan](notes/plan.md:12), [the site](https://example.com), [Shown](shown.md), `~/Code/Lab/` and `/gone/file.txt` and `not/absolute.md`."), finished()
+    ]
+    let turn = try transcript(frames).turns[0].id
+    let items = ViewerItems.kept(in: try transcript(frames), opened: [file("/work/app/notes/plan.md")], folder: folder) { $0.path != "/gone/file.txt" }
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+
+    #expect(items.map(\.id) == ["file:/work/app/notes/plan.md", "file:/work/app/shown.md", "file:\(home)/Code/Lab"])
+    #expect(items.map(\.origin) == [.linked, .showFile, .linked])
+    #expect(items[0].turn == turn)
+  }
+
   @Test func aRenamedFileTakesWhatTheUserOpenedToItsNewPathInPlace() throws {
     let frames = [prompt("go"), call("f1", showFile, ["path": "shown.md"]), returned("f1", "Shown.")]
     var opened = [file("/work/app/a.md"), ViewerEntry(id: "page:docs.example", address: "https://docs.example/a", title: "Docs")]

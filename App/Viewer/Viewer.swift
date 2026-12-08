@@ -58,7 +58,49 @@ final class Viewer: NSObject {
     // A new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
+    NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
     syncPins()
+    keepCurrent(self) { viewer in
+      _ = viewer.servers
+      viewer.refreshHome()
+    }
+  }
+
+  /// What the start page lists.
+  var home: ViewerHomeContent { ViewerHomeContent(kept: kept, servers: servers, elsewhere: elsewhere, images: images) }
+
+  /// The servers of the project the window shows, in launch.json's order, then running servers whose configuration was renamed or
+  /// removed.
+  var servers: [ViewerServer] {
+    let servers = conversation.host.servers
+    let configured = servers.offer.configurations.map { configuration in
+      guard let server = servers.server(named: configuration.name), server.isRunning else { return ViewerServer(name: configuration.name, address: configuration.address, isRunning: false) }
+
+      return ViewerServer(name: server.name, address: server.url.absoluteString, isRunning: true)
+    }
+    let orphans = servers.latest.filter { server in server.isRunning && !configured.contains { $0.name == server.name } }
+
+    return configured + orphans.map { ViewerServer(name: $0.name, address: $0.url.absoluteString, isRunning: true) }
+  }
+
+  /// The tabs open in the project's other conversations that are not open here, the most recently active conversation's first.
+  var elsewhere: [ViewerItem] {
+    let project = conversation.project.standardizedFileURL.path
+    let sessions = conversation.app.workspace.projects.first { $0.path.standardizedFileURL.path == project }?.sessions ?? []
+    let others = sessions.filter { $0.id != sessionId && !$0.isArchived }.sorted { $0.lastActive > $1.lastActive }
+    let entries: [ViewerEntry] = others.flatMap { store[$0.id]?.tabs ?? [] }
+    var seen = Set(tabs.group.items.map(\.id))
+
+    return entries.compactMap { entry -> ViewerItem? in
+      guard entry.id != ViewerTabs.homeId, !entry.address.isEmpty, seen.insert(entry.id).inserted else { return nil }
+
+      return ViewerItem(id: entry.id, kind: ViewerItems.kind(of: entry.id), origin: .elsewhere, address: entry.address, title: entry.title)
+    }
+  }
+
+  /// Shows what the start page lists now, while it is selected.
+  @objc private func refreshHome() {
+    if tabs.isHomeSelected { viewController.refresh() }
   }
 
   /// A pinned page that is cold here follows where another Viewer left it, so this Viewer's next save does not put the old address back.
@@ -119,7 +161,7 @@ final class Viewer: NSObject {
     let place = places[id]
 
     guard var item = kept.first(where: { $0.id == id }) else {
-      return place.map { ViewerItem(id: id, kind: ViewerItems.kind(of: id), origin: .browser, address: $0.address, title: $0.title) }
+      return place.map { ViewerItem(id: id, kind: ViewerItems.kind(of: id), origin: .browser, address: $0.address, title: $0.title) } ?? elsewhere.first { $0.id == id }
     }
 
     if let place, !place.address.isEmpty {
@@ -235,13 +277,21 @@ final class Viewer: NSObject {
   // MARK: Tabs
 
   /// Selects a tab, opening one when the item has none, loads its page when that has gone cold, and selects its file in the files
-  /// sidebar of a conversation on screen.
+  /// sidebar of a conversation on screen. A folder opens in the Finder instead.
   func present(_ id: String) {
     guard id != ViewerTabs.homeId else {
       tabs.openHome()
       return refresh()
     }
     guard let item = item(id) else { return }
+
+    if item.kind == .file, (try? URL(filePath: item.address).resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+      NSWorkspace.shared.open(URL(filePath: item.address))
+      return
+    }
+
+    // A tab from another conversation stays where it was once it is open here.
+    if item.origin == .elsewhere { places[id] = item.entry }
 
     if tabs.contains(id) { tabs.group.select(id) } else { tabs.open(tabItem(id)) }
 

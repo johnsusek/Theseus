@@ -14,6 +14,8 @@ struct ViewerState: Codable, Equatable {
 final class ViewerStore {
   /// Posted when a project's pinned tabs change, for its Viewers to show them.
   static let pinsChanged = Notification.Name("ViewerPinsChanged")
+  /// Posted when a conversation's tabs change, for the start pages that list other conversations' tabs.
+  static let tabsChanged = Notification.Name("ViewerTabsChanged")
   private let file: URL
   private let pinsFile: URL
   private var states: [String: ViewerState] = [:]
@@ -55,6 +57,7 @@ final class ViewerStore {
 
       states[session] = newValue
       write(states, to: file)
+      NotificationCenter.default.post(name: Self.tabsChanged, object: self)
     }
   }
 

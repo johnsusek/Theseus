@@ -8,7 +8,7 @@ final class ViewerContent: NSView {
     /// A page that has gone cold while its Viewer is off screen. It loads again when the Viewer shows.
     case cold(ViewerItem)
     case file(URL)
-    case home([ViewerItem], [ViewerImage], ViewerThumbnails)
+    case home(ViewerHomeContent, ViewerThumbnails)
   }
 
   let file = ViewerFileView()
@@ -96,8 +96,8 @@ final class ViewerContent: NSView {
     case .file(let url):
       file.show(url)
       shown = file
-    case .home(let items, let images, let thumbnails):
-      home.show(items, images: images, thumbnails: thumbnails)
+    case .home(let content, let thumbnails):
+      home.show(content, thumbnails: thumbnails)
       shown = home
     }
 
@@ -111,9 +111,9 @@ final class ViewerContent: NSView {
     swiping = (shown, shown.frame)
     swipeCard.frame = bounds
     addSubview(swipeCard, positioned: .below, relativeTo: shown)
-    guard case .home(let items, let images, let thumbnails) = behind else { return }
+    guard case .home(let content, let thumbnails) = behind else { return }
 
-    home.show(items, images: images, thumbnails: thumbnails)
+    home.show(content, thumbnails: thumbnails)
     addSubview(home, positioned: .below, relativeTo: swipeCard)
     home.isHidden = false
   }

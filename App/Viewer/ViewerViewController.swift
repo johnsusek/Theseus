@@ -65,10 +65,17 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     findBar.onClose = { [unowned self] in closeFind() }
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
     content.home.onOpenImage = { [unowned self] url in viewer?.show(.file(url)) }
+    content.home.onServer = { [unowned self] name in viewer?.openServer(name) }
     content.home.menuForItem = { [unowned self] id in
       let menu = NSMenu()
 
       menu.items = viewer?.menuItems(for: id) ?? []
+      return menu
+    }
+    content.home.menuForServer = { [unowned self] name in
+      let menu = NSMenu()
+
+      menu.items = viewer?.serverMenuItems(name) ?? []
       return menu
     }
 
@@ -88,7 +95,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   func beginSwipe(toHome: Bool) {
     guard let viewer else { return }
 
-    content.beginSwipe(revealing: toHome ? .home(viewer.kept, viewer.images, viewer.thumbnails) : nil)
+    content.beginSwipe(revealing: toHome ? .home(viewer.home, viewer.thumbnails) : nil)
   }
 
   func swipe(_ amount: CGFloat) { content.swipe(amount) }
@@ -146,7 +153,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   }
 
   private func showing(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerContent.Showing {
-    guard let selected else { return .home(viewer.kept, viewer.images, viewer.thumbnails) }
+    guard let selected else { return .home(viewer.home, viewer.thumbnails) }
 
     if selected.kind == .file { return .file(URL(filePath: selected.address)) }
 

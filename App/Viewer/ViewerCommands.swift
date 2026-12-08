@@ -189,6 +189,42 @@ extension Viewer: NSMenuItemValidation {
     if let turn = target(sender)?.turn { conversation.showTurn(turn) }
   }
 
+  // MARK: Servers
+
+  /// Opens a running server's page, or starts the server, which opens its page once it answers.
+  func openServer(_ name: String) {
+    let servers = conversation.host.servers
+
+    if let server = servers.server(named: name), server.isRunning { return servers.openPage(server) }
+
+    Task { await servers.start(name) }
+  }
+
+  /// A server's menu on the start page: Open Page, Stop and Restart while it runs, Start while it does not, and Show Log once it has run.
+  func serverMenuItems(_ name: String) -> [NSMenuItem] {
+    let servers = conversation.host.servers
+    let server = servers.server(named: name)
+    var entries: [(LocalizedStringResource, Selector, AnyObject)] = [(.serverStart, #selector(WindowServers.startServer(_:)), servers)]
+
+    if server?.isRunning == true {
+      entries = [(.serverOpenPageCommand, #selector(WindowServers.openServerPage(_:)), servers), (.serverStop, #selector(WindowServers.stopServer(_:)), servers), (.serverRestart, #selector(WindowServers.restartServer(_:)), servers)]
+    }
+
+    if server != nil { entries.append((.serverShowLog, #selector(showLogOfServer(_:)), self)) }
+
+    return entries.map { title, action, target in
+      let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+
+      entry.target = target
+      entry.representedObject = name
+      return entry
+    }
+  }
+
+  @objc func showLogOfServer(_ sender: NSMenuItem) {
+    if let name = sender.representedObject as? String { conversation.host.servers.panel?.showLog(name) }
+  }
+
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(toggleViewer(_:)):

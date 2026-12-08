@@ -15,9 +15,10 @@ struct ViewerItem: Equatable, Identifiable {
     case page, file
   }
 
-  /// What showed it: a `preview_start`, `show_file` or SendUserFile call, Claude's other browser tools, or the user.
+  /// What showed it: a `preview_start`, `show_file` or SendUserFile call, a link in a reply, Claude's other browser tools, the user,
+  /// another conversation's tab, or a launch.json server.
   enum Origin {
-    case preview, showFile, sendFile, browser, opened
+    case preview, showFile, sendFile, linked, browser, opened, elsewhere, server
 
     /// The start page lists what the transcript showed under From Claude.
     var isFromClaude: Bool { [.preview, .showFile, .sendFile].contains(self) }
@@ -28,7 +29,7 @@ struct ViewerItem: Equatable, Identifiable {
       case .preview: "play"
       case .showFile: "eye"
       case .sendFile: "paperplane"
-      case .browser, .opened: nil
+      default: nil
       }
     }
   }
@@ -74,6 +75,28 @@ struct ViewerImage: Equatable, Identifiable {
   var id: String { thumbnail.id }
 }
 
+/// A launch.json server the start page lists by its configuration's name, which a double click starts or opens.
+struct ViewerServer: Equatable {
+  var name: String
+  /// Where the running server answers, or where its configuration says it will.
+  var address: String
+  var isRunning: Bool
+
+  /// The server's page, whose picture its icon shows.
+  var item: ViewerItem {
+    ViewerItem(id: URL(string: address).flatMap(ViewerItems.pageId) ?? "server:" + name, kind: .page, origin: .server, address: address, title: name)
+  }
+}
+
+/// What the start page lists: what the conversation keeps, the project's servers, the tabs open in its other conversations, and the
+/// images.
+struct ViewerHomeContent: Equatable {
+  var kept: [ViewerItem] = []
+  var servers: [ViewerServer] = []
+  var elsewhere: [ViewerItem] = []
+  var images: [ViewerImage] = []
+}
+
 /// What a conversation asks its Viewer to show.
 enum ViewerTarget: Equatable {
   /// A page, by an address or a file path.
@@ -101,10 +124,10 @@ enum ViewerItems {
   static func kind(of id: String) -> ViewerItem.Kind { id.hasPrefix("file:") ? .file : .page }
 
   /// The items a conversation keeps: the pages and files the user opened, then the pages its `preview_start` calls loaded and the
-  /// files `show_file` and SendUserFile showed, in the order they first appeared. A page or file shown again keeps its place and its
-  /// first turn, takes the transcript's origin over the user's, and a page takes the later address, title and picture. Relative
-  /// paths resolve in `folder`.
-  static func kept(in transcript: Transcript, opened: [ViewerEntry], folder: URL) -> [ViewerItem] {
+  /// files `show_file` and SendUserFile showed, in the order they first appeared, then the files and folders its replies link to that
+  /// `exists` finds. A page or file shown again keeps its place and its first turn, takes the transcript's origin over the user's and
+  /// a call's over a link's, and a page takes the later address, title and picture. Relative paths resolve in `folder`.
+  static func kept(in transcript: Transcript, opened: [ViewerEntry], folder: URL, exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> [ViewerItem] {
     var items: [ViewerItem] = []
     var places: [String: Int] = [:]
     var turns: [String: Int] = [:]
@@ -126,7 +149,7 @@ enum ViewerItems {
 
       if !item.title.isEmpty { items[place].title = item.title }
 
-      if item.isFromClaude, !items[place].isFromClaude { items[place].origin = item.origin }
+      if items[place].origin == .opened || item.isFromClaude && !items[place].isFromClaude { items[place].origin = item.origin }
     }
 
     /// A subagent's call belongs to the turn of the Agent call that started it.
@@ -155,7 +178,24 @@ enum ViewerItems {
       }
     }
 
+    for turn in transcript.turns {
+      for item in turn.items {
+        guard case .text(let text) = item.content else { continue }
+
+        for url in linkedFiles(in: text, folder: folder) where exists(url) {
+          add(ViewerItem(id: fileId(url), kind: .file, origin: .linked, address: url.path, turn: turn.id))
+        }
+      }
+    }
+
     return items
+  }
+
+  /// The files and folders a reply points at, in order: markdown links to paths, and code spans that are absolute or `~` paths.
+  static func linkedFiles(in text: String, folder: URL) -> [URL] {
+    text.matches(of: /\]\(<?([^)\s>]+)>?\)|`(~?\/[^`\s]+)`/).compactMap { match in
+      (match.1 ?? match.2).flatMap { FilePaths.target(ofLink: String($0), in: folder) }
+    }
   }
 
   /// A file was renamed: what the user opened under its old id takes `entry`, the new path's, in its place among `opened` and `kept`.
