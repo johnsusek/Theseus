@@ -826,6 +826,17 @@
         }
       }
     },
+    "files.newFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New File"
+          }
+        }
+      }
+    },
     "files.newFolder": {
       "extractionState": "manual",
       "localizations": {
@@ -866,6 +877,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Renamed"
+          }
+        }
+      }
+    },
+    "files.untitledFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "untitled.txt"
           }
         }
       }

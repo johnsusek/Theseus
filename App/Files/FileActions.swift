@@ -2,9 +2,9 @@ import AppKit
 import FolderKit
 
 /// The commands on files, shared by the file tree and the Viewer's thumbnails: one context menu, and the work behind it.
-/// The context menu acts on the items it was opened on; the menu bar acts on `selection`. Renames, new folders, duplicates
+/// The context menu acts on the items it was opened on; the menu bar acts on `selection`. Renames, new files and folders, duplicates
 /// and trashing undo with `undoStack`. The view showing the files supplies what differs: renaming in place, Quick Look's anchor,
-/// where a new folder goes, and what to select once an item lands.
+/// where a new file or folder goes, and what to select once an item lands.
 @MainActor
 final class FileActions: NSObject, NSMenuItemValidation {
   private static let contextItems: [(LocalizedStringResource, Selector)?] = [
@@ -16,6 +16,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
     nil,
     (.filesRename, #selector(renameFile(_:))),
     (.filesDuplicate, #selector(duplicateFiles(_:))),
+    (.filesNewFile, #selector(newFile(_:))),
     (.filesNewFolder, #selector(newFolder(_:))),
     nil,
     (.filesMoveToTrash, #selector(moveFilesToTrash(_:)))
@@ -27,10 +28,10 @@ final class FileActions: NSObject, NSMenuItemValidation {
   var open: ([URL]) -> Void = { urls in for url in urls { NSWorkspace.shared.open(url) } }
   var quickLook: ([URL]) -> Void = { _ in }
   var beginRename: (URL) -> Void = { _ in }
-  /// The folder a new folder goes in, given the items the command acts on.
-  var newFolderParent: ([URL]) -> URL? = { urls in urls.last?.deletingLastPathComponent() }
-  /// An item landed at a URL after a rename, a new folder or an undo. A moved item comes with where it was; a new folder has nil and
-  /// its name should be edited next.
+  /// The folder a new file or folder goes in, given the items the command acts on.
+  var newItemParent: ([URL]) -> URL? = { urls in urls.last?.deletingLastPathComponent() }
+  /// An item landed at a URL after a rename, a new file or folder, or an undo. A moved item comes with where it was; a new item has nil
+  /// and its name should be edited next.
   var onPlace: (URL, URL?) -> Void = { _, _ in }
 
   func menuItems(for urls: [URL]) -> [NSMenuItem] {
@@ -52,7 +53,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
     let count = targets(menuItem).count
 
     switch menuItem.action {
-    case #selector(newFolder(_:)): return newFolderParent(targets(menuItem)) != nil
+    case #selector(newFile(_:)), #selector(newFolder(_:)): return newItemParent(targets(menuItem)) != nil
     case #selector(renameFile(_:)): return count == 1
     default: return count > 0
     }
@@ -90,8 +91,24 @@ final class FileActions: NSObject, NSMenuItemValidation {
     }
   }
 
+  @objc func newFile(_ sender: Any?) {
+    guard let parent = newItemParent(targets(sender)) else { return }
+
+    let url = UniqueDestination.url(forFilename: String(localized: .filesUntitledFile), in: parent)
+
+    do {
+      try Data().write(to: url, options: .withoutOverwriting)
+    } catch {
+      return showError(error, title: error.localizedDescription)
+    }
+
+    onPlace(url, nil)
+    undoStack.registerUndo(withTarget: self) { actions in actions.trash([url], action: .filesNewFile) }
+    undoStack.setActionName(String(localized: .filesNewFile))
+  }
+
   @objc func newFolder(_ sender: Any?) {
-    guard let parent = newFolderParent(targets(sender)) else { return }
+    guard let parent = newItemParent(targets(sender)) else { return }
 
     let url = UniqueDestination.url(forFilename: String(localized: .filesUntitledFolder), in: parent)
 
@@ -174,10 +191,12 @@ final class FileActions: NSObject, NSMenuItemValidation {
     undoStack.setActionName(String(localized: action))
   }
 
-  func showError(_ error: any Error, _ action: FileAction, names: [String]) {
+  func showError(_ error: any Error, _ action: FileAction, names: [String]) { showError(error, title: action.failureTitle(names: names)) }
+
+  private func showError(_ error: any Error, title: String) {
     let alert = NSAlert(error: error)
 
-    alert.messageText = action.failureTitle(names: names)
+    alert.messageText = title
     alert.informativeText = error.localizedDescription
 
     guard let window = window() else {

@@ -64,6 +64,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       .separator(),
       item(.menuFileSave, #selector(Viewer.saveViewerFile(_:)), "s"),
       .separator(),
+      item(.filesNewFile, #selector(FileSidebar.newFile(_:))),
       item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
       item(.changesOpen, #selector(FileSidebar.openFiles(_:))),
       item(.filesQuickLook, #selector(FileSidebar.quickLookFiles(_:))),

@@ -2,7 +2,7 @@ import AppKit
 import FolderKit
 
 /// The file tree's commands, which `actions` carries out. The menu bar's act on the selection; the context menu's act on the clicked row,
-/// or on the whole selection when the clicked row is part of it. Renames, new folders, duplicates and trashing undo with the tree's own
+/// or on the whole selection when the clicked row is part of it. Renames, new files and folders, duplicates and trashing undo with the tree's own
 /// undo stack.
 extension FileSidebar: NSMenuItemValidation {
   /// Hooks `actions` up to the tree: what is selected, opening folders in place, selecting what Quick Look shows, renaming on rows,
@@ -19,7 +19,7 @@ extension FileSidebar: NSMenuItemValidation {
       panelControl.show(from: outline)
     }
     actions.beginRename = { [weak self] url in self?.node(forPath: url.path).map { self?.beginRename($0) } }
-    actions.newFolderParent = { [weak self] urls in
+    actions.newItemParent = { [weak self] urls in
       guard let self else { return nil }
       guard let anchor = urls.last.flatMap({ node(forPath: $0.path) }) else { return root }
 
@@ -86,6 +86,8 @@ extension FileSidebar: NSMenuItemValidation {
   @objc func renameFile(_ sender: Any?) { actions.renameFile(sender) }
 
   @objc func duplicateFiles(_ sender: Any?) { actions.duplicateFiles(sender) }
+
+  @objc func newFile(_ sender: Any?) { actions.newFile(sender) }
 
   @objc func newFolder(_ sender: Any?) { actions.newFolder(sender) }
 
