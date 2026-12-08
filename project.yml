@@ -176,6 +176,7 @@ targets:
       - path: App/Transcript/ToolFailure.swift
       - path: App/Viewer/ViewerCooling.swift
       - path: App/Viewer/ViewerFileDraft.swift
+      - path: App/Viewer/ViewerDiffMarks.swift
       - path: App/Viewer/ViewerFileView.swift
       - path: App/Viewer/ViewerItems.swift
       - path: App/Viewer/ViewerMarkdownEditor.swift

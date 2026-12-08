@@ -42,6 +42,7 @@ final class ViewerFileView: NSView {
   private lazy var conflict = conflictLabel()
   private var watch: DispatchSourceFileSystemObject?
   private var reloading: Task<Void, Never>?
+  private var diffing: Task<Void, Never>?
   private var isMissing = false
 
   private var editor: Editor? { url.flatMap { editors[$0.path] } }
@@ -87,6 +88,7 @@ final class ViewerFileView: NSView {
 
     reloading?.cancel()
     self.url = url
+    readOnlySource.diffBase = nil
     load(keepingScroll: false)
     watchFile()
   }
@@ -217,7 +219,20 @@ final class ViewerFileView: NSView {
     }
   }
 
+  /// Marks the shown source's lines against the file's last commit.
+  private func markChanges(in source: ViewerSourceView, of url: URL) {
+    diffing?.cancel()
+    diffing = Task { [weak self] in
+      let base = await committedText(of: url)
+      guard !Task.isCancelled, self?.url == url else { return }
+
+      source.diffBase = base
+    }
+  }
+
   private func display(_ view: NSView) {
+    if let source = view as? ViewerSourceView, let url { markChanges(in: source, of: url) }
+
     guard shown !== view else { return }
 
     if shown === quickLook { quickLook.clear() }

@@ -8,6 +8,11 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
   private let editingUndo = UndoManager()
   private(set) var language: String?
   private var coloring: Task<Void, Never>?
+  private var marking: Task<Void, Never>?
+  /// The committed text the changed lines are marked against, nil for no marks.
+  var diffBase: String? {
+    didSet { markChanges() }
+  }
   private var updatingStorage = false
   var onEdit: (String) -> Void = { _ in }
   var menuItems: () -> [NSMenuItem] = { [] }
@@ -62,6 +67,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     contentView.scroll(to: origin)
     reflectScrolledClipView(contentView)
     highlight()
+    markChanges()
   }
 
   override func viewDidChangeEffectiveAppearance() {
@@ -74,6 +80,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
 
     onEdit(textView.string)
     highlight(after: .milliseconds(150))
+    markChanges(after: .milliseconds(150))
   }
 
   func undoManager(for view: NSTextView) -> UndoManager? { editingUndo }
@@ -85,6 +92,22 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
 
     items.forEach(menu.addItem)
     return menu
+  }
+
+  private func markChanges(after delay: Duration = .zero) {
+    marking?.cancel()
+    guard let diffBase, textView.string.utf8.count <= Self.largestHighlight else {
+      textView.lineMarks = []
+      return
+    }
+
+    marking = Task { [weak self] in
+      if delay > .zero { try? await Task.sleep(for: delay) }
+
+      guard let self, !Task.isCancelled else { return }
+
+      textView.lineMarks = lineChanges(of: textView.string, from: diffBase)
+    }
   }
 
   private func highlight(after delay: Duration = .zero) {
@@ -120,6 +143,27 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
 final class ViewerSourceTextView: NSTextView {
   var onFind: (Any?) -> Void = { _ in }
   var onCompositionEnd: () -> Void = {}
+  var lineMarks: [(range: NSRange, change: LineChange)] = [] {
+    didSet { needsDisplay = true }
+  }
+
+  /// Fills the full width of each marked line behind its text.
+  override func drawBackground(in rect: NSRect) {
+    super.drawBackground(in: rect)
+    guard let layout = textLayoutManager, let content = layout.textContentManager else { return }
+
+    for mark in lineMarks {
+      guard let location = content.location(content.documentRange.location, offsetBy: mark.range.location), let fragment = layout.textLayoutFragment(for: location) else { continue }
+
+      var frame = fragment.layoutFragmentFrame.offsetBy(dx: 0, dy: textContainerOrigin.y)
+      frame.origin.x = 0
+      frame.size.width = bounds.width
+      guard frame.intersects(rect) else { continue }
+
+      mark.change.color.setFill()
+      frame.fill()
+    }
+  }
 
   override func performTextFinderAction(_ sender: Any?) { onFind(sender) }
 
