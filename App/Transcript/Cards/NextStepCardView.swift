@@ -9,8 +9,8 @@ final class NextStepCardView: NSView, CardContent {
   private let recap: NSTextField
   private let ask: NSTextField?
   /// The recommended answer first.
-  private let buttons: [CapsuleButton]
-  private let closeButton = NSButton()
+  private let buttons: [ReplyButton]
+  private let closeButton = SymbolButton()
   private let reply: (String) -> Void
   private let close: () -> Void
 
@@ -27,7 +27,7 @@ final class NextStepCardView: NSView, CardContent {
   init(step: NextStep, canReply: Bool, reply: @escaping (String) -> Void, close: @escaping () -> Void) {
     recap = NSTextField(wrappingLabelWithString: step.recap)
     ask = step.ask.map { NSTextField(wrappingLabelWithString: $0) }
-    buttons = step.ask != nil ? step.actions.map(CapsuleButton.init) : []
+    buttons = step.ask != nil ? step.actions.map(ReplyButton.init) : []
     self.reply = reply
     self.close = close
     self.canReply = canReply
@@ -90,7 +90,7 @@ final class NextStepCardView: NSView, CardContent {
 
     recap.frame = NSRect(x: Self.padding, y: top, width: textWidth, height: textHeight(recap, width: textWidth))
     top = recap.frame.maxY + Self.spacing
-    closeButton.frame = NSRect(x: bounds.width - Self.padding - 16, y: Self.padding, width: 16, height: 16)
+    closeButton.frame = NSRect(x: bounds.width - Self.padding - 20, y: Self.padding - 4, width: 24, height: 24)
 
     if let ask {
       ask.frame = NSRect(x: Self.padding, y: top, width: textWidth, height: textHeight(ask, width: textWidth))
@@ -113,9 +113,9 @@ final class NextStepCardView: NSView, CardContent {
   }
 }
 
-/// An outlined capsule with its title in the text color: a reply that reads as a choice, not as the default button Return would press.
-final class CapsuleButton: NSButton {
-  private static let font = NSFont.systemFont(ofSize: 13)
+/// A small flat gray rounded button with its title in the text color: a reply that reads as a choice, not as the default button Return would press.
+final class ReplyButton: NSButton {
+  private static let font = NSFont.systemFont(ofSize: NSFont.systemFontSize(for: .small))
 
   init(title: String) {
     super.init(frame: .zero)
@@ -126,9 +126,9 @@ final class CapsuleButton: NSButton {
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("CapsuleButton is built in code") }
+  required init?(coder: NSCoder) { fatalError("ReplyButton is built in code") }
 
-  override var intrinsicContentSize: NSSize { NSSize(width: ceil(attributedTitle.size().width) + 28, height: 26) }
+  override var intrinsicContentSize: NSSize { NSSize(width: ceil(attributedTitle.size().width) + 20, height: 22) }
 
   override var fittingSize: NSSize { intrinsicContentSize }
 
@@ -147,15 +147,8 @@ final class CapsuleButton: NSButton {
   }
 
   override func draw(_ dirtyRect: NSRect) {
-    let capsule = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: (bounds.height - 1) / 2, yRadius: (bounds.height - 1) / 2)
-
-    if isHighlighted {
-      NSColor.quaternarySystemFill.setFill()
-      capsule.fill()
-    }
-
-    NSColor.separatorColor.setStroke()
-    capsule.stroke()
+    (isHighlighted ? NSColor.systemFill : NSColor.tertiarySystemFill).setFill()
+    NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5).fill()
     super.draw(dirtyRect)
   }
 }
