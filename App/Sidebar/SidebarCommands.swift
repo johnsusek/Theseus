@@ -89,6 +89,8 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
   @objc func groupSidebar(_ sender: NSMenuItem) {
     guard let grouping = SidebarStyle.Grouping(rawValue: sender.tag) else { return }
 
+    if grouping == .topics { SidebarTopics.shared.retry() }
+
     style.grouping = grouping
   }
 
@@ -127,7 +129,12 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
-    case #selector(groupSidebar(_:)): menuItem.state = menuItem.tag == style.grouping.rawValue ? .on : .off
+    case #selector(groupSidebar(_:)):
+      // With the helpers off, Topics is hidden and its lists group as None.
+      let helpers = GeneralSettings.shared.usesClaudeHelpers
+      let shown = !helpers && style.grouping == .topics ? .none : style.grouping
+      menuItem.state = menuItem.tag == shown.rawValue ? .on : .off
+      menuItem.isHidden = menuItem.tag == SidebarStyle.Grouping.topics.rawValue && !helpers
     case #selector(showResponseLines(_:)): menuItem.state = menuItem.tag == style.responseLines ? .on : .off
     case #selector(changeSidebarMessageAge(_:)): menuItem.state = menuItem.tag == (style.messageAge ?? 0) ? .on : .off
     case #selector(customSidebarMessageAge(_:)):
@@ -305,6 +312,9 @@ extension ProjectWindowController: NSMenuItemValidation {
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuSessionUnarchive) : String(localized: .menuSessionArchive)
       return !sessions.isEmpty
     case #selector(renameSession(_:)): return commandSessions(menuItem).count == 1
+    case #selector(suggestArchiving(_:)):
+      menuItem.isHidden = !GeneralSettings.shared.usesClaudeHelpers
+      return window?.attachedSheet == nil
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward

@@ -208,6 +208,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
     item(.menuSessionPin, #selector(ProjectWindowController.togglePinned(_:))),
     item(.menuSessionRename, #selector(ProjectWindowController.renameSession(_:))),
     item(.menuSessionArchive, #selector(ProjectWindowController.toggleArchived(_:)), "d"),
+    item(.menuSessionSuggestArchiving, #selector(ProjectWindowController.suggestArchiving(_:))),
     .separator(),
     item(.menuSessionFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
     item(.menuSessionStop, #selector(ConversationController.stopSession(_:)), "."),

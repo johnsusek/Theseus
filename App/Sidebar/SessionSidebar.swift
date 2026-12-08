@@ -101,7 +101,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func show(_ roots: [Session], style: SidebarStyle) {
     var rows: [AnyObject] = []
     self.roots = roots
-    let layout = sidebarLayout(roots, style: style, query: query, now: .now)
+    let layout = sidebarLayout(roots, style: style, query: query, now: .now, topics: GeneralSettings.shared.usesClaudeHelpers ? { SidebarTopics.shared.topics(for: $0) } : nil)
     let subsessions = layout.children
 
     for section in layout.sections {

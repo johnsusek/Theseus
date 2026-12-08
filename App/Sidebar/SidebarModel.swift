@@ -34,9 +34,9 @@ enum SidebarStatus: Int, CaseIterable, Codable {
 /// How a conversation window's sidebar lists and draws sessions. Pinned sessions always come first, and subsessions always nest under their parent, oldest first.
 struct SidebarStyle: Codable, Equatable {
   enum Grouping: Int, CaseIterable, Codable {
-    case none, date, status
+    case none, date, status, topics
 
-    var title: String { [String(localized: .sidebarGroupingNone), String(localized: .sidebarGroupingDate), String(localized: .sidebarGroupingStatus)][rawValue] }
+    var title: String { [String(localized: .sidebarGroupingNone), String(localized: .sidebarGroupingDate), String(localized: .sidebarGroupingStatus), String(localized: .sidebarGroupingTopics)][rawValue] }
   }
 
   enum Order: Int, CaseIterable, Codable {
@@ -167,9 +167,9 @@ func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Sessio
 /// The sessions a sidebar lists: any with a transcript or a turn, archived ones only when the style asks, and every waiting or running one.
 /// With a message age or a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its
 /// eligible ancestors in the list. Pinned sessions and the subsessions of a session within the message age skip it, and a `query`
-/// searches every session regardless of it.
+/// searches every session regardless of it. `topics` gives Topics its session topics by id; without it Topics groups as None.
 @MainActor
-func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current, messageDate: (Session) -> Date? = { SidebarMessageDates.shared.date(for: $0) }) -> SidebarLayout {
+func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current, messageDate: (Session) -> Date? = { SidebarMessageDates.shared.date(for: $0) }, topics: (([Session]) -> [String: String])? = nil) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
   let cutoff = query.isEmpty ? style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) } : nil
@@ -203,7 +203,7 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
   let rest = shown.filter { !$0.isPinned }
   var sections = [SidebarSection(title: String(localized: .sidebarSectionPinned), sessions: pinned)]
 
-  switch style.grouping {
+  switch topics == nil && style.grouping == .topics ? .none : style.grouping {
   case .none:
     sections.append(SidebarSection(title: pinned.isEmpty ? nil : String(localized: .sidebarSessions), sessions: rest))
   case .date:
@@ -219,6 +219,21 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
     for status in SidebarStatus.allCases {
       sections.append(SidebarSection(title: status.title, sessions: rest.filter { groups[ObjectIdentifier($0)] == status }))
     }
+  case .topics:
+    let known = topics?(rest) ?? [:]
+    var names: [String] = []
+
+    for session in rest {
+      guard let name = known[session.id], !names.contains(name) else { continue }
+
+      names.append(name)
+    }
+
+    for name in names {
+      sections.append(SidebarSection(title: name, sessions: rest.filter { known[$0.id] == name }))
+    }
+
+    sections.append(SidebarSection(title: String(localized: .sidebarSectionUnsorted), sessions: rest.filter { known[$0.id] == nil }))
   }
 
   return SidebarLayout(sections: sections.filter { !$0.sessions.isEmpty }, children: children)

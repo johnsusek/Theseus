@@ -47,6 +47,21 @@ struct SidebarModelTests {
     #expect(layout(roots, style) == ["Last Hour: hour", "Last 2 Hours: two", "Last 4 Hours: four", "Last 8 Hours: eight", "Yesterday: yesterday", "Previous 7 Days: week", "Older: old"])
   }
 
+  @Test func groupsByTopicInListOrderWithUnsortedLast() {
+    let style = SidebarStyle(grouping: .topics)
+    let roots = sessions([("login", 5), ("docs", 10), ("new", 15), ("logout", 20)])
+    var asked: [String] = []
+    let topics = { (sessions: [Session]) -> [String: String] in
+      asked = sessions.map(\.id)
+      return ["login": "Auth", "logout": "Auth", "docs": "README"]
+    }
+    let titles = { (layout: SidebarLayout) in layout.sections.map { section in "\(section.title ?? "-"): " + section.sessions.map(\.id).joined(separator: " ") } }
+
+    #expect(titles(sidebarLayout(roots, style: style, now: now, topics: topics)) == ["Auth: login logout", "README: docs", "Unsorted: new"])
+    #expect(asked == ["login", "docs", "new", "logout"])
+    #expect(titles(sidebarLayout(roots, style: style, now: now, topics: nil)) == ["-: login docs new logout"])
+  }
+
   @Test func groupsByStatusWithUnreadApartFromIdle() {
     var style = SidebarStyle()
     style.grouping = .status

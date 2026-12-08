@@ -78,6 +78,94 @@
         }
       }
     },
+    "archiveSuggestions.archive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive"
+          }
+        }
+      }
+    },
+    "archiveSuggestions.conversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversation"
+          }
+        }
+      }
+    },
+    "archiveSuggestions.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Suggest Sessions to Archive"
+          }
+        }
+      }
+    },
+    "archiveSuggestions.lastActive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last Active"
+          }
+        }
+      }
+    },
+    "archiveSuggestions.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asking Claude…"
+          }
+        }
+      }
+    },
+    "archiveSuggestions.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing looks ready to archive."
+          }
+        }
+      }
+    },
+    "archiveSuggestions.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason"
+          }
+        }
+      }
+    },
+    "archiveSuggestions.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested for Archiving"
+          }
+        }
+      }
+    },
     "artifacts.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -5695,6 +5783,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "%(type)@ agent"
+          }
+        }
+      }
+    },
+    "menu.session.suggestArchiving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest Archiving…"
+          }
+        }
+      }
+    },
+    "settings.claudeHelpers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidebar topics and archive suggestions"
+          }
+        }
+      }
+    },
+    "settings.claudeHelpers.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sends session titles, first prompts and last replies to Haiku, which counts toward your plan's usage."
+          }
+        }
+      }
+    },
+    "sidebar.grouping.topics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Topics"
+          }
+        }
+      }
+    },
+    "sidebar.section.unsorted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsorted"
+          }
+        }
+      }
+    },
+    "sidebar.topicsFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Sort Sessions into Topics"
           }
         }
       }

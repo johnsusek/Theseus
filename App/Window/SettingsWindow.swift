@@ -7,6 +7,7 @@ final class GeneralSettings {
   static let shared = GeneralSettings()
   private static let promptSuggestionsKey = "PromptSuggestions"
   private static let allowsBypassPermissionsKey = "AllowsBypassPermissions"
+  private static let usesClaudeHelpersKey = "UsesClaudeHelpers"
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
   /// The conversation settings popover and the Session menu change it.
@@ -17,6 +18,11 @@ final class GeneralSettings {
   /// Adds Bypass Permissions to the mode menu. Applies from a conversation's next start or resume.
   var allowsBypassPermissions = UserDefaults.standard.bool(forKey: allowsBypassPermissionsKey) {
     didSet { UserDefaults.standard.set(allowsBypassPermissions, forKey: Self.allowsBypassPermissionsKey) }
+  }
+
+  /// Adds the sidebar's Topics grouping and Session > Suggest Archiving…, which ask Haiku about the project's sessions.
+  var usesClaudeHelpers = UserDefaults.standard.object(forKey: usesClaudeHelpersKey) as? Bool ?? true {
+    didSet { UserDefaults.standard.set(usesClaudeHelpers, forKey: Self.usesClaudeHelpersKey) }
   }
 }
 
@@ -55,6 +61,13 @@ private struct GeneralPane: View {
         Toggle(String(localized: .settingsAllowBypassPermissions), isOn: $settings.allowsBypassPermissions)
       } footer: {
         Text(.settingsAllowBypassPermissionsFooter)
+          .foregroundStyle(.secondary)
+      }
+
+      Section {
+        Toggle(String(localized: .settingsClaudeHelpers), isOn: $settings.usesClaudeHelpers)
+      } footer: {
+        Text(.settingsClaudeHelpersFooter)
           .foregroundStyle(.secondary)
       }
     }
