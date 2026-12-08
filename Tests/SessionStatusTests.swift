@@ -27,6 +27,27 @@ struct SessionStatusTests {
     #expect(all.filter { listsSession($0, archived: true) }.map(\.id) == ["a", "b"])
   }
 
+  @Test func moveToFolderTakesOneFreeScratchSession() {
+    let scratch = Project(path: URL(filePath: "/tmp/Scratch", directoryHint: .isDirectory), isScratch: true)
+    let all = sessions([("a", 1), ("b", 2), ("c", 3)])
+    all.forEach { $0.project = scratch }
+
+    #expect(canMoveToFolder([all[0]]))
+    #expect(!canMoveToFolder([]))
+    #expect(!canMoveToFolder([all[0], all[1]]))
+    #expect(!canMoveToFolder(sessions([("d", 1)])))
+
+    all[1].parent = all[0]
+    all[0].children = [all[1]]
+    #expect(!canMoveToFolder([all[0]]))
+    #expect(!canMoveToFolder([all[1]]))
+
+    all[2].owner = SessionOwner(pid: 1, status: "idle", entrypoint: "cli")
+    #expect(!canMoveToFolder([all[2]]))
+    #expect(areScratch(all))
+    #expect(!areScratch(all + sessions([("d", 1)])))
+  }
+
   @Test func blankConversationsStayOut() throws {
     let blank = sessions([("a", 1)])[0]
     blank.transcriptFile = nil

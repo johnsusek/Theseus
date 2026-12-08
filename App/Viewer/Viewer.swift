@@ -58,7 +58,7 @@ final class Viewer: NSObject {
     // A new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }
     fileActions.revealInSidebar = { [unowned self] url in conversation.host.revealInSidebar(url) }
-    fileActions.sidebarHolds = { [unowned self] url in conversation.host.files.holds(url) }
+    fileActions.sidebarHolds = { [unowned self] url in conversation.host.files?.holds(url) == true }
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(sidebarListChanged), name: SessionSidebar.listChanged, object: nil)
@@ -304,7 +304,7 @@ final class Viewer: NSObject {
 
     let file = item.kind == .file ? URL(filePath: item.address) : URL(string: item.address).flatMap { $0.isFileURL ? $0 : nil }
 
-    if let file, conversation.isShown { conversation.host.files.reveal(file) }
+    if let file, conversation.isShown { conversation.host.files?.reveal(file) }
 
     coolSpares()
     refresh()

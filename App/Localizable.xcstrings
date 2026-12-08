@@ -1354,6 +1354,17 @@
         }
       }
     },
+    "menu.file.newScratchConversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Scratch Conversation"
+          }
+        }
+      }
+    },
     "menu.file.newWindow": {
       "extractionState": "manual",
       "localizations": {
@@ -1801,6 +1812,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename…"
+          }
+        }
+      }
+    },
+    "menu.session.moveToFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Folder…"
           }
         }
       }
@@ -4287,6 +4309,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "The Session Could Not Be Renamed"
+          }
+        }
+      }
+    },
+    "sidebar.moveConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move"
+          }
+        }
+      }
+    },
+    "sidebar.moveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Session Could Not Be Moved"
+          }
+        }
+      }
+    },
+    "sidebar.moveNameTaken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%(name)@” already exists in “%(folder)@”."
           }
         }
       }

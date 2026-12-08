@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeEngine
 import ClaudeWorkspace
 
 enum SidebarMenu: CaseIterable {
@@ -248,6 +249,46 @@ extension ProjectWindowController: NSMenuItemValidation {
     }
   }
 
+  /// Session > Reveal in Finder, for scratch sessions: their folders, selected in Finder.
+  @objc func revealSessionFolder(_ sender: Any?) {
+    NSWorkspace.shared.activateFileViewerSelecting(commandSessions(sender).map(\.workingDirectory))
+  }
+
+  /// Session > Move to Folder…: a scratch session's files and transcript move into the folder picked, and the session opens there as
+  /// that project's. The Scratch window goes to its blank conversation.
+  @objc func moveToFolder(_ sender: Any?) {
+    let sessions = commandSessions(sender)
+
+    guard canMoveToFolder(sessions), let session = sessions.first, let window else { return }
+
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.canCreateDirectories = true
+    panel.prompt = String(localized: .sidebarMoveConfirm)
+
+    Task {
+      guard await panel.beginSheetModal(for: window) == .OK, let folder = panel.url else { return }
+
+      do {
+        try await app.workspace.move(session, to: folder)
+      } catch EngineError.nameTaken(let name, let taken) {
+        return showError(ToolFailure(String(localized: .sidebarMoveNameTaken(name: name, folder: taken.lastPathComponent))), as: String(localized: .sidebarMoveFailed), on: window)
+      } catch {
+        return showError(error, as: String(localized: .sidebarMoveFailed), on: window)
+      }
+
+      if let open = app.conversation(for: session) {
+        if open.isShown { open.host.newConversation(nil) }
+
+        open.host.remove(open)
+        open.close()
+      }
+
+      app.showConversation(session)
+    }
+  }
+
   /// The sidebar's Stop: stops the running subagents among the sessions, which this app's own process runs.
   @objc func stopAgents(_ sender: Any?) {
     let agents = stoppableAgents(commandSessions(sender))
@@ -312,6 +353,13 @@ extension ProjectWindowController: NSMenuItemValidation {
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuSessionUnarchive) : String(localized: .menuSessionArchive)
       return !sessions.isEmpty
     case #selector(renameSession(_:)): return commandSessions(menuItem).count == 1
+    case #selector(revealSessionFolder(_:)):
+      menuItem.isHidden = !areScratch(commandSessions(menuItem))
+      return !menuItem.isHidden
+    case #selector(moveToFolder(_:)):
+      let sessions = commandSessions(menuItem)
+      menuItem.isHidden = !areScratch(sessions)
+      return canMoveToFolder(sessions) && window?.attachedSheet == nil
     case #selector(suggestArchiving(_:)):
       menuItem.isHidden = !GeneralSettings.shared.usesClaudeHelpers
       return window?.attachedSheet == nil

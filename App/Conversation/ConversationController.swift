@@ -101,7 +101,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
     content.transcript.fileActions.window = { [unowned self] in window }
     content.transcript.fileActions.revealInSidebar = { [unowned self] url in host.revealInSidebar(url) }
-    content.transcript.fileActions.sidebarHolds = { [unowned self] url in host.files.holds(url) }
+    content.transcript.fileActions.sidebarHolds = { [unowned self] url in host.files?.holds(url) == true }
     content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
@@ -160,6 +160,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
         self.session = session
         SessionPanels.adopt(session: session.id)
+
+        if isShown { host.followFiles() }
+
         if display.isShown { app.workspace.retainHistory(session) } else { releaseHistory(session) }
 
         observeSession()

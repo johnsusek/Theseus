@@ -94,15 +94,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-  /// With no window to restore the app shows nothing; File > Open and the Dock menu's recent folders open a project.
+  /// With no window to restore the app opens Scratch itself, in `restoreWindows`.
   func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
 
-  /// A click on the Dock icon brings back a minimized window when none is showing, and opens nothing.
+  /// A click on the Dock icon brings back a minimized window when none is showing, or opens Scratch when there is no window at all.
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
     let projectWindows = windows.compactMap(\.window)
 
     // A hidden app's windows are not visible either; unhiding brings them back.
     if sender.isHidden || projectPanel != nil || projectWindows.contains(where: \.isVisible) { return false }
+
+    if projectWindows.isEmpty {
+      openConversation(in: workspace.scratchDirectory)
+      return false
+    }
 
     projectWindows.first(where: \.isMiniaturized)?.deminiaturize(nil)
     return false
@@ -151,6 +156,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
           group.addTask { await engine.close(timeout: .seconds(2)) }
         }
       }
+
+      // Closing a blank conversation removes the folder Scratch made for it.
+      for session in conversations.filter(\.isBlank).compactMap(\.session) { try? await workspace.close(session) }
 
       await servers
       sender.reply(toApplicationShouldTerminate: true)
@@ -231,15 +239,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// Opens the project windows that were open at quit, in their frames and front to back, once the scan has found their sessions. A
   /// session that no longer exists comes back as a blank conversation, and a project folder that no longer exists does not come back.
+  /// With no window to bring back, Scratch opens.
   private func restoreWindows() {
-    guard let data = UserDefaults.standard.data(forKey: Self.savedWindowsKey) else { return }
-
-    let saved: [SavedWindow]
+    var saved: [SavedWindow] = []
 
     do {
-      saved = try JSONDecoder().decode([SavedWindow].self, from: data)
+      if let data = UserDefaults.standard.data(forKey: Self.savedWindowsKey) { saved = try JSONDecoder().decode([SavedWindow].self, from: data) }
     } catch {
-      return log.error("Could not read the windows open at quit: \(error.localizedDescription)")
+      log.error("Could not read the windows open at quit: \(error.localizedDescription)")
     }
 
     isRestoring = true
@@ -253,6 +260,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let host = ProjectWindowController(app: self, project: project)
       windows.append(host)
       return (host, entry)
+    }
+
+    // A folder opened from Finder to launch the app has its window already.
+    guard !restoring.isEmpty else {
+      isRestoring = false
+
+      if windows.isEmpty { openConversation(in: workspace.scratchDirectory) }
+
+      return
     }
 
     Task {
@@ -325,13 +341,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     windows.removeAll { $0 === host }
   }
 
-  /// File > New Conversation with no project window in front: the last project, or the Open Project panel.
+  /// File > New Conversation with no project window in front: the last project, or Scratch.
   @objc func newConversation(_ sender: Any?) {
     var isFolder: ObjCBool = false
 
-    guard let path = UserDefaults.standard.string(forKey: "LastProject"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return openProject(sender) }
+    guard let path = UserDefaults.standard.string(forKey: "LastProject"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return newScratchConversation(sender) }
 
     openConversation(in: URL(filePath: path, directoryHint: .isDirectory))
+  }
+
+  /// File > New Scratch Conversation: a conversation in a new folder of its own, in the Scratch window.
+  @objc func newScratchConversation(_ sender: Any?) {
+    openConversation(in: workspace.scratchDirectory)
   }
 
   @objc func openProject(_ sender: Any?) {

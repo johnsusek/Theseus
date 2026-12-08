@@ -64,16 +64,18 @@ enum SidebarKind: Int, CaseIterable {
 final class SidebarContainer: NSViewController {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
-  let files: FileSidebar
+  /// A Scratch window swaps in the files of each conversation it shows, and has none while its conversation has no folder yet.
+  var files: FileSidebar? {
+    didSet { replaceFiles(oldValue) }
+  }
   let triggers: TriggerSidebar
   let commands: SessionListCommands
   private(set) var kind = SidebarKind(rawValue: UserDefaults.standard.integer(forKey: SidebarContainer.kindKey)) ?? .sessions
   private let picker = NSStackView()
   private let filterBar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
 
-  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, commands: SessionListCommands) {
+  init(sessions: SessionSidebar, triggers: TriggerSidebar, commands: SessionListCommands) {
     self.sessions = sessions
-    self.files = files
     self.triggers = triggers
     self.commands = commands
     super.init(nibName: nil, bundle: nil)
@@ -105,24 +107,14 @@ final class SidebarContainer: NSViewController {
     filterBar.onQuery = { [unowned self] query in
       switch kind {
       case .sessions: sessions.query = query
-      case .files: files.query = query
+      case .files: files?.query = query
       case .triggers: triggers.query = query
       }
     }
     view.addSubview(picker)
     view.addSubview(filterBar)
 
-    for child in [sessions, files, triggers] as [NSViewController] {
-      addChild(child)
-      child.view.translatesAutoresizingMaskIntoConstraints = false
-      view.addSubview(child.view)
-      NSLayoutConstraint.activate([
-        child.view.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
-        child.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-        child.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-        child.view.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
-      ])
-    }
+    for child in [sessions, files, triggers].compactMap(\.self) as [NSViewController] { place(child) }
 
     NSLayoutConstraint.activate([
       picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -133,6 +125,34 @@ final class SidebarContainer: NSViewController {
     ])
     showKind()
     keepCurrent(self) { $0.followFilterBar() }
+  }
+
+  private func place(_ child: NSViewController) {
+    addChild(child)
+    child.view.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(child.view)
+    NSLayoutConstraint.activate([
+      child.view.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
+      child.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      child.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      child.view.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
+    ])
+  }
+
+  /// The new files take over the old ones' filter text.
+  private func replaceFiles(_ old: FileSidebar?) {
+    guard files !== old else { return }
+
+    old?.view.removeFromSuperview()
+    old?.removeFromParent()
+    guard isViewLoaded else { return }
+
+    if let files {
+      files.query = old?.query ?? ""
+      place(files)
+    }
+
+    showKind()
   }
 
   @objc private func pick(_ sender: NSButton) {
@@ -148,7 +168,7 @@ final class SidebarContainer: NSViewController {
     showKind()
     switch kind {
     case .sessions: view.window?.makeFirstResponder((sessions.view as? NSScrollView)?.documentView)
-    case .files: view.window?.makeFirstResponder(files.outline)
+    case .files: view.window?.makeFirstResponder(files?.outline)
     case .triggers: view.window?.makeFirstResponder(triggers.outline)
     }
   }
@@ -166,7 +186,7 @@ final class SidebarContainer: NSViewController {
     }
 
     sessions.view.isHidden = kind != .sessions
-    files.view.isHidden = kind != .files
+    files?.view.isHidden = kind != .files
     triggers.view.isHidden = kind != .triggers
 
     switch kind {
@@ -177,10 +197,10 @@ final class SidebarContainer: NSViewController {
         return (.menu(state.menu), state.isOn)
       }
     case .files:
-      files.activate()
+      files?.activate()
       filterBar.setNew(title: String(localized: .filesNewFile), action: #selector(FileSidebar.newFile(_:)), target: files)
-      filterBar.show(query: files.query, sortMenu: nil) { [unowned self] in
-        (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files.viewSettings.changedFilesOnly)
+      filterBar.show(query: files?.query ?? "", sortMenu: nil) { [unowned self] in
+        (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files?.viewSettings.changedFilesOnly == true)
       }
     case .triggers:
       filterBar.setNew(title: String(localized: .triggerNew), action: #selector(ProjectWindowController.newTrigger(_:)), target: nil)
@@ -193,11 +213,11 @@ final class SidebarContainer: NSViewController {
     let shows = SidebarSettings.shared.showsFilterBar
     filterBar.isHidden = !shows
 
-    guard !shows, !(sessions.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty) else { return }
+    guard !shows, !(sessions.query.isEmpty && files?.query.isEmpty != false && triggers.query.isEmpty) else { return }
 
     filterBar.field.stringValue = ""
     sessions.query = ""
-    files.query = ""
+    files?.query = ""
     triggers.query = ""
   }
 

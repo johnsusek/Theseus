@@ -248,6 +248,19 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       item.representedObject = selected
     }
 
+    if areScratch(selected) {
+      menu.addItem(.separator())
+
+      for (title, action) in [
+        (String(localized: .changesReveal), #selector(ProjectWindowController.revealSessionFolder(_:))),
+        (String(localized: .menuSessionMoveToFolder), #selector(ProjectWindowController.moveToFolder(_:)))
+      ] {
+        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+        item.target = commandTarget
+        item.representedObject = selected
+      }
+    }
+
     guard selected.contains(where: { $0.agent != nil }) else { return }
 
     menu.addItem(.separator())

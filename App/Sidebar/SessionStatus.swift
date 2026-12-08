@@ -115,6 +115,18 @@ extension Session {
 @MainActor
 func listsSession(_ session: Session, archived: Bool) -> Bool { (session.transcriptFile != nil || !session.transcript.turns.isEmpty) && (archived || !session.isArchived) }
 
+/// Scratch sessions get Reveal in Finder and Move to Folder…, which have no use for a project's own folder.
+@MainActor
+func areScratch(_ sessions: [Session]) -> Bool { !sessions.isEmpty && sessions.allSatisfy { $0.project?.isScratch == true } }
+
+/// Move to Folder… takes one scratch session at a time: not mid-turn, not open in another app, and neither a subsession nor holding any.
+@MainActor
+func canMoveToFolder(_ sessions: [Session]) -> Bool {
+  guard sessions.count == 1, let session = sessions.first, areScratch(sessions) else { return false }
+
+  return session.live.map { !$0.isRunning || $0.state == .idle } != false && session.owner == nil && session.parent == nil && session.children.isEmpty
+}
+
 /// "Now", "12 min ago", "3:41 PM" earlier today, "Yesterday", then a short date.
 func updatedText(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
   let seconds = now.timeIntervalSince(date)
