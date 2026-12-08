@@ -305,9 +305,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     return true
   }
 
-  /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus.
+  /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus. Its Viewer opens or
+  /// stays closed as the conversation on screen had it.
   @objc func newConversation(_ sender: Any?) {
+    let showsViewer = current?.viewer.wantsShown
     let conversation = conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
+
+    if let showsViewer, conversation !== current { conversation.viewer.wantsShown = showsViewer }
+
     show(conversation)
     window?.makeFirstResponder(conversation.focusView)
   }
@@ -362,24 +367,24 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     projectPopover.open(picker) { popover in
       picker.onDone = { [weak popover] in popover?.close() }
       present(popover, at: chrome?.crumbs.map(\.project))
+      picker.trackPress()
     }
   }
 
   /// View > Switch Session… and the breadcrumb's session: the sessions popover.
   @objc func switchSession(_ sender: Any?) {
-      picker.trackPress()
     projectPopover.popover?.close()
 
     sessionPopover.open(sessionPicker) { popover in
       sessionPicker.prepare(current: current?.session)
       refreshSidebar()
       present(popover, at: chrome?.crumbs.map(\.session))
+      sessionPicker.list.trackPress()
     }
   }
 
   /// Hangs `popover` from the first of `segments` in the toolbar, or from the top middle of the window while none is on screen.
   private func present(_ popover: NSPopover, at segments: [BreadcrumbSegment]?) {
-      sessionPicker.list.trackPress()
     guard let window, let content = window.contentView else { return }
 
     if let segment = segments?.first(where: { $0.window === window }), window.toolbar?.isVisible == true {

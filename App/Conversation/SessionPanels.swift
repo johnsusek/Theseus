@@ -1,6 +1,6 @@
 import AppKit
 
-/// Whether each session had its Viewer open, kept across launches. A new session opens with it closed; what it shows before its
+/// Whether each session had its Viewer open, kept across launches. What a new session shows before its
 /// process has started is held in memory and saved once the session has an id.
 @MainActor enum SessionPanels {
   private static let viewerKey = "ViewerShown"
