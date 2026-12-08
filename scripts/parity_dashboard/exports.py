@@ -13,30 +13,24 @@ def comparison(payload):
     f"Updated {updated:%B} {updated.day}, {updated.year}", "",
     "![Full][full] Full support · ![Partial][partial] Partial support · ![None][none] No current support",
   ]
-  group = section = None
+  group = None
   notes = []
 
-  def end_section():
+  def end_group():
     if notes:
       lines.extend(["", *(f"- [{number}] {note}" for number, note in enumerate(notes, 1))])
 
     notes.clear()
 
   for feature in payload["features"]:
-    if feature["section"] != section:
-      end_section()
-
     if feature["group"] != group:
+      end_group()
       group = feature["group"]
-      lines.extend(["", f"## {group}"])
-
-    if feature["section"] != section:
-      section = feature["section"]
-      summary = payload["sections"].get(section)
+      summary = payload["sections"].get(group)
       table = ["| Feature | Theseus | Claude Code Desktop | Planned |", "| --- | :---: | --- | --- |"]
-      lines.extend(["", f"### {section}", "", *([summary] if summary else table)])
+      lines.extend(["", f"## {group}", "", *([summary] if summary else table)])
 
-    if section in payload["sections"]:
+    if group in payload["sections"]:
       continue
 
     icon = f"![{feature['support'].title()}][{feature['support']}]"
@@ -51,7 +45,7 @@ def comparison(payload):
     row = (feature["name"], icon, feature["desktop"] or "", scopes.get(feature["scope"], ""))
     lines.append("| " + " | ".join(value.replace("|", "\\|") for value in row) + " |")
 
-  end_section()
+  end_group()
   lines.extend(["", *(f"[{icon}]: icons/{icon}.svg" for icon in ("full", "partial", "none"))])
   return "\n".join(lines) + "\n"
 
