@@ -25,6 +25,8 @@ final class PromptBar: NSView, NSMenuDelegate {
   private let fast = NSImageView()
   /// The items each pull-down lists after its title item.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
+  private var isPulsing = false
+  private var pulseEnd: Task<Void, Never>?
 
   /// Nil hides the pickers and the bolt: another app has the session open.
   var picks: PromptPicks? {
@@ -72,14 +74,16 @@ final class PromptBar: NSView, NSMenuDelegate {
     let leading = NSStackView(views: [attach, mode])
     let trailing = NSStackView(views: [model, effort, fast, meter, send])
 
+    // Spacings even out the visible gaps around the pull-downs' 3.5pt leading and 6pt trailing padding, matching Attach to
+    // Permissions, while Model and Effort pull together.
+    leading.spacing = 6
+    trailing.spacing = 8
+    trailing.setCustomSpacing(4, after: effort)
+
     for stack in [leading, trailing] {
-      stack.spacing = 6
       stack.translatesAutoresizingMaskIntoConstraints = false
       addSubview(stack)
     }
-
-    trailing.setCustomSpacing(0, after: model)
-    trailing.setCustomSpacing(0, after: effort)
 
     NSLayoutConstraint.activate([
       leading.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
@@ -134,11 +138,39 @@ final class PromptBar: NSView, NSMenuDelegate {
     let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : .secondaryLabelColor
 
     title(mode, picks.mode, color: color)
-    title(model, picks.model, color: .secondaryLabelColor)
-    title(effort, picks.effort, color: .secondaryLabelColor)
+    let pickColor = isPulsing ? NSColor.controlAccentColor : .secondaryLabelColor
+
+    title(model, picks.model, color: pickColor)
+    title(effort, picks.effort, color: pickColor)
     fast.isHidden = !picks.isFast
+    (model.superview as? NSStackView)?.setCustomSpacing(effort.isHidden ? 4 : 0, after: model)
 
     for control in [mode, model, effort] { control.isEnabled = picks.canPick }
+  }
+
+  /// Fades the Model and Effort titles to the accent color and back, after a shortcode changed them.
+  func pulse() {
+    fadePicks(to: true)
+    pulseEnd?.cancel()
+    pulseEnd = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .milliseconds(600))
+      guard !Task.isCancelled else { return }
+
+      self?.fadePicks(to: false)
+    }
+  }
+
+  private func fadePicks(to pulsing: Bool) {
+    for popUp in [model, effort] {
+      let fade = CATransition()
+      fade.type = .fade
+      fade.duration = pulsing ? 0.15 : 0.5
+      popUp.wantsLayer = true
+      popUp.layer?.add(fade, forKey: "pulse")
+    }
+
+    isPulsing = pulsing
+    showPicks()
   }
 
   private func title(_ popUp: NSPopUpButton, _ title: String?, color: NSColor) {

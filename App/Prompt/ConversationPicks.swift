@@ -7,8 +7,19 @@ extension ConversationController {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
   }
 
-  /// Before launch the row shows what the settings saved, and a pick shows at once, ahead of the session taking it. A shortcode at
-  /// the start of the draft shows the model and effort its send applies.
+  /// A shortcode typed or pasted at the start of the draft applies at once and leaves the draft, and the Model and Effort titles
+  /// pulse. One the session cannot take yet stays in the draft for its send to apply.
+  func takeShortcode() {
+    let draft = content.prompt.draft
+    guard canPick, let match = Shortcode.prefix(of: draft, among: Shortcode.all(for: models)) else { return }
+
+    pick(match.shortcode.keeping(held?.effort ?? pickedEffort, among: models).favorite, failure: String(localized: .shortcodeApplyFailed))
+    content.prompt.consumePrefix(match.length)
+    content.prompt.bar.pulse()
+  }
+
+  /// Before launch the row shows what the settings saved, and a pick shows at once, ahead of the session taking it. A shortcode
+  /// still in the draft shows the model and effort its send applies.
   func showPicks() {
     guard let session else { return }
 

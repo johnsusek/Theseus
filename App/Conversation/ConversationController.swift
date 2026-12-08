@@ -72,9 +72,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.prompt.textView.placeholder = String(localized: .conversationPlaceholderNew)
     content.prompt.onSend = { [unowned self] in send() }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
-    // A shortcode typed or deleted at the start of the draft changes what the row shows.
     content.prompt.onDraftChange = { [unowned self] text in
       Drafts.set(text, for: draftId)
+      takeShortcode()
       showPicks()
     }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
