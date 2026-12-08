@@ -92,7 +92,25 @@ func isIgnored(_ path: String, in ignored: Set<String>, root: String) -> Bool {
 func matchingPaths(_ query: String, root: URL, skipped: Set<String>, ignored: Set<String>, limit: Int = 5000) -> Set<String> {
   var found: Set<String> = []
   var matchedFolder: String?
-  guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { return found }
+
+  walkNames(root: root, skipped: skipped, ignored: ignored) { url, path in
+    if let folder = matchedFolder, !path.hasPrefix(folder + "/") { matchedFolder = nil }
+
+    guard matchedFolder != nil || url.lastPathComponent.localizedStandardContains(query) else { return true }
+
+    if matchedFolder == nil, (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { matchedFolder = path }
+
+    found.formUnion(markedPaths([path: .modified], root: root).keys)
+    return found.count < limit
+  }
+
+  return found
+}
+
+/// Visits every item under `root` with its standardized path, depth first, leaving out `skipped` names and `ignored` paths with
+/// everything inside them, until `visit` returns false.
+func walkNames(root: URL, skipped: Set<String>, ignored: Set<String>, _ visit: (URL, String) -> Bool) {
+  guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
 
   for case let url as URL in walk {
     let path = url.standardizedFileURL.path
@@ -102,18 +120,8 @@ func matchingPaths(_ query: String, root: URL, skipped: Set<String>, ignored: Se
       continue
     }
 
-    if let folder = matchedFolder, !path.hasPrefix(folder + "/") { matchedFolder = nil }
-
-    guard matchedFolder != nil || url.lastPathComponent.localizedStandardContains(query) else { continue }
-
-    if matchedFolder == nil, (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { matchedFolder = path }
-
-    found.formUnion(markedPaths([path: .modified], root: root).keys)
-
-    if found.count >= limit { break }
+    if !visit(url, path) { return }
   }
-
-  return found
 }
 
 /// The absolute paths under `root` in the output of `git status --porcelain=v1 -z --untracked-files=all -- .` run there: staged,
