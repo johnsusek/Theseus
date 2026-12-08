@@ -15,9 +15,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   private static let inset = 12.0
   private static let barHeight = 28.0
-  private static let iconSizeKey = "ViewerHomeIconSize"
 
-  private(set) var settings = FolderIconViewSettings(iconSize: UserDefaults.standard.object(forKey: iconSizeKey) as? Double ?? 64, iconSpacing: 25, textSize: 11)
+  private(set) var settings = FolderIconViewSettings(iconSize: ViewerHomeSettings.shared.iconSize, iconSpacing: 25, textSize: 11)
 
   var onChoose: (String) -> Void = { _ in }
   /// An image's file, to open in a tab.
@@ -42,7 +41,6 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     super.init(frame: .zero)
 
     flow.scrollDirection = .vertical
-    flow.itemSize = NSSize(width: settings.itemWidth, height: settings.itemHeight)
     flow.minimumLineSpacing = 0
     flow.minimumInteritemSpacing = 0
     collection.collectionViewLayout = flow
@@ -85,14 +83,15 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     placeholder.show(symbol: "square.grid.2x2", title: String(localized: .viewerEmpty))
     sizeSlider.minValue = FolderIconViewSettings.iconSizeRange.lowerBound
     sizeSlider.maxValue = FolderIconViewSettings.iconSizeRange.upperBound
-    sizeSlider.doubleValue = settings.iconSize
     sizeSlider.controlSize = .small
     sizeSlider.target = self
-    sizeSlider.action = #selector(resizeIcons(_:))
+    sizeSlider.action = #selector(sliderMoved(_:))
     sizeSlider.toolTip = String(localized: .viewerIconSize)
     sizeSlider.setAccessibilityLabel(String(localized: .viewerIconSize))
 
     for view in [scroll, sizeSlider, placeholder] as [NSView] { addSubview(view) }
+
+    keepCurrent(self) { $0.resizeIcons(ViewerHomeSettings.shared.iconSize) }
   }
 
   @available(*, unavailable)
@@ -125,10 +124,17 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     sizeSlider.isHidden = sections.isEmpty
   }
 
-  /// Draws the icons at the slider's size, keeping the selection and the cells that show.
-  @objc private func resizeIcons(_ sender: NSSlider) {
-    settings = FolderIconViewSettings(iconSize: sender.doubleValue.rounded(), iconSpacing: settings.iconSpacing, textSize: settings.textSize)
-    UserDefaults.standard.set(settings.iconSize, forKey: Self.iconSizeKey)
+  @objc private func sliderMoved(_ sender: NSSlider) {
+    let size = sender.doubleValue.rounded()
+    guard size != ViewerHomeSettings.shared.iconSize else { return }
+
+    ViewerHomeSettings.shared.iconSize = size
+  }
+
+  /// Draws the icons at the size every start page shares, keeping the selection and the cells that show.
+  private func resizeIcons(_ size: Double) {
+    settings = FolderIconViewSettings(iconSize: size, iconSpacing: settings.iconSpacing, textSize: settings.textSize)
+    sizeSlider.doubleValue = size
     flow.itemSize = NSSize(width: settings.itemWidth, height: settings.itemHeight)
 
     for index in collection.indexPathsForVisibleItems() {
