@@ -37,8 +37,12 @@ struct TranscriptRenderer {
       if case .tool = element.kind { isRow = true }
 
       // A row keeps the border's padding above and below it. Its detail follows directly, so it pads only under itself.
-      paragraphs[0].restyle { $0.paragraphSpacingBefore += isRow ? Decoration.boxPadding : 0 }
-      paragraphs[paragraphs.count - 1].restyle { $0.paragraphSpacing += Decoration.boxPadding }
+      // TextKit 2 puts line spacing above a line, and the font's ascender clears its capitals by more than its descender drops,
+      // so a row moves that excess from its top padding to its bottom to center its capitals between the dividers.
+      let font = TranscriptStyle.font
+      let shift = isRow ? ((TranscriptStyle.lineSpacing + font.ascender - font.capHeight + font.descender) / 2).rounded() : 0
+      paragraphs[0].restyle { $0.paragraphSpacingBefore += isRow ? Decoration.boxPadding - shift : 0 }
+      paragraphs[paragraphs.count - 1].restyle { $0.paragraphSpacing += Decoration.boxPadding + shift }
 
       for index in paragraphs.indices {
         paragraphs[index].decoration.box = Decoration.Box(isFirst: slot.isFirst && index == 0, isLast: slot.isLast && index == paragraphs.count - 1, topGap: slot.isFirst && index == 0 ? element.spacing : 0, hasDivider: (isRow && !slot.isFirst && index == 0) || paragraphs[index].decoration.box?.hasDivider == true)
