@@ -56,16 +56,16 @@ struct TriggerStore: Sendable {
   }
 }
 
-/// What Theseus has approved: each armed trigger file with the hash it had when armed, the ones paused, and the switch that pauses all.
+/// What Theseus has approved: each trigger file with the hash it had when approved, the ones paused, and the switch that pauses all.
 struct TriggerRegistry: Codable, Equatable, Sendable {
   struct Entry: Codable, Equatable, Sendable {
     var hash: String
-    var armedAt: Date
+    var approvedAt: Date
     var paused = false
   }
 
   var pausedAll = false
-  /// Armed triggers by file path.
+  /// Approved triggers by file path.
   var triggers: [String: Entry] = [:]
 }
 

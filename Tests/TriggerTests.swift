@@ -84,31 +84,31 @@ import Testing
 
   @Test func runsOnceForEveryMissedTime() {
     let daily = Schedule.cron(Cron("0 7 * * *")!)
-    let armed = date("2026-12-01 12:00")
+    let approved = date("2026-12-01 12:00")
     let now = date("2026-12-04 10:00")
 
-    #expect(daily.due(armedAt: armed, runs: [], now: now, calendar: calendar) == date("2026-12-04 07:00"))
+    #expect(daily.due(approvedAt: approved, runs: [], now: now, calendar: calendar) == date("2026-12-04 07:00"))
 
     let ran = TriggerRun(cause: .schedule, scheduledFor: date("2026-12-04 07:00"), started: date("2026-12-04 07:00"), outcome: .succeeded)
-    #expect(daily.due(armedAt: armed, runs: [ran], now: now, calendar: calendar) == nil)
-    #expect(daily.due(armedAt: date("2026-12-04 08:00"), runs: [], now: now, calendar: calendar) == nil)
+    #expect(daily.due(approvedAt: approved, runs: [ran], now: now, calendar: calendar) == nil)
+    #expect(daily.due(approvedAt: date("2026-12-04 08:00"), runs: [], now: now, calendar: calendar) == nil)
     // Nothing older than seven days is caught up.
-    #expect(daily.due(armedAt: date("2026-01-01 00:00"), runs: [], now: now, calendar: calendar) == date("2026-12-04 07:00"))
+    #expect(daily.due(approvedAt: date("2026-01-01 00:00"), runs: [], now: now, calendar: calendar) == date("2026-12-04 07:00"))
   }
 
   @Test func onceFiresOnlyOnce() {
     let once = Schedule.once(date("2026-12-04 09:00"))
     let ran = TriggerRun(cause: .schedule, scheduledFor: date("2026-12-04 09:00"), started: date("2026-12-04 09:00"), outcome: .succeeded)
 
-    #expect(once.due(armedAt: date("2026-12-01 00:00"), runs: [], now: date("2026-12-04 10:00"), calendar: calendar) == date("2026-12-04 09:00"))
-    #expect(once.due(armedAt: date("2026-12-01 00:00"), runs: [ran], now: date("2026-12-04 10:00"), calendar: calendar) == nil)
+    #expect(once.due(approvedAt: date("2026-12-01 00:00"), runs: [], now: date("2026-12-04 10:00"), calendar: calendar) == date("2026-12-04 09:00"))
+    #expect(once.due(approvedAt: date("2026-12-01 00:00"), runs: [ran], now: date("2026-12-04 10:00"), calendar: calendar) == nil)
     #expect(once.next(after: date("2026-12-04 10:00")) == nil)
   }
 
   @Test func storeKeepsRegistryRunsAndRequests() throws {
     let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)", directoryHint: .isDirectory))
     var registry = TriggerRegistry()
-    registry.triggers[path] = TriggerRegistry.Entry(hash: "abc", armedAt: Date(timeIntervalSince1970: 1_800_000_000))
+    registry.triggers[path] = TriggerRegistry.Entry(hash: "abc", approvedAt: Date(timeIntervalSince1970: 1_800_000_000))
     try store.writeRegistry(registry)
     let run = TriggerRun(cause: .request, started: Date(timeIntervalSince1970: 1_800_000_000), outcome: .succeeded, session: "s1")
     try store.writeRuns([run], for: path)

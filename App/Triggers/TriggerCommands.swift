@@ -1,8 +1,26 @@
 import AppKit
+import FolderKit
 
 /// The trigger row's menu commands. Each menu item carries the trigger file's path.
 extension ProjectWindowController {
-  @objc func armTrigger(_ sender: NSMenuItem) {
+  /// Writes a new trigger file into the project's trigger folder and opens it in the Viewer.
+  @objc func newTrigger(_ sender: Any?) {
+    let folder = TriggerFile.folder(in: project)
+    let url = UniqueDestination.url(forFilename: String(localized: .triggerNewFile), in: folder)
+
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try Data(TriggerFile.template.utf8).write(to: url, options: .withoutOverwriting)
+    } catch {
+      guard let window else { return }
+
+      return NSAlert(error: error).beginSheetModal(for: window)
+    }
+
+    current?.showInViewer(.file(url))
+  }
+
+  @objc func approveTrigger(_ sender: NSMenuItem) {
     guard let path = sender.representedObject as? String, let window else { return }
 
     let read: (file: TriggerFile, hash: String)
@@ -14,22 +32,22 @@ extension ProjectWindowController {
     }
 
     let alert = NSAlert()
-    alert.messageText = String(localized: .triggerArmTitle(name: read.file.name))
+    alert.messageText = String(localized: .triggerApproveTitle(name: read.file.name))
     alert.informativeText = triggerSummary(read.file)
-    alert.addButton(withTitle: String(localized: .triggerArmConfirm))
+    alert.addButton(withTitle: String(localized: .triggerApproveConfirm))
     alert.addButton(withTitle: String(localized: .commonCancel))
     alert.accessoryView = promptView(read.file.prompt)
     alert.beginSheetModal(for: window) { [weak self] response in
       guard response == .alertFirstButtonReturn else { return }
 
-      self?.app.triggers.arm(path, hash: read.hash)
+      self?.app.triggers.approve(path, hash: read.hash)
     }
   }
 
-  @objc func disarmTrigger(_ sender: NSMenuItem) {
+  @objc func revokeTrigger(_ sender: NSMenuItem) {
     guard let path = sender.representedObject as? String else { return }
 
-    app.triggers.disarm(path)
+    app.triggers.revoke(path)
   }
 
   @objc func toggleTriggerPaused(_ sender: NSMenuItem) {
@@ -50,28 +68,28 @@ extension ProjectWindowController {
     current?.showInViewer(.file(URL(filePath: path)))
   }
 
-  /// What arming lets the file do, one line each: when it runs, the model, the permission mode, the tools allowed and the gate.
+  /// What approving lets the file do, one line each: when it runs, the model, the permission mode, the tools allowed and the gate.
   private func triggerSummary(_ file: TriggerFile) -> String {
     let when: String
 
     switch file.event {
     case .schedule(let schedule):
       let next = schedule.next(after: .now).map { $0.formatted(date: .abbreviated, time: .shortened) } ?? String(localized: .triggerStateDone)
-      when = String(localized: .triggerArmSchedule(time: next))
-    case .file(let target): when = String(localized: .triggerArmFile(path: target.path))
+      when = String(localized: .triggerApproveSchedule(time: next))
+    case .file(let target): when = String(localized: .triggerApproveFile(path: target.path))
     case .manual: when = String(localized: .triggerStateManual)
     }
 
     return [
       when,
-      String(localized: .triggerArmModel(model: file.model ?? String(localized: .triggerArmDefault))),
-      String(localized: .triggerArmPermissions(mode: file.permissionMode)),
-      String(localized: .triggerArmTools(tools: file.allow.isEmpty ? String(localized: .triggerArmNone) : file.allow.joined(separator: ", "))),
-      String(localized: .triggerArmGate(gate: file.gate ?? String(localized: .triggerArmNone)))
+      String(localized: .triggerApproveModel(model: file.model ?? String(localized: .triggerApproveDefault))),
+      String(localized: .triggerApprovePermissions(mode: file.permissionMode)),
+      String(localized: .triggerApproveTools(tools: file.allow.isEmpty ? String(localized: .triggerApproveNone) : file.allow.joined(separator: ", "))),
+      String(localized: .triggerApproveGate(gate: file.gate ?? String(localized: .triggerApproveNone)))
     ].joined(separator: "\n")
   }
 
-  /// The prompt in a scrolling, read-only text view, so the whole of it is seen before arming.
+  /// The prompt in a scrolling, read-only text view, so the whole of it is seen before approving.
   private func promptView(_ prompt: String) -> NSView {
     let scroll = NSTextView.scrollableTextView()
     scroll.frame = NSRect(x: 0, y: 0, width: 420, height: 220)

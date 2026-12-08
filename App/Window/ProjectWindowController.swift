@@ -70,13 +70,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.onBlur = { [unowned self] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
-    sidebar.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
-    sidebar.onRun = { [unowned self] run in
+    sidebar.commandTarget = self
+    split.container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
+    split.container.triggers.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
 
       app.showConversation(session, in: self)
     }
-    sidebar.commandTarget = self
+    split.container.triggers.commandTarget = self
     files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
@@ -476,7 +477,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let triggers = app.triggers.items(in: project)
     let runSessions = Set(triggers.flatMap { $0.runs.compactMap(\.session) })
     let roots = (app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []).filter { !runSessions.contains($0.id) }
-    sidebar.show(roots, style: style, triggers: triggers, agentOn: app.triggers.agentStatus == .enabled)
+    sidebar.show(roots, style: style)
+    split.container.triggers.show(triggers, agentOn: app.triggers.agentStatus == .enabled)
 
     if sessionPicker.isViewLoaded { sessionPicker.show(roots, style: pickerStyle) }
   }
@@ -585,7 +587,7 @@ final class ProjectSplitController: NSSplitViewController {
     viewSettings = ProjectViewSettings.of(project)
     uncommitted = UncommittedFiles(root: project)
     let files = FileSidebar(root: project, viewSettings: viewSettings, git: uncommitted)
-    container = SidebarContainer(sessions: sidebar, files: files, commands: SessionListCommands(sidebar: viewSettings))
+    container = SidebarContainer(sessions: sidebar, files: files, triggers: TriggerSidebar(), commands: SessionListCommands(sidebar: viewSettings))
     sidebarItem = NSSplitViewItem(sidebarWithViewController: container)
     contentItem = NSSplitViewItem(viewController: slot)
     super.init(nibName: nil, bundle: nil)
@@ -638,7 +640,7 @@ final class ProjectSplitController: NSSplitViewController {
     container.show(kind)
   }
 
-  /// View > Sessions and View > Files.
+  /// View > Sessions, Files and Triggers.
   @objc func showSidebarKind(_ sender: NSMenuItem) {
     guard let kind = SidebarKind(rawValue: sender.tag) else { return }
 

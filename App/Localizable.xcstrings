@@ -4203,17 +4203,6 @@
         }
       }
     },
-    "sidebar.section.triggers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Triggers"
-          }
-        }
-      }
-    },
     "sidebar.sessions": {
       "extractionState": "manual",
       "localizations": {
@@ -4522,6 +4511,17 @@
         }
       }
     },
+    "sidebar.triggers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triggers"
+          }
+        }
+      }
+    },
     "toolbar.planUsage": {
       "extractionState": "manual",
       "localizations": {
@@ -4764,18 +4764,18 @@
         }
       }
     },
-    "trigger.arm.confirm": {
+    "trigger.approve.confirm": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arm"
+            "value": "Approve"
           }
         }
       }
     },
-    "trigger.arm.default": {
+    "trigger.approve.default": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4786,7 +4786,7 @@
         }
       }
     },
-    "trigger.arm.file": {
+    "trigger.approve.file": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4797,7 +4797,7 @@
         }
       }
     },
-    "trigger.arm.gate": {
+    "trigger.approve.gate": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4808,7 +4808,7 @@
         }
       }
     },
-    "trigger.arm.model": {
+    "trigger.approve.model": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4819,7 +4819,7 @@
         }
       }
     },
-    "trigger.arm.none": {
+    "trigger.approve.none": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4830,7 +4830,7 @@
         }
       }
     },
-    "trigger.arm.permissions": {
+    "trigger.approve.permissions": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4841,7 +4841,7 @@
         }
       }
     },
-    "trigger.arm.schedule": {
+    "trigger.approve.schedule": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4852,18 +4852,18 @@
         }
       }
     },
-    "trigger.arm.title": {
+    "trigger.approve.title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arm “%(name)@”?"
+            "value": "Approve “%(name)@”?"
           }
         }
       }
     },
-    "trigger.arm.tools": {
+    "trigger.approve.tools": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4874,24 +4874,24 @@
         }
       }
     },
-    "trigger.menu.arm": {
+    "trigger.menu.approve": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arm…"
+            "value": "Approve…"
           }
         }
       }
     },
-    "trigger.menu.disarm": {
+    "trigger.menu.revoke": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disarm"
+            "value": "Revoke"
           }
         }
       }
@@ -4936,6 +4936,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show File"
+          }
+        }
+      }
+    },
+    "trigger.new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Trigger"
+          }
+        }
+      }
+    },
+    "trigger.newFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "new-trigger.md"
           }
         }
       }
@@ -5122,7 +5144,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edited, not armed"
+            "value": "Edited, not approved"
           }
         }
       }
@@ -5160,13 +5182,13 @@
         }
       }
     },
-    "trigger.state.unarmed": {
+    "trigger.state.unapproved": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not armed"
+            "value": "Not approved"
           }
         }
       }
@@ -5178,6 +5200,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Watching %(name)@"
+          }
+        }
+      }
+    },
+    "triggers.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Triggers"
           }
         }
       }

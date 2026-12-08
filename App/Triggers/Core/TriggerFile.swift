@@ -39,6 +39,23 @@ struct TriggerFile: Equatable, Sendable {
     return (try parse(String(decoding: data, as: UTF8.self), path: url.path), hash(data))
   }
 
+  /// A new trigger file's text: a daily schedule with every key filled in, and an empty prompt.
+  static let template = """
+    ---
+    name: New trigger
+    on: schedule
+    every: day
+    at: "09:00"
+    model: opus
+    effort: medium
+    permission-mode: dontAsk
+    allow:
+    notify: false
+    ---
+
+
+    """
+
   /// The trigger folders of a project.
   static func folder(in project: URL) -> URL { project.appending(path: ".claude/triggers", directoryHint: .isDirectory) }
 

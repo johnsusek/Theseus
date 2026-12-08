@@ -14,8 +14,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   var onOpen: (Session) -> Void = { _ in }
   /// The list lost keyboard focus, so rows it held in place may move.
   var onBlur: () -> Void = {}
-  var onTrigger: (TriggerItem) -> Void = { _ in }
-  var onRun: (TriggerRun) -> Void = { _ in }
   weak var commandTarget: AnyObject?
   /// The session of the conversation beside the sidebar, which the selection returns to.
   weak var current: Session? {
@@ -34,12 +32,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var rows: [AnyObject] = []
   private var subsessions: [ObjectIdentifier: [Session]] = [:]
   private var headers: [String: SidebarHeader] = [:]
-  private var triggers: [TriggerItem] = []
-  private var agentOn = true
-  private var triggerRows: [String: TriggerRow] = [:]
-  private var runRows: [UUID: TriggerRunRow] = [:]
-  /// Triggers whose runs the user opened; the rest stay closed.
-  private var expandedTriggers: Set<String> = []
   /// Parents the user closed; every other parent opens when the rows are rebuilt.
   private var collapsed: Set<String> = []
   private var isReloading = false
@@ -102,27 +94,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     view = scroll
   }
 
-  /// Lists `triggers` with their runs, then `roots` and their subsessions in `style`. The rows are rebuilt only when the list or the
+  /// Lists `roots` and their subsessions in `style`. The rows are rebuilt only when the list or the
   /// style changes; otherwise the visible cells refresh in place. While the list has focus its selection stays where the arrows put it.
-  func show(_ roots: [Session], style: SidebarStyle, triggers: [TriggerItem] = [], agentOn: Bool = true) {
+  func show(_ roots: [Session], style: SidebarStyle) {
     var rows: [AnyObject] = []
     self.roots = roots
     let layout = sidebarLayout(roots, style: style, query: query, now: .now)
     let subsessions = layout.children
-
-    if !triggers.isEmpty {
-      let title = String(localized: .sidebarSectionTriggers)
-      let header = headers[title] ?? SidebarHeader(title)
-      headers[title] = header
-      rows.append(header)
-
-      for item in triggers {
-        let row = triggerRows[item.path] ?? TriggerRow(item)
-        row.item = item
-        triggerRows[item.path] = row
-        rows.append(row)
-      }
-    }
 
     for section in layout.sections {
       if let title = section.title {
@@ -137,7 +115,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let size = outline.effectiveRowSizeStyle
     let unchanged = style == self.style && size == rowSize && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
       && subsessions.mapValues { $0.map(ObjectIdentifier.init) } == self.subsessions.mapValues { $0.map(ObjectIdentifier.init) }
-      && triggers == self.triggers && agentOn == self.agentOn
 
     guard !unchanged else {
       for row in 0..<outline.numberOfRows {
@@ -152,17 +129,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let selected = Set(selectedSessions.map(\.id))
     self.rows = rows
     self.subsessions = subsessions
-    self.triggers = triggers
-    self.agentOn = agentOn
     self.style = style
     rowSize = size
     outline.titleLine = (SidebarCell.top(style, size), SidebarCell.lineHeight(style, size))
     isReloading = true
     outline.reloadData()
     expand(rows.compactMap { $0 as? Session })
-
-    for row in rows.compactMap({ $0 as? TriggerRow }) where expandedTriggers.contains(row.item.path) { outline.expandItem(row) }
-
     isReloading = false
 
     guard !selected.isEmpty else { return selectCurrent() }
@@ -213,10 +185,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let modifiers = NSApp.currentEvent?.modifierFlags ?? []
     let row = outline.clickedRow
 
-    if row >= 0, let trigger = outline.item(atRow: row) as? TriggerRow { return onTrigger(trigger.item) }
-
-    if row >= 0, let run = outline.item(atRow: row) as? TriggerRunRow { return onRun(run.run) }
-
     guard modifiers.isDisjoint(with: [.command, .shift, .control]), row >= 0, outline.isRowSelected(row) else { return }
 
     openSelection()
@@ -251,8 +219,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     menu.removeAllItems()
     let row = outline.clickedRow
 
-    if row >= 0, let trigger = outline.item(atRow: row) as? TriggerRow { return addTriggerItems(to: menu, trigger.item) }
-
     guard row >= 0, let session = outline.item(atRow: row) as? Session else { return }
 
     let selected = outline.isRowSelected(row) ? selectedSessions : [session]
@@ -280,58 +246,20 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     stop.representedObject = selected
   }
 
-  /// Arm or Disarm, Pause, Run Now and Show File for a trigger, and the switch that pauses every trigger.
-  private func addTriggerItems(to menu: NSMenu, _ item: TriggerItem) {
-    let isArmed = item.state == .armed || item.state == .paused
-    var entries: [(LocalizedStringResource, Selector)] = [(isArmed ? .triggerMenuDisarm : .triggerMenuArm, isArmed ? #selector(ProjectWindowController.disarmTrigger(_:)) : #selector(ProjectWindowController.armTrigger(_:)))]
-
-    if item.state.canRun {
-      entries.append((item.state == .paused ? .triggerMenuResume : .triggerMenuPause, #selector(ProjectWindowController.toggleTriggerPaused(_:))))
-      entries.append((.triggerMenuRunNow, #selector(ProjectWindowController.runTriggerNow(_:))))
-    }
-
-    entries.append((.triggerMenuShowFile, #selector(ProjectWindowController.showTriggerFile(_:))))
-
-    for (title, action) in entries {
-      let menuItem = menu.addItem(withTitle: String(localized: title), action: action, keyEquivalent: "")
-      menuItem.target = commandTarget
-      menuItem.representedObject = item.path
-    }
-
-    menu.addItem(.separator())
-    menu.addItem(withTitle: String(localized: .menuSessionPauseAllTriggers), action: #selector(AppDelegate.togglePauseAllTriggers(_:)), keyEquivalent: "")
-  }
-
-  /// A trigger's latest runs, newest first.
-  private func runChildren(_ row: TriggerRow) -> [TriggerRunRow] {
-    row.item.runs.prefix(20).map { run in
-      let child = runRows[run.id] ?? TriggerRunRow(run)
-      child.run = run
-      runRows[run.id] = child
-      return child
-    }
-  }
-
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-    if let trigger = item as? TriggerRow { return runChildren(trigger).count }
-
     guard let session = item as? Session else { return item == nil ? rows.count : 0 }
 
     return subsessions[ObjectIdentifier(session)]?.count ?? 0
   }
 
   func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-    if let trigger = item as? TriggerRow { return runChildren(trigger)[index] }
-
     guard let session = item as? Session else { return rows[index] }
 
     return subsessions[ObjectIdentifier(session), default: []][index]
   }
 
   func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
-    if let trigger = item as? TriggerRow { return !trigger.item.runs.isEmpty }
-
-    return (item as? Session).map { subsessions[ObjectIdentifier($0)] != nil } ?? false
+    (item as? Session).map { subsessions[ObjectIdentifier($0)] != nil } ?? false
   }
 
   func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
@@ -343,10 +271,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
     if item is SidebarHeader { return 26 }
 
-    if item is TriggerRow { return sidebarMetrics(rowSize).rowHeight + 12 }
-
-    if item is TriggerRunRow { return sidebarMetrics(rowSize).rowHeight }
-
     return SidebarCell.height(style, rowSize)
   }
 
@@ -354,18 +278,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if let header = item as? SidebarHeader {
       let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
       cell.textField?.stringValue = header.title
-      return cell
-    }
-
-    if let trigger = item as? TriggerRow {
-      let cell = outlineView.makeView(withIdentifier: TriggerCell.identifier, owner: nil) as? TriggerCell ?? TriggerCell()
-      cell.show(trigger.item, agentOn: agentOn)
-      return cell
-    }
-
-    if let run = item as? TriggerRunRow {
-      let cell = outlineView.makeView(withIdentifier: TriggerRunCell.identifier, owner: nil) as? TriggerRunCell ?? TriggerRunCell()
-      cell.show(run.run)
       return cell
     }
 
@@ -379,16 +291,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: style.responseLines > 0, isMenu: isMenu) : nil }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
-    if !isReloading, let trigger = notification.userInfo?["NSObject"] as? TriggerRow { expandedTriggers.insert(trigger.item.path) }
-
     guard !isReloading, let session = notification.userInfo?["NSObject"] as? Session else { return }
 
     collapsed.remove(session.id)
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
-    if !isReloading, let trigger = notification.userInfo?["NSObject"] as? TriggerRow { expandedTriggers.remove(trigger.item.path) }
-
     guard !isReloading, let session = notification.userInfo?["NSObject"] as? Session else { return }
 
     collapsed.insert(session.id)

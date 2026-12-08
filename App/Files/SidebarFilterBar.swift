@@ -17,8 +17,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   private let filterToggle = TabStopButton()
   private let sortButton = TabStopPopUp(frame: .zero, pullsDown: true)
   private var newButton: NSButton?
-  /// The filter for the list on screen, and whether it is on.
-  private var filterState: () -> (filter: SidebarFilter, isOn: Bool) = { (.menu(NSMenu()), false) }
+  /// The filter for the list on screen, and whether it is on; nil for a list with no filter.
+  private var filterState: () -> (filter: SidebarFilter, isOn: Bool)? = { nil }
   private var followsFilters = false
 
   /// `title` and `action` are the + button's, left out for nil; a nil `target` sends the action up the responder chain. The controls
@@ -75,9 +75,17 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SidebarFilterBar is built in code") }
 
-  /// Shows `query`, the sort menu (hidden for nil) and the filter `filterState` gives. `filterState` is read inside `keepCurrent`,
+  /// Points the + button at what the list on screen makes new.
+  func setNew(title: String, action: Selector, target: AnyObject?) {
+    newButton?.toolTip = title
+    newButton?.setAccessibilityLabel(title)
+    newButton?.action = action
+    newButton?.target = target
+  }
+
+  /// Shows `query`, the sort menu (hidden for nil) and the filter `filterState` gives (hidden for nil). `filterState` is read inside `keepCurrent`,
   /// so the symbol follows every filter it reads.
-  func show(query: String, sortMenu: NSMenu?, filterState: @escaping @MainActor () -> (filter: SidebarFilter, isOn: Bool)) {
+  func show(query: String, sortMenu: NSMenu?, filterState: @escaping @MainActor () -> (filter: SidebarFilter, isOn: Bool)?) {
     field.stringValue = query
     sortButton.isHidden = sortMenu == nil
     self.filterState = filterState
@@ -91,7 +99,12 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   }
 
   private func tintFilter() {
-    let state = filterState()
+    guard let state = filterState() else {
+      filterButton.isHidden = true
+      filterToggle.isHidden = true
+      return
+    }
+
     let symbol = state.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
     let color: NSColor = state.isOn ? .controlAccentColor : .secondaryLabelColor
 

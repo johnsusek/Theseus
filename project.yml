@@ -115,7 +115,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  # Runs armed triggers while Theseus is open or quit; it lives in Theseus.app/Contents/MacOS, so Bundle.main is the app.
+  # Runs approved triggers while Theseus is open or quit; it lives in Theseus.app/Contents/MacOS, so Bundle.main is the app.
   TheseusAgent:
     type: tool
     platform: macOS

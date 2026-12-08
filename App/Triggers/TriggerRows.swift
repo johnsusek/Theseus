@@ -14,17 +14,17 @@ final class TriggerRunRow {
   init(_ run: TriggerRun) { self.run = run }
 }
 
-/// What a trigger row says under its name: a problem, its arming, or when it next runs.
+/// What a trigger row says under its name: a problem, its approval, or when it next runs.
 @MainActor
 func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> String {
   if item.runs.first?.outcome == .running { return TriggerRun.Outcome.running.title }
 
   switch item.state {
   case .problem(let problem): return problem.localizedDescription
-  case .unarmed: return String(localized: .triggerStateUnarmed)
+  case .unapproved: return String(localized: .triggerStateUnapproved)
   case .edited: return String(localized: .triggerStateEdited)
   case .paused: return String(localized: .triggerStatePaused)
-  case .armed: break
+  case .approved: break
   }
 
   guard agentOn else { return String(localized: .triggerStateAgentOff) }
@@ -86,7 +86,7 @@ final class TriggerCell: NSTableCellView {
     }
 
     symbol.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
-    symbol.contentTintColor = item.state == .armed && agentOn ? .controlAccentColor : .tertiaryLabelColor
+    symbol.contentTintColor = item.state == .approved && agentOn ? .controlAccentColor : .tertiaryLabelColor
     name.stringValue = item.name
     state.stringValue = triggerStateText(item, agentOn: agentOn)
     toolTip = item.path

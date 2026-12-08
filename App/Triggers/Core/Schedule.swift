@@ -68,10 +68,10 @@ enum Schedule: Equatable, Sendable {
     }
   }
 
-  /// The time a run is due for now, if any: the latest time since the trigger was armed and its last scheduled run, looking back at
+  /// The time a run is due for now, if any: the latest time since the trigger was approved and its last scheduled run, looking back at
   /// most seven days, so one run covers every time missed while the Mac slept or the agent was off.
-  func due(armedAt: Date, runs: [TriggerRun], now: Date, calendar: Calendar = .current) -> Date? {
-    let start = max(armedAt, runs.compactMap(\.scheduledFor).max() ?? .distantPast, now.addingTimeInterval(-7 * 86400))
+  func due(approvedAt: Date, runs: [TriggerRun], now: Date, calendar: Calendar = .current) -> Date? {
+    let start = max(approvedAt, runs.compactMap(\.scheduledFor).max() ?? .distantPast, now.addingTimeInterval(-7 * 86400))
     return latestDue(after: start, upTo: now, calendar: calendar)
   }
 

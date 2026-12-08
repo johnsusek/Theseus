@@ -4,8 +4,8 @@ import os
 
 let log = Logger(subsystem: "net.johnsolo.Theseus", category: "agent")
 
-/// Starts the runs of armed triggers: on their schedule, on file changes, and on requests from Theseus and Shortcuts. A trigger whose
-/// file no longer has its armed hash never runs.
+/// Starts the runs of approved triggers: on their schedule, on file changes, and on requests from Theseus and Shortcuts. A trigger whose
+/// file no longer has its approved hash never runs.
 actor Agent {
   private let store: TriggerStore
   private var environment: [String: String] = [:]
@@ -49,7 +49,7 @@ actor Agent {
     }
   }
 
-  /// The armed, unedited file at `path`, nil when it changed or went missing since it was armed.
+  /// The approved, unedited file at `path`, nil when it changed or went missing since it was approved.
   private func armedFile(_ path: String) -> TriggerFile? {
     guard let entry = registry.triggers[path], let read = try? TriggerFile.read(URL(filePath: path)), read.hash == entry.hash else { return nil }
 
@@ -61,7 +61,7 @@ actor Agent {
 
     for request in store.takeRequests() {
       guard let file = armedFile(request.path) else {
-        log.error("Run request for \(request.path, privacy: .public) ignored: not armed or edited since")
+        log.error("Run request for \(request.path, privacy: .public) ignored: not approved or edited since")
         continue
       }
 
@@ -79,7 +79,7 @@ actor Agent {
       case .schedule(let schedule):
         guard active, !running.contains(path), let entry = registry.triggers[path] else { continue }
 
-        if let due = schedule.due(armedAt: entry.armedAt, runs: store.readRuns(path), now: .now) { start(file, cause: .schedule, scheduledFor: due) }
+        if let due = schedule.due(approvedAt: entry.approvedAt, runs: store.readRuns(path), now: .now) { start(file, cause: .schedule, scheduledFor: due) }
       case .file:
         if active { watched[path] = file }
       case .manual:

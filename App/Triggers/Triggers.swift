@@ -5,7 +5,7 @@ import ServiceManagement
 /// A trigger file as a project's sidebar lists it.
 struct TriggerItem: Equatable {
   enum State: Equatable {
-    case unarmed, edited, armed, paused
+    case unapproved, edited, approved, paused
     case problem(TriggerFile.Problem)
   }
 
@@ -19,7 +19,7 @@ struct TriggerItem: Equatable {
 }
 
 /// Theseus's side of triggers: it registers the agent, lists each project's trigger files with their state and runs, and writes the
-/// registry that arms, pauses and disarms them. The agent does the running.
+/// registry that approves, pauses and revokes them. The agent does the running.
 @MainActor @Observable
 final class Triggers {
   let store: TriggerStore
@@ -96,10 +96,10 @@ final class Triggers {
       if entry.hash != read.hash {
         state = .edited
       } else {
-        state = entry.paused || registry.pausedAll ? .paused : .armed
+        state = entry.paused || registry.pausedAll ? .paused : .approved
       }
     } else {
-      state = .unarmed
+      state = .unapproved
     }
 
     var next: Date?
@@ -109,10 +109,10 @@ final class Triggers {
     return TriggerItem(path: path, name: read.file.name, file: read.file, state: state, runs: runs, next: next)
   }
 
-  /// Arms the file with the hash of the text that was approved, so an edit since then leaves it unarmed.
-  func arm(_ path: String, hash: String) { change { $0.triggers[path] = TriggerRegistry.Entry(hash: hash, armedAt: .now) } }
+  /// Approves the file by the hash of its text, so an edit since then leaves it unapproved.
+  func approve(_ path: String, hash: String) { change { $0.triggers[path] = TriggerRegistry.Entry(hash: hash, approvedAt: .now) } }
 
-  func disarm(_ path: String) { change { $0.triggers[path] = nil } }
+  func revoke(_ path: String) { change { $0.triggers[path] = nil } }
 
   func togglePaused(_ path: String) { change { $0.triggers[path]?.paused.toggle() } }
 
@@ -140,7 +140,7 @@ final class Triggers {
 }
 
 extension TriggerItem.State {
-  var canRun: Bool { self == .armed || self == .paused }
+  var canRun: Bool { self == .approved || self == .paused }
 }
 
 extension TriggerFile.Problem: LocalizedError {

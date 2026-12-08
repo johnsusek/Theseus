@@ -1,7 +1,7 @@
 import AppIntents
 import Foundation
 
-/// An armed trigger, by its file's path, for Shortcuts and Spotlight.
+/// An approved trigger, by its file's path, for Shortcuts and Spotlight.
 struct TriggerEntity: AppEntity {
   static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("intent.trigger.type"))
   static let defaultQuery = TriggerQuery()
@@ -12,8 +12,8 @@ struct TriggerEntity: AppEntity {
 
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)", subtitle: "\(project)") }
 
-  /// Every armed trigger whose file still reads.
-  static func armed() -> [TriggerEntity] {
+  /// Every approved trigger whose file still reads.
+  static func approved() -> [TriggerEntity] {
     TriggerStore.standard.readRegistry().triggers.keys.sorted().compactMap { path in
       guard let file = try? TriggerFile.read(URL(filePath: path)).file else { return nil }
 
@@ -23,9 +23,9 @@ struct TriggerEntity: AppEntity {
 }
 
 struct TriggerQuery: EntityQuery {
-  func entities(for identifiers: [String]) async throws -> [TriggerEntity] { TriggerEntity.armed().filter { identifiers.contains($0.id) } }
+  func entities(for identifiers: [String]) async throws -> [TriggerEntity] { TriggerEntity.approved().filter { identifiers.contains($0.id) } }
 
-  func suggestedEntities() async throws -> [TriggerEntity] { TriggerEntity.armed() }
+  func suggestedEntities() async throws -> [TriggerEntity] { TriggerEntity.approved() }
 }
 
 /// Asks the agent to run a trigger now; Theseus need not stay open for the run.
