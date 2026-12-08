@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a conversation's Viewer keeps across launches: what the user opened, for the start page, and the open tabs apart from the
+/// What a conversation's Viewer keeps across launches: what the user opened, and the open tabs apart from the
 /// pinned ones, which every Viewer in the project shares.
 struct ViewerState: Codable, Equatable {
   var opened: [ViewerEntry] = []

@@ -2,17 +2,20 @@ import AppKit
 import FolderKit
 import Quartz
 
-/// The start page: what the transcript showed, the images its tools returned and its prompts attached, and what the user opened, as
-/// icons with one line under them in a section each. A click or Return opens the item in a tab, and Space shows the selected file or
-/// image in Quick Look, which follows the selection.
+/// The start page: what the transcript showed and the images its tools returned and its prompts attached, as icons with one line
+/// under them in a section each, sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double click opens the item
+/// in a tab, Return opens every selected one, and Space shows the selected files and images in Quick Look, which follows the selection.
 final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
   private enum Entry {
     case item(ViewerItem)
     case image(ViewerImage)
   }
 
-  static let settings = FolderIconViewSettings(iconSize: 64, iconSpacing: 25, textSize: 11)
   private static let inset = 12.0
+  private static let barHeight = 28.0
+  private static let iconSizeKey = "ViewerHomeIconSize"
+
+  private(set) var settings = FolderIconViewSettings(iconSize: UserDefaults.standard.object(forKey: iconSizeKey) as? Double ?? 64, iconSpacing: 25, textSize: 11)
 
   var onChoose: (String) -> Void = { _ in }
   /// An image's file, to open in a tab.
@@ -21,6 +24,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   let collection = ViewerCollectionView()
   private let scroll = NSScrollView()
   private let placeholder = ViewerPlaceholder()
+  private let sizeSlider = NSSlider()
+  private let flow = NSCollectionViewFlowLayout()
   private var items: [ViewerItem] = []
   private var images: [ViewerImage] = []
   private var sections: [(title: String, entries: [Entry])] = []
@@ -32,22 +37,26 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   init() {
     super.init(frame: .zero)
 
-    let layout = NSCollectionViewFlowLayout()
-
-    layout.scrollDirection = .vertical
-    layout.itemSize = NSSize(width: Self.settings.itemWidth, height: Self.settings.itemHeight)
-    layout.minimumLineSpacing = 0
-    layout.minimumInteritemSpacing = 0
-    collection.collectionViewLayout = layout
+    flow.scrollDirection = .vertical
+    flow.itemSize = NSSize(width: settings.itemWidth, height: settings.itemHeight)
+    flow.minimumLineSpacing = 0
+    flow.minimumInteritemSpacing = 0
+    collection.collectionViewLayout = flow
     collection.register(ViewerIconItem.self, forItemWithIdentifier: ViewerIconItem.identifier)
     collection.register(ViewerSectionHeader.self, forSupplementaryViewOfKind: NSCollectionView.elementKindSectionHeader, withIdentifier: ViewerSectionHeader.identifier)
     collection.dataSource = self
     collection.delegate = self
     collection.isSelectable = true
+    collection.allowsMultipleSelection = true
     collection.backgroundColors = [.clear]
     collection.setAccessibilityLabel(String(localized: .viewerHome))
-    collection.onClick = { [unowned self] index in open(entry(at: index)) }
-    collection.onOpen = { [unowned self] in collection.selectionIndexPaths.first.map { open(entry(at: $0)) } }
+    collection.onDoubleClick = { [unowned self] index in open(entry(at: index)) }
+    collection.onOpen = { [unowned self] in
+      // The entries are read first, since opening one can rebuild the sections.
+      let entries = collection.selectionIndexPaths.sorted().map(entry(at:))
+
+      for entry in entries { open(entry) }
+    }
     collection.onSpace = { [unowned self] in panelControl.toggle(from: collection) }
     panelControl.items = { [unowned self] in collection.selectionIndexPaths.compactMap { preview(of: entry(at: $0)) } }
     panelControl.sourceFrame = { [unowned self] _ in
@@ -57,9 +66,10 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     }
     panelControl.onKey = { [unowned self] event in collection.keyDown(with: event) }
     collection.menuForItem = { [unowned self] index in
-      guard case .item(let item) = entry(at: index) else { return nil }
-
-      return menuForItem(item.id)
+      switch entry(at: index) {
+      case .item(let item): return menuForItem(item.id)
+      case .image: return imageMenu(at: index)
+      }
     }
     scroll.documentView = collection
     scroll.drawsBackground = false
@@ -68,16 +78,27 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     scroll.horizontalScrollElasticity = .none
 
     placeholder.show(symbol: "square.grid.2x2", title: String(localized: .viewerEmpty))
+    sizeSlider.minValue = FolderIconViewSettings.iconSizeRange.lowerBound
+    sizeSlider.maxValue = FolderIconViewSettings.iconSizeRange.upperBound
+    sizeSlider.doubleValue = settings.iconSize
+    sizeSlider.controlSize = .small
+    sizeSlider.target = self
+    sizeSlider.action = #selector(resizeIcons(_:))
+    sizeSlider.toolTip = String(localized: .viewerIconSize)
+    sizeSlider.setAccessibilityLabel(String(localized: .viewerIconSize))
 
-    for view in [scroll, placeholder] as [NSView] {
-      view.frame = bounds
-      view.autoresizingMask = [.width, .height]
-      addSubview(view)
-    }
+    for view in [scroll, sizeSlider, placeholder] as [NSView] { addSubview(view) }
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ViewerHome is built in code") }
+
+  override func layout() {
+    super.layout()
+    scroll.frame = NSRect(x: 0, y: Self.barHeight, width: bounds.width, height: max(0, bounds.height - Self.barHeight))
+    sizeSlider.frame = NSRect(x: bounds.width - 108, y: (Self.barHeight - 16) / 2, width: 96, height: 16)
+    placeholder.frame = bounds
+  }
 
   func show(_ items: [ViewerItem], images: [ViewerImage], thumbnails: ViewerThumbnails) {
     self.thumbnails = thumbnails
@@ -90,11 +111,22 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     sections = [
       (String(localized: .viewerHomeFromClaude), items.filter(\.isFromClaude).map(Entry.item)),
       (String(localized: .viewerHomeToolResults), images.filter { !$0.isAttached }.map(Entry.image)),
-      (String(localized: .viewerHomeAttached), images.filter(\.isAttached).map(Entry.image)),
-      (String(localized: .viewerHomeOpened), items.filter { !$0.isFromClaude }.map(Entry.item))
+      (String(localized: .viewerHomeAttached), images.filter(\.isAttached).map(Entry.image))
     ].filter { !$0.entries.isEmpty }
     collection.reloadData()
     placeholder.isHidden = !sections.isEmpty
+    sizeSlider.isHidden = sections.isEmpty
+  }
+
+  /// Draws the icons at the slider's size, keeping the selection and the cells that show.
+  @objc private func resizeIcons(_ sender: NSSlider) {
+    settings = FolderIconViewSettings(iconSize: sender.doubleValue.rounded(), iconSpacing: settings.iconSpacing, textSize: settings.textSize)
+    UserDefaults.standard.set(settings.iconSize, forKey: Self.iconSizeKey)
+    flow.itemSize = NSSize(width: settings.itemWidth, height: settings.itemHeight)
+
+    for index in collection.indexPathsForVisibleItems() {
+      if let cell = collection.item(at: index) as? ViewerIconItem { configure(cell, at: index) }
+    }
   }
 
   private func entry(at index: IndexPath) -> Entry { sections[index.section].entries[index.item] }
@@ -107,6 +139,42 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
       onOpenImage(url)
     }
+  }
+
+  /// An image's menu, whose items carry the image's place.
+  private func imageMenu(at index: IndexPath) -> NSMenu {
+    let menu = NSMenu()
+
+    menu.items = [(LocalizedStringResource.viewerImageOpen, #selector(openImage(_:))), (.viewerImageQuickLook, #selector(quickLookImage(_:))), (.viewerImageCopy, #selector(copyImage(_:)))].map { title, action in
+      let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+
+      entry.target = self
+      entry.representedObject = index
+      return entry
+    }
+    return menu
+  }
+
+  @objc private func openImage(_ sender: NSMenuItem) {
+    guard let index = sender.representedObject as? IndexPath else { return }
+
+    open(entry(at: index))
+  }
+
+  /// Quick Look over the selection when the image is in it, or over the image alone.
+  @objc private func quickLookImage(_ sender: NSMenuItem) {
+    guard let index = sender.representedObject as? IndexPath else { return }
+
+    if !collection.selectionIndexPaths.contains(index) { collection.selectionIndexPaths = [index] }
+
+    panelControl.show(from: collection)
+  }
+
+  @objc private func copyImage(_ sender: NSMenuItem) {
+    guard let index = sender.representedObject as? IndexPath, case .image(let image) = entry(at: index) else { return }
+
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.writeObjects([picture(of: image)])
   }
 
   /// What Quick Look shows for an entry: a file or an image, not a page.
@@ -158,16 +226,19 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
     let item = collectionView.makeItem(withIdentifier: ViewerIconItem.identifier, for: indexPath)
-    guard let cell = item as? ViewerIconItem else { return item }
 
-    switch entry(at: indexPath) {
+    if let cell = item as? ViewerIconItem { configure(cell, at: indexPath) }
+
+    return item
+  }
+
+  private func configure(_ cell: ViewerIconItem, at index: IndexPath) {
+    switch entry(at: index) {
     case .item(let item):
-      if let thumbnails { cell.show(name: item.label, icon: thumbnails.icon(for: item, width: Self.settings.iconSize), symbol: item.origin.symbol, toolTip: item.address, settings: Self.settings) }
+      if let thumbnails { cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize), symbol: item.origin.symbol, toolTip: item.address, settings: settings) }
     case .image(let image):
-      cell.show(name: image.name, icon: picture(of: image), toolTip: image.name, settings: Self.settings)
+      cell.show(name: image.name, icon: picture(of: image), toolTip: image.name, settings: settings)
     }
-
-    return cell
   }
 
   func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind, at indexPath: IndexPath) -> NSView {

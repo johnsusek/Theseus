@@ -1,10 +1,11 @@
 import AppKit
 import FolderKit
 
-/// The collection view of the start page. A click on an item counts even when the item is already selected, Return opens the
-/// selection, Space toggles Quick Look, and a right click offers the item's menu with that item marked and the selection left alone.
+/// The collection view of the start page, which selects like Finder's icon view: a click selects, Command and Shift add to the
+/// selection, and a drag across empty space draws a marquee. A double click opens the item under it, Return opens the selection,
+/// Space toggles Quick Look, and a right click offers the item's menu with that item marked and the selection left alone.
 final class ViewerCollectionView: NSCollectionView {
-  var onClick: (IndexPath) -> Void = { _ in }
+  var onDoubleClick: (IndexPath) -> Void = { _ in }
   var onOpen: () -> Void = {}
   var onSpace: () -> Void = {}
   var menuForItem: (IndexPath) -> NSMenu? = { _ in nil }
@@ -19,7 +20,8 @@ final class ViewerCollectionView: NSCollectionView {
   // A click recognizer instead of a mouseDown override, which would turn off the collection view's own selection gestures.
   override init(frame: NSRect) {
     super.init(frame: frame)
-    let click = NSClickGestureRecognizer(target: self, action: #selector(clicked(_:)))
+    let click = NSClickGestureRecognizer(target: self, action: #selector(doubleClicked(_:)))
+    click.numberOfClicksRequired = 2
     click.delegate = clickAlongside
     addGestureRecognizer(click)
   }
@@ -30,10 +32,10 @@ final class ViewerCollectionView: NSCollectionView {
     for observer in keyObservers { NotificationCenter.default.removeObserver(observer) }
   }
 
-  @objc private func clicked(_ click: NSClickGestureRecognizer) {
-    guard let index = indexPathForItem(at: click.location(in: self)), NSApp.currentEvent?.modifierFlags.intersection([.command, .shift, .control]).isEmpty != false else { return }
+  @objc private func doubleClicked(_ click: NSClickGestureRecognizer) {
+    guard let index = indexPathForItem(at: click.location(in: self)) else { return }
 
-    onClick(index)
+    onDoubleClick(index)
   }
 
   override func keyDown(with event: NSEvent) {

@@ -5402,17 +5402,6 @@
         }
       }
     },
-    "viewer.home.opened": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opened by You"
-          }
-        }
-      }
-    },
     "viewer.home.toolResults": {
       "extractionState": "manual",
       "localizations": {
@@ -5420,6 +5409,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tool Results"
+          }
+        }
+      }
+    },
+    "viewer.iconSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Icon Size"
+          }
+        }
+      }
+    },
+    "viewer.image.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        }
+      }
+    },
+    "viewer.image.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        }
+      }
+    },
+    "viewer.image.quickLook": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick Look"
           }
         }
       }

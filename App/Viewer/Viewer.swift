@@ -9,7 +9,7 @@ import WebKit
 @MainActor
 final class Viewer: NSObject {
   var tabs = ViewerTabs()
-  /// What the transcript showed and what the user opened, which the start page lists.
+  /// What the transcript showed, which the start page lists, and what the user opened.
   private(set) var kept: [ViewerItem] = []
   /// The images the transcript's tools returned and its prompts attached, which the start page lists too.
   private(set) var images: [ViewerImage] = []
@@ -412,8 +412,7 @@ final class Viewer: NSObject {
 
   // MARK: Showing
 
-  /// Shows a page or a file and brings the Viewer on screen, without taking the keyboard. What the user opens is kept for the start
-  /// page.
+  /// Shows a page or a file and brings the Viewer on screen, without taking the keyboard. What the user opens is kept.
   func show(_ target: ViewerTarget) {
     switch target {
     case .page(let address):
@@ -455,7 +454,7 @@ final class Viewer: NSObject {
     bring(page)
   }
 
-  /// Keeps a page or file the user opened for the start page.
+  /// Keeps a page or file the user opened.
   private func keep(_ entry: ViewerEntry) {
     guard !kept.contains(where: { $0.id == entry.id }) else { return }
 

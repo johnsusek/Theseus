@@ -5,7 +5,7 @@ import TabKit
 @MainActor
 struct ViewerTabs {
   static let homeId = "home"
-  static let homeItem = TabItem(id: homeId, title: String(localized: .viewerHome), icon: .symbol("square.grid.2x2"))
+  static let homeItem = TabItem(id: homeId, title: "", icon: .symbol("square.grid.2x2"), toolTip: String(localized: .viewerHome))
 
   var group = TabGroup()
   /// The ids of the closed tabs, the latest last, for Reopen Closed Tab.

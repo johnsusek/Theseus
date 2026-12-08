@@ -241,7 +241,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   func beginRename(_ url: URL) {
     guard let viewer, let cell = cell(for: url) else { return NSSound.beep() }
 
-    cell.beginRename(url.lastPathComponent, settings: ViewerHome.settings) { [weak viewer] name in viewer?.fileActions.rename(url, to: name) }
+    cell.beginRename(url.lastPathComponent, settings: content.home.settings) { [weak viewer] name in viewer?.fileActions.rename(url, to: name) }
   }
 
   // MARK: Undo
