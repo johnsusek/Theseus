@@ -159,6 +159,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     hasSent = true
     starting = Task { session }
     restorableSessionId = session.id
+
+    // A conversation started outside Theseus has no saved picks, so its next launch takes the ones a new conversation would.
+    if session.settings == SessionSettings(), session.owner == nil, session.live?.isRunning != true, session.agent == nil {
+      do {
+        try app.workspace.changeSettings(of: session) { $0 = .lastChosen }
+      } catch {
+        log.error("Could not save default settings: \(error.localizedDescription)")
+      }
+    }
+
     observeSession()
   }
 
