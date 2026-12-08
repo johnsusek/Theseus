@@ -40,8 +40,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   /// Launch opens only the project windows that were open at quit.
   func applicationDidFinishLaunching(_ notification: Notification) {
-    UNUserNotificationCenter.current().delegate = self
-    Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
+    // Creating the center checks the app's signature, which Security flags when it runs on the main thread.
+    Task.detached { [self] in
+      let center = UNUserNotificationCenter.current()
+      center.delegate = self
+      _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+    }
     previewServers.onFailure = { [unowned self] server in announce(server) }
     previewServers.stopLeftovers()
     localArtifacts.startAll()
