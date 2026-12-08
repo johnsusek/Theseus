@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import ClaudeWorkspace
 
 /// What the prompt's row shows of a conversation's picks, and the menus its pull-downs open.
 extension ConversationController {
@@ -22,6 +23,8 @@ extension ConversationController {
   /// still in the draft shows the model and effort its send applies.
   func showPicks() {
     guard let session else { return }
+
+    if let agent = session.agent { return content.prompt.bar.picks = agentPicks(agent, of: session) }
 
     guard session.owner == nil else { return content.prompt.bar.picks = nil }
 
@@ -50,6 +53,23 @@ extension ConversationController {
     picks.effort = levels.isEmpty ? nil : effort.map(effortName)
     picks.isFast = held?.fastMode ?? pickedFast
     content.prompt.bar.picks = picks
+  }
+
+  /// What a subagent runs with, which it cannot change: the model its replies came from, or the one its Agent call asked for, or its
+  /// parent's; the effort its Agent call asked for, or its parent's.
+  private func agentPicks(_ agent: SessionAgent, of session: Session) -> PromptPicks {
+    let root = session.agentRoot
+    let call = root?.transcript.toolCall(agent.toolUseId)
+    let replied = session.transcript.messages.reversed().lazy.compactMap { message -> String? in
+      guard case .assistant(let reply) = message.kind else { return nil }
+
+      return reply.message.model
+    }.first
+    let modelId = replied ?? call?.input["model"]?.string ?? root?.live?.model ?? root?.settings.model
+    let effort = call?.input["effort"]?.string ?? root?.live?.effort ?? root?.settings.effort
+    let model = modelId.flatMap { id in models.first { $0.value == id || $0.resolvedModel == id } }
+
+    return PromptPicks(model: modelId.map { modelName(model, id: $0, among: models) }, effort: effort.map(effortName))
   }
 
   /// The Model pull-down leads with the favorites, then the models and Fast Mode, and ends with saving and editing favorites; the

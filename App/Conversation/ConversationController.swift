@@ -164,7 +164,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// unless its process is still running, as it is for a conversation whose window was closed.
   private func attach(_ session: Session) {
     self.session = session
-    content.prompt.isHidden = session.agent != nil
     content.transcript.canFork = session.agent == nil
     hasSent = true
     starting = Task { session }
@@ -306,14 +305,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       sent.removeAll { echoed.contains($0.uuid) }
     }
 
-    // Stop is only for this app's own process.
-    content.prompt.isBusy = isBusy && owner == nil
-    content.prompt.isLocked = owner != nil
+    // Stop is only for this app's own process. A subagent's prompt only shows what it runs with.
+    content.prompt.isBusy = isBusy && owner == nil && session.agent == nil
+    content.prompt.isLocked = owner != nil || session.agent != nil
     content.transcript.canReply = owner == nil
 
     let isBlank = owner == nil && session.transcript.turns.isEmpty && sent.isEmpty
 
-    if let owner {
+    if let agent = session.agent {
+      content.prompt.textView.placeholder = String(localized: .conversationPlaceholderAgent(type: agent.type ?? "general-purpose"))
+    } else if let owner {
       content.prompt.textView.placeholder = String(localized: .conversationPlaceholderRunningElsewhere(app: ownerName(entrypoint: owner.entrypoint)))
     } else {
       let asks = requests.contains { RequestKind($0) == .question }

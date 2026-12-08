@@ -5687,6 +5687,17 @@
           }
         }
       }
+    },
+    "conversation.placeholder.agent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(type)@ agent"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
