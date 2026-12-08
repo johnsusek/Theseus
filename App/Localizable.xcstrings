@@ -485,17 +485,6 @@
         }
       }
     },
-    "conversation.placeholder.orphaned": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finishing after its app quit"
-          }
-        }
-      }
-    },
     "conversation.placeholder.ownAnswer": {
       "extractionState": "manual",
       "localizations": {
@@ -524,7 +513,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Running in %(app)@"
+            "value": "Running elsewhere"
           }
         }
       }
@@ -2586,17 +2575,6 @@
         }
       }
     },
-    "owner.other": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "another app"
-          }
-        }
-      }
-    },
     "panel.sources": {
       "extractionState": "manual",
       "localizations": {
@@ -3818,13 +3796,13 @@
         }
       }
     },
-    "session.waitingIn": {
+    "session.waitingElsewhere": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting in %(app)@"
+            "value": "Waiting elsewhere"
           }
         }
       }
