@@ -167,6 +167,7 @@ targets:
       - path: App/Sidebar/SidebarMessageDates.swift
       - path: App/Sidebar/SidebarModel.swift
       - path: App/Conversation/StatusModel.swift
+      - path: App/Window/UsageGauge.swift
       - path: App/Transcript/StorageDiff.swift
       - path: App/Transcript/ToolPhrases.swift
       - path: App/Transcript/SentFiles.swift

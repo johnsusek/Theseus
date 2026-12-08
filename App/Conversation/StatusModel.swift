@@ -44,7 +44,7 @@ struct ContextMeter: Equatable {
   }
 }
 
-/// The plan limits as the toolbar's ring and its popover show them. A limit scoped to one model, such as Weekly Fable, shows only
+/// The plan limits as the toolbar's gauge and its popover show them. A limit scoped to one model, such as Weekly Fable, shows only
 /// while the conversation on screen runs that model. Empty when the account has no limits or none were read yet.
 struct PlanMeter {
   let plan: String?
@@ -63,18 +63,14 @@ struct PlanMeter {
     limits = all.limits.filter { limit in limit.scopeName.map { model?.lowercased().contains($0.lowercased()) == true } ?? true }
   }
 
-  /// How full the fullest limit is.
-  var fraction: Double { min((limits.map(\.percent).max() ?? 0) / 100, 1) }
-  var level: MeterRow.Level { limits.map { MeterRow.Level(severity: $0.severity) }.max() ?? .normal }
+  var session: PlanUsage.Limit? { limits.first { $0.group == "session" } }
+  var weekly: PlanUsage.Limit? { limits.first { $0.group == "weekly" && $0.scopeName == nil } }
 
-  /// Whether a limit is used up, which turns the toolbar ring into a red disc. Rounded as the popover rounds, so it agrees with a row reading 100%.
+  /// The fullest weekly limit scoped to the model on screen, such as Weekly Fable.
+  var scoped: PlanUsage.Limit? { limits.filter { $0.group == "weekly" && $0.scopeName != nil }.max { $0.percent < $1.percent } }
+
+  /// Whether a limit is used up, which turns the toolbar gauge into a red disc. Rounded as the popover rounds, so it agrees with a row reading 100%.
   var isFull: Bool { limits.contains { $0.percent.rounded() >= 100 } }
-
-  /// The fullest weekly limit's percent once it reaches 75, which the toolbar ring then shows as a number.
-  var weeklyPercent: Int? {
-    let percent = Int((limits.filter { $0.group == "weekly" }.map(\.percent).max() ?? 0).rounded())
-    return percent >= 75 ? percent : nil
-  }
 
   var header: String { plan.map { String(localized: .planUsageHeaderPlan(plan: $0)) } ?? String(localized: .planUsageHeader) }
 
