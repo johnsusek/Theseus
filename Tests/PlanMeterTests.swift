@@ -34,7 +34,7 @@ struct PlanMeterTests {
     #expect(opus.scoped == nil)
   }
 
-  /// Alpha only, since the accent color follows the system setting. The pie runs to 76%, the ring to 29% and the dot sits at 50%,
+  /// Alpha only, since the accent color follows the system setting and the label-colored dot is slightly translucent. The pie runs to 76%, the ring to 29% and the dot sits at 50%,
   /// straight down, so the halo cuts into the pie there.
   @MainActor @Test func gaugeDrawsPieHaloAndDot() throws {
     let half = #"{"kind": "weekly_scoped", "group": "weekly", "percent": 50, "severity": "normal", "scope": {"model": {"display_name": "Fable"}}}"#
@@ -50,7 +50,7 @@ struct PlanMeterTests {
 
     #expect(abs(alpha(12, 9) - 0.5) < 0.05)
     #expect(alpha(9 - 2, 9 - 6.75) == 0)
-    #expect(alpha(9, 9 - 6.75) == 1)
+    #expect(alpha(9, 9 - 6.75) > 0.8)
   }
 
   @Test func usedUpLimitIsFull() throws {

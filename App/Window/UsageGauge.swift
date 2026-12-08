@@ -27,9 +27,9 @@ func usageRing(_ fraction: Double, color: NSColor, label: String) -> NSImage {
   return image
 }
 
-/// The plan limits in one image: the weekly limit as a ring, the 5-hour limit as a half-tone pie inside it, and a model-scoped weekly
-/// limit as a dot on the ring, each in its own limit's color; a red disc once a limit is used up. Drawn when shown, so the colors follow
-/// the appearance.
+/// The plan limits in one image: the weekly limit as a ring and the 5-hour limit as a half-tone pie inside it, each in its own limit's
+/// color, and a model-scoped weekly limit as a label-colored dot on the ring; a red disc once a limit is used up. Drawn when shown, so
+/// the colors follow the appearance.
 @MainActor
 func planGauge(_ meter: PlanMeter, label: String) -> NSImage {
   let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
@@ -77,7 +77,7 @@ func planGauge(_ meter: PlanMeter, label: String) -> NSImage {
     NSGraphicsContext.current?.compositingOperation = .clear
     disc(2.4).fill()
     NSGraphicsContext.restoreGraphicsState()
-    color(scoped).setFill()
+    NSColor.labelColor.setFill()
     disc(1.6).fill()
     return true
   }
