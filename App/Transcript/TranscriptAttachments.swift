@@ -209,7 +209,7 @@ final class SentImageView: NSView {
   private let open: (String) -> Void
 
   /// The size the image draws at, or a line's size for a file that cannot be read.
-  static func size(of image: SentImage, columnWidth: CGFloat) -> NSSize {
+  static func size(of image: SentFile, columnWidth: CGFloat) -> NSSize {
     // Keyed by the file's modification date too, so a file written again is measured again.
     let modified = (try? FileManager.default.attributesOfItem(atPath: image.path)[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0
     let key = "\(image.path) \(modified)" as NSString
@@ -225,7 +225,7 @@ final class SentImageView: NSView {
     return NSSize(width: floor(pixels.width / 2 * scale), height: floor(pixels.height / 2 * scale))
   }
 
-  init(_ image: SentImage, size: NSSize, open: @escaping (String) -> Void) {
+  init(_ image: SentFile, size: NSSize, open: @escaping (String) -> Void) {
     path = image.path
     self.open = open
     super.init(frame: NSRect(origin: .zero, size: size))

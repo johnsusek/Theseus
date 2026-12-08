@@ -823,6 +823,28 @@ struct TranscriptBuilderTests {
     #expect(paths == ["/work/app/docs/shot.png", "/tmp/crops.png"])
   }
 
+  @Test func sentFilesShowWhereTheirDisplayPicks() throws {
+    let shown = shapes(try transcript([
+      prompt("Send them"),
+      call("s1", "SendUserFile", ["files": ["/tmp/a.png", "/tmp/b.json", "/tmp/c.md"]]), returned("s1", "3 files delivered to user."),
+      call("s2", "SendUserFile", ["files": ["/tmp/d.png"], "display": "attach"]), returned("s2", "1 file delivered to user."),
+      call("s3", "SendUserFile", ["files": ["/tmp/e.json"], "display": "render"]), returned("s3", "1 file delivered to user.")
+    ]))
+
+    #expect(shown == ["prompt(Send them)", "image(a.png)", "file(b.json)", "tool(Sent c.md)", "file(d.png)", "tool(Sent e.json)"])
+  }
+
+  @Test func sentFileShowingFollowsDisplayThenType() {
+    let page = URL(filePath: "/tmp/index.html")
+    let notes = URL(filePath: "/tmp/notes.md")
+
+    #expect(SentFileShowing(page, display: nil) == .viewer(.page(page.absoluteString)))
+    #expect(SentFileShowing(notes, display: nil) == .viewer(.file(notes)))
+    #expect(SentFileShowing(notes, display: "attach") == .card)
+    #expect(SentFileShowing(URL(filePath: "/tmp/shot.png"), display: "render") == .inline)
+    #expect(SentFileShowing(URL(filePath: "/tmp/data.json"), display: nil) == .card)
+  }
+
   @Test func openedPageShowsACardAboveItsCalls() throws {
     let picture = Data([1, 2, 3]).base64EncodedString()
     let content: JSONValue = [

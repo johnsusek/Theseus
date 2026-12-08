@@ -18,7 +18,9 @@ struct TranscriptRenderer {
   /// Makes the view attachment for a file attached to a prompt, the tile the prompt field showed for it.
   var promptFile: (URL) -> NSTextAttachment = { _ in NSTextAttachment() }
   /// An image SendUserFile showed, drawn no wider than the column.
-  var picture: (SentImage, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
+  var picture: (SentFile, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
+  /// A file SendUserFile attached, as a card.
+  var sentFile: (SentFile) -> NSTextAttachment = { _ in NSTextAttachment() }
 
   private var secondary: [NSAttributedString.Key: Any] { [.font: TranscriptStyle.font, .foregroundColor: NSColor.secondaryLabelColor] }
 
@@ -143,6 +145,8 @@ struct TranscriptRenderer {
       var paragraph = line(NSAttributedString(attachment: picture(image, columnWidth)))
       paragraph.base[.fitsColumn] = true
       return [paragraph]
+    case .file(let file):
+      return [line(NSAttributedString(attachment: sentFile(file)))]
     case .review(let card):
       return review(card, inset: inset)
     case .status(let text):

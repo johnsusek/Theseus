@@ -122,7 +122,9 @@ struct TranscriptElement: Equatable, Identifiable {
     /// AskUserQuestion's questions with the answers picked, in a bordered box.
     case question([AnsweredQuestion])
     /// An image SendUserFile showed the user, drawn large.
-    case image(SentImage)
+    case image(SentFile)
+    /// A file SendUserFile attached, as a card that drags out and opens like a file in the Finder.
+    case file(SentFile)
     /// ReportFindings' findings in a bordered card.
     case review(ReviewCard)
     /// A page `preview_start` opened, with a button that shows it in the Viewer.
@@ -176,8 +178,8 @@ struct AnsweredQuestion: Equatable {
   var answer: String?
 }
 
-/// A file SendUserFile showed the user, by its path.
-struct SentImage: Equatable {
+/// A file SendUserFile sent the user, by its path.
+struct SentFile: Equatable {
   var id: String
   var path: String
 }
@@ -1131,20 +1133,23 @@ struct TranscriptBuilder {
     case .sentFile(let id, let call):
       if let caption = call.input["caption"]?.string, !caption.allSatisfy(\.isWhitespace) { built.elements.append(TranscriptElement(id: "\(id)/caption", kind: .reply(caption))) }
 
-      for (index, sent) in (call.input["files"]?.array ?? []).compactMap(\.string).enumerated() {
-        let path = context.folder.map { FilePaths.resolve(sent, in: $0).path } ?? sent
+      for (index, file) in SentFileShowing.files(of: call, in: context.folder).enumerated() {
+        let sent = SentFile(id: "\(id)/\(index)", path: file.url.path)
 
-        if imageExtensions.contains(URL(filePath: path).pathExtension.lowercased()) {
-          built.elements.append(TranscriptElement(id: "\(id)/\(index)", kind: .image(SentImage(id: "\(id)/\(index)", path: path)), spacing: 8))
-        } else {
-          var row = row(id: "\(id)/\(index)", name: "SendUserFile", input: call.input, call: call, context: context)
+        switch file.showing {
+        case .inline:
+          built.elements.append(TranscriptElement(id: sent.id, kind: .image(sent), spacing: 8))
+        case .card:
+          built.elements.append(TranscriptElement(id: sent.id, kind: .file(sent), spacing: 8))
+        case .viewer:
+          var row = row(id: sent.id, name: "SendUserFile", input: call.input, call: call, context: context)
           row.verb = "Sent"
-          row.target = URL(filePath: path).lastPathComponent
-          row.copy = CopySource(title: "Copy Path", text: path)
-          row.file = path
+          row.target = file.url.lastPathComponent
+          row.copy = CopySource(title: "Copy Path", text: sent.path)
+          row.file = sent.path
           row.opens = false
           row.isExpanded = false
-          row.tooltip = path
+          row.tooltip = sent.path
           built.elements.append(TranscriptElement(id: row.id, kind: .tool(row)))
         }
       }
@@ -1507,8 +1512,6 @@ extension String {
 /// The desktop app's tool that runs a command in its terminal, whose row and detail read like Bash's.
 private let terminalRun = "mcp__terminal__run_in_terminal"
 
-/// Files SendUserFile shows as an image.
-private let imageExtensions: Set = ["png", "jpg", "jpeg", "gif", "heic", "webp", "tiff", "bmp"]
 
 /// A reply's fenced code blocks: each block's code, trimmed, and where its closing fence line ends.
 func fencedBlocks(_ text: String) -> [(code: String, end: String.Index)] {

@@ -147,6 +147,10 @@ final class TranscriptView: NSView {
       return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0) as NSURL], at: 0) } }
     }
 
+    renderer.sentFile = { file in
+      ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in textView.quickLook([$0 as NSURL], at: 0) } }
+    }
+
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size) }
 
     scrollView.documentView = textView

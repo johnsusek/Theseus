@@ -166,6 +166,17 @@
         }
       }
     },
+    "card.file.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing"
+          }
+        }
+      }
+    },
     "card.page.open": {
       "extractionState": "manual",
       "localizations": {

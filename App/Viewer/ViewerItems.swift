@@ -74,6 +74,14 @@ struct ViewerImage: Equatable, Identifiable {
   var id: String { thumbnail.id }
 }
 
+/// What a conversation asks its Viewer to show.
+enum ViewerTarget: Equatable {
+  /// A page, by an address or a file path.
+  case page(String)
+  /// A file.
+  case file(URL)
+}
+
 /// Which items a conversation's Viewer keeps for its start page, and how their ids are made.
 enum ViewerItems {
   static let showFileToolName = "mcp__theseus__show_file"

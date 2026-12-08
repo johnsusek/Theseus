@@ -169,6 +169,7 @@ targets:
       - path: App/Conversation/StatusModel.swift
       - path: App/Transcript/StorageDiff.swift
       - path: App/Transcript/ToolPhrases.swift
+      - path: App/Transcript/SentFiles.swift
       - path: App/Transcript/TranscriptElement.swift
       - path: App/Transcript/TranscriptRenderer.swift
       - path: App/Transcript/TranscriptSettings.swift

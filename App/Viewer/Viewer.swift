@@ -4,14 +4,6 @@ import ClaudeWorkspace
 import TabKit
 import WebKit
 
-/// What a conversation asks its Viewer to show.
-enum ViewerTarget {
-  /// A page, by an address or a file path.
-  case page(String)
-  /// A file.
-  case file(URL)
-}
-
 /// A conversation's Viewer: its tabs, what the conversation keeps for the start page, and the few pages that are loaded. A tab whose
 /// page has gone cold keeps its place and loads again when it is selected.
 @MainActor
@@ -33,6 +25,8 @@ final class Viewer: NSObject {
   private let store: ViewerStore
   private var sessionId: String?
   private var messageCount = -1
+  /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the conversation first loads.
+  private var sentCalls: Set<String>?
   private var opened: [ViewerEntry] = []
   /// Where each tab's page or file last was, which a cold page loads again and Reopen Closed Tab opens.
   private var places: [String: ViewerEntry] = [:]
@@ -162,6 +156,16 @@ final class Viewer: NSObject {
     kept = ViewerItems.kept(in: session.transcript, opened: opened, folder: folder)
     images = ViewerItems.images(in: session.transcript)
     update()
+
+    let sends = session.transcript.toolCalls.filter { $0.name == ViewerItems.sendFileToolName && $0.status == .completed }
+    let fresh = sentCalls.map { seen in sends.filter { !seen.contains($0.id) } } ?? []
+    sentCalls = Set(sends.map(\.id))
+
+    for call in fresh {
+      for file in SentFileShowing.files(of: call, in: folder) {
+        if case .viewer(let target) = file.showing { show(target) }
+      }
+    }
   }
 
   func finishDriving() {
@@ -183,6 +187,7 @@ final class Viewer: NSObject {
     sessionId = id
     opened = (state?.opened ?? []) + opened.filter { entry in state?.opened.contains { $0.id == entry.id } != true }
     messageCount = -1
+    sentCalls = nil
 
     if let state, tabs.group.items.filter({ !$0.isPinned }).map(\.id) == [ViewerTabs.homeId] {
       var group = TabGroup()
