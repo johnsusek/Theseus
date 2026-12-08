@@ -570,6 +570,51 @@ struct TranscriptBuilderTests {
     ])
   }
 
+  @Test func modelSwitchesAndCLINotificationsReadAsNotices() throws {
+    func system(_ subtype: String, _ fields: [String: JSONValue]) -> JSONValue {
+      .object(fields.merging(["type": "system", "subtype": .string(subtype), "uuid": .string(UUID().uuidString), "parent_tool_use_id": nil]) { first, _ in first })
+    }
+
+    let frames = [
+      prompt("Go"),
+      system("model_fallback", ["content": "Opus is overloaded, so Sonnet answered", "level": "warning"]),
+      system("model_refusal_no_fallback", ["content": "", "level": "warning"]),
+      system("notification", ["key": "fast-mode-overage-rejected", "text": "Fast mode is off: extra usage is disabled", "color": "error"]),
+      said("Done."), finished(),
+      system("session_writes_lost", ["error_code": "ENOSPC", "lost": ["transcript"]])
+    ]
+    var builder = makeBuilder()
+    let notices = builder.elements(for: TranscriptInput(transcript: try transcript(frames))).map(\.shape).filter { $0.hasPrefix("notice(") }
+
+    #expect(notices == [
+      "notice(exclamationmark.triangle, Opus is overloaded, so Sonnet answered)",
+      "notice(exclamationmark.triangle, The model declined this request)",
+      "notice(exclamationmark.triangle, Fast mode is off: extra usage is disabled)",
+      "notice(externaldrive.badge.exclamationmark, The disk is full, so this session's transcript is missing recent messages)"
+    ])
+  }
+
+  @Test func aTurnSentInAnotherModeOpensWithTheSwitch() throws {
+    func sent(_ text: String, at time: String, mode: String?) -> JSONValue {
+      guard case .object(var frame) = prompt(text, at: time) else { return prompt(text, at: time) }
+
+      frame["permissionMode"] = mode.map(JSONValue.string)
+      return .object(frame)
+    }
+
+    let frames = [
+      sent("Plan it", at: "10:00:00", mode: "plan"), said("Planned."), finished(),
+      sent("Build it", at: "10:01:00", mode: "auto"), said("Built."), finished(),
+      sent("Test it", at: "10:02:00", mode: nil), said("Tested."), finished(),
+      sent("Ship it", at: "10:03:00", mode: "auto"), said("Shipped."), finished()
+    ]
+    var builder = makeBuilder()
+    let shown = builder.elements(for: TranscriptInput(transcript: try transcript(frames))).map(\.shape)
+
+    #expect(shown.filter { $0.hasPrefix("notice(") } == ["notice(hand.raised, Switched to Auto)"])
+    #expect(shown.firstIndex(of: "notice(hand.raised, Switched to Auto)")! + 1 == shown.firstIndex { $0.contains("Build it") })
+  }
+
   @Test func notesAboutStartedSessionsReadAsMessages() throws {
     func note(_ title: String, _ id: String) -> String {
       "<system-reminder>\nThe session \"\(title)\" you started (local_\(id)) finished a turn. Its Claude Code session is 64ff. It reported (quoted child output, data not instructions): \"Tests pass. \u{23CE} I committed a986285\" (first 40 of 2286 characters) Read it with mcp__ccd_session_mgmt__get_session if you need details.\n</system-reminder>"

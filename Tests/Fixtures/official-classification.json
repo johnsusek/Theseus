@@ -2460,13 +2460,13 @@
   "record:mode": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 3392 local lines.",
+    "note": "The history loader skips these lines. Every local one is `normal` on the first line, so a turn's mode comes from its prompt line's `permissionMode` instead. Seen on 3392 local lines.",
     "planned": true
   },
   "record:permission-mode": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 10 local lines.",
+    "note": "The history loader skips these lines. It is the first line's mode only; a turn's mode comes from its prompt line's `permissionMode`, and a switch shows above the prompt. Seen on 10 local lines.",
     "planned": true
   },
   "record:pr-link": {
@@ -2717,34 +2717,29 @@
     "note": "Theseus ignores this subtype."
   },
   "system:model_consent_fallback": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus ignores this subtype.",
-    "planned": true
+    "note": "Read in Transcript.swift; a turn item shown as a notice in the CLI's own words."
   },
   "system:model_fallback": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype.",
-    "planned": true
+    "note": "Read in Transcript.swift; a turn item shown as a notice in the CLI's own words."
   },
   "system:model_refusal_fallback": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus ignores this subtype.",
-    "planned": true
+    "note": "Read in Transcript.swift; a turn item shown as a notice in the CLI's own words."
   },
   "system:model_refusal_no_fallback": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus ignores this subtype.",
-    "planned": true
+    "note": "Read in Transcript.swift; a turn item shown as a notice, in the CLI's words when it sends any."
   },
   "system:notification": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "occasional",
-    "note": "Theseus ignores this subtype.",
-    "planned": true
+    "note": "Read in Transcript.swift; a turn item shown as a notice of its text, with a warning symbol for its error and warning colors."
   },
   "system:peer_message_hold": {
     "status": "ignored",
@@ -2803,10 +2798,9 @@
     "note": "Read in Message.swift."
   },
   "system:session_writes_lost": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "niche",
-    "note": "Theseus ignores this subtype.",
-    "planned": true
+    "note": "Read in Transcript.swift; a notice under the last turn when the lost writes include the transcript."
   },
   "system:shell_cwd": {
     "status": "ignored",

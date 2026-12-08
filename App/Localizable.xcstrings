@@ -4654,6 +4654,28 @@
         }
       }
     },
+    "transcript.modeSwitched": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switched to %(mode)@"
+          }
+        }
+      }
+    },
+    "transcript.modelDeclined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model declined this request"
+          }
+        }
+      }
+    },
     "transcript.runInTerminal": {
       "extractionState": "manual",
       "localizations": {
@@ -4716,6 +4738,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show or Hide “%(sentence)@”"
+          }
+        }
+      }
+    },
+    "transcript.writesLost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The disk is full, so this session's transcript is missing recent messages"
           }
         }
       }

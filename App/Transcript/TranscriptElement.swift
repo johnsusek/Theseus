@@ -380,6 +380,8 @@ struct TranscriptBuilder {
     /// The next turn shows no prompt, so it reads as more of this one, and this one leaves the footer to it.
     var continuesInNext: Bool
     var outcomes: [String: String]
+    /// The permission mode the turn was sent in, when it differs from the turn before.
+    var switchedMode: PermissionMode?
   }
 
   private struct CachedTurn {
@@ -513,6 +515,7 @@ struct TranscriptBuilder {
     let isLastRunning = input.isLive && turns.last?.status == .running
     let lastPlans = turns.last?.toolCallIds.contains { input.transcript.toolCall($0)?.name == planToolName } == true
     let card = cardSteps(plan, tasks: input.tasks, isRunning: isLastRunning, hasPlanned: lastPlans, agents: context.agents)
+    var mode: PermissionMode?
 
     for (index, turn) in turns.enumerated() {
       let isRunning = index == turns.count - 1 && isLastRunning
@@ -522,7 +525,12 @@ struct TranscriptBuilder {
       let isFollowedByRun = next.map { attached.contains($0.id) } ?? false
       // A subagent's hand-back, and a note the desktop app adds about the sessions this one started, read as more of the turn before it too.
       let continuesInNext = isFollowedByRun || next?.origin == "task_notification" || next?.origin == "host_synthetic" || next?.handback != nil
-      let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, isRunning: isRunning, isLatest: isLatest, tasks: index == turns.count - 1 ? card : [], pending: input.pending, today: today, activity: isRunning ? input.activity : nil, runs: runs[turn.id] ?? [], isAttached: attached.contains(turn.id), isFollowedByRun: isFollowedByRun, continuesInNext: continuesInNext, outcomes: context.outcomes)
+      var switchedMode: PermissionMode?
+
+      if let previous = mode, let current = turn.permissionMode, current != previous { switchedMode = current }
+
+      mode = turn.permissionMode ?? mode
+      let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, isRunning: isRunning, isLatest: isLatest, tasks: index == turns.count - 1 ? card : [], pending: input.pending, today: today, activity: isRunning ? input.activity : nil, runs: runs[turn.id] ?? [], isAttached: attached.contains(turn.id), isFollowedByRun: isFollowedByRun, continuesInNext: continuesInNext, outcomes: context.outcomes, switchedMode: switchedMode)
       var built: BuiltTurn
 
       context.isRunning = isRunning
@@ -780,6 +788,8 @@ struct TranscriptBuilder {
       built.elements.append(TranscriptElement(id: "\(turn.id)/footer", kind: .footer(TurnFooter(text: footer, replies: replies.joined(separator: "\n\n")))))
     }
 
+    if let mode = key.switchedMode { built.elements.insert(TranscriptElement(id: "\(turn.id)/mode", kind: .notice(symbol: "hand.raised", text: String(localized: .transcriptModeSwitched(mode: modeName(mode))), source: "")), at: 0) }
+
     for index in built.elements.indices { built.elements[index].turn = turn.id }
 
     return built
@@ -900,7 +910,8 @@ struct TranscriptBuilder {
   }
 
   /// How a line the CLI wrote for the user reads: "Connection lost while your computer was asleep · retry 2 of 10", a note such as an idle
-  /// compaction, a local command's output, or "Pull request owner/repo#12", which links to it. Nil for a line with nothing to show.
+  /// compaction, a local command's output, "Pull request owner/repo#12", which links to it, the CLI's own words on a switch to another
+  /// model, one of its notifications, or that a full disk kept the transcript from being saved. Nil for a line with nothing to show.
   private func notice(_ type: String, _ line: JSONValue) -> (symbol: String, text: String, source: String, link: URL?)? {
     switch type {
     case "api_error":
@@ -920,6 +931,23 @@ struct TranscriptBuilder {
       guard let number = line["prNumber"]?.int, let repository = line["prRepository"]?.string, let link = line["prUrl"]?.string.flatMap(URL.init(string:)) else { return nil }
 
       return ("arrow.triangle.pull", "Pull request \(repository)#\(number)", link.absoluteString, link)
+    case "model_fallback", "model_consent_fallback", "model_refusal_fallback":
+      guard let text = line["content"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+
+      return ("exclamationmark.triangle", oneLine(text, limit: 120), text, nil)
+    case "model_refusal_no_fallback":
+      let text = line["content"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      guard text.isEmpty else { return ("exclamationmark.triangle", oneLine(text, limit: 120), text, nil) }
+
+      return ("exclamationmark.triangle", String(localized: .transcriptModelDeclined), "", nil)
+    case "notification":
+      guard let text = line["text"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+
+      return (["error", "warning"].contains(line["color"]?.string) ? "exclamationmark.triangle" : "bell", oneLine(text, limit: 120), text, nil)
+    case "session_writes_lost":
+      guard line["lost"]?.array?.contains(.string("transcript")) == true else { return nil }
+
+      return ("externaldrive.badge.exclamationmark", String(localized: .transcriptWritesLost), "", nil)
     default:
       return nil
     }
