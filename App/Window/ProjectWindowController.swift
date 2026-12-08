@@ -20,8 +20,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var conversations: [ConversationController] { history.unique + conversationsWithDrafts }
   var current: ConversationController? { history.current }
   var sidebar: SessionSidebar { split.sidebar }
-  var files: FileSidebar { split.filesPanel.files }
-  var sidebarCommandSelection: [Session]? { split.sidebarItem.isCollapsed ? nil : sidebar.commandSelection }
+  var files: FileSidebar { split.container.files }
+  var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar.commandSelection : nil }
   var panel: BottomPanel { split.slot.panel }
   private var isClosed = false
   private var isConfirmingClose = false
@@ -418,21 +418,21 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     switch pane {
     case .viewer: conversation.viewer.wantsShown
     case .bottomPanel: panel.isShown
-    case .files: split.showsFiles
-    case .changedFiles: split.showsFiles && split.viewSettings.changedFilesOnly
+    case .files: split.shows(.files)
+    case .changedFiles: split.shows(.files) && split.viewSettings.changedFilesOnly
     case .sidebar: !split.sidebarItem.isCollapsed
     }
   }
 
-  /// Opens or closes `pane` without taking the keyboard. Closing the changed files closes the files sidebar.
+  /// Opens or closes `pane` without taking the keyboard. Closing the files or the changed files closes the sidebar.
   func setPane(_ pane: Pane, shown: Bool, for conversation: ConversationController) {
     guard isShown(pane, for: conversation) != shown else { return }
 
     switch pane {
     case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
-    case .files: split.toggleInspector(nil)
-    case .changedFiles: shown ? split.showUncommitted(nil) : split.toggleInspector(nil)
+    case .files: shown ? split.showSidebar(.files) : split.toggleSidebar(nil)
+    case .changedFiles: shown ? split.showUncommitted(nil) : split.toggleSidebar(nil)
     case .sidebar: split.toggleSidebar(nil)
     }
   }
@@ -554,18 +554,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 }
 
-/// A project window's content: the session sidebar, a slot that holds the conversation on screen and the Viewer over the bottom
-/// panel, and the files sidebar at the right edge. Showing or hiding the session sidebar is remembered for every window, the files
-/// sidebar for each project, and the window grows and shrinks with the files sidebar so the conversation keeps its width. A window too
-/// narrow for everything hides the files sidebar and the Viewer, and widening brings them back; the session sidebar and the
-/// conversation stay.
+/// A project window's content: the sidebar of sessions or files, and a slot that holds the conversation on screen and the Viewer over
+/// the bottom panel. Showing or hiding the sidebar is remembered for every window. A window too narrow for everything hides the Viewer,
+/// and widening brings it back; the sidebar and the conversation stay.
 final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
   private static let placedSidebarKey = "PlacedSidebar"
-  /// The project paths whose files sidebar is open.
-  private static let showsFilesKey = "ProjectsShowingFiles"
-  private let project: URL
   let sidebar = SessionSidebar()
   let viewSettings: ProjectViewSettings
   let uncommitted: UncommittedFiles
@@ -573,40 +568,30 @@ final class ProjectSplitController: NSSplitViewController {
   let slot: ConversationSlot
   let sidebarItem: NSSplitViewItem
   let contentItem: NSSplitViewItem
-  let filesPanel: FilesPanel
-  private let filesItem: NSSplitViewItem
   /// The first window's sidebar starts 300 points wide once the split view has a width; later ones take the last width set.
   private var placesSidebar = !UserDefaults.standard.bool(forKey: ProjectSplitController.placedSidebarKey)
-  /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it closes the files sidebar.
+  /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it goes back to sessions.
   private var filteredByUncommitted = false
 
   init(project: URL, servers: WindowServers, runner: PreviewServers) {
-    self.project = project
     slot = ConversationSlot(project: project, servers: servers, runner: runner)
     viewSettings = ProjectViewSettings.of(project)
-    container = SidebarContainer(sessions: sidebar, commands: SessionListCommands(sidebar: viewSettings))
     uncommitted = UncommittedFiles(root: project)
-    filesPanel = FilesPanel(root: project, viewSettings: viewSettings, git: uncommitted)
+    let files = FileSidebar(root: project, viewSettings: viewSettings, git: uncommitted)
+    container = SidebarContainer(sessions: sidebar, files: files, commands: SessionListCommands(sidebar: viewSettings))
     sidebarItem = NSSplitViewItem(sidebarWithViewController: container)
     contentItem = NSSplitViewItem(viewController: slot)
-    filesItem = NSSplitViewItem(inspectorWithViewController: filesPanel)
     super.init(nibName: nil, bundle: nil)
     // Fits the toolbar's sidebar section (window buttons, toggle, and the optional sort and filter), which AppKit otherwise sends to
     // the overflow menu when the sidebar collapses.
     sidebarItem.minimumThickness = 220
     sidebarItem.maximumThickness = 440
-    filesItem.minimumThickness = 220
-    filesItem.maximumThickness = 440
-    filesItem.allowsFullHeightLayout = true
-    // The slot's Viewer collapses for a narrow window on its own; the holding priorities give a wider window to the slot.
+    // The slot's Viewer collapses for a narrow window on its own; the holding priority gives a wider window to the slot.
     sidebarItem.canCollapseFromWindowResize = false
     contentItem.canCollapseFromWindowResize = false
-    filesItem.canCollapseFromWindowResize = true
     sidebarItem.holdingPriority = .defaultLow + 10
-    filesItem.holdingPriority = .defaultLow + 5
     addSplitViewItem(sidebarItem)
     addSplitViewItem(contentItem)
-    addSplitViewItem(filesItem)
   }
 
   @available(*, unavailable)
@@ -616,8 +601,6 @@ final class ProjectSplitController: NSSplitViewController {
     super.viewDidLoad()
     splitView.autosaveName = Self.autosaveName
     sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
-    filesItem.isCollapsed = true
-    showFiles(UserDefaults.standard.stringArray(forKey: Self.showsFilesKey)?.contains(project.path) == true)
   }
 
   override func viewDidLayout() {
@@ -634,56 +617,38 @@ final class ProjectSplitController: NSSplitViewController {
     super.toggleSidebar(sender)
   }
 
-  override func toggleInspector(_ sender: Any?) {
-    var paths = UserDefaults.standard.stringArray(forKey: Self.showsFilesKey)?.filter { $0 != project.path } ?? []
+  func shows(_ kind: SidebarKind) -> Bool { !sidebarItem.isCollapsed && container.kind == kind }
 
-    if filesItem.isCollapsed { paths.append(project.path) }
+  /// Shows `kind`'s list, opening the sidebar first when it is closed.
+  func showSidebar(_ kind: SidebarKind) {
+    if sidebarItem.isCollapsed { toggleSidebar(nil) }
 
-    UserDefaults.standard.set(paths, forKey: Self.showsFilesKey)
-    showFiles(filesItem.isCollapsed)
-  }
-
-  var showsFiles: Bool { !filesItem.isCollapsed }
-
-  /// Opens or closes the files sidebar. In a window on screen the window grows or shrinks by the sidebar's width; one still opening
-  /// takes its saved frame afterwards.
-  func showFiles(_ shown: Bool) {
-    guard shown == filesItem.isCollapsed else { return }
-
-    if shown { filesPanel.files.activate() }
-
-    guard let window = view.window, window.isVisible else {
-      filesItem.isCollapsed = !shown
-      return
+    if kind == .sessions, filteredByUncommitted {
+      viewSettings.changedFilesOnly = false
+      filteredByUncommitted = false
     }
 
-    if !shown {
-      let width = filesPanel.view.frame.width + splitView.dividerThickness
-      filesItem.isCollapsed = true
-      return window.widen(by: -width)
-    }
-
-    filesItem.isCollapsed = false
-    splitView.layoutSubtreeIfNeeded()
-    window.widen(by: filesPanel.view.frame.width + splitView.dividerThickness)
+    container.show(kind)
   }
 
-  /// The toolbar's uncommitted item: the files sidebar narrowed to the changed files, or closed when it already shows them. Closing
+  /// View > Sessions and View > Files.
+  @objc func showSidebarKind(_ sender: NSMenuItem) {
+    guard let kind = SidebarKind(rawValue: sender.tag) else { return }
+
+    showSidebar(kind)
+  }
+
+  /// The toolbar's uncommitted item: the files narrowed to the changed ones, or back to sessions when they already show. Going back
   /// takes the filter off again unless the user put it on.
   @objc func showUncommitted(_ sender: Any?) {
-    if !filesItem.isCollapsed, viewSettings.changedFilesOnly {
-      if filteredByUncommitted { viewSettings.changedFilesOnly = false }
-
-      filteredByUncommitted = false
-      return toggleInspector(sender)
-    }
+    if shows(.files), viewSettings.changedFilesOnly { return showSidebar(.sessions) }
 
     if !viewSettings.changedFilesOnly {
       viewSettings.changedFilesOnly = true
       filteredByUncommitted = true
     }
 
-    if filesItem.isCollapsed { toggleInspector(sender) }
+    showSidebar(.files)
   }
 
   /// View > Transcript and the toolbar's Transcript menu, for every conversation in the project.
@@ -707,14 +672,17 @@ final class ProjectSplitController: NSSplitViewController {
 
     if item.action == #selector(toggleChangedFiles(_:)) {
       (item as? NSMenuItem)?.state = viewSettings.changedFilesOnly ? .on : .off
-      return !filesItem.isCollapsed
+      return shows(.files)
+    }
+
+    if item.action == #selector(showSidebarKind(_:)) {
+      (item as? NSMenuItem)?.state = shows(SidebarKind(rawValue: item.tag) ?? .sessions) ? .on : .off
+      return true
     }
 
     let isValid = super.validateUserInterfaceItem(item)
 
     if item.action == #selector(toggleSidebar(_:)) { (item as? NSMenuItem)?.title = String(localized: sidebarItem.isCollapsed ? .menuViewShowSidebar : .menuViewHideSidebar) }
-
-    if item.action == #selector(toggleInspector(_:)) { (item as? NSMenuItem)?.title = String(localized: filesItem.isCollapsed ? .menuViewShowFiles : .menuViewHideFiles) }
 
     return isValid
   }

@@ -4,7 +4,6 @@ extension NSToolbarItem.Identifier {
   static let newConversation = NSToolbarItem.Identifier("newConversation")
   static let bottomPanelToggle = NSToolbarItem.Identifier("bottomPanelToggle")
   static let viewerToggle = NSToolbarItem.Identifier("viewerToggle")
-  static let filesToggle = NSToolbarItem.Identifier("filesToggle")
   static let planUsage = NSToolbarItem.Identifier("planUsage")
   static let servers = NSToolbarItem.Identifier("servers")
   static let uncommitted = NSToolbarItem.Identifier("uncommitted")
@@ -21,12 +20,12 @@ extension NSToolbarItem.Identifier {
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
 /// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
-/// edge, stands in for the window title, which shows only while the toolbar is hidden, with Back and Forward before it. The sidebar's section holds the system sidebar toggle, and the files sidebar's
-/// section its toggle, so both sidebars run full height; New Conversation and the sidebar's sort and filter menus live in its bottom
-/// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge, before the files sidebar's toggle.
+/// edge, stands in for the window title, which shows only while the toolbar is hidden, with Back and Forward before it. The sidebar's section holds the system sidebar toggle, so the sidebar runs full
+/// height; New Conversation and the sidebar's sort and filter menus live in its bottom
+/// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .uncommitted, .servers, .transcriptLevel, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .uncommitted, .servers, .transcriptLevel, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -149,8 +148,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
       .newConversation: (String(localized: .conversationNew), "plus", #selector(ProjectWindowController.newConversation(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),
-      .viewerToggle: (String(localized: .toolbarViewer), "inset.filled.righthalf.rectangle", #selector(Viewer.toggleViewer(_:))),
-      .filesToggle: (String(localized: .sidebarFiles), "sidebar.right", #selector(NSSplitViewController.toggleInspector(_:)))
+      .viewerToggle: (String(localized: .toolbarViewer), "inset.filled.righthalf.rectangle", #selector(Viewer.toggleViewer(_:)))
     ]
     guard let (title, symbol, action) = buttons[itemIdentifier] else { return nil }
 
@@ -172,6 +170,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.image = NSImage(systemSymbolName: "text.line.3.summary", accessibilityDescription: title)
     item.showsIndicator = false
     item.menu = NSMenu(title: title)
+    // A pull-down hides its menu's first item as the title, so a blank one goes first to keep Normal showing.
+    item.menu.addItem(NSMenuItem())
 
     for (name, level) in levels {
       let entry = item.menu.addItem(withTitle: String(localized: name), action: #selector(ProjectSplitController.showTranscriptLevel(_:)), keyEquivalent: "")
@@ -197,7 +197,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
-  /// How many files under the project git has uncommitted changes to, which shows them in the files sidebar. Hidden while there are none.
+  /// How many files under the project git has uncommitted changes to, which shows them in the sidebar's files. Hidden while there are none.
   private func uncommittedItem() -> NSToolbarItem {
     let item = NSToolbarItem(itemIdentifier: .uncommitted)
     item.label = String(localized: .toolbarUncommitted)

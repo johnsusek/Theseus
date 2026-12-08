@@ -2014,17 +2014,6 @@
         }
       }
     },
-    "menu.view.hideFiles": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Files"
-          }
-        }
-      }
-    },
     "menu.view.hideFilterBar": {
       "extractionState": "manual",
       "localizations": {
@@ -2153,17 +2142,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Bottom Panel"
-          }
-        }
-      }
-    },
-    "menu.view.showFiles": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Files"
           }
         }
       }

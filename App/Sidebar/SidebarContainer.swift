@@ -36,14 +36,28 @@ final class ProjectViewSettings {
   }
 }
 
-/// A project window's left sidebar: the session list over the filter bar.
+/// Which list a project window's sidebar shows.
+enum SidebarKind: Int, CaseIterable {
+  case sessions, files
+
+  var symbol: String { self == .sessions ? "bubble.left.and.bubble.right" : "folder" }
+  var title: String { String(localized: self == .sessions ? .sidebarSessions : .sidebarFiles) }
+}
+
+/// A project window's left sidebar: a picker for sessions or files, as Xcode picks its navigators, over the chosen list, over the
+/// filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text.
 final class SidebarContainer: NSViewController {
+  private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
+  let files: FileSidebar
   let commands: SessionListCommands
+  private(set) var kind = SidebarKind(rawValue: UserDefaults.standard.integer(forKey: SidebarContainer.kindKey)) ?? .sessions
+  private let picker = NSSegmentedControl()
   private let filterBar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
 
-  init(sessions: SessionSidebar, commands: SessionListCommands) {
+  init(sessions: SessionSidebar, files: FileSidebar, commands: SessionListCommands) {
     self.sessions = sessions
+    self.files = files
     self.commands = commands
     super.init(nibName: nil, bundle: nil)
   }
@@ -52,37 +66,96 @@ final class SidebarContainer: NSViewController {
   required init?(coder: NSCoder) { fatalError("SidebarContainer is built in code") }
 
   override func loadView() {
-    addChild(sessions)
-    filterBar.onQuery = { [unowned self] query in sessions.query = query }
-    let stack = NSStackView(views: [sessions.view, filterBar])
-    stack.orientation = .vertical
-    stack.alignment = .width
-    stack.spacing = 0
-    stack.translatesAutoresizingMaskIntoConstraints = false
     view = NSView()
-    view.addSubview(stack)
-    NSLayoutConstraint.activate([
-      stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-      stack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      stack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      stack.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-    ])
-    filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in
-      let state = filterState()
-      return (.menu(state.menu), state.isOn)
+    picker.segmentCount = SidebarKind.allCases.count
+    picker.trackingMode = .selectOne
+    picker.controlSize = .small
+    picker.selectedSegmentBezelColor = .tertiaryLabelColor
+    picker.target = self
+    picker.action = #selector(pick(_:))
+    picker.translatesAutoresizingMaskIntoConstraints = false
+
+    for kind in SidebarKind.allCases {
+      picker.setImage(NSImage(systemSymbolName: kind.symbol, accessibilityDescription: kind.title)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)), forSegment: kind.rawValue)
+      picker.setWidth(30, forSegment: kind.rawValue)
+      picker.setToolTip(kind.title, forSegment: kind.rawValue)
     }
+
+    filterBar.translatesAutoresizingMaskIntoConstraints = false
+    filterBar.onQuery = { [unowned self] query in
+      if kind == .files {
+        files.query = query
+      } else {
+        sessions.query = query
+      }
+    }
+    view.addSubview(picker)
+    view.addSubview(filterBar)
+
+    for child in [sessions, files] as [NSViewController] {
+      addChild(child)
+      child.view.translatesAutoresizingMaskIntoConstraints = false
+      view.addSubview(child.view)
+      NSLayoutConstraint.activate([
+        child.view.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 2),
+        child.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+        child.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        child.view.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
+      ])
+    }
+
+    NSLayoutConstraint.activate([
+      picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 4),
+      picker.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      filterBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      filterBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+    ])
+    showKind()
     keepCurrent(self) { $0.followFilterBar() }
   }
 
-  /// Hiding the bar also clears its query, so no hidden search narrows the list.
+  @objc private func pick(_ sender: NSSegmentedControl) {
+    guard let picked = SidebarKind(rawValue: sender.selectedSegment) else { return }
+
+    show(picked)
+  }
+
+  /// Shows `kind`'s list and moves the keyboard to it.
+  func show(_ kind: SidebarKind) {
+    self.kind = kind
+    UserDefaults.standard.set(kind.rawValue, forKey: Self.kindKey)
+    showKind()
+    view.window?.makeFirstResponder(kind == .files ? files.outline : (sessions.view as? NSScrollView)?.documentView)
+  }
+
+  private func showKind() {
+    picker.selectedSegment = kind.rawValue
+    sessions.view.isHidden = kind != .sessions
+    files.view.isHidden = kind != .files
+
+    if kind == .files { files.activate() }
+
+    filterBar.show(query: kind == .files ? files.query : sessions.query, sortMenu: kind == .sessions ? SidebarMenu.order.menu(commands) : nil) { [unowned self] in
+      guard kind == .files else {
+        let state = filterState()
+        return (.menu(state.menu), state.isOn)
+      }
+
+      return (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files.viewSettings.changedFilesOnly)
+    }
+  }
+
+  /// Hiding the bar also clears both queries, so no hidden search narrows a list.
   private func followFilterBar() {
     let shows = SidebarSettings.shared.showsFilterBar
     filterBar.isHidden = !shows
 
-    guard !shows, !sessions.query.isEmpty else { return }
+    guard !shows, !(sessions.query.isEmpty && files.query.isEmpty) else { return }
 
     filterBar.field.stringValue = ""
     sessions.query = ""
+    files.query = ""
   }
 
   /// The sessions filter menu, by message age, and whether it is on. Read inside `keepCurrent`, so a caller follows the setting.
