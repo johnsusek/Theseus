@@ -1,5 +1,4 @@
 import AppKit
-import ClaudeEngine
 import ClaudeWorkspace
 import WebKit
 
@@ -29,7 +28,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var chrome: WindowChrome?
   private let planPopover = ControlPopover()
   private let serversPopover = ControlPopover()
-  private let contextPopover = ControlPopover()
   private let projectPopover = ControlPopover()
   private let sessionPopover = ControlPopover()
   private lazy var sessionPicker = {
@@ -48,8 +46,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }()
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   let shownModel = ShownModel()
-  /// How full the context of the conversation on screen is, for the toolbar's context ring and its popover.
-  let shownContext = ShownContext()
   private var sidebarTicker: Timer?
 
   private var frameName: String { "Project \(project.path)" }
@@ -160,7 +156,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     conversation.setShown(true)
     previous?.viewer.place()
     conversation.viewer.place()
-    shownContext.show(conversation.session?.live?.contextUsage)
     servers.show(conversation.folder, for: conversation)
     shownModel.show(conversation.session?.live?.model)
     sidebar.current = conversation.session
@@ -351,25 +346,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     serversPopover.open(list) { popover in
       keepCurrent(list) { [unowned self] list in list.rows = ServerListRow.rows(servers) }
       servers.seeFailures()
-      popover.show(relativeTo: item)
-    }
-  }
-
-  /// The toolbar's context popover: how full the context is and what fills it.
-  @objc func showContext(_ sender: Any?) {
-    guard let item = sender as? NSToolbarItem else { return }
-
-    let list = MeterListController()
-    list.action = MeterListAction(title: String(localized: .menuSessionCompact)) { [unowned self] in
-      contextPopover.popover?.close()
-      current?.compactConversation(nil)
-    }
-
-    contextPopover.open(list) { popover in
-      keepCurrent(list) { [unowned self] list in
-        list.rows = shownContext.meter.rows(shownContext.categories)
-        list.isActionEnabled = current?.canCompact == true
-      }
       popover.show(relativeTo: item)
     }
   }
@@ -748,22 +724,6 @@ final class ShownModel {
 
   func show(_ id: String?) {
     if id != self.id { self.id = id }
-  }
-}
-
-/// How full the context of the conversation on screen is, observable so the toolbar follows its turns and a switch of conversation.
-@MainActor @Observable
-final class ShownContext {
-  private(set) var meter = ContextMeter()
-  private(set) var categories: [ContextUsage.Category] = []
-
-  func show(_ usage: ContextUsage?) {
-    let meter = ContextMeter(used: usage?.totalTokens ?? 0, max: usage?.maxTokens ?? 0)
-    let categories = usage?.categories ?? []
-
-    if meter != self.meter { self.meter = meter }
-
-    if categories != self.categories { self.categories = categories }
   }
 }
 

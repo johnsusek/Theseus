@@ -8,7 +8,6 @@ extension NSToolbarItem.Identifier {
   static let planUsage = NSToolbarItem.Identifier("planUsage")
   static let servers = NSToolbarItem.Identifier("servers")
   static let uncommitted = NSToolbarItem.Identifier("uncommitted")
-  static let context = NSToolbarItem.Identifier("context")
   static let titleBreadcrumb = NSToolbarItem.Identifier("titleBreadcrumb")
   static let projectPicker = NSToolbarItem.Identifier("projectPicker")
   static let sessionPicker = NSToolbarItem.Identifier("sessionPicker")
@@ -26,7 +25,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge, before the files sidebar's toggle.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .context, .flexibleSpace, .planUsage, .uncommitted, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .uncommitted, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -123,8 +122,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .uncommitted { return uncommittedItem() }
 
-    if itemIdentifier == .context { return contextItem() }
-
     if itemIdentifier == .planUsage { return planUsageItem() }
 
     if itemIdentifier == .nextUnread { return nextUnreadItem() }
@@ -189,22 +186,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.isHidden = count == 0
       item.image = countImage(count, symbol: "document.text", label: summary)
       item.toolTip = summary
-    }
-    return item
-  }
-
-  /// A ring filled as far as the context is full, which opens the context popover. Hidden until the session has reported its context.
-  private func contextItem() -> NSToolbarItem {
-    let item = NSToolbarItem(itemIdentifier: .context)
-    let title = String(localized: .toolbarContext)
-    item.label = title
-    item.action = #selector(ProjectWindowController.showContext(_:))
-    keepCurrent(item) { [unowned host] item in
-      let meter = host.shownContext.meter
-      let tooltip = meter.tooltip()
-      item.isHidden = meter.max == 0
-      item.image = usageRing(meter.fraction, color: .secondaryLabelColor, label: tooltip)
-      item.toolTip = tooltip
     }
     return item
   }

@@ -25,6 +25,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var busySince: Date?
   /// How many of the session's issues are already in the log.
   private var loggedIssues = 0
+  private let contextPopover = ControlPopover()
   private(set) lazy var viewer = Viewer(conversation: self, store: app.viewerStore)
   /// Picks made in this window and not yet taken or refused by the session, which the prompt's row shows ahead of the session's own,
   /// so a control never snaps back in between.
@@ -85,6 +86,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
+    content.prompt.bar.meter.target = self
+    content.prompt.bar.meter.action = #selector(showContext(_:))
 
     wirePicks()
 
@@ -312,8 +315,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.show(input, requests: requests, projectName: projectTitle(project, scratch: app.workspace.scratchDirectory))
     renderedTranscriptRevision = session.transcriptRevision
 
-    if isShown {
-      host.shownContext.show(live?.contextUsage)
+    let context = ContextMeter(used: live?.contextUsage?.totalTokens ?? 0, max: live?.contextUsage?.maxTokens ?? 0)
+    content.prompt.bar.context = context
+
+    if let list = contextPopover.popover?.contentViewController as? MeterListController {
+      list.rows = context.rows(live?.contextUsage?.categories ?? [])
+      list.isActionEnabled = canCompact
     }
 
     guard let live else { return }
@@ -447,6 +454,21 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     guard canCompact else { return NSSound.beep() }
 
     send("/compact")
+  }
+
+  /// The context ring's popover: how full the context is and what fills it, with Compact.
+  @objc func showContext(_ sender: Any?) {
+    let ring = content.prompt.bar.meter
+    let list = MeterListController()
+    list.action = MeterListAction(title: String(localized: .menuSessionCompact)) { [unowned self] in
+      contextPopover.popover?.close()
+      compactConversation(nil)
+    }
+
+    contextPopover.open(list) { popover in
+      refresh()
+      popover.show(relativeTo: ring.bounds, of: ring, preferredEdge: .minY)
+    }
   }
 
   @objc func stopSession(_ sender: Any?) {

@@ -4489,7 +4489,7 @@
         }
       }
     },
-    "toolbar.context": {
+    "prompt.context": {
       "extractionState": "manual",
       "localizations": {
         "en": {

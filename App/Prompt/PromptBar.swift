@@ -10,12 +10,14 @@ struct PromptPicks: Equatable {
   var canPick = false
 }
 
-/// The row under the prompt's draft: Attach and Permissions at the leading edge; Model, Effort, the fast mode bolt and Send or Stop
-/// at the trailing edge.
+/// The row under the prompt's draft: Attach and Permissions at the leading edge; Model, Effort, the fast mode bolt, the context ring
+/// and Send or Stop at the trailing edge.
 final class PromptBar: NSView, NSMenuDelegate {
   static let height = 28.0
   let attach = NSButton()
   let send = NSButton()
+  /// How full the context is. A click opens its popover.
+  let meter = NSButton()
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuSessionModel)
   private let effort = PromptBar.pullDown(.effort, label: .menuSessionEffort)
@@ -29,6 +31,19 @@ final class PromptBar: NSView, NSMenuDelegate {
     didSet { if picks != oldValue { showPicks() } }
   }
 
+  /// Hidden until the session has reported its context.
+  var context = ContextMeter() {
+    didSet {
+      guard context != oldValue else { return }
+
+      let tooltip = context.tooltip()
+      meter.isHidden = context.max == 0
+      meter.image = usageRing(context.fraction, color: .secondaryLabelColor, label: tooltip)
+      meter.toolTip = tooltip
+      meter.setAccessibilityValue(tooltip)
+    }
+  }
+
   init() {
     super.init(frame: .zero)
     let small = NSImage.SymbolConfiguration(pointSize: NSFont.smallSystemFontSize + 2, weight: .medium)
@@ -39,7 +54,10 @@ final class PromptBar: NSView, NSMenuDelegate {
     fast.contentTintColor = .controlAccentColor
     fast.toolTip = String(localized: .menuSessionFastMode)
 
-    for button in [attach, send] {
+    meter.isHidden = true
+    meter.setAccessibilityLabel(String(localized: .promptContext))
+
+    for button in [attach, meter, send] {
       button.isBordered = false
       button.controlSize = .small
       button.imagePosition = .imageOnly
@@ -52,7 +70,7 @@ final class PromptBar: NSView, NSMenuDelegate {
     model.setContentCompressionResistancePriority(.init(1), for: .horizontal)
 
     let leading = NSStackView(views: [attach, mode])
-    let trailing = NSStackView(views: [model, effort, fast, send])
+    let trailing = NSStackView(views: [model, effort, fast, meter, send])
 
     for stack in [leading, trailing] {
       stack.spacing = 6
