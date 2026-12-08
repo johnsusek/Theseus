@@ -103,10 +103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. Quitting mid-turn stops
-  /// that turn, so it asks first.
+  /// that turn, so it asks first; a session waiting on the user loses nothing it cannot resume, so it does not count.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     let running = workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning)
-    let working = running.filter { $0.state != .idle }.count
+    let working = running.filter { $0.state == .running }.count
 
     if working > 0 {
       let alert = NSAlert()
