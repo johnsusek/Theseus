@@ -36,14 +36,12 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private unowned let host: ProjectWindowController
   private let backMenu = NSMenu()
   private let forwardMenu = NSMenu()
-  private let planMeter: @MainActor () -> PlanMeter
   private var toolbarShown: NSKeyValueObservation?
 
-  init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, host: ProjectWindowController, planMeter: @escaping @MainActor () -> PlanMeter) {
+  init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, host: ProjectWindowController) {
     self.servers = servers
     self.split = split
     self.host = host
-    self.planMeter = planMeter
     super.init()
     backMenu.delegate = self
     forwardMenu.delegate = self
@@ -242,8 +240,10 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     let title = String(localized: .toolbarPlanUsage)
     item.label = title
     item.action = #selector(ProjectWindowController.showPlanUsage(_:))
-    keepCurrent(item) { [planMeter] item in
-      let meter = planMeter()
+    keepCurrent(item) { [weak host] item in
+      guard let host else { return }
+
+      let meter = host.planMeter
       item.isHidden = meter.limits.isEmpty
       item.image = usageRing(meter.fraction, color: meter.level.color, number: meter.weeklyPercent, isFull: meter.isFull, label: meter.summary ?? title)
       item.toolTip = meter.summary ?? title

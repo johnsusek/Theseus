@@ -50,7 +50,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   private var frameName: String { "Project \(project.path)" }
   var projectName: String { projectTitle(project, scratch: app.workspace.scratchDirectory) }
-  private var planMeter: PlanMeter { PlanMeter(app.workspace.planUsage, model: shownModel.id) }
+  var planMeter: PlanMeter { PlanMeter(app.workspace.planUsage, model: shownModel.id) }
 
   init(app: AppDelegate, project: URL) {
     self.app = app
@@ -78,7 +78,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
     sidebar.commandTarget = self
     files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
-    chrome = WindowChrome(window: window, split: split, servers: servers, host: self, planMeter: { [unowned self] in planMeter })
+    chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
     keepCurrent(self) { $0.refreshSidebar() }
@@ -318,8 +318,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let list = MeterListController()
     list.action = MeterListAction(title: String(localized: .planUsageSeeAll), symbol: "arrow.right") { NSWorkspace.shared.open(URL(string: "https://claude.ai/settings/usage")!) }
     planPopover.open(list) { popover in
-      keepCurrent(list) { [unowned self] list in
-        let meter = planMeter
+      keepCurrent(list) { [weak self] list in
+        guard let meter = self?.planMeter else { return }
+
         list.header = meter.header
         list.rows = meter.rows()
       }
@@ -342,7 +343,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
 
     serversPopover.open(list) { popover in
-      keepCurrent(list) { [unowned self] list in list.rows = ServerListRow.rows(servers) }
+      keepCurrent(list) { [weak servers] list in
+        guard let servers else { return }
+
+        list.rows = ServerListRow.rows(servers)
+      }
       servers.seeFailures()
       popover.show(relativeTo: item)
     }
