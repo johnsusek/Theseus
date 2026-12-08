@@ -314,8 +314,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     if let agent = session.agent {
       content.prompt.textView.placeholder = String(localized: .conversationPlaceholderAgent(type: agent.type ?? "general-purpose"))
-    } else if let owner {
-      content.prompt.textView.placeholder = String(localized: .conversationPlaceholderRunningElsewhere(app: ownerName(entrypoint: owner.entrypoint)))
+    } else if let owner, let app = ownerApp(owner) {
+      content.prompt.textView.placeholder = String(localized: .conversationPlaceholderRunningElsewhere(app: app))
+    } else if owner != nil {
+      content.prompt.textView.placeholder = String(localized: .conversationPlaceholderOrphaned)
     } else {
       let asks = requests.contains { RequestKind($0) == .question }
       content.prompt.textView.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)

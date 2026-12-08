@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import ClaudeWorkspace
 
 /// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
 struct MeterRow: Equatable {
@@ -127,14 +128,32 @@ func activityLine(summary: String?, isWaiting: Bool, isStreaming: Bool = false, 
   return String(localized: .activityThinking)
 }
 
-/// The app another process that has a session open runs in, from the CLI's entrypoint.
-func ownerName(entrypoint: String?) -> String {
-  switch entrypoint {
-  case "cli": String(localized: .ownerTerminal)
-  case "claude-desktop": String(localized: .ownerClaudeApp)
-  case "claude-vscode": String(localized: .ownerVsCode)
-  default: String(localized: .ownerOther)
+/// The app another process that has a session open runs in: the first regular app among its ancestors. Nil when its parent is launchd,
+/// because the app that started it quit or crashed and it is finishing its turn alone. The CLI's entrypoint cannot tell, since this app's
+/// own processes register as the Claude app's.
+func ownerApp(_ owner: SessionOwner) -> String? {
+  guard let parent = parentPid(of: owner.pid) else { return String(localized: .ownerOther) }
+
+  if parent == 1 { return nil }
+
+  var pid: pid_t? = parent
+
+  while let current = pid, current > 1 {
+    if let app = NSRunningApplication(processIdentifier: current), app.activationPolicy == .regular, let name = app.localizedName { return name }
+
+    pid = parentPid(of: current)
   }
+
+  return String(localized: .ownerOther)
+}
+
+private func parentPid(of pid: pid_t) -> pid_t? {
+  var info = kinfo_proc()
+  var size = MemoryLayout<kinfo_proc>.stride
+  var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+  guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+
+  return info.kp_eproc.e_ppid
 }
 
 /// The name a model goes by in the row. The CLI's default entry is "Default (recommended)", so it takes the name of the model it resolves to.

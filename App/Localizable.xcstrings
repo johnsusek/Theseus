@@ -485,6 +485,17 @@
         }
       }
     },
+    "conversation.placeholder.orphaned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finishing after its app quit"
+          }
+        }
+      }
+    },
     "conversation.placeholder.ownAnswer": {
       "extractionState": "manual",
       "localizations": {
@@ -2575,17 +2586,6 @@
         }
       }
     },
-    "owner.claudeApp": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "the Claude app"
-          }
-        }
-      }
-    },
     "owner.other": {
       "extractionState": "manual",
       "localizations": {
@@ -2593,28 +2593,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "another app"
-          }
-        }
-      }
-    },
-    "owner.terminal": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "a terminal"
-          }
-        }
-      }
-    },
-    "owner.vsCode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "VS Code"
           }
         }
       }

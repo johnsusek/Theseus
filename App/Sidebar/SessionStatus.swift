@@ -58,7 +58,7 @@ extension Session {
       return requestSummary(request, projectName: project?.name ?? "")
     }
 
-    if let owner, owner.status == "waiting" { return String(localized: .sessionWaitingIn(app: ownerName(entrypoint: owner.entrypoint))) }
+    if let owner, owner.status == "waiting", let app = ownerApp(owner) { return String(localized: .sessionWaitingIn(app: app)) }
 
     // A running subagent says what its running call does, while its parent's transcript is read.
     if agent != nil {
