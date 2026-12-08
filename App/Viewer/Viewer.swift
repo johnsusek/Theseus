@@ -249,7 +249,7 @@ final class Viewer: NSObject {
 
     let file = item.kind == .file ? URL(filePath: item.address) : URL(string: item.address).flatMap { $0.isFileURL ? $0 : nil }
 
-    if let file, conversation.host.current === conversation { conversation.host.files.reveal(file) }
+    if let file, conversation.isShown { conversation.host.files.reveal(file) }
 
     coolSpares()
     refresh()
