@@ -188,7 +188,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     let title = String(localized: .toolbarServers)
     item.label = title
     item.action = #selector(ProjectWindowController.showServers(_:))
-    keepCurrent(item) { [unowned servers] item in
+    keepCurrent(item) { [weak servers] item in
+      guard let servers else { return }
+
       let activity = servers.activity
       item.image = serverCountImage(activity, label: String(localized: .serverRunningCount(count: activity.runningCount)))
       item.toolTip = activity.status ?? title
@@ -202,7 +204,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     let item = NSToolbarItem(itemIdentifier: .uncommitted)
     item.label = String(localized: .toolbarUncommitted)
     item.action = #selector(ProjectSplitController.showUncommitted(_:))
-    keepCurrent(item) { [unowned split] item in
+    keepCurrent(item) { [weak split] item in
+      guard let split else { return }
+
       let count = split.uncommitted.paths.count
       let summary = count == 1 ? String(localized: .toolbarUncommittedOne) : String(localized: .toolbarUncommittedMany(count: count))
       item.isHidden = count == 0
@@ -221,7 +225,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)
     item.target = host
     item.action = #selector(ProjectWindowController.showNextUnread(_:))
-    keepCurrent(item) { [unowned host] item in
+    keepCurrent(item) { [weak host] item in
+      guard let host else { return }
+
       _ = host.app.workspace.projects.map { $0.sessions.map(\.isUnread) }
       item.validate()
     }
