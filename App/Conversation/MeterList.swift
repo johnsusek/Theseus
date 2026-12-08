@@ -62,7 +62,13 @@ final class MeterListController: NSViewController {
       add(fillLine(line))
     }
 
+    var previous: MeterRow?
+
     for row in rows {
+      // Rows without a bar, such as what fills the context, read as one list.
+      if row.fraction == nil, let previous, let last = stack.arrangedSubviews.last { stack.setCustomSpacing(previous.fraction == nil ? 6 : 12, after: last) }
+
+      previous = row
       let title = label(row.title, color: .labelColor)
       let value = label(row.value, color: .secondaryLabelColor)
       title.lineBreakMode = .byTruncatingTail
