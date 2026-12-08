@@ -1508,6 +1508,17 @@
         }
       }
     },
+    "menu.session.focusPrompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus Prompt"
+          }
+        }
+      }
+    },
     "menu.session.compact": {
       "extractionState": "manual",
       "localizations": {

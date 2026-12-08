@@ -92,7 +92,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
         find(.menuFindFindNext, .nextMatch, "g"),
         find(.menuFindFindPrevious, .previousMatch, "g", [.command, .shift]),
         find(.menuFindUseSelectionForFind, .setSearchString, ""),
-        item(.menuFindJumpToSelection, #selector(NSResponder.centerSelectionInVisibleArea(_:)), "j")
+        item(.menuFindJumpToSelection, #selector(NSResponder.centerSelectionInVisibleArea(_:)))
       ]),
       menu(.menuEditSpellingAndGrammar, [
         item(.menuSpellingShowSpellingAndGrammar, #selector(NSText.showGuessPanel(_:)), ":"),
@@ -207,6 +207,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
     item(.menuSessionRename, #selector(ProjectWindowController.renameSession(_:))),
     item(.menuSessionArchive, #selector(ProjectWindowController.toggleArchived(_:))),
     .separator(),
+    item(.menuSessionFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
     item(.menuSessionStop, #selector(ConversationController.stopSession(_:)), "."),
     item(.menuSessionCompact, #selector(ConversationController.compactConversation(_:))),
     .separator(),

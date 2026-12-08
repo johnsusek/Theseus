@@ -456,6 +456,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     send("/compact")
   }
 
+  /// Session > Focus Prompt: the prompt takes the keyboard.
+  @objc func focusPrompt(_ sender: Any?) {
+    content.window?.makeFirstResponder(content.prompt.textView)
+  }
+
   /// The context ring's popover: how full the context is and what fills it, with Compact.
   @objc func showContext(_ sender: Any?) {
     let ring = content.prompt.bar.meter
@@ -734,6 +739,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return canPick && (pickedFast || pickedModel?.supportsFastMode == true)
     case #selector(stopSession(_:)):
       return isBusy
+    case #selector(focusPrompt(_:)):
+      return session?.agent == nil && !content.showsHistory
     case #selector(compactConversation(_:)):
       return canCompact
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):
