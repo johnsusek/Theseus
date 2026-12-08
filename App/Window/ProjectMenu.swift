@@ -24,8 +24,7 @@ func statusStrip(_ marks: [StatusMark], slots: Int) -> NSImage? {
   return image
 }
 
-/// Items for each group of projects, separated: the name after an orange dot when sessions need input, a badge counting them, and a
-/// check on `current`. Each item carries its folder. A menu that lists other marked rows too passes the `slots` they share.
+/// Items for each group of projects, separated: the name after an orange dot when sessions need input, and a check on `current`. Each item carries its folder. A menu that lists other marked rows too passes the `slots` they share.
 @MainActor
 func projectItems(_ groups: [[ProjectEntry]], current: URL?, action: Selector, target: AnyObject?, slots shared: Int? = nil) -> [NSMenuItem] {
   let slots = shared ?? (groups.joined().contains { $0.waiting > 0 } ? 1 : 0)
@@ -41,7 +40,6 @@ func projectItems(_ groups: [[ProjectEntry]], current: URL?, action: Selector, t
       item.toolTip = entry.path.path
       item.image = statusStrip(entry.waiting > 0 ? [.waiting] : [], slots: slots)
       item.state = entry.path.path == current?.path ? .on : .off
-      item.badge = entry.waiting > 0 ? NSMenuItemBadge(count: entry.waiting) : nil
 
       // macOS 27 hides menu item images unless asked to show them.
       if #available(macOS 27, *), item.image != nil { item.preferredImageVisibility = .visible }

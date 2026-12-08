@@ -22,13 +22,13 @@ final class SessionPicker: NSViewController {
     }
 
     NSLayoutConstraint.activate([
-      list.view.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
-      list.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      list.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      list.view.bottomAnchor.constraint(equalTo: bar.topAnchor),
+      bar.topAnchor.constraint(equalTo: view.topAnchor),
       bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      bar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+      list.view.topAnchor.constraint(equalTo: bar.bottomAnchor),
+      list.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      list.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      list.view.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6)
     ])
     grip.attach(to: view)
     bar.loopKeyViews()

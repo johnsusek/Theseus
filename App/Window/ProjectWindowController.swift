@@ -367,6 +367,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// View > Switch Session… and the breadcrumb's session: the sessions popover.
   @objc func switchSession(_ sender: Any?) {
+      picker.trackPress()
     projectPopover.popover?.close()
 
     sessionPopover.open(sessionPicker) { popover in
@@ -378,6 +379,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// Hangs `popover` from the first of `segments` in the toolbar, or from the top middle of the window while none is on screen.
   private func present(_ popover: NSPopover, at segments: [BreadcrumbSegment]?) {
+      sessionPicker.list.trackPress()
     guard let window, let content = window.contentView else { return }
 
     if let segment = segments?.first(where: { $0.window === window }), window.toolbar?.isVisible == true {

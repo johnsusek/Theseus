@@ -202,6 +202,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.scrollRowToVisible(row)
   }
 
+  /// Lets a drag from the button that opened this list's popover pick a session on release.
+  func trackPress() {
+    trackMenuPress(in: outline, select: { row in
+      if outline.item(atRow: row) is Session { outline.selectRowIndexes([row], byExtendingSelection: false) }
+    }, open: openSelection)
+  }
+
   /// The height of every row, for a popover that fits them.
   var rowsHeight: Double { outline.numberOfRows == 0 ? 0 : outline.rect(ofRow: outline.numberOfRows - 1).maxY }
 
@@ -400,19 +407,21 @@ final class SidebarHeaderCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("SidebarHeaderCell is built in code") }
 }
 
+/// The dot before a session's or project's name in a list, tinted by its status.
+@MainActor let statusDotImage: NSImage = {
+  let image = NSImage(size: NSSize(width: 6, height: 6), flipped: false) { rect in
+    NSColor.black.setFill()
+    NSBezierPath(ovalIn: rect).fill()
+    return true
+  }
+  image.isTemplate = true
+  return image
+}()
+
 /// A session's row. The style picks its parts: the title after its status dot, with a worktree symbol beside it, then the
 /// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height.
 private final class SidebarCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
-  private static let dotImage: NSImage = {
-    let image = NSImage(size: NSSize(width: 6, height: 6), flipped: false) { rect in
-      NSColor.black.setFill()
-      NSBezierPath(ovalIn: rect).fill()
-      return true
-    }
-    image.isTemplate = true
-    return image
-  }()
   /// Closing text as a row shows it, by the text it came from, so a refresh parses only what changed.
   private static let previews = {
     let cache = NSCache<NSString, NSString>()
@@ -582,7 +591,7 @@ private final class SidebarCell: NSTableCellView {
     }
 
     dot.isHidden = color == nil
-    dot.image = color == nil ? nil : Self.dotImage
+    dot.image = color == nil ? nil : statusDotImage
     dot.contentTintColor = color
     dot.setAccessibilityLabel(status.title)
     if let layer = dot.layer {

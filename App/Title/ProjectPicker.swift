@@ -66,13 +66,13 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
     }
 
     NSLayoutConstraint.activate([
-      scroll.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
-      scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      scroll.bottomAnchor.constraint(equalTo: bar.topAnchor),
+      bar.topAnchor.constraint(equalTo: view.topAnchor),
       bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      bar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+      scroll.topAnchor.constraint(equalTo: bar.bottomAnchor),
+      scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6)
     ])
     grip.attach(to: view)
     bar.loopKeyViews()
@@ -162,6 +162,13 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
     table.scrollRowToVisible(row)
   }
 
+  /// Lets a drag from the button that opened the popover pick a project on release.
+  func trackPress() {
+    trackMenuPress(in: table, select: { row in
+      if entry(at: row) != nil { table.selectRowIndexes([row], byExtendingSelection: false) }
+    }, open: { open(row: table.selectedRow) })
+  }
+
   @objc private func clickRow(_ sender: Any?) { open(row: table.clickedRow) }
 
   private func open(row: Int) {
@@ -202,13 +209,13 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
   }
 }
 
-/// A project's row: a check on the window's own project, the folder icon, the name, then its unread count.
+/// A project's row: a check on the window's own project, the folder icon, then the name after a status dot in the sidebar's colors.
 private final class ProjectCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("ProjectCell")
   private let check = NSImageView()
   private let icon = NSImageView()
   private let name = cellLabel()
-  private let count = cellLabel(.secondaryLabelColor)
+  private let dot = NSImageView(image: statusDotImage)
 
   init() {
     super.init(frame: .zero)
@@ -217,10 +224,11 @@ private final class ProjectCell: NSTableCellView {
     imageView = icon
     check.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)
     check.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-    count.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+    dot.setContentHuggingPriority(.required, for: .horizontal)
 
-    let row = NSStackView(views: [check, icon, name, count])
+    let row = NSStackView(views: [check, icon, dot, name])
     row.spacing = 6
+    row.setCustomSpacing(4, after: dot)
     row.setHuggingPriority(.defaultLow, for: .horizontal)
     row.translatesAutoresizingMaskIntoConstraints = false
     addSubview(row)
@@ -241,8 +249,8 @@ private final class ProjectCell: NSTableCellView {
     check.alphaValue = isCurrent ? 1 : 0
     icon.image = folderIcon(entry.path)
     name.stringValue = entry.name
-    count.stringValue = "\(entry.unread)"
-    count.isHidden = entry.unread == 0
+    dot.isHidden = entry.waiting == 0 && entry.unread == 0
+    dot.contentTintColor = entry.waiting > 0 ? .systemOrange : .systemBlue
     toolTip = entry.path.path
     setAccessibilityLabel(([entry.name] + entry.marks.map(\.title)).joined(separator: ", "))
   }

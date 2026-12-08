@@ -6,7 +6,7 @@ enum SidebarFilter {
   case toggle(String, Selector)
 }
 
-/// The bar under a sidebar list and in the list popovers: an optional round + button, a search field that narrows the list to names containing
+/// The bar under a sidebar list and atop the list popovers: an optional round + button, a search field that narrows the list to names containing
 /// its text, then the filter and sort pull-downs. The filter symbol fills and takes the accent color while a filter is on.
 final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   var onQuery: (String) -> Void = { _ in }

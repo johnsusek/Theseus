@@ -105,6 +105,13 @@ final class BreadcrumbSegment: NSButton {
 
   override func hitTest(_ point: NSPoint) -> NSView? { !isHidden && frame.contains(point) ? self : nil }
 
+  /// Opens on mouse-down, as a pop-up button does, so the popover's rows can take a drag that started here.
+  override func mouseDown(with event: NSEvent) {
+    guard isEnabled else { return }
+
+    sendAction(action, to: target)
+  }
+
   func show(_ name: String, icon image: NSImage?) {
     if label.stringValue != name { label.stringValue = name }
 
