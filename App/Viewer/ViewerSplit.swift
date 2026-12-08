@@ -119,7 +119,7 @@ final class ViewerSplit: NSSplitViewController {
   /// divider moves left to hand the Viewer back the width it lost.
   private func keepViewerWhileNarrowing() {
     let width = panel.view.frame.width
-    let spare = holder.frame.width - TranscriptView.columnWidth - 2 * TranscriptView.columnMargin
+    let spare = holder.frame.width - TranscriptStyle.columnWidth - 2 * TranscriptStyle.columnMargin
     guard width < lastViewerWidth, spare > 0 else { return }
 
     isPlacing = true

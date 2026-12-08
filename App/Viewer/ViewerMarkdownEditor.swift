@@ -56,11 +56,11 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       return true
     }
 
-    /// Lays the text out like the transcript: a centered column `TranscriptView.columnWidth` wide, with the side margin also above it.
+    /// Lays the text out like the transcript: a centered column `TranscriptStyle.columnWidth` wide, with the side margin also above it.
     private func configuration(for width: CGFloat) -> MarkdownEditorConfiguration {
-      let margin = min(TranscriptView.columnMargin, width / 4)
+      let margin = min(TranscriptStyle.columnMargin, width / 4)
       var configuration = ViewerMarkdownEditor.configuration
-      configuration.textInsets.horizontal = max(margin, (width - TranscriptView.columnWidth) / 2)
+      configuration.textInsets.horizontal = max(margin, (width - TranscriptStyle.columnWidth) / 2)
       configuration.textInsets.vertical = margin
       configuration.services.images = ViewerMarkdownImages.Provider(images: images, revision: document.imageRevision)
       return configuration

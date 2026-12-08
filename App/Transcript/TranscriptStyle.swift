@@ -188,6 +188,8 @@ extension [Paragraph] {
 
 @MainActor
 enum TranscriptStyle {
+  static let columnWidth = 920.0
+  static let columnMargin = 20.0
   static var font: NSFont { TranscriptSettings.shared.font }
   static var digits: NSFont { TranscriptSettings.shared.digits }
   /// The space between the lines of a body paragraph.
