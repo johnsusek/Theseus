@@ -36,18 +36,16 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
       content.widthAnchor.constraint(equalTo: column.widthAnchor)
     ])
 
-    strip.minimumTabWidth = 100
     strip.allowsTearOff = false
-    // A glass track blurs what scrolls under the toolbar, where a fill would show through the tabs.
-    strip.hasGlassTrack = true
+    // What scrolls under the toolbar would show through the track's fill.
+    strip.blursBehindTrack = true
     strip.editsSelectedTab = true
     strip.fieldPlaceholder = String(localized: .viewerAddress)
     strip.onAction = { [unowned self] action in viewer?.handle(action) }
     strip.showsNewTab = false
     strip.titleFont = .systemFont(ofSize: NSFont.systemFontSize)
-    // Safari's lone address field.
-    strip.loneTabWidth = 280
-    strip.loneTabCenteringView = view
+    strip.centersTabs = true
+    strip.centeringView = view
     // Quick Look shows only from the start page; a tab already shows its file.
     strip.menuItems = { [unowned self] id in (viewer?.menuItems(for: id) ?? []).filter { $0.action != #selector(FileActions.quickLookFiles(_:)) } }
     content.menuItems = { [unowned self] in selectedMenuItems() }
