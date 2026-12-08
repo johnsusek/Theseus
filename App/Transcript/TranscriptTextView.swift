@@ -7,6 +7,8 @@ final class TranscriptTextView: NSTextView {
   var onToggle: (String) -> Void = { _ in }
   /// The items for a right-click at a character offset. Empty gets the standard text menu.
   var contextItems: (Int) -> [NSMenuItem] = { _ in [] }
+  /// The menu of a link right-clicked, empty for a link with none.
+  var linkItems: (Any) -> [NSMenuItem] = { _ in [] }
   /// The character offset of the paragraph under the pointer, or nil once it leaves the text.
   var onHover: (Int?) -> Void = { _ in }
   /// The images a click chose, which the Quick Look panel steps through.
@@ -115,7 +117,8 @@ final class TranscriptTextView: NSTextView {
 
     guard let offset = paragraphOffset(at: point) else { return super.menu(for: event) }
 
-    let items = contextItems(offset)
+    let link = attributes(at: point)?[.link].map(linkItems) ?? []
+    let items = link.isEmpty ? contextItems(offset) : link
     guard !items.isEmpty else { return super.menu(for: event) }
 
     let menu = NSMenu()

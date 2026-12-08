@@ -1,18 +1,18 @@
 import AppKit
 
 /// A file SendUserFile attached, drawn like a file in the Finder: its icon, name, kind and size. It drags out as the file itself,
-/// a double-click opens it, and its menu opens, previews, reveals or copies it.
+/// a double-click opens it, and its menu has the transcript's file commands and Copy.
 final class SentFileView: NSView, NSDraggingSource {
   static let size = NSSize(width: 300, height: 48)
 
   private let url: URL
-  private let quickLook: (URL) -> Void
+  private let menuItems: (URL) -> [NSMenuItem]
   private let exists: Bool
   private var pressed: NSEvent?
 
-  init(_ file: SentFile, quickLook: @escaping (URL) -> Void) {
+  init(_ file: SentFile, menuItems: @escaping (URL) -> [NSMenuItem]) {
     url = URL(filePath: file.path)
-    self.quickLook = quickLook
+    self.menuItems = menuItems
     exists = FileManager.default.fileExists(atPath: file.path)
     super.init(frame: NSRect(origin: .zero, size: Self.size))
     toolTip = file.path
@@ -76,13 +76,12 @@ final class SentFileView: NSView, NSDraggingSource {
   override func menu(for event: NSEvent) -> NSMenu? {
     let menu = NSMenu()
 
-    for (title, action) in [(String(localized: .changesOpen), #selector(openFile)), (String(localized: .filesQuickLook), #selector(previewFile)), (String(localized: .changesReveal), #selector(revealFile))] {
-      menu.addItem(withTitle: title, action: exists ? action : nil, keyEquivalent: "").target = self
-    }
+    let copy = NSMenuItem(title: String(localized: .transcriptCopy), action: exists ? #selector(copyFile) : nil, keyEquivalent: "")
 
-    menu.addItem(.separator())
-    menu.addItem(withTitle: String(localized: .transcriptCopy), action: exists ? #selector(copyFile) : nil, keyEquivalent: "").target = self
-    menu.addItem(withTitle: String(localized: .changesCopyPath), action: #selector(copyPath), keyEquivalent: "").target = self
+    copy.target = self
+    menu.items = menuItems(url)
+    // Copy goes beside Copy Path, which ends the file commands.
+    menu.insertItem(copy, at: max(menu.items.count - 1, 0))
     return menu
   }
 
@@ -92,19 +91,8 @@ final class SentFileView: NSView, NSDraggingSource {
     return NSWorkspace.shared.open(url)
   }
 
-  @objc private func openFile() { NSWorkspace.shared.open(url) }
-
-  @objc private func previewFile() { quickLook(url) }
-
-  @objc private func revealFile() { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-
   @objc private func copyFile() {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.writeObjects([url as NSURL])
-  }
-
-  @objc private func copyPath() {
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(url.path, forType: .string)
   }
 }

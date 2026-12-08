@@ -5676,6 +5676,17 @@
           }
         }
       }
+    },
+    "files.revealInSidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal in Sidebar"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

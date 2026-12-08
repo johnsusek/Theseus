@@ -15,6 +15,11 @@ final class TranscriptView: NSView {
   var onOpenPage: (String) -> Void = { _ in }
   /// Opens a file row in the Viewer, with the file's path as the call gave it.
   var onOpenFile: (String) -> Void = { _ in }
+  /// The file a link or a file row's path points at, nil for a web link.
+  var fileOfLink: (Any) -> URL? = { _ in nil }
+  /// The commands on the files the transcript names, in the menus of its file links, file rows and sent files.
+  let fileActions = FileActions()
+  private static let fileCommands: Set<Selector> = [#selector(FileActions.openFiles(_:)), #selector(FileActions.quickLookFiles(_:)), #selector(FileActions.revealFiles(_:)), #selector(FileActions.revealFilesInSidebar(_:)), #selector(FileActions.copyFilePaths(_:))]
   /// A prompt's Edit or Fork from Here: fork the conversation after the message with this uuid, with the prompt to edit for Edit.
   var onFork: (_ messageId: String, _ draft: String?) -> Void = { _, _ in }
   /// Shows the subagent the Agent call with this id started.
@@ -107,6 +112,8 @@ final class TranscriptView: NSView {
       update(keepsPosition: true)
     }
     textView.contextItems = { [unowned self] offset in contextItems(at: offset) }
+    textView.linkItems = { [unowned self] link in fileOfLink(link).map { fileActions.menuItems(for: [$0], keeping: Self.fileCommands) } ?? [] }
+    fileActions.quickLook = { [unowned self] urls in textView.quickLook(urls.map { $0 as NSURL }, at: 0) }
     textView.onHover = { [unowned self] offset in
       let element = offset.flatMap { text.element(at: $0) }
       hover(element?.turn)
@@ -148,7 +155,7 @@ final class TranscriptView: NSView {
     }
 
     renderer.sentFile = { file in
-      ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in textView.quickLook([$0 as NSURL], at: 0) } }
+      ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in fileActions.menuItems(for: [$0], keeping: Self.fileCommands) } }
     }
 
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size) }
@@ -567,8 +574,7 @@ final class TranscriptView: NSView {
     }
 
     let entries = [(String(localized: .transcriptShowInViewer), #selector(showFile(_:)), file), (source?.title ?? "", #selector(copySource(_:)), source?.text)]
-
-    return entries.compactMap { title, action, text in
+    let items = entries.compactMap { title, action, text -> NSMenuItem? in
       guard let text else { return nil }
 
       let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
@@ -576,6 +582,9 @@ final class TranscriptView: NSView {
       item.representedObject = text
       return item
     }
+    guard let url = file.flatMap(fileOfLink) else { return items }
+
+    return items + [.separator()] + fileActions.menuItems(for: [url], keeping: Self.fileCommands)
   }
 
   @objc private func showFile(_ sender: NSMenuItem) {

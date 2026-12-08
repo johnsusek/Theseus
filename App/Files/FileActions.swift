@@ -12,6 +12,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
     (.filesQuickLook, #selector(quickLookFiles(_:))),
     nil,
     (.changesReveal, #selector(revealFiles(_:))),
+    (.filesRevealInSidebar, #selector(revealFilesInSidebar(_:))),
     (.changesCopyPath, #selector(copyFilePaths(_:))),
     nil,
     (.filesRename, #selector(renameFile(_:))),
@@ -27,6 +28,10 @@ final class FileActions: NSObject, NSMenuItemValidation {
   var selection: () -> [URL] = { [] }
   var open: ([URL]) -> Void = { urls in for url in urls { NSWorkspace.shared.open(url) } }
   var quickLook: ([URL]) -> Void = { _ in }
+  /// Selects an item in the Files sidebar; nil leaves Reveal in Sidebar out, as the sidebar's own menu does.
+  var revealInSidebar: ((URL) -> Void)?
+  /// Whether the Files sidebar lists an item, so it can be revealed there.
+  var sidebarHolds: (URL) -> Bool = { _ in false }
   var beginRename: (URL) -> Void = { _ in }
   /// The folder a new file or folder goes in, given the items the command acts on.
   var newItemParent: ([URL]) -> URL? = { urls in urls.last?.deletingLastPathComponent() }
@@ -34,15 +39,26 @@ final class FileActions: NSObject, NSMenuItemValidation {
   /// and its name should be edited next.
   var onPlace: (URL, URL?) -> Void = { _, _ in }
 
-  func menuItems(for urls: [URL]) -> [NSMenuItem] {
-    Self.contextItems.map { entry in
-      guard let (title, action) = entry else { return .separator() }
+  /// The context menu's items for `urls`, only the commands in `kept` when given.
+  func menuItems(for urls: [URL], keeping kept: Set<Selector>? = nil) -> [NSMenuItem] {
+    let entries = Self.contextItems.filter { entry in
+      guard let action = entry?.1 else { return true }
 
-      let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+      return kept?.contains(action) != false && (action != #selector(revealFilesInSidebar(_:)) || revealInSidebar != nil)
+    }
+    // A separator stays only between two groups that both kept a command.
+    let groups = entries.split { $0 == nil }.filter { !$0.isEmpty }
 
-      item.target = self
-      item.representedObject = urls
-      return item
+    return groups.enumerated().flatMap { index, group in
+      let items = group.compactMap(\.self).map { title, action in
+        let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+
+        item.target = self
+        item.representedObject = urls
+        return item
+      }
+
+      return index == 0 ? items : [.separator()] + items
     }
   }
 
@@ -55,6 +71,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
     switch menuItem.action {
     case #selector(newFile(_:)), #selector(newFolder(_:)): return newItemParent(targets(menuItem)) != nil
     case #selector(renameFile(_:)): return count == 1
+    case #selector(revealFilesInSidebar(_:)): return count == 1 && targets(menuItem).allSatisfy { sidebarHolds($0) && FileManager.default.fileExists(atPath: $0.path) }
+    case #selector(openFiles(_:)), #selector(quickLookFiles(_:)), #selector(revealFiles(_:)): return count > 0 && targets(menuItem).allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
     default: return count > 0
     }
   }
@@ -64,6 +82,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
   @objc func quickLookFiles(_ sender: Any?) { quickLook(targets(sender)) }
 
   @objc func revealFiles(_ sender: Any?) { NSWorkspace.shared.activateFileViewerSelecting(targets(sender)) }
+
+  @objc func revealFilesInSidebar(_ sender: Any?) { targets(sender).first.map { revealInSidebar?($0) } }
 
   @objc func copyFilePaths(_ sender: Any?) {
     NSPasteboard.general.clearContents()

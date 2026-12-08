@@ -82,6 +82,16 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onReply = { [unowned self] text in send(text) }
     content.transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
     content.transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
+    content.transcript.fileOfLink = { [unowned self] link in
+      if let url = link as? URL, [sessionLinkScheme, toggleScheme].contains(url.scheme) { return nil }
+
+      guard let target = FilePaths.target(ofLink: link, in: folder) else { return nil }
+
+      return FileManager.default.fileExists(atPath: target.path) ? target : FilePaths.inSubfolder(target, of: folder) ?? target
+    }
+    content.transcript.fileActions.window = { [unowned self] in window }
+    content.transcript.fileActions.revealInSidebar = { [unowned self] url in host.revealInSidebar(url) }
+    content.transcript.fileActions.sidebarHolds = { [unowned self] url in host.files.holds(url) }
     content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
@@ -805,7 +815,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return true
     }
 
-    let url = FileManager.default.fileExists(atPath: target.path) ? target : FilePaths.inSubfolder(target, of: folder) ?? target
+    let url = content.transcript.fileOfLink(link) ?? target
     var isFolder: ObjCBool = false
 
     if !FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) {

@@ -490,6 +490,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if sessionPicker.isViewLoaded { sessionPicker.show(roots, style: pickerStyle) }
   }
 
+  /// Shows the Files sidebar with `url` selected, opening the folders that hold it.
+  func revealInSidebar(_ url: URL) {
+    split.showSidebar(.files)
+    files.reveal(url)
+  }
+
   /// Menu commands and buttons with no target reach the conversation on screen, whichever view has focus.
   override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
     if let current, let target = current.target(forAction: action) { return target }

@@ -217,6 +217,9 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     if pending.renames { beginRename(node) }
   }
 
+  /// Whether `url` is inside the project the tree lists.
+  func holds(_ url: URL) -> Bool { url.standardizedFileURL.path.hasPrefix(rootPath + "/") }
+
   /// Selects a file of the project, opening the folders that hold it.
   func reveal(_ url: URL) {
     let path = url.standardizedFileURL.path
