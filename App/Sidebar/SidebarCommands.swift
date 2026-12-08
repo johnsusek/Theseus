@@ -66,15 +66,15 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
   }
 
   /// A window's sidebar: the shared style with the window's message age.
-  convenience init(sidebar filters: WindowFilters) {
+  convenience init(sidebar viewSettings: ProjectViewSettings) {
     self.init(get: {
       var style = SidebarSettings.shared.style
-      style.messageAge = filters.messageAge
+      style.messageAge = viewSettings.messageAge
       return style
     }, set: { style in
       var shared = style
       shared.messageAge = nil
-      filters.messageAge = style.messageAge
+      viewSettings.messageAge = style.messageAge
 
       if shared != SidebarSettings.shared.style { SidebarSettings.shared.style = shared }
     })

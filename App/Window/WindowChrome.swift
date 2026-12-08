@@ -16,6 +16,7 @@ extension NSToolbarItem.Identifier {
   static let nextUnread = NSToolbarItem.Identifier("nextUnread")
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let sidebarFilter = NSToolbarItem.Identifier("sidebarFilter")
+  static let transcriptLevel = NSToolbarItem.Identifier("transcriptLevel")
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
@@ -25,7 +26,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge, before the files sidebar's toggle.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .uncommitted, .servers, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .uncommitted, .servers, .transcriptLevel, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle, .inspectorTrackingSeparator, .flexibleSpace, .filesToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -126,6 +127,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .nextUnread { return nextUnreadItem() }
 
+    if itemIdentifier == .transcriptLevel { return transcriptLevelItem() }
+
     if itemIdentifier == .sidebarOrder || itemIdentifier == .sidebarFilter {
       let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
       item.showsIndicator = false
@@ -156,6 +159,25 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.toolTip = title
     item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
     item.action = action
+    return item
+  }
+
+  /// View > Transcript's levels as a pull-down.
+  private func transcriptLevelItem() -> NSToolbarItem {
+    let title = String(localized: .menuViewTranscript)
+    let item = NSMenuToolbarItem(itemIdentifier: .transcriptLevel)
+    let levels: [(LocalizedStringResource, TranscriptLevel)] = [(.menuViewTranscriptNormal, .normal), (.menuViewTranscriptVerbose, .verbose), (.menuViewTranscriptEverything, .everything)]
+    item.label = title
+    item.toolTip = title
+    item.image = NSImage(systemSymbolName: "text.line.3.summary", accessibilityDescription: title)
+    item.showsIndicator = false
+    item.menu = NSMenu(title: title)
+
+    for (name, level) in levels {
+      let entry = item.menu.addItem(withTitle: String(localized: name), action: #selector(ProjectSplitController.showTranscriptLevel(_:)), keyEquivalent: "")
+      entry.tag = level.rawValue
+    }
+
     return item
   }
 

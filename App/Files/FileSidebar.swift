@@ -26,7 +26,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   static let skippedNames: Set<String> = [".git", ".DS_Store"]
   let root: URL
   let rootPath: String
-  let filters: WindowFilters
+  let viewSettings: ProjectViewSettings
   let git: UncommittedFiles
   let outline = FileOutlineView()
   let panelControl = QuickLook()
@@ -62,8 +62,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     set { UserDefaults.standard.set(newValue.sorted(), forKey: expandedKey) }
   }
 
-  init(root: URL, filters: WindowFilters, git: UncommittedFiles) {
-    self.filters = filters
+  init(root: URL, viewSettings: ProjectViewSettings, git: UncommittedFiles) {
+    self.viewSettings = viewSettings
     self.git = git
     self.root = root.standardizedFileURL
     rootPath = self.root.path
@@ -115,9 +115,9 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.menu?.delegate = self
     connectActions()
     keepCurrent(self) { sidebar in
-      guard sidebar.filters.changedFilesOnly != sidebar.changedOnly else { return }
+      guard sidebar.viewSettings.changedFilesOnly != sidebar.changedOnly else { return }
 
-      sidebar.changedOnly = sidebar.filters.changedFilesOnly
+      sidebar.changedOnly = sidebar.viewSettings.changedFilesOnly
       sidebar.reloadFiltered()
     }
     keepCurrent(self) { sidebar in

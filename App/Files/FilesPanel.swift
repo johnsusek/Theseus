@@ -5,8 +5,8 @@ final class FilesPanel: NSViewController {
   let files: FileSidebar
   private let filterBar = SidebarFilterBar()
 
-  init(root: URL, filters: WindowFilters, git: UncommittedFiles) {
-    files = FileSidebar(root: root, filters: filters, git: git)
+  init(root: URL, viewSettings: ProjectViewSettings, git: UncommittedFiles) {
+    files = FileSidebar(root: root, viewSettings: viewSettings, git: git)
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -30,6 +30,6 @@ final class FilesPanel: NSViewController {
       filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       filterBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
     ])
-    filterBar.show(query: files.query, sortMenu: nil) { [unowned self] in (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files.filters.changedFilesOnly) }
+    filterBar.show(query: files.query, sortMenu: nil) { [unowned self] in (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files.viewSettings.changedFilesOnly) }
   }
 }

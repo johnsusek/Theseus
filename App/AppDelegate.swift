@@ -226,7 +226,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       guard project == workspace.scratchDirectory || FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder) && isFolder.boolValue else { return nil }
 
       let host = ProjectWindowController(app: self, project: project)
-      host.restore(entry)
       windows.append(host)
       return (host, entry)
     }

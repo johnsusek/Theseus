@@ -82,10 +82,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
     keepCurrent(self) { $0.refreshSidebar() }
     keepCurrent(self) { $0.retitle() }
-    keepCurrent(self) { host in
-      _ = (host.split.filters.messageAge, host.split.filters.changedFilesOnly)
-      host.app.saveWindows()
-    }
     NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
     inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
       // Local monitors run on the main thread.
@@ -423,7 +419,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     case .viewer: conversation.viewer.wantsShown
     case .bottomPanel: panel.isShown
     case .files: split.showsFiles
-    case .changedFiles: split.showsFiles && split.filters.changedFilesOnly
+    case .changedFiles: split.showsFiles && split.viewSettings.changedFilesOnly
     case .sidebar: !split.sidebarItem.isCollapsed
     }
   }
@@ -504,13 +500,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// What a relaunch needs to open the window again as it is now.
   var saved: SavedWindow {
-    SavedWindow(project: project.path, session: current?.restorableSessionId, messageAge: split.filters.messageAge, changedFilesOnly: split.filters.changedFilesOnly, frame: window?.frame ?? .zero)
-  }
-
-  /// Takes the filters the window had at quit, before its conversation shows.
-  func restore(_ saved: SavedWindow) {
-    split.filters.messageAge = saved.messageAge
-    split.filters.changedFilesOnly = saved.changedFilesOnly
+    SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero)
   }
 
   func windowDidMove(_ notification: Notification) {
@@ -577,7 +567,7 @@ final class ProjectSplitController: NSSplitViewController {
   private static let showsFilesKey = "ProjectsShowingFiles"
   private let project: URL
   let sidebar = SessionSidebar()
-  let filters = WindowFilters()
+  let viewSettings: ProjectViewSettings
   let uncommitted: UncommittedFiles
   let container: SidebarContainer
   let slot: ConversationSlot
@@ -593,9 +583,10 @@ final class ProjectSplitController: NSSplitViewController {
   init(project: URL, servers: WindowServers, runner: PreviewServers) {
     self.project = project
     slot = ConversationSlot(project: project, servers: servers, runner: runner)
-    container = SidebarContainer(sessions: sidebar, commands: SessionListCommands(sidebar: filters))
+    viewSettings = ProjectViewSettings.of(project)
+    container = SidebarContainer(sessions: sidebar, commands: SessionListCommands(sidebar: viewSettings))
     uncommitted = UncommittedFiles(root: project)
-    filesPanel = FilesPanel(root: project, filters: filters, git: uncommitted)
+    filesPanel = FilesPanel(root: project, viewSettings: viewSettings, git: uncommitted)
     sidebarItem = NSSplitViewItem(sidebarWithViewController: container)
     contentItem = NSSplitViewItem(viewController: slot)
     filesItem = NSSplitViewItem(inspectorWithViewController: filesPanel)
@@ -680,30 +671,42 @@ final class ProjectSplitController: NSSplitViewController {
   /// The toolbar's uncommitted item: the files sidebar narrowed to the changed files, or closed when it already shows them. Closing
   /// takes the filter off again unless the user put it on.
   @objc func showUncommitted(_ sender: Any?) {
-    if !filesItem.isCollapsed, filters.changedFilesOnly {
-      if filteredByUncommitted { filters.changedFilesOnly = false }
+    if !filesItem.isCollapsed, viewSettings.changedFilesOnly {
+      if filteredByUncommitted { viewSettings.changedFilesOnly = false }
 
       filteredByUncommitted = false
       return toggleInspector(sender)
     }
 
-    if !filters.changedFilesOnly {
-      filters.changedFilesOnly = true
+    if !viewSettings.changedFilesOnly {
+      viewSettings.changedFilesOnly = true
       filteredByUncommitted = true
     }
 
     if filesItem.isCollapsed { toggleInspector(sender) }
   }
 
+  /// View > Transcript and the toolbar's Transcript menu, for every conversation in the project.
+  @objc func showTranscriptLevel(_ sender: NSMenuItem) {
+    guard let level = TranscriptLevel(rawValue: sender.tag) else { return }
+
+    viewSettings.transcriptLevel = level
+  }
+
   /// Narrows the files sidebar to the files git has changes to, or shows every file again.
   @objc func toggleChangedFiles(_ sender: Any?) {
     filteredByUncommitted = false
-    filters.changedFilesOnly.toggle()
+    viewSettings.changedFilesOnly.toggle()
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+    if item.action == #selector(showTranscriptLevel(_:)) {
+      (item as? NSMenuItem)?.state = item.tag == viewSettings.transcriptLevel.rawValue ? .on : .off
+      return true
+    }
+
     if item.action == #selector(toggleChangedFiles(_:)) {
-      (item as? NSMenuItem)?.state = filters.changedFilesOnly ? .on : .off
+      (item as? NSMenuItem)?.state = viewSettings.changedFilesOnly ? .on : .off
       return !filesItem.isCollapsed
     }
 
@@ -727,11 +730,9 @@ final class ShownModel {
   }
 }
 
-/// A project window open at quit: its project, the session it showed once that had a turn, its filters and frame.
+/// A project window open at quit: its project, the session it showed once that had a turn, and its frame.
 struct SavedWindow: Codable {
   var project: String
   var session: String?
-  var messageAge: Int?
-  var changedFilesOnly: Bool
   var frame: CGRect
 }

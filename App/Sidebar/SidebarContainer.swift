@@ -1,12 +1,39 @@
 import AppKit
 import Observation
 
-/// A project window's own filters for its two sidebars, which a relaunch brings back with the window.
+/// A project's sidebar filters and transcript level, shared by its windows and remembered across launches.
 @MainActor @Observable
-final class WindowFilters {
+final class ProjectViewSettings {
   /// Hours since a session's last message, nil for any time.
-  var messageAge: Int?
-  var changedFilesOnly = false
+  var messageAge: Int? { didSet { save() } }
+  var changedFilesOnly = false { didSet { save() } }
+  var transcriptLevel = TranscriptLevel.normal { didSet { save() } }
+  @ObservationIgnored private let key: String
+  private static var projects: [String: ProjectViewSettings] = [:]
+
+  static func of(_ project: URL) -> ProjectViewSettings {
+    if let settings = projects[project.path] { return settings }
+
+    let settings = ProjectViewSettings(project: project)
+    projects[project.path] = settings
+    return settings
+  }
+
+  private init(project: URL) {
+    key = "ProjectViewSettings \(project.path)"
+    let stored = UserDefaults.standard.dictionary(forKey: key) ?? [:]
+    messageAge = stored["messageAge"] as? Int
+    changedFilesOnly = stored["changedFilesOnly"] as? Bool ?? false
+    transcriptLevel = (stored["transcriptLevel"] as? Int).flatMap(TranscriptLevel.init) ?? .normal
+  }
+
+  private func save() {
+    var stored: [String: Any] = ["changedFilesOnly": changedFilesOnly, "transcriptLevel": transcriptLevel.rawValue]
+
+    if let messageAge { stored["messageAge"] = messageAge }
+
+    UserDefaults.standard.set(stored, forKey: key)
+  }
 }
 
 /// A project window's left sidebar: the session list over the filter bar.

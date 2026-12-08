@@ -90,6 +90,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.prompt.bar.meter.action = #selector(showContext(_:))
 
     wirePicks()
+    keepCurrent(self) { controller in
+      let level = ProjectViewSettings.of(controller.project).transcriptLevel
+
+      if controller.content.transcript.level != level { controller.content.transcript.level = level }
+    }
 
     content.historyPage.history.onOpen = { [unowned self] picked in
       content.showsHistory = false
@@ -491,12 +496,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.answerOldestRequest(allow: false)
   }
 
-  @objc func showTranscriptLevel(_ sender: NSMenuItem) {
-    guard let level = TranscriptLevel(rawValue: sender.tag) else { return }
-
-    content.transcript.level = level
-  }
-
   // MARK: History
 
   /// Keeps the history current while it shows. A pass that finds it hidden reads nothing, which ends the loop.
@@ -750,9 +749,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return content.transcript.oldestRequestKind != nil
     case #selector(toggleHistory(_:)):
       menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuHistoryShowAll)
-      return true
-    case #selector(showTranscriptLevel(_:)):
-      menuItem.state = menuItem.tag == content.transcript.level.rawValue ? .on : .off
       return true
     default:
       return true

@@ -135,9 +135,9 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),
       .separator(),
       menu(.menuViewTranscript, [
-        item(.menuViewTranscriptNormal, #selector(ConversationController.showTranscriptLevel(_:)), tag: TranscriptLevel.normal.rawValue),
-        item(.menuViewTranscriptVerbose, #selector(ConversationController.showTranscriptLevel(_:)), tag: TranscriptLevel.verbose.rawValue),
-        item(.menuViewTranscriptEverything, #selector(ConversationController.showTranscriptLevel(_:)), tag: TranscriptLevel.everything.rawValue)
+        item(.menuViewTranscriptNormal, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.normal.rawValue),
+        item(.menuViewTranscriptVerbose, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.verbose.rawValue),
+        item(.menuViewTranscriptEverything, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.everything.rawValue)
       ]),
       menu(.menuViewFontSize, [
         item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseTranscriptFontSize(_:)), "+"),
