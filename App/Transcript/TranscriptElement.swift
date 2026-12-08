@@ -257,6 +257,8 @@ let previewToolName = "mcp__Claude_Browser__preview_start"
 
 /// The desktop app's tool that draws HTML or SVG in the conversation, which the transcript draws in place of its row.
 let widgetToolName = "mcp__visualize__show_widget"
+/// How Theseus refuses a form of several questions when the user types a reply in the prompt instead, ahead of their words.
+let ownWordsPrefix = "The user answered in their own words instead of picking options: "
 
 /// The desktop app's own turn tools, in sessions it ran: its `wrap_up` reads as a card like Theseus's, and its task list call has no row.
 /// An earlier turn's `wrap_up` leaves its question as a row.
@@ -945,6 +947,10 @@ struct TranscriptBuilder {
 
         if call.name == "AskUserQuestion", call.status == .completed {
           entries.append(.question(id: callId, call: call))
+        } else if call.name == "AskUserQuestion", let words = call.result?.text, words.hasPrefix(ownWordsPrefix) {
+          // A reply typed in the prompt reads as the user's message under the question it answered.
+          entries.append(.question(id: callId, call: call))
+          entries.append(.prompt(id: "\(callId)/reply", text: String(words.dropFirst(ownWordsPrefix.count)), images: [], origin: nil, handback: nil))
         } else if call.name == "SendUserFile", call.status == .completed {
           entries.append(.sentFile(id: callId, call: call))
         } else if call.name == "ReportFindings", call.status == .completed {
@@ -1236,11 +1242,12 @@ struct TranscriptBuilder {
       return (text: text, header: item["header"]?.string ?? text, answer: answers[text]?.string ?? answers[text]?.array?.compactMap(\.string).joined(separator: ", "))
     }
 
-    // The CLI fills in this answer for a question the user skipped by sending a message.
-    if questions.contains(where: { $0.answer.map(EnglishMarkers.isUnanswered) == true }) {
+    // The CLI fills in this answer for a question the user skipped by sending a message; Theseus refuses the form for a reply typed in the prompt.
+    if questions.contains(where: { $0.answer.map(EnglishMarkers.isUnanswered) == true }) || call.result?.text.hasPrefix(ownWordsPrefix) == true {
       var row = row(id: id, name: call.name, input: call.input, call: call, context: context)
       row.verb = "Asked " + questions.map { "\u{201C}\($0.header)\u{201D}" }.joined(separator: ", ")
       row.target = ""
+      row.state = .completed
       row.note = "Replied in chat"
       built.elements.append(TranscriptElement(id: id, kind: .tool(row)))
 

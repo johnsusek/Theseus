@@ -361,7 +361,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     if attachments.isEmpty, let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
       let questions = question.questions
-      let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: "The user answered in their own words instead of picking options: \(text)")
+      let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: ownWordsPrefix + text)
       if let code { pick(code.favorite, failure: String(localized: .shortcodeApplyFailed)) }
 
       content.transcript.followBottom()
