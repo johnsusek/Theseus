@@ -186,6 +186,7 @@ targets:
       - path: App/Viewer/ViewerQuickLookView.swift
       - path: App/Viewer/ViewerSourceView.swift
       - path: App/Viewer/ViewerTabs.swift
+      - path: App/Widget/WidgetGuide.swift
     dependencies:
       - package: ClaudeEngine
         product: ClaudeEngine

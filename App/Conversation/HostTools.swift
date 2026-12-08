@@ -186,7 +186,7 @@ enum HostTools {
       }
     ]
 
-    return [HostServer(name: serverName, tools: tools), BrowserTools.server(for: session, app: app)]
+    return [HostServer(name: serverName, tools: tools), BrowserTools.server(for: session, app: app), WidgetTools.server(for: session)]
   }
 }
 

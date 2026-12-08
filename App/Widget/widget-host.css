@@ -2,7 +2,7 @@
   --surface-0: #f5f4ed; --surface-1: #faf9f5; --surface-2: #ffffff; --surface-3: #ffffff;
   --text-primary: #141413; --text-secondary: #5e5d59; --text-muted: #87867f;
   --text-accent: #185fa5; --text-danger: #a32d2d; --text-success: #3b6d11; --text-warning: #854f0b;
-  --bg-accent: #e6f1fb; --bg-danger: #fcebeb; --bg-success: #eaf3de; --bg-warning: #faeeda;
+  --bg-neutral: rgba(20, 20, 19, 0.05); --bg-accent: #e6f1fb; --bg-danger: #fcebeb; --bg-success: #eaf3de; --bg-warning: #faeeda;
   --border: rgba(20, 20, 19, 0.12); --border-strong: rgba(20, 20, 19, 0.22); --border-stronger: rgba(20, 20, 19, 0.34);
   --border-accent: #85b7eb; --border-danger: #f09595; --border-success: #97c459; --border-warning: #ef9f27;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; --font-voice: "New York", Georgia, serif; --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -16,7 +16,7 @@
   --surface-0: #1f1e1d; --surface-1: #262624; --surface-2: #30302e; --surface-3: #3a3a37;
   --text-primary: #faf9f5; --text-secondary: #c2c0b6; --text-muted: #9c9a92;
   --text-accent: #85b7eb; --text-danger: #f09595; --text-success: #97c459; --text-warning: #ef9f27;
-  --bg-accent: #0c447c; --bg-danger: #791f1f; --bg-success: #27500a; --bg-warning: #633806;
+  --bg-neutral: rgba(250, 249, 245, 0.06); --bg-accent: #0c447c; --bg-danger: #791f1f; --bg-success: #27500a; --bg-warning: #633806;
   --border: rgba(250, 249, 245, 0.14); --border-strong: rgba(250, 249, 245, 0.26); --border-stronger: rgba(250, 249, 245, 0.4);
   --border-accent: #378add; --border-danger: #e24b4a; --border-success: #639922; --border-warning: #ba7517;
   color-scheme: dark;
@@ -28,6 +28,7 @@ body { font: 16px/1.7 var(--font-sans); color: var(--text-primary); -webkit-font
 h1, h2, h3 { color: var(--text-primary); font-weight: 500; }
 h1 { font-size: 22px; } h2 { font-size: 18px; } h3 { font-size: 16px; }
 a { color: var(--text-accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 button { font: 14px var(--font-sans); color: var(--text-primary); background: transparent; border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 6px 12px; cursor: pointer; }
 button:hover { background: var(--surface-1); }
