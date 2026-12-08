@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
   private(set) lazy var viewerStore = ViewerStore(directory: workspace.recordsURL.deletingLastPathComponent())
   let localArtifacts = LocalArtifacts()
+  let triggers = Triggers()
   private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
   private var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
   private var conversations: [ConversationController] { windows.flatMap(\.conversations) }
@@ -44,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     previewServers.onFailure = { [unowned self] server in announce(server) }
     previewServers.stopLeftovers()
     localArtifacts.startAll()
+    triggers.start()
 
     // The Dock badge counts the sessions that need input.
     keepCurrent(self) { app in

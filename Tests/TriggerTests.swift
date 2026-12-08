@@ -1,0 +1,122 @@
+import Foundation
+import Testing
+
+@Suite struct TriggerTests {
+  private let path = "/Users/someone/Code/App/.claude/triggers/briefing.md"
+  private var calendar: Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "America/New_York")!
+    return calendar
+  }
+
+  private func date(_ text: String) -> Date {
+    let format = DateFormatter()
+    format.calendar = calendar
+    format.timeZone = calendar.timeZone
+    format.locale = Locale(identifier: "en_US_POSIX")
+    format.dateFormat = "yyyy-MM-dd HH:mm"
+    return format.date(from: text)!
+  }
+
+  @Test func parsesFrontmatterAndBody() throws {
+    let text = """
+      ---
+      name: Morning briefing
+      on: schedule
+      every: weekday
+      at: 07:30
+      model: haiku
+      allow: Read, Edit(ledger/**)
+      gate: scripts/has-news.sh
+      notify: true
+      ---
+
+      Write the briefing.
+      """
+    let file = try TriggerFile.parse(text, path: path)
+
+    #expect(file.name == "Morning briefing")
+    #expect(file.model == "haiku")
+    #expect(file.allow == ["Read", "Edit(ledger/**)"])
+    #expect(file.gate == "scripts/has-news.sh")
+    #expect(file.notify)
+    #expect(file.permissionMode == "dontAsk")
+    #expect(file.prompt == "Write the briefing.")
+    #expect(file.project.path == "/Users/someone/Code/App")
+    #expect(file.event == .schedule(.cron(Cron("30 7 * * 1-5")!)))
+  }
+
+  @Test func namesFromTheFileAndResolvesRelativePaths() throws {
+    let file = try TriggerFile.parse("---\non: file\npath: inbox\n---\nFile it.", path: path)
+
+    #expect(file.name == "briefing")
+    #expect(file.event == .file(URL(filePath: "/Users/someone/Code/App/inbox")))
+  }
+
+  @Test func reportsProblems() {
+    #expect(throws: TriggerFile.Problem.noFrontmatter) { try TriggerFile.parse("Just a prompt", path: path) }
+    #expect(throws: TriggerFile.Problem.missingKey("on")) { try TriggerFile.parse("---\nname: x\n---\n", path: path) }
+    #expect(throws: TriggerFile.Problem.missingKey("every")) { try TriggerFile.parse("---\non: schedule\n---\n", path: path) }
+    #expect(throws: TriggerFile.Problem.badValue(key: "at", value: "7")) { try TriggerFile.parse("---\non: schedule\nevery: day\nat: 7\n---\n", path: path) }
+    #expect(throws: TriggerFile.Problem.badValue(key: "cron", value: "61 * * * *")) { try TriggerFile.parse("---\non: schedule\ncron: 61 * * * *\n---\n", path: path) }
+    #expect(throws: TriggerFile.Problem.badValue(key: "permission-mode", value: "yolo")) { try TriggerFile.parse("---\non: manual\npermission-mode: yolo\n---\n", path: path) }
+  }
+
+  @Test func compilesEveryToCron() throws {
+    #expect(try Schedule(["every": "hour", "at": ":15"]) == .cron(Cron("15 * * * *")!))
+    #expect(try Schedule(["every": "day", "at": "6:05"]) == .cron(Cron("5 6 * * *")!))
+    #expect(try Schedule(["every": "week", "at": "9:00", "day": "Friday"]) == .cron(Cron("0 9 * * 5")!))
+    #expect(throws: TriggerFile.Problem.badValue(key: "day", value: "someday")) { try Schedule(["every": "week", "at": "9:00", "day": "someday"]) }
+  }
+
+  @Test func findsTheNextCronTime() {
+    let weekdays = Cron("30 7 * * 1-5")!
+
+    // 2026-12-04 is a Friday.
+    #expect(weekdays.next(after: date("2026-12-04 07:00"), calendar: calendar) == date("2026-12-04 07:30"))
+    #expect(weekdays.next(after: date("2026-12-04 07:30"), calendar: calendar) == date("2026-12-07 07:30"))
+    #expect(Cron("*/20 * * * *")!.next(after: date("2026-12-04 10:41"), calendar: calendar) == date("2026-12-04 11:00"))
+    #expect(Cron("0 0 1 1 *")!.next(after: date("2026-12-04 10:41"), calendar: calendar) == date("2027-01-01 00:00"))
+    // Both day fields restricted: the 1st or any Sunday.
+    #expect(Cron("0 9 1 * 0")!.next(after: date("2026-12-04 10:00"), calendar: calendar) == date("2026-12-06 09:00"))
+    #expect(Cron("0 9 * * 7")!.next(after: date("2026-12-04 10:00"), calendar: calendar) == date("2026-12-06 09:00"))
+  }
+
+  @Test func runsOnceForEveryMissedTime() {
+    let daily = Schedule.cron(Cron("0 7 * * *")!)
+    let armed = date("2026-12-01 12:00")
+    let now = date("2026-12-04 10:00")
+
+    #expect(daily.due(armedAt: armed, runs: [], now: now, calendar: calendar) == date("2026-12-04 07:00"))
+
+    let ran = TriggerRun(cause: .schedule, scheduledFor: date("2026-12-04 07:00"), started: date("2026-12-04 07:00"), outcome: .succeeded)
+    #expect(daily.due(armedAt: armed, runs: [ran], now: now, calendar: calendar) == nil)
+    #expect(daily.due(armedAt: date("2026-12-04 08:00"), runs: [], now: now, calendar: calendar) == nil)
+    // Nothing older than seven days is caught up.
+    #expect(daily.due(armedAt: date("2026-01-01 00:00"), runs: [], now: now, calendar: calendar) == date("2026-12-04 07:00"))
+  }
+
+  @Test func onceFiresOnlyOnce() {
+    let once = Schedule.once(date("2026-12-04 09:00"))
+    let ran = TriggerRun(cause: .schedule, scheduledFor: date("2026-12-04 09:00"), started: date("2026-12-04 09:00"), outcome: .succeeded)
+
+    #expect(once.due(armedAt: date("2026-12-01 00:00"), runs: [], now: date("2026-12-04 10:00"), calendar: calendar) == date("2026-12-04 09:00"))
+    #expect(once.due(armedAt: date("2026-12-01 00:00"), runs: [ran], now: date("2026-12-04 10:00"), calendar: calendar) == nil)
+    #expect(once.next(after: date("2026-12-04 10:00")) == nil)
+  }
+
+  @Test func storeKeepsRegistryRunsAndRequests() throws {
+    let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)", directoryHint: .isDirectory))
+    var registry = TriggerRegistry()
+    registry.triggers[path] = TriggerRegistry.Entry(hash: "abc", armedAt: Date(timeIntervalSince1970: 1_800_000_000))
+    try store.writeRegistry(registry)
+    let run = TriggerRun(cause: .request, started: Date(timeIntervalSince1970: 1_800_000_000), outcome: .succeeded, session: "s1")
+    try store.writeRuns([run], for: path)
+    try store.requestRun(path)
+
+    #expect(store.readRegistry() == registry)
+    #expect(store.readRuns(path) == [run])
+    #expect(store.takeRequests() == [TriggerRequest(path: path)])
+    #expect(store.takeRequests().isEmpty)
+  }
+}

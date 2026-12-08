@@ -73,6 +73,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
+    sidebar.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
+    sidebar.onRun = { [unowned self] run in
+      guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
+
+      app.showConversation(session, in: self)
+    }
     sidebar.commandTarget = self
     files.onPreview = { [unowned self] url in current?.showInViewer(.file(url, preview: true)) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self, planMeter: { [unowned self] in planMeter })
@@ -488,8 +494,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshSidebar() } }
     }
 
-    let roots = app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []
-    sidebar.show(roots, style: style)
+    let triggers = app.triggers.items(in: project)
+    let runSessions = Set(triggers.flatMap { $0.runs.compactMap(\.session) })
+    let roots = (app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []).filter { !runSessions.contains($0.id) }
+    sidebar.show(roots, style: style, triggers: triggers, agentOn: app.triggers.agentStatus == .enabled)
 
     if sessionPicker.isViewLoaded { sessionPicker.show(roots, style: pickerStyle) }
   }

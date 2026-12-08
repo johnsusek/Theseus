@@ -216,7 +216,8 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
     item(.menuSessionFastMode, #selector(ConversationController.toggleFastMode(_:))),
     sessionSubmenu(.menuSessionPermissionMode, .mode),
     .separator(),
-    item(.menuSessionPromptSuggestions, #selector(AppDelegate.togglePromptSuggestions(_:)))
+    item(.menuSessionPromptSuggestions, #selector(AppDelegate.togglePromptSuggestions(_:))),
+    item(.menuSessionPauseAllTriggers, #selector(AppDelegate.togglePauseAllTriggers(_:)))
   ]
 
   window.items = [
@@ -297,6 +298,8 @@ extension AppDelegate: NSMenuItemValidation {
       menuItem.state = GeneralSettings.shared.promptSuggestions ? .on : .off
       menuItem.toolTip = String(localized: .conversationSettingsPromptSuggestionsHelp)
     }
+
+    if menuItem.action == #selector(togglePauseAllTriggers(_:)) { menuItem.state = triggers.registry.pausedAll ? .on : .off }
 
     return true
   }

@@ -1,0 +1,124 @@
+import AppKit
+
+/// A trigger's sidebar row. One object per file, so the outline sees the same item across reloads.
+final class TriggerRow {
+  var item: TriggerItem
+
+  init(_ item: TriggerItem) { self.item = item }
+}
+
+/// One run under its trigger's row.
+final class TriggerRunRow {
+  var run: TriggerRun
+
+  init(_ run: TriggerRun) { self.run = run }
+}
+
+/// What a trigger row says under its name: a problem, its arming, or when it next runs.
+@MainActor
+func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> String {
+  if item.runs.first?.outcome == .running { return TriggerRun.Outcome.running.title }
+
+  switch item.state {
+  case .problem(let problem): return problem.localizedDescription
+  case .unarmed: return String(localized: .triggerStateUnarmed)
+  case .edited: return String(localized: .triggerStateEdited)
+  case .paused: return String(localized: .triggerStatePaused)
+  case .armed: break
+  }
+
+  guard agentOn else { return String(localized: .triggerStateAgentOff) }
+
+  switch item.file?.event {
+  case .schedule:
+    guard let next = item.next else { return String(localized: .triggerStateDone) }
+
+    return String(localized: .triggerStateNext(time: next.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))))
+  case .file(let target): return String(localized: .triggerStateWatching(name: target.lastPathComponent))
+  case .manual, nil: return String(localized: .triggerStateManual)
+  }
+}
+
+/// A trigger's row: a symbol for its event, its name, and its state on a second line.
+final class TriggerCell: NSTableCellView {
+  static let identifier = NSUserInterfaceItemIdentifier("TriggerCell")
+  private let symbol = NSImageView()
+  private let name = NSTextField(labelWithString: "")
+  private let state = NSTextField(labelWithString: "")
+
+  init() {
+    super.init(frame: .zero)
+    identifier = Self.identifier
+    state.textColor = .secondaryLabelColor
+
+    for label in [name, state] {
+      label.lineBreakMode = .byTruncatingTail
+      label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    }
+
+    let text = NSStackView(views: [name, state])
+    text.orientation = .vertical
+    text.alignment = .leading
+    text.spacing = 1
+    let row = NSStackView(views: [symbol, text])
+    row.alignment = .centerY
+    row.spacing = 6
+    row.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(row)
+    symbol.setContentHuggingPriority(.required, for: .horizontal)
+    NSLayoutConstraint.activate([
+      row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+      row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
+      row.centerYAnchor.constraint(equalTo: centerYAnchor)
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("TriggerCell is built in code") }
+
+  func show(_ item: TriggerItem, agentOn: Bool) {
+    let symbolName: String
+
+    switch item.file?.event {
+    case .schedule: symbolName = "clock"
+    case .file: symbolName = "folder"
+    case .manual, nil: symbolName = "bolt"
+    }
+
+    symbol.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
+    symbol.contentTintColor = item.state == .armed && agentOn ? .controlAccentColor : .tertiaryLabelColor
+    name.stringValue = item.name
+    state.stringValue = triggerStateText(item, agentOn: agentOn)
+    toolTip = item.path
+  }
+}
+
+/// A run's row: its outcome and when it started, with the model's last reply as the tooltip.
+final class TriggerRunCell: NSTableCellView {
+  static let identifier = NSUserInterfaceItemIdentifier("TriggerRunCell")
+  private let label = NSTextField(labelWithString: "")
+
+  init() {
+    super.init(frame: .zero)
+    identifier = Self.identifier
+    label.lineBreakMode = .byTruncatingTail
+    label.translatesAutoresizingMaskIntoConstraints = false
+    textField = label
+    addSubview(label)
+    NSLayoutConstraint.activate([
+      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+      label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
+      label.centerYAnchor.constraint(equalTo: centerYAnchor)
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("TriggerRunCell is built in code") }
+
+  func show(_ run: TriggerRun) {
+    let time = run.started.formatted(date: .abbreviated, time: .shortened)
+    label.stringValue = String(localized: .triggerRunRow(outcome: run.outcome.title, time: time))
+    label.textColor = run.outcome == .failed || run.outcome == .blocked ? .systemRed : run.session == nil ? .secondaryLabelColor : .labelColor
+    toolTip = run.summary
+  }
+}
