@@ -19,6 +19,8 @@ final class ViewerContent: NSView {
   private var pages: [LivePage] = []
   /// The view a swipe slides, and its frame before the swipe.
   private var swiping: (view: NSView, frame: NSRect)?
+  /// The opaque card under the swiped view, so what it reveals does not show through it.
+  private let swipeCard = NSBox()
 
   init() {
     super.init(frame: .zero)
@@ -29,6 +31,15 @@ final class ViewerContent: NSView {
       view.isHidden = true
       addSubview(view)
     }
+
+    clipsToBounds = true
+    swipeCard.boxType = .custom
+    swipeCard.borderWidth = 0
+    swipeCard.fillColor = .windowBackgroundColor
+    swipeCard.wantsLayer = true
+    swipeCard.shadow = NSShadow()
+    swipeCard.shadow?.shadowBlurRadius = 8
+    swipeCard.shadow?.shadowColor = .black.withAlphaComponent(0.25)
   }
 
   @available(*, unavailable)
@@ -98,10 +109,12 @@ final class ViewerContent: NSView {
     guard let shown = subviews.last(where: { !$0.isHidden }) else { return }
 
     swiping = (shown, shown.frame)
+    swipeCard.frame = bounds
+    addSubview(swipeCard, positioned: .below, relativeTo: shown)
     guard case .home(let items, let images, let thumbnails) = behind else { return }
 
     home.show(items, images: images, thumbnails: thumbnails)
-    addSubview(home, positioned: .below, relativeTo: shown)
+    addSubview(home, positioned: .below, relativeTo: swipeCard)
     home.isHidden = false
   }
 
@@ -110,12 +123,14 @@ final class ViewerContent: NSView {
     guard let swiping else { return }
 
     swiping.view.frame.origin.x = swiping.frame.origin.x + amount * bounds.width
+    swipeCard.frame.origin.x = amount * bounds.width
   }
 
   func endSwipe() {
     guard let swiping else { return }
 
     swiping.view.frame = swiping.frame
+    swipeCard.removeFromSuperview()
     self.swiping = nil
 
     if swiping.view !== home { home.isHidden = true }
