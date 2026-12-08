@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let triggers = Triggers()
   private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
   private var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
-  private var conversations: [ConversationController] { windows.flatMap(\.conversations) }
+  var conversations: [ConversationController] { windows.flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private lazy var accountMenus = AccountMenuDelegate(workspace: workspace)

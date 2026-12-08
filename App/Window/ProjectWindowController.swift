@@ -69,6 +69,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
+    sidebar.onBlur = { [unowned self] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
     sidebar.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     sidebar.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
@@ -146,7 +147,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     previous?.setShown(false)
 
-    if let id = previous?.session?.id { SidebarSettings.shared.readInView.remove(id) }
+    // While the list has focus, a session read there keeps its rank, so arrowing on does not reorder the rows underfoot.
+    if !keepsFocus, let id = previous?.session?.id { SidebarSettings.shared.readInView.remove(id) }
 
     split.slot.show(conversation.content)
     conversation.setShown(true)

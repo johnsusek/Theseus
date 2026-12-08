@@ -100,7 +100,8 @@ final class SidebarSettings {
   var showsFilterBar = UserDefaults.standard.object(forKey: "ShowsSidebarFilterBar") as? Bool ?? true {
     didSet { UserDefaults.standard.set(showsFilterBar, forKey: "ShowsSidebarFilterBar") }
   }
-  /// Sessions marked read while on screen keep their unread rank until another session replaces them or the app moves to the background.
+  /// Sessions marked read while on screen keep their unread rank until another session replaces them, or the sidebar loses focus if
+  /// it opened them, or the app moves to the background.
   var readInView: Set<String> = []
 
   /// The sessions popover draws its rows as the sidebar does.

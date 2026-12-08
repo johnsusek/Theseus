@@ -12,6 +12,8 @@ private final class SidebarHeader {
 /// A conversation window's sidebar, with subsessions under their parent. A plain click or Return opens a single selection.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
   var onOpen: (Session) -> Void = { _ in }
+  /// The list lost keyboard focus, so rows it held in place may move.
+  var onBlur: () -> Void = {}
   var onTrigger: (TriggerItem) -> Void = { _ in }
   var onRun: (TriggerRun) -> Void = { _ in }
   weak var commandTarget: AnyObject?
@@ -76,7 +78,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.target = self
     outline.action = #selector(clickRow(_:))
     outline.onReturn = { [unowned self] in openSelection() }
-    outline.onResign = { [unowned self] in if !outline.isFocused, outline.numberOfSelectedRows <= 1 { selectCurrent() } }
+    outline.onResign = { [unowned self] in
+      guard !outline.isFocused else { return }
+
+      onBlur()
+      if outline.numberOfSelectedRows <= 1 { selectCurrent() }
+    }
     outline.setAccessibilityLabel(String(localized: .sidebarSessions))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
