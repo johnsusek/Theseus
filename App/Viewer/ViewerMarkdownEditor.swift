@@ -31,7 +31,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       return GeometryReader { geometry in
         let configuration = configuration(for: geometry.size.width)
 
-        NativeTextViewWrapper(text: text, configuration: configuration, fontName: NSFont.systemFont(ofSize: 0).fontName, fontSize: 14, documentId: documentId, onLinkActivation: follow, onBuildContextMenu: { menu, _ in
+        NativeTextViewWrapper(text: text, configuration: configuration, fontName: NSFont.systemFont(ofSize: 0).fontName, fontSize: TranscriptSettings.shared.size, documentId: documentId, onLinkActivation: follow, onBuildContextMenu: { menu, _ in
           let items = menuItems()
 
           if !items.isEmpty { menu.addItem(.separator()) }
@@ -56,10 +56,12 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       return true
     }
 
+    /// Lays the text out like the transcript: a centered column `TranscriptView.columnWidth` wide, with the side margin also above it.
     private func configuration(for width: CGFloat) -> MarkdownEditorConfiguration {
-      let gutter = min(24, width / 4)
+      let margin = min(TranscriptView.columnMargin, width / 4)
       var configuration = ViewerMarkdownEditor.configuration
-      configuration.textInsets.horizontal = max(gutter, (width - 840) / 2)
+      configuration.textInsets.horizontal = max(margin, (width - TranscriptView.columnWidth) / 2)
+      configuration.textInsets.vertical = margin
       configuration.services.images = ViewerMarkdownImages.Provider(images: images, revision: document.imageRevision)
       return configuration
     }
@@ -69,11 +71,12 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
     var configuration = MarkdownEditorConfiguration.default
     configuration.services.syntaxHighlighter = HighlightJSBridge()
     configuration.extensions = [HTMLExtension(), StrikethroughExtension(), AlertExtension(), FootnoteExtension(), EmojiExtension(aliases: emojiAliases)]
-    configuration.textInsets.vertical = 64
     configuration.paragraph = ParagraphStyle(spacingFactor: 0.25, lineHeightExtraSpacing: 4, blankLineHeight: 10)
     configuration.headings.topSpacingEm = [0, 1, 0.8, 0.65, 0.5, 0.4]
     configuration.headings.bottomSpacing = 0
     configuration.lists.extraLineHeight = 4
+    configuration.lists.indentPerLevel = 16
+    configuration.lists.bulletScale = 1.4
     configuration.table = TableStyle(cellInsets: TextInsets(horizontal: 12, vertical: 8.5), topSpacing: 0)
     configuration.spellChecking = .init(continuousSpellChecking: false, grammarChecking: false, automaticSpellingCorrection: false)
     return configuration
