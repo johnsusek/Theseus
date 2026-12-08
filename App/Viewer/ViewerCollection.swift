@@ -14,16 +14,26 @@ final class ViewerCollectionView: NSCollectionView {
   /// Whether the selection draws in the accent color: the view takes keystrokes in the key window.
   var isEmphasized: Bool { window?.isKeyWindow == true && window?.firstResponder === self }
 
+  private let clickAlongside = ClickAlongside()
+
+  // A click recognizer instead of a mouseDown override, which would turn off the collection view's own selection gestures.
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    let click = NSClickGestureRecognizer(target: self, action: #selector(clicked(_:)))
+    click.delegate = clickAlongside
+    addGestureRecognizer(click)
+  }
+
+  required init?(coder: NSCoder) { fatalError("ViewerCollectionView is built in code") }
+
   isolated deinit {
     for observer in keyObservers { NotificationCenter.default.removeObserver(observer) }
   }
 
-  override func mouseDown(with event: NSEvent) {
-    let index = indexPathForItem(at: convert(event.locationInWindow, from: nil))
+  @objc private func clicked(_ click: NSClickGestureRecognizer) {
+    guard let index = indexPathForItem(at: click.location(in: self)), NSApp.currentEvent?.modifierFlags.intersection([.command, .shift, .control]).isEmpty != false else { return }
 
-    super.mouseDown(with: event)
-
-    if let index, event.modifierFlags.intersection([.command, .shift, .control]).isEmpty { onClick(index) }
+    onClick(index)
   }
 
   override func keyDown(with event: NSEvent) {
@@ -156,4 +166,9 @@ final class ViewerSectionHeader: NSView, NSCollectionViewElement {
 
   /// Clicks on it land on the empty space around the items.
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+/// Lets the item click recognizer run alongside the collection view's own selection recognizers.
+private final class ClickAlongside: NSObject, NSGestureRecognizerDelegate {
+  func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: NSGestureRecognizer) -> Bool { true }
 }
