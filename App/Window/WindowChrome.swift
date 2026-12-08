@@ -184,7 +184,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       let count = split.uncommitted.paths.count
       let summary = count == 1 ? String(localized: .toolbarUncommittedOne) : String(localized: .toolbarUncommittedMany(count: count))
       item.isHidden = count == 0
-      item.image = countImage(count, symbol: "document.text", label: summary)
+      item.image = countImage(count, symbol: "text.document", label: summary)
       item.toolTip = summary
     }
     return item
