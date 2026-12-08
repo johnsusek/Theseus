@@ -216,7 +216,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(title)@ (Command-D)"
+            "value": "%(title)@ (Command-Escape)"
           }
         }
       }
@@ -3406,7 +3406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deny (Command-D)"
+            "value": "Deny (Command-Escape)"
           }
         }
       }

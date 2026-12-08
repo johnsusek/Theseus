@@ -201,12 +201,20 @@ extension ProjectWindowController: NSMenuItemValidation {
   /// Session > Archive and the sidebar's context menu.
   @objc func toggleArchived(_ sender: Any?) {
     let sessions = commandSessions(sender)
+    let shown = current?.session
+    let listed = sidebar.listedSessions
+    let index = listed.firstIndex { $0 === shown } ?? 0
+    let remaining = { (session: Session) in !sessions.contains { $0 === session } }
+    let next = listed[index...].first(where: remaining) ?? listed[..<index].last(where: remaining)
+
     toggleFlag(sender, \.isArchived, failure: String(localized: .sidebarArchiveFailed), set: app.workspace.setArchived)
 
-    // When this archived the conversation on screen, the sidebar no longer lists it, so the window goes back.
-    guard let shown = current?.session, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
+    // When this archived the conversation on screen, the sidebar no longer lists it, so like Mail the window moves to the
+    // session below it, or above it when it was last, or goes back.
+    guard let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
+    guard let next else { return leave() }
 
-    leave()
+    app.showConversation(next, in: self)
   }
 
   /// Session > Rename… and the sidebar's context menu: a sheet with the title to edit. An empty title goes back to the CLI's own.
