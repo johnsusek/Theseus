@@ -14,10 +14,10 @@ struct PromptPicks: Equatable {
 /// and Send or Stop at the trailing edge.
 final class PromptBar: NSView, NSMenuDelegate {
   static let height = 28.0
-  let attach = NSButton()
-  let send = NSButton()
+  let attach = SymbolButton()
+  let send = SymbolButton()
   /// How full the context is. A click opens its popover.
-  let meter = NSButton()
+  let meter = SymbolButton()
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuSessionModel)
   private let effort = PromptBar.pullDown(.effort, label: .menuSessionEffort)

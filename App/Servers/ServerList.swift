@@ -183,9 +183,9 @@ final class ServerCellView: NSTableCellView {
 
   private let mark = NSImageView()
   private let name = NSTextField(labelWithString: "")
-  private let openButton = NSButton()
-  private let logButton = NSButton()
-  private let runButton = NSButton()
+  private let openButton = SymbolButton()
+  private let logButton = SymbolButton()
+  private let runButton = SymbolButton()
 
   init() {
     super.init(frame: .zero)

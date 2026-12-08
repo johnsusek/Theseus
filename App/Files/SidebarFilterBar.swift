@@ -137,7 +137,7 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
 }
 
 /// The bar's buttons take Tab from its field even while keyboard navigation is off in System Settings.
-private final class TabStopButton: NSButton {
+private final class TabStopButton: SymbolButton {
   override var acceptsFirstResponder: Bool { isEnabled }
   override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
 }

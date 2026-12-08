@@ -3,10 +3,8 @@ import AppKit
 /// A small borderless symbol button for the transcript's code blocks and turn footers.
 @MainActor
 private func symbolButton(_ symbol: String, label: String, target: AnyObject, action: Selector) -> NSButton {
-  let button = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(), target: target, action: action)
-  button.isBordered = false
+  let button = SymbolButton(symbol: symbol, label: label, target: target, action: action)
   button.contentTintColor = .secondaryLabelColor
-  button.toolTip = label
   button.frame.size = NSSize(width: 22, height: 18)
   return button
 }

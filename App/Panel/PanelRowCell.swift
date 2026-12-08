@@ -116,14 +116,11 @@ final class PanelRowView: NSTableRowView {
   }
 }
 
-/// A small symbol button for the panel, bordered while the pointer is over it.
+/// A small symbol-only button for the panel.
 @MainActor
 func panelButton(_ symbol: String, _ title: String, target: AnyObject?, action: Selector) -> NSButton {
-  let button = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: title) ?? NSImage(), target: target, action: action)
-
-  button.bezelStyle = .accessoryBarAction
-  button.showsBorderOnlyWhileMouseInside = true
+  let button = SymbolButton(symbol: symbol, label: title, target: target, action: action)
   button.controlSize = .small
-  button.toolTip = title
+  button.contentTintColor = .secondaryLabelColor
   return button
 }
