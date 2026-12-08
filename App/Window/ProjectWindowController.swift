@@ -76,7 +76,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       app.showConversation(session, in: self)
     }
     sidebar.commandTarget = self
-    files.onPreview = { [unowned self] url in current?.showInViewer(.file(url, preview: true)) }
+    files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self, planMeter: { [unowned self] in planMeter })
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }

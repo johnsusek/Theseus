@@ -8,8 +8,8 @@ import WebKit
 enum ViewerTarget {
   /// A page, by an address or a file path.
   case page(String)
-  /// A file, in the preview tab when `preview`, which the next preview takes over.
-  case file(URL, preview: Bool = false)
+  /// A file.
+  case file(URL)
 }
 
 /// A conversation's Viewer: its tabs, what the conversation keeps for the start page, and the few pages that are loaded. A tab whose
@@ -192,7 +192,7 @@ final class Viewer: NSObject {
       for entry in state.tabs {
         let item = entry.id == ViewerTabs.homeId ? ViewerTabs.homeItem : tabItem(entry.id)
 
-        group.open(item, preview: entry.id == state.preview, selecting: false)
+        group.open(item, selecting: false)
       }
 
       tabs.group = group
@@ -215,7 +215,7 @@ final class Viewer: NSObject {
 
     guard let sessionId else { return }
 
-    store[sessionId] = ViewerState(opened: opened, tabs: open.filter { !$0.isPinned }.map(entry), preview: tabs.group.previewID, selection: tabs.selection)
+    store[sessionId] = ViewerState(opened: opened, tabs: open.filter { !$0.isPinned }.map(entry), selection: tabs.selection)
   }
 
   /// A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
@@ -374,15 +374,6 @@ final class Viewer: NSObject {
     await viewController.confirmClosingFileDrafts(viewController.dirtyFileDraftURLs, in: window)
   }
 
-  func fileDraftDidChange() {
-    updateFileDraftIndicators()
-    guard let id = tabs.group.previewID, let item = item(id), dirtyFileDraftURL(for: id) != nil else { return }
-
-    tabs.group.promote(id)
-    keep(item.entry)
-    save()
-  }
-
   private func fileURL(for id: String) -> URL? {
     guard let item = item(id), item.kind == .file else { return nil }
 
@@ -404,7 +395,7 @@ final class Viewer: NSObject {
     return drafts.first { $0.path == url.path || $0.standardizedFileURL == url.standardizedFileURL }
   }
 
-  private func updateFileDraftIndicators() {
+  func updateFileDraftIndicators() {
     let drafts = viewController.dirtyFileDraftURLs
 
     for tab in tabs.group.items {
@@ -417,25 +408,20 @@ final class Viewer: NSObject {
   // MARK: Showing
 
   /// Shows a page or a file and brings the Viewer on screen, without taking the keyboard. What the user opens is kept for the start
-  /// page, except a file in the preview tab.
+  /// page.
   func show(_ target: ViewerTarget) {
     switch target {
     case .page(let address):
       guard let url = BrowserAddress.url(from: address, in: folder) else { return NSSound.beep() }
 
       open(url, reloads: false)
-    case .file(let url, let preview):
+    case .file(let url):
       let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
 
       if !tabs.contains(entry.id) { places[entry.id] = entry }
 
-      if !preview { keep(entry) }
-
-      let priorPreview = tabs.group.previewID
-      tabs.open(tabItem(entry.id), preview: preview)
-
-      if let priorPreview, !tabs.contains(priorPreview) { releaseTabContents(priorPreview) }
-
+      keep(entry)
+      tabs.open(tabItem(entry.id))
       present(entry.id)
     }
 

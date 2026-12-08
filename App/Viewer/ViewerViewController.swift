@@ -56,7 +56,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     content.file.onDraftChange = { [unowned self] in
       guard let viewer else { return }
 
-      viewer.fileDraftDidChange()
+      viewer.updateFileDraftIndicators()
       strip.group = viewer.tabs.group
     }
     content.file.onFind = { [unowned self] sender in performTextFinderAction(sender) }
@@ -66,7 +66,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     findBar.onFind = { [unowned self] text, backwards in find(text, backwards: backwards) }
     findBar.onClose = { [unowned self] in closeFind() }
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
-    content.home.onOpenImage = { [unowned self] url in viewer?.show(.file(url, preview: true)) }
+    content.home.onOpenImage = { [unowned self] url in viewer?.show(.file(url)) }
     content.home.menuForItem = { [unowned self] id in
       let menu = NSMenu()
 

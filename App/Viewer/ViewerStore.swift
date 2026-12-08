@@ -6,7 +6,6 @@ struct ViewerState: Codable, Equatable {
   var opened: [ViewerEntry] = []
   /// The open tabs in order, the start page's by its id alone.
   var tabs: [ViewerEntry] = []
-  var preview: String?
   var selection: String?
 }
 

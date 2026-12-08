@@ -19,7 +19,7 @@ final class FileNode {
 }
 
 /// The project's files as an outline. Folders list when first expanded and follow their changes on disk; expanded folders are
-/// remembered per project, and filtering leaves them as they were. Selecting a file previews it, Return or a double-click opens it
+/// remembered per project, and filtering leaves them as they were. Selecting a file shows it in the Viewer, Return or a double-click opens it
 /// and Space shows the selection in Quick Look, which follows the selection. Files git has changes to carry a dot, as do the folders holding them, and
 /// git-ignored and hidden items are dimmed.
 final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
@@ -31,7 +31,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   let outline = FileOutlineView()
   let panelControl = QuickLook()
   let actions = FileActions()
-  var onPreview: (URL) -> Void = { _ in }
+  var onSelect: (URL) -> Void = { _ in }
   private(set) var listings: [String: [FileNode]] = [:]
   private var watchers: [String: Task<Void, Never>] = [:]
   /// Files git has changes to and the folders holding them.
@@ -47,7 +47,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private var ignored: Set<String> = []
   private var ignoreRefresh: Task<Void, Never>?
   private var isActive = false
-  /// True while the tree reloads rows or selects a file the Viewer shows, so the selection doesn't preview.
+  /// True while the tree reloads rows or selects a file the Viewer shows, so the selection doesn't show it again.
   private var isReloading = false
   /// A folder or file to select once it lists, and whether to start renaming it.
   var pendingSelection: (path: String, renames: Bool)?
@@ -397,7 +397,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     let nodes = selectedNodes
     guard nodes.count == 1, let node = nodes.first, !node.isFolder else { return }
 
-    onPreview(node.url)
+    onSelect(node.url)
   }
 
   @objc private func openClicked(_ sender: Any?) {

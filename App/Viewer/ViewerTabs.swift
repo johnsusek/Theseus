@@ -28,14 +28,14 @@ struct ViewerTabs {
     group.open(Self.homeItem)
   }
 
-  mutating func open(_ item: TabItem, preview: Bool = false, selecting: Bool = true) {
+  mutating func open(_ item: TabItem, selecting: Bool = true) {
     closed.removeAll { $0 == item.id }
 
     guard selecting, isHomeSelected, !contains(item.id), let home = group.items.firstIndex(where: { $0.id == Self.homeId }) else {
-      return group.open(item, preview: preview, selecting: selecting)
+      return group.open(item, selecting: selecting)
     }
 
-    group.open(item, preview: preview)
+    group.open(item)
     group.close(Self.homeId)
     group.move(item.id, to: home)
     fromHome.insert(item.id)
