@@ -158,14 +158,14 @@ enum SearchResults {
     return before.isLowercase && at.isUppercase
   }
 
-  /// Files under `root` whose name holds every typed word, leaving out `skipped` names and `ignored` paths, up to `limit` of them.
+  /// Files, not folders, under `root` whose name holds every typed word, leaving out `skipped` names and `ignored` paths, up to `limit` of them.
   static func files(_ typed: String, root: URL, skipped: Set<String>, ignored: Set<String>, limit: Int = 20) -> [URL] {
     let words = self.words(typed)
     var found: [URL] = []
     guard !words.isEmpty else { return found }
 
     walkNames(root: root, skipped: skipped, ignored: ignored) { url, _ in
-      if words.allSatisfy({ url.lastPathComponent.localizedStandardContains($0) }) { found.append(url) }
+      if words.allSatisfy({ url.lastPathComponent.localizedStandardContains($0) }), (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true { found.append(url) }
 
       return found.count < limit
     }

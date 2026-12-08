@@ -19,13 +19,15 @@ final class Search {
     indexer = SearchIndexer(directory: app.workspace.recordsURL.deletingLastPathComponent(), progress: progress)
   }
 
-  /// Indexes now, and a few seconds after the sessions change. Changes while a pass waits join it, so a busy session elsewhere
+  /// Indexes now, and a few seconds after the sessions or trigger files change. Changes while a pass waits join it, so a busy session elsewhere
   /// cannot hold the index back.
   func start() {
     Task { [indexer] in await indexer.setUp { Task { @MainActor [weak self] in self?.schedule() } } }
 
     keepCurrent(self) { search in
       for session in search.app.workspace.projects.flatMap(\.sessions) { _ = (session.updatedAt, SidebarStatus(session), session.title) }
+
+      _ = search.app.triggers.revision
 
       search.schedule()
     }
@@ -63,7 +65,7 @@ final class Search {
   /// Every session that is not a subagent and not mid-turn, with its subagents.
   private func sources() -> [SearchSource] {
     func agents(of session: Session) -> [SearchSource.Agent] {
-      session.children.filter { $0.agent != nil }.flatMap { child in
+      session.children.filter { $0.agent != nil }.sorted { $0.id < $1.id }.flatMap { child in
         [SearchSource.Agent(id: child.id, toolUseId: child.agent?.toolUseId ?? "", title: child.rowTitle, file: child.transcriptFile)] + agents(of: child)
       }
     }
@@ -84,16 +86,16 @@ final class Search {
     return artifacts.map { artifact in
       let folder = artifact.folder.standardizedFileURL
       let project = projects.filter { folder.path.hasPrefix($0.path) }.max { $0.path.count < $1.path.count } ?? folder
-      return SearchNamed(target: .artifact(folder: folder.path), project: project, title: artifact.manifest.name, text: "\(artifact.manifest.name)\n\(folder.path)")
+      return SearchNamed(target: .artifact(folder: folder.path), project: project, title: artifact.manifest.name, text: folder.path)
     }
   }
 
+  /// Each project's trigger files by name and prompt; one that does not read is listed by its file name, as the Triggers list does.
   private nonisolated static func triggers(in projects: [URL]) -> [SearchNamed] {
     projects.flatMap { project in
-      TriggerFile.files(in: project).compactMap { url in
-        guard let file = try? TriggerFile.read(url).file else { return nil }
-
-        return SearchNamed(target: .trigger(file: url.path), project: project, title: file.name, text: file.prompt)
+      TriggerFile.files(in: project).map { url in
+        let file = try? TriggerFile.read(url).file
+        return SearchNamed(target: .trigger(file: url.path), project: project, title: file?.name ?? url.deletingPathExtension().lastPathComponent, text: file?.prompt ?? "")
       }
     }
   }

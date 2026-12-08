@@ -17,6 +17,8 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
   private let scroll = NSScrollView()
   private var lines: [Line] = []
   private var words: [String] = []
+  /// The field sends its text again when it loses the keyboard, which must not bring back a popover a result just closed.
+  private var lastTyped = ""
   /// The stored text of the rows fetched so far, for their snippets.
   private var texts: [SearchTarget: String] = [:]
   private var wanted: Set<SearchTarget> = []
@@ -74,8 +76,11 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
   func focus() { item.beginSearchInteraction() }
 
   @objc private func queryChanged(_ sender: NSSearchField) {
-    searching?.cancel()
     let typed = sender.stringValue
+    guard typed != lastTyped else { return }
+
+    lastTyped = typed
+    searching?.cancel()
     words = SearchResults.words(typed)
 
     guard !words.isEmpty else {
@@ -157,6 +162,12 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
   func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
     switch commandSelector {
     case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)):
+      // Down brings back the last results a pick or Esc closed.
+      if !popover.isShown, !lines.isEmpty, commandSelector == #selector(NSResponder.moveDown(_:)) {
+        popover.show(relativeTo: item.searchField.bounds, of: item.searchField, preferredEdge: .minY)
+        return true
+      }
+
       guard popover.isShown else { return false }
 
       let step = commandSelector == #selector(NSResponder.moveUp(_:)) ? -1 : 1
