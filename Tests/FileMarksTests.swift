@@ -26,7 +26,7 @@ struct FileMarksTests {
     #expect(paths == ["/Users/me/project/App/Tree.swift": .modified, "/Users/me/project/New.swift": .renamed, "/Users/me/project/notes/a.md": .added, "/Users/me/project/b.md": .added, "/Users/me/project/c.md": .deleted])
   }
 
-  @Test func searchKeepsMatchingFilesTheirFoldersAndMatchingFoldersWhole() throws {
+  @Test func searchKeepsMatchingFilesTheirFoldersAndMatchingFoldersWholeAndLeavesOutIgnored() throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
     defer { try? FileManager.default.removeItem(at: base) }
 
@@ -36,8 +36,8 @@ struct FileMarksTests {
       try Data().write(to: file)
     }
 
-    let found = matchingPaths("login", root: base, skipped: [".git"])
+    let found = matchingPaths("login", root: base, skipped: [".git"], ignored: [base.appending(path: "build").path])
 
-    #expect(found == Set(["App", "App/Login", "App/Login/View.swift", "Docs", "Docs/login.md", "build", "build/Login.o"].map { base.appending(path: $0).path }))
+    #expect(found == Set(["App", "App/Login", "App/Login/View.swift", "Docs", "Docs/login.md"].map { base.appending(path: $0).path }))
   }
 }

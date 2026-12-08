@@ -289,7 +289,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     return nodes
   }
 
-  /// Walks the project, git-ignored items included, for names containing `query` shortly after the last keystroke.
+  /// Walks the project, leaving out git-ignored items, for names containing `query` shortly after the last keystroke.
   private func find(_ query: String) {
     search?.cancel()
     guard !query.isEmpty else {
@@ -297,11 +297,11 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       return reloadFiltered()
     }
 
-    search = Task { [weak self, root, skipped = Self.skippedNames] in
+    search = Task { [weak self, root, ignored, skipped = Self.skippedNames] in
       try? await Task.sleep(for: .milliseconds(150))
       guard !Task.isCancelled else { return }
 
-      let found = await Task.detached { matchingPaths(query, root: root, skipped: skipped) }.value
+      let found = await Task.detached { matchingPaths(query, root: root, skipped: skipped, ignored: ignored) }.value
       guard !Task.isCancelled, let self else { return }
 
       matches = found
