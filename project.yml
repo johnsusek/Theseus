@@ -17,7 +17,7 @@ settings:
 packages:
   ClaudeEngine:
     url: https://github.com/johnsusek/ClaudeEngine
-    exactVersion: 0.8.0
+    exactVersion: 0.8.1
   Subprocess:
     url: https://github.com/swiftlang/swift-subprocess.git
     from: 1.0.2
@@ -29,7 +29,7 @@ packages:
     exactVersion: 0.3.0
   TabKit:
     url: https://github.com/johnsusek/TabKit
-    exactVersion: 0.2.0
+    exactVersion: 0.2.1
   HighlighterSwift:
     url: https://github.com/smittytone/HighlighterSwift.git
     exactVersion: 4.0.0
