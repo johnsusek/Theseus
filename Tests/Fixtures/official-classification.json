@@ -1916,10 +1916,9 @@
     "notPlanned": true
   },
   "flag:--thinking-display": {
-    "status": "ignored",
+    "status": "handled",
     "importance": "common",
-    "note": "The desktop app passes it. ClaudeEngine does not pass it.",
-    "planned": true
+    "note": "ClaudeEngine passes it too, in SessionOptions.swift; Theseus asks for summarized."
   },
   "flag:--token-file": {
     "status": "ignored",
