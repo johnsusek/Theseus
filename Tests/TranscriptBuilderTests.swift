@@ -808,6 +808,21 @@ struct TranscriptBuilderTests {
     #expect(shown == ["prompt(Go)", "tool(Ran a command)", "question(Which wallpaper? = Vivid)", "tool(Read sheet.png)", "reply(The crops)", "image(crops.png)", "tool(Asked \u{201C}Gradient\u{201D})"])
   }
 
+  @Test func sentFileRelativePathResolvesInTheSessionFolder() throws {
+    var builder = makeBuilder()
+    let elements = builder.elements(for: TranscriptInput(transcript: try transcript([
+      prompt("Show it"),
+      call("s1", "SendUserFile", ["files": ["docs/shot.png", "/tmp/crops.png"]]), returned("s1", "2 files delivered to user.")
+    ]), folder: URL(filePath: "/work/app/", directoryHint: .isDirectory)))
+    let paths = elements.compactMap { element -> String? in
+      guard case .image(let image) = element.kind else { return nil }
+
+      return image.path
+    }
+
+    #expect(paths == ["/work/app/docs/shot.png", "/tmp/crops.png"])
+  }
+
   @Test func openedPageShowsACardAboveItsCalls() throws {
     let picture = Data([1, 2, 3]).base64EncodedString()
     let content: JSONValue = [

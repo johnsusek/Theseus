@@ -1131,7 +1131,9 @@ struct TranscriptBuilder {
     case .sentFile(let id, let call):
       if let caption = call.input["caption"]?.string, !caption.allSatisfy(\.isWhitespace) { built.elements.append(TranscriptElement(id: "\(id)/caption", kind: .reply(caption))) }
 
-      for (index, path) in (call.input["files"]?.array ?? []).compactMap(\.string).enumerated() {
+      for (index, sent) in (call.input["files"]?.array ?? []).compactMap(\.string).enumerated() {
+        let path = context.folder.map { FilePaths.resolve(sent, in: $0).path } ?? sent
+
         if imageExtensions.contains(URL(filePath: path).pathExtension.lowercased()) {
           built.elements.append(TranscriptElement(id: "\(id)/\(index)", kind: .image(SentImage(id: "\(id)/\(index)", path: path)), spacing: 8))
         } else {
