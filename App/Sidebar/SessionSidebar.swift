@@ -11,6 +11,8 @@ private final class SidebarHeader {
 
 /// A conversation window's sidebar, with subsessions under their parent. A plain click or Return opens a single selection.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
+  /// Posted when the listed sessions change.
+  static let listChanged = Notification.Name("SessionSidebarListChanged")
   var onOpen: (Session) -> Void = { _ in }
   /// The list lost keyboard focus, so rows it held in place may move.
   var onBlur: () -> Void = {}
@@ -136,6 +138,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.reloadData()
     expand(rows.compactMap { $0 as? Session })
     isReloading = false
+    NotificationCenter.default.post(name: Self.listChanged, object: self)
 
     guard !selected.isEmpty else { return selectCurrent() }
 

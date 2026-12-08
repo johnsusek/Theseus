@@ -61,6 +61,7 @@ final class Viewer: NSObject {
     fileActions.sidebarHolds = { [unowned self] url in conversation.host.files.holds(url) }
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
+    NotificationCenter.default.addObserver(self, selector: #selector(sidebarListChanged), name: SessionSidebar.listChanged, object: nil)
     syncPins()
     keepCurrent(self) { viewer in
       _ = viewer.servers
@@ -85,11 +86,9 @@ final class Viewer: NSObject {
     return configured + orphans.map { ViewerServer(name: $0.name, address: $0.url.absoluteString, isRunning: true) }
   }
 
-  /// The tabs open in the project's other conversations that are not open here, the most recently active conversation's first.
+  /// The tabs open in the other conversations the window's sidebar lists that are not open here, the most recently active conversation's first.
   var elsewhere: [ViewerItem] {
-    let project = conversation.project.standardizedFileURL.path
-    let sessions = conversation.app.workspace.projects.first { $0.path.standardizedFileURL.path == project }?.sessions ?? []
-    let others = sessions.filter { $0.id != sessionId && !$0.isArchived }.sorted { $0.lastActive > $1.lastActive }
+    let others = conversation.host.sidebar.listedSessions.filter { $0.id != sessionId }.sorted { $0.lastActive > $1.lastActive }
     let entries: [ViewerEntry] = others.flatMap { store[$0.id]?.tabs ?? [] }
     var seen = Set(tabs.group.items.map(\.id))
 
@@ -103,6 +102,10 @@ final class Viewer: NSObject {
   /// Shows what the start page lists now, while it is selected.
   @objc private func refreshHome() {
     if tabs.isHomeSelected { viewController.refresh() }
+  }
+
+  @objc private func sidebarListChanged(_ notification: Notification) {
+    if notification.object as AnyObject? === conversation.host.sidebar { refreshHome() }
   }
 
   /// A pinned page that is cold here follows where another Viewer left it, so this Viewer's next save does not put the old address back.
