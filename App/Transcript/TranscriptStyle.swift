@@ -270,12 +270,24 @@ func lineDeltaText(added: Int, removed: Int, font: NSFont, isActive: Bool, isEmp
   return result
 }
 
-/// Thumbnails decoded once per image, at a size for the widest frame.
-@MainActor private let decodedThumbnails = NSCache<NSString, CGImage>()
+/// A decoded thumbnail and the bytes it came from.
+private final class DecodedThumbnail {
+  let data: Data
+  let image: CGImage
+
+  init(data: Data, image: CGImage) {
+    self.data = data
+    self.image = image
+  }
+}
+
+/// Thumbnails decoded once per image, at a size for the widest frame. Ids repeat across sessions and after a rewind, so a hit counts
+/// only when its bytes match.
+@MainActor private let decodedThumbnails = NSCache<NSString, DecodedThumbnail>()
 
 extension Thumbnail {
   @MainActor var image: CGImage? {
-    if let image = decodedThumbnails.object(forKey: id as NSString) { return image }
+    if let decoded = decodedThumbnails.object(forKey: id as NSString), decoded.data == data { return decoded.image }
 
     let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 320, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
     guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
@@ -283,7 +295,7 @@ extension Thumbnail {
       return nil
     }
 
-    decodedThumbnails.setObject(image, forKey: id as NSString)
+    decodedThumbnails.setObject(DecodedThumbnail(data: data, image: image), forKey: id as NSString)
     return image
   }
 }

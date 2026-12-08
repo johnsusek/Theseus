@@ -70,6 +70,16 @@ struct TranscriptRendererTests {
     #expect(text.attribute(.link, at: (text.string as NSString).range(of: "example").location, effectiveRange: nil) == nil)
   }
 
+  @Test func aThumbnailIdReusedWithOtherBytesDecodesItsOwnImage() throws {
+    func png(width: Int) throws -> Data {
+      let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 10, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+      return try #require(rep.representation(using: .png, properties: [:]))
+    }
+
+    #expect(Thumbnail(id: "3/prompt/0", data: try png(width: 20)).image?.width == 20)
+    #expect(Thumbnail(id: "3/prompt/0", data: try png(width: 40)).image?.width == 40)
+  }
+
   @Test func promptImagesSitAboveTheBubbleAtTheRightEdge() {
     var renderer = self.renderer
     renderer.promptImage = { images, index in sized(TranscriptStyle.promptImageSize(images[index])) }
