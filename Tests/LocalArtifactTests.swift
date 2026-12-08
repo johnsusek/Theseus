@@ -94,6 +94,7 @@ import Testing
 
   @Test func findsManifestsBelowRootsButNotInHiddenOrDependencyFolders() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "FindArtifacts-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
     let manifest = { (name: String) in Data("{\"name\":\"\(name)\",\"port\":4400}".utf8) }
 
     for (path, name) in [("", "Root"), ("a/b", "Nested"), ("node_modules/x", "Dependency"), (".hidden", "Hidden"), ("a/b/c/d", "Too deep")] {
