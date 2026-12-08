@@ -107,6 +107,13 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.selectRowIndexes([row], byExtendingSelection: false)
   }
 
+  func select(_ path: String) {
+    guard let row = rows.first(where: { $0.item.path == path }).map({ outline.row(forItem: $0) }), row >= 0 else { return }
+
+    outline.selectRowIndexes([row], byExtendingSelection: false)
+    outline.scrollRowToVisible(row)
+  }
+
   @objc private func clickRow(_ sender: Any?) {
     let row = outline.clickedRow
 

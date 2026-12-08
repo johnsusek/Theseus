@@ -1,0 +1,111 @@
+import ClaudeEngine
+import Foundation
+
+/// One turn's text as the collapsed transcript shows it, for the search index.
+struct TurnText: Equatable {
+  var turn: Int
+  var date: Date?
+  /// The turn's prompt, which a result row and system Spotlight show under the title.
+  var prompt: String
+  var text: String
+}
+
+/// What a transcript shows with every disclosure collapsed, by turn. Long prompts count whole; text only an opened row shows does not.
+enum SearchText {
+  /// Bumped whenever `turns(of:)` changes what it returns, which rebuilds the whole index.
+  static let version = 1
+  /// The most characters an index item holds. Spotlight stalls on items much larger than this.
+  static let partLimit = 8000
+
+  static func turns(of transcript: Transcript) -> [TurnText] {
+    var builder = TranscriptBuilder()
+    let elements = builder.elements(for: TranscriptInput(transcript: transcript))
+    var texts: [Int: [String]] = [:]
+    var prompts: [Int: String] = [:]
+
+    for element in elements {
+      guard let turn = element.turn, let text = text(of: element.kind), !text.isEmpty else { continue }
+
+      texts[turn, default: []].append(text)
+
+      if prompts[turn] == nil, case .prompt(let prompt, _, _, _, _) = element.kind { prompts[turn] = prompt }
+    }
+
+    return transcript.turns.compactMap { turn in
+      guard let lines = texts[turn.id] else { return nil }
+
+      return TurnText(turn: turn.id, date: turn.startedAt, prompt: prompts[turn.id] ?? "", text: lines.joined(separator: "\n"))
+    }
+  }
+
+  /// The words an element shows. Nil for what is only shown expanded, on hover or while a turn runs, and for pictures.
+  static func text(of kind: TranscriptElement.Kind) -> String? {
+    switch kind {
+    case .prompt(let text, _, let files, _, _):
+      return ([text] + files.map(\.lastPathComponent)).filter { !$0.isEmpty }.joined(separator: "\n")
+    case .notice(_, let text, _, _):
+      return text
+    case .reply(let markdown), .thought(let markdown):
+      return plain(markdown)
+    case .tool(let row):
+      return [row.verb, row.target].filter { !$0.isEmpty }.joined(separator: " ")
+    case .group(let row):
+      return row.summary
+    case .shell(let command, let output):
+      return [command, output].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+    case .question(let questions):
+      return questions.flatMap { [$0.question, $0.answer].compactMap { $0 } }.joined(separator: "\n")
+    case .review(let card):
+      return ([card.heading] + card.findings.map(\.title)).joined(separator: "\n")
+    case .ask(let question, _):
+      return question
+    case .page(let card):
+      return card.place
+    case .file(let sent):
+      return URL(filePath: sent.path).lastPathComponent
+    case .nextStep(let step):
+      return [step.recap, step.ask].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+    case .detail, .footer, .activity, .status, .permission, .tasks, .image, .widget, .sendNow:
+      return nil
+    }
+  }
+
+  /// Markdown as the words it shows: no fences, heading marks, emphasis or link targets, and a `<details>` link as its summary.
+  static func plain(_ markdown: String) -> String {
+    let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false).filter { line in
+      let trimmed = line.drop { $0 == " " }
+      return !trimmed.hasPrefix("```") && !trimmed.hasPrefix("~~~")
+    }
+    let source = lines.map { $0.replacing(/^\s{0,3}#{1,6}\s+/, with: "") }.joined(separator: "\n")
+    let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
+    let text = (try? AttributedString(markdown: source, options: options)).map { String($0.characters) } ?? source
+    return text.replacing("\u{25B8} ", with: "").replacing("\u{25BE} ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  /// `text` in pieces of at most `limit` characters, cut at line ends where it can be, each repeating the line before it.
+  static func parts(_ text: String, limit: Int = partLimit) -> [String] {
+    guard text.count > limit else { return [text] }
+
+    let lines = text.split(separator: "\n", omittingEmptySubsequences: false).flatMap { line in
+      stride(from: 0, to: max(line.count, 1), by: limit / 2).map { offset in String(line.dropFirst(offset).prefix(limit / 2)) }
+    }
+    var parts: [String] = []
+    var current: [String] = []
+    var count = 0
+
+    for line in lines {
+      if count + line.count > limit, let last = current.last {
+        parts.append(current.joined(separator: "\n"))
+        current = [last]
+        count = last.count + 1
+      }
+
+      current.append(line)
+      count += line.count + 1
+    }
+
+    if !current.isEmpty { parts.append(current.joined(separator: "\n")) }
+
+    return parts
+  }
+}

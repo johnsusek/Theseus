@@ -16,6 +16,7 @@ extension NSToolbarItem.Identifier {
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let sidebarFilter = NSToolbarItem.Identifier("sidebarFilter")
   static let transcriptLevel = NSToolbarItem.Identifier("transcriptLevel")
+  static let search = NSToolbarItem.Identifier("search")
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
@@ -25,7 +26,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .planUsage, .uncommitted, .servers, .transcriptLevel, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .search, .planUsage, .uncommitted, .servers, .transcriptLevel, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -37,6 +38,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private let backMenu = NSMenu()
   private let forwardMenu = NSMenu()
   private var toolbarShown: NSKeyValueObservation?
+  private lazy var search = SearchPopover(identifier: .search, host: host)
 
   init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, host: ProjectWindowController) {
     self.servers = servers
@@ -64,6 +66,18 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.toolTip = state.menu.title
     item.image = NSImage(systemSymbolName: state.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle", accessibilityDescription: state.menu.title)
     item.menu = state.menu
+  }
+
+  /// Edit > Find > Search All Projects: shows the toolbar and its search field when either is hidden, then types into the field.
+  func focusSearch() {
+    toolbar.isVisible = true
+
+    if !toolbar.items.contains(where: { $0.itemIdentifier == .search }) {
+      let after = toolbar.items.firstIndex { $0.itemIdentifier == .titleBreadcrumb }
+      toolbar.insertItem(withItemIdentifier: .search, at: after.map { $0 + 1 } ?? toolbar.items.count)
+    }
+
+    search.focus()
   }
 
   /// A long press on Back or Forward lists the conversations in that direction.
@@ -115,6 +129,16 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     }
 
     if let item = viewerToolbar.item(itemIdentifier, forToolbar: flag) { return item }
+
+    if itemIdentifier == .search {
+      guard flag else {
+        let item = NSSearchToolbarItem(itemIdentifier: itemIdentifier)
+        item.label = String(localized: .toolbarSearch)
+        return item
+      }
+
+      return search.item
+    }
 
     if itemIdentifier == .servers { return serversItem() }
 

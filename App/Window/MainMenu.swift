@@ -90,6 +90,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
       menu(.menuEditFind, [
         find(.menuFindFind, .showFindInterface, "f"),
         find(.menuFindFindAndReplace, .showReplaceInterface, "f", [.command, .option]),
+        item(.menuFindSearchAllProjects, #selector(ProjectWindowController.searchAllProjects(_:)), "f", [.command, .shift]),
         find(.menuFindFindNext, .nextMatch, "g"),
         find(.menuFindFindPrevious, .previousMatch, "g", [.command, .shift]),
         find(.menuFindUseSelectionForFind, .setSearchString, ""),

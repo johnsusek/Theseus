@@ -496,6 +496,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     files.reveal(url)
   }
 
+  @objc func searchAllProjects(_ sender: Any?) { chrome?.focusSearch() }
+
+  /// Shows the Triggers list with the trigger at `path` selected, and its file in the Viewer, as a click on it does.
+  func revealTrigger(_ path: String) {
+    split.showSidebar(.triggers)
+    split.container.triggers.select(path)
+    current?.showInViewer(.file(URL(filePath: path)))
+  }
+
   /// Menu commands and buttons with no target reach the conversation on screen, whichever view has focus.
   override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
     if let current, let target = current.target(forAction: action) { return target }

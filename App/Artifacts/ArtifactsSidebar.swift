@@ -84,6 +84,12 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     rebuild()
   }
 
+  func select(_ folder: String) {
+    selectedId = folder
+
+    if isViewLoaded { rebuild() }
+  }
+
   /// Filters the rows by the search and selects the picked row again when it is still listed.
   private func rebuild() {
     isReloading = true

@@ -54,6 +54,15 @@ final class ArtifactsWindowController: NSWindowController, NSWindowDelegate, NST
     if lastFetch == nil { fetch() }
   }
 
+  /// Opens the window on the artifact in `folder`.
+  func showArtifact(at folder: String) {
+    UserDefaults.standard.set(folder, forKey: Self.selectionKey)
+    sidebar.select(folder)
+    showWindow(nil)
+
+    if lastFetch != nil, let artifact = sidebar.selectedRow { show(artifact) }
+  }
+
   /// A window brought back after a minute searches again, so it follows artifacts made elsewhere.
   func windowDidBecomeKey(_ notification: Notification) {
     if let lastFetch, Date.now.timeIntervalSince(lastFetch) > 60 { fetch() }
@@ -79,7 +88,9 @@ final class ArtifactsWindowController: NSWindowController, NSWindowDelegate, NST
     let roots = app.workspace.projects.filter { !$0.isScratch }.map(\.path) + app.localArtifacts.servers.map(\.artifact.folder)
 
     fetching = Task {
-      sidebar.show(await Task.detached { findArtifacts(in: roots) }.value)
+      let found = await Task.detached { findArtifacts(in: roots) }.value
+      sidebar.show(found)
+      app.search.found(found)
 
       if let artifact = sidebar.selectedRow { show(artifact) }
 

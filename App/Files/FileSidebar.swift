@@ -44,7 +44,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   var query = "" {
     didSet { if query != oldValue { find(query) } }
   }
-  private var ignored: Set<String> = []
+  /// The git-ignored paths, which a name search leaves out.
+  private(set) var ignored: Set<String> = []
   private var ignoreRefresh: Task<Void, Never>?
   private var isActive = false
   /// True while the tree reloads rows or selects a file the Viewer shows, so the selection doesn't show it again.

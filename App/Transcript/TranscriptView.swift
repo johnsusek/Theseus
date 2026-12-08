@@ -610,6 +610,24 @@ final class TranscriptView: NSView {
     textView.scroll(NSPoint(x: 0, y: max(0, frame.minY - 8) - scrollView.contentInsets.top))
   }
 
+  func hasTurn(_ turn: Int) -> Bool { text.firstElement(of: turn) != nil }
+
+  /// Opens the Find bar on `query` with the first match from the start of `turn` selected, so Find Next walks on from there.
+  func find(_ query: String, from turn: Int) {
+    guard let element = text.firstElement(of: turn), let range = text.range(of: element.id, in: textView.textStorage?.length ?? 0) else { return }
+
+    let pasteboard = NSPasteboard(name: .find)
+    pasteboard.clearContents()
+    pasteboard.setString(query, forType: .string)
+    textView.setSelectedRange(NSRange(location: range.location, length: 0))
+
+    for action in [NSTextFinder.Action.showFindInterface, .nextMatch] {
+      let item = NSMenuItem()
+      item.tag = action.rawValue
+      textView.performTextFinderAction(item)
+    }
+  }
+
   /// Pins the view to the bottom again, for a prompt the user just sent.
   func followBottom() {
     isPinned = true

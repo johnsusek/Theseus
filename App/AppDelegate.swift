@@ -1,4 +1,5 @@
 import AppKit
+import CoreSpotlight
 import ClaudeWorkspace
 import UserNotifications
 
@@ -9,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var viewerStore = ViewerStore(directory: workspace.recordsURL.deletingLastPathComponent())
   let localArtifacts = LocalArtifacts()
   let triggers = Triggers()
+  private(set) lazy var search = Search(app: self)
   private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
   private var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
   var conversations: [ConversationController] { windows.flatMap(\.conversations) }
@@ -69,6 +71,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     _ = firstScan
     restoreWindows()
+
+    Task {
+      await firstScan.value
+      search.start()
+    }
+  }
+
+  /// A conversation turn, artifact or trigger picked in system Spotlight.
+  func application(_ application: NSApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+    Task {
+      await firstScan.value
+      _ = search.open(userActivity)
+    }
+    return userActivity.activityType == CSSearchableItemActionType
   }
 
   /// Sessions read while the app was active may take their read place in the sidebars now that nobody is looking.
@@ -183,16 +199,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   /// A new window of `project`, showing `session`'s conversation or a blank one.
-  func openWindow(for project: URL, session: Session? = nil) {
+  @discardableResult
+  func openWindow(for project: URL, session: Session? = nil) -> ProjectWindowController {
     let host = ProjectWindowController(app: self, project: project.standardizedFileURL)
 
     windows.append(host)
     host.show(ConversationController(app: self, host: host, session: session))
     host.open()
+    return host
   }
 
+  /// The project's frontmost window, or a new one.
+  func projectWindow(for project: URL) -> ProjectWindowController { window(for: project) ?? openWindow(for: project) }
+
   /// The frontmost window showing the project.
-  private func window(for project: URL) -> ProjectWindowController? {
+  func window(for project: URL) -> ProjectWindowController? {
     let path = project.standardizedFileURL.path
     let shown = windows.filter { $0.project.path == path }
 

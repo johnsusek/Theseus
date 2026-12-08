@@ -36,6 +36,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var applying = 0
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
   private var historyLoading: Task<Void, Never>?
+  /// The turn a search result asked for, shown once the history is on screen.
+  private var foundTurn: (turn: Int, query: String?)?
   private var historyRelease: Task<Void, Never>?
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?
@@ -348,6 +350,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     content.transcript.show(input, requests: requests, projectName: projectTitle(project, scratch: app.workspace.scratchDirectory))
     renderedTranscriptRevision = session.transcriptRevision
+    showFoundTurn()
 
     let context = ContextMeter(used: live?.contextUsage?.totalTokens ?? 0, max: live?.contextUsage?.maxTokens ?? 0)
     content.prompt.bar.context = context
@@ -856,6 +859,23 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.showsHistory = false
     content.transcript.showTurn(turn)
     window?.makeKeyAndOrderFront(nil)
+  }
+
+  /// Shows a turn a search found, with `query` in the Find bar, once the history is read.
+  func showFound(turn: Int, query: String?) {
+    foundTurn = (turn, query)
+    content.showsHistory = false
+    window?.makeKeyAndOrderFront(nil)
+    showFoundTurn()
+  }
+
+  private func showFoundTurn() {
+    guard let (turn, query) = foundTurn, !display.isLoadingHistory, content.transcript.hasTurn(turn) else { return }
+
+    foundTurn = nil
+    content.transcript.showTurn(turn)
+
+    if let query { content.transcript.find(query, from: turn) }
   }
 
   /// What takes a menu command or a targetless button's action while this conversation is on screen: the conversation, or its Viewer.

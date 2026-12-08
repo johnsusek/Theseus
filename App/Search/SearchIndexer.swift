@@ -1,0 +1,328 @@
+@preconcurrency import CoreSpotlight
+import ClaudeEngine
+import ClaudeWorkspace
+import Foundation
+import Observation
+
+/// The custom attributes every item carries, which queries filter and fetch by. `text` is the item's text again, stored for snippets,
+/// since Core Spotlight indexes `textContent` without keeping it.
+enum SearchKey {
+  static let project = key("theseusProject")
+  /// The item's identifier, which a query cannot otherwise filter by.
+  static let id = key("theseusId")
+  static let text = key("theseusText", searchable: false)
+
+  private static func key(_ name: String, searchable: Bool = true) -> CSCustomAttributeKey {
+    guard let key = CSCustomAttributeKey(keyName: name, searchable: searchable, searchableByDefault: false, unique: false, multiValued: false) else { fatalError("Invalid attribute key \(name)") }
+
+    return key
+  }
+}
+
+/// A root session to index: what the main actor knows about it, so the transcript can be read anywhere.
+struct SearchSource: Sendable {
+  struct Agent: Sendable {
+    var id: String
+    var toolUseId: String
+    var title: String
+    var file: URL?
+  }
+
+  var id: String
+  var file: URL
+  var project: URL
+  var projectName: String
+  var title: String
+  var updatedAt: Date
+  /// Its subagents at every depth.
+  var agents: [Agent]
+  /// The session's domain: its project's folder under `~/.claude/projects`, then its id. Deleting the project's folder name as a domain
+  /// removes every session in it.
+  var domain: String { "\(file.deletingLastPathComponent().lastPathComponent).\(id)" }
+}
+
+/// How far the first pass over the transcripts has come, for the results popover.
+@MainActor @Observable
+final class SearchProgress {
+  var done = 0
+  var total = 0
+  var isIndexing: Bool { done < total }
+}
+
+/// Keeps the Core Spotlight index in step with the transcripts on disk, artifacts and triggers. Each pass reads only the transcripts
+/// that changed since the last one, newest first, and saves where it got to after every batch, so a quit mid-pass resumes there.
+actor SearchIndexer {
+  private struct Cursor: Codable {
+    var version = SearchText.version
+    /// Also the index's client state, so an index Spotlight reset or rebuilt is noticed.
+    var generation = String(UUID().uuidString.prefix(8))
+    /// Each indexed transcript's stamp and domain, by its path.
+    var entries: [String: Entry] = [:]
+    /// What the artifact and trigger items were last built from.
+    var artifacts = ""
+    var triggers = ""
+  }
+
+  private struct Entry: Codable {
+    var stamp: String
+    var domain: String
+  }
+
+  private let index = CSSearchableIndex(name: "Theseus")
+  private let cursorURL: URL
+  private var cursor: Cursor?
+  private var pending: (sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed])?
+  private var isRunning = false
+  let progress: SearchProgress
+
+  private let delegate = SearchIndexDelegate()
+
+  init(directory: URL, progress: SearchProgress) {
+    cursorURL = directory.appending(path: "search.json")
+    self.progress = progress
+    index.indexDelegate = delegate
+  }
+
+  /// Lets Spotlight's requests to index items again reach this indexer, which calls `onReindex` to run a pass for them.
+  func setUp(onReindex: @escaping @Sendable () -> Void) {
+    delegate.indexer = self
+    delegate.onReindex = onReindex
+  }
+
+  /// Brings the index up to date with `sources`, and with the artifacts and triggers when given. A call during a pass waits for it.
+  func update(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]) async {
+    pending = (sources, artifacts ?? pending?.artifacts, triggers)
+    guard !isRunning else { return }
+
+    isRunning = true
+    defer { isRunning = false }
+
+    while let next = pending {
+      pending = nil
+      await pass(next.sources, artifacts: next.artifacts, triggers: next.triggers)
+    }
+  }
+
+  /// Forgets everything indexed, so the next pass rebuilds it all. Spotlight asks for this when it lost the index.
+  func reset() async { _ = await start() }
+
+  /// Empties the index and tags it with a new generation.
+  private func start() async -> Cursor {
+    let fresh = Cursor()
+    cursor = fresh
+    try? await index.deleteAllSearchableItems()
+    index.beginBatch()
+
+    do {
+      try await index.endBatch(withClientState: Data(fresh.generation.utf8))
+    } catch {
+      log.error("Search could not tag its index: \(error.localizedDescription, privacy: .public)")
+    }
+
+    save()
+    return fresh
+  }
+
+  /// Forgets the sessions of the items Spotlight could not keep, so the next pass indexes them again.
+  func forget(_ identifiers: [String]) {
+    var current = loadCursor()
+    let sessions = Set(identifiers.compactMap { identifier -> String? in
+      if case .turn(let session, _, _) = SearchTarget(identifier: identifier) { session } else { nil }
+    })
+
+    current.entries = current.entries.filter { entry in !sessions.contains { entry.value.domain.hasSuffix(".\($0)") } }
+
+    if identifiers.contains(where: { $0.hasPrefix("artifact/") }) { current.artifacts = "" }
+
+    if identifiers.contains(where: { $0.hasPrefix("trigger/") }) { current.triggers = "" }
+
+    cursor = current
+    save()
+  }
+
+  private func pass(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]) async {
+    var current = loadCursor()
+    let state = try? await index.fetchLastClientState()
+
+    if current.version != SearchText.version || state.map({ String(decoding: $0, as: UTF8.self) }) != current.generation {
+      current = await start()
+    }
+
+    let listed = Set(sources.map(\.file.path))
+
+    // A transcript gone from disk takes its items along; one not listed because its turn is running keeps them.
+    let gone = current.entries.filter { !listed.contains($0.key) && !FileManager.default.fileExists(atPath: $0.key) }
+
+    if !gone.isEmpty {
+      try? await index.deleteSearchableItems(withDomainIdentifiers: gone.map(\.value.domain))
+
+      for path in gone.keys { current.entries[path] = nil }
+    }
+
+    if let artifacts { await replace(artifacts, domain: "artifacts", built: &current.artifacts) }
+
+    await replace(triggers, domain: "triggers", built: &current.triggers)
+    cursor = current
+    save()
+
+    let stamped = sources.map { ($0, stamp($0)) }
+    let changed = stamped.filter { current.entries[$0.0.file.path]?.stamp != $0.1 }.sorted { $0.0.updatedAt > $1.0.updatedAt }
+    let alreadyIndexed = stamped.count - changed.count
+
+    await MainActor.run { [progress] in
+      progress.total = stamped.count
+      progress.done = alreadyIndexed
+    }
+
+    for batch in stride(from: 0, to: changed.count, by: 20).map({ Array(changed[$0..<min($0 + 20, changed.count)]) }) {
+      var items: [CSSearchableItem] = []
+
+      for (source, _) in batch { items += Self.items(for: source) }
+
+      try? await index.deleteSearchableItems(withDomainIdentifiers: batch.map(\.0.domain))
+      index.beginBatch()
+      index.indexSearchableItems(items, completionHandler: nil)
+
+      do {
+        try await index.endBatch(withClientState: Data(current.generation.utf8))
+      } catch {
+        log.error("Search index batch failed: \(error.localizedDescription, privacy: .public)")
+        return
+      }
+
+      for (source, stamp) in batch { current.entries[source.file.path] = Entry(stamp: stamp, domain: source.domain) }
+
+      cursor = current
+      save()
+      await MainActor.run { [progress, count = batch.count] in progress.done += count }
+    }
+  }
+
+  /// Replaces a domain's items when what they are built from changed.
+  private func replace(_ named: [SearchNamed], domain: String, built: inout String) async {
+    let signature = named.map { "\($0.target.identifier)\u{1}\($0.title)\u{1}\($0.text)" }.joined(separator: "\u{2}")
+    guard signature != built else { return }
+
+    try? await index.deleteSearchableItems(withDomainIdentifiers: [domain])
+
+    do {
+      try await index.indexSearchableItems(named.map { $0.item(domain: domain) })
+      built = signature
+    } catch {
+      log.error("Search could not index \(domain, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  /// The sizes and dates of the session's transcript files and its title, which change whenever what it shows could.
+  private func stamp(_ source: SearchSource) -> String {
+    let files = [source.file] + source.agents.compactMap(\.file)
+    let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+    let stamps = files.map { file in
+      let values = try? file.resourceValues(forKeys: keys)
+      return "\(values?.fileSize ?? -1):\(values?.contentModificationDate?.timeIntervalSinceReferenceDate ?? 0)"
+    }
+    return ([source.title] + source.agents.map(\.title) + stamps).joined(separator: "|")
+  }
+
+  /// The session's turns and its subagents' turns as items, each turn in parts small enough for Spotlight.
+  private static func items(for source: SearchSource) -> [CSSearchableItem] {
+    let transcript: Transcript
+
+    do {
+      transcript = try Transcript(contentsOf: source.file)
+    } catch {
+      log.error("Search could not read \(source.file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return []
+    }
+
+    let conversations = [(source.id, source.title, transcript)] + source.agents.compactMap { agent in
+      transcript.agentTranscript(agent.toolUseId).map { (agent.id, agent.title, $0) }
+    }
+
+    return conversations.flatMap { session, title, transcript in
+      SearchText.turns(of: transcript).flatMap { turn in
+        SearchText.parts(turn.text).enumerated().map { part, text in
+          let attributes = CSSearchableItemAttributeSet(contentType: .text)
+          attributes.title = title
+          attributes.contentDescription = String(turn.prompt.prefix(300))
+          attributes.textContent = text
+          attributes.containerTitle = source.projectName
+          attributes.contentCreationDate = turn.date
+          let identifier = SearchTarget.turn(session: session, turn: turn.turn, part: part).identifier
+          attributes.setValue(source.project.path as NSString, forCustomKey: SearchKey.project)
+          attributes.setValue(identifier as NSString, forCustomKey: SearchKey.id)
+          attributes.setValue(text as NSString, forCustomKey: SearchKey.text)
+          let item = CSSearchableItem(uniqueIdentifier: identifier, domainIdentifier: source.domain, attributeSet: attributes)
+          item.expirationDate = .distantFuture
+          return item
+        }
+      }
+    }
+  }
+
+  private func loadCursor() -> Cursor {
+    if let cursor { return cursor }
+
+    let loaded = (try? JSONDecoder().decode(Cursor.self, from: Data(contentsOf: cursorURL))) ?? Cursor()
+    cursor = loaded
+    return loaded
+  }
+
+  private func save() {
+    guard let cursor else { return }
+
+    do {
+      try JSONEncoder().encode(cursor).write(to: cursorURL, options: .atomic)
+    } catch {
+      log.error("Search could not save its cursor: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+}
+
+/// An artifact or trigger as an index item: found by its name and text, and opened by its target.
+struct SearchNamed: Sendable {
+  var target: SearchTarget
+  var project: URL
+  var title: String
+  var text: String
+
+  func item(domain: String) -> CSSearchableItem {
+    let attributes = CSSearchableItemAttributeSet(contentType: .text)
+    attributes.title = title
+    attributes.textContent = text
+    attributes.contentDescription = String(text.prefix(300))
+    attributes.containerTitle = project.lastPathComponent
+    attributes.setValue(project.path as NSString, forCustomKey: SearchKey.project)
+    attributes.setValue(target.identifier as NSString, forCustomKey: SearchKey.id)
+    attributes.setValue(String(text.prefix(SearchText.partLimit)) as NSString, forCustomKey: SearchKey.text)
+    let item = CSSearchableItem(uniqueIdentifier: target.identifier, domainIdentifier: domain, attributeSet: attributes)
+    item.expirationDate = .distantFuture
+    return item
+  }
+}
+
+/// Hears Spotlight ask for items again: all of them when it lost the index, or some it could not keep.
+final class SearchIndexDelegate: NSObject, CSSearchableIndexDelegate, @unchecked Sendable {
+  weak var indexer: SearchIndexer?
+  var onReindex: @Sendable () -> Void = {}
+
+  func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping () -> Void) {
+    nonisolated(unsafe) let acknowledge = acknowledgementHandler
+
+    Task { [indexer, onReindex] in
+      await indexer?.reset()
+      acknowledge()
+      onReindex()
+    }
+  }
+
+  func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexSearchableItemsWithIdentifiers identifiers: [String], acknowledgementHandler: @escaping () -> Void) {
+    nonisolated(unsafe) let acknowledge = acknowledgementHandler
+
+    Task { [indexer, onReindex] in
+      await indexer?.forget(identifiers)
+      acknowledge()
+      onReindex()
+    }
+  }
+}
