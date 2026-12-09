@@ -27,8 +27,8 @@ struct OfficialSnapshotTests {
     classification = try JSONDecoder().decode([String: Entry].self, from: Data(contentsOf: fixtures.appending(path: "official-classification.json")))
   }
 
-  /// Whether the scan found the item in the desktop app or the CLI, not only in local transcripts.
-  func ships(_ item: String) -> Bool { snapshot.items[item]?.contains { $0 == "cli" || $0 == "desktop" } == true }
+  /// Whether the scan found the item in the desktop app, the CLI or the Agent SDK, not only in local transcripts.
+  func ships(_ item: String) -> Bool { snapshot.items[item]?.contains { ["cli", "desktop", "sdk"].contains($0) } == true }
 
   @Test func everyItemIsClassified() {
     for (item, sources) in snapshot.items.sorted(by: { $0.key < $1.key }) where classification[item] == nil {
