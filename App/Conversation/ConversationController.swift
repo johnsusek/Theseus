@@ -91,7 +91,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onLink = { [unowned self] link in openLink(link) }
     content.transcript.onReply = { [unowned self] text in send(text) }
     content.transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
-    content.transcript.onOpenFile = { [unowned self] path in log.notice("DBGTAB onOpenFile \(path, privacy: .public)"); showInViewer(.file(FilePaths.resolve(path, in: folder))) }
+    content.transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
     content.transcript.fileOfLink = { [unowned self] link in
       if let url = link as? URL, [sessionLinkScheme, toggleScheme].contains(url.scheme) { return nil }
 
@@ -812,7 +812,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// A web link shows its page in the Viewer and a path link its file; a folder opens in Finder. Command-click opens the link in its
   /// default app instead.
   private func openLink(_ link: Any) -> Bool {
-    log.notice("DBGTAB openLink \(String(describing: link), privacy: .public)")
     let isCommand = NSApp.currentEvent?.modifierFlags.contains(.command) == true
 
     if let url = link as? URL, url.scheme == sessionLinkScheme {
