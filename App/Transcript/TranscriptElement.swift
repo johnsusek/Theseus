@@ -1317,7 +1317,7 @@ struct TranscriptBuilder {
     let duration = call?.duration.map(durationText)
 
     // A session this one started reads as its title.
-    if name.hasPrefix("mcp__ccd_session_mgmt__"), let sessionId = input["session_id"]?.string {
+    if name.hasPrefix("mcp__ccd_session_mgmt__") || name.hasSuffix("archive_session") && name.hasPrefix("mcp__theseus__"), let sessionId = input["session_id"]?.string {
       let started = context.transcript.toolCalls.first { $0.name == "mcp__ccd_session__start_session" && $0.result?.text.contains(sessionId) == true }
       target = started?.input["title"]?.string ?? ""
     }

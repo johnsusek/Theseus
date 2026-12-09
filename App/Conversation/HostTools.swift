@@ -47,6 +47,17 @@ enum HostTools {
       return "Open panes: \(open.isEmpty ? "none" : open.joined(separator: ", "))."
     }
 
+    func targetSession(_ call: HostToolCall, _ session: Session, app: AppDelegate?) throws -> Session {
+      let id = try call.string("session_id")
+
+      if id == "self" { return session }
+
+      guard let target = app?.workspace.session(id), target.agent == nil else { throw ToolFailure("No conversation has the id \(id); list_sessions gives the ids.") }
+      return target
+    }
+
+    func isWorking(_ session: Session) -> Bool { session.live.map { $0.isRunning && $0.state != .idle } == true || session.owner?.isBusy == true || session.isAgentRunning }
+
     let path: [String: JSONValue] = ["path": ["type": "string", "description": "Absolute, or relative to the working directory."]]
     let pane: [String: JSONValue] = ["pane": ["type": "string", "enum": .array(ProjectWindowController.Pane.allCases.map { .string($0.rawValue) })]]
 
@@ -154,6 +165,34 @@ enum HostTools {
 
         try app.workspace.rename(session, to: title.isEmpty ? nil : title)
         return title.isEmpty ? "Title cleared." : "Title set to \(title)."
+      },
+      tool("list_sessions", "Lists this project's other conversations, most recent first, with the ids archive_session and unarchive_session take.", ["include_archived": ["type": "boolean", "description": "Also list archived conversations; false when left out."]], optional: ["include_archived"]) { call, session in
+        let archived = call.arguments["include_archived"]?.bool == true
+        let others = (session.project?.sessions ?? []).filter { $0 !== session && $0.agent == nil && listsSession($0, archived: archived) }.sorted { $0.lastActive > $1.lastActive }
+        guard !others.isEmpty else { return "No other conversations." }
+
+        return HostToolResult(others.map { other in
+          let marks = [isWorking(other) ? "working" : "idle", other.isArchived ? "archived" : nil, other.isPinned ? "pinned" : nil].compactMap { $0 }
+          return "- \(other.id): \(other.rowTitle) (\(marks.joined(separator: ", ")); last active \(other.lastActive.formatted(.iso8601)))"
+        }.joined(separator: "\n"))
+      },
+      tool("archive_session", "Archives a conversation, which hides it from session lists until unarchive_session restores it; call it only after the user asked to archive that conversation.", ["session_id": ["type": "string", "description": "An id from list_sessions, or \"self\" for this conversation."]], asksPermission: true) { [weak app] call, session in
+        let target = try targetSession(call, session, app: app)
+        guard let app else { throw ToolFailure("Theseus is quitting.") }
+        guard !target.isArchived else { return "\(target.rowTitle) is already archived." }
+        guard !target.isPinned else { throw ToolFailure("\(target.rowTitle) is pinned, so it stays until the user unpins it.") }
+        guard target === session || !isWorking(target) else { throw ToolFailure("\(target.rowTitle) is still working; archive it once it is idle.") }
+
+        try app.workspace.setArchived(target, true)
+        return "Archived \(target.rowTitle)."
+      },
+      tool("unarchive_session", "Restores an archived conversation to session lists.", ["session_id": ["type": "string", "description": "An id from list_sessions with include_archived."]], asksPermission: true) { [weak app] call, session in
+        let target = try targetSession(call, session, app: app)
+        guard let app else { throw ToolFailure("Theseus is quitting.") }
+        guard target.isArchived else { return "\(target.rowTitle) is not archived." }
+
+        try app.workspace.setArchived(target, false)
+        return "Restored \(target.rowTitle)."
       },
       tool("show_pane", "Opens a pane of this conversation's window without taking the keyboard: the Viewer, the bottom panel of servers and terminals, the files sidebar or it narrowed to changed files, or the sessions sidebar.", pane) { [weak app] call, session in
         try setPane(call, session, shown: true, app: app)
