@@ -26,10 +26,13 @@ final class ViewerPlaceholder: NSView {
     column.translatesAutoresizingMaskIntoConstraints = false
     addSubview(column)
 
+    // The margin gives way while the view is still zero-wide, before its first layout.
+    let margin = column.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -48)
+    margin.priority = .defaultHigh
     NSLayoutConstraint.activate([
       column.centerXAnchor.constraint(equalTo: centerXAnchor),
       column.centerYAnchor.constraint(equalTo: centerYAnchor),
-      column.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -48)
+      margin
     ])
   }
 
