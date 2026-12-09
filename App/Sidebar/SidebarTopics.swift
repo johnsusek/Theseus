@@ -18,7 +18,7 @@ final class SidebarTopics {
   }
 
   private static let batchSize = 100
-  private static let system = "You sort a developer's Claude Code conversations into topics. Each topic name is two to four words in title case and names the work, such as a feature, bug or area of the codebase, not the kind of activity. Reuse an existing topic whenever one fits. Give every listed conversation exactly one topic."
+  private static let system = "You sort a developer's Claude Code conversations about one project into topics. A topic names a part of the project, such as a feature, screen, component or subsystem, as a noun phrase of one to three words in title case, like \"Markdown Editor\", \"Start Page\" or \"Sidebar\". Never name what was done to that part: leave out verbs and aspects such as fixes, styling, colors, layout, performance or testing, so \"Markdown Editor Styling\" and \"Markdown Editor Performance\" are both \"Markdown Editor\". Prefer a broad topic that holds several conversations over a narrow one that holds a single conversation; a project usually needs about one topic per five conversations. Reuse an existing topic whenever one fits. Give every listed conversation exactly one topic."
   private static let schema: JSONValue = ["type": "object", "properties": ["assignments": ["type": "array", "items": ["type": "object", "properties": ["id": ["type": "string"], "topic": ["type": "string"]], "required": ["id", "topic"]]]], "required": ["assignments"]]
 
   private(set) var topics: [String: String] = [:]
