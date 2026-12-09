@@ -63,10 +63,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// It shows its projects column or holds more than one project, so the projects asked for go to it.
   var collects: Bool { !isLoneScratch && (projects.showsColumn || projects.all.count > 1) }
 
-  init(app: AppDelegate, project: URL) {
+  /// A window of Scratch alone is a lone Scratch window unless `isLoneScratch` says otherwise, as for a restored window that collects.
+  init(app: AppDelegate, project: URL, isLoneScratch: Bool? = nil) {
     self.app = app
     projects = WindowProjects(WindowProject(project: project))
-    isLoneScratch = project == app.workspace.scratchDirectory
+    self.isLoneScratch = isLoneScratch ?? (project.path == app.workspace.scratchDirectory.path)
     frameName = "Project \(project.path)"
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     super.init(window: window)
@@ -182,6 +183,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     showOwnProject(of: conversation)
     previous?.setShown(false)
+    followFiles()
 
     // While the list has focus, a session read there keeps its rank, so arrowing on does not reorder the rows underfoot.
     if !keepsFocus, let id = previous?.session?.id { SidebarSettings.shared.readInView.remove(id) }
@@ -615,6 +617,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if sessionPicker.isViewLoaded { sessionPicker.show(roots, style: pickerStyle) }
 
     column.refresh()
+  }
+
+  /// The Scratch row's Files list follows the folder of the conversation on screen, none before it has one.
+  func followFiles() {
+    let held = projects.shown
+    guard !isLoneScratch, held.project.path == app.workspace.scratchDirectory.path else { return }
+
+    held.showFiles(in: current?.session?.workingDirectory)
+    held.files?.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
   }
 
   /// Shows the Files sidebar with `url` selected, opening the folders that hold it.

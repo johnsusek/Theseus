@@ -278,7 +278,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
       guard let first = kept.first else { return nil }
 
-      let host = ProjectWindowController(app: self, project: first.url)
+      let isLoneScratch = kept.count == 1 && first.url == workspace.scratchDirectory && !entry.showsProjects
+      let host = ProjectWindowController(app: self, project: first.url, isLoneScratch: isLoneScratch)
 
       for project in kept { host.hold(project.url).restoreSession = project.session }
 
@@ -313,8 +314,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  /// Brings the session's conversation forward where it is open, or shows it in `preferred`, the project's front window, or a new window.
-  /// A scratch session always gets a window of its own.
+  /// Brings the session's conversation forward where it is open, or shows it where the placement rule puts its project, `preferred`
+  /// when that holds it. A scratch session with no collecting window to go to gets a window of its own.
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
     if let open = conversation(for: session) {
       open.host.show(open)
@@ -324,7 +325,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     let project = ((session.agentRoot ?? session).project?.path ?? session.workingDirectory).standardizedFileURL
 
-    guard session.project?.isScratch != true, let host = host(for: project, preferred: preferred) else {
+    guard let host = host(for: project, preferred: preferred) else {
       openWindow(for: project, session: session)
       return
     }
@@ -377,9 +378,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     openConversation(in: URL(filePath: path, directoryHint: .isDirectory))
   }
 
-  /// File > New Scratch Conversation: a conversation in a new folder of its own, in a window of its own.
+  /// File > New Scratch Conversation: a conversation in a new folder of its own, in the Scratch row of the window in front when that
+  /// window collects, else in a window of its own.
   @objc func newScratchConversation(_ sender: Any?) {
-    openConversation(in: workspace.scratchDirectory)
+    guard let host = NSApp.mainWindow?.windowController as? ProjectWindowController, host.collects else { return openConversation(in: workspace.scratchDirectory) }
+
+    host.newConversation(in: workspace.scratchDirectory)
   }
 
   @objc func openProject(_ sender: Any?) {
