@@ -4033,7 +4033,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(model)@ · %(effort)@"
+            "value": "%(placeholder)@ for %(pick)@"
           }
         }
       }

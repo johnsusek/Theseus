@@ -9,7 +9,7 @@ extension ConversationController {
   }
 
   /// A shortcode typed or pasted at the start of the draft applies at once and leaves the draft. The placeholder names
-  /// what it picked, and the Model and Effort titles show as a badge for a moment. One the session cannot take yet stays in the draft for its send to apply.
+  /// what it picked. One the session cannot take yet stays in the draft for its send to apply.
   func takeShortcode() {
     let draft = content.prompt.draft
     guard canPick, let match = Shortcode.prefix(of: draft, among: Shortcode.all(for: models)) else { return }
@@ -17,10 +17,9 @@ extension ConversationController {
     let code = match.shortcode.keeping(held?.effort ?? pickedEffort, among: models)
     let model = modelName(models.first { $0.value == code.model }, id: code.model, among: models)
     pick(code.favorite, failure: String(localized: .shortcodeApplyFailed))
-    shortcodeEcho = code.effort.map { String(localized: .shortcodeApplied(model: model, effort: effortName($0))) } ?? model
+    shortcodeEcho = code.effort.map { "\(model) \(effortName($0))" } ?? model
     content.prompt.consumePrefix(match.length)
     refresh()
-    content.prompt.bar.badge()
   }
 
   /// Before launch the row shows what the settings saved, and a pick shows at once, ahead of the session taking it. A shortcode
