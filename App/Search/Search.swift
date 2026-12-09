@@ -109,24 +109,17 @@ final class Search {
     case .turn(let id, let turn, _):
       guard let session = app.workspace.session(id) else { return NSSound.beep() }
 
-      let project = (session.agentRoot?.project?.path ?? session.workingDirectory).standardizedFileURL.path
-      app.showConversation(session, in: window?.project.path == project ? window : nil)
+      app.showConversation(session, in: window)
       app.conversation(for: session)?.showFound(turn: turn, query: query)
     case .file(let path):
       guard let project = app.workspace.projects.map(\.path).filter({ path.hasPrefix($0.standardizedFileURL.path + "/") }).max(by: { $0.path.count < $1.path.count }) else { return NSSound.beep() }
 
-      let host = window?.project.path == project.standardizedFileURL.path ? window : nil
-      let shown = host ?? app.projectWindow(for: project)
-      shown.current?.showInViewer(.file(URL(filePath: path)))
-      shown.window?.makeKeyAndOrderFront(nil)
+      app.showProject(at: project, preferring: window).current?.showInViewer(.file(URL(filePath: path)))
     case .artifact(let folder):
       ArtifactsWindowController.shared.showArtifact(at: folder)
     case .trigger(let file):
       let project = URL(filePath: file).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-      let host = window?.project.path == project.standardizedFileURL.path ? window : nil
-      let shown = host ?? app.projectWindow(for: project)
-      shown.window?.makeKeyAndOrderFront(nil)
-      shown.revealTrigger(file)
+      app.showProject(at: project, preferring: window).revealTrigger(file)
     }
   }
 

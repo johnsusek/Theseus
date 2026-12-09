@@ -366,6 +366,8 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(goForward(_:)): return canGoForward
     case #selector(showNextUnread(_:)): return nextUnread != nil
     case #selector(switchSession(_:)): return !isLoneScratch
+    case #selector(showNextProject(_:)), #selector(showPreviousProject(_:)): return projects.all.count > 1
+    case #selector(closeProject(_:)): return !isLoneScratch
     default: break
     }
 

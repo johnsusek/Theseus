@@ -45,9 +45,8 @@ final class SearchRun {
     }
 
     let project = project
-    let windows = host.app.openProjects.compactMap { host.app.window(for: $0) }
     var roots = Set<URL>()
-    let walks = windows.compactMap { window in window.files.map { (root: $0.root, project: window.project) } }.filter { roots.insert($0.root).inserted }
+    let walks = host.app.windows.flatMap { window in window.projects.all.compactMap { held in held.files.map { (root: $0.root, project: held.project) } } }.filter { roots.insert($0.root).inserted }
 
     searching = Task { [weak self] in
       try? await Task.sleep(for: .milliseconds(150))

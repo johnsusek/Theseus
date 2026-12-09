@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let triggers = Triggers()
   private(set) lazy var search = Search(app: self)
   private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
-  private var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
+  private(set) var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
   var conversations: [ConversationController] { windows.flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
@@ -23,8 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   private var isRestoring = false
   private var isSaveScheduled = false
-  /// The projects shown in a window.
-  var openProjects: [URL] { windows.map(\.project) }
+  /// Every project of every window.
+  var openProjects: [URL] { windows.flatMap { $0.projects.all.map(\.project) } }
 
   /// A headless check passes a workspace that runs a stand-in CLI and keeps its records elsewhere.
   init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"))) {
@@ -192,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   // MARK: Projects
 
-  /// Opens a blank conversation in `folder`, in the project's front window when it has one. Scratch opens a window of its own.
+  /// Opens a blank conversation in `folder`, in the window the placement rule picks. Scratch opens a window of its own.
   func openConversation(in folder: URL) {
     let project = folder.standardizedFileURL
 
@@ -201,8 +201,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    if let host = window(for: project) {
-      host.newConversation(nil)
+    if let host = host(for: project) {
+      host.newConversation(in: project)
       host.window?.makeKeyAndOrderFront(nil)
     } else {
       openWindow(for: project)
@@ -222,15 +222,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return host
   }
 
-  /// The project's frontmost window, or a new one.
-  func projectWindow(for project: URL) -> ProjectWindowController { window(for: project) ?? openWindow(for: project) }
+  /// The project windows front to back, the ones not on screen last.
+  private var orderedWindows: [ProjectWindowController] {
+    let ordered = NSApp.orderedWindows.compactMap { window in windows.first { $0.window === window } }
+    return ordered + windows.filter { host in !ordered.contains { $0 === host } }
+  }
 
-  /// The frontmost window showing the project.
+  /// The window the placement rule puts `project` in, which may not hold it yet, or nil for a new window.
+  private func host(for project: URL, preferred: ProjectWindowController? = nil) -> ProjectWindowController? {
+    let ordered = orderedWindows
+    let snapshot = ordered.map { PlacedWindow(projects: $0.projects.all.map(\.project.path), shown: $0.project.path, collects: $0.collects, isLoneScratch: $0.isLoneScratch) }
+
+    switch placement(of: project.standardizedFileURL.path, in: snapshot, preferred: ordered.firstIndex { $0 === preferred }) {
+    case .select(let index), .add(let index): return ordered[index]
+    case .newWindow: return nil
+    }
+  }
+
+  /// The frontmost window showing the project, else the frontmost holding it. Lone Scratch windows are left out.
   func window(for project: URL) -> ProjectWindowController? {
     let path = project.standardizedFileURL.path
-    let shown = windows.filter { $0.project.path == path }
+    let ordered = orderedWindows.filter { !$0.isLoneScratch }
 
-    return NSApp.orderedWindows.lazy.compactMap { window in shown.first { $0.window === window } }.first ?? shown.first
+    return ordered.first { $0.project.path == path } ?? ordered.first { $0.projects.holding(project) != nil }
   }
 
   /// The scan restored windows wait for, so they can find their sessions.
@@ -257,12 +271,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     isRestoring = true
     // The windows count as open before the scan, so opening a folder from Finder meanwhile finds its window instead of making another.
     let restoring = saved.reversed().compactMap { entry -> (ProjectWindowController, SavedWindow)? in
-      let project = URL(filePath: entry.project, directoryHint: .isDirectory).standardizedFileURL
-      var isFolder: ObjCBool = false
-      // Scratch's folder appears with its first session started here.
-      guard project == workspace.scratchDirectory || FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder) && isFolder.boolValue else { return nil }
+      let kept = entry.projects.map { (url: URL(filePath: $0.path, directoryHint: .isDirectory).standardizedFileURL, session: $0.session) }.filter { project in
+        var isFolder: ObjCBool = false
+        // Scratch's folder appears with its first session started here.
+        return project.url == workspace.scratchDirectory || FileManager.default.fileExists(atPath: project.url.path, isDirectory: &isFolder) && isFolder.boolValue
+      }
+      guard let first = kept.first else { return nil }
 
-      let host = ProjectWindowController(app: self, project: project)
+      let host = ProjectWindowController(app: self, project: first.url)
+
+      for project in kept { host.hold(project.url).restoreSession = project.session }
+
       windows.append(host)
       return (host, entry)
     }
@@ -279,14 +298,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Task {
       await firstScan.value
 
+      // Only the shown project gets a conversation, since a blank one starts a process.
       for (host, entry) in restoring where windows.contains(where: { $0 === host }) {
-        var session = entry.session.flatMap(workspace.session)
-
-        if let restored = session, conversation(for: restored) != nil { session = nil }
-
-        if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, project: host.project, session: session)) }
-
+        host.showProject(host.projects.holding(URL(filePath: entry.shown, directoryHint: .isDirectory)) ?? host.projects.shown)
         host.window?.setFrame(entry.frame, display: false)
+
+        if entry.showsProjects { host.restoreProjectsColumn() }
+
         host.window?.makeKeyAndOrderFront(nil)
       }
 
@@ -304,14 +322,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    let project = session.project?.path ?? session.workingDirectory
+    let project = ((session.agentRoot ?? session).project?.path ?? session.workingDirectory).standardizedFileURL
 
-    guard session.project?.isScratch != true, let host = preferred ?? window(for: project) else {
+    guard session.project?.isScratch != true, let host = host(for: project, preferred: preferred) else {
       openWindow(for: project, session: session)
       return
     }
 
-    host.show(ConversationController(app: self, host: host, project: host.project, session: session))
+    host.show(ConversationController(app: self, host: host, project: project, session: session))
     host.window?.makeKeyAndOrderFront(nil)
   }
 
@@ -328,7 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if open.host.isLoneScratch { return showConversation(session) }
 
     let old = open.host
-    let host = ProjectWindowController(app: self, project: old.project)
+    let host = ProjectWindowController(app: self, project: open.project)
 
     windows.append(host)
     old.remove(open)
@@ -395,11 +413,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     showProject(at: url)
   }
 
-  /// Brings the project's front window forward, or opens one.
-  func showProject(at url: URL) {
-    guard let host = window(for: url) else { return openConversation(in: url) }
+  /// Shows the project in the window the placement rule picks, `preferred` when it holds the project, and brings that window forward.
+  @discardableResult
+  func showProject(at url: URL, preferring preferred: ProjectWindowController? = nil) -> ProjectWindowController {
+    let project = url.standardizedFileURL
+    guard let host = host(for: project, preferred: preferred) else { return openWindow(for: project) }
+
+    if host.project.path != project.path { host.showProject(host.hold(project)) }
 
     host.window?.makeKeyAndOrderFront(nil)
+    return host
   }
 
   // MARK: Open Recent
@@ -446,9 +469,10 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     let project = response.notification.request.content.userInfo["project"] as? String
 
     await MainActor.run {
-      if let project, let host = window(for: URL(filePath: project, directoryHint: .isDirectory)) {
+      if let project, window(for: URL(filePath: project, directoryHint: .isDirectory)) != nil {
         NSApp.activate()
-        return host.window?.makeKeyAndOrderFront(nil) ?? ()
+        showProject(at: URL(filePath: project, directoryHint: .isDirectory))
+        return
       }
 
       guard let id, let session = workspace.session(id) else { return }

@@ -80,6 +80,10 @@ final class ProjectColumn: NSViewController, NSTableViewDataSource, NSTableViewD
     }
     let details = showsDetail ? entries.map { entry in entry.activity.isEmpty && entry.lastActive != .distantPast ? updatedText(entry.lastActive, now: .now) : entry.activity } : nil
 
+    // A reload moves the selection to the first row, since the column always has one, which is not the user's pick.
+    isSelecting = true
+    defer { isSelecting = false }
+
     if entries != self.entries || details != self.details {
       let heightChanged = (details == nil) != (self.details == nil)
       self.entries = entries
@@ -91,10 +95,8 @@ final class ProjectColumn: NSViewController, NSTableViewDataSource, NSTableViewD
 
     guard let shown = projects.all.firstIndex(where: { $0 === projects.shown }), table.selectedRow != shown else { return }
 
-    isSelecting = true
     table.selectRowIndexes([shown], byExtendingSelection: false)
     table.scrollRowToVisible(shown)
-    isSelecting = false
   }
 
   func numberOfRows(in tableView: NSTableView) -> Int { entries.count }

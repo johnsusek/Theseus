@@ -12,7 +12,8 @@ final class ViewerSplit: NSSplitViewController {
   private let viewerItem: NSSplitViewItem
   private var hasAppeared = false
   private static let widthsKey = "ViewerWidths"
-  private let project: URL
+  /// The project whose Viewer width the panel takes, which follows the window's project on screen.
+  var project: URL
   /// The width the Viewer's divider was last dragged to in this project.
   private var viewerWidth: Double {
     get { UserDefaults.standard.dictionary(forKey: Self.widthsKey)?[project.path] as? Double ?? 720 }

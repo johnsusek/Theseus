@@ -2,10 +2,11 @@ import AppKit
 import ClaudeWorkspace
 import WebKit
 
-/// A project's window: the session sidebar, one conversation beside it, and that conversation's Viewer at the right. Picking a session
+/// A project window: the session sidebar, one conversation beside it, and that conversation's Viewer at the right. Picking a session
 /// in the sidebar swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers, until the window
-/// closes. Back and Forward move through the conversations the window has shown. A Scratch window holds one conversation, with no
-/// sidebar and a smaller toolbar, and closes when that conversation leaves it.
+/// closes. Back and Forward move through the conversations the window has shown. A window can hold several projects, listed in its
+/// projects column, and shows one at a time; showing a conversation of another project shows that project. A Scratch window holds one
+/// conversation, with no sidebar and a smaller toolbar, and closes when that conversation leaves it.
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   unowned let app: AppDelegate
   let projects: WindowProjects
@@ -14,7 +15,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   lazy var servers = WindowServers(runner: app.previewServers)
   private lazy var column = ProjectColumn(app: app, projects: projects)
   private lazy var split = ProjectSplitController(projects: projects, column: column, hasSidebar: !isLoneScratch, servers: servers, runner: app.previewServers)
-  /// The conversations the window has shown. A blank one, at most one per window, is what New Conversation returns to.
+  /// The conversations the window has shown. A blank one, at most one per project, is what New Conversation returns to.
   private var history = NavigationHistory<ConversationController>()
   /// Conversations that left the forward history with unsaved Viewer edits.
   private var conversationsWithDrafts: [ConversationController] = []
@@ -59,6 +60,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var project: URL { projects.shown.project }
   var projectName: String { projectTitle(project, scratch: app.workspace.scratchDirectory) }
   var planMeter: PlanMeter { PlanMeter(app.workspace.planUsage, model: shownModel.id) }
+  /// It shows its projects column or holds more than one project, so the projects asked for go to it.
+  var collects: Bool { !isLoneScratch && (projects.showsColumn || projects.all.count > 1) }
 
   init(app: AppDelegate, project: URL) {
     self.app = app
@@ -79,6 +82,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     attach(projects.shown)
+    column.onSelect = { [unowned self] held in showProject(held) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
@@ -95,6 +99,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ProjectWindowController is built in code") }
+
+  /// The project's place in the window, added as the last row when the window does not hold it yet.
+  @discardableResult
+  func hold(_ project: URL) -> WindowProject {
+    if let held = projects.holding(project) { return held }
+
+    let held = WindowProject(project: project.standardizedFileURL)
+    attach(held)
+    projects.add(held)
+    return held
+  }
 
   /// Points a project's lists at this window. Scratch has no files of its own.
   private func attach(_ held: WindowProject) {
@@ -154,16 +169,18 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
+  /// Puts `conversation` on screen, and its project with it. Focus stays in the sidebar when a pick there or in the projects column
+  /// made the swap.
   private func present(_ conversation: ConversationController) {
     let previous = shown
-    let keepsFocus = window?.firstResponder.map { ($0 as? NSView)?.isDescendant(of: sidebar.view) == true } ?? false
+    let keepsFocus = window?.firstResponder.map { ($0 as? NSView)?.isDescendant(of: split.columns.view) == true } ?? false
 
     conversation.host = self
     shown = conversation
 
     guard conversation !== previous else { return }
 
+    showOwnProject(of: conversation)
     previous?.setShown(false)
 
     // While the list has focus, a session read there keeps its rank, so arrowing on does not reorder the rows underfoot.
@@ -181,7 +198,82 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     conversation.windowActiveChanged()
     conversation.markReadIfShown()
 
-    if !keepsFocus { window?.makeFirstResponder(conversation.focusView) }
+    // A swap of the sidebar's lists drops the focus of the list that left.
+    if !keepsFocus || window?.firstResponder === window { window?.makeFirstResponder(conversation.focusView) }
+  }
+
+  /// Makes the conversation's project the one on screen, adding it to the window when it is new here.
+  private func showOwnProject(of conversation: ConversationController) {
+    let held = hold(conversation.project)
+    guard held !== projects.shown else { return }
+
+    projects.show(held)
+    split.showShownProject()
+    refreshSidebar()
+  }
+
+  /// A row of the projects column, Next Project and the placement rule: the conversation this window last showed of the project,
+  /// else the session a relaunch saved for it, else its blank one.
+  func showProject(_ held: WindowProject) {
+    if let last = history.entries.last(where: { $0.project.path == held.project.path && isListed($0) }) { return show(last) }
+
+    let saved = held.restoreSession.flatMap(app.workspace.session)
+    held.restoreSession = nil
+
+    if let saved, app.conversation(for: saved) == nil { return show(ConversationController(app: app, host: self, project: held.project, session: saved)) }
+
+    newConversation(in: held.project)
+  }
+
+  /// A relaunch brings back the projects column of a window that showed it.
+  func restoreProjectsColumn() { split.showProjects(true, widens: false) }
+
+  /// View > Show Next Project and Show Previous Project, wrapping at the ends.
+  @objc func showNextProject(_ sender: Any?) { stepProject(by: 1) }
+
+  @objc func showPreviousProject(_ sender: Any?) { stepProject(by: -1) }
+
+  private func stepProject(by step: Int) {
+    let all = projects.all
+    guard all.count > 1, let index = all.firstIndex(where: { $0 === projects.shown }) else { return }
+
+    showProject(all[(index + step + all.count) % all.count])
+  }
+
+  /// File > Close Project: the project on screen leaves the window with its conversations, after the same check for unsaved Viewer
+  /// edits a window close makes, and the next row shows. Closing the last project closes the window.
+  @objc func closeProject(_ sender: Any?) {
+    guard let window else { return }
+    guard projects.all.count > 1 else { return window.performClose(sender) }
+
+    let held = projects.shown
+    let closing = conversations.filter { $0.project.path == held.project.path }
+
+    Task {
+      for conversation in closing {
+        guard await conversation.viewer.confirmClosingFileDrafts(in: window) else { return }
+      }
+
+      guard let index = projects.all.firstIndex(where: { $0 === held }) else { return }
+
+      let next = projects.all[index + 1 < projects.all.count ? index + 1 : index - 1]
+      showProject(next)
+      release(held, closing: true)
+    }
+  }
+
+  /// Takes `held` and its conversations out of the window. Closing ends them; a move leaves them to the window they go to.
+  private func release(_ held: WindowProject, closing: Bool) {
+    for conversation in conversations where conversation.project.path == held.project.path {
+      history.remove(conversation)
+      conversationsWithDrafts.removeAll { $0 === conversation }
+
+      if closing { conversation.close() }
+    }
+
+    projects.remove(held)
+    refreshSidebar()
+    app.saveWindows()
   }
 
   /// Takes `conversation` out of the window and its history.
@@ -192,16 +284,18 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     guard wasCurrent else { return }
 
     // The entry before the removed one is now current but not yet on screen.
-    guard let current, isListed(current) else { return leave() }
+    guard let current, isListed(current), current.project.path == project.path else { return leave() }
 
     present(current)
   }
 
-  /// Shows the nearest listed conversation behind the one on screen, else ahead of it, else the blank one. A Scratch window closes.
+  /// Shows the nearest listed conversation of the project on screen behind the one on screen, else ahead of it, else the project's
+  /// blank one. A Scratch window closes.
   func leave() {
     if isLoneScratch { return close() }
 
-    guard let position = history.back(isListed).first ?? history.forward(isListed).first else { return newConversation(nil) }
+    let isHere = { [unowned self] (conversation: ConversationController) in isListed(conversation) && conversation.project.path == project.path }
+    guard let position = history.back(isHere).first ?? history.forward(isHere).first else { return newConversation(in: project) }
 
     go(to: position)
   }
@@ -330,8 +424,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   @objc func newConversation(_ sender: Any?) {
     if isLoneScratch, current?.isBlank == false { return app.openConversation(in: project) }
 
+    newConversation(in: project)
+  }
+
+  /// The blank conversation of `project` in this window, made when it has none, which shows that project.
+  func newConversation(in project: URL) {
     let showsViewer = current?.viewer.wantsShown
-    let conversation = conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, project: project, session: nil)
+    let conversation = conversations.first { $0.isBlank && $0.project.path == project.standardizedFileURL.path } ?? ConversationController(app: app, host: self, project: project.standardizedFileURL, session: nil)
 
     if let showsViewer, conversation !== current { conversation.viewer.wantsShown = showsViewer }
 
@@ -451,8 +550,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     case viewer, bottomPanel = "bottom_panel", files, changedFiles = "changed_files", sidebar
   }
 
+  /// The sidebar's panes answer only for a conversation of the project on screen.
   func isShown(_ pane: Pane, for conversation: ConversationController) -> Bool {
-    switch pane {
+    if ![.viewer, .bottomPanel].contains(pane), conversation.project.path != project.path { return false }
+
+    return switch pane {
     case .viewer: conversation.viewer.wantsShown
     case .bottomPanel: panel.isShown
     case .files: split.shows(.files)
@@ -463,7 +565,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// Opens or closes `pane` without taking the keyboard. Closing the files or the changed files closes the sidebar.
   func setPane(_ pane: Pane, shown: Bool, for conversation: ConversationController) {
-    guard isShown(pane, for: conversation) != shown, split.hasSidebar || [.viewer, .bottomPanel].contains(pane) else { return }
+    let isWindowPane = ![.viewer, .bottomPanel].contains(pane)
+    guard isShown(pane, for: conversation) != shown, !isWindowPane || split.hasSidebar && conversation.project.path == project.path else { return }
 
     switch pane {
     case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
@@ -559,9 +662,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     current?.windowActiveChanged()
   }
 
-  /// What a relaunch needs to open the window again as it is now.
+  /// What a relaunch needs to open the window again as it is now: each project with the session it last showed here.
   var saved: SavedWindow {
-    SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero)
+    let held = projects.all.map { held in
+      let last = held === projects.shown ? current : history.entries.last { $0.project.path == held.project.path }
+      return SavedWindow.Project(path: held.project.path, session: last?.restorableSessionId ?? held.restoreSession)
+    }
+
+    return SavedWindow(projects: held, shown: project.path, showsProjects: projects.showsColumn, frame: window?.frame ?? .zero)
   }
 
   func windowDidMove(_ notification: Notification) {
@@ -664,12 +772,18 @@ final class ProjectSplitController: NSSplitViewController {
     sidebarItem.maximumThickness = Self.sidebarWidths.upperBound + span
   }
 
+  /// Puts the lists of the project on screen in the sidebar, and its Viewer width in the slot.
+  func showShownProject() {
+    columns.show(shown.container)
+    slot.viewerSplit.project = shown.project
+  }
+
   /// View > Show Projects and Hide Projects.
   @objc func toggleProjects(_ sender: Any?) { showProjects(!projects.showsColumn) }
 
   /// Adds the projects column to the sidebar, opening the sidebar when it is closed, or takes it away. The sidebar widens or narrows by
-  /// the column so the lists beside it keep their width.
-  func showProjects(_ shows: Bool) {
+  /// the column so the lists beside it keep their width; a relaunch, whose sidebar width was saved with the column in it, passes false.
+  func showProjects(_ shows: Bool, widens: Bool = true) {
     guard hasSidebar, shows != columns.showsColumn else { return }
 
     projects.showsColumn = shows
@@ -687,7 +801,7 @@ final class ProjectSplitController: NSSplitViewController {
       columns.showColumn(false)
       fitSidebar(span: 0)
 
-      if !sidebarItem.isCollapsed { splitView.setPosition(width - span, ofDividerAt: 0) }
+      if widens, !sidebarItem.isCollapsed { splitView.setPosition(width - span, ofDividerAt: 0) }
 
       return
     }
@@ -695,7 +809,7 @@ final class ProjectSplitController: NSSplitViewController {
     // The sidebar widens first, so the lists keep their minimum once the column takes its share.
     let span = SidebarColumns.columnWidth + splitView.dividerThickness
     fitSidebar(span: span)
-    splitView.setPosition(width + span, ofDividerAt: 0)
+    splitView.setPosition(widens ? width + span : max(width, Self.sidebarWidths.lowerBound + span), ofDividerAt: 0)
     splitView.layoutSubtreeIfNeeded()
     columns.showColumn(true)
   }
@@ -817,11 +931,4 @@ final class ShownModel {
   func show(_ id: String?) {
     if id != self.id { self.id = id }
   }
-}
-
-/// A project window open at quit: its project, the session it showed once that had a turn, and its frame.
-struct SavedWindow: Codable {
-  var project: String
-  var session: String?
-  var frame: CGRect
 }

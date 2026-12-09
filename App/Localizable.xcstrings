@@ -1343,6 +1343,17 @@
         }
       }
     },
+    "menu.file.closeProject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Project"
+          }
+        }
+      }
+    },
     "menu.file.newConversation": {
       "extractionState": "manual",
       "localizations": {
@@ -2318,6 +2329,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Last Prompt"
+          }
+        }
+      }
+    },
+    "menu.view.showNextProject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Next Project"
+          }
+        }
+      }
+    },
+    "menu.view.showPreviousProject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Previous Project"
           }
         }
       }

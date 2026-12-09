@@ -46,4 +46,10 @@ final class WindowProjects {
   }
 
   func holding(_ project: URL) -> WindowProject? { all.first { $0.project.path == project.standardizedFileURL.path } }
+
+  func add(_ held: WindowProject) { all.append(held) }
+
+  func show(_ held: WindowProject) { shown = held }
+
+  func remove(_ held: WindowProject) { all.removeAll { $0 === held } }
 }

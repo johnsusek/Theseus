@@ -75,7 +75,8 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDele
       item(.filesDuplicate, #selector(FileSidebar.duplicateFiles(_:))),
       item(.filesMoveToTrash, #selector(FileSidebar.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
-      item(.menuFileClose, #selector(AppDelegate.closeTabOrWindow(_:)), "w")
+      item(.menuFileClose, #selector(AppDelegate.closeTabOrWindow(_:)), "w"),
+      item(.menuFileCloseProject, #selector(ProjectWindowController.closeProject(_:)), "w", [.command, .shift])
     ]),
     menu(.menuEdit, [
       item(.menuEditUndo, Selector(("undo:")), "z"),
@@ -131,6 +132,8 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDele
       .separator(),
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "1", [.control]),
       item(.menuViewShowProjects, #selector(ProjectSplitController.toggleProjects(_:)), "s", [.command, .option]),
+      item(.menuViewShowNextProject, #selector(ProjectWindowController.showNextProject(_:)), "\t", [.control]),
+      item(.menuViewShowPreviousProject, #selector(ProjectWindowController.showPreviousProject(_:)), "\t", [.control, .shift]),
       item(.sidebarSessions, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.rawValue),
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.rawValue),
       item(.sidebarTriggers, #selector(ProjectSplitController.showSidebarKind(_:)), "3", tag: SidebarKind.triggers.rawValue),
