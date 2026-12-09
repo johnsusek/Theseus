@@ -21,7 +21,8 @@ final class PreviewServers {
     /// Relative to the project; `${workspaceFolder}` is the project.
     var cwd: String?
     var env: [String: String]?
-    /// When `port` is taken: false fails, anything else takes a free port, tells the server through `PORT` and follows the address it prints.
+    /// When `port` is taken: false fails, anything else takes a free port and follows the address the server prints. `PORT` tells the
+    /// server the port it gets either way.
     var autoPort: Bool?
 
     var command: [String]? {
@@ -320,6 +321,7 @@ final class PreviewServers {
   private func launch(_ command: [String], of configuration: Configuration, in project: URL, approve: Approval?, for server: Server) async throws {
     let directory = configuration.directory(in: project)
     var environment = configuration.env ?? [:]
+    environment["PORT"] = environment["PORT"] ?? configuration.port.map(String.init)
     let header = "# \(server.name), started \(server.started.formatted(date: .numeric, time: .standard))\n# in \(directory.path)\n$ \(command.joined(separator: " "))\n\n"
 
     try Data(header.utf8).write(to: server.log)
