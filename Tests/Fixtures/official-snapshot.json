@@ -3620,6 +3620,7 @@
       "desktop"
     ],
     "tool:mcp__session_info__list_sessions": [
+      "desktop",
       "local"
     ],
     "tool:mcp__session_info__read_transcript": [

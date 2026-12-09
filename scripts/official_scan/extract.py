@@ -125,11 +125,18 @@ def desktop_tools(text):
   pairs = set()
   siblings = defaultdict(set)
 
-  def piece(spelled):
-    return resolve(spelled[2:-1]) if spelled.startswith("${") else spelled
+  def piece(spelled, before):
+    """A literal as is; a `${name}` as the nearest assignment to that name before the use, since minified names repeat across modules."""
+    if not spelled.startswith("${"):
+      return spelled
+
+    name = spelled[2:-1]
+    nearby = re.findall(r"(?<![\w$.])" + re.escape(name) + r"=\"(" + NAME + r")\"", before) if re.fullmatch(r"[\w$]+", name) else []
+    return nearby[-1] if nearby else resolve(name)
 
   for match in re.finditer(r"mcp__" + part + r"__(\w+(?![\w$])|\$\{[^}]{1,60}\})", text):
-    server, tool = piece(match.group(1)), piece(match.group(2))
+    before = text[max(0, match.start() - 3000):match.start()]
+    server, tool = piece(match.group(1), before), piece(match.group(2), before)
 
     if not server or len(server) < 3 or re.search(r"[0-9a-f]{8}-|^[A-Z_]+$|^\$", server):
       continue
@@ -139,7 +146,7 @@ def desktop_tools(text):
 
     # The tool constants declared beside a server constant, in the same var statement.
     if match.group(1).startswith("${"):
-      statement = re.split(r"\b(?:var|let|const) ", text[max(0, match.start() - 3000):match.start()])[-1]
+      statement = re.split(r"\b(?:var|let|const) ", before)[-1]
       siblings[server] |= set(re.findall(r"[\w$]+=\"([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\"", statement))
 
   servers = {server for server, _ in pairs}

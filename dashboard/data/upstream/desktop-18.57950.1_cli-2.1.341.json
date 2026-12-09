@@ -3244,6 +3244,9 @@
     "tool:mcp__secrets__request_secret": [
       "desktop"
     ],
+    "tool:mcp__session_info__list_sessions": [
+      "desktop"
+    ],
     "tool:mcp__session_info__read_transcript": [
       "desktop"
     ],
