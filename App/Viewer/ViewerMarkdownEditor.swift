@@ -98,6 +98,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   var onEdit: (String) -> Void = { _ in }
   var menuItems: () -> [NSMenuItem] = { [] }
   var onLink: (String, Bool) -> Void = { _, _ in }
+  private var focusWatch: NSKeyValueObservation?
 
   /// The engine keeps its text view private, so Find and focus look it up in the hosted view tree.
   var editingText: NSTextView? {
@@ -135,6 +136,20 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   override func layout() {
     super.layout()
     subviews.forEach { $0.frame = bounds }
+  }
+
+  /// The engine's text view has no find bar and disables Find, so it gets AppKit's bar when it takes the keyboard. The engine builds
+  /// it inside SwiftUI with no hook to set it up earlier.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    focusWatch = window?.observe(\.firstResponder, options: [.initial]) { [weak self] window, _ in
+      MainActor.assumeIsolated {
+        guard let textView = self?.editingText, window.firstResponder === textView, !textView.usesFindBar else { return }
+
+        textView.usesFindBar = true
+        textView.isIncrementalSearchingEnabled = true
+      }
+    }
   }
 
   func reload(_ text: String) { document.text = text }

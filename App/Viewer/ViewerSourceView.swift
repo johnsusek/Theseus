@@ -26,6 +26,8 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     textView.isRichText = false
     textView.importsGraphics = false
     textView.allowsUndo = true
+    textView.usesFindBar = true
+    textView.isIncrementalSearchingEnabled = true
     textView.isAutomaticQuoteSubstitutionEnabled = false
     textView.isAutomaticDashSubstitutionEnabled = false
     textView.isAutomaticTextReplacementEnabled = false
@@ -141,7 +143,6 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
 }
 
 final class ViewerSourceTextView: NSTextView {
-  var onFind: (Any?) -> Void = { _ in }
   var onCompositionEnd: () -> Void = {}
   var lineMarks: [(range: NSRange, change: LineChange)] = [] {
     didSet { needsDisplay = true }
@@ -165,8 +166,6 @@ final class ViewerSourceTextView: NSTextView {
     }
   }
 
-  override func performTextFinderAction(_ sender: Any?) { onFind(sender) }
-
   override func unmarkText() {
     let wasComposing = hasMarkedText()
     super.unmarkText()
@@ -175,10 +174,6 @@ final class ViewerSourceTextView: NSTextView {
   }
 
   override func validateMenuItem(_ item: NSMenuItem) -> Bool {
-    if item.action == #selector(performTextFinderAction(_:)), let action = NSTextFinder.Action(rawValue: item.tag) {
-      return [.showFindInterface, .nextMatch, .previousMatch, .hideFindInterface].contains(action)
-    }
-
     if !isEditable, item.action == Selector(("undo:")) || item.action == Selector(("redo:")) { return false }
 
     return super.validateMenuItem(item)

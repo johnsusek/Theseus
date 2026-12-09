@@ -3,8 +3,8 @@ import TabKit
 import WebKit
 
 /// The Viewer's view in the window's right panel: the selected page or file, or the start page. Its
-/// tab strip sits in the window's toolbar with navigation, and clicking the selected tab edits its address, like Safari's. Find opens a
-/// bar under the toolbar.
+/// tab strip sits in the window's toolbar with navigation, and clicking the selected tab edits its address, like Safari's. Find on a
+/// page opens a bar under the toolbar; a file's text has AppKit's find bar.
 final class ViewerViewController: NSViewController, NSMenuItemValidation {
   weak var viewer: Viewer?
   /// The toolbar items of the window that holds the view.
@@ -57,7 +57,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
       viewer.updateFileDraftIndicators()
       strip.group = viewer.tabs.group
     }
-    content.file.onFind = { [unowned self] sender in performTextFinderAction(sender) }
     content.file.onOpenLink = { [unowned self] target, source, external in
       openFileLink(target, from: source, external: external)
     }
@@ -141,7 +140,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     strip.group = viewer.tabs.group
     content.show(showing(selected, in: viewer))
 
-    if !canFind { findBar.isHidden = true }
+    if viewer.shownPage == nil { findBar.isHidden = true }
 
     if editorHadFocus, selected?.kind == .file, content.file.isEditing, view.window?.firstResponder !== content.file.focusView { focusContent() }
 
@@ -275,16 +274,11 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
 
   // MARK: Find
 
-  /// A page, a Markdown file or a code file shows.
-  private var canFind: Bool {
-    guard let viewer else { return false }
-
-    return viewer.shownPage != nil || (viewer.selected?.kind == .file && content.file.canFind)
-  }
+  /// The text of the file showing, which finds with its own bar.
+  private var fileText: NSTextView? { viewer?.selected?.kind == .file ? content.file.focusView as? NSTextView : nil }
 
   private func find(_ text: String, backwards: Bool) {
-    guard !text.isEmpty else { return }
-    guard let page = viewer?.shownPage else { return content.file.find(text, backwards: backwards) }
+    guard !text.isEmpty, let page = viewer?.shownPage else { return }
 
     let configuration = WKFindConfiguration()
     configuration.backwards = backwards
@@ -299,9 +293,14 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     focusContent()
   }
 
-  /// The menu's find items open and drive the find bar.
+  /// The menu's find items open and drive a page's find bar, and reach a file's text while something else in the Viewer has the keyboard.
   override func performTextFinderAction(_ sender: Any?) {
-    guard canFind, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
+    if let fileText {
+      view.window?.makeFirstResponder(fileText)
+      return fileText.performTextFinderAction(sender)
+    }
+
+    guard viewer?.shownPage != nil, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
 
     switch action {
     case .showFindInterface:
@@ -323,7 +322,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     }
 
     guard menuItem.action == #selector(performTextFinderAction(_:)) else { return true }
-    guard canFind, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
+    if fileText != nil { return true }
+
+    guard viewer?.shownPage != nil, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
 
     return [.showFindInterface, .nextMatch, .previousMatch, .hideFindInterface].contains(action)
   }

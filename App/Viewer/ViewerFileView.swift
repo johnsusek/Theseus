@@ -31,7 +31,6 @@ final class ViewerFileView: NSView {
   private var url: URL?
   var onChange: (URL) -> Void = { _ in }
   var onDraftChange: () -> Void = {}
-  var onFind: (Any?) -> Void = { _ in }
   var onOpenLink: (String, URL, Bool) -> Void = { _, _, _ in }
   var menuItems: () -> [NSMenuItem] = { [] }
   private let quickLook = ViewerQuickLookView()
@@ -46,7 +45,6 @@ final class ViewerFileView: NSView {
   private var isMissing = false
 
   private var editor: Editor? { url.flatMap { editors[$0.path] } }
-  var canFind: Bool { shown is any ViewerEditorView }
   var focusView: NSView { (shown as? any ViewerEditorView)?.editingText ?? shown ?? self }
   var isEditing: Bool { editor != nil }
   var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }
@@ -55,7 +53,6 @@ final class ViewerFileView: NSView {
     let source = ViewerSourceView()
 
     source.menuItems = { [weak self] in self?.menuItems() ?? [] }
-    source.textView.onFind = { [weak self] sender in self?.onFind(sender) }
     return source
   }
 
@@ -309,27 +306,5 @@ final class ViewerFileView: NSView {
       onChange(url)
       watchFile()
     }
-  }
-
-  /// Finds the next or previous match in a text file, wrapping around its end.
-  func find(_ text: String, backwards: Bool) {
-    guard !text.isEmpty, let codeText = (shown as? any ViewerEditorView)?.editingText else { return }
-
-    let source = codeText.string as NSString
-    let selected = codeText.selectedRange()
-    var options: NSString.CompareOptions = [.caseInsensitive]
-
-    if backwards { options.insert(.backwards) }
-
-    let ahead = backwards ? NSRange(location: 0, length: selected.location) : NSRange(location: selected.upperBound, length: source.length - selected.upperBound)
-    var match = source.range(of: text, options: options, range: ahead)
-
-    if match.location == NSNotFound { match = source.range(of: text, options: options) }
-
-    guard match.location != NSNotFound else { return NSSound.beep() }
-
-    codeText.setSelectedRange(match)
-    codeText.scrollRangeToVisible(match)
-    codeText.showFindIndicator(for: match)
   }
 }
