@@ -658,6 +658,9 @@ final class TranscriptView: NSView {
     clip.scroll(to: NSPoint(x: clip.bounds.minX, y: bottom))
     scrollView.reflectScrolledClipView(clip)
     isScrollingToBottom = false
+    // TextKit 2 grows an estimated document as the end comes into view, after the viewport was laid out for the shorter one,
+    // which leaves the last paragraphs undrawn until the next scroll.
+    textView.textLayoutManager?.textViewportLayoutController.layoutViewport()
   }
 
   /// A resize keeps the pin; any other move of the clip is a scroll, which sets it.
