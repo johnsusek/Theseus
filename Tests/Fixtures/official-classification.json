@@ -1918,7 +1918,7 @@
   "flag:--thinking-display": {
     "status": "handled",
     "importance": "common",
-    "note": "ClaudeEngine passes it too, in SessionOptions.swift; Theseus asks for summarized."
+    "note": "The desktop app passes omitted. ClaudeEngine passes it too, in SessionOptions.swift; Theseus asks for omitted."
   },
   "flag:--token-file": {
     "status": "ignored",

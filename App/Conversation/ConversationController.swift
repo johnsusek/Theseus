@@ -916,12 +916,12 @@ extension SessionSettings {
   }
 }
 
-/// Every launch turns on the task tools and thinking summaries, and offers Bypass when Settings allows it. A conversation saved in
-/// Bypass after Settings stopped allowing it starts in Ask instead, since the CLI would refuse the mode.
+/// Every launch turns on the task tools, leaves thinking text out as the desktop app does, and offers Bypass when Settings allows it.
+/// A conversation saved in Bypass after Settings stopped allowing it starts in Ask instead, since the CLI would refuse the mode.
 @MainActor
 func configureLaunch(_ options: inout SessionOptions) {
   options.enableTaskTools = true
-  options.thinkingDisplay = .summarized
+  options.thinkingDisplay = .omitted
 
   if GeneralSettings.shared.allowsBypassPermissions { return options.extraArguments.append("--allow-dangerously-skip-permissions") }
 
