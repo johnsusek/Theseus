@@ -105,25 +105,6 @@ def scan_history(scans):
   return list(reversed(history))
 
 
-def releases():
-  results = []
-
-  for tag in git("tag", "--merged", "HEAD", "--sort=-version:refname").splitlines():
-    path = ROOT / "docs" / "releases" / f"{tag.removeprefix('v')}.md"
-
-    if not path.is_file():
-      continue
-
-    notes = path.read_text(encoding="utf-8")
-    results.append({
-      "tag": tag, "date": git("show", "-s", "--format=%cs", f"{tag}^{{commit}}"),
-      "url": f"{REPO}/releases/tag/{tag}",
-      "highlights": [re.sub(r"\*\*|`", "", line[2:]) for line in notes.splitlines() if line.startswith("- ")][:5],
-    })
-
-  return results
-
-
 def coverage_rows(entries):
   counts = defaultdict(Counter)
 
@@ -197,6 +178,6 @@ def model():
     "main": {"commit": git("rev-parse", "HEAD"), "date": git("show", "-s", "--format=%cs", "HEAD")},
     "review": source["review"], "sections": source["sections"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries,
     "coverage": coverage_rows(entries), "chartColors": report.CHART_COLORS,
-    "scans": scan_history(scans), "releases": releases(),
+    "scans": scan_history(scans),
   }
   return payload, chart

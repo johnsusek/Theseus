@@ -1,6 +1,6 @@
 # Theseus Parity Dashboard
 
-Compare Theseus `main` with Claude Code Desktop, inspect transcript support, and follow releases. The page shows the build commit and the earlier audit commit separately when they differ.
+Compare Theseus `main` with Claude Code Desktop, and inspect transcript support. The page shows the build commit and the earlier audit commit separately when they differ.
 
 ## Build
 
@@ -24,4 +24,4 @@ After updating scans or classifications, run `scripts/parity-dashboard sync-char
 
 ## Publish
 
-Set the repository’s Pages source to **GitHub Actions**. The **Parity dashboard** workflow builds `dashboard/dist/` on pushes to `main` and deploys it. Its inputs are reviewed data and release notes from Git.
+Set the repository’s Pages source to **GitHub Actions**. The **Parity dashboard** workflow builds `dashboard/dist/` on pushes to `main` and deploys it. Its inputs are reviewed data from Git.

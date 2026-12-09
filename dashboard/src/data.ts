@@ -41,12 +41,6 @@ interface Dashboard {
     counts: Partial<Record<InventoryItem["status"], number>>;
   }[];
   scans: Scan[];
-  releases: {
-    tag: string;
-    date: string;
-    url: string;
-    highlights: string[];
-  }[];
 }
 
 export let dashboard = compiledData as Dashboard;

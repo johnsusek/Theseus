@@ -491,12 +491,6 @@ th[aria-sort] .sort-heading {
 .table-group-bar [data-tone] + [data-tone] {
   box-shadow: inset 1px 0 var(--paper);
 }
-.changes-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
 .panel-heading {
   display: flex;
   gap: 12px;
@@ -557,38 +551,6 @@ th[aria-sort] .sort-heading {
   font-size: 23px;
   font-weight: 680;
 }
-.releases {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.releases > li {
-  padding: 15px 17px;
-}
-.releases > li + li {
-  border-top: 1px solid var(--line);
-}
-.release-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-weight: 650;
-}
-.release-title time {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-.releases ul {
-  margin: 9px 0 0;
-  padding-left: 17px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.releases ul li + li {
-  margin-top: 3px;
-}
 
 .site-footer {
   display: flex;
@@ -605,12 +567,6 @@ th[aria-sort] .sort-heading {
   display: flex;
   gap: 8px 17px;
   flex-wrap: wrap;
-}
-
-@media (max-width: 880px) {
-  .changes-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 720px) {
