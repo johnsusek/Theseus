@@ -27,6 +27,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var isClosed = false
   private var isConfirmingClose = false
   private var chrome: WindowChrome?
+  private(set) lazy var searchRun = SearchRun(host: self)
   private let planPopover = ControlPopover()
   private let serversPopover = ControlPopover()
   private let projectPopover = ControlPopover()
@@ -80,6 +81,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       app.showConversation(session, in: self)
     }
     split.container.triggers.commandTarget = self
+    split.container.search.run = searchRun
+    split.container.search.onFocusField = { [unowned self] in chrome?.focusSearch() }
     split.showFiles(in: isScratch ? nil : project)
     files?.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
@@ -504,6 +507,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   @objc func searchAllProjects(_ sender: Any?) { chrome?.focusSearch() }
+
+  var showsSearchList: Bool { split.shows(.search) }
+
+  /// Command-Return in the search field: the Search list with the typed text.
+  func showSearchList() { split.showSidebar(.search) }
 
   /// Shows the Triggers list with the trigger at `path` selected, and its file in the Viewer, as a click on it does.
   func revealTrigger(_ path: String) {

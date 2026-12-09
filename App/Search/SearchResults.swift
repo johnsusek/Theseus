@@ -42,13 +42,14 @@ struct SearchHit: Equatable, Sendable {
   var date: Date?
 }
 
-/// A row of the results: a name match, or one session with its newest matching turn and how many of its turns match.
-struct SearchRow: Equatable, Sendable {
+/// A result: a name match, or one session with every turn that matches, newest first, one hit per turn.
+struct SearchGroup: Equatable, Sendable {
+  /// A name match's target, or the session's newest matching turn.
   var target: SearchTarget
   var project: String
   var title: String
   var date: Date?
-  var turns = 0
+  var turns: [SearchHit] = []
 }
 
 enum SearchResults {
@@ -65,32 +66,31 @@ enum SearchResults {
 
   static func words(_ typed: String) -> [String] { typed.split(whereSeparator: \.isWhitespace).map(String.init) }
 
-  /// The rows for `hits` in two sections, the window's `project` and the others. Names come first in each, then sessions newest first.
-  static func rows(_ hits: [SearchHit], project: String) -> (here: [SearchRow], other: [SearchRow]) {
-    var sessions: [String: SearchRow] = [:]
-    var turns: [String: Set<Int>] = [:]
-    var names: [SearchRow] = []
+  /// The results for `hits`, the window's `project` first and then the others. Names come first in each, then sessions newest first.
+  /// A turn indexed in several parts keeps its first matching part.
+  static func groups(_ hits: [SearchHit], project: String) -> [SearchGroup] {
+    var turns: [String: [Int: SearchHit]] = [:]
+    var names: [SearchGroup] = []
 
     for hit in hits {
-      guard case .turn(let session, let turn, _) = hit.target else {
-        names.append(SearchRow(target: hit.target, project: hit.project, title: hit.title, date: hit.date))
+      guard case .turn(let session, let turn, let part) = hit.target else {
+        names.append(SearchGroup(target: hit.target, project: hit.project, title: hit.title, date: hit.date))
         continue
       }
 
-      turns[session, default: []].insert(turn)
+      if let kept = turns[session]?[turn], case .turn(_, _, let keptPart) = kept.target, keptPart <= part { continue }
 
-      if let kept = sessions[session], case .turn(_, let keptTurn, _) = kept.target, keptTurn >= turn { continue }
-
-      sessions[session] = SearchRow(target: hit.target, project: hit.project, title: hit.title, date: hit.date)
+      turns[session, default: [:]][turn] = hit
     }
 
-    let conversations = sessions.map { session, row in
-      var row = row
-      row.turns = turns[session]?.count ?? 0
-      return row
+    let conversations = turns.values.compactMap { byTurn -> SearchGroup? in
+      let sorted = byTurn.sorted { $0.key > $1.key }.map(\.value)
+      guard let newest = sorted.first else { return nil }
+
+      return SearchGroup(target: newest.target, project: newest.project, title: newest.title, date: newest.date, turns: sorted)
     }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
-    let order: (SearchRow) -> Int = { row in
-      switch row.target {
+    let order: (SearchGroup) -> Int = { group in
+      switch group.target {
       case .file: 0
       case .artifact: 1
       case .trigger: 2
@@ -99,7 +99,7 @@ enum SearchResults {
     }
     let all = names.sorted { order($0) != order($1) ? order($0) < order($1) : $0.title.localizedStandardCompare($1.title) == .orderedAscending } + conversations
 
-    return (all.filter { $0.project == project }, all.filter { $0.project != project })
+    return all.filter { $0.project == project } + all.filter { $0.project != project }
   }
 
   /// About `length` characters of `text` on one line, starting a little before the first typed word that starts a word in it, and
@@ -110,7 +110,7 @@ enum SearchResults {
     var start = line.startIndex
 
     if let first {
-      start = line.index(first, offsetBy: -30, limitedBy: line.startIndex) ?? line.startIndex
+      start = line.index(first, offsetBy: -12, limitedBy: line.startIndex) ?? line.startIndex
 
       // Starts at a word, unless that would drop the match.
       if start > line.startIndex, let space = line[start..<first].firstIndex(of: " ") { start = line.index(after: space) }
@@ -118,19 +118,24 @@ enum SearchResults {
 
     let end = line.index(start, offsetBy: length, limitedBy: line.endIndex) ?? line.endIndex
     let cut = (start > line.startIndex ? "\u{2026}" : "") + line[start..<end] + (end < line.endIndex ? "\u{2026}" : "")
+    return (cut, matches(of: words, in: cut))
+  }
+
+  /// The ranges of every typed word's matches at a word start in `text`, in order.
+  static func matches(of words: [String], in text: String) -> [Range<String.Index>] {
     var matches: [Range<String.Index>] = []
 
     for word in words {
-      var from = cut.startIndex
+      var from = text.startIndex
 
-      while let found = cut.range(of: word, options: [.caseInsensitive, .diacriticInsensitive], range: from..<cut.endIndex) {
-        if isWordStart(found.lowerBound, in: cut) { matches.append(found) }
+      while let found = text.range(of: word, options: [.caseInsensitive, .diacriticInsensitive], range: from..<text.endIndex) {
+        if isWordStart(found.lowerBound, in: text) { matches.append(found) }
 
         from = found.upperBound
       }
     }
 
-    return (cut, matches.sorted { $0.lowerBound < $1.lowerBound })
+    return matches.sorted { $0.lowerBound < $1.lowerBound }
   }
 
   /// Where `word` first matches at a word start in `text`, the way Spotlight's `w` modifier matches.

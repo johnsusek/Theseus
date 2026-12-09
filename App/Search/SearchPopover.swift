@@ -1,35 +1,35 @@
 import AppKit
 
-/// A project window's toolbar search field and the popover of results under it. Up and Down move through the results while the
-/// field keeps the keyboard, Return opens the selected one and Esc closes the popover.
+/// A project window's toolbar search field and the quick picker under it: one line per result, at most ten, then Show All Results.
+/// Up and Down move through the rows while the field keeps the keyboard, Return opens the selected one, Command-Return opens the
+/// Search list and Esc closes the popover. While the sidebar shows the Search list, the field drives the list and no popover opens.
 @MainActor
-final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate, NSPopoverDelegate {
+final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
   private enum Line {
     case header(String)
-    case row(SearchRow)
+    case result(SearchGroup)
     case note(String)
+    case showAll
   }
 
   let item: NSSearchToolbarItem
   private unowned let host: ProjectWindowController
+  private let run: SearchRun
   private let popover = NSPopover()
   private let table = NSTableView()
   private let scroll = NSScrollView()
   private var lines: [Line] = []
-  private var words: [String] = []
   /// The field sends its text again when it loses the keyboard, which must not bring back a popover a result just closed.
   private var lastTyped = ""
-  /// The stored text of the rows fetched so far, for their snippets.
-  private var texts: [SearchTarget: String] = [:]
-  private var wanted: Set<SearchTarget> = []
-  private var searching: Task<Void, Never>?
-  private var fetching: Task<Void, Never>?
-  private var progress: SearchProgress { host.app.search.progress }
+  /// The query whose results the table lists; new results select their first row and open the popover.
+  private var listedTyped = ""
   private static let width = 460.0
+  private static let limit = 10
 
   init(identifier: NSToolbarItem.Identifier, host: ProjectWindowController) {
     item = NSSearchToolbarItem(itemIdentifier: identifier)
     self.host = host
+    run = host.searchRun
     super.init()
     let title = String(localized: .toolbarSearch)
     item.label = title
@@ -42,12 +42,12 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     item.searchField.action = #selector(queryChanged(_:))
 
     let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("result"))
-    column.width = Self.width
+    column.resizingMask = .autoresizingMask
     table.addTableColumn(column)
+    table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     table.headerView = nil
-    table.style = .plain
+    table.style = .inset
     table.backgroundColor = .clear
-    table.intercellSpacing = .zero
     table.refusesFirstResponder = true
     table.dataSource = self
     table.delegate = self
@@ -63,16 +63,11 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     popover.contentViewController = controller
     popover.behavior = .semitransient
     popover.animates = false
-    popover.delegate = self
 
-    keepCurrent(self) { search in
-      _ = search.progress.done
-
-      if search.popover.isShown { search.reload() }
-    }
+    keepCurrent(self) { search in search.show(search.run.found, indexing: search.run.progress.isIndexing) }
   }
 
-  /// Puts the keyboard in the field, for Edit > Find > Search All Projects.
+  /// Puts the keyboard in the field, for Edit > Find > Search All Projects and View > Search.
   func focus() { item.beginSearchInteraction() }
 
   @objc private func queryChanged(_ sender: NSSearchField) {
@@ -80,79 +75,33 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     guard typed != lastTyped else { return }
 
     lastTyped = typed
-    searching?.cancel()
-    words = SearchResults.words(typed)
+    run.search(typed)
 
-    guard !words.isEmpty else {
-      lines = []
-      return popover.close()
-    }
-
-    let project = host.project.path
-    let windows = host.app.openProjects.compactMap { host.app.window(for: $0) }
-    var roots = Set<URL>()
-    let walks = windows.compactMap { window in window.files.map { (root: $0.root, project: window.project) } }.filter { roots.insert($0.root).inserted }
-
-    searching = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(150))
-      guard !Task.isCancelled else { return }
-
-      var hits: [SearchHit] = []
-
-      do {
-        hits = try await SearchSpotlight.hits(typed)
-      } catch is CancellationError {
-        return
-      } catch {
-        log.error("Search failed: \(error.localizedDescription, privacy: .public)")
-      }
-
-      var files: [SearchHit] = []
-      let skipped = FileSidebar.skippedNames
-
-      for walk in walks {
-        let ignored = await gitIgnoredPaths(root: walk.root)
-        let found = await Task.detached(priority: .userInitiated) { SearchResults.files(typed, root: walk.root, skipped: skipped, ignored: ignored) }.value
-        files += found.map { SearchHit(target: .file(path: $0.path), project: walk.project.path, title: $0.lastPathComponent, date: nil) }
-      }
-
-      guard !Task.isCancelled, let self else { return }
-
-      show(SearchResults.rows(files + hits, project: project))
-    }
+    if run.words.isEmpty { popover.close() }
   }
 
-  private func show(_ rows: (here: [SearchRow], other: [SearchRow])) {
-    let projectName = projectTitle(host.project, scratch: host.app.workspace.scratchDirectory)
-    lines = (rows.here.isEmpty ? [] : [.header(projectName)] + rows.here.map(Line.row)) + (rows.other.isEmpty ? [] : [.header(String(localized: .searchOtherProjects))] + rows.other.map(Line.row))
-    texts = [:]
-    wanted = []
-    fetching?.cancel()
-    reload()
-    select(lines.firstIndex { if case .row = $0 { true } else { false } } ?? -1)
-    guard !popover.isShown, item.searchField.window != nil else { return }
+  /// The first ten results with the window's project first, then Show All Results. The indexing line or No Results stands in when there are none.
+  private func show(_ found: SearchRun.Found, indexing: Bool) {
+    let shown = found.groups.prefix(Self.limit)
+    let here = shown.filter { $0.project == run.project }.map(Line.result)
+    let other = shown.filter { $0.project != run.project }.map(Line.result)
+    var note: [Line] = []
 
-    popover.show(relativeTo: item.searchField.bounds, of: item.searchField, preferredEdge: .minY)
-  }
-
-  /// The lines with the indexing note or No Results after them, at a height that fits them up to a limit.
-  private func reload() {
-    var shown = lines.filter { if case .note = $0 { false } else { true } }
-
-    if progress.isIndexing {
-      shown.append(.note(String(localized: .searchIndexing(done: progress.done.formatted(), total: progress.total.formatted()))))
-    } else if shown.isEmpty {
-      shown.append(.note(String(localized: .searchNoResults)))
-    }
+    if shown.isEmpty { note = [.note(indexing ? String(localized: .searchIndexing(done: run.progress.done.formatted(), total: run.progress.total.formatted())) : String(localized: .searchNoResults))] }
 
     let selected = table.selectedRow
-    lines = shown
+    lines = here + (other.isEmpty ? [] : [.header(String(localized: .searchOtherProjects))] + other) + note + [.showAll]
     table.reloadData()
-
-    if selected >= 0, selected < lines.count { table.selectRowIndexes([selected], byExtendingSelection: false) }
-
     let height = (0..<lines.count).reduce(0) { $0 + tableView(table, heightOfRow: $1) }
-    popover.contentSize = NSSize(width: Self.width, height: min(max(height, 30), 440))
+    popover.contentSize = NSSize(width: Self.width, height: min(height + 12, 440))
+
+    guard found.typed != listedTyped else { return select(lines.indices.contains(selected) && isPickable(lines[selected]) ? selected : -1) }
+
+    listedTyped = found.typed
+    select(lines.firstIndex { isPickable($0) } ?? -1)
+    guard !found.typed.isEmpty, !popover.isShown, !host.showsSearchList, item.searchField.window != nil else { return }
+
+    popover.show(relativeTo: item.searchField.bounds, of: item.searchField, preferredEdge: .minY)
   }
 
   private func select(_ row: Int) {
@@ -163,10 +112,24 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
   }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+    // Command-Return has no key binding, so it arrives as `noop:`.
+    if let event = NSApp.currentEvent, event.type == .keyDown, [36, 76].contains(event.keyCode), event.modifierFlags.contains(.command) {
+      showAll()
+      return true
+    }
+
     switch commandSelector {
     case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)):
+      // With the Search list showing, Down moves into it.
+      if host.showsSearchList {
+        guard commandSelector == #selector(NSResponder.moveDown(_:)) else { return false }
+
+        host.showSearchList()
+        return true
+      }
+
       // Down brings back the last results a pick or Esc closed.
-      if !popover.isShown, !lines.isEmpty, commandSelector == #selector(NSResponder.moveDown(_:)) {
+      if !popover.isShown, !run.words.isEmpty, commandSelector == #selector(NSResponder.moveDown(_:)) {
         popover.show(relativeTo: item.searchField.bounds, of: item.searchField, preferredEdge: .minY)
         return true
       }
@@ -176,13 +139,13 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
       let step = commandSelector == #selector(NSResponder.moveUp(_:)) ? -1 : 1
       var row = table.selectedRow + step
 
-      while lines.indices.contains(row), !isRow(row) { row += step }
+      while lines.indices.contains(row), !isPickable(lines[row]) { row += step }
 
       if lines.indices.contains(row) { select(row) }
 
       return true
     case #selector(NSResponder.insertNewline(_:)):
-      guard popover.isShown, isRow(table.selectedRow) else { return false }
+      guard popover.isShown, table.selectedRow >= 0 else { return false }
 
       open(table.selectedRow)
       return true
@@ -196,24 +159,27 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     }
   }
 
-  private func isRow(_ index: Int) -> Bool {
-    guard lines.indices.contains(index), case .row = lines[index] else { return false }
-
-    return true
+  private func isPickable(_ line: Line) -> Bool {
+    switch line {
+    case .result, .showAll: true
+    case .header, .note: false
+    }
   }
 
   @objc private func openClicked(_ sender: Any?) {
-    if isRow(table.clickedRow) { open(table.clickedRow) }
+    if lines.indices.contains(table.clickedRow), isPickable(lines[table.clickedRow]) { open(table.clickedRow) }
   }
 
-  /// Opens the row, with the typed words in the Find bar as a phrase when the turn holds them as one, else only the first word.
   private func open(_ index: Int) {
-    guard case .row(let row) = lines[index] else { return }
+    guard case .result(let group) = lines[index] else { return showAll() }
 
-    let phrase = words.joined(separator: " ")
-    let holdsPhrase = texts[row.target]?.range(of: phrase, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     popover.close()
-    host.app.search.open(row.target, query: holdsPhrase ? phrase : words.first, from: host)
+    run.open(group.target)
+  }
+
+  private func showAll() {
+    popover.close()
+    host.showSearchList()
   }
 
   // MARK: Table
@@ -224,188 +190,110 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     if case .header = lines[row] { true } else { false }
   }
 
-  func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { isRow(row) }
+  func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { isPickable(lines[row]) }
 
   /// The field keeps the keyboard, so the popover is never key; the selection still draws in the accent color.
   func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { EmphasizedRowView() }
 
-  func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-    if case .row = lines[row] { 52 } else { 24 }
-  }
+  func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat { 28 }
 
   func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+    let identifier = NSUserInterfaceItemIdentifier("searchResult")
+    let cell = tableView.makeView(withIdentifier: identifier, owner: nil) as? SearchResultCell ?? SearchResultCell(identifier)
+
     switch lines[row] {
-    case .header(let title), .note(let title):
-      let identifier = NSUserInterfaceItemIdentifier("searchLine")
-      let cell = tableView.makeView(withIdentifier: identifier, owner: nil) as? SearchLineCell ?? SearchLineCell(identifier)
-      cell.show(title, isNote: { if case .note = lines[row] { true } else { false } }())
-      return cell
-    case .row(let result):
-      let identifier = NSUserInterfaceItemIdentifier("searchRow")
-      let cell = tableView.makeView(withIdentifier: identifier, owner: nil) as? SearchRowCell ?? SearchRowCell(identifier)
-      cell.show(title: result.title, detail: detail(of: result), snippet: snippet(of: result))
-      return cell
-    }
-  }
-
-  /// The date and the number of matching turns, and for another project's row, the project.
-  private func detail(of row: SearchRow) -> String {
-    let project = row.project == host.project.path ? nil : projectTitle(URL(filePath: row.project), scratch: host.app.workspace.scratchDirectory)
-    let turns = row.turns > 1 ? String(localized: .searchTurns(count: row.turns)) : nil
-    let date = row.date?.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
-    return [project, turns, date].compactMap { $0 }.joined(separator: " \u{B7} ")
-  }
-
-  /// A file's path in its project; anything else's stored text around the first match, fetched the first time its row shows.
-  private func snippet(of row: SearchRow) -> NSAttributedString {
-    var text = ""
-
-    if case .file(let path) = row.target {
-      text = String(path.dropFirst(row.project.count + 1))
-    } else if let stored = texts[row.target] {
-      text = stored
-    } else {
-      want(row.target)
+    case .header(let text): cell.show(icon: nil, title: NSAttributedString(string: text, attributes: [.font: NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor]), detail: "")
+    case .note(let text): cell.show(icon: nil, title: NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.tertiaryLabelColor]), detail: "")
+    case .showAll: cell.show(icon: nil, title: NSAttributedString(string: String(localized: .searchShowAll), attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: NSColor.labelColor]), detail: "\u{2318}\u{21A9}")
+    case .result(let group):
+      let title = group.title.split(whereSeparator: \.isNewline).first.map(String.init) ?? group.title
+      cell.show(icon: SearchRun.icon(of: group.target), title: run.emphasized(title, size: NSFont.systemFontSize), detail: run.detail(of: group))
     }
 
-    let cut = SearchResults.snippet(text, words: words)
-    let shown = NSMutableAttributedString(string: cut.text, attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor])
-
-    for match in cut.matches { shown.addAttributes([.font: NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.labelColor], range: NSRange(match, in: cut.text)) }
-
-    return shown
-  }
-
-  /// Fetches the text of rows that came on screen, together once the table has drawn them.
-  private func want(_ target: SearchTarget) {
-    wanted.insert(target)
-    guard fetching == nil else { return }
-
-    fetching = Task { [weak self] in
-      await Task.yield()
-      guard let self, !Task.isCancelled else { return }
-
-      let targets = Array(wanted)
-      wanted = []
-
-      do {
-        let found = try await SearchSpotlight.texts(of: targets)
-        guard !Task.isCancelled else { return }
-
-        for target in targets { texts[target] = found[target] ?? "" }
-      } catch {
-        if !(error is CancellationError) { log.error("Search snippets failed: \(error.localizedDescription, privacy: .public)") }
-      }
-
-      fetching = nil
-      guard !Task.isCancelled else { return }
-
-      let rows = IndexSet(lines.indices.filter { index in
-        guard case .row(let row) = lines[index] else { return false }
-
-        return targets.contains(row.target)
-      })
-      table.reloadData(forRowIndexes: rows, columnIndexes: [0])
-    }
+    return cell
   }
 }
 
-private final class EmphasizedRowView: NSTableRowView {
+final class EmphasizedRowView: NSTableRowView {
   override var isEmphasized: Bool {
     get { true }
     set {}
   }
 }
 
-/// A section's name, or the indexing and No Results line.
-private final class SearchLineCell: NSTableCellView {
-  private let label = NSTextField(labelWithString: "")
-
-  init(_ identifier: NSUserInterfaceItemIdentifier) {
-    super.init(frame: .zero)
-    self.identifier = identifier
-    label.translatesAutoresizingMaskIntoConstraints = false
-    label.lineBreakMode = .byTruncatingTail
-    addSubview(label)
-    NSLayoutConstraint.activate([
-      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-      label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -10),
-      label.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("SearchLineCell is built in code") }
-
-  func show(_ text: String, isNote: Bool) {
-    label.stringValue = text
-    label.font = isNote ? .systemFont(ofSize: NSFont.smallSystemFontSize) : .boldSystemFont(ofSize: NSFont.smallSystemFontSize)
-    label.textColor = isNote ? .tertiaryLabelColor : .secondaryLabelColor
-  }
-}
-
-/// A result: its title with the date and count at the right, and its snippet under them.
-private final class SearchRowCell: NSTableCellView {
+/// One line: a kind icon, the title, and dimmed text at the right edge. A selected row's text reads in the selection's own colors.
+final class SearchResultCell: NSTableCellView {
+  private let icon = NSImageView()
   private let title = NSTextField(labelWithString: "")
   private let detail = NSTextField(labelWithString: "")
-  private let snippet = NSTextField(labelWithString: "")
-  private var snippetText = NSAttributedString()
+  private var titleText = NSAttributedString()
+  private var leading: NSLayoutConstraint?
 
   init(_ identifier: NSUserInterfaceItemIdentifier) {
     super.init(frame: .zero)
     self.identifier = identifier
-    title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+    icon.symbolConfiguration = .init(pointSize: 12, weight: .regular)
+    icon.contentTintColor = .secondaryLabelColor
+    detail.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    detail.textColor = .tertiaryLabelColor
+
+    for label in [title, detail] {
+      label.maximumNumberOfLines = 1
+      label.cell?.usesSingleLineMode = true
+    }
+
     title.lineBreakMode = .byTruncatingTail
     title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    detail.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-    detail.textColor = .secondaryLabelColor
-    detail.setContentCompressionResistancePriority(.required, for: .horizontal)
-    snippet.lineBreakMode = .byTruncatingTail
-    snippet.maximumNumberOfLines = 1
-    snippet.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    detail.lineBreakMode = .byTruncatingHead
+    detail.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+    detail.setContentHuggingPriority(.required, for: .horizontal)
 
-    for label in [title, detail, snippet] {
-      label.translatesAutoresizingMaskIntoConstraints = false
-      addSubview(label)
+    for view in [icon, title, detail] as [NSView] {
+      view.translatesAutoresizingMaskIntoConstraints = false
+      addSubview(view)
     }
 
     NSLayoutConstraint.activate([
-      title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
-      title.topAnchor.constraint(equalTo: topAnchor, constant: 7),
+      icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+      icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+      icon.widthAnchor.constraint(equalToConstant: 16),
+      icon.heightAnchor.constraint(equalToConstant: 16),
+      title.centerYAnchor.constraint(equalTo: centerYAnchor),
       detail.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 8),
-      detail.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+      detail.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
       detail.firstBaselineAnchor.constraint(equalTo: title.firstBaselineAnchor),
-      snippet.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-      snippet.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
-      snippet.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 3)
+      detail.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.5)
     ])
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("SearchRowCell is built in code") }
+  required init?(coder: NSCoder) { fatalError("SearchResultCell is built in code") }
 
-  func show(title: String, detail: String, snippet: NSAttributedString) {
-    self.title.stringValue = title.split(whereSeparator: \.isNewline).first.map(String.init) ?? title
+  /// A row with no icon starts its title at the icon's place.
+  func show(icon image: NSImage?, title text: NSAttributedString, detail: String) {
+    icon.image = image
+    icon.isHidden = image == nil
+    leading?.isActive = false
+    leading = image == nil ? title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4) : title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 6)
+    leading?.isActive = true
+    titleText = text
     self.detail.stringValue = detail
-    snippetText = snippet
-    showSnippet()
+    showColors()
   }
 
-  private func showSnippet() {
-    guard backgroundStyle == .emphasized else { return snippet.attributedStringValue = snippetText }
-
-    let selected = NSMutableAttributedString(attributedString: snippetText)
-    selected.addAttribute(.foregroundColor, value: NSColor.alternateSelectedControlTextColor, range: NSRange(location: 0, length: selected.length))
-    snippet.attributedStringValue = selected
-  }
-
-  /// A selected row's text reads in the selection's own colors.
   override var backgroundStyle: NSView.BackgroundStyle {
-    didSet {
-      let selected = backgroundStyle == .emphasized
-      title.textColor = selected ? .alternateSelectedControlTextColor : .labelColor
-      detail.textColor = selected ? .alternateSelectedControlTextColor : .secondaryLabelColor
-      showSnippet()
-    }
+    didSet { showColors() }
+  }
+
+  private func showColors() {
+    let selected = backgroundStyle == .emphasized
+    icon.contentTintColor = selected ? .alternateSelectedControlTextColor : .secondaryLabelColor
+    detail.textColor = selected ? .alternateSelectedControlTextColor : .tertiaryLabelColor
+
+    guard selected else { return title.attributedStringValue = titleText }
+
+    let shown = NSMutableAttributedString(attributedString: titleText)
+    shown.addAttribute(.foregroundColor, value: NSColor.alternateSelectedControlTextColor, range: NSRange(location: 0, length: shown.length))
+    title.attributedStringValue = shown
   }
 }

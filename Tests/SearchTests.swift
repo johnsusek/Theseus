@@ -88,21 +88,22 @@ struct SearchResultsTests {
     #expect(SearchTarget(identifier: "turn/s1/x/0") == nil)
   }
 
-  @Test func rowsGroupTurnsBySessionAndPutTheWindowsProjectFirst() {
+  @Test func groupsKeepEveryTurnPerSessionAndPutTheWindowsProjectFirst() {
     let day = { (number: Double) in Date(timeIntervalSinceReferenceDate: number * 86400) }
     let hits = [
+      SearchHit(target: .turn(session: "s3", turn: 1, part: 0), project: "/b", title: "Elsewhere", date: day(10)),
       SearchHit(target: .turn(session: "s1", turn: 2, part: 0), project: "/a", title: "Old", date: day(2)),
+      SearchHit(target: .turn(session: "s1", turn: 5, part: 2), project: "/a", title: "Old", date: day(5)),
       SearchHit(target: .turn(session: "s1", turn: 5, part: 1), project: "/a", title: "Old", date: day(5)),
       SearchHit(target: .turn(session: "s2", turn: 1, part: 0), project: "/a", title: "New", date: day(9)),
-      SearchHit(target: .trigger(file: "/a/.claude/triggers/t.md"), project: "/a", title: "Nightly", date: nil),
-      SearchHit(target: .turn(session: "s3", turn: 1, part: 0), project: "/b", title: "Elsewhere", date: day(1))
+      SearchHit(target: .trigger(file: "/a/.claude/triggers/t.md"), project: "/a", title: "Nightly", date: nil)
     ]
-    let rows = SearchResults.rows(hits, project: "/a")
+    let groups = SearchResults.groups(hits, project: "/a")
 
-    #expect(rows.here.map(\.title) == ["Nightly", "New", "Old"])
-    #expect(rows.here[2].target == .turn(session: "s1", turn: 5, part: 1))
-    #expect(rows.here[2].turns == 2)
-    #expect(rows.other.map(\.title) == ["Elsewhere"])
+    #expect(groups.map(\.title) == ["Nightly", "New", "Old", "Elsewhere"])
+    #expect(groups[2].target == .turn(session: "s1", turn: 5, part: 1))
+    #expect(groups[2].turns.map(\.target) == [.turn(session: "s1", turn: 5, part: 1), .turn(session: "s1", turn: 2, part: 0)])
+    #expect(groups[0].turns.isEmpty)
   }
 
   @Test func snippetStartsNearTheFirstWordStartMatch() {
