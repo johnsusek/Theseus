@@ -1,9 +1,13 @@
 import AppKit
 import WebKit
 
-/// A web view whose context menu starts with the Viewer's items, above WebKit's own.
+/// A web view whose context menu starts with the Viewer's items, above WebKit's own. Find goes to the Viewer, since WebKit's own
+/// find has no bar to show.
 final class ViewerWebView: WKWebView {
   var menuItems: () -> [NSMenuItem] = { [] }
+  var onFind: (Any?) -> Void = { _ in }
+
+  override func performTextFinderAction(_ sender: Any?) { onFind(sender) }
 
   override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
     super.willOpenMenu(menu, with: event)

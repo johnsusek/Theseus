@@ -5600,28 +5600,6 @@
         }
       }
     },
-    "viewer.find": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Find"
-          }
-        }
-      }
-    },
-    "viewer.findDone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done"
-          }
-        }
-      }
-    },
     "viewer.home": {
       "extractionState": "manual",
       "localizations": {

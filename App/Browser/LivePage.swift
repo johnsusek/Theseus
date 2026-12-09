@@ -71,6 +71,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     webView.isInspectable = true
     webView.setAccessibilityLabel(String(localized: .viewerPage))
     webView.menuItems = { [weak self] in self.map { $0.viewer.menuItems(for: $0) } ?? [] }
+    webView.onFind = { [weak self] sender in self?.viewer.viewController.performTextFinderAction(sender) }
 
     let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self.map { $0.viewer.pageChanged($0) } } }
     // An address that changes with nothing loading is a move within the document, which starts no load.

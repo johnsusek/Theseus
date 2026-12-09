@@ -3,26 +3,29 @@ import TabKit
 import WebKit
 
 /// The Viewer's view in the window's right panel: the selected page or file, or the start page. Its
-/// tab strip sits in the window's toolbar with navigation, and clicking the selected tab edits its address, like Safari's. Find on a
-/// page opens a bar under the toolbar; a file's text has AppKit's find bar.
-final class ViewerViewController: NSViewController, NSMenuItemValidation {
+/// tab strip sits in the window's toolbar with navigation, and clicking the selected tab edits its address, like Safari's. Find opens
+/// AppKit's find bar: a file's text has its own, and a page's goes under the toolbar.
+final class ViewerViewController: NSViewController, NSMenuItemValidation, @preconcurrency NSTextFinderBarContainer {
   weak var viewer: Viewer?
   /// The toolbar items of the window that holds the view.
   weak var toolbar: ViewerToolbar?
   /// Placed by the toolbar of the window that holds the view.
   let strip = TabStrip()
   private let content = ViewerContent()
-  private let findBar = ViewerFindBar()
+  private let column = NSStackView()
+  private let finder = NSTextFinder()
+  /// The web view `finder` searches. The finder does not retain its client, so it is cleared before the page goes.
+  private weak var findPage: WKWebView?
+  private var findBarHeight: NSLayoutConstraint?
   private var isConfirmingDrafts = false
 
   override func loadView() {
     view = NSView()
 
-    let column = NSStackView(views: [findBar, content])
+    column.addArrangedSubview(content)
     column.orientation = .vertical
     column.spacing = 0
     column.translatesAutoresizingMaskIntoConstraints = false
-    findBar.isHidden = true
     view.addSubview(column)
 
     NSLayoutConstraint.activate([
@@ -32,7 +35,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
       column.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       column.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       column.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-      findBar.widthAnchor.constraint(equalTo: column.widthAnchor),
       content.widthAnchor.constraint(equalTo: column.widthAnchor)
     ])
 
@@ -60,8 +62,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     content.file.onOpenLink = { [unowned self] target, source, external in
       openFileLink(target, from: source, external: external)
     }
-    findBar.onFind = { [unowned self] text, backwards in find(text, backwards: backwards) }
-    findBar.onClose = { [unowned self] in closeFind() }
+    finder.findBarContainer = self
+    finder.isIncrementalSearchingEnabled = true
+    finder.incrementalSearchingShouldDimContentView = true
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
     content.home.onOpenImage = { [unowned self] url in viewer?.show(.file(url)) }
     content.home.onServer = { [unowned self] name in viewer?.openServer(name) }
@@ -86,7 +89,11 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     content.add(page)
   }
 
-  func remove(_ page: LivePage) { content.remove(page) }
+  func remove(_ page: LivePage) {
+    if findPage === page.webView { setFindPage(nil) }
+
+    content.remove(page)
+  }
 
   func stop() { content.file.stop() }
 
@@ -140,7 +147,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     strip.group = viewer.tabs.group
     content.show(showing(selected, in: viewer))
 
-    if viewer.shownPage == nil { findBar.isHidden = true }
+    if findPage !== viewer.shownPage?.webView { setFindPage(viewer.shownPage?.webView) }
 
     if editorHadFocus, selected?.kind == .file, content.file.isEditing, view.window?.firstResponder !== content.file.focusView { focusContent() }
 
@@ -277,40 +284,49 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
   /// The text of the file showing, which finds with its own bar.
   private var fileText: NSTextView? { viewer?.selected?.kind == .file ? content.file.focusView as? NSTextView : nil }
 
-  private func find(_ text: String, backwards: Bool) {
-    guard !text.isEmpty, let page = viewer?.shownPage else { return }
+  /// Points the find bar at another page, closing it when no page shows.
+  private func setFindPage(_ page: WKWebView?) {
+    if page == nil { finder.performAction(.hideFindInterface) }
 
-    let configuration = WKFindConfiguration()
-    configuration.backwards = backwards
+    finder.cancelFindIndicator()
+    finder.client = page
+    findPage = page
+    finder.noteClientStringWillChange()
+  }
 
-    page.webView.find(text, configuration: configuration) { result in
-      if !result.matchFound { NSSound.beep() }
+  var findBarView: NSView? {
+    didSet {
+      oldValue?.removeFromSuperview()
+      findBarHeight = findBarView?.heightAnchor.constraint(equalToConstant: findBarView?.frame.height ?? 0)
     }
   }
 
-  private func closeFind() {
-    findBar.isHidden = true
-    focusContent()
+  /// The finder reads a bar in the view tree as showing, so it is only added while visible.
+  var isFindBarVisible: Bool {
+    @objc(isFindBarVisible) get { findBarView?.superview != nil }
+    @objc(setFindBarVisible:) set {
+      guard let findBarView, newValue != isFindBarVisible else { return }
+      guard newValue else { return findBarView.removeFromSuperview() }
+
+      column.insertArrangedSubview(findBarView, at: 0)
+      NSLayoutConstraint.activate([findBarView.widthAnchor.constraint(equalTo: column.widthAnchor), findBarHeight!])
+    }
   }
 
-  /// The menu's find items open and drive a page's find bar, and reach a file's text while something else in the Viewer has the keyboard.
+  func findBarViewDidChangeHeight() { findBarHeight?.constant = findBarView?.frame.height ?? 0 }
+
+  func contentView() -> NSView? { content }
+
+  /// The menu's find items drive a page's find bar, and reach a file's text while something else in the Viewer has the keyboard.
   override func performTextFinderAction(_ sender: Any?) {
     if let fileText {
       view.window?.makeFirstResponder(fileText)
       return fileText.performTextFinderAction(sender)
     }
 
-    guard viewer?.shownPage != nil, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
+    guard findPage != nil, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
 
-    switch action {
-    case .showFindInterface:
-      findBar.isHidden = false
-      findBar.focus()
-    case .nextMatch: find(findBar.text, backwards: false)
-    case .previousMatch: find(findBar.text, backwards: true)
-    case .hideFindInterface: closeFind()
-    default: break
-    }
+    finder.performAction(action)
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -324,9 +340,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation {
     guard menuItem.action == #selector(performTextFinderAction(_:)) else { return true }
     if fileText != nil { return true }
 
-    guard viewer?.shownPage != nil, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
+    guard findPage != nil, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
 
-    return [.showFindInterface, .nextMatch, .previousMatch, .hideFindInterface].contains(action)
+    return finder.validateAction(action)
   }
 }
 
