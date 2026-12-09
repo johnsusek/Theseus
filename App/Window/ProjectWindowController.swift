@@ -84,6 +84,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     attach(projects.shown)
     column.onSelect = { [unowned self] held in showProject(held) }
+    column.onReorder = { [unowned self] in app.saveWindows() }
     column.onCommand = { [unowned self] command, held in
       switch command {
       case .newConversation: newConversation(in: held.project)

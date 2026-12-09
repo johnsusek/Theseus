@@ -12,6 +12,9 @@ final class ProjectColumn: NSViewController, NSTableViewDataSource, NSTableViewD
   let projects: WindowProjects
   var onSelect: (WindowProject) -> Void = { _ in }
   var onCommand: (RowCommand, WindowProject) -> Void = { _, _ in }
+  /// Runs after a drag puts the rows in a new order.
+  var onReorder: () -> Void = {}
+  private static let rowType = NSPasteboard.PasteboardType("net.johnsolo.theseus.project-row")
   private let table = NSTableView()
   private var entries: [ProjectEntry] = []
   private var details: [String]?
@@ -38,6 +41,8 @@ final class ProjectColumn: NSViewController, NSTableViewDataSource, NSTableViewD
     table.dataSource = self
     table.delegate = self
     table.setAccessibilityLabel(String(localized: .projectsTitle))
+    table.registerForDraggedTypes([Self.rowType])
+    table.draggingDestinationFeedbackStyle = .gap
     table.menu = NSMenu()
     table.menu?.items = [
       rowItem(.conversationNew, #selector(runRowCommand(_:)), RowCommand.newConversation.rawValue),
@@ -143,6 +148,29 @@ final class ProjectColumn: NSViewController, NSTableViewDataSource, NSTableViewD
     let cell = tableView.makeView(withIdentifier: ProjectCell.identifier, owner: nil) as? ProjectCell ?? ProjectCell()
     cell.show(entries[row], isCurrent: nil, detail: details?[row])
     return cell
+  }
+
+  func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
+    let item = NSPasteboardItem()
+    item.setString(String(row), forType: Self.rowType)
+    return item
+  }
+
+  func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation dropOperation: NSTableView.DropOperation) -> NSDragOperation {
+    guard info.draggingSource as? NSTableView === table else { return [] }
+
+    if dropOperation == .on { tableView.setDropRow(row, dropOperation: .above) }
+
+    return .move
+  }
+
+  func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo, row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
+    guard let source = info.draggingPasteboard.string(forType: Self.rowType).flatMap(Int.init), source != row, source + 1 != row else { return false }
+
+    projects.move(from: source, to: row)
+    refresh()
+    onReorder()
+    return true
   }
 
   func tableViewSelectionDidChange(_ notification: Notification) {

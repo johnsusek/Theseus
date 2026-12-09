@@ -52,4 +52,11 @@ final class WindowProjects {
   func show(_ held: WindowProject) { shown = held }
 
   func remove(_ held: WindowProject) { all.removeAll { $0 === held } }
+
+  /// Puts the project at `source` before the row now at `destination`, or last when that is past the end.
+  func move(from source: Int, to destination: Int) {
+    guard all.indices.contains(source) else { return }
+
+    all.move(fromOffsets: [source], toOffset: min(destination, all.count))
+  }
 }
