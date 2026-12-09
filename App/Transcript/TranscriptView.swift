@@ -75,6 +75,15 @@ final class TranscriptView: NSView {
   /// The view follows new text while it sits at the bottom; scrolling up lets go.
   private var isPinned = true
   private var isScrollingToBottom = false
+  /// Eases the pinned view down to new text instead of jumping, and fades the lines just written while a turn runs.
+  private var glide: CADisplayLink?
+  private var glideTime: CFTimeInterval = 0
+  /// Where the glide last put the clip. A move above it while gliding is the user scrolling up.
+  private var glideOrigin: CGFloat = 0
+  /// Where the newest text ends in the text view, and when it was written. The lines just above it start faint.
+  private var fadeEdge: CGFloat?
+  private var fadeWritten: CFTimeInterval = 0
+  private let fadeMask = CAGradientLayer()
   private var clipSize = NSSize.zero
   /// The turn under the pointer, whose footer shows.
   private var hoveredTurn: Int?
@@ -166,6 +175,7 @@ final class TranscriptView: NSView {
     scrollView.automaticallyAdjustsContentInsets = false
     scrollView.autoresizingMask = [.width, .height]
     scrollView.contentView.postsBoundsChangedNotifications = true
+    scrollView.wantsLayer = true
     addSubview(scrollView)
 
     NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
@@ -179,6 +189,8 @@ final class TranscriptView: NSView {
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     windowActiveChanged()
+
+    if window == nil { endGlide() }
   }
 
   /// The text sits in a centered column at most `TranscriptStyle.columnWidth` wide, at least `TranscriptStyle.columnMargin` from the edges of what a legacy scroller leaves.
@@ -262,6 +274,7 @@ final class TranscriptView: NSView {
   func suspend() {
     guard suspendedScroll == nil, let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
+    endGlide()
     suspendedScroll = (scrollView.contentView.bounds.origin, isPinned, textView.selectedRanges)
     input = TranscriptInput()
     builder.discardCache()
@@ -322,7 +335,15 @@ final class TranscriptView: NSView {
     guard let content = textView.textContentStorage, let storage = content.textStorage else { return assertionFailure("The transcript fell back to TextKit 1") }
 
     // Letting go of the bottom first keeps the resize that follows from scrolling the clicked row away.
-    if keepsPosition { isPinned = false }
+    // A glide still under way lands first, so the view counts as at the bottom when the click is done.
+    if keepsPosition {
+      if glide != nil {
+        endGlide()
+        scrollToBottom()
+      }
+
+      isPinned = false
+    }
 
     let (start, elements) = (streamingOnly ? builder.streamingElements(for: input) : nil) ?? (0, builder.elements(for: input))
     var written: [NSRange] = []
@@ -344,7 +365,7 @@ final class TranscriptView: NSView {
     if keepsPosition {
       isPinned = isAtBottom
     } else if isPinned {
-      scrollToBottom()
+      follow(fading: written.last)
     }
 
     // A code block's buttons stay through a streaming reply, moved to where the block now is.
@@ -635,8 +656,10 @@ final class TranscriptView: NSView {
   }
 
   /// Where an element's text is in the text view.
-  private func frame(of id: String) -> CGRect? {
-    guard let layout = textView.textLayoutManager, let content = textView.textContentStorage, let range = text.range(of: id, in: textView.textStorage?.length ?? 0) else { return nil }
+  private func frame(of id: String) -> CGRect? { text.range(of: id, in: textView.textStorage?.length ?? 0).flatMap { frame(of: $0) } }
+
+  private func frame(of range: NSRange) -> CGRect? {
+    guard let layout = textView.textLayoutManager, let content = textView.textContentStorage else { return nil }
     guard let start = content.location(content.documentRange.location, offsetBy: range.location), let end = content.location(start, offsetBy: range.length), let textRange = NSTextRange(location: start, end: end) else { return nil }
 
     var frame = CGRect.null
@@ -649,32 +672,132 @@ final class TranscriptView: NSView {
     return frame.isNull ? nil : frame.offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
   }
 
-  private func scrollToBottom() {
-    let clip = scrollView.contentView
-    let bottom = max(textView.frame.maxY + scrollView.contentInsets.bottom - clip.bounds.height, -scrollView.contentInsets.top)
-    guard abs(clip.bounds.minY - bottom) > 0.5 else { return }
+  /// The clip's origin with the last line at the bottom.
+  private var bottomOrigin: CGFloat { max(textView.frame.maxY + scrollView.contentInsets.bottom - scrollView.contentView.bounds.height, -scrollView.contentInsets.top) }
 
+  private func scrollToBottom() {
+    guard abs(scrollView.contentView.bounds.minY - bottomOrigin) > 0.5 else { return }
+
+    scrollClip(to: bottomOrigin)
+    layoutViewportLater()
+  }
+
+  private func scrollClip(to originY: CGFloat) {
+    let clip = scrollView.contentView
     isScrollingToBottom = true
-    clip.scroll(to: NSPoint(x: clip.bounds.minX, y: bottom))
+    clip.scroll(to: NSPoint(x: clip.bounds.minX, y: originY))
     scrollView.reflectScrolledClipView(clip)
     isScrollingToBottom = false
-    // TextKit 2 grows an estimated document as the end comes into view, after the viewport was laid out for the shorter one,
-    // which leaves the last paragraphs undrawn until the next scroll.
-    // This runs from frame and clip notifications that AppKit posts inside the text view's setFrameSize, which holds the old
-    // viewport range unretained and scrolls to it afterward, so laying out the viewport there frees that range: lay it out after.
+  }
+
+  /// TextKit 2 grows an estimated document as the end comes into view, after the viewport was laid out for the shorter one,
+  /// which leaves the last paragraphs undrawn until the next scroll.
+  /// Scrolls run from frame and clip notifications that AppKit posts inside the text view's setFrameSize, which holds the old
+  /// viewport range unretained and scrolls to it afterward, so laying out the viewport there frees that range: lay it out after.
+  private func layoutViewportLater() {
     Task { [weak self] in self?.textView.textLayoutManager?.textViewportLayoutController.layoutViewport() }
   }
 
-  /// A resize keeps the pin; any other move of the clip is a scroll, which sets it.
-  @objc private func clipChanged() {
-    let size = scrollView.contentView.bounds.size
+  /// Glides the pinned view down to text added at the end, and while a turn runs fades in the lines that end at `written`.
+  /// A long way, such as a session just shown, jumps.
+  private func follow(fading written: NSRange?) {
+    let clip = scrollView.contentView
 
-    if size != clipSize {
-      clipSize = size
+    guard window != nil, !inLiveResize, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, bottomOrigin - clip.bounds.minY < clip.bounds.height else {
+      endGlide()
+      return scrollToBottom()
+    }
+
+    if let written, written.length > 0, input.activity != nil || !input.streaming.isEmpty, let line = frame(of: NSRange(location: NSMaxRange(written) - 1, length: 1)) {
+      fadeEdge = line.maxY
+      fadeWritten = CACurrentMediaTime()
+    }
+
+    guard glide == nil else { return }
+
+    glideTime = CACurrentMediaTime()
+    glideOrigin = clip.bounds.minY
+    glide = scrollView.displayLink(target: self, selector: #selector(glideStep))
+    glide?.add(to: .main, forMode: .common)
+  }
+
+  /// Each frame covers part of the way left to the bottom, which keeps moving while text arrives, so the text slides up rather than stepping a line at a time.
+  @objc private func glideStep(_ link: CADisplayLink) {
+    guard isPinned else { return endGlide() }
+
+    let elapsed = link.timestamp - glideTime
+    let clip = scrollView.contentView
+    let remaining = bottomOrigin - clip.bounds.minY
+    glideTime = link.timestamp
+
+    if abs(remaining) > 0.5 {
+      let step = remaining < 0 ? remaining : remaining * (1 - exp(-elapsed / Self.glidePace))
+      glideOrigin = abs(remaining - step) < 0.5 ? bottomOrigin : clip.bounds.minY + step
+      scrollClip(to: glideOrigin)
+    }
+
+    let strength = fadeEdge == nil ? 0 : max(0, 1 - (link.timestamp - fadeWritten) / Self.fadeDuration)
+    shade(strength)
+
+    if strength == 0, abs(bottomOrigin - clip.bounds.minY) <= 0.5 { endGlide() }
+  }
+
+  /// Masks the band of text above `fadeEdge`, faintest at the edge, so newly written lines fade in as they rise. Everything else shows in full.
+  private func shade(_ strength: CGFloat) {
+    guard strength > 0, let edge = fadeEdge, let layer = scrollView.layer, scrollView.bounds.height > 0 else {
+      scrollView.layer?.mask = nil
+      return
+    }
+
+    // The scroll view's layer has the view's geometry, so a fraction of its height in view coordinates is a gradient location.
+    let height = scrollView.bounds.height
+    let up: CGFloat = scrollView.isFlipped ? -1 : 1
+    let edgeY = scrollView.convert(NSPoint(x: 0, y: edge), from: textView).y
+    let stops: [(CGFloat, CGFloat)] = [(0, 1), (edgeY + up * Self.fadeBand, 1), (edgeY, 1 - strength * 0.85), (edgeY - up, 1), (height, 1)]
+      .map { (min(max($0.0 / height, 0), 1), $0.1) }
+      .sorted { $0.0 < $1.0 }
+
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    fadeMask.frame = scrollView.bounds
+    fadeMask.startPoint = CGPoint(x: 0.5, y: 0)
+    fadeMask.endPoint = CGPoint(x: 0.5, y: 1)
+    fadeMask.locations = stops.map { NSNumber(value: Double($0.0)) }
+    fadeMask.colors = stops.map { NSColor.black.withAlphaComponent($0.1).cgColor }
+
+    if layer.mask !== fadeMask { layer.mask = fadeMask }
+
+    CATransaction.commit()
+  }
+
+  private func endGlide() {
+    guard let glide else { return }
+
+    glide.invalidate()
+    self.glide = nil
+    fadeEdge = nil
+    scrollView.layer?.mask = nil
+    layoutViewportLater()
+  }
+
+  /// Seconds for the glide to cover about two thirds of the way left.
+  private static let glidePace = 0.08
+  /// How long newly written lines take to reach full strength once text stops arriving.
+  private static let fadeDuration = 0.3
+  /// How far above the newest text's end the fade reaches, about two lines.
+  private static let fadeBand = 44.0
+
+  /// A resize keeps the pin; any other move of the clip is a scroll, which sets it.
+  /// While gliding the view is short of the bottom on purpose, so only a move up lets go.
+  @objc private func clipChanged() {
+    let clip = scrollView.contentView
+
+    if clip.bounds.size != clipSize {
+      clipSize = clip.bounds.size
 
       if isPinned { scrollToBottom() }
     } else if !isScrollingToBottom {
-      isPinned = isAtBottom
+      isPinned = glide == nil ? isAtBottom : clip.bounds.minY >= glideOrigin - 1
     }
   }
 
@@ -688,7 +811,7 @@ final class TranscriptView: NSView {
   @objc private func documentResized() {
     if textView.bounds.width - textView.textContainerInset.width * 2 != renderer.columnWidth { needsLayout = true }
 
-    if isPinned { scrollToBottom() }
+    if isPinned { follow(fading: nil) }
   }
 }
 
