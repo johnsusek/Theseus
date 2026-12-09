@@ -1,8 +1,8 @@
 """Finds what Theseus's transcript code could depend on in the official bundles' text.
 
-Each finder returns {item id: set of bundle names}. Discovery rules look for code shapes that only real items take
-(a tag in a regex, a zod literal, a constant in a template); classified names are also kept when their bundle still
-mentions them, since minified code often hides a known item from every discovery rule.
+In the desktop app's JS, discovery rules look for code shapes that only real items take (a tag in a regex, a constant
+in a template). The CLI ships compiled, so its text is a string pool: a classified name counts as present when the pool
+spells it, and new names are found between known ones the pool lists together.
 """
 
 import re
@@ -10,11 +10,6 @@ from collections import defaultdict
 
 NAME = r"[a-zA-Z][\w-]*[a-zA-Z0-9]"
 QUOTED = r"""["'`]"""
-
-
-def words(text):
-  """Every identifier-like word in the text, hyphens included, so a name check is a set lookup instead of a scan."""
-  return {match.group(0) for match in re.finditer(r"[\w$][\w$-]*", text)}
 
 
 def constants(text):
@@ -82,52 +77,49 @@ def object_keys(text, start):
   return keys
 
 
-def tags(texts, known):
-  found = defaultdict(set)
+def tags(text, known):
+  """Tags the desktop app's JS parses or writes, and the classified ones it still spells."""
+  spelled = set(re.findall(r"(?:<\\?/?|[\"'`])([a-zA-Z][\w-]*)(?=[\"'`>\s/])", text))
+  resolve = constants(text)
+  closing = set(re.findall(r"<\\?/(" + NAME + r")", text))
+  rules = defaultdict(set)
 
-  for bundle, text in texts.items():
-    spelled = set(re.findall(r"(?:<\\?/?|[\"'`])([a-zA-Z][\w-]*)(?=[\"'`>\s/])", text))
-    resolve = constants(text)
-    closing = set(re.findall(r"<\\?/(" + NAME + r")", text))
-    rules = defaultdict(set)
+  # A literal that starts with the tag, such as "<bash-stdout>" or includes("<cc-memory"), when a closing form exists too.
+  for match in re.finditer(r"(?<=" + QUOTED + r")<\\?/?(" + NAME + r")(?=[>\s\"'`/])", text):
+    if match.group(1) in closing:
+      rules[match.group(1)].add("literal")
 
-    # A literal that starts with the tag, such as "<bash-stdout>" or includes("<cc-memory"), when a closing form exists too.
-    for match in re.finditer(r"(?<=" + QUOTED + r")<\\?/?(" + NAME + r")(?=[>\s\"'`/])", text):
-      if match.group(1) in closing:
-        rules[match.group(1)].add("literal")
+  # Regex alternations and escaped closing tags only appear in code that parses tags.
+  for match in re.finditer(r"<\\?/?\((?:\?:)?(" + NAME + r"(?:\|" + NAME + r")+)\)", text):
+    for name in match.group(1).split("|"):
+      rules[name].add("regex")
 
-    # Regex alternations and escaped closing tags only appear in code that parses tags.
-    for match in re.finditer(r"<\\?/?\((?:\?:)?(" + NAME + r"(?:\|" + NAME + r")+)\)", text):
-      for name in match.group(1).split("|"):
-        rules[name].add("regex")
+  for match in re.finditer(r"<\\/(" + NAME + r")>", text):
+    rules[match.group(1)].add("regex")
 
-    for match in re.finditer(r"<\\/(" + NAME + r")>", text):
-      rules[match.group(1)].add("regex")
+  # Code that writes a tag around an interpolated value.
+  for match in re.finditer(r"\}</(" + NAME + r")>|<(" + NAME + r")(?: [^<>]{0,80})?>\\?n?\$\{", text):
+    rules[match.group(1) or match.group(2)].add("template")
 
-    # Code that writes a tag around an interpolated value.
-    for match in re.finditer(r"\}</(" + NAME + r")>|<(" + NAME + r")(?: [^<>]{0,80})?>\\?n?\$\{", text):
-      rules[match.group(1) or match.group(2)].add("template")
+  # A tag named by a constant, opened and closed in the same template.
+  for match in re.finditer(r"<\$\{([\w$]+)\}", text):
+    variable = match.group(1)
 
-    # A tag named by a constant, opened and closed in the same template.
-    for match in re.finditer(r"<\$\{([\w$]+)\}", text):
-      variable = match.group(1)
+    if text.find("</${" + variable + "}>", match.start(), match.start() + 3000) >= 0 and resolve(variable):
+      rules[resolve(variable)].add("constant")
 
-      if text.find("</${" + variable + "}>", match.start(), match.start() + 3000) >= 0 and resolve(variable):
-        rules[resolve(variable)].add("constant")
+  found = known & spelled
 
-    for name, kinds in rules.items():
-      # Without a hyphen or underscore, a name found by shape alone is HTML or prose far more often than a transcript tag.
-      if "constant" in kinds or re.search(r"[-_]", name):
-        found["tag:" + name].add(bundle)
+  for name, kinds in rules.items():
+    # Without a hyphen or underscore, a name found by shape alone is HTML or prose far more often than a transcript tag.
+    if "constant" in kinds or re.search(r"[-_]", name):
+      found.add(name)
 
-    for name in known & spelled:
-      found["tag:" + name].add(bundle)
-
-  return found
+  return {"tag:" + name: {"desktop"} for name in found}
 
 
 def desktop_tools(text):
-  """MCP tool names the desktop app spells out or builds from its server and tool constants."""
+  """MCP tool names the desktop app spells out or builds from its server and tool constants, so its servers can be told from the user's own."""
   resolve = constants(text)
   part = r"([\w-]+?|\$\{[^}]{1,60}\})"
   pairs = set()
@@ -161,80 +153,55 @@ def desktop_tools(text):
   return {f"tool:mcp__{server}__{tool}": {"desktop"} for server, tool in pairs}
 
 
-def cli_tools(vocabulary, names):
-  return {"tool:" + name: {"cli"} for name in names if name in vocabulary}
+def spells(text, name):
+  """Whether the CLI's pool has the name other than as the start of a longer `_` or `-` name."""
+  return name in text and re.search(re.escape(name) + r"(?![_-])", text) is not None
 
 
-def system_subtypes(text):
-  return {"system:" + name for name in re.findall(r"type:[\w$]+\(\"system\"\),subtype:[\w$]+\(\"(\w+)\"\)", text)}
+def cli_tags(text, known):
+  """Tags the CLI's pool both opens and closes, and the classified ones it still spells."""
+  opened = set(re.findall(r"<(" + NAME + r")[>\s]", text))
+  closed = set(re.findall(r"<\\?/(" + NAME + r")>", text))
+  found = {name for name in opened & closed if re.search(r"[-_]", name)} | {name for name in known if spells(text, name)}
+  return {"tag:" + name: {"cli"} for name in found}
 
 
-def control_subtypes(text):
-  """Zod literals for subtypes that no system or result frame uses: the control protocol's requests."""
-  every = set(re.findall(r"subtype:[\w$]+\(\"(\w+)\"\)", text))
-  framed = set(re.findall(r"type:[\w$]+\(\"\w+\"\),subtype:[\w$]+\(\"(\w+)\"\)", text))
-  return {"control:" + name for name in every - framed if not re.match(r"success$|error", name)}
+def between(text, prefix, names, everything):
+  """Unclassified names the pool lists between two known names of one category.
 
+  The pool keeps the literals of one schema near each other, either one per line or run together. A line between two
+  known lines is a name; a run-together piece counts only when it starts with a word that begins one of the known names,
+  since its edges cannot be told apart from the tail of a longer name.
+  """
+  leads = {re.split(r"[_-]", name)[0] for name in names if re.search(r"[_-]", name)}
+  split = re.compile(r"(?<=[a-z0-9])(?=(?:" + "|".join(map(re.escape, sorted(leads))) + r")[_-])")
+  shape = r"[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*"
+  found = set()
+  previous = None
 
-def initialize_fields(texts):
-  found = defaultdict(set)
+  for match in re.finditer("|".join(map(re.escape, sorted(names, key=len, reverse=True))), text):
+    gap = text[previous.end():match.start()] if previous else ""
 
-  for bundle, text in texts.items():
-    for match in re.finditer(r"subtype:(?:[\w$]+\()?\"initialize\"\)?,", text):
-      for key in object_keys(text, match.start()):
-        if key != "subtype":
-          found["init:" + key].add(bundle)
+    if gap and len(gap) <= 60 and " " not in gap and previous.group() != match.group():
+      listed = re.fullmatch(r"\s+" + shape + r"\s+", gap) and text[previous.start() - 1].isspace() and text[match.end()].isspace()
+
+      for piece in gap.split():
+        for part in split.split(piece):
+          glued = re.search(r"[_-]", part) and re.split(r"[_-]", part)[0] in leads and len(part) <= 40
+
+          if re.fullmatch(shape, part) and part not in everything and (listed or glued):
+            found.add(f"{prefix}:{part}")
+
+    previous = match
 
   return found
 
 
-def task_statuses(text):
+def initialize_fields(text):
+  """Keys of the initialize request the desktop app sends."""
   found = set()
 
-  for match in re.finditer(r"subtype:[\w$]+\(\"task_(?:started|progress|updated|notification)\"\)", text):
-    for values in re.findall(r"status:[\w$]+\(\[([^\]]*)\]\)", text[match.end():match.end() + 1500]):
-      found |= {"task-status:" + value for value in re.findall(r"\"([\w-]+)\"", values)}
+  for match in re.finditer(r"subtype:(?:[\w$]+\()?\"initialize\"\)?,", text):
+    found |= {"init:" + key for key in object_keys(text, match.start()) if key != "subtype"}
 
-  return found
-
-
-def denial_kinds(text):
-  found = set()
-
-  for values in re.findall(r"\[((?:\"[\w-]+\",)*\"[\w-]+\")\]", text):
-    members = re.findall(r"\"([\w-]+)\"", values)
-
-    if "user-rejected" in members and "permission-rule" in members:
-      found |= {"denial:" + member for member in members}
-
-  return found
-
-
-def origin_kinds(text):
-  pattern = r"origin:\{kind:\"([\w-]+)\"|origin\??\.kind[!=]==?\"([\w-]+)\""
-  return {"origin:" + (match.group(1) or match.group(2)) for match in re.finditer(pattern, text)}
-
-
-def turn_origins(text):
-  return {"turn-origin:" + name for name in re.findall(r"turnOrigin(?::|[!=]==?)\"(\w+)\"", text)}
-
-
-def desktop_env(desktop, vocabulary):
-  """Environment variables in the CLI's namespaces that the desktop app sets to a literal value, kept when the CLI's words include them too."""
-  pattern = r"(?<![\w.])((?:CLAUDE|ANTHROPIC|MCP|DISABLE|ENABLE|API)_[A-Z0-9_]{2,}):(?:\"[^\"\s]{0,60}\"|String\()"
-  return {"env:" + name for name in set(re.findall(pattern, desktop)) & vocabulary}
-
-
-def desktop_flags(desktop, cli):
-  """CLI options the desktop app pushes onto an argument list, or lists beside its stream-json options, kept when the CLI spells them too."""
-  flag = r"--[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
-  defined = set(re.findall(r"(?m)^(" + flag + r")\t?$", cli)) | set(re.findall(r"\"(" + flag + r")\"", cli))
-  passed = set(re.findall(r"\.push\((?:[\w$]+\()?[\"'`](" + flag + r")[\"'`=]", desktop))
-
-  for members in re.findall(r"\[((?:[\"'`][^\"'`\[\]]{1,60}[\"'`],?)+)\]", desktop):
-    listed = set(re.findall(r"[\"'`](" + flag + r")(?:=[^\"'`]*)?[\"'`]", members))
-
-    if listed & {"--input-format", "--output-format", "--replay-user-messages", "--include-partial-messages", "--await-claim"}:
-      passed |= listed
-
-  return {"flag:" + name for name in passed & defined}
+  return {item: {"desktop"} for item in found}

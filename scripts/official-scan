@@ -22,8 +22,10 @@ from official_scan import bundles, extract, fetch, history, local, markers, repo
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "Tests/Fixtures/official-snapshot.json"
 CLASSIFICATION = ROOT / "Tests/Fixtures/official-classification.json"
-# Categories whose classified names count as found when the CLI still has the word, since no discovery rule may reach them.
+# Categories whose classified names count as found when the CLI's string pool still spells them.
 PRESENCE = ("record", "attachment", "system", "origin", "origin-key", "turn-origin", "denial", "field", "control", "task-status", "init")
+# Categories whose new names the CLI's pool lists beside known ones; the rest are too short and common to tell from other words.
+LISTED = ("control", "system")
 # Values local transcripts add on their own; top-level keys only count for fields the classification names.
 LOCAL = ("record", "attachment", "system", "origin", "origin-key", "turn-origin", "denial")
 
@@ -41,23 +43,23 @@ def collect(texts, classification, seen):
     named[prefix].add(name)
 
   cli, desktop = texts["cli"], texts["desktop"]
-  vocabulary = {bundle: extract.words(text) for bundle, text in texts.items()}
-  add(extract.tags(texts, named["tag"]))
-  add(extract.desktop_tools(desktop))
-  add(extract.initialize_fields(texts))
-
-  for found in (extract.system_subtypes(cli), extract.control_subtypes(cli), extract.task_statuses(cli), extract.denial_kinds(cli), extract.origin_kinds(cli), extract.turn_origins(cli)):
-    add(dict.fromkeys(found), "cli")
-
-  for found in (extract.desktop_env(desktop, vocabulary["cli"]), extract.desktop_flags(desktop, cli)):
-    add(dict.fromkeys(found), "desktop")
+  everything = {name for names in named.values() for name in names}
+  add(extract.tags(desktop, named["tag"]))
+  add(extract.cli_tags(cli, named["tag"]))
+  hosted = extract.desktop_tools(desktop)
+  # Desktop-hosted tools count only once classified; new ones surface when a local transcript calls them.
+  add({item: sources for item, sources in hosted.items() if item[5:] in named["tool"]})
+  add(extract.initialize_fields(desktop))
 
   for prefix in PRESENCE:
-    add(dict.fromkeys(f"{prefix}:{name}" for name in named[prefix] if name in vocabulary["cli"]), "cli")
+    add(dict.fromkeys(f"{prefix}:{name}" for name in named[prefix] if extract.spells(cli, name)), "cli")
 
-  servers = {item.split("__")[1] for item in items if item.startswith("tool:mcp__")}
+  for prefix in LISTED:
+    add(dict.fromkeys(extract.between(cli, prefix, named[prefix], everything)), "cli")
+
+  servers = {item.split("__")[1] for item in hosted}
   builtins = {name for name in named["tool"] if not name.startswith("mcp__")} | {item[5:] for item in seen if item.startswith("tool:") and not item.startswith("tool:mcp__")}
-  add(extract.cli_tools(vocabulary["cli"], builtins))
+  add(dict.fromkeys(f"tool:{name}" for name in builtins if extract.spells(cli, name)), "cli")
 
   for item in seen:
     prefix, name = item.split(":", 1)

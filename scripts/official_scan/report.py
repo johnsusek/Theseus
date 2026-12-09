@@ -17,8 +17,6 @@ CATEGORIES = {
   "control": "Control requests",
   "init": "Initialize fields",
   "task-status": "Task statuses",
-  "env": "Environment variables the desktop app sets",
-  "flag": "CLI flags the desktop app passes",
   "sentence": "Pinned sentences",
 }
 STATUSES = {"handled": "#27815d", "pinned": "#4c86ab", "ignored": "#ba6575"}
@@ -119,7 +117,7 @@ def sections(snapshot, classification, archived, seen):
   gap = [
     (f"`{item}`", entry["status"], entry["importance"], entry["note"])
     for item, entry in classification.items()
-    if item in items and "desktop" in items[item] and "cli" not in items[item] and entry["status"] == "ignored" and item.split(":", 1)[0] in ("env", "flag", "init", "tool") and entry["importance"] != "niche"
+    if item in items and "desktop" in items[item] and "cli" not in items[item] and entry["status"] == "ignored" and item.split(":", 1)[0] in ("init", "tool") and entry["importance"] != "niche"
   ]
   found.append(("Desktop-only feature gap", ["Common and occasional desktop app items Theseus does not handle."], ("Item", "Theseus", "Importance", "Notes"), gap))
   found.append(("Classified but not found", ["Entries no scan rule found this time. Delete them once their feature is gone."], ("Item", "Theseus", "Notes"), [(f"`{item}`", classification[item]["status"], classification[item]["note"]) for item in stale]))
