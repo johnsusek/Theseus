@@ -660,7 +660,9 @@ final class TranscriptView: NSView {
     isScrollingToBottom = false
     // TextKit 2 grows an estimated document as the end comes into view, after the viewport was laid out for the shorter one,
     // which leaves the last paragraphs undrawn until the next scroll.
-    textView.textLayoutManager?.textViewportLayoutController.layoutViewport()
+    // This runs from frame and clip notifications that AppKit posts inside the text view's setFrameSize, which holds the old
+    // viewport range unretained and scrolls to it afterward, so laying out the viewport there frees that range: lay it out after.
+    Task { [weak self] in self?.textView.textLayoutManager?.textViewportLayoutController.layoutViewport() }
   }
 
   /// A resize keeps the pin; any other move of the clip is a scroll, which sets it.
