@@ -265,7 +265,7 @@ private let browserPhrases: [String: ToolPhrase] = [
   "resize_window": ToolPhrase("Set viewport", "Setting viewport", "Could not set viewport", "set viewport", "set viewport"),
   "file_upload": ToolPhrase("Uploaded files", "Uploading files", "Could not upload files", "uploaded files", "uploaded files"),
   "javascript_tool": pageScriptPhrase,
-  "find": ToolPhrase("Found", "Finding", "Could not find", "found", "found"),
+  "find": ToolPhrase("Found", "Finding", "Could not find", "searched page", "searched page %d times"),
   "read_page": readPagePhrase,
   "get_page_text": readPagePhrase,
   "form_input": formPhrase,

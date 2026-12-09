@@ -4,8 +4,9 @@ import Foundation
 /// One tool call as a sentence.
 struct ToolRow: Equatable {
   enum State: Equatable {
-    /// `stopped` is a call that got no result before its turn ended.
-    case running, waiting, completed, failed, stopped
+    /// `stopped` is a call that got no result before its turn ended. `failed` ran and reported an error; `notDone` never did its
+    /// work, because it was denied or its tool refused it, and its verb says so.
+    case running, waiting, completed, failed, notDone, stopped
   }
 
   /// The tool call's id, which a click toggles.
@@ -1231,8 +1232,8 @@ struct TranscriptBuilder {
 
       let row = row(id: id, name: name, input: input, call: call, context: context)
       rows.append((row, row.isExpanded ? detail(id: id, name: name, input: input, call: call, context: context) : []))
-      // A Write that replaced a file counts as an edit.
-      calls += (isUpdate(name, call: call) ? ["Edit"] : phraseNames(name, input: input)).map { ($0, toolPath(name, input: input) ?? row.target) }
+      // A Write that replaced a file counts as an edit. A call that did not do its work counts apart, at the summary's end.
+      if ![.notDone, .stopped].contains(row.state) { calls += (isUpdate(name, call: call) ? ["Edit"] : phraseNames(name, input: input)).map { ($0, toolPath(name, input: input) ?? row.target) } }
 
       if context.agents[id] != nil { built.agentIds.append(id) }
 
@@ -1241,10 +1242,11 @@ struct TranscriptBuilder {
 
     let id = "group/\(rows[0].row.id)"
     let isExpanded = isOpen(id, hasRows: true)
-    let failed = rows.count { $0.row.state == .failed }
-    var summary = toolSummary(calls)
-
-    if failed > 0 { summary += ", \(failed) failed" }
+    let denied = rows.count { $0.row.note.hasPrefix("Denied") }
+    let failed = rows.count { [.failed, .notDone].contains($0.row.state) } - denied
+    let stopped = rows.count { $0.row.state == .stopped }
+    let text = [toolSummary(calls), denied > 0 ? "\(denied) denied" : "", failed > 0 ? "\(failed) failed" : "", stopped > 0 ? "\(stopped) stopped" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    let summary = text.prefix(1).uppercased() + text.dropFirst()
 
     let reads = Set(calls.filter { $0.name == "Read" }.map { ($0.target as NSString).lastPathComponent })
     let file = reads.count == 1 && summary.hasSuffix("read \(reads.first!)") ? reads.first! : ""
@@ -1339,10 +1341,13 @@ struct TranscriptBuilder {
       row.verb = phrase.past
     case .failed:
       // The CLI wraps a call it refused before running in tool_use_error.
-      let halt = call?.halt
+      // A print-mode CLI records no kind for a call its user interrupted, only the interruption line as its result.
+      let halt = call?.halt ?? (EnglishMarkers.isInterruption(call?.result?.text ?? "") ? .stopped : nil)
 
-      row.state = halt == .stopped ? .stopped : .failed
-      row.verb = halt == .stopped ? phrase.present : halt == .denied || call?.result?.text.hasPrefix("<tool_use_error>") == true ? phrase.failed : phrase.past
+      // Only a command runs before it fails; any other tool that reports an error did not do what its verb says.
+      let ran = halt == nil && (name == "Bash" || name == terminalRun) && call?.result?.text.hasPrefix("<tool_use_error>") != true
+      row.state = halt == .stopped ? .stopped : ran ? .failed : .notDone
+      row.verb = halt == .stopped ? phrase.present : ran ? phrase.past : phrase.failed
 
       if halt == .denied { notes.append("Denied") }
     default:

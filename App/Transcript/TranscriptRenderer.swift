@@ -332,8 +332,8 @@ struct TranscriptRenderer {
 
     content.append(delta(added: row.added, removed: row.removed))
 
-    // A denial says so in its note.
-    if row.state == .failed, !row.note.hasPrefix("Denied") { content.append(TranscriptStyle.text("  Failed", color: .systemRed)) }
+    // A call that did not do its work says so in its verb.
+    if row.state == .failed { content.append(TranscriptStyle.text("  Failed", color: .systemRed)) }
 
     if row.state == .waiting { content.append(NSAttributedString(string: "  Needs Approval", attributes: secondary)) }
 

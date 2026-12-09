@@ -211,7 +211,7 @@ struct TranscriptBuilderTests {
       if case .tool(let row) = element.kind { row } else { nil }
     }
 
-    #expect(rows.map(\.state) == [.completed, .failed, .waiting, .failed, .failed])
+    #expect(rows.map(\.state) == [.completed, .failed, .waiting, .notDone, .notDone])
     #expect(rows.map(\.verb) == ["Edited", "Ran", "Running", "Could not create", "Could not edit"])
     #expect(rows.map(\.note) == ["", "", "", "Denied", ""])
     #expect(rows[0].added == 2 && rows[0].removed == 1)
@@ -244,7 +244,7 @@ struct TranscriptBuilderTests {
       if case .detail(let blocks) = element.kind { blocks } else { nil }
     }
 
-    #expect(rows.map(\.state) == [.failed, .failed, .stopped, .stopped, .failed, .failed])
+    #expect(rows.map(\.state) == [.notDone, .notDone, .stopped, .stopped, .notDone, .failed])
     #expect(rows.map(\.note) == ["Denied", "Denied", "", "", "Denied", ""])
     #expect(details.allSatisfy { blocks in !blocks.contains { "\($0)".contains("doesn't want to proceed") || "\($0)".contains("auto mode") || "\($0)".contains("interrupted") } })
     #expect(details.contains { blocks in blocks.contains { "\($0)".contains("Exit code 1") } })
@@ -906,7 +906,7 @@ struct TranscriptBuilderTests {
       call("p2", "mcp__Claude_Browser__preview_start", ["name": "gone"]), returned("p2", "launch.json has no configuration named gone.", isError: true)
     ]), streaming: [], isLive: false))
 
-    #expect(elements.map(\.shape) == ["prompt(Open the editor)", "page(localhost:8770)", "group(Started 2 previews, read console, 1 failed)"])
+    #expect(elements.map(\.shape) == ["prompt(Open the editor)", "page(localhost:8770)", "group(Started preview, read console, 1 failed)"])
     guard case .page(let page) = elements[1].kind else { return }
 
     #expect(page.address == "http://localhost:8770/perspective.html")
