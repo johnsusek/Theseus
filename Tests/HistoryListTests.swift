@@ -6,7 +6,6 @@ import Testing
 struct HistoryListTests {
   /// 2027-01-15 08:00 UTC.
   let now = Date(timeIntervalSince1970: 1_800_000_000)
-  let scratch = URL(filePath: "/tmp/records/Scratch", directoryHint: .isDirectory)
   var calendar: Calendar {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
@@ -27,7 +26,7 @@ struct HistoryListTests {
   }
 
   func listing(_ projects: [Project], open: [URL] = [], missing: Set<String> = []) -> HistoryListing {
-    historyListing(projects, open: open, scratch: scratch, now: now, calendar: calendar) { !missing.contains($0.lastPathComponent) }
+    historyListing(projects, open: open, now: now, calendar: calendar) { !missing.contains($0.lastPathComponent) }
   }
 
   @Test func listsTheNewestSessionsOfEveryProjectThenTheDaysBefore() {
@@ -61,5 +60,15 @@ struct HistoryListTests {
 
     #expect(listing.projects.map(\.name) == ["open", "kept"])
     #expect(listing.projects.map(\.isOpen) == [true, false])
+  }
+
+  @Test func listsScratchSessionsButNotScratch() {
+    let scratch = project("Scratch", [("s", 1)])
+    let scratchProject = Project(path: scratch.path, isScratch: true)
+    scratchProject.sessions = scratch.sessions
+    let listing = listing([scratchProject, project("app", [("a", 2)])], open: [scratch.path])
+
+    #expect(listing.projects.map(\.name) == ["app"])
+    #expect(listing.recent.map(\.id) == ["s", "a"])
   }
 }

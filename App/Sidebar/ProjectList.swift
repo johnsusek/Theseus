@@ -81,8 +81,8 @@ func projectMarks(_ sessions: [Session]) -> (marks: [StatusMark], waiting: Int) 
   return (Set(marks).sorted { $0.rawValue < $1.rawValue }, marks.count { $0 == .waiting })
 }
 
-/// Open Recent's rows: the recent project folders, newest first, once each. Folders match by path, since the same folder can come
-/// as URLs that differ in a trailing slash.
+/// Open Recent's rows: the recent project folders, newest first, once each, Scratch left out. Folders match by path, since the same
+/// folder can come as URLs that differ in a trailing slash.
 @MainActor
 func recentProjects(_ projects: [Project], open: [URL], recent: [URL], scratch: URL) -> [ProjectEntry] {
   let byPath = Dictionary(projects.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
@@ -90,34 +90,32 @@ func recentProjects(_ projects: [Project], open: [URL], recent: [URL], scratch: 
   var listed: Set<String> = []
   var entries: [ProjectEntry] = []
 
-  for path in recent.map(\.standardizedFileURL.path) where listed.insert(path).inserted {
-    entries.append(projectEntry(path, project: byPath[path], isOpen: openPaths.contains(path), scratch: scratch))
+  for path in recent.map(\.standardizedFileURL.path) where path != scratch.path && listed.insert(path).inserted {
+    entries.append(projectEntry(path, project: byPath[path], isOpen: openPaths.contains(path)))
   }
 
   return entries
 }
 
 @MainActor
-func projectEntry(_ path: String, project: Project?, isOpen: Bool, scratch: URL) -> ProjectEntry {
+func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> ProjectEntry {
   let folder = URL(filePath: path, directoryHint: .isDirectory)
   let sessions = project?.sessions ?? []
   let status = projectMarks(sessions)
-  return ProjectEntry(path: folder, name: projectTitle(folder, scratch: scratch), marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, lastActive: sessions.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
+  return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, lastActive: sessions.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
 }
 
 /// The projects popover's sections: every project with sessions, in a window or recent, whose folder `exists` (a project in a window
-/// always lists), narrowed to `style`'s filters and names containing `query`. Attention puts projects by their first mark, needs input
-/// first, then the newest. Location groups by the enclosing folder, Scratch last.
+/// always lists), Scratch left out, narrowed to `style`'s filters and names containing `query`. Attention puts projects by their first
+/// mark, needs input first, then the newest. Location groups by the enclosing folder.
 @MainActor
 func projectSections(_ projects: [Project], open: [URL], recent: [URL], scratch: URL, style: ProjectListStyle, query: String, now: Date, exists: (URL) -> Bool) -> [ProjectSection] {
   let byPath = Dictionary(projects.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
   let openPaths = Set(open.map(\.standardizedFileURL.path))
-  let paths = Set(byPath.keys).union(openPaths).union(recent.map(\.standardizedFileURL.path))
+  let paths = Set(byPath.keys).union(openPaths).union(recent.map(\.standardizedFileURL.path)).subtracting([scratch.path])
   let cutoff = style.activeAge.map { now.addingTimeInterval(-Double($0) * 3600) }
-  let entries = paths.map { projectEntry($0, project: byPath[$0], isOpen: openPaths.contains($0), scratch: scratch) }.filter { entry in
-    let listable = entry.isOpen || entry.path.path == scratch.path || exists(entry.path)
-
-    guard listable, entry.isOpen || !style.inWindowOnly else { return false }
+  let entries = paths.map { projectEntry($0, project: byPath[$0], isOpen: openPaths.contains($0)) }.filter { entry in
+    guard entry.isOpen || exists(entry.path), entry.isOpen || !style.inWindowOnly else { return false }
 
     if let cutoff, entry.lastActive < cutoff { return false }
 
@@ -145,15 +143,9 @@ func projectSections(_ projects: [Project], open: [URL], recent: [URL], scratch:
     }
     return SidebarStatus.allCases.map { group in ProjectSection(title: group.title, entries: sorted.filter { status($0) == group }) }.filter { !$0.entries.isEmpty }
   case .location:
-    // Scratch has no enclosing folder of its own.
-    let folder = { (entry: ProjectEntry) in entry.path.path == scratch.path ? nil : (entry.path.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
-    let folders = Set(sorted.compactMap(folder)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-    let scratchEntries = sorted.filter { folder($0) == nil }
-    var sections = folders.map { title in ProjectSection(title: title, entries: sorted.filter { folder($0) == title }) }
-
-    if let first = scratchEntries.first { sections.append(ProjectSection(title: first.name, entries: scratchEntries)) }
-
-    return sections
+    let folder = { (entry: ProjectEntry) in (entry.path.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
+    let folders = Set(sorted.map(folder)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    return folders.map { title in ProjectSection(title: title, entries: sorted.filter { folder($0) == title }) }
   }
 }
 

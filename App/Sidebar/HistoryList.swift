@@ -13,21 +13,21 @@ struct HistoryListing {
   let days: [(day: Date, sessions: [Session])]
 }
 
-/// Projects list newest first, those without sessions and those whose folder is gone left out, unless a window shows them or they
-/// are Scratch. Sessions list newest first, without subagents, archived sessions and conversations still starting.
+/// Projects list newest first, Scratch, those without sessions and those whose folder is gone left out, unless a window shows them.
+/// Sessions list newest first, without subagents, archived sessions and conversations still starting.
 @MainActor
-func historyListing(_ projects: [Project], open: [URL], scratch: URL, now: Date, calendar: Calendar = .current, exists: (URL) -> Bool) -> HistoryListing {
+func historyListing(_ projects: [Project], open: [URL], now: Date, calendar: Calendar = .current, exists: (URL) -> Bool) -> HistoryListing {
   let openPaths = Set(open.map(\.standardizedFileURL.path))
-  let entries = projects.map { project in
+  let entries = projects.filter { !$0.isScratch }.map { project in
     let path = project.path.standardizedFileURL.path
-    return projectEntry(path, project: project, isOpen: openPaths.contains(path), scratch: scratch)
+    return projectEntry(path, project: project, isOpen: openPaths.contains(path))
   }
   let active = entries.filter { $0.lastActive > .distantPast }.sorted { ($1.lastActive, $0.name) < ($0.lastActive, $1.name) }
   var listed: [ProjectEntry] = []
 
   // Stops asking whether folders exist once the list is full.
   for entry in active where listed.count < HistoryListing.projectCount {
-    if entry.isOpen || entry.path.path == scratch.path || exists(entry.path) { listed.append(entry) }
+    if entry.isOpen || exists(entry.path) { listed.append(entry) }
   }
 
   let sessions = projects.flatMap(\.sessions).filter { $0.agent == nil && listsSession($0, archived: false) }.sorted { $0.lastActive > $1.lastActive }

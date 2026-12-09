@@ -4,12 +4,13 @@ import WebKit
 
 /// A project's window: the session sidebar, one conversation beside it, and that conversation's Viewer at the right. Picking a session
 /// in the sidebar swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers, until the window
-/// closes. Back and Forward move through the conversations the window has shown.
+/// closes. Back and Forward move through the conversations the window has shown. A Scratch window holds one conversation, with no
+/// sidebar and a smaller toolbar, and closes when that conversation leaves it.
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   let project: URL
   unowned let app: AppDelegate
   lazy var servers = WindowServers(runner: app.previewServers)
-  private lazy var split = ProjectSplitController(project: project, servers: servers, runner: app.previewServers)
+  private lazy var split = ProjectSplitController(project: project, hasSidebar: !isScratch, servers: servers, runner: app.previewServers)
   /// The conversations the window has shown. A blank one, at most one per window, is what New Conversation returns to.
   private var history = NavigationHistory<ConversationController>()
   /// Conversations that left the forward history with unsaved Viewer edits.
@@ -79,7 +80,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       app.showConversation(session, in: self)
     }
     split.container.triggers.commandTarget = self
-    followFiles()
+    split.showFiles(in: isScratch ? nil : project)
+    files?.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
@@ -154,7 +156,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     split.slot.show(conversation.content)
     conversation.setShown(true)
-    followFiles()
     previous?.viewer.place()
     conversation.viewer.place()
     servers.show(conversation.folder, for: conversation)
@@ -181,8 +182,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     present(current)
   }
 
-  /// Shows the nearest listed conversation behind the one on screen, else ahead of it, else the blank one.
+  /// Shows the nearest listed conversation behind the one on screen, else ahead of it, else the blank one. A Scratch window closes.
   func leave() {
+    if isScratch { return close() }
+
     guard let position = history.back(isListed).first ?? history.forward(isListed).first else { return newConversation(nil) }
 
     go(to: position)
@@ -308,8 +311,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus. Its Viewer opens or
-  /// stays closed as the conversation on screen had it.
+  /// stays closed as the conversation on screen had it. A Scratch window whose conversation has started opens another Scratch window.
   @objc func newConversation(_ sender: Any?) {
+    if isScratch, current?.isBlank == false { return app.openConversation(in: project) }
+
     let showsViewer = current?.viewer.wantsShown
     let conversation = conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
 
@@ -437,13 +442,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     case .bottomPanel: panel.isShown
     case .files: split.shows(.files)
     case .changedFiles: split.shows(.files) && split.viewSettings.changedFilesOnly
-    case .sidebar: !split.sidebarItem.isCollapsed
+    case .sidebar: split.hasSidebar && !split.sidebarItem.isCollapsed
     }
   }
 
   /// Opens or closes `pane` without taking the keyboard. Closing the files or the changed files closes the sidebar.
   func setPane(_ pane: Pane, shown: Bool, for conversation: ConversationController) {
-    guard isShown(pane, for: conversation) != shown else { return }
+    guard isShown(pane, for: conversation) != shown, split.hasSidebar || [.viewer, .bottomPanel].contains(pane) else { return }
 
     switch pane {
     case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
@@ -458,10 +463,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer) }
 
   /// The breadcrumb names the project and the conversation on screen. The window title joins them for the Window menu and Mission
-  /// Control.
+  /// Control. A Scratch window's title is its conversation's.
   func retitle() {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
-    let title = String(localized: .windowTitle(project: projectName, conversation: conversation))
+    let title = isScratch ? conversation : String(localized: .windowTitle(project: projectName, conversation: conversation))
 
     let icon = folderIcon(project)
 
@@ -473,7 +478,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// The sidebar lists the project's sessions as the sidebar style says, subsessions under their parent, and the sessions popover
   /// lists them in its own style.
   private func refreshSidebar() {
-    guard !isClosed else { return }
+    guard !isClosed, !isScratch else { return }
 
     let style = split.container.commands.style
     let pickerStyle = SidebarSettings.shared.shownPickerStyle
@@ -498,12 +503,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     files?.reveal(url)
   }
 
-  /// The Files sidebar lists the project, or in a Scratch window the folder of the conversation on screen, none before it has one.
-  func followFiles() {
-    split.showFiles(in: isScratch ? shown?.session?.workingDirectory : project)
-    files?.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
-  }
-
   @objc func searchAllProjects(_ sender: Any?) { chrome?.focusSearch() }
 
   /// Shows the Triggers list with the trigger at `path` selected, and its file in the Viewer, as a click on it does.
@@ -525,10 +524,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   // MARK: Window
 
   /// A project counts as opened whenever its window comes to the front, however it got there, so macOS's recent folders (Open
-  /// Recent and the Dock menu) follow the projects in use. macOS only records a folder that exists, which Scratch does once its first
-  /// session starts.
+  /// Recent and the Dock menu) follow the projects in use. Scratch is not a project there.
   func windowDidBecomeMain(_ notification: Notification) {
-    if FileManager.default.fileExists(atPath: project.path) { NSDocumentController.shared.noteNewRecentDocumentURL(project) }
+    if !isScratch, FileManager.default.fileExists(atPath: project.path) { NSDocumentController.shared.noteNewRecentDocumentURL(project) }
 
     app.saveWindows()
     current?.windowActiveChanged()
@@ -597,13 +595,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
 /// A project window's content: the sidebar of sessions or files, and a slot that holds the conversation on screen and the Viewer over
 /// the bottom panel. Showing or hiding the sidebar is remembered for every window. A window too narrow for everything hides the Viewer,
-/// and widening brings it back; the sidebar and the conversation stay.
+/// and widening brings it back; the sidebar and the conversation stay. A Scratch window has the slot alone.
 final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
   private static let placedSidebarKey = "PlacedSidebar"
   let sidebar = SessionSidebar()
   private let project: URL
+  let hasSidebar: Bool
   let viewSettings: ProjectViewSettings
   let uncommitted: UncommittedFiles
   let container: SidebarContainer
@@ -615,8 +614,9 @@ final class ProjectSplitController: NSSplitViewController {
   /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it goes back to sessions.
   private var filteredByUncommitted = false
 
-  init(project: URL, servers: WindowServers, runner: PreviewServers) {
+  init(project: URL, hasSidebar: Bool, servers: WindowServers, runner: PreviewServers) {
     self.project = project
+    self.hasSidebar = hasSidebar
     slot = ConversationSlot(project: project, servers: servers, runner: runner)
     viewSettings = ProjectViewSettings.of(project)
     uncommitted = UncommittedFiles(root: project)
@@ -632,7 +632,9 @@ final class ProjectSplitController: NSSplitViewController {
     sidebarItem.canCollapseFromWindowResize = false
     contentItem.canCollapseFromWindowResize = false
     sidebarItem.holdingPriority = .defaultLow + 10
-    addSplitViewItem(sidebarItem)
+
+    if hasSidebar { addSplitViewItem(sidebarItem) }
+
     addSplitViewItem(contentItem)
   }
 
@@ -641,13 +643,15 @@ final class ProjectSplitController: NSSplitViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
+    guard hasSidebar else { return }
+
     splitView.autosaveName = Self.autosaveName
     sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
   }
 
   override func viewDidLayout() {
     super.viewDidLayout()
-    guard placesSidebar, splitView.bounds.width > 0 else { return }
+    guard hasSidebar, placesSidebar, splitView.bounds.width > 0 else { return }
 
     placesSidebar = false
     UserDefaults.standard.set(true, forKey: Self.placedSidebarKey)
@@ -655,11 +659,13 @@ final class ProjectSplitController: NSSplitViewController {
   }
 
   override func toggleSidebar(_ sender: Any?) {
+    guard hasSidebar else { return }
+
     UserDefaults.standard.set(sidebarItem.isCollapsed, forKey: Self.showsSidebarKey)
     super.toggleSidebar(sender)
   }
 
-  func shows(_ kind: SidebarKind) -> Bool { !sidebarItem.isCollapsed && container.kind == kind }
+  func shows(_ kind: SidebarKind) -> Bool { hasSidebar && !sidebarItem.isCollapsed && container.kind == kind }
 
   /// Lists `root`'s files in the sidebar, or none while it is nil.
   func showFiles(in root: URL?) {
@@ -670,6 +676,8 @@ final class ProjectSplitController: NSSplitViewController {
 
   /// Shows `kind`'s list, opening the sidebar first when it is closed.
   func showSidebar(_ kind: SidebarKind) {
+    guard hasSidebar else { return NSSound.beep() }
+
     if sidebarItem.isCollapsed { toggleSidebar(nil) }
 
     if kind == .sessions, filteredByUncommitted {
@@ -714,6 +722,10 @@ final class ProjectSplitController: NSSplitViewController {
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+    let sidebarActions = [#selector(toggleSidebar(_:)), #selector(showSidebarKind(_:)), #selector(showUncommitted(_:)), #selector(toggleChangedFiles(_:))]
+
+    if !hasSidebar, let action = item.action, sidebarActions.contains(action) { return false }
+
     if item.action == #selector(showTranscriptLevel(_:)) {
       (item as? NSMenuItem)?.state = item.tag == viewSettings.transcriptLevel.rawValue ? .on : .off
       return true

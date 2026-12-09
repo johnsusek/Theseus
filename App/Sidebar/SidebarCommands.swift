@@ -218,8 +218,8 @@ extension ProjectWindowController: NSMenuItemValidation {
     toggleFlag(sender, \.isArchived, failure: String(localized: .sidebarArchiveFailed), set: app.workspace.setArchived)
 
     // When this archived the conversation on screen, the sidebar no longer lists it, so like Mail the window moves to the
-    // session below it, or above it when it was last, or goes back.
-    guard let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
+    // session below it, or above it when it was last, or goes back. A Scratch window keeps its one conversation.
+    guard !isScratch, let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
     guard let next else { return leave() }
 
     app.showConversation(next, in: self)
@@ -255,7 +255,7 @@ extension ProjectWindowController: NSMenuItemValidation {
   }
 
   /// Session > Move to Folder…: a scratch session's files and transcript move into the folder picked, and the session opens there as
-  /// that project's. The Scratch window goes to its blank conversation.
+  /// that project's. Its Scratch window closes.
   @objc func moveToFolder(_ sender: Any?) {
     let sessions = commandSessions(sender)
 
@@ -279,8 +279,6 @@ extension ProjectWindowController: NSMenuItemValidation {
       }
 
       if let open = app.conversation(for: session) {
-        if open.isShown { open.host.newConversation(nil) }
-
         open.host.remove(open)
         open.close()
       }
@@ -362,11 +360,12 @@ extension ProjectWindowController: NSMenuItemValidation {
       return canMoveToFolder(sessions) && window?.attachedSheet == nil
     case #selector(suggestArchiving(_:)):
       menuItem.isHidden = !GeneralSettings.shared.usesClaudeHelpers
-      return window?.attachedSheet == nil
+      return !isScratch && window?.attachedSheet == nil
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
     case #selector(showNextUnread(_:)): return nextUnread != nil
+    case #selector(switchSession(_:)): return !isScratch
     default: break
     }
 

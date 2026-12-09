@@ -12,7 +12,7 @@ final class HistoryMenuDelegate: NSObject, NSMenuDelegate {
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
-    let listing = historyListing(app.workspace.projects, open: app.openProjects, scratch: app.workspace.scratchDirectory, now: .now) { FileManager.default.fileExists(atPath: $0.path) }
+    let listing = historyListing(app.workspace.projects, open: app.openProjects, now: .now) { FileManager.default.fileExists(atPath: $0.path) }
     let front = (NSApp.mainWindow?.windowController as? ProjectWindowController)?.project
     let isMarked = listing.projects.contains { $0.waiting > 0 } || listing.recent.contains { StatusMark($0) != nil }
     let slots = isMarked ? 1 : 0
@@ -47,14 +47,13 @@ final class HistoryMenuDelegate: NSObject, NSMenuDelegate {
     for row in rows { menu.addItem(row) }
   }
 
-  /// A row for each session: its title after its status mark, with its project below. Each item carries its session.
+  /// A row for each session: its title after its status mark. Each item carries its session.
   private func sessionItems(_ sessions: [Session], slots: Int) -> [NSMenuItem] {
     sessions.map { session in
       let title = session.rowTitle
       let item = NSMenuItem(title: title, action: #selector(showSession(_:)), keyEquivalent: "")
       item.target = self
       item.representedObject = session
-      item.subtitle = projectTitle(of: session, scratch: app.workspace.scratchDirectory)
       item.image = statusStrip(StatusMark(session).map { [$0] } ?? [], slots: slots)
 
       if title.count > 60 {

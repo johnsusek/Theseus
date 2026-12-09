@@ -64,7 +64,7 @@ enum SidebarKind: Int, CaseIterable {
 final class SidebarContainer: NSViewController {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
-  /// A Scratch window swaps in the files of each conversation it shows, and has none while its conversation has no folder yet.
+  /// None in a Scratch window, which has no sidebar.
   var files: FileSidebar? {
     didSet { replaceFiles(oldValue) }
   }

@@ -64,8 +64,12 @@ struct ProjectListTests {
     #expect(entries.map(\.isOpen) == [false, false, true])
   }
 
-  @Test func scratchIsNamedScratch() {
-    #expect(recentProjects([], open: [], recent: [scratch], scratch: scratch).map(\.name) == ["Scratch"])
+  @Test func leavesOutScratch() throws {
+    let scratchProject = Project(path: scratch, isScratch: true)
+    let projects = [try project("app", ["read"])]
+
+    #expect(recentProjects(projects, open: [], recent: [scratch, folder("app")], scratch: scratch).map(\.name) == ["app"])
+    #expect(sections(projects + [scratchProject], open: [scratch]).flatMap(\.entries).map(\.name) == ["app"])
   }
 
   @Test func needsInputCountsAcrossProjects() throws {
@@ -106,12 +110,12 @@ struct ProjectListTests {
     #expect(sections(projects, query: "zzz").isEmpty)
   }
 
-  @Test func groupsByEnclosingFolderWithScratchLast() throws {
+  @Test func groupsByEnclosingFolder() throws {
     let projects = [try project("Repos/kit", ["read"]), try project("Code/app", ["read"]), try project("Code/lib", ["read"])]
-    let listed = sections(projects, open: [scratch], style: ProjectListStyle(order: .name, grouping: .location))
+    let listed = sections(projects, style: ProjectListStyle(order: .name, grouping: .location))
 
-    #expect(listed.map(\.title) == ["/tmp/Code", "/tmp/Repos", "Scratch"])
-    #expect(listed.map { $0.entries.map(\.name) } == [["app", "lib"], ["kit"], ["Scratch"]])
+    #expect(listed.map(\.title) == ["/tmp/Code", "/tmp/Repos"])
+    #expect(listed.map { $0.entries.map(\.name) } == [["app", "lib"], ["kit"]])
   }
 
   @Test func groupsByStatus() throws {

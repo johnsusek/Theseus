@@ -161,8 +161,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         self.session = session
         SessionPanels.adopt(session: session.id)
 
-        if isShown { host.followFiles() }
-
         if display.isShown { app.workspace.retainHistory(session) } else { releaseHistory(session) }
 
         observeSession()
