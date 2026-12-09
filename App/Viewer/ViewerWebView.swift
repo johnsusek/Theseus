@@ -9,6 +9,9 @@ final class ViewerWebView: WKWebView {
 
   override func performTextFinderAction(_ sender: Any?) { onFind(sender) }
 
+  /// WebKit leaves this out of its find client, and a finder takes a client without it as editable, so its bar offered Replace.
+  override var isEditable: Bool { false }
+
   override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
     super.willOpenMenu(menu, with: event)
 
