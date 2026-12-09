@@ -531,6 +531,15 @@ th[aria-sort] .sort-heading {
 .scan-changes td {
   padding-inline: 7px;
 }
+.change-added {
+  background: #e6f6ea;
+}
+.change-removed {
+  background: #fdebec;
+}
+.change-sources-changed {
+  background: #fdf1e2;
+}
 .capitalize {
   text-transform: capitalize;
 }

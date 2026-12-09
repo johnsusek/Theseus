@@ -99,6 +99,7 @@ function chooseScan(event: Event) {
                 <tr
                   v-for="change in rows"
                   :key="`${change.change}/${change.id}`"
+                  :class="`change-${change.change.replace(' ', '-')}`"
                 >
                   <td class="capitalize">{{ change.change }}</td>
                   <th scope="row">
