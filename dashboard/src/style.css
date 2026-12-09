@@ -468,6 +468,13 @@ th[aria-sort] .sort-heading {
 .table-group-label {
   white-space: nowrap;
 }
+.group-help {
+  width: 13px;
+  height: 13px;
+  margin-left: 6px;
+  vertical-align: -2px;
+  color: #a3adba;
+}
 .table-group-count {
   justify-self: end;
 }

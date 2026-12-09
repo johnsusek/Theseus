@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { coverageLabels, summarizeCoverage } from "./coverage";
 import { publishedItems, sourceLabels } from "./data";
 import GroupHeading from "./GroupHeading.vue";
+import strings from "./strings.json";
 import SortHeading from "./SortHeading.vue";
 import StatusTabs from "./StatusTabs.vue";
 import {
@@ -122,6 +123,14 @@ let groupLabels = computed(() =>
 );
 let allExpanded = computed(() => groupLabels.value.every(isExpanded));
 
+function groupHelp(label: string) {
+  let [first, ...rest] = label.split(/[^A-Za-z0-9]+/);
+  let key =
+    first.toLowerCase() +
+    rest.map((word) => word[0].toUpperCase() + word.slice(1)).join("");
+  return (strings.groupHelp as Record<string, string>)[key];
+}
+
 function inventorySource(entry: InventoryRow) {
   return (
     entry.sources.map((source) => sourceLabels[source]).join(", ") ||
@@ -205,6 +214,7 @@ function inventorySource(entry: InventoryRow) {
               v-if="coverage"
               :expanded="expanded"
               v-bind="coverage"
+              :help="groupHelp(label)"
               @toggle="toggleGroup(label)"
             >
               {{ label }}

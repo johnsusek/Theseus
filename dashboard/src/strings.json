@@ -1,0 +1,18 @@
+{
+  "groupHelp": {
+    "attachmentTypes": "Context the CLI attaches to a turn, such as file contents, mode changes or reminders.",
+    "controlRequestsHostToCLI": "Requests the app sends the CLI, such as setting the model or interrupting a turn.",
+    "controlRequestsCLIToHost": "Requests the CLI sends the app, such as asking permission to run a tool.",
+    "controlRequestsDirectionUnknown": "Control requests whose sender the official bundles don't show.",
+    "denialKinds": "Why a tool call didn't run, such as a rejection or a permission rule.",
+    "initializeFields": "Options the app passes in the CLI's initialize request.",
+    "jsonlRecordTypes": "The type of each line in a session's JSONL transcript.",
+    "lineFields": "Top-level keys on a transcript line.",
+    "originKeys": "Keys on a message's origin, which says where the message came from.",
+    "originKinds": "Who sent a message, such as a person, a peer session or a channel.",
+    "pinnedSentences": "Official wording Theseus matches to recognize a message, such as an interruption.",
+    "systemSubtypes": "Events the CLI reports outside the conversation, such as retries and compaction.",
+    "taskStatuses": "States a background task reports.",
+    "turnOrigins": "What started a turn, such as a person, a schedule or a task notification."
+  }
+}
