@@ -182,15 +182,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     starting = Task { session }
     restorableSessionId = session.id
 
-    // A conversation started outside Theseus has no saved picks, so its next launch takes the ones a new conversation would.
-    if session.settings == SessionSettings(), session.owner == nil, session.live?.isRunning != true, session.agent == nil {
-      do {
-        try app.workspace.changeSettings(of: session) { $0 = .lastChosen }
-      } catch {
-        log.error("Could not save default settings: \(error.localizedDescription)")
-      }
-    }
-
     observeSession()
   }
 
@@ -245,6 +236,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       }
 
       guard let self, !Task.isCancelled else { return }
+
+      // A conversation started outside Theseus has no saved picks, so its next launch takes the ones its transcript recorded.
+      if session.settings == SessionSettings(), session.owner == nil, session.live?.isRunning != true, session.agent == nil {
+        do {
+          try workspace.changeSettings(of: session) { $0 = SessionSettings(transcript: session.transcript, fallback: .lastChosen, models: InitializeInfo.Model.lastReported) }
+        } catch {
+          log.error("Could not save recorded settings: \(error.localizedDescription)")
+        }
+      }
 
       display.isLoadingHistory = false
       historyLoading = nil
@@ -913,6 +913,24 @@ extension SessionSettings {
   static var lastChosen: SessionSettings {
     get { UserDefaults.standard.data(forKey: "LastSessionSettings").flatMap { try? JSONDecoder().decode(SessionSettings.self, from: $0) } ?? SessionSettings() }
     set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "LastSessionSettings") }
+  }
+
+  /// The picks of a transcript's last reply and last turn, as the CLI records them; any it leaves out come from `fallback`. The model
+  /// is the listed entry its id resolves to, so it reads by name.
+  init(transcript: Transcript, fallback: SessionSettings, models: [InitializeInfo.Model]) {
+    self = fallback
+    permissionMode = transcript.turns.last?.permissionMode ?? fallback.permissionMode
+    let reply = transcript.messages.last { message in
+      guard case .assistant(let reply) = message.kind else { return false }
+
+      return reply.parentToolUseId == nil && reply.message.model != "<synthetic>"
+    }
+    guard let reply, case .assistant(let body) = reply.kind else { return }
+
+    let id = reply.raw["requestedModel"]?.string ?? body.message.model
+    model = (models.first { $0.value == id } ?? models.first { $0.value != "default" && $0.resolvedModel == id })?.value ?? id
+    effort = reply.raw["effort"]?.string ?? fallback.effort
+    fastMode = reply.raw["message"]?["usage"]?["speed"]?.string.map { $0 == "fast" } ?? fallback.fastMode
   }
 }
 
