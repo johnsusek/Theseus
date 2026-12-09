@@ -4687,6 +4687,17 @@
         }
       }
     },
+    "prompt.planUsage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage"
+          }
+        }
+      }
+    },
     "sidebar.triggers": {
       "extractionState": "manual",
       "localizations": {
@@ -4694,17 +4705,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Triggers"
-          }
-        }
-      }
-    },
-    "toolbar.planUsage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage"
           }
         }
       }

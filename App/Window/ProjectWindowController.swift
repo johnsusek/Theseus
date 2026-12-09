@@ -324,9 +324,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window?.makeFirstResponder(conversation.focusView)
   }
 
-  /// The toolbar's plan usage popover. Opening it reads the limits again.
+  /// The prompt's plan usage popover. Opening it reads the limits again.
   @objc func showPlanUsage(_ sender: Any?) {
-    guard let item = sender as? NSToolbarItem else { return }
+    guard let gauge = sender as? NSView else { return }
 
     let list = MeterListController()
     list.action = MeterListAction(title: String(localized: .planUsageSeeAll), symbol: "arrow.right") { NSWorkspace.shared.open(URL(string: "https://claude.ai/settings/usage")!) }
@@ -338,7 +338,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
         list.rows = meter.rows()
       }
 
-      popover.show(relativeTo: item)
+      popover.show(relativeTo: gauge.bounds, of: gauge, preferredEdge: .minY)
       Task { await current?.session?.live?.readPlanUsage() }
     }
   }

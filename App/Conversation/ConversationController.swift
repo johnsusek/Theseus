@@ -108,6 +108,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
     content.prompt.bar.meter.target = self
     content.prompt.bar.meter.action = #selector(showContext(_:))
+    content.prompt.bar.usage.action = #selector(ProjectWindowController.showPlanUsage(_:))
+    keepCurrent(self) { controller in controller.content.prompt.bar.plan = controller.host.planMeter }
 
     wirePicks()
     keepCurrent(self) { controller in

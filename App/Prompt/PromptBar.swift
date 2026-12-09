@@ -10,14 +10,16 @@ struct PromptPicks: Equatable {
   var canPick = false
 }
 
-/// The row under the prompt's draft: Attach and Permissions at the leading edge; Model, Effort, the fast mode bolt, the context ring
-/// and Send or Stop at the trailing edge.
+/// The row under the prompt's draft: Attach and Permissions at the leading edge; the context ring, Model, Effort, the fast mode bolt,
+/// the plan usage gauge and Send or Stop at the trailing edge.
 final class PromptBar: NSView, NSMenuDelegate {
   static let height = 28.0
   let attach = SymbolButton()
   let send = SymbolButton()
   /// How full the context is. A click opens its popover.
   let meter = SymbolButton()
+  /// The plan limits drawn by `planGauge`. A click opens their popover.
+  let usage = SymbolButton()
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuSessionModel)
   private let effort = PromptBar.pullDown(.effort, label: .menuSessionEffort)
@@ -44,6 +46,17 @@ final class PromptBar: NSView, NSMenuDelegate {
     }
   }
 
+  /// Hidden until a session has read the limits, and for an account without any.
+  var plan = PlanMeter(nil) {
+    didSet {
+      let label = plan.summary ?? String(localized: .promptPlanUsage)
+      usage.isHidden = plan.limits.isEmpty
+      usage.image = planGauge(plan, label: label)
+      usage.toolTip = label
+      usage.setAccessibilityValue(label)
+    }
+  }
+
   init() {
     super.init(frame: .zero)
     let small = NSImage.SymbolConfiguration(pointSize: NSFont.smallSystemFontSize + 2, weight: .medium)
@@ -56,8 +69,10 @@ final class PromptBar: NSView, NSMenuDelegate {
 
     meter.isHidden = true
     meter.setAccessibilityLabel(String(localized: .promptContext))
+    usage.isHidden = true
+    usage.setAccessibilityLabel(String(localized: .promptPlanUsage))
 
-    for button in [attach, meter, send] {
+    for button in [attach, meter, usage, send] {
       button.isBordered = false
       button.controlSize = .small
       button.imagePosition = .imageOnly
@@ -70,7 +85,7 @@ final class PromptBar: NSView, NSMenuDelegate {
     model.setContentCompressionResistancePriority(.init(1), for: .horizontal)
 
     let leading = NSStackView(views: [attach, mode])
-    let trailing = NSStackView(views: [model, effort, fast, meter, send])
+    let trailing = NSStackView(views: [meter, model, effort, fast, usage, send])
 
     // Spacings even out the visible gaps around the pull-downs' 3.5pt leading and 6pt trailing padding, matching Attach to
     // Permissions, while Model and Effort pull together.

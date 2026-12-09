@@ -3,7 +3,7 @@ import ClaudeEngine
 
 /// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
 struct MeterRow: Equatable {
-  /// How close a limit is, which colors its bar and the toolbar ring.
+  /// How close a limit is, which colors its bar and the plan usage gauge.
   enum Level: Comparable {
     case normal, warning, critical
 
@@ -44,7 +44,7 @@ struct ContextMeter: Equatable {
   }
 }
 
-/// The plan limits as the toolbar's gauge and its popover show them. A limit scoped to one model, such as Weekly Fable, shows only
+/// The plan limits as the prompt's usage gauge and its popover show them. A limit scoped to one model, such as Weekly Fable, shows only
 /// while the conversation on screen runs that model. Empty when the account has no limits or none were read yet.
 struct PlanMeter {
   let plan: String?
@@ -69,7 +69,7 @@ struct PlanMeter {
   /// The fullest weekly limit scoped to the model on screen, such as Weekly Fable.
   var scoped: PlanUsage.Limit? { limits.filter { $0.group == "weekly" && $0.scopeName != nil }.max { $0.percent < $1.percent } }
 
-  /// Whether a limit is used up, which turns the toolbar gauge into a red disc. Rounded as the popover rounds, so it agrees with a row reading 100%.
+  /// Whether a limit is used up, which turns the plan usage gauge into a red disc. Rounded as the popover rounds, so it agrees with a row reading 100%.
   var isFull: Bool { limits.contains { $0.percent.rounded() >= 100 } }
 
   var header: String { plan.map { String(localized: .planUsageHeaderPlan(plan: $0)) } ?? String(localized: .planUsageHeader) }

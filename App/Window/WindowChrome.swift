@@ -4,7 +4,6 @@ extension NSToolbarItem.Identifier {
   static let newConversation = NSToolbarItem.Identifier("newConversation")
   static let bottomPanelToggle = NSToolbarItem.Identifier("bottomPanelToggle")
   static let viewerToggle = NSToolbarItem.Identifier("viewerToggle")
-  static let planUsage = NSToolbarItem.Identifier("planUsage")
   static let servers = NSToolbarItem.Identifier("servers")
   static let uncommitted = NSToolbarItem.Identifier("uncommitted")
   static let titleBreadcrumb = NSToolbarItem.Identifier("titleBreadcrumb")
@@ -27,8 +26,8 @@ extension NSToolbarItem.Identifier {
 /// A Scratch window's toolbar has its own identifier and items, and shows the window title.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let scratchItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .planUsage, .transcriptLevel, .bottomPanelToggle, .viewerToggle]
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .search, .planUsage, .uncommitted, .servers, .transcriptLevel, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let scratchItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .transcriptLevel, .bottomPanelToggle, .viewerToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .search, .uncommitted, .servers, .transcriptLevel, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private let toolbar: NSToolbar
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -155,8 +154,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .uncommitted { return uncommittedItem() }
 
-    if itemIdentifier == .planUsage { return planUsageItem() }
-
     if itemIdentifier == .nextUnread { return nextUnreadItem() }
 
     if itemIdentifier == .transcriptLevel { return transcriptLevelItem() }
@@ -263,23 +260,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
       _ = host.app.workspace.projects.map { $0.sessions.map(\.isUnread) }
       item.validate()
-    }
-    return item
-  }
-
-  /// The plan limits drawn by `planGauge`; its popover lists them. Hidden until a session has read them, and for an account without any.
-  private func planUsageItem() -> NSToolbarItem {
-    let item = NSToolbarItem(itemIdentifier: .planUsage)
-    let title = String(localized: .toolbarPlanUsage)
-    item.label = title
-    item.action = #selector(ProjectWindowController.showPlanUsage(_:))
-    keepCurrent(item) { [weak host] item in
-      guard let host else { return }
-
-      let meter = host.planMeter
-      item.isHidden = meter.limits.isEmpty
-      item.image = planGauge(meter, label: meter.summary ?? title)
-      item.toolTip = meter.summary ?? title
     }
     return item
   }
