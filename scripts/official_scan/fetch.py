@@ -1,10 +1,12 @@
-"""Downloads the latest Claude desktop app and Claude Code CLI into a per-version cache. Nothing downloaded is ever executed."""
+"""Downloads the latest Claude desktop app, Claude Code CLI and Agent SDK into a per-version cache. Nothing downloaded is ever executed."""
 
+import base64
 import hashlib
 import json
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 from pathlib import Path
 
@@ -12,6 +14,8 @@ CACHE = Path.home() / "Library/Caches/TheseusOfficialScan"
 DESKTOP_URL = "https://api.anthropic.com/api/desktop/darwin/universal/dmg/latest/redirect"
 CLI_URL = "https://downloads.claude.ai/claude-code-releases"
 ASARS = ("app.asar", "ion-dist.asar")
+SDK_URL = "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk"
+SDK_FILES = ("sdk.d.ts", "sdk-tools.d.ts", "sdk.mjs")
 
 
 def curl(*arguments):
@@ -106,3 +110,31 @@ def cli(version):
       raise SystemExit(f"CLI {version} failed its checksum or size check")
 
   return replace_versions("cli", version, fill) / "claude"
+
+
+def sdk_release():
+  latest = json.loads(curl(f"{SDK_URL}/latest"))
+
+  if not re.fullmatch(r"\d+(?:\.\d+)+", latest["version"]):
+    raise SystemExit(f"unexpected SDK version: {latest['version']!r}")
+
+  return latest["version"], latest["dist"]
+
+
+def sdk(version, dist):
+  """Returns the folder holding this Agent SDK release's type definitions and bundled JS."""
+  def fill(staging):
+    archive = staging / "sdk.tgz"
+    download(dist["tarball"], archive)
+    algorithm, expected = dist["integrity"].split("-", 1)
+
+    if base64.b64encode(hashlib.new(algorithm, archive.read_bytes()).digest()).decode() != expected:
+      raise SystemExit(f"SDK {version} failed its integrity check")
+
+    with tarfile.open(archive) as bundle:
+      for name in SDK_FILES:
+        (staging / name).write_bytes(bundle.extractfile(f"package/{name}").read())
+
+    archive.unlink()
+
+  return replace_versions("sdk", version, fill)

@@ -54,7 +54,7 @@ def official(payload):
   scan = payload["scans"][0]
   lines = [
     "# Official app report", "",
-    f"Claude Desktop {scan['desktop']} and Claude Code CLI {scan['cli']}, scanned {scan['scanned']}.", "",
+    f"Claude Desktop {scan['desktop']}, Claude Code CLI {scan['cli']} and Agent SDK {scan['sdk']}, scanned {scan['scanned']}.", "",
     "## Changes", "",
   ]
 

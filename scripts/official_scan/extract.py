@@ -205,3 +205,57 @@ def initialize_fields(text):
     found |= {"init:" + key for key in object_keys(text, match.start()) if key != "subtype"}
 
   return {item: {"desktop"} for item in found}
+
+
+# sdk-tools.d.ts names some tools' input interfaces after an older tool name.
+SDK_TOOL_NAMES = {
+  "FileEdit": "Edit", "FileRead": "Read", "FileWrite": "Write", "Mcp": None,
+  "ListMcpResources": "ListMcpResourcesTool", "ReadMcpResource": "ReadMcpResourceTool", "ReadMcpResourceDir": "ReadMcpResourceDirTool",
+}
+
+
+def sdk_items(folder):
+  """Items the Agent SDK's types and bundled JS name, and the direction of each control request the SDK sends or answers."""
+  types = (folder / "sdk.d.ts").read_text(encoding="utf-8")
+  script = (folder / "sdk.mjs").read_text(encoding="utf-8")
+  tools = (folder / "sdk-tools.d.ts").read_text(encoding="utf-8")
+  found = set()
+
+  def body(name):
+    match = re.search(r"\btype " + re.escape(name) + r" = \{(.*?)\n\};", types, re.S)
+    return match.group(1) if match else ""
+
+  def members(name):
+    """The object types a union names, with nested unions such as SDKResultMessage opened up."""
+    union = re.search(r"\btype " + re.escape(name) + r" = ([\w |]+);", types)
+    return [shape for member in union.group(1).split(" | ") for shape in members(member)] if union else [name]
+
+  for member in members("SDKMessage"):
+    shape = body(member)
+    kind = re.search(r"^\s*type: '([\w-]+)';", shape, re.M)
+    subtype = re.search(r"^\s*subtype: '([\w-]+)';", shape, re.M)
+
+    if kind and kind.group(1) == "system" and subtype:
+      found.add(f"system:{subtype.group(1)}")
+    elif kind:
+      found.add(f"message:{kind.group(1)}")
+
+  for member in members("SDKControlRequestInner"):
+    subtype = re.search(r"^\s*subtype: '([\w-]+)';", body(member), re.M)
+
+    if subtype:
+      found.add(f"control:{subtype.group(1)}")
+
+  hooks = re.search(r"HOOK_EVENTS: readonly \[([^\]]+)\]", types).group(1)
+  found |= {f"hook:{name}" for name in re.findall(r"'(\w+)'", hooks)}
+
+  for name in re.findall(r"^export interface (\w+)Input \{", tools, re.M):
+    tool = SDK_TOOL_NAMES.get(name, name)
+
+    if tool:
+      found.add(f"tool:{tool}")
+
+  directions = {name: "toHost" for name in re.findall(r'request\.subtype==="(\w+)"', script)}
+  directions |= {name: "toCLI" for name in re.findall(r'request\(\{subtype:"(\w+)"', script) if name not in directions}
+  found |= {f"control:{name}" for name in directions}
+  return {item: {"sdk"} for item in found}, directions

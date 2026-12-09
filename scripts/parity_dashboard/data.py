@@ -18,7 +18,7 @@ REPO = "https://github.com/johnsusek/Theseus"
 OFFICIAL_DOCS = "https://code.claude.com/docs/en/desktop"
 VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)+")
 ITEM = re.compile(r"[A-Za-z0-9_./:*?$-]+")
-BUNDLE_SOURCES = {"cli", "desktop"}
+BUNDLE_SOURCES = {"cli", "desktop", "sdk"}
 SUPPORT_LABELS = {"full": "Full", "partial": "Partial", "planned": "Planned", "undecided": "Undecided", "not-planned": "Not planned"}
 
 
@@ -35,9 +35,9 @@ def git(*arguments):
 
 
 def sanitize(snapshot):
-  desktop, cli = (snapshot[key] for key in ("desktop", "cli"))
+  versions = {key: snapshot[key] for key in ("desktop", "cli", "sdk") if key in snapshot}
 
-  if not VERSION.fullmatch(desktop) or not VERSION.fullmatch(cli):
+  if not all(VERSION.fullmatch(version) for version in versions.values()) or not {"desktop", "cli"} <= set(versions):
     raise ValueError("Invalid upstream version")
 
   items = {}
@@ -54,7 +54,7 @@ def sanitize(snapshot):
 
     items[item] = found
 
-  return {"desktop": desktop, "cli": cli, "scanned": date.fromisoformat(snapshot["scanned"]).isoformat(), "items": dict(sorted(items.items()))}
+  return {**versions, "scanned": date.fromisoformat(snapshot["scanned"]).isoformat(), "items": dict(sorted(items.items()))}
 
 
 def scan_name(scan):
@@ -90,7 +90,7 @@ def scan_history(scans):
     before = previous["items"] if previous else {}
     after = scan["items"]
     history.append({
-      **{key: scan[key] for key in ("desktop", "cli", "scanned")},
+      **{key: scan.get(key) for key in ("desktop", "cli", "sdk", "scanned")},
       "id": scan_name(scan),
       "previous": scan_name(previous) if previous else None,
       "changes": [

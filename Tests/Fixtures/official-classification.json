@@ -238,7 +238,25 @@
     "note": "ClaudeEngine neither sends nor answers it.",
     "direction": "toCLI"
   },
+  "control:channel_enable": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
+  },
   "control:claim_session": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
+  },
+  "control:claude_authenticate": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
+  },
+  "control:claude_oauth_callback": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
@@ -279,6 +297,12 @@
     "note": "ClaudeEngine neither sends nor answers it.",
     "direction": "toCLI"
   },
+  "control:end_tags": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "Not a control request: a run-together fragment of the CLI string pool.",
+    "scanArtifact": true
+  },
   "control:export_conversation": {
     "status": "ignored",
     "importance": "niche",
@@ -290,6 +314,12 @@
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
     "planned": true,
+    "direction": "toCLI"
+  },
+  "control:generate_session_title": {
+    "status": "handled",
+    "importance": "occasional",
+    "note": "Sent in ClaudeSession.swift.",
     "direction": "toCLI"
   },
   "control:get_binary_version": {
@@ -373,6 +403,12 @@
     "note": "ClaudeEngine neither sends nor answers it.",
     "direction": "toCLI"
   },
+  "control:get_sp": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "Not a control request: a run-together fragment of the CLI string pool.",
+    "scanArtifact": true
+  },
   "control:get_status": {
     "status": "ignored",
     "importance": "niche",
@@ -453,16 +489,34 @@
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it."
   },
+  "control:mcp_authenticate": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
+  },
   "control:mcp_call": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it."
+  },
+  "control:mcp_clear_auth": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:mcp_message": {
     "status": "handled",
     "importance": "common",
     "note": "Sent or answered in ClaudeSession.swift.",
     "direction": "toHost"
+  },
+  "control:mcp_oauth_callback_url": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:mcp_read_resource": {
     "status": "ignored",
@@ -546,6 +600,12 @@
     "direction": "toCLI"
   },
   "control:reload_skills": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
+  },
+  "control:remote_control": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
@@ -689,6 +749,18 @@
     "status": "handled",
     "importance": "niche",
     "note": "Theseus pauses suggestions while a conversation is off screen, in ConversationController.swift.",
+    "direction": "toCLI"
+  },
+  "control:set_sp": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "Not a control request: a run-together fragment of the CLI string pool.",
+    "scanArtifact": true
+  },
+  "control:side_question": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
     "direction": "toCLI"
   },
   "control:start_shell_task": {
@@ -841,11 +913,23 @@
     "note": "ClaudeEngine neither sends nor answers it.",
     "direction": "toHost"
   },
+  "control:ultrareview_launch": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
+  },
   "control:update_cloud_session": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
     "notPlanned": true
+  },
+  "control:update_queued_message": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:update_settings": {
     "status": "handled",
@@ -993,10 +1077,195 @@
     "importance": "common",
     "note": "Identifies messages in the transcript."
   },
+  "hook:ConfigChange": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:CwdChanged": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:DirectoryAdded": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:Elicitation": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:ElicitationResult": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:FileChanged": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:InstructionsLoaded": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:Interrupt": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:MessageDisplay": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:Notification": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PermissionDenied": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PermissionRequest": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PostCompact": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PostModelSwitch": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PostToolBatch": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PostToolUse": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PostToolUseFailure": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PreCompact": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PreModelSwitch": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PreSkillShellCommand": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:PreToolUse": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:SessionEnd": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:SessionStart": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:Setup": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:Stop": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:StopFailure": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:SubagentStart": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:SubagentStop": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:TaskCompleted": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:TaskCreated": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:TeammateIdle": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:UserPromptExpansion": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:UserPromptSubmit": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:WorktreeCreate": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "hook:WorktreeRemove": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+  },
+  "init:additionalDirectories": {
+    "status": "handled",
+    "importance": "occasional",
+    "note": "ClaudeEngine passes the same directories with --add-dir instead."
+  },
   "init:agentProgressSummaries": {
     "status": "handled",
     "importance": "occasional",
     "note": "Always on; a running agent's row shows its task_progress summary."
+  },
+  "init:agentSdkVersion": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine's initialize leaves it out."
   },
   "init:agents": {
     "status": "ignored",
@@ -1199,6 +1468,56 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine's initialize leaves it out."
+  },
+  "message:assistant": {
+    "status": "handled",
+    "importance": "common",
+    "note": "Decoded in ClaudeEngine Message.swift."
+  },
+  "message:auth_status": {
+    "status": "ignored",
+    "importance": "occasional",
+    "note": "ClaudeEngine decodes no case for this message type."
+  },
+  "message:conversation_reset": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "ClaudeEngine decodes no case for this message type."
+  },
+  "message:prompt_suggestion": {
+    "status": "handled",
+    "importance": "common",
+    "note": "Decoded in ClaudeEngine Message.swift."
+  },
+  "message:rate_limit_event": {
+    "status": "ignored",
+    "importance": "occasional",
+    "note": "ClaudeEngine decodes no case for this message type."
+  },
+  "message:result": {
+    "status": "handled",
+    "importance": "common",
+    "note": "Decoded in ClaudeEngine Message.swift."
+  },
+  "message:stream_event": {
+    "status": "handled",
+    "importance": "common",
+    "note": "Decoded in ClaudeEngine Message.swift."
+  },
+  "message:tool_progress": {
+    "status": "ignored",
+    "importance": "occasional",
+    "note": "ClaudeEngine decodes no case for this message type."
+  },
+  "message:tool_use_summary": {
+    "status": "ignored",
+    "importance": "occasional",
+    "note": "ClaudeEngine decodes no case for this message type."
+  },
+  "message:user": {
+    "status": "handled",
+    "importance": "common",
+    "note": "Decoded in ClaudeEngine Message.swift."
   },
   "origin-key:body": {
     "status": "ignored",
@@ -2791,6 +3110,11 @@
     "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
     "notPlanned": true
   },
+  "tag:request_evaluation_checklist": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "Only the desktop app has it; no handling in Theseus."
+  },
   "tag:responsive-mode": {
     "status": "ignored",
     "importance": "niche",
@@ -3175,6 +3499,11 @@
     "importance": "niche",
     "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
   },
+  "tag:user_memory_snapshot": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "A memory block the CLI keeps out of summaries; Theseus has no handling for it."
+  },
   "tag:user_preferences": {
     "status": "ignored",
     "importance": "niche",
@@ -3350,6 +3679,11 @@
     "importance": "common",
     "note": "Named in PermissionPrompt.swift, SessionStatus.swift, ToolPhrases.swift, TranscriptElement.swift. Seen on 51841 local lines."
   },
+  "tool:ClaudeDesign": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
+  },
   "tool:CronCreate": {
     "status": "ignored",
     "importance": "niche",
@@ -3359,6 +3693,11 @@
     "status": "ignored",
     "importance": "niche",
     "note": "No tool-row label; its calls get the generic row. Seen on 1 local lines."
+  },
+  "tool:CronList": {
+    "status": "ignored",
+    "importance": "occasional",
+    "note": "No tool-row label; its calls get the generic row."
   },
   "tool:Edit": {
     "status": "handled",
@@ -3420,15 +3759,60 @@
     "importance": "niche",
     "note": "Named in PermissionPrompt.swift, ToolPhrases.swift. Seen on 1 local lines."
   },
+  "tool:OfferChromeSetup": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
+  },
+  "tool:Projects": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
+  },
+  "tool:ProposeGoal": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
+  },
+  "tool:ProposeSkills": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
+  },
+  "tool:PushNotification": {
+    "status": "ignored",
+    "importance": "occasional",
+    "note": "No tool-row label; its calls get the generic row."
+  },
   "tool:Read": {
     "status": "handled",
     "importance": "common",
     "note": "Named in PermissionPrompt.swift, ToolPhrases.swift, TranscriptElement.swift. Seen on 8816 local lines."
   },
+  "tool:ReadMcpResourceDirTool": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
+  },
   "tool:ReadMcpResourceTool": {
     "status": "handled",
     "importance": "niche",
     "note": "Named in ToolPhrases.swift. Seen on 1 local lines."
+  },
+  "tool:ReadNotifications": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
+  },
+  "tool:RefreshMcpTools": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
+  },
+  "tool:RemoteTrigger": {
+    "status": "ignored",
+    "importance": "occasional",
+    "note": "No tool-row label; its calls get the generic row."
   },
   "tool:ReportFindings": {
     "status": "handled",
@@ -3440,6 +3824,11 @@
     "importance": "occasional",
     "note": "Theseus has tool-row labels for scheduling and ending the loop. Seen on 14 local lines."
   },
+  "tool:SendFeedback": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
+  },
   "tool:SendMessage": {
     "status": "handled",
     "importance": "occasional",
@@ -3449,6 +3838,11 @@
     "status": "handled",
     "importance": "occasional",
     "note": "TranscriptElement.swift and ViewerItems.swift show the sent file. Seen on 180 local lines."
+  },
+  "tool:ShowOnboardingRolePicker": {
+    "status": "ignored",
+    "importance": "niche",
+    "note": "No tool-row label; its calls get the generic row."
   },
   "tool:Skill": {
     "status": "handled",

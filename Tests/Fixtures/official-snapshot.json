@@ -1,6 +1,7 @@
 {
-  "desktop": "18.35363.2",
-  "cli": "2.1.340",
+  "desktop": "18.57950.1",
+  "cli": "2.1.341",
+  "sdk": "0.3.337",
   "scanned": "2026-12-09",
   "items": {
     "attachment:agent_listing_delta": [
@@ -92,6 +93,7 @@
       "local"
     ],
     "attachment:nested_memory": [
+      "cli",
       "local"
     ],
     "attachment:output_style": [
@@ -171,52 +173,85 @@
       "local"
     ],
     "control:apply_flag_settings": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:background_tasks": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:can_use_tool": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:cancel_async_message": [
-      "cli"
+      "cli",
+      "sdk"
+    ],
+    "control:channel_enable": [
+      "cli",
+      "sdk"
     ],
     "control:claim_session": [
-      "cli"
+      "cli",
+      "sdk"
+    ],
+    "control:claude_authenticate": [
+      "cli",
+      "sdk"
+    ],
+    "control:claude_oauth_callback": [
+      "cli",
+      "sdk"
     ],
     "control:claude_oauth_wait_for_completion": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:comparison_fork": [
       "cli"
     ],
     "control:decide_held_peer_message": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:dictate": [
       "cli"
     ],
     "control:elicitation": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:end_session": [
+      "cli",
+      "sdk"
+    ],
+    "control:end_tags": [
       "cli"
     ],
     "control:export_conversation": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:file_suggestions": [
-      "cli"
+      "cli",
+      "sdk"
+    ],
+    "control:generate_session_title": [
+      "cli",
+      "sdk"
     ],
     "control:get_binary_version": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_chrome_browsers": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_chrome_dialog": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_cloud_session": [
       "cli"
@@ -225,52 +260,70 @@
       "cli"
     ],
     "control:get_context_usage": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_hooks_listing": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_memory_dialog": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_plan": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_sandbox_dialog": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_session_cost": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_settings": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_skills_dialog": [
+      "cli",
+      "sdk"
+    ],
+    "control:get_sp": [
       "cli"
     ],
     "control:get_status": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_task_output": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_usage": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:get_workspace_diff": [
       "cli"
     ],
     "control:hook_callback": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:host_auth_token_refresh": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:initialize": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:interrupt": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:list_cloud_sessions": [
       "cli"
@@ -279,67 +332,101 @@
       "cli"
     ],
     "control:list_models": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:list_permission_rules": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:log_host_events": [
       "cli"
     ],
+    "control:mcp_authenticate": [
+      "cli",
+      "sdk"
+    ],
     "control:mcp_call": [
-      "cli"
+      "cli",
+      "sdk"
+    ],
+    "control:mcp_clear_auth": [
+      "cli",
+      "sdk"
     ],
     "control:mcp_message": [
-      "cli"
+      "cli",
+      "sdk"
+    ],
+    "control:mcp_oauth_callback_url": [
+      "cli",
+      "sdk"
     ],
     "control:mcp_read_resource": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:mcp_reconnect": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:mcp_set_servers": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:mcp_status": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:mcp_toggle": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:message_rated": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:oauth_token_refresh": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:prompt_draft_activity": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:read_file": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:register_device_hooks": [
       "cli"
     ],
     "control:register_repo_root": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:reload_connectors": [
       "cli"
     ],
     "control:reload_output_styles": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:reload_plugins": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:reload_skills": [
-      "cli"
+      "cli",
+      "sdk"
+    ],
+    "control:remote_control": [
+      "cli",
+      "sdk"
     ],
     "control:remote_control_work_secret": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:remote_plumbing_call": [
       "cli"
@@ -357,67 +444,92 @@
       "cli"
     ],
     "control:rename_session": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:request_user_dialog": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:rewind_files": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:seed_read_state": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:select_chrome_browser": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_chrome_browser_hints": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_color": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_cwd": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_has_subscribers": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_host_prompt_open": [
       "cli"
     ],
     "control:set_max_thinking_tokens": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_mcp_permission_mode_override": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_message_waiting": [
       "cli"
     ],
     "control:set_model": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_peer_delivery": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_permission_mode": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:set_prompt_suggestions_paused": [
+      "cli",
+      "sdk"
+    ],
+    "control:set_sp": [
       "cli"
+    ],
+    "control:side_question": [
+      "cli",
+      "sdk"
     ],
     "control:start_shell_task": [
       "cli"
     ],
     "control:stop_task": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:submit_feedback": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:submit_survey_feedback": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:terminated": [
       "cli"
@@ -441,7 +553,8 @@
       "cli"
     ],
     "control:ui_copy": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:ui_detach": [
       "cli"
@@ -468,19 +581,24 @@
       "cli"
     ],
     "control:ui_prompt_fill": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:ui_prompt_paint": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:ui_prompt_read": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:ui_prompt_suggest": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:ui_read_selection": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:ui_render": [
       "cli"
@@ -489,13 +607,23 @@
       "cli"
     ],
     "control:ui_view": [
-      "cli"
+      "cli",
+      "sdk"
+    ],
+    "control:ultrareview_launch": [
+      "cli",
+      "sdk"
     ],
     "control:update_cloud_session": [
       "cli"
     ],
+    "control:update_queued_message": [
+      "cli",
+      "sdk"
+    ],
     "control:update_settings": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "control:upload_device_hook_template": [
       "cli"
@@ -607,7 +735,120 @@
       "cli",
       "local"
     ],
+    "hook:ConfigChange": [
+      "sdk"
+    ],
+    "hook:CwdChanged": [
+      "sdk"
+    ],
+    "hook:DirectoryAdded": [
+      "sdk"
+    ],
+    "hook:Elicitation": [
+      "sdk"
+    ],
+    "hook:ElicitationResult": [
+      "sdk"
+    ],
+    "hook:FileChanged": [
+      "sdk"
+    ],
+    "hook:InstructionsLoaded": [
+      "sdk"
+    ],
+    "hook:Interrupt": [
+      "sdk"
+    ],
+    "hook:MessageDisplay": [
+      "sdk"
+    ],
+    "hook:Notification": [
+      "sdk"
+    ],
+    "hook:PermissionDenied": [
+      "sdk"
+    ],
+    "hook:PermissionRequest": [
+      "sdk"
+    ],
+    "hook:PostCompact": [
+      "sdk"
+    ],
+    "hook:PostModelSwitch": [
+      "sdk"
+    ],
+    "hook:PostToolBatch": [
+      "sdk"
+    ],
+    "hook:PostToolUse": [
+      "sdk"
+    ],
+    "hook:PostToolUseFailure": [
+      "sdk"
+    ],
+    "hook:PreCompact": [
+      "sdk"
+    ],
+    "hook:PreModelSwitch": [
+      "sdk"
+    ],
+    "hook:PreSkillShellCommand": [
+      "sdk"
+    ],
+    "hook:PreToolUse": [
+      "sdk"
+    ],
+    "hook:SessionEnd": [
+      "sdk"
+    ],
+    "hook:SessionStart": [
+      "sdk"
+    ],
+    "hook:Setup": [
+      "sdk"
+    ],
+    "hook:Stop": [
+      "sdk"
+    ],
+    "hook:StopFailure": [
+      "sdk"
+    ],
+    "hook:SubagentStart": [
+      "sdk"
+    ],
+    "hook:SubagentStop": [
+      "sdk"
+    ],
+    "hook:TaskCompleted": [
+      "sdk"
+    ],
+    "hook:TaskCreated": [
+      "sdk"
+    ],
+    "hook:TeammateIdle": [
+      "sdk"
+    ],
+    "hook:UserPromptExpansion": [
+      "sdk"
+    ],
+    "hook:UserPromptSubmit": [
+      "sdk"
+    ],
+    "hook:WorktreeCreate": [
+      "sdk"
+    ],
+    "hook:WorktreeRemove": [
+      "sdk"
+    ],
+    "init:additionalDirectories": [
+      "cli",
+      "desktop"
+    ],
     "init:agentProgressSummaries": [
+      "cli",
+      "desktop"
+    ],
+    "init:agentSdkVersion": [
       "cli",
       "desktop"
     ],
@@ -760,6 +1001,36 @@
       "cli",
       "desktop"
     ],
+    "message:assistant": [
+      "sdk"
+    ],
+    "message:auth_status": [
+      "sdk"
+    ],
+    "message:conversation_reset": [
+      "sdk"
+    ],
+    "message:prompt_suggestion": [
+      "sdk"
+    ],
+    "message:rate_limit_event": [
+      "sdk"
+    ],
+    "message:result": [
+      "sdk"
+    ],
+    "message:stream_event": [
+      "sdk"
+    ],
+    "message:tool_progress": [
+      "sdk"
+    ],
+    "message:tool_use_summary": [
+      "sdk"
+    ],
+    "message:user": [
+      "sdk"
+    ],
     "origin-key:body": [
       "cli",
       "local"
@@ -825,6 +1096,7 @@
       "local"
     ],
     "origin-key:verifiedLocal": [
+      "cli",
       "local"
     ],
     "origin-key:verifiedPeerPid": [
@@ -1048,13 +1320,15 @@
       "local"
     ],
     "system:api_retry": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:away_summary": [
       "cli"
     ],
     "system:background_tasks_changed": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:cloud_session_delta": [
       "cli"
@@ -1063,17 +1337,21 @@
       "cli"
     ],
     "system:commands_changed": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:compact_boundary": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "system:control_request_progress": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:elicitation_complete": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:feedback_draft_queued": [
       "cli"
@@ -1085,26 +1363,32 @@
       "cli"
     ],
     "system:files_persisted": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:hook_progress": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:hook_response": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:hook_started": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:informational": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "system:inherited_asks_settled": [
       "cli"
     ],
     "system:init": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:instruction_size_warning": [
       "cli"
@@ -1116,14 +1400,19 @@
       "cli",
       "local"
     ],
+    "system:local_command_output": [
+      "sdk"
+    ],
     "system:memory_recall": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:memory_saved": [
       "cli"
     ],
     "system:mirror_error": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:model_consent_fallback": [
       "cli"
@@ -1132,13 +1421,16 @@
       "cli"
     ],
     "system:model_refusal_fallback": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:model_refusal_no_fallback": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:notification": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:peer_message_hold": [
       "cli"
@@ -1150,13 +1442,15 @@
       "cli"
     ],
     "system:permission_denied": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:permission_retry": [
       "cli"
     ],
     "system:plugin_install": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:post_turn_summary": [
       "cli"
@@ -1171,19 +1465,22 @@
       "cli"
     ],
     "system:session_state_changed": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:session_title_changed": [
       "cli"
     ],
     "system:session_writes_lost": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:shell_cwd": [
       "cli"
     ],
     "system:status": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:stop_hook_summary": [
       "cli",
@@ -1193,25 +1490,30 @@
       "cli"
     ],
     "system:task_notification": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:task_progress": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:task_started": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:task_summary": [
       "cli"
     ],
     "system:task_updated": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:thinking": [
       "cli"
     ],
     "system:thinking_tokens": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "system:turn_duration": [
       "cli",
@@ -1260,7 +1562,8 @@
       "cli"
     ],
     "system:worker_shutting_down": [
-      "cli"
+      "cli",
+      "sdk"
     ],
     "tag:agent-message": [
       "cli",
@@ -1332,6 +1635,7 @@
     ],
     "tag:ax-summary": [
       "cli",
+      "desktop",
       "local"
     ],
     "tag:bash-exit-code": [
@@ -1355,7 +1659,8 @@
       "local"
     ],
     "tag:body_structure": [
-      "cli"
+      "cli",
+      "desktop"
     ],
     "tag:browser_surfaces": [
       "desktop"
@@ -1571,7 +1876,8 @@
       "cli"
     ],
     "tag:how_to_use": [
-      "cli"
+      "cli",
+      "desktop"
     ],
     "tag:ide_opened_file": [
       "cli",
@@ -1614,8 +1920,7 @@
       "local"
     ],
     "tag:local-command-std": [
-      "cli",
-      "desktop"
+      "cli"
     ],
     "tag:local-command-stderr": [
       "cli",
@@ -1777,6 +2082,9 @@
     "tag:reply-to": [
       "cli"
     ],
+    "tag:request_evaluation_checklist": [
+      "desktop"
+    ],
     "tag:responsive-mode": [
       "cli"
     ],
@@ -1799,6 +2107,7 @@
       "desktop"
     ],
     "tag:routine-fire-payload": [
+      "cli",
       "desktop"
     ],
     "tag:routine_summary": [
@@ -1944,10 +2253,12 @@
       "desktop"
     ],
     "tag:tool-call": [
-      "cli"
+      "cli",
+      "desktop"
     ],
     "tag:tool-result": [
-      "cli"
+      "cli",
+      "desktop"
     ],
     "tag:tool-use-id": [
       "cli",
@@ -1987,9 +2298,6 @@
     "tag:untrusted_repo_pr_template": [
       "cli"
     ],
-    "tag:untrusted_submission": [
-      "desktop"
-    ],
     "tag:uploaded_files": [
       "cli",
       "desktop"
@@ -2000,6 +2308,7 @@
       "local"
     ],
     "tag:user-instruction": [
+      "cli",
       "desktop",
       "local"
     ],
@@ -2008,7 +2317,8 @@
       "desktop"
     ],
     "tag:user-message": [
-      "cli"
+      "cli",
+      "desktop"
     ],
     "tag:user-prompt-submit-hook": [
       "cli",
@@ -2022,10 +2332,16 @@
       "cli"
     ],
     "tag:user_environment_to_replace": [
-      "cli"
+      "cli",
+      "desktop"
     ],
     "tag:user_hard_deny_rules_to_replace": [
-      "cli"
+      "cli",
+      "desktop"
+    ],
+    "tag:user_memory_snapshot": [
+      "cli",
+      "local"
     ],
     "tag:user_preferences": [
       "desktop"
@@ -2035,7 +2351,8 @@
       "desktop"
     ],
     "tag:user_soft_deny_rules_to_replace": [
-      "cli"
+      "cli",
+      "desktop"
     ],
     "tag:voice-call-talk": [
       "cli"
@@ -2051,7 +2368,8 @@
       "cli"
     ],
     "tag:when_to_save": [
-      "cli"
+      "cli",
+      "desktop"
     ],
     "tag:when_to_verify": [
       "desktop"
@@ -2120,11 +2438,13 @@
     ],
     "tool:Agent": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:Artifact": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:ArtifactComments": [
       "cli",
@@ -2136,47 +2456,66 @@
     ],
     "tool:AskUserQuestion": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:Bash": [
       "cli",
-      "local"
+      "local",
+      "sdk"
+    ],
+    "tool:ClaudeDesign": [
+      "cli",
+      "sdk"
     ],
     "tool:CronCreate": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:CronDelete": [
       "cli",
-      "local"
+      "local",
+      "sdk"
+    ],
+    "tool:CronList": [
+      "cli",
+      "sdk"
     ],
     "tool:Edit": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:EnterPlanMode": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:EnterWorktree": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:ExitPlanMode": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:ExitWorktree": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:Glob": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:Grep": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:ListAgents": [
       "cli",
@@ -2184,11 +2523,13 @@
     ],
     "tool:ListMcpResourcesTool": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:Monitor": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:MultiEdit": [
       "cli",
@@ -2196,23 +2537,67 @@
     ],
     "tool:NotebookEdit": [
       "cli",
-      "local"
+      "local",
+      "sdk"
+    ],
+    "tool:OfferChromeSetup": [
+      "cli",
+      "sdk"
+    ],
+    "tool:Projects": [
+      "cli",
+      "sdk"
+    ],
+    "tool:ProposeGoal": [
+      "cli",
+      "sdk"
+    ],
+    "tool:ProposeSkills": [
+      "sdk"
+    ],
+    "tool:PushNotification": [
+      "cli",
+      "sdk"
     ],
     "tool:Read": [
       "cli",
-      "local"
+      "local",
+      "sdk"
+    ],
+    "tool:ReadMcpResourceDirTool": [
+      "cli",
+      "sdk"
     ],
     "tool:ReadMcpResourceTool": [
       "cli",
-      "local"
+      "local",
+      "sdk"
+    ],
+    "tool:ReadNotifications": [
+      "cli",
+      "sdk"
+    ],
+    "tool:RefreshMcpTools": [
+      "cli",
+      "sdk"
+    ],
+    "tool:RemoteTrigger": [
+      "cli",
+      "sdk"
     ],
     "tool:ReportFindings": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:ScheduleWakeup": [
       "cli",
-      "local"
+      "local",
+      "sdk"
+    ],
+    "tool:SendFeedback": [
+      "cli",
+      "sdk"
     ],
     "tool:SendMessage": [
       "cli",
@@ -2221,6 +2606,10 @@
     "tool:SendUserFile": [
       "cli",
       "local"
+    ],
+    "tool:ShowOnboardingRolePicker": [
+      "cli",
+      "sdk"
     ],
     "tool:Skill": [
       "cli",
@@ -2236,15 +2625,18 @@
     ],
     "tool:TaskCreate": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:TaskGet": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:TaskList": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:TaskOutput": [
       "cli",
@@ -2252,15 +2644,18 @@
     ],
     "tool:TaskStop": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:TaskUpdate": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:TodoWrite": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:ToolSearch": [
       "cli",
@@ -2268,19 +2663,23 @@
     ],
     "tool:WebFetch": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:WebSearch": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:Workflow": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:Write": [
       "cli",
-      "local"
+      "local",
+      "sdk"
     ],
     "tool:bash": [
       "cli",
@@ -3221,7 +3620,6 @@
       "desktop"
     ],
     "tool:mcp__session_info__list_sessions": [
-      "desktop",
       "local"
     ],
     "tool:mcp__session_info__read_transcript": [
@@ -3317,6 +3715,7 @@
       "local"
     ],
     "turn-origin:system": [
+      "cli",
       "local"
     ],
     "turn-origin:task_notification": [

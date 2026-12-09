@@ -20,6 +20,7 @@ export interface Scan {
   id: string;
   desktop: string;
   cli: string;
+  sdk: string | null;
   scanned: string;
   previous: string | null;
   changes: { change: string; id: string; before: string[]; after: string[] }[];
@@ -69,6 +70,7 @@ export let publishedItems = dashboard.inventory.flatMap((entry) => {
 export let sourceLabels: Record<string, string> = {
   desktop: "Desktop",
   cli: "CLI",
+  sdk: "SDK",
 };
 
 export function formatDate(value: string) {

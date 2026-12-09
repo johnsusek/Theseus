@@ -18,6 +18,8 @@ CATEGORIES = {
   "init": "Initialize fields",
   "task-status": "Task statuses",
   "sentence": "Pinned sentences",
+  "message": "Message types",
+  "hook": "Hook events",
 }
 STATUSES = {"handled": "#27815d", "pinned": "#4c86ab", "ignored": "#ba6575"}
 CHART_COLORS = {"handled": STATUSES["handled"], "pinned": STATUSES["pinned"], "ignored": "#dce3eb", "unclassified": "#d6a050"}
@@ -36,9 +38,9 @@ def changes(previous, snapshot):
   }
 
 
-def summary(archived, snapshot, classification):
+def summary(archived, snapshot, classification, directions):
   changed = archived["changes"]
-  lines = [f"Desktop app {snapshot['desktop']}, Claude Code {snapshot['cli']}"]
+  lines = [f"Desktop app {snapshot['desktop']}, Claude Code {snapshot['cli']}, Agent SDK {snapshot['sdk']}"]
 
   if changed["versions"]:
     lines.append(f"Compared with desktop app {changed['versions'][0]} and Claude Code {changed['versions'][1]}")
@@ -48,6 +50,11 @@ def summary(archived, snapshot, classification):
 
   lines += [f"unclassified: {item} {sources}" for item, sources in snapshot["items"].items() if item not in classification]
   lines += [f"pinned wording missing: {item}: {lacking}" for item, lacking in snapshot["missingWording"].items()]
+  lines += [
+    f"direction: control:{name} is {direction} in the SDK, classified {classification[f'control:{name}'].get('direction')}"
+    for name, direction in sorted(directions.items())
+    if f"control:{name}" in classification and classification[f"control:{name}"].get("direction") != direction
+  ]
   return "\n".join(lines)
 
 
@@ -73,7 +80,7 @@ def sections(snapshot, classification, archived, seen):
   found = [
     (
       "Versions",
-      [f"Desktop app {snapshot['desktop']} and Claude Code {snapshot['cli']}, scanned {snapshot['scanned']}. Sources: `cli` and `desktop` are the bundles, `local` is the transcripts in ~/.claude/projects, where the Local column counts lines."],
+      [f"Desktop app {snapshot['desktop']}, Claude Code {snapshot['cli']} and Agent SDK {snapshot['sdk']}, scanned {snapshot['scanned']}. Sources: `cli` and `desktop` are the bundles, `sdk` is the Agent SDK's types and JS, `local` is the transcripts in ~/.claude/projects, where the Local column counts lines."],
       None,
       [],
     ),

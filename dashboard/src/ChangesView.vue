@@ -55,7 +55,8 @@ function chooseScan(event: Event) {
               :key="entry.id"
               :value="entry.id"
             >
-              Desktop {{ entry.desktop }} / CLI {{ entry.cli }}
+              Desktop {{ entry.desktop }} / CLI {{ entry.cli
+              }}{{ entry.sdk ? ` / SDK ${entry.sdk}` : "" }}
             </option>
           </select></label
         >
