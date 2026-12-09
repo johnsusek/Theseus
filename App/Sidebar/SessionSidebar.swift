@@ -31,11 +31,15 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   var query = "" {
     didSet { if query != oldValue { show(roots, style: style) } }
   }
+  /// The top-level rows: section headers, or sessions when the list has no headers.
   private var rows: [AnyObject] = []
-  private var subsessions: [ObjectIdentifier: [Session]] = [:]
+  /// The sessions under each header, and the subsessions under each session.
+  private var nested: [ObjectIdentifier: [Session]] = [:]
   private var headers: [String: SidebarHeader] = [:]
-  /// Parents the user closed; every other parent opens when the rows are rebuilt.
+  /// Parents the user closed, by session id; every other parent opens when the rows are rebuilt.
   private var collapsed: Set<String> = []
+  /// Section titles the user closed.
+  private var collapsedSections: Set<String> = []
   private var isReloading = false
   /// Set before the view loads for a popover whose rows act like a menu's items.
   var isMenu = false
@@ -43,9 +47,11 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
   /// The listed sessions in sidebar order, each followed by its subsessions, collapsed or not.
   var listedSessions: [Session] {
-    func flatten(_ sessions: [Session]) -> [Session] { sessions.flatMap { [$0] + flatten(subsessions[ObjectIdentifier($0)] ?? []) } }
+    func flatten(_ items: [AnyObject]) -> [Session] {
+      items.flatMap { item in ((item as? Session).map { [$0] } ?? []) + flatten(nested[ObjectIdentifier(item)] ?? []) }
+    }
 
-    return flatten(rows.compactMap { $0 as? Session })
+    return flatten(rows)
   }
 
   private var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
@@ -102,21 +108,23 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     var rows: [AnyObject] = []
     self.roots = roots
     let layout = sidebarLayout(roots, style: style, query: query, now: .now, topics: GeneralSettings.shared.usesClaudeHelpers ? { SidebarTopics.shared.topics(for: $0) } : nil)
-    let subsessions = layout.children
+    var nested = layout.children
 
     for section in layout.sections {
-      if let title = section.title {
-        let header = headers[title] ?? SidebarHeader(title)
-        headers[title] = header
-        rows.append(header)
+      guard let title = section.title else {
+        rows += section.sessions as [AnyObject]
+        continue
       }
 
-      rows += section.sessions as [AnyObject]
+      let header = headers[title] ?? SidebarHeader(title)
+      headers[title] = header
+      nested[ObjectIdentifier(header)] = section.sessions
+      rows.append(header)
     }
 
     let size = outline.effectiveRowSizeStyle
     let unchanged = style == self.style && size == rowSize && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
-      && subsessions.mapValues { $0.map(ObjectIdentifier.init) } == self.subsessions.mapValues { $0.map(ObjectIdentifier.init) }
+      && nested.mapValues { $0.map(ObjectIdentifier.init) } == self.nested.mapValues { $0.map(ObjectIdentifier.init) }
 
     guard !unchanged else {
       for row in 0..<outline.numberOfRows {
@@ -130,13 +138,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     let selected = Set(selectedSessions.map(\.id))
     self.rows = rows
-    self.subsessions = subsessions
+    self.nested = nested
     self.style = style
     rowSize = size
     outline.titleLine = (SidebarCell.top(style, size), SidebarCell.lineHeight(style, size))
     isReloading = true
     outline.reloadData()
-    expand(rows.compactMap { $0 as? Session })
+    expand(rows)
     isReloading = false
     NotificationCenter.default.post(name: Self.listChanged, object: self)
 
@@ -151,12 +159,16 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.selectRowIndexes(visibleSelection, byExtendingSelection: false)
   }
 
-  /// Opens every parent among `sessions` and below them, except the ones the user closed.
-  private func expand(_ sessions: [Session]) {
-    for session in sessions {
-      guard let shown = subsessions[ObjectIdentifier(session)], !collapsed.contains(session.id) else { continue }
+  /// Opens every header and parent among `items` and below them, except the ones the user closed.
+  private func expand(_ items: [AnyObject]) {
+    for item in items {
+      guard let shown = nested[ObjectIdentifier(item)] else { continue }
 
-      outline.expandItem(session)
+      if let session = item as? Session, collapsed.contains(session.id) { continue }
+
+      if let header = item as? SidebarHeader, collapsedSections.contains(header.title) { continue }
+
+      outline.expandItem(item)
       expand(shown)
     }
   }
@@ -270,19 +282,19 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-    guard let session = item as? Session else { return item == nil ? rows.count : 0 }
+    guard let item else { return rows.count }
 
-    return subsessions[ObjectIdentifier(session)]?.count ?? 0
+    return nested[ObjectIdentifier(item as AnyObject)]?.count ?? 0
   }
 
   func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-    guard let session = item as? Session else { return rows[index] }
+    guard let item else { return rows[index] }
 
-    return subsessions[ObjectIdentifier(session), default: []][index]
+    return nested[ObjectIdentifier(item as AnyObject), default: []][index]
   }
 
   func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
-    (item as? Session).map { subsessions[ObjectIdentifier($0)] != nil } ?? false
+    nested[ObjectIdentifier(item as AnyObject)] != nil
   }
 
   func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
@@ -314,15 +326,19 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: style.responseLines > 0, isMenu: isMenu) : nil }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
-    guard !isReloading, let session = notification.userInfo?["NSObject"] as? Session else { return }
+    guard !isReloading else { return }
 
-    collapsed.remove(session.id)
+    let item = notification.userInfo?["NSObject"]
+    if let session = item as? Session { collapsed.remove(session.id) }
+    if let header = item as? SidebarHeader { collapsedSections.remove(header.title) }
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
-    guard !isReloading, let session = notification.userInfo?["NSObject"] as? Session else { return }
+    guard !isReloading else { return }
 
-    collapsed.insert(session.id)
+    let item = notification.userInfo?["NSObject"]
+    if let session = item as? Session { collapsed.insert(session.id) }
+    if let header = item as? SidebarHeader { collapsedSections.insert(header.title) }
   }
 }
 
