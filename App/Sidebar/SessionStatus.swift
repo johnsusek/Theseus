@@ -100,10 +100,10 @@ extension Session {
     live?.respond(to: request, with: .answer([question.question: label], to: request))
   }
 
-  /// The title, else the first prompt, cut to one line.
+  /// The title, else the last prompt or the first, cut to one line.
   var rowTitle: String {
-    let source = title ?? firstPrompt ?? ""
-    let line = source.split(whereSeparator: \.isNewline).first?.trimmingCharacters(in: .whitespaces) ?? ""
+    let named = (appTitle ?? customTitle).flatMap { $0.split(whereSeparator: \.isNewline).first?.trimmingCharacters(in: .whitespaces) }
+    let line = named ?? (lastPrompt ?? firstPrompt)?.promptLines.first ?? ""
     return line.isEmpty ? String(localized: .conversationNew) : line
   }
 

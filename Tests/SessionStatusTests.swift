@@ -80,6 +80,16 @@ struct SessionStatusTests {
     #expect(session.rowTitle == "New Conversation")
     session.lastPrompt = "  Fix the loader\nand the tests"
     #expect(session.rowTitle == "Fix the loader")
+    session.lastPrompt = "```\nwhy does it print -2 1/4\n```"
+    #expect(session.rowTitle == "why does it print -2 1/4")
+  }
+
+  /// A prompt reads in a list without the wrappers the transcript leaves out or draws on its own.
+  @Test func promptLinesDropWrappers() {
+    #expect("<fork-boilerplate>\nYou are a fork.\n</fork-boilerplate>\n\nYour directive: Add a flag.".promptLines == ["Add a flag."])
+    #expect("<bash-input>ls missing</bash-input><bash-stdout></bash-stdout><bash-stderr>ls: missing: No such file</bash-stderr>".promptLines == ["ls missing"])
+    #expect("<bash-stdout>3 passed</bash-stdout><bash-stderr></bash-stderr><bash-exit-code>0</bash-exit-code>".promptLines == ["3 passed"])
+    #expect("Is @[Plan the release] done?".promptLines == ["Is @Plan the release done?"])
   }
 
   @Test func updatedReadsLikeFinder() {

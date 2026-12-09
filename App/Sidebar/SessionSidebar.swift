@@ -507,7 +507,8 @@ private final class SidebarCell: NSTableCellView {
     if let cached = previews.object(forKey: source) { return cached as String }
 
     let lines = (source as String).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces).trimmingPrefix(while: { $0 == "#" }) }
-    let joined = lines.joined(separator: " ")
+    // Inline HTML such as `<kbd>` renders in the transcript, so a preview shows only its text.
+    let joined = lines.joined(separator: " ").replacing(/<\/?(?:kbd|sub|sup|mark|ins|del|u|s|b|i|em|strong|small|br)\s*\/?>/, with: "")
     let text = (try? AttributedString(markdown: joined, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))).map { String($0.characters) } ?? joined
     previews.setObject(text as NSString, forKey: source)
     return text
@@ -517,7 +518,7 @@ private final class SidebarCell: NSTableCellView {
   private static func promptText(_ session: Session) -> String {
     guard session.appTitle != nil || session.customTitle != nil else { return "" }
 
-    return session.lastPrompt?.withoutPasteTags.split(whereSeparator: \.isNewline).joined(separator: " ") ?? ""
+    return (session.lastPrompt ?? session.firstPrompt)?.promptLines.joined(separator: " ") ?? ""
   }
 
   static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
