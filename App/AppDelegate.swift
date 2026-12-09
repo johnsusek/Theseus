@@ -217,7 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let host = ProjectWindowController(app: self, project: project.standardizedFileURL)
 
     windows.append(host)
-    host.show(ConversationController(app: self, host: host, session: session))
+    host.show(ConversationController(app: self, host: host, project: host.project, session: session))
     host.open()
     return host
   }
@@ -284,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if let restored = session, conversation(for: restored) != nil { session = nil }
 
-        if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
+        if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, project: host.project, session: session)) }
 
         host.window?.setFrame(entry.frame, display: false)
         host.window?.makeKeyAndOrderFront(nil)
@@ -311,7 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    host.show(ConversationController(app: self, host: host, session: session))
+    host.show(ConversationController(app: self, host: host, project: host.project, session: session))
     host.window?.makeKeyAndOrderFront(nil)
   }
 
@@ -325,7 +325,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    if open.host.isScratch { return showConversation(session) }
+    if open.host.isLoneScratch { return showConversation(session) }
 
     let old = open.host
     let host = ProjectWindowController(app: self, project: old.project)

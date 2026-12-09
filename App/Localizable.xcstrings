@@ -2190,6 +2190,17 @@
         }
       }
     },
+    "menu.view.hideProjects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Projects"
+          }
+        }
+      }
+    },
     "menu.view.hideViewer": {
       "extractionState": "manual",
       "localizations": {
@@ -2307,6 +2318,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Last Prompt"
+          }
+        }
+      }
+    },
+    "menu.view.showProjects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Projects"
           }
         }
       }

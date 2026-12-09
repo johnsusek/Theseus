@@ -209,53 +209,6 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
   }
 }
 
-/// A project's row: a check on the window's own project, the folder icon, then the name after a status dot in the sidebar's colors.
-private final class ProjectCell: NSTableCellView {
-  static let identifier = NSUserInterfaceItemIdentifier("ProjectCell")
-  private let check = NSImageView()
-  private let icon = NSImageView()
-  private let name = cellLabel()
-  private let dot = NSImageView(image: statusDotImage)
-
-  init() {
-    super.init(frame: .zero)
-    identifier = Self.identifier
-    textField = name
-    imageView = icon
-    check.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)
-    check.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-    dot.setContentHuggingPriority(.required, for: .horizontal)
-
-    let row = NSStackView(views: [check, icon, dot, name])
-    row.spacing = 6
-    row.setCustomSpacing(4, after: dot)
-    row.setHuggingPriority(.defaultLow, for: .horizontal)
-    row.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(row)
-    NSLayoutConstraint.activate([
-      row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
-      row.centerYAnchor.constraint(equalTo: centerYAnchor),
-      check.widthAnchor.constraint(equalToConstant: 12),
-      icon.widthAnchor.constraint(equalToConstant: 16),
-      icon.heightAnchor.constraint(equalToConstant: 16)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ProjectCell is built in code") }
-
-  func show(_ entry: ProjectEntry, isCurrent: Bool) {
-    check.alphaValue = isCurrent ? 1 : 0
-    icon.image = folderIcon(entry.path)
-    name.stringValue = entry.name
-    dot.isHidden = entry.waiting == 0 && entry.unread == 0
-    dot.contentTintColor = entry.waiting > 0 ? .systemOrange : .systemBlue
-    toolTip = entry.path.path
-    setAccessibilityLabel(([entry.name] + entry.marks.map(\.title)).joined(separator: ", "))
-  }
-}
-
 /// Finder's icon for `folder`, custom icons included, read once per folder.
 @MainActor
 func folderIcon(_ folder: URL) -> NSImage {

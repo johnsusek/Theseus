@@ -45,7 +45,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     self.servers = servers
     self.split = split
     self.host = host
-    toolbar = NSToolbar(identifier: host.isScratch ? "ScratchWindowToolbar" : "ProjectWindowToolbar")
+    toolbar = NSToolbar(identifier: host.isLoneScratch ? "ScratchWindowToolbar" : "ProjectWindowToolbar")
     super.init()
     backMenu.delegate = self
     forwardMenu.delegate = self
@@ -54,7 +54,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
 
-    if !host.isScratch {
+    if !host.isLoneScratch {
       toolbarShown = toolbar.observe(\.isVisible, options: [.initial, .new]) { [weak window] toolbar, _ in
         MainActor.assumeIsolated { window?.titleVisibility = toolbar.isVisible ? .hidden : .visible }
       }
@@ -91,10 +91,10 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
   // MARK: Toolbar
 
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { host.isScratch ? Self.scratchItems : Self.defaultItems }
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { host.isLoneScratch ? Self.scratchItems : Self.defaultItems }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    if host.isScratch { return Self.scratchItems + [.search, .space] }
+    if host.isLoneScratch { return Self.scratchItems + [.search, .space] }
 
     return Self.defaultItems + [.newConversation, .projectPicker, .sessionPicker, .sidebarOrder, .sidebarFilter, .space]
   }
@@ -169,7 +169,12 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
         item.label = title
         item.toolTip = title
         item.image = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: title)
-        item.menu = SidebarMenu.order.menu(split.container.commands)
+        // Follows the project on screen, whose list the menu sorts.
+        keepCurrent(item) { [weak split] item in
+          guard let split else { return }
+
+          item.menu = SidebarMenu.order.menu(split.container.commands)
+        }
       }
 
       return item

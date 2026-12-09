@@ -219,7 +219,7 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     // When this archived the conversation on screen, the sidebar no longer lists it, so like Mail the window moves to the
     // session below it, or above it when it was last, or goes back. A Scratch window keeps its one conversation.
-    guard !isScratch, let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
+    guard !isLoneScratch, let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
     guard let next else { return leave() }
 
     app.showConversation(next, in: self)
@@ -360,12 +360,12 @@ extension ProjectWindowController: NSMenuItemValidation {
       return canMoveToFolder(sessions) && window?.attachedSheet == nil
     case #selector(suggestArchiving(_:)):
       menuItem.isHidden = !GeneralSettings.shared.usesClaudeHelpers
-      return !isScratch && window?.attachedSheet == nil
+      return !isLoneScratch && window?.attachedSheet == nil
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
     case #selector(showNextUnread(_:)): return nextUnread != nil
-    case #selector(switchSession(_:)): return !isScratch
+    case #selector(switchSession(_:)): return !isLoneScratch
     default: break
     }
 

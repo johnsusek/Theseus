@@ -25,13 +25,15 @@ enum StatusMark: Int, CaseIterable {
 /// A project as the project menus and the projects popover list it.
 struct ProjectEntry: Equatable {
   let path: URL
-  let name: String
+  var name: String
   /// One mark per distinct status among the project's sessions, in strip order.
   let marks: [StatusMark]
   /// Sessions that need input.
   let waiting: Int
   /// Sessions with replies not yet read.
   let unread: Int
+  /// What its most urgent marked session is doing, empty when no session has a mark.
+  let activity: String
   /// When its newest session was last active, `distantPast` for a project with none.
   let lastActive: Date
   /// Whether a window shows it.
@@ -102,7 +104,9 @@ func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> ProjectEnt
   let folder = URL(filePath: path, directoryHint: .isDirectory)
   let sessions = project?.sessions ?? []
   let status = projectMarks(sessions)
-  return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, lastActive: sessions.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
+  let marked = sessions.filter { !$0.isArchived }.compactMap { session in StatusMark(session).map { (mark: $0, session: session) } }
+  let urgent = marked.min { ($0.mark.rawValue, $1.session.lastActive) < ($1.mark.rawValue, $0.session.lastActive) }
+  return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, activity: urgent?.session.activityText ?? "", lastActive: sessions.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
 }
 
 /// The projects popover's sections: every project with sessions, in a window or recent, whose folder `exists` (a project in a window

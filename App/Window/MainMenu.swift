@@ -130,6 +130,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDele
       item(.menuViewSwitchSession, #selector(ProjectWindowController.switchSession(_:)), "0", [.control, .shift]),
       .separator(),
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "1", [.control]),
+      item(.menuViewShowProjects, #selector(ProjectSplitController.toggleProjects(_:)), "s", [.command, .option]),
       item(.sidebarSessions, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.rawValue),
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.rawValue),
       item(.sidebarTriggers, #selector(ProjectSplitController.showSidebarKind(_:)), "3", tag: SidebarKind.triggers.rawValue),

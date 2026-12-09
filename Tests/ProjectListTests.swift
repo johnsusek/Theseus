@@ -45,6 +45,22 @@ struct ProjectListTests {
     #expect(marks.waiting == 2)
   }
 
+  @Test func activityIsTheMostUrgentSessionsText() throws {
+    let app = try project("app", ["running", "waiting", "unread"])
+    let entry = projectEntry(app.path.path, project: app, isOpen: true)
+
+    #expect(!entry.activity.isEmpty)
+    #expect(entry.activity == app.sessions[1].activityText)
+  }
+
+  @Test func activitySkipsArchivedAndUnmarkedSessions() throws {
+    let app = try project("app", ["read", "waiting"])
+    app.sessions[1].isArchived = true
+
+    #expect(projectEntry(app.path.path, project: app, isOpen: true).activity == "")
+    #expect(projectEntry(folder("lib").path, project: try project("lib", ["read"]), isOpen: true).activity == "")
+  }
+
   @Test func readAndArchivedSessionsDrawNothing() throws {
     let app = try project("app", ["read", "waiting"])
     app.sessions[1].isArchived = true
