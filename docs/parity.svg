@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="520" height="140" viewBox="0 0 520 140" role="img" aria-labelledby="title description">
   <title id="title">Claude Code support in Theseus</title>
-  <desc id="description">XML tags, common: 20 handled, 0 ignored. XML tags, all: 36 handled, 161 ignored. Tools, common: 32 handled, 0 ignored. Tools, all: 172 handled, 158 ignored.</desc>
+  <desc id="description">XML tags, common: 20 handled, 0 ignored. XML tags, all: 36 handled, 181 ignored. Tools, common: 32 handled, 0 ignored. Tools, all: 176 handled, 156 ignored.</desc>
   <style>
     text { fill: #24292f }
     line { stroke: #d0d7de }
@@ -24,13 +24,13 @@
     <text x="390" y="54" text-anchor="middle">20</text>
     <text x="470" y="54" text-anchor="middle">0</text>
     <text x="100" y="76">All</text>
-    <text x="174" y="76" text-anchor="middle">197</text>
-    <svg x="205" y="66" width="132" height="12" viewBox="0 0 197 1" preserveAspectRatio="none">
+    <text x="174" y="76" text-anchor="middle">217</text>
+    <svg x="205" y="66" width="132" height="12" viewBox="0 0 217 1" preserveAspectRatio="none">
       <rect width="36" height="1" fill="#27815d"/>
-      <rect x="36" width="161" height="1" fill="#dce3eb"/>
+      <rect x="36" width="181" height="1" fill="#dce3eb"/>
     </svg>
     <text x="390" y="76" text-anchor="middle">36</text>
-    <text x="470" y="76" text-anchor="middle">161</text>
+    <text x="470" y="76" text-anchor="middle">181</text>
     <text x="12" y="114" font-weight="bold">Tools</text>
     <text x="100" y="103">Common</text>
     <text x="174" y="103" text-anchor="middle">32</text>
@@ -41,12 +41,12 @@
     <text x="390" y="103" text-anchor="middle">32</text>
     <text x="470" y="103" text-anchor="middle">0</text>
     <text x="100" y="125">All</text>
-    <text x="174" y="125" text-anchor="middle">330</text>
-    <svg x="205" y="115" width="132" height="12" viewBox="0 0 330 1" preserveAspectRatio="none">
-      <rect width="172" height="1" fill="#27815d"/>
-      <rect x="172" width="158" height="1" fill="#dce3eb"/>
+    <text x="174" y="125" text-anchor="middle">332</text>
+    <svg x="205" y="115" width="132" height="12" viewBox="0 0 332 1" preserveAspectRatio="none">
+      <rect width="176" height="1" fill="#27815d"/>
+      <rect x="176" width="156" height="1" fill="#dce3eb"/>
     </svg>
-    <text x="390" y="125" text-anchor="middle">172</text>
-    <text x="470" y="125" text-anchor="middle">158</text>
+    <text x="390" y="125" text-anchor="middle">176</text>
+    <text x="470" y="125" text-anchor="middle">156</text>
   </g>
 </svg>
