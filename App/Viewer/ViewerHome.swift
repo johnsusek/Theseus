@@ -115,9 +115,9 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       (String(localized: .viewerHomeServers), content.servers.map(Entry.server)),
       (String(localized: .viewerHomeFromClaude), content.kept.filter(\.isFromClaude).map(Entry.item)),
       (String(localized: .viewerHomeLinked), content.kept.filter { $0.origin == .linked }.map(Entry.item)),
+      (String(localized: .viewerHomeAttached), content.images.filter(\.isAttached).map(Entry.image)),
       (String(localized: .viewerHomeElsewhere), content.elsewhere.map(Entry.item)),
-      (String(localized: .viewerHomeToolResults), content.images.filter { !$0.isAttached }.map(Entry.image)),
-      (String(localized: .viewerHomeAttached), content.images.filter(\.isAttached).map(Entry.image))
+      (String(localized: .viewerHomeToolResults), content.images.filter { !$0.isAttached }.map(Entry.image))
     ].filter { !$0.entries.isEmpty }
     collection.reloadData()
     placeholder.isHidden = !sections.isEmpty
