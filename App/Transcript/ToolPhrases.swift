@@ -145,19 +145,7 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__terminal__read_terminal": ToolPhrase("Read terminal", "Reading terminal", "Could not read terminal", "read terminal", "read terminal %d times"),
   "mcp__terminal__list_terminal_tabs": ToolPhrase("Listed terminal tabs", "Listing terminal tabs", "Could not list terminal tabs", "listed terminal tabs", "listed terminal tabs %d times"),
   "mcp__terminal__open_terminal_tab": ToolPhrase("Opened terminal tab", "Opening terminal tab", "Could not open terminal tab", "opened a terminal tab", "opened %d terminal tabs"),
-  "mcp__terminal__stop_terminal_tab": ToolPhrase("Stopped terminal tab", "Stopping terminal tab", "Could not stop terminal tab", "stopped a terminal tab", "stopped %d terminal tabs"),
-  // Claude in Chrome's tools that the Viewer's browser has no counterpart for.
-  "mcp__claude-in-chrome__upload_image": ToolPhrase("Uploaded image", "Uploading image", "Could not upload image", "uploaded an image", "uploaded %d images"),
-  "mcp__claude-in-chrome__shortcuts_list": ToolPhrase("Listed shortcuts", "Listing shortcuts", "Could not list shortcuts", "listed shortcuts", "listed shortcuts %d times"),
-  "mcp__claude-in-chrome__shortcuts_execute": ToolPhrase("Started shortcut", "Starting shortcut", "Could not start shortcut", "started a shortcut", "started %d shortcuts"),
-  "mcp__claude-in-chrome__switch_browser": ToolPhrase("Asked you to choose a browser", "Waiting for you to choose a browser", "Could not ask you to choose a browser", "asked you to choose a browser", "asked you to choose a browser %d times"),
-  "mcp__claude-in-chrome__list_connected_browsers": ToolPhrase("Checked connected browsers", "Checking connected browsers", "Could not check connected browsers", "checked connected browsers", "checked connected browsers %d times"),
-  "mcp__claude-in-chrome__select_browser": ToolPhrase("Connected to browser", "Connecting to browser", "Could not connect to browser", "connected to a browser", "connected to a browser %d times"),
-  "mcp__claude-in-chrome__gif_creator": ToolPhrase("Managed GIF recording", "Managing GIF recording", "Could not manage GIF recording", "managed GIF recording", "managed GIF recording %d times"),
-  "mcp__claude-in-chrome__gif_creator/start_recording": ToolPhrase("Started GIF recording", "Starting GIF recording", "Could not start GIF recording", "started GIF recording", "started GIF recording %d times"),
-  "mcp__claude-in-chrome__gif_creator/stop_recording": ToolPhrase("Stopped GIF recording", "Stopping GIF recording", "Could not stop GIF recording", "stopped GIF recording", "stopped GIF recording %d times"),
-  "mcp__claude-in-chrome__gif_creator/export": ToolPhrase("Created GIF", "Creating GIF", "Could not create GIF", "created a GIF", "created %d GIFs"),
-  "mcp__claude-in-chrome__gif_creator/clear": ToolPhrase("Discarded GIF frames", "Discarding GIF frames", "Could not discard GIF frames", "discarded GIF frames", "discarded GIF frames %d times")
+  "mcp__terminal__stop_terminal_tab": ToolPhrase("Stopped terminal tab", "Stopping terminal tab", "Could not stop terminal tab", "stopped a terminal tab", "stopped %d terminal tabs")
 ].merging(computerPhrases) { own, _ in own }
 
 /// The desktop app's computer-use tools, keyed by tool name, or by `computer/` and action for its `computer` tool and its batches.
@@ -236,18 +224,12 @@ private let requestsPhrase = ToolPhrase("Read requests", "Reading requests", "Co
 private let formPhrase = ToolPhrase("Filled form", "Filling form", "Could not fill form", "filled form", "filled form")
 private let pageScriptPhrase = ToolPhrase("Ran page script", "Running page script", "Could not run page script", "ran page script", "ran %d page scripts")
 
-/// Claude in Chrome's tools and the older Claude_Preview server's read as the browser tool of the same job, as in the desktop app.
-private let chrome = "mcp__claude-in-chrome__"
-private let chromeNames = ["tabs_context_mcp": "tabs_context", "tabs_create_mcp": "tabs_create", "tabs_close_mcp": "tabs_close"]
-
-/// A browser tool's name past its server, "computer/screenshot" for an action: the Viewer browser's, Claude in Chrome's or Claude_Preview's.
+/// A browser tool's name past its server, "computer/screenshot" for an action: the Viewer browser's, or the older Claude_Preview server's,
+/// which reads as the Viewer browser tool of the same job, as in the desktop app.
 private func browserTool(_ name: String) -> String? {
   for prefix in [browser, "mcp__Claude_Preview__"] where name.hasPrefix(prefix) { return String(name.dropFirst(prefix.count)) }
 
-  guard name.hasPrefix(chrome) else { return nil }
-
-  let tool = String(name.dropFirst(chrome.count))
-  return chromeNames[tool] ?? tool
+  return nil
 }
 
 private let browserPhrases: [String: ToolPhrase] = [
@@ -339,9 +321,6 @@ func phraseNames(_ name: String, input: JSONValue) -> [String] {
     return [input["stop"]?.bool == true ? "ScheduleWakeup/stop" : name]
   case "ExitWorktree":
     return [input["action"]?.string == "remove" ? "ExitWorktree/remove" : name]
-  case chrome + "gif_creator":
-    let action = name + "/" + (input["action"]?.string ?? "")
-    return [toolPhrases[action] == nil ? name : action]
   default:
     return [name]
   }

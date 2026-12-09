@@ -39,16 +39,14 @@ struct ToolPhraseTests {
     #expect(toolSummary([("mcp__theseus__show_file", toolTarget("mcp__theseus__show_file", input: ["path": "docs/README.md"]))]) == "Showed README.md")
   }
 
-  @Test func otherBrowsersReadAsTheViewerBrowsersTools() {
-    #expect(toolPhrase(for: "mcp__claude-in-chrome__tabs_create_mcp").past == "Opened tab")
-    #expect(toolPhrase(for: "mcp__claude-in-chrome__upload_image").past == "Uploaded image")
+  @Test func previewToolsReadAsTheViewerBrowsersTools() {
     #expect(toolPhrase(for: "mcp__Claude_Preview__preview_start").past == "Started preview")
     #expect(toolPhrase(for: "mcp__Claude_Browser__preview_snapshot").past == "Read page")
-    #expect(phraseNames("mcp__claude-in-chrome__computer", input: ["action": "screenshot"]) == ["mcp__claude-in-chrome__computer/screenshot"])
-    #expect(phraseNames("mcp__claude-in-chrome__gif_creator", input: ["action": "export"]) == ["mcp__claude-in-chrome__gif_creator/export"])
+    #expect(phraseNames("mcp__Claude_Browser__computer", input: ["action": "screenshot"]) == ["mcp__Claude_Browser__computer/screenshot"])
 
-    let batch: JSONValue = ["actions": [["name": "navigate", "input": ["url": "https://example.com"]], ["name": "computer", "input": ["action": "left_click"]], ["name": "tabs_close_mcp", "input": [:]]]]
-    #expect(toolSummary(phraseNames("mcp__claude-in-chrome__browser_batch", input: batch).map { ($0, "") }) == "Opened page, clicked, closed tab")
+    let batch: JSONValue = ["actions": [["name": "navigate", "input": ["url": "https://example.com"]], ["name": "computer", "input": ["action": "left_click"]], ["name": "tabs_close", "input": [:]]]]
+    #expect(toolSummary(phraseNames("mcp__Claude_Browser__browser_batch", input: batch).map { ($0, "") }) == "Opened page, clicked, closed tab")
+    #expect(toolPhrase(for: "mcp__claude-in-chrome__tabs_create_mcp").past == "Used claude-in-chrome tabs create mcp")
   }
 
   @Test func computerUseCallsReadAsTheirActions() {
