@@ -84,6 +84,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     attach(projects.shown)
     column.onSelect = { [unowned self] held in showProject(held) }
+    column.onCommand = { [unowned self] command, held in
+      switch command {
+      case .newConversation: newConversation(in: held.project)
+      case .moveToNewWindow: move(held, to: nil)
+      case .close: close(held)
+      }
+    }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
@@ -242,13 +249,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     showProject(all[(index + step + all.count) % all.count])
   }
 
-  /// File > Close Project: the project on screen leaves the window with its conversations, after the same check for unsaved Viewer
-  /// edits a window close makes, and the next row shows. Closing the last project closes the window.
-  @objc func closeProject(_ sender: Any?) {
+  /// File > Close Project.
+  @objc func closeProject(_ sender: Any?) { close(projects.shown, sender: sender) }
+
+  /// `held` leaves the window with its conversations, after the same check for unsaved Viewer edits a window close makes, and the next
+  /// row shows when it was on screen. Closing the last project closes the window.
+  func close(_ held: WindowProject, sender: Any? = nil) {
     guard let window else { return }
     guard projects.all.count > 1 else { return window.performClose(sender) }
 
-    let held = projects.shown
     let closing = conversations.filter { $0.project.path == held.project.path }
 
     Task {
@@ -256,12 +265,51 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
         guard await conversation.viewer.confirmClosingFileDrafts(in: window) else { return }
       }
 
-      guard let index = projects.all.firstIndex(where: { $0 === held }) else { return }
+      if held === projects.shown, let next = neighbor(of: held) { showProject(next) }
 
-      let next = projects.all[index + 1 < projects.all.count ? index + 1 : index - 1]
-      showProject(next)
       release(held, closing: true)
     }
+  }
+
+  /// The row after `held`, or before it when it is last; nil when it is the only one.
+  private func neighbor(of held: WindowProject) -> WindowProject? {
+    guard projects.all.count > 1, let index = projects.all.firstIndex(where: { $0 === held }) else { return nil }
+
+    return projects.all[index + 1 < projects.all.count ? index + 1 : index - 1]
+  }
+
+  /// Window > Move to Window > New Window.
+  @objc func moveToNewWindow(_ sender: Any?) { move(projects.shown, to: nil) }
+
+  /// Window > Move to Window: the window the item carries. A lone Scratch window's conversation goes to that window's Scratch row.
+  @objc func moveToWindow(_ sender: NSMenuItem) {
+    guard let target = sender.representedObject as? ProjectWindowController else { return }
+
+    move(projects.shown, to: target)
+  }
+
+  /// Moves `held` with its open conversations, still running, to `target` or a new window, and shows it there: the conversations go in
+  /// history order, the one this window last showed of it last. A window left with no project closes.
+  func move(_ held: WindowProject, to target: ProjectWindowController?) {
+    let path = held.project.path
+    let last = held === projects.shown ? current : history.entries.last { $0.project.path == path }
+    let moving = conversations.filter { $0.project.path == path && $0 !== last } + (last.map { [$0] } ?? [])
+
+    if held === projects.shown, let next = neighbor(of: held) { showProject(next) }
+
+    release(held, closing: false)
+
+    let host = target ?? app.newWindow(for: held.project)
+    let moved = host.hold(held.project)
+    moved.restoreSession = held.restoreSession
+
+    for conversation in moving { host.show(conversation) }
+
+    if moving.isEmpty { host.showProject(moved) }
+
+    if target == nil { host.open() } else { host.window?.makeKeyAndOrderFront(nil) }
+
+    if projects.all.isEmpty { close() }
   }
 
   /// Takes `held` and its conversations out of the window. Closing ends them; a move leaves them to the window they go to.

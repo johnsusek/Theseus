@@ -1,11 +1,17 @@
 import AppKit
 
 /// The projects column: one row per project the window holds, in the window's order, the one on screen selected, over a + button
-/// that opens a folder. A click or an arrow key shows the picked project.
+/// that opens a folder. A click or an arrow key shows the picked project; a row's context menu acts on its project.
 final class ProjectColumn: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
+  /// What a row's context menu asks the window to do, besides Reveal in Finder, which the column does itself.
+  enum RowCommand: Int {
+    case newConversation, moveToNewWindow, close
+  }
+
   unowned let app: AppDelegate
   let projects: WindowProjects
   var onSelect: (WindowProject) -> Void = { _ in }
+  var onCommand: (RowCommand, WindowProject) -> Void = { _, _ in }
   private let table = NSTableView()
   private var entries: [ProjectEntry] = []
   private var details: [String]?
@@ -32,6 +38,14 @@ final class ProjectColumn: NSViewController, NSTableViewDataSource, NSTableViewD
     table.dataSource = self
     table.delegate = self
     table.setAccessibilityLabel(String(localized: .projectsTitle))
+    table.menu = NSMenu()
+    table.menu?.items = [
+      rowItem(.conversationNew, #selector(runRowCommand(_:)), RowCommand.newConversation.rawValue),
+      rowItem(.projectMoveToNewWindow, #selector(runRowCommand(_:)), RowCommand.moveToNewWindow.rawValue),
+      rowItem(.menuFileCloseProject, #selector(runRowCommand(_:)), RowCommand.close.rawValue),
+      .separator(),
+      rowItem(.changesReveal, #selector(revealProject(_:)), 0)
+    ]
 
     let scroll = NSScrollView()
     scroll.documentView = table
@@ -65,6 +79,28 @@ final class ProjectColumn: NSViewController, NSTableViewDataSource, NSTableViewD
       open.heightAnchor.constraint(equalToConstant: height),
       open.widthAnchor.constraint(equalToConstant: height)
     ])
+  }
+
+  private func rowItem(_ title: LocalizedStringResource, _ action: Selector, _ tag: Int) -> NSMenuItem {
+    let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+    item.target = self
+    item.tag = tag
+    return item
+  }
+
+  /// The project of the row the context menu opened on.
+  private var clicked: WindowProject? { projects.all.indices.contains(table.clickedRow) ? projects.all[table.clickedRow] : nil }
+
+  @objc private func runRowCommand(_ sender: NSMenuItem) {
+    guard let clicked, let command = RowCommand(rawValue: sender.tag) else { return }
+
+    onCommand(command, clicked)
+  }
+
+  @objc private func revealProject(_ sender: Any?) {
+    guard let clicked else { return }
+
+    NSWorkspace.shared.activateFileViewerSelecting([clicked.project])
   }
 
   /// Rebuilds the rows when a project's status or activity changes, and selects the one on screen. Ages move with the clock, so the

@@ -25,7 +25,7 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, accountMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, moveMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, accountMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let history = NSMenu(title: String(localized: .menuHistory))
@@ -33,6 +33,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDele
   let servers = NSMenu(title: String(localized: .menuServers))
   let account = NSMenu(title: String(localized: .menuAccount))
   let window = NSMenu(title: String(localized: .menuWindow))
+  let move = NSMenu(title: String(localized: .menuWindowMoveToWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
 
@@ -41,6 +42,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDele
   session.delegate = sessionMenus
   servers.delegate = serverMenus
   account.delegate = accountMenus
+  move.delegate = moveMenus
 
   main.items = [
     menu(.menuApp, [
@@ -237,6 +239,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDele
   window.items = [
     item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
     item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
+    submenu(move),
     .separator(),
     item(.menuWindowArtifacts, #selector(AppDelegate.showArtifacts(_:)), "a", [.command, .shift]),
     .separator(),

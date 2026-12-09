@@ -2641,6 +2641,17 @@
         }
       }
     },
+    "menu.window.moveToWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Window"
+          }
+        }
+      }
+    },
     "menu.window.zoom": {
       "extractionState": "manual",
       "localizations": {
@@ -3253,6 +3264,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekly · %(model)@"
+          }
+        }
+      }
+    },
+    "project.moveToNewWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to New Window"
           }
         }
       }

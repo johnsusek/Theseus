@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let serverMenus = ServersMenuDelegate()
   private lazy var accountMenus = AccountMenuDelegate(workspace: workspace)
   private lazy var historyMenus = HistoryMenuDelegate(app: self)
+  private lazy var moveMenus = MoveToWindowMenu(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
@@ -37,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    NSApp.mainMenu = makeMainMenu(recentMenus: self, historyMenus: historyMenus, sessionMenus: sessionMenus, serverMenus: serverMenus, accountMenus: accountMenus)
+    NSApp.mainMenu = makeMainMenu(recentMenus: self, historyMenus: historyMenus, moveMenus: moveMenus, sessionMenus: sessionMenus, serverMenus: serverMenus, accountMenus: accountMenus)
   }
 
   /// Launch opens only the project windows that were open at quit.
@@ -222,6 +223,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return host
   }
 
+  /// A window of `project` that is not on screen yet and has no conversation, for conversations moving to it. Scratch's row moved
+  /// this way keeps a sidebar, since it can bring several conversations.
+  func newWindow(for project: URL, isLoneScratch: Bool = false) -> ProjectWindowController {
+    let host = ProjectWindowController(app: self, project: project.standardizedFileURL, isLoneScratch: isLoneScratch)
+    windows.append(host)
+    return host
+  }
+
   /// The project windows front to back, the ones not on screen last.
   private var orderedWindows: [ProjectWindowController] {
     let ordered = NSApp.orderedWindows.compactMap { window in windows.first { $0.window === window } }
@@ -347,9 +356,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if open.host.isLoneScratch { return showConversation(session) }
 
     let old = open.host
-    let host = ProjectWindowController(app: self, project: open.project)
+    let host = newWindow(for: open.project, isLoneScratch: open.project.path == workspace.scratchDirectory.path)
 
-    windows.append(host)
     old.remove(open)
     host.show(open)
     host.open()
