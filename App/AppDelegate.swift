@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private static let savedWindowsKey = "OpenWindows"
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   private var isRestoring = false
+  /// Set while folders opened from Finder or the Dock wait for the first scan, so a launch they started does not also open Scratch.
+  private var isOpeningFolders = false
   private var isSaveScheduled = false
   /// Every project of every window.
   var openProjects: [URL] { windows.flatMap { $0.projects.all.map(\.project) } }
@@ -114,14 +116,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return false
   }
 
-  /// A folder opened from Finder or the Dock answers an open Open panel, so the panel goes.
+  /// A folder opened from Finder or the Dock answers an open Open panel, so the panel goes. A folder that launched the app waits for
+  /// the first scan, since its conversation saves records.json and would replace the records the scan has not read yet.
   func application(_ application: NSApplication, open urls: [URL]) {
     let folders = urls.filter(\.hasDirectoryPath)
     guard !folders.isEmpty else { return }
 
     projectPanel?.cancel(nil)
+    isOpeningFolders = true
 
-    for url in folders { openConversation(in: url) }
+    Task {
+      await firstScan.value
+
+      for url in folders { openConversation(in: url) }
+
+      isOpeningFolders = false
+    }
   }
 
   /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. Quitting mid-turn stops
@@ -296,11 +306,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return (host, entry)
     }
 
-    // A folder opened from Finder to launch the app has its window already.
+    // Scratch's conversation saves records.json too, so it waits for the scan as well. A folder that launched the app opens instead.
     guard !restoring.isEmpty else {
       isRestoring = false
 
-      if windows.isEmpty { openConversation(in: workspace.scratchDirectory) }
+      Task {
+        await firstScan.value
+
+        if windows.isEmpty && !isOpeningFolders { openConversation(in: workspace.scratchDirectory) }
+      }
 
       return
     }
