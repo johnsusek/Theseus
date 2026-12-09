@@ -45,7 +45,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     didSet { if query != oldValue { find(query) } }
   }
   /// The git-ignored paths, which a name search leaves out.
-  private(set) var ignored: Set<String> = []
+  private var ignored: Set<String> = []
   private var ignoreRefresh: Task<Void, Never>?
   private var isActive = false
   /// True while the tree reloads rows or selects a file the Viewer shows, so the selection doesn't show it again.
@@ -269,11 +269,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       try? await Task.sleep(for: .milliseconds(400))
       guard !Task.isCancelled else { return }
 
-      let result = try? await run(.path("/usr/bin/git"), arguments: ["-C", root.path, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory"], output: .string(limit: 1 << 22), error: .discarded)
-      guard !Task.isCancelled, let self else { return }
-
-      let found = result?.terminationStatus.isSuccess == true ? ignoredPaths(result?.standardOutput ?? "", root: root) : []
-      guard found != ignored else { return }
+      let found = await gitIgnoredPaths(root: root)
+      guard !Task.isCancelled, let self, found != ignored else { return }
 
       ignored = found
       refreshCells()

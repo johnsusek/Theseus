@@ -90,7 +90,8 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
 
     let project = host.project.path
     let windows = host.app.openProjects.compactMap { host.app.window(for: $0) }
-    let walks = windows.map { (root: $0.project, ignored: $0.files.ignored) }
+    var roots = Set<URL>()
+    let walks = windows.compactMap { window in window.files.map { (root: $0.root, project: window.project) } }.filter { roots.insert($0.root).inserted }
 
     searching = Task { [weak self] in
       try? await Task.sleep(for: .milliseconds(150))
@@ -106,13 +107,15 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
         log.error("Search failed: \(error.localizedDescription, privacy: .public)")
       }
 
-      let files = await Task.detached(priority: .userInitiated) {
-        Array(Set(walks.map(\.root))).flatMap { root in
-          SearchResults.files(typed, root: root, skipped: FileSidebar.skippedNames, ignored: walks.first { $0.root == root }?.ignored ?? []).map {
-            SearchHit(target: .file(path: $0.path), project: root.path, title: $0.lastPathComponent, date: nil)
-          }
-        }
-      }.value
+      var files: [SearchHit] = []
+      let skipped = FileSidebar.skippedNames
+
+      for walk in walks {
+        let ignored = await gitIgnoredPaths(root: walk.root)
+        let found = await Task.detached(priority: .userInitiated) { SearchResults.files(typed, root: walk.root, skipped: skipped, ignored: ignored) }.value
+        files += found.map { SearchHit(target: .file(path: $0.path), project: walk.project.path, title: $0.lastPathComponent, date: nil) }
+      }
+
       guard !Task.isCancelled, let self else { return }
 
       show(SearchResults.rows(files + hits, project: project))

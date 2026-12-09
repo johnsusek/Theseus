@@ -1,4 +1,5 @@
 import AppKit
+import Subprocess
 
 /// How git sees an uncommitted file.
 enum FileChange: Equatable {
@@ -72,6 +73,14 @@ func ignoredPaths(_ output: String, root: URL) -> Set<String> {
   }
 
   return Set(paths)
+}
+
+/// The git-ignored paths under `root`, empty outside a repository.
+func gitIgnoredPaths(root: URL) async -> Set<String> {
+  let result = try? await run(.path("/usr/bin/git"), arguments: ["-C", root.path, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory"], output: .string(limit: 1 << 22), error: .discarded)
+  guard result?.terminationStatus.isSuccess == true else { return [] }
+
+  return ignoredPaths(result?.standardOutput ?? "", root: root)
 }
 
 /// Whether `path` or a folder above it, up to `root`, is in `ignored`.
