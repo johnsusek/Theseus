@@ -37,8 +37,9 @@ final class SettingsWindowController: NSWindowController {
 
     let general = NSHostingController(rootView: GeneralPane(settings: .shared))
     general.sizingOptions = .preferredContentSize
+    general.title = String(localized: .settingsGeneral)
     let tab = NSTabViewItem(viewController: general)
-    tab.label = String(localized: .settingsGeneral)
+    tab.label = general.title ?? ""
     tab.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
     tabs.addTabViewItem(tab)
 
