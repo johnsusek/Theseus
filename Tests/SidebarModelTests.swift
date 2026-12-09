@@ -173,6 +173,15 @@ struct SidebarModelTests {
     #expect(shown.children[ObjectIdentifier(rows[2])]?.map(\.id) == ["login helper"])
   }
 
+  @Test func queryMatchesTopicNamesUnderTopics() {
+    let rows = sessions([("Fix login", 5), ("Session tokens", 10), ("Write docs", 15)])
+    let topics = { (_: [Session]) -> [String: String] in ["Fix login": "Auth", "Session tokens": "Auth", "Write docs": "README"] }
+    let shown = { (style: SidebarStyle) in sidebarLayout(rows, style: style, query: "auth", now: now, calendar: calendar, topics: topics).sections.map { "\($0.title ?? "-"): " + $0.sessions.map(\.id).joined(separator: ", ") } }
+
+    #expect(shown(SidebarStyle(grouping: .topics)) == ["Auth: Fix login, Session tokens"])
+    #expect(shown(SidebarStyle()).isEmpty)
+  }
+
   @Test func queryIgnoresMessageAge() {
     let rows = sessions([("Fix login", 5), ("Write docs", 10)])
     let style = SidebarStyle(messageAge: 1)

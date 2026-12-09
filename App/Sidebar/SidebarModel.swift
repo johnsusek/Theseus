@@ -167,12 +167,15 @@ func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Sessio
 /// The sessions a sidebar lists: any with a transcript or a turn, archived ones only when the style asks, and every waiting or running one.
 /// With a message age or a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its
 /// eligible ancestors in the list. Pinned sessions and the subsessions of a session within the message age skip it, and a `query`
-/// searches every session regardless of it. `topics` gives Topics its session topics by id; without it Topics groups as None.
+/// searches every session regardless of it. `topics` gives Topics its session topics by id; without it Topics groups as None. Under
+/// Topics a `query` also matches topic names, listing every session in a matching topic.
 @MainActor
 func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current, messageDate: (Session) -> Date? = { SidebarMessageDates.shared.date(for: $0) }, topics: (([Session]) -> [String: String])? = nil) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
   let cutoff = query.isEmpty ? style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) } : nil
+  let grouping = topics == nil && style.grouping == .topics ? .none : style.grouping
+  let searchedTopics = grouping == .topics && !query.isEmpty ? topics?(roots.filter { listsSession($0, archived: style.showsArchived) }) ?? [:] : [:]
 
   func includes(_ session: Session, underRecent: Bool) -> Bool {
     let status = SidebarStatus(session)
@@ -182,7 +185,7 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
     let id = ObjectIdentifier(session)
     let recent = underRecent || session.isPinned || cutoff.map { start in messageDate(session).map { $0 >= start } ?? false } ?? true
     let shown = session.children.filter { includes($0, underRecent: recent) }.sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
-    let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true
+    let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true || searchedTopics[session.id]?.localizedStandardContains(query) == true
     let matches = recent && found
 
     if !matches {
@@ -203,7 +206,7 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
   let rest = shown.filter { !$0.isPinned }
   var sections = [SidebarSection(title: String(localized: .sidebarSectionPinned), sessions: pinned)]
 
-  switch topics == nil && style.grouping == .topics ? .none : style.grouping {
+  switch grouping {
   case .none:
     sections.append(SidebarSection(title: pinned.isEmpty ? nil : String(localized: .sidebarSessions), sessions: rest))
   case .date:
@@ -220,7 +223,7 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
       sections.append(SidebarSection(title: status.title, sessions: rest.filter { groups[ObjectIdentifier($0)] == status }))
     }
   case .topics:
-    let known = topics?(rest) ?? [:]
+    let known = query.isEmpty ? topics?(rest) ?? [:] : searchedTopics
     var names: [String] = []
 
     for session in rest {
