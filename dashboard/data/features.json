@@ -46,6 +46,7 @@
     {"id": "command-palette-for-actions-artifacts-and-schedules", "group": "Search, history, and windows", "name": "Command palette for actions, artifacts, and schedules", "support": "none", "desktop": "Yes", "scope": "Undecided"},
     {"id": "open-sessions-in-separate-windows", "group": "Search, history, and windows", "name": "Open sessions in separate windows", "support": "full", "desktop": "Yes", "scope": null},
     {"id": "restore-project-windows-on-launch", "group": "Search, history, and windows", "name": "Restore project windows on launch", "support": "full", "desktop": null, "scope": null},
+    {"id": "several-projects-in-one-window", "group": "Search, history, and windows", "name": "Several projects in one window", "support": "full", "desktop": "Sidebar groups by project", "scope": null, "highlight": "Keep several projects in one window's projects column and switch with Control-Tab."},
     {"id": "customize-the-mac-toolbar", "group": "Search, history, and windows", "name": "Customize the Mac toolbar", "support": "full", "desktop": null, "scope": null, "highlight": "Use View > Customize Toolbar to reorder or remove toolbar items."},
     {"id": "split-sessions-within-one-window", "group": "Search, history, and windows", "name": "Split sessions within one window", "support": "none", "desktop": "Yes", "scope": "Undecided"},
     {"id": "resize-tool-panes", "group": "Search, history, and windows", "name": "Resize tool panes", "support": "full", "desktop": "Yes", "scope": null},
