@@ -1,12 +1,6 @@
 import AppKit
 import Testing
 
-/// An attachment as wide as the transcript makes it, so a row of them can be measured.
-private func sized(_ size: NSSize) -> NSTextAttachment {
-  let attachment = NSTextAttachment()
-  attachment.bounds = CGRect(origin: .zero, size: size)
-  return attachment
-}
 
 @MainActor
 struct TranscriptRendererTests {
@@ -82,7 +76,7 @@ struct TranscriptRendererTests {
 
   @Test func promptImagesSitAboveTheBubbleAtTheRightEdge() {
     var renderer = self.renderer
-    renderer.promptImage = { images, index in sized(TranscriptStyle.promptImageSize(images[index])) }
+    renderer.promptImage = { _, _ in NSTextAttachment() }
     let image = Thumbnail(id: "p/0", data: Data())
     let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Which?", images: [image, image]), spacing: 22))
     let alone = renderer.attributedString(for: TranscriptElement(id: "q", kind: .prompt("", images: [image])))
@@ -97,8 +91,8 @@ struct TranscriptRendererTests {
 
   @Test func promptFilesFollowItsImagesAboveTheBubble() {
     var renderer = self.renderer
-    renderer.promptImage = { images, index in sized(TranscriptStyle.promptImageSize(images[index])) }
-    renderer.promptFile = { _ in sized(NSSize(width: 56, height: 56)) }
+    renderer.promptImage = { _, _ in NSTextAttachment() }
+    renderer.promptFile = { _ in NSTextAttachment() }
     let text = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt("Look", images: [Thumbnail(id: "p/0", data: Data())], files: [URL(filePath: "/tmp")]), spacing: 22))
     let indent = paragraphStyle(text)?.headIndent ?? 0
 

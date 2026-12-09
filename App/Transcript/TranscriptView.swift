@@ -147,7 +147,7 @@ final class TranscriptView: NSView {
       return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.map { ImagePreview($0) }, at: index) } }
     }
     renderer.promptFile = { url in
-      ViewAttachment(size: NSSize(width: PromptAttachmentStrip.tileSize, height: PromptAttachmentStrip.tileSize)) { AttachmentTile(url: url, imageData: nil) }
+      ViewAttachment(size: NSSize(width: TranscriptStyle.promptFileSide, height: TranscriptStyle.promptFileSide)) { AttachmentTile(url: url, imageData: nil) }
     }
     renderer.picture = { image, width in
       let size = SentImageView.size(of: image, columnWidth: width)

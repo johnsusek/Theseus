@@ -204,6 +204,8 @@ enum TranscriptStyle {
     let width = (CGFloat(image.width) / CGFloat(image.height) * 64).rounded()
     return NSSize(width: min(max(width, 64), 160), height: 64)
   }
+  /// A file attached to a prompt, as the tile the prompt field showed.
+  static let promptFileSide = 56.0
   static let calloutDigits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
   static let code = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
   /// Whether a code block offers Run beside Copy.

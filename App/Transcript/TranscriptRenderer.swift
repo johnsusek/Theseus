@@ -184,7 +184,8 @@ struct TranscriptRenderer {
       content.append(NSAttributedString(attachment: attachment))
     }
 
-    let width = attachments.reduce(0) { $0 + $1.bounds.width } + CGFloat(attachments.count - 1) * ceil(gap.size().width)
+    // An attachment with bounds of its own gets no view, so the row is measured from the sizes its views take.
+    let width = images.reduce(0) { $0 + TranscriptStyle.promptImageSize($1).width } + CGFloat(files.count) * TranscriptStyle.promptFileSide + CGFloat(attachments.count - 1) * ceil(gap.size().width)
     return Paragraph(content: content, base: [.paragraphStyle: TranscriptStyle.paragraph(indent: max(columnWidth - width - 1, 0)), .font: TranscriptStyle.font, .fitsColumn: true])
   }
 

@@ -3,7 +3,7 @@ import QuickLookThumbnailing
 
 /// The draft's attachments as a row of tiles across the top of the prompt, each with a button that removes it.
 final class PromptAttachmentStrip: NSView {
-  static let tileSize = 56.0
+  static let tileSize = TranscriptStyle.promptFileSide
   var onRemove: (UUID) -> Void = { _ in }
   private let stack = NSStackView()
 
