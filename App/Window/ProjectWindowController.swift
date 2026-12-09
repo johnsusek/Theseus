@@ -525,9 +525,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   // MARK: Window
 
   /// A project counts as opened whenever its window comes to the front, however it got there, so macOS's recent folders (Open
-  /// Recent and the Dock menu) follow the projects in use.
+  /// Recent and the Dock menu) follow the projects in use. macOS only records a folder that exists, which Scratch does once its first
+  /// session starts.
   func windowDidBecomeMain(_ notification: Notification) {
-    NSDocumentController.shared.noteNewRecentDocumentURL(project)
+    if FileManager.default.fileExists(atPath: project.path) { NSDocumentController.shared.noteNewRecentDocumentURL(project) }
+
     app.saveWindows()
     current?.windowActiveChanged()
     current?.markReadIfShown()
