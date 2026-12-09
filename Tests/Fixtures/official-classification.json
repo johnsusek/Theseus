@@ -216,33 +216,39 @@
   "control:apply_flag_settings": {
     "status": "handled",
     "importance": "niche",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:background_tasks": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "planned": true
+    "planned": true,
+    "direction": "toCLI"
   },
   "control:can_use_tool": {
     "status": "handled",
     "importance": "common",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toHost"
   },
   "control:cancel_async_message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:claim_session": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:claude_oauth_wait_for_completion": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:comparison_fork": {
     "status": "ignored",
@@ -252,7 +258,8 @@
   "control:decide_held_peer_message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:dictate": {
     "status": "ignored",
@@ -263,154 +270,183 @@
   "control:elicitation": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toHost"
   },
   "control:end_session": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:export_conversation": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:file_suggestions": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "planned": true
+    "planned": true,
+    "direction": "toCLI"
   },
   "control:get_binary_version": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:get_chrome_browsers": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:get_chrome_dialog": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:get_cloud_session": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "notPlanned": true
+    "notPlanned": true,
+    "direction": "toCLI"
   },
   "control:get_cloud_session_transcript": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "notPlanned": true
+    "notPlanned": true,
+    "direction": "toCLI"
   },
   "control:get_context_usage": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:get_hooks_listing": {
     "status": "handled",
     "importance": "niche",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:get_memory_dialog": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:get_plan": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:get_sandbox_dialog": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:get_session_cost": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "planned": true
+    "planned": true,
+    "direction": "toCLI"
   },
   "control:get_settings": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:get_skills_dialog": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:get_status": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:get_task_output": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:get_usage": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:get_workspace_diff": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:hook_callback": {
     "status": "ignored",
     "importance": "occasional",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "planned": true
+    "planned": true,
+    "direction": "toHost"
   },
   "control:host_auth_token_refresh": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toHost"
   },
   "control:initialize": {
     "status": "handled",
     "importance": "common",
-    "note": "Sent or answered in ClaudeSession.swift, HostServer.swift."
+    "note": "Sent or answered in ClaudeSession.swift, HostServer.swift.",
+    "direction": "toCLI"
   },
   "control:interrupt": {
     "status": "handled",
     "importance": "common",
-    "note": "Sent or answered in ClaudeSession.swift, Permissions.swift."
+    "note": "Sent or answered in ClaudeSession.swift, Permissions.swift.",
+    "direction": "toCLI"
   },
   "control:list_cloud_sessions": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "notPlanned": true
+    "notPlanned": true,
+    "direction": "toCLI"
   },
   "control:list_directory": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:list_models": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "planned": true
+    "planned": true,
+    "direction": "toCLI"
   },
   "control:list_permission_rules": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:log_host_events": {
     "status": "ignored",
@@ -425,52 +461,62 @@
   "control:mcp_message": {
     "status": "handled",
     "importance": "common",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toHost"
   },
   "control:mcp_read_resource": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:mcp_reconnect": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:mcp_set_servers": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:mcp_status": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:mcp_toggle": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:message_rated": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:oauth_token_refresh": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toHost"
   },
   "control:prompt_draft_activity": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:read_file": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:register_device_hooks": {
     "status": "ignored",
@@ -490,23 +536,27 @@
   "control:reload_output_styles": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:reload_plugins": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:reload_skills": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:remote_control_work_secret": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "notPlanned": true
+    "notPlanned": true,
+    "direction": "toHost"
   },
   "control:remote_plumbing_call": {
     "status": "ignored",
@@ -524,7 +574,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "notPlanned": true
+    "notPlanned": true,
+    "direction": "toHost"
   },
   "control:remote_tools_probe": {
     "status": "ignored",
@@ -541,43 +592,51 @@
   "control:rename_session": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:request_user_dialog": {
     "status": "ignored",
     "importance": "occasional",
     "note": "ClaudeEngine declares no dialog kinds and reports the request as unhandled.",
-    "planned": true
+    "planned": true,
+    "direction": "toHost"
   },
   "control:rewind_files": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:seed_read_state": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:select_chrome_browser": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:set_chrome_browser_hints": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:set_color": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:set_cwd": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:set_has_subscribers": {
     "status": "ignored",
@@ -587,42 +646,50 @@
   "control:set_host_prompt_open": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:set_max_thinking_tokens": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:set_mcp_permission_mode_override": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:set_message_waiting": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:set_model": {
     "status": "handled",
     "importance": "common",
-    "note": "Sent or answered in ClaudeSession.swift, HostTools.swift."
+    "note": "Sent or answered in ClaudeSession.swift, HostTools.swift.",
+    "direction": "toCLI"
   },
   "control:set_peer_delivery": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:set_permission_mode": {
     "status": "handled",
     "importance": "common",
-    "note": "Sent or answered in ClaudeSession.swift, HostTools.swift."
+    "note": "Sent or answered in ClaudeSession.swift, HostTools.swift.",
+    "direction": "toCLI"
   },
   "control:set_prompt_suggestions_paused": {
     "status": "handled",
     "importance": "niche",
-    "note": "Theseus pauses suggestions while a conversation is off screen, in ConversationController.swift."
+    "note": "Theseus pauses suggestions while a conversation is off screen, in ConversationController.swift.",
+    "direction": "toCLI"
   },
   "control:start_shell_task": {
     "status": "ignored",
@@ -632,17 +699,20 @@
   "control:stop_task": {
     "status": "handled",
     "importance": "occasional",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:submit_feedback": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:submit_survey_feedback": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toCLI"
   },
   "control:terminated": {
     "status": "ignored",
@@ -682,7 +752,8 @@
   "control:ui_copy": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toHost"
   },
   "control:ui_detach": {
     "status": "ignored",
@@ -727,27 +798,32 @@
   "control:ui_prompt_fill": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toHost"
   },
   "control:ui_prompt_paint": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toHost"
   },
   "control:ui_prompt_read": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toHost"
   },
   "control:ui_prompt_suggest": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toHost"
   },
   "control:ui_read_selection": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toHost"
   },
   "control:ui_render": {
     "status": "ignored",
@@ -762,7 +838,8 @@
   "control:ui_view": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "direction": "toHost"
   },
   "control:update_cloud_session": {
     "status": "ignored",
@@ -773,7 +850,8 @@
   "control:update_settings": {
     "status": "handled",
     "importance": "niche",
-    "note": "Sent or answered in ClaudeSession.swift."
+    "note": "Sent or answered in ClaudeSession.swift.",
+    "direction": "toCLI"
   },
   "control:upload_device_hook_template": {
     "status": "ignored",

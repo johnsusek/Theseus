@@ -52,7 +52,13 @@ INTEGRATIONS = {
 }
 
 
-def inventory_group(prefix, name):
+DIRECTIONS = {"toCLI": "Host to CLI", "toHost": "CLI to host", None: "Direction unknown"}
+
+
+def inventory_group(prefix, name, direction=None):
+  if prefix == "control":
+    return DIRECTIONS[direction]
+
   if prefix == "tag":
     return next((group for group, prefixes in TAG_GROUPS.items() if name.startswith(prefixes)), "Other XML tags")
 

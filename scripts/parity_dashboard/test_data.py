@@ -17,6 +17,8 @@ class PublicScanTests(unittest.TestCase):
     self.assertEqual(inventory_group("tool", "mcp__Claude_Code_iOS_Simulator__simulator"), "Claude Code iOS Simulator")
     self.assertEqual(inventory_group("field", "uuid"), "Line fields")
     self.assertEqual(inventory_group("record", "assistant"), "JSONL record types")
+    self.assertEqual(inventory_group("control", "can_use_tool", "toHost"), "CLI to host")
+    self.assertEqual(inventory_group("control", "comparison_fork"), "Direction unknown")
 
   def test_markdown_keeps_all_inventory_rows_under_their_group_headers(self):
     payload, _ = data.model()

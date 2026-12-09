@@ -158,7 +158,7 @@ def model():
 
     category = report.CATEGORIES[prefix]
 
-    group = inventory_group(prefix, name)
+    group = inventory_group(prefix, name, entry.get("direction"))
 
     if prefix == "tool":
       category = "Built-in tools"
