@@ -52,7 +52,7 @@ INTEGRATIONS = {
 }
 
 
-DIRECTIONS = {"toCLI": "Host to CLI", "toHost": "CLI to host", None: "Direction unknown"}
+DIRECTIONS = {"toCLI": "Control requests: host to CLI", "toHost": "Control requests: CLI to host", None: "Control requests: direction unknown"}
 
 
 def inventory_group(prefix, name, direction=None):
