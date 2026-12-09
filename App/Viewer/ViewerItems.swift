@@ -242,7 +242,7 @@ enum ViewerItems {
 
           let names = phraseNames(call.name, input: call.input)
           let target = toolTarget(call.name, input: call.input)
-          add(result, id: id, name: target.isEmpty ? toolPhrase(for: names.count == 1 ? names[0] : call.name).past : target, isAttached: false)
+          add(result, id: id, name: target.isEmpty ? toolSummary(names.map { ($0, "") }) : target, isAttached: false)
         default:
           break
         }

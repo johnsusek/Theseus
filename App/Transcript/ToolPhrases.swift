@@ -372,6 +372,16 @@ func toolPath(_ name: String, input: JSONValue) -> String? {
 func toolTarget(_ name: String, input: JSONValue) -> String {
   if let path = toolPath(name, input: input) { return URL(filePath: path).lastPathComponent }
 
+  if name.hasPrefix(computer) || browserTool(name) == "computer", input["action"]?.string ?? "type" == "type", let text = input["text"]?.string { return oneLine(text, limit: 60) }
+
+  switch browserTool(name) {
+  case "navigate": return oneLine((input["url"]?.string ?? "").replacing(/^https?:\/\//, with: ""), limit: 60)
+  case "find": return oneLine(input["query"]?.string ?? "", limit: 60)
+  case "preview_start": return input["name"]?.string ?? ""
+  case "gif_creator": return input["filename"]?.string ?? ""
+  default: break
+  }
+
   switch name {
   case "Bash", "mcp__terminal__run_in_terminal": return commandLine(input["command"]?.string ?? "")
   case "Grep", "Glob": return oneLine(input["pattern"]?.string ?? "", limit: 60)
@@ -410,7 +420,7 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
       let server = parts[0].replacingOccurrences(of: "_", with: " ")
       return server + ":" + display.dropFirst(server.count)
     }.joined(separator: ", ")
-  case browser + "preview_start": return input["name"]?.string ?? ""
+  case "mcp__terminal__open_terminal_tab", "mcp__terminal__read_terminal", "mcp__terminal__stop_terminal_tab": return input["name"]?.string ?? input["tab"]?.string ?? ""
   default: return ""
   }
 }
