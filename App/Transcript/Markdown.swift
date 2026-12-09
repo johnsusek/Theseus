@@ -627,10 +627,12 @@ enum Markdown {
 
       if intent.contains(.emphasized) { traits.insert(.italic) }
 
-      // A code span that is a file's absolute path reads as a link to the file, as in the desktop app. A folder's path ends in a slash and stays code.
+      // A code span that is an existing file's absolute path reads as a link to the file, as in the desktop app. A folder's path ends in
+      // a slash and stays code, and so does a path with no file behind it, such as a web root's `/style.css`.
       let path = intent.contains(.code) && text.wholeMatch(of: /~?\/\S+[^\/]/) != nil ? URL(filePath: (text as NSString).expandingTildeInPath) : nil
+      let file = path.flatMap { FilePaths.target(ofLink: $0, in: $0) }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? path : nil }
 
-      if intent.contains(.code), !text.isEmpty, path == nil {
+      if intent.contains(.code), !text.isEmpty, file == nil {
         attributes[.font] = NSFont.monospacedSystemFont(ofSize: font.pointSize - 1.5, weight: traits.contains(.bold) ? .semibold : .regular)
         attributes[.inlineCode] = true
 
@@ -652,7 +654,7 @@ enum Markdown {
 
       if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
 
-      if let link = run.link ?? run.imageURL ?? path { attributes.merge(linkAttributes(link)) { $1 } }
+      if let link = run.link ?? run.imageURL ?? file { attributes.merge(linkAttributes(link)) { $1 } }
 
       result.append(NSAttributedString(string: text, attributes: attributes))
     }
