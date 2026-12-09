@@ -93,8 +93,6 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
     Task { await servers.start(server.name) }
   }
 
-  /// The end of the server's output, as the footer's filter says.
-
   func openLogFile(_ id: PanelRows.Source) {
     if let server = server(id) { NSWorkspace.shared.open(server.log) }
   }
