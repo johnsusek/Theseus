@@ -5,7 +5,7 @@ import Foundation
 /// the last week, by day.
 struct HistoryListing {
   static let projectCount = 5
-  static let sessionCount = 10
+  static let sessionCount = 20
   static let dayCount = 7
 
   let projects: [ProjectEntry]
@@ -30,11 +30,29 @@ func historyListing(_ projects: [Project], open: [URL], now: Date, calendar: Cal
     if entry.isOpen || exists(entry.path) { listed.append(entry) }
   }
 
-  let sessions = projects.flatMap(\.sessions).filter { $0.agent == nil && listsSession($0, archived: false) }.sorted { $0.lastActive > $1.lastActive }
+  let sessions = historySessions(projects)
   let firstDay = calendar.date(byAdding: .day, value: 1 - HistoryListing.dayCount, to: calendar.startOfDay(for: now)) ?? now
   let earlier = sessions.dropFirst(HistoryListing.sessionCount).prefix { $0.lastActive >= firstDay }
 
   return HistoryListing(projects: listed, recent: Array(sessions.prefix(HistoryListing.sessionCount)), days: sessionsByDay(Array(earlier), calendar: calendar))
+}
+
+/// The History menu's search: the newest sessions whose title or project name contains it.
+@MainActor
+func historySearch(_ projects: [Project], search: String, projectName: (Session) -> String) -> [Session] {
+  Array(historySessions(projects).filter { matchesHistorySearch($0, search, projectName: projectName($0)) }.prefix(HistoryListing.sessionCount))
+}
+
+/// Whether the History page and menu list a session for a search: an empty one lists every session.
+@MainActor
+func matchesHistorySearch(_ session: Session, _ search: String, projectName: String) -> Bool {
+  search.isEmpty || session.rowTitle.localizedCaseInsensitiveContains(search) || projectName.localizedCaseInsensitiveContains(search)
+}
+
+/// Every project's sessions newest first, without subagents, archived sessions and conversations still starting.
+@MainActor
+private func historySessions(_ projects: [Project]) -> [Session] {
+  projects.flatMap(\.sessions).filter { $0.agent == nil && listsSession($0, archived: false) }.sorted { $0.lastActive > $1.lastActive }
 }
 
 /// "Earlier Today", since the menu lists the day's newest sessions above its submenu, "Yesterday", then "Thursday, December 3".

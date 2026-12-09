@@ -30,13 +30,13 @@ struct HistoryListTests {
   }
 
   @Test func listsTheNewestSessionsOfEveryProjectThenTheDaysBefore() {
-    let app = project("app", (1...12).map { ("a\($0)", Double($0) / 60) })
+    let app = project("app", (1...22).map { ("a\($0)", Double($0) / 60) })
     // 3 hours ago is today, 10 is yesterday, 6 days is the first day of the week listed and 8 days is before it.
     let lab = project("lab", [("x", 3), ("y", 10), ("z", 6 * 24), ("old", 8 * 24)])
     let listing = listing([lab, app])
 
-    #expect(listing.recent.map(\.id) == (1...10).map { "a\($0)" })
-    #expect(listing.days.map { $0.sessions.map(\.id) } == [["a11", "a12", "x"], ["y"], ["z"]])
+    #expect(listing.recent.map(\.id) == (1...20).map { "a\($0)" })
+    #expect(listing.days.map { $0.sessions.map(\.id) } == [["a21", "a22", "x"], ["y"], ["z"]])
     #expect(listing.days.map { historyDayTitle($0.day, now: now, calendar: calendar) }.prefix(2) == ["Earlier Today", "Yesterday"])
   }
 
@@ -70,5 +70,16 @@ struct HistoryListTests {
 
     #expect(listing.projects.map(\.name) == ["app"])
     #expect(listing.recent.map(\.id) == ["s", "a"])
+  }
+
+  @Test func searchMatchesTitlesAndProjectNamesNewestFirst() {
+    let app = project("app", [("a", 1), ("b", 2), ("archived", 3)])
+    let lab = project("lab", [("c", 4), ("d", 5)])
+    app.sessions[1].customTitle = "Fix the Lab build"
+    app.sessions[2].customTitle = "Lab notes"
+    app.sessions[2].isArchived = true
+    let found = historySearch([lab, app], search: "lab") { $0.project?.path.lastPathComponent ?? "" }
+
+    #expect(found.map(\.id) == ["b", "c", "d"])
   }
 }

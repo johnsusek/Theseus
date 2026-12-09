@@ -156,7 +156,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     let listed = sessions.filter { session in
       guard listsSession(session, archived: true) else { return false }
 
-      return search.isEmpty || session.rowTitle.localizedCaseInsensitiveContains(search) || projectName(session).localizedCaseInsensitiveContains(search)
+      return matchesHistorySearch(session, search, projectName: projectName(session))
     }
     let matching = listed.sorted { $0.lastActive > $1.lastActive }
     let grouped = sessionsByDay(matching)

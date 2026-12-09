@@ -25,7 +25,7 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, accountMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, accountMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let history = NSMenu(title: String(localized: .menuHistory))
@@ -193,6 +193,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: any NSMenuDeleg
 
   // The history's delegate lists projects and conversations below these, after a separator.
   history.items = [
+    historyMenus.searchItem,
     item(.menuHistoryShowAll, #selector(ConversationController.toggleHistory(_:)), "y"),
     // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
     item(.menuHistoryBack, #selector(ProjectWindowController.goBack(_:)), "["),
