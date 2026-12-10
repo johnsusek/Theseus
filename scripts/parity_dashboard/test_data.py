@@ -38,19 +38,6 @@ class PublicScanTests(unittest.TestCase):
     self.assertIn("| `mcp__Claude_Browser__navigate` |", markdown)
     self.assertEqual(sum(line.startswith("| `") for line in markdown.splitlines()), len(payload["inventory"]))
 
-  def test_coverage_keeps_categories_visible_with_no_common_items(self):
-    entries = [
-      {"category": "XML tags", "status": "handled", "importance": "common"},
-      {"category": "XML tags", "status": "ignored", "importance": "niche"},
-      {"category": "Pinned sentences", "status": "pinned", "importance": "niche"},
-    ]
-    self.assertEqual(data.coverage_rows(entries), [
-      {"category": "XML tags", "scope": "All", "counts": {"handled": 1, "ignored": 1}},
-      {"category": "XML tags", "scope": "Common", "counts": {"handled": 1}},
-      {"category": "Pinned sentences", "scope": "All", "counts": {"pinned": 1}},
-      {"category": "Pinned sentences", "scope": "Common", "counts": {}},
-    ])
-
   def test_public_scan_keeps_bundle_names_and_omits_private_data(self):
     snapshot = {
       "desktop": "1.0", "cli": "2.0", "scanned": "2026-12-02",

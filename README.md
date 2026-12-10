@@ -12,7 +12,7 @@ More in [SCREENSHOTS.md](SCREENSHOTS.md).
 
 [Theseus Tracker](https://johnsusek.github.io/Theseus/) compares Theseus `main` with Claude Code Desktop. Browse XML tag, transcript, and tool coverage, and follow release changes.
 
-![Support counts for common and all XML tags and tools](docs/parity.svg)
+![Support counts for XML tags and tools](docs/parity.svg)
 
 ## Why
 

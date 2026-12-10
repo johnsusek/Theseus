@@ -13,7 +13,6 @@ struct OfficialSnapshotTests {
 
   struct Entry: Decodable {
     let status: String
-    let importance: String
     let note: String
     let direction: String?
   }
@@ -52,7 +51,6 @@ struct OfficialSnapshotTests {
   @Test func classificationIsWellFormed() {
     for (item, entry) in classification.sorted(by: { $0.key < $1.key }) {
       #expect(["handled", "ignored", "pinned"].contains(entry.status), "\(item): status \(entry.status)")
-      #expect(["common", "occasional", "niche"].contains(entry.importance), "\(item): importance \(entry.importance)")
       #expect(!entry.note.isEmpty && !entry.note.contains("\n"), "\(item): the note must be one line")
       #expect((entry.status == "pinned") == item.hasPrefix("sentence:"), "\(item): only sentences are pinned, and every sentence is")
       #expect([nil, "toCLI", "toHost"].contains(entry.direction) && (entry.direction == nil || item.hasPrefix("control:")), "\(item): direction \(entry.direction ?? "")")

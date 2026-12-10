@@ -1,25 +1,14 @@
 import { computed, ref, watch } from "vue";
 
 export let query = ref("");
-export let hideUncommon = ref(true);
 export let status = ref("");
 let searchTerm = computed(() => query.value.trim().toLowerCase());
 
-export function matchesSearch(entry: {
-  name: string;
-  importance: string | null;
-}) {
-  return (
-    entry.name.toLowerCase().includes(searchTerm.value) &&
-    (!hideUncommon.value || entry.importance === "common")
-  );
+export function matchesSearch(entry: { name: string }) {
+  return entry.name.toLowerCase().includes(searchTerm.value);
 }
 
-export function matchesFilters(entry: {
-  name: string;
-  importance: string | null;
-  status: string;
-}) {
+export function matchesFilters(entry: { name: string; status: string }) {
   return (
     matchesSearch(entry) && (!status.value || entry.status === status.value)
   );

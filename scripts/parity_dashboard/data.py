@@ -3,7 +3,7 @@
 import json
 import re
 import subprocess
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -106,25 +106,6 @@ def scan_history(scans):
   return list(reversed(history))
 
 
-def coverage_rows(entries):
-  counts = defaultdict(Counter)
-
-  for entry in entries:
-    category, status = (entry[key] for key in ("category", "status"))
-    counts[category, "All"][status] += 1
-
-    if entry["importance"] == "common":
-      counts[category, "Common"][status] += 1
-
-  priority = {"XML tags": 0, "MCP tools": 1, "Integrations": 2, "Built-in tools": 3}
-  categories = sorted({entry["category"] for entry in entries}, key=lambda category: (priority.get(category, 4), category))
-
-  return [
-    {"category": category, "scope": scope, "counts": dict(counts[category, scope])}
-    for category in categories for scope in ("All", "Common")
-  ]
-
-
 def model():
   source = read_json(DATA / "features.json")
   ids = [feature["id"] for feature in source["features"]]
@@ -172,7 +153,7 @@ def model():
     feature = None if not_planned or status == "pinned" else tracker_feature(item)
     entries.append({
       "id": item, "name": name, "category": category, "sources": sources, "group": group, "feature": feature,
-      "status": status, "importance": entry.get("importance"), "notPlanned": not_planned,
+      "status": status, "notPlanned": not_planned,
       **{flag: entry.get(flag, False) for flag in ("partial", "planned")},
     })
 
@@ -181,7 +162,7 @@ def model():
     "repository": REPO, "officialDocs": OFFICIAL_DOCS,
     "main": {"commit": git("rev-parse", "HEAD"), "date": git("show", "-s", "--format=%cs", "HEAD")},
     "review": source["review"], "sections": source["sections"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries, "trackerFeatures": [*FEATURES, "Unsorted"],
-    "coverage": coverage_rows(entries), "chartColors": report.CHART_COLORS,
+    "chartColors": report.CHART_COLORS,
     "scans": scan_history(scans),
   }
   return payload, chart

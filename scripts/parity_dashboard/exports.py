@@ -74,15 +74,15 @@ def official(payload):
     categories[entry["category"]][entry["group"] or ""].append(entry)
 
   for category, groups in categories.items():
-    lines.extend([f"## {category}", "", "| Item | Theseus | Importance | Source |", "| --- | --- | --- | --- |"])
+    lines.extend([f"## {category}", "", "| Item | Theseus | Source |", "| --- | --- | --- |"])
 
     for group in sorted(groups, key=str.casefold):
       if group and group != category:
-        lines.append(f"| **{group}** | | | |")
+        lines.append(f"| **{group}** | | |")
 
       for entry in groups[group]:
         source = ", ".join(entry["sources"]) or "Wording missing"
-        lines.append(f"| `{entry['name']}` | {entry['status']} | {entry['importance'] or ''} | {source} |")
+        lines.append(f"| `{entry['name']}` | {entry['status']} | {source} |")
 
     lines.append("")
 

@@ -116,17 +116,17 @@ def sections(snapshot, classification, archived, seen):
       continue
 
     rows = [
-      (f"`{item.split(':', 1)[1]}`", entry["status"], entry["importance"], sources(item, snapshot), str(seen.get(item, "")), entry["note"])
+      (f"`{item.split(':', 1)[1]}`", entry["status"], sources(item, snapshot), str(seen.get(item, "")), entry["note"])
       for item, entry in classification.items() if item.startswith(prefix + ":") and item in items
     ]
-    found.append((title, [], ("Item", "Theseus", "Importance", "Source", "Local", "Notes"), rows))
+    found.append((title, [], ("Item", "Theseus", "Source", "Local", "Notes"), rows))
 
   gap = [
-    (f"`{item}`", entry["status"], entry["importance"], entry["note"])
+    (f"`{item}`", entry["status"], entry["note"])
     for item, entry in classification.items()
-    if item in items and "desktop" in items[item] and "cli" not in items[item] and entry["status"] == "ignored" and item.split(":", 1)[0] in ("init", "tool") and entry["importance"] != "niche"
+    if item in items and "desktop" in items[item] and "cli" not in items[item] and entry["status"] == "ignored" and item.split(":", 1)[0] in ("init", "tool")
   ]
-  found.append(("Desktop-only feature gap", ["Common and occasional desktop app items Theseus does not handle."], ("Item", "Theseus", "Importance", "Notes"), gap))
+  found.append(("Desktop-only feature gap", ["Desktop app items Theseus does not handle."], ("Item", "Theseus", "Notes"), gap))
   found.append(("Classified but not found", ["Entries no scan rule found this time. Delete them once their feature is gone."], ("Item", "Theseus", "Notes"), [(f"`{item}`", classification[item]["status"], classification[item]["note"]) for item in stale]))
   return found
 
@@ -196,19 +196,18 @@ def chart_rows(classification, snapshot):
       if item.startswith(prefix + ":") and item in snapshot["items"] and not entry.get("scanArtifact")
     ]
 
-    for scope in ("Common", "All"):
-      rows.append((title, scope, Counter(entry["status"] for entry in entries if scope == "All" or entry["importance"] == "common")))
+    rows.append((title, Counter(entry["status"] for entry in entries)))
 
   return rows
 
 
 def chart(rows):
-  """The README chart: handled and ignored XML tags and tools, common ones and all."""
+  """The README chart: handled and ignored XML tags and tools."""
   columns = [("Handled", "handled", 390), ("Ignored", "ignored", 470)]
   elements = [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="140" viewBox="0 0 520 140" role="img" aria-labelledby="title description">',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="96" viewBox="0 0 520 96" role="img" aria-labelledby="title description">',
     '  <title id="title">Claude Code support in Theseus</title>',
-    "  <desc id=\"description\">" + " ".join(f"{title}, {scope.lower()}: {counts['handled']} handled, {counts['ignored']} ignored." for title, scope, counts in rows) + "</desc>",
+    "  <desc id=\"description\">" + " ".join(f"{title}: {counts['handled']} handled, {counts['ignored']} ignored." for title, counts in rows) + "</desc>",
     "  <style>",
     "    text { fill: #24292f }",
     "    line { stroke: #d0d7de }",
@@ -218,15 +217,11 @@ def chart(rows):
     '    <text x="174" y="17" text-anchor="middle">Total</text>',
   ]
   elements += [f'    <text x="{center}" y="17" text-anchor="middle">{label}</text>\n    <circle cx="{center}" cy="27" r="3" fill="{CHART_COLORS[status]}"/>' for label, status, center in columns]
-  elements += [f'    <line x1="12" x2="508" y1="{divider}" y2="{divider}"/>' for divider in (36, 85)]
+  elements += [f'    <line x1="12" x2="508" y1="{divider}" y2="{divider}"/>' for divider in (36, 66)]
 
-  for (title, scope, counts), baseline in zip(rows, (54, 76, 103, 125)):
+  for (title, counts), baseline in zip(rows, (56, 86)):
     total = counts["handled"] + counts["ignored"]
-
-    if scope == "Common":
-      elements.append(f'    <text x="12" y="{baseline + 11}" font-weight="bold">{title}</text>')
-
-    elements.append(f'    <text x="100" y="{baseline}">{scope}</text>')
+    elements.append(f'    <text x="12" y="{baseline}" font-weight="bold">{title}</text>')
     elements.append(f'    <text x="174" y="{baseline}" text-anchor="middle">{total}</text>')
     elements.append(f'    <svg x="205" y="{baseline - 10}" width="132" height="12" viewBox="0 0 {total or 1} 1" preserveAspectRatio="none">')
     elements.append(f'      <rect width="{counts["handled"]}" height="1" fill="{CHART_COLORS["handled"]}"/>')

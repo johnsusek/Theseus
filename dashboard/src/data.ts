@@ -11,7 +11,6 @@ export interface InventoryItem {
   feature: string | null;
   sources: string[];
   status: "handled" | "ignored" | "pinned" | "unclassified";
-  importance: string | null;
   partial: boolean;
   planned: boolean;
   notPlanned: boolean;
@@ -38,11 +37,6 @@ interface Dashboard {
   inventory: InventoryItem[];
   trackerFeatures: string[];
   chartColors: Record<InventoryItem["status"], string>;
-  coverage: {
-    category: string;
-    scope: string;
-    counts: Partial<Record<InventoryItem["status"], number>>;
-  }[];
   scans: Scan[];
 }
 

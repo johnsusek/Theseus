@@ -7,7 +7,6 @@ import StatusTabs from "./StatusTabs.vue";
 import { coverageLabels, coverageOrder } from "./coverage";
 import { dashboard, formatDate, publishedItems } from "./data";
 import {
-  hideUncommon,
   matchesFilters,
   matchesSearch,
   query,
@@ -110,12 +109,6 @@ watch(
         <label class="search-field"
           >Search<input v-model="query" type="search"
         /></label>
-        <div class="tracker-toggles">
-          <label class="check"
-            ><input v-model="hideUncommon" type="checkbox" /> Hide
-            uncommon</label
-          >
-        </div>
       </div>
       <StatusTabs
         v-model="status"
