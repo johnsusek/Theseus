@@ -221,6 +221,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     projects.show(held)
     split.showShownProject()
     refreshSidebar()
+
+    if window?.isMainWindow == true { noteRecentProject() }
   }
 
   /// A row of the projects column, Next Project and the placement rule: the conversation this window last showed of the project,
@@ -711,11 +713,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   // MARK: Window
 
-  /// A project counts as opened whenever its window comes to the front, however it got there, so macOS's recent folders (Open
-  /// Recent and the Dock menu) follow the projects in use. Scratch is not a project there.
-  func windowDidBecomeMain(_ notification: Notification) {
-    if project != app.workspace.scratchDirectory, FileManager.default.fileExists(atPath: project.path) { NSDocumentController.shared.noteNewRecentDocumentURL(project) }
+  /// A project counts as opened whenever it comes to the front, by its window or by a switch inside the front window, so macOS's
+  /// recent folders (Open Recent and the Dock menu) follow the projects in use. Scratch is not a project there.
+  private func noteRecentProject() {
+    guard project != app.workspace.scratchDirectory, FileManager.default.fileExists(atPath: project.path) else { return }
 
+    NSDocumentController.shared.noteNewRecentDocumentURL(project)
+  }
+
+  func windowDidBecomeMain(_ notification: Notification) {
+    noteRecentProject()
     app.saveWindows()
     current?.windowActiveChanged()
     current?.markReadIfShown()
