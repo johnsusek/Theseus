@@ -307,7 +307,12 @@ final class SearchResultCell: NSTableCellView {
     leading?.isActive = false
     leading = image == nil ? title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4) : title.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 6)
     leading?.isActive = true
-    titleText = text
+    // A paragraph style in the attributed title replaces the label's own line break mode, so the ellipsis goes in the text.
+    let truncating = NSMutableParagraphStyle()
+    truncating.lineBreakMode = .byTruncatingTail
+    let shown = NSMutableAttributedString(attributedString: text)
+    shown.addAttribute(.paragraphStyle, value: truncating, range: NSRange(location: 0, length: shown.length))
+    titleText = shown
     self.detail.stringValue = detail
     showColors()
   }
