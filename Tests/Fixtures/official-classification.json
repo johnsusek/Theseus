@@ -2,62 +2,74 @@
   "attachment:agent_listing_delta": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 2216 local lines."
+    "note": "The history loader skips this attachment. Seen on 2216 local lines.",
+    "notPlanned": true
   },
   "attachment:auto_mode": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1501 local lines."
+    "note": "The history loader skips this attachment. Seen on 1501 local lines.",
+    "notPlanned": true
   },
   "attachment:auto_mode_exit": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 1 local lines."
+    "note": "The history loader skips this attachment. Seen on 1 local lines.",
+    "notPlanned": true
   },
   "attachment:batching_reminder_sent": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1748 local lines."
+    "note": "The history loader skips this attachment. Seen on 1748 local lines.",
+    "notPlanned": true
   },
   "attachment:command_permissions": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 427 local lines."
+    "note": "The history loader skips this attachment. Seen on 427 local lines.",
+    "notPlanned": true
   },
   "attachment:compact_file_reference": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 41 local lines."
+    "note": "The history loader skips this attachment. Seen on 41 local lines.",
+    "notPlanned": true
   },
   "attachment:credential_org": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1913 local lines."
+    "note": "The history loader skips this attachment. Seen on 1913 local lines.",
+    "notPlanned": true
   },
   "attachment:critical_system_reminder": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 13 local lines."
+    "note": "The history loader skips this attachment. Seen on 13 local lines.",
+    "notPlanned": true
   },
   "attachment:date": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 2003 local lines."
+    "note": "The history loader skips this attachment. Seen on 2003 local lines.",
+    "notPlanned": true
   },
   "attachment:date_change": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 1 local lines."
+    "note": "The history loader skips this attachment. Seen on 1 local lines.",
+    "notPlanned": true
   },
   "attachment:deferred_tools_delta": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 3727 local lines."
+    "note": "The history loader skips this attachment. Seen on 3727 local lines.",
+    "notPlanned": true
   },
   "attachment:deferred_tools_record": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 22316 local lines."
+    "note": "The history loader skips this attachment. Seen on 22316 local lines.",
+    "notPlanned": true
   },
   "attachment:directory": {
     "status": "ignored",
@@ -68,12 +80,14 @@
   "attachment:edited_text_file": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1879 local lines."
+    "note": "The history loader skips this attachment. Seen on 1879 local lines.",
+    "notPlanned": true
   },
   "attachment:environment": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 5284 local lines."
+    "note": "The history loader skips this attachment. Seen on 5284 local lines.",
+    "notPlanned": true
   },
   "attachment:file": {
     "status": "ignored",
@@ -84,47 +98,56 @@
   "attachment:hook_additional_context": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 306 local lines."
+    "note": "The history loader skips this attachment. Seen on 306 local lines.",
+    "planned": true
   },
   "attachment:hook_success": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 1 local lines."
+    "note": "The history loader skips this attachment. Seen on 1 local lines.",
+    "planned": true
   },
   "attachment:instructions": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1904 local lines."
+    "note": "The history loader skips this attachment. Seen on 1904 local lines.",
+    "notPlanned": true
   },
   "attachment:invoked_skills": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 17 local lines."
+    "note": "The history loader skips this attachment. Seen on 17 local lines.",
+    "notPlanned": true
   },
   "attachment:mcp_instructions_delta": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 3314 local lines."
+    "note": "The history loader skips this attachment. Seen on 3314 local lines.",
+    "notPlanned": true
   },
   "attachment:model": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1958 local lines."
+    "note": "The history loader skips this attachment. Seen on 1958 local lines.",
+    "notPlanned": true
   },
   "attachment:nested_memory": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 2 local lines."
+    "note": "The history loader skips this attachment. Seen on 2 local lines.",
+    "planned": true
   },
   "attachment:output_style": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 34766 local lines."
+    "note": "The history loader skips this attachment. Seen on 34766 local lines.",
+    "notPlanned": true
   },
   "attachment:output_style_instructions": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1178 local lines."
+    "note": "The history loader skips this attachment. Seen on 1178 local lines.",
+    "notPlanned": true
   },
   "attachment:pdf_reference": {
     "status": "ignored",
@@ -135,17 +158,20 @@
   "attachment:plan_mode": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 13 local lines."
+    "note": "The history loader skips this attachment. Seen on 13 local lines.",
+    "notPlanned": true
   },
   "attachment:plan_mode_exit": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 10 local lines."
+    "note": "The history loader skips this attachment. Seen on 10 local lines.",
+    "notPlanned": true
   },
   "attachment:prompt_snapshot": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 3818 local lines."
+    "note": "The history loader skips this attachment. Seen on 3818 local lines.",
+    "notPlanned": true
   },
   "attachment:queued_command": {
     "status": "handled",
@@ -155,7 +181,8 @@
   "attachment:read_truncation_notice": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 64 local lines."
+    "note": "The history loader skips this attachment. Seen on 64 local lines.",
+    "notPlanned": true
   },
   "attachment:remote_session_change": {
     "status": "ignored",
@@ -166,52 +193,62 @@
   "attachment:session_context": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1932 local lines."
+    "note": "The history loader skips this attachment. Seen on 1932 local lines.",
+    "notPlanned": true
   },
   "attachment:silent_turn_reminder": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 3762 local lines."
+    "note": "The history loader skips this attachment. Seen on 3762 local lines.",
+    "notPlanned": true
   },
   "attachment:skill_listing": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 2520 local lines."
+    "note": "The history loader skips this attachment. Seen on 2520 local lines.",
+    "notPlanned": true
   },
   "attachment:task_reminder": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 1360 local lines."
+    "note": "The history loader skips this attachment. Seen on 1360 local lines.",
+    "notPlanned": true
   },
   "attachment:task_status": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 1 local lines."
+    "note": "The history loader skips this attachment. Seen on 1 local lines.",
+    "notPlanned": true
   },
   "attachment:thinking_drop": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips this attachment. Seen on 30 local lines."
+    "note": "The history loader skips this attachment. Seen on 30 local lines.",
+    "notPlanned": true
   },
   "attachment:total_tokens_reminder": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips this attachment. Seen on 23939 local lines."
+    "note": "The history loader skips this attachment. Seen on 23939 local lines.",
+    "notPlanned": true
   },
   "attachment:ultra_effort_enter": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 6 local lines."
+    "note": "The history loader skips this attachment. Seen on 6 local lines.",
+    "notPlanned": true
   },
   "attachment:ultra_effort_exit": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 1 local lines."
+    "note": "The history loader skips this attachment. Seen on 1 local lines.",
+    "notPlanned": true
   },
   "attachment:unknown_command_fallback": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The history loader skips this attachment. Seen on 1 local lines."
+    "note": "The history loader skips this attachment. Seen on 1 local lines.",
+    "planned": true
   },
   "control:apply_flag_settings": {
     "status": "handled",
