@@ -219,29 +219,37 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
     fetching = Task { [weak self] in
       await Task.yield()
-      guard let self, !Task.isCancelled else { return }
 
-      let targets = Array(wanted)
-      wanted = []
+      // Turns that come on screen during a fetch go in the next one.
+      while let self, !Task.isCancelled, !wanted.isEmpty {
+        let targets = wanted
+        var found: [SearchTarget: String] = [:]
+        wanted = []
 
-      do {
-        let found = try await SearchSpotlight.texts(of: targets)
+        do {
+          found = try await SearchSpotlight.texts(of: Array(targets))
+        } catch is CancellationError {
+          return
+        } catch {
+          log.error("Search snippets failed: \(error.localizedDescription, privacy: .public)")
+        }
+
         guard !Task.isCancelled else { return }
 
+        // A turn whose text could not be fetched keeps an empty snippet, so its row does not ask again on every draw.
         for target in targets { texts[target] = found[target] ?? "" }
-      } catch {
-        if !(error is CancellationError) { log.error("Search snippets failed: \(error.localizedDescription, privacy: .public)") }
+
+        let rows = IndexSet((0..<outline.numberOfRows).filter { row in
+          guard case .turn(let hit) = (outline.item(atRow: row) as? Item)?.kind else { return false }
+
+          return targets.contains(hit.target)
+        })
+        outline.reloadData(forRowIndexes: rows, columnIndexes: [0])
       }
 
       guard !Task.isCancelled else { return }
 
-      fetching = nil
-      let rows = IndexSet((0..<outline.numberOfRows).filter { row in
-        guard case .turn(let hit) = (outline.item(atRow: row) as? Item)?.kind else { return false }
-
-        return targets.contains(hit.target)
-      })
-      outline.reloadData(forRowIndexes: rows, columnIndexes: [0])
+      self?.fetching = nil
     }
   }
 }
