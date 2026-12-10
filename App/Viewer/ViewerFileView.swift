@@ -9,8 +9,6 @@ import AppKit
 
 extension ViewerSourceView: ViewerEditorView {
   var editingText: NSTextView? { textView }
-
-  func reload(_ text: String) { show(text, language: language, keepingScroll: true) }
 }
 
 /// Shows the selected file and keeps each open editor's draft, selection and undo history.

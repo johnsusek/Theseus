@@ -79,6 +79,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
     configuration.lists.bulletScale = 1.4
     configuration.table = TableStyle(cellInsets: TextInsets(horizontal: 12, vertical: 8.5), topSpacing: 0)
     configuration.spellChecking = .init(continuousSpellChecking: false, grammarChecking: false, automaticSpellingCorrection: false)
+    configuration.externalEditUndoName = String(localized: .viewerEditorDiskChange)
     return configuration
   }()
 

@@ -6083,6 +6083,17 @@
           }
         }
       }
+    },
+    "viewer.editor.diskChange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change on Disk"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

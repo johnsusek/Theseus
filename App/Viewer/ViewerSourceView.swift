@@ -6,7 +6,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
   static let largestHighlight = 512_000
   let textView = ViewerSourceTextView(usingTextLayoutManager: true)
   private let editingUndo = UndoManager()
-  private(set) var language: String?
+  private var language: String?
   private var coloring: Task<Void, Never>?
   private var marking: Task<Void, Never>?
   /// The committed text the changed lines are marked against, nil for no marks.
@@ -48,15 +48,14 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ViewerSourceView is built in code") }
 
+  private var attributes: [NSAttributedString.Key: Any] {
+    [.font: TranscriptStyle.code, .foregroundColor: NSColor.labelColor, .paragraphStyle: TranscriptStyle.paragraph(lineSpacing: TranscriptStyle.codeLineSpacing)]
+  }
+
   func show(_ text: String, language: String?, keepingScroll: Bool) {
     self.language = language
     let origin = keepingScroll ? contentView.bounds.origin : .zero
     let selection = keepingScroll ? textView.selectedRange() : NSRange(location: 0, length: 0)
-    let attributes: [NSAttributedString.Key: Any] = [
-      .font: TranscriptStyle.code,
-      .foregroundColor: NSColor.labelColor,
-      .paragraphStyle: TranscriptStyle.paragraph(lineSpacing: TranscriptStyle.codeLineSpacing)
-    ]
 
     updatingStorage = true
     textView.textStorage?.setAttributedString(NSAttributedString(string: text, attributes: attributes))
@@ -70,6 +69,32 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     reflectScrolledClipView(contentView)
     highlight()
     markChanges()
+  }
+
+  /// Applies a change on disk as one undoable edit over the span that differs, so Undo brings the old text back. Compares Unicode scalars,
+  /// since `String` equality calls canonically equivalent text unchanged.
+  func reload(_ text: String) {
+    let oldScalars = Array(textView.string.unicodeScalars)
+    let newScalars = Array(text.unicodeScalars)
+    let prefix = zip(oldScalars, newScalars).prefix { $0 == $1 }.count
+    let suffix = zip(oldScalars[prefix...].reversed(), newScalars[prefix...].reversed()).prefix { $0 == $1 }.count
+    let utf16Length = { (scalars: ArraySlice<Unicode.Scalar>) in scalars.reduce(0) { $0 + $1.utf16.count } }
+    let range = NSRange(location: utf16Length(oldScalars[..<prefix]), length: utf16Length(oldScalars[prefix..<(oldScalars.count - suffix)]))
+    var scalars = String.UnicodeScalarView()
+    scalars.append(contentsOf: newScalars[prefix..<(newScalars.count - suffix)])
+    let replacement = String(scalars)
+    guard range.length > 0 || !replacement.isEmpty else { return }
+
+    let origin = contentView.bounds.origin
+    textView.breakUndoCoalescing()
+    guard textView.shouldChangeText(in: range, replacementString: replacement) else { return }
+
+    textView.textStorage?.replaceCharacters(in: range, with: NSAttributedString(string: replacement, attributes: attributes))
+    textView.didChangeText()
+    editingUndo.setActionName(String(localized: .viewerEditorDiskChange))
+    textView.breakUndoCoalescing()
+    contentView.scroll(to: origin)
+    reflectScrolledClipView(contentView)
   }
 
   override func viewDidChangeEffectiveAppearance() {
