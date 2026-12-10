@@ -42,6 +42,13 @@ final class PanelOutput: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("PanelOutput is built in code") }
 
+  override func draw(_ dirtyRect: NSRect) {
+    guard let terminal else { return }
+
+    terminal.nativeBackgroundColor.setFill()
+    dirtyRect.fill()
+  }
+
   /// A terminal's shell starts the first time it shows, once the view has its size on screen.
   func refresh() {
     let selected = panel.selectedTerminal
@@ -52,9 +59,12 @@ final class PanelOutput: NSView {
       terminal?.removeFromSuperview()
       terminal = selected
 
+      needsDisplay = true
+
       if let selected {
         layoutSubtreeIfNeeded()
-        selected.frame = bounds
+        // A margin like the log's, filled with the terminal's background by `draw`.
+        selected.frame = bounds.insetBy(dx: 8, dy: 4)
         addSubview(selected)
         selected.start()
       }
