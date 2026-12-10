@@ -135,6 +135,7 @@ private let toolPhrases: [String: ToolPhrase] = [
   "mcp__theseus__set_fast_mode": fastModePhrase,
   "mcp__theseus__list_mcp_servers": mcpServersPhrase,
   "mcp__theseus__export_transcript": exportPhrase,
+  "mcp__theseus__start_session": ToolPhrase("Started session", "Starting session", "Could not start session", "started a session", "started %d sessions"),
   "mcp__theseus__list_sessions": ToolPhrase("Listed sessions", "Listing sessions", "Could not list sessions", "listed sessions", "listed sessions %d times"),
   "mcp__theseus__archive_session": ToolPhrase("Archived session", "Archiving session", "Could not archive session", "archived a session", "archived %d sessions"),
   "mcp__theseus__unarchive_session": ToolPhrase("Restored session", "Restoring session", "Could not restore session", "restored a session", "restored %d sessions"),
@@ -373,7 +374,7 @@ func toolTarget(_ name: String, input: JSONValue) -> String {
   case "WebSearch": return oneLine(input["query"]?.string ?? "", limit: 60)
   case "TaskCreate": return oneLine(input["subject"]?.string ?? "", limit: 60)
   case "Skill": return input["skill"]?.string ?? ""
-  case "mcp__ccd_session__start_session", "mcp__ccd_session__mark_chapter", "mcp__ccd_session__spawn_task", "mcp__ccd_session__hand_off_to_session": return oneLine(input["title"]?.string ?? "", limit: 80)
+  case "mcp__ccd_session__start_session", "mcp__theseus__start_session", "mcp__ccd_session__mark_chapter", "mcp__ccd_session__spawn_task", "mcp__ccd_session__hand_off_to_session": return oneLine(input["title"]?.string ?? "", limit: 80)
   case "mcp__visualize__show_widget": return (input["title"]?.string ?? "").replacingOccurrences(of: "_", with: " ")
   case "mcp__theseus__show_file", "mcp__theseus__reveal_in_finder", "mcp__theseus__open_file", "mcp__ccd_host__open_in_editor", "mcp__ccd_host__reveal_path": return (input["path"]?.string ?? input["file_path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
   case "mcp__theseus__set_model": return input["model"]?.string ?? ""

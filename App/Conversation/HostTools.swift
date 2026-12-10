@@ -166,6 +166,36 @@ enum HostTools {
         try app.workspace.rename(session, to: title.isEmpty ? nil : title)
         return title.isEmpty ? "Title cleared." : "Title set to \(title)."
       },
+      tool("start_session", "Starts a conversation nested under this one in the sidebar and sends it a prompt; it sees nothing of this conversation, so the prompt must be a complete brief.", ["prompt": ["type": "string"], "title": ["type": "string", "description": "Its name in session lists."], "model": ["type": "string", "description": "A model id or alias, such as opus or sonnet; this session's model when left out."], "effort": ["type": "string", "description": "low, medium, high, xhigh or max; this session's effort when left out."]], optional: ["title", "model", "effort"]) { [weak app] call, session in
+        let caller = try live(session)
+        let prompt = try call.string("prompt")
+        guard let app else { throw ToolFailure("Theseus is quitting.") }
+
+        var model = caller.modelInfo
+
+        if let name = call.arguments["model"]?.string {
+          let models = caller.initializeInfo?.models ?? []
+          model = models.first { [$0.value, $0.displayName].contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
+          guard model != nil else { throw ToolFailure("Unknown model \(name). Choose one of: \(models.map(\.value).joined(separator: ", ")).") }
+        }
+
+        let levels = model?.supportedEffortLevels ?? []
+        var effort = caller.effort.flatMap { levels.contains($0) ? $0 : nil }
+
+        if let level = call.arguments["effort"]?.string {
+          guard levels.contains(level) else { throw ToolFailure("This model does not take effort \(level). Choose one of: \(levels.joined(separator: ", ")).") }
+          effort = level
+        }
+
+        let settings = SessionSettings(model: model?.value ?? caller.model, effort: effort, permissionMode: caller.permissionMode, fastMode: caller.fastMode && model?.supportsFastMode == true)
+        let child = try await app.workspace.start(in: session.workingDirectory, parent: session, settings: settings, configure: configureLaunch)
+        let title = call.arguments["title"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if let title, !title.isEmpty { try app.workspace.rename(child, to: title) }
+
+        _ = try await child.live?.send(prompt)
+        return "Started \(child.rowTitle) (\(child.id)) on \(model?.displayName ?? settings.model ?? "the default model"); it is working on the prompt."
+      },
       tool("list_sessions", "Lists this project's other conversations, most recent first, with the ids archive_session and unarchive_session take.", ["include_archived": ["type": "boolean", "description": "Also list archived conversations; false when left out."]], optional: ["include_archived"]) { call, session in
         let archived = call.arguments["include_archived"]?.bool == true
         let others = (session.project?.sessions ?? []).filter { $0 !== session && $0.agent == nil && listsSession($0, archived: archived) }.sorted { $0.lastActive > $1.lastActive }
