@@ -846,7 +846,7 @@
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
     "direction": "toCLI",
-    "planned": true
+    "notPlanned": true
   },
   "control:start_shell_task": {
     "status": "ignored",
@@ -2181,7 +2181,7 @@
     "status": "ignored",
     "importance": "niche",
     "note": "Theseus ignores this subtype.",
-    "planned": true
+    "notPlanned": true
   },
   "system:dev_intent": {
     "status": "ignored",
@@ -3940,22 +3940,26 @@
   "tool:ClaudeDesign": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:CronCreate": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row. Seen on 1 local lines."
+    "note": "No tool-row label; its calls get the generic row. Seen on 1 local lines.",
+    "planned": true
   },
   "tool:CronDelete": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row. Seen on 1 local lines."
+    "note": "No tool-row label; its calls get the generic row. Seen on 1 local lines.",
+    "planned": true
   },
   "tool:CronList": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "planned": true
   },
   "tool:Edit": {
     "status": "handled",
@@ -4020,27 +4024,32 @@
   "tool:OfferChromeSetup": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:Projects": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:ProposeGoal": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:ProposeSkills": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:PushNotification": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "planned": true
   },
   "tool:Read": {
     "status": "handled",
@@ -4050,7 +4059,8 @@
   "tool:ReadMcpResourceDirTool": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "planned": true
   },
   "tool:ReadMcpResourceTool": {
     "status": "handled",
@@ -4060,17 +4070,20 @@
   "tool:ReadNotifications": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "planned": true
   },
   "tool:RefreshMcpTools": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "planned": true
   },
   "tool:RemoteTrigger": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:ReportFindings": {
     "status": "handled",
@@ -4085,7 +4098,8 @@
   "tool:SendFeedback": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:SendMessage": {
     "status": "handled",
@@ -4100,7 +4114,8 @@
   "tool:ShowOnboardingRolePicker": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No tool-row label; its calls get the generic row."
+    "note": "No tool-row label; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:Skill": {
     "status": "handled",
@@ -4180,7 +4195,8 @@
   "tool:bash": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus shows the generic \"Used bash\" row. Seen on 1 local lines."
+    "note": "Theseus shows the generic \"Used bash\" row. Seen on 1 local lines.",
+    "notPlanned": true
   },
   "tool:mcp__Claude_Browser__browser_batch": {
     "status": "handled",
@@ -4190,7 +4206,8 @@
   "tool:mcp__Claude_Browser__browser_repl": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus's browser does not register it."
+    "note": "Theseus's browser does not register it.",
+    "notPlanned": true
   },
   "tool:mcp__Claude_Browser__computer": {
     "status": "handled",
@@ -4319,7 +4336,8 @@
   "tool:mcp__Claude_Browser__request_access": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified. Theseus has no tool with this name."
+    "note": "Found in the desktop app bundle. Session availability unverified. Theseus has no tool with this name.",
+    "notPlanned": true
   },
   "tool:mcp__Claude_Browser__resize_window": {
     "status": "handled",
@@ -4349,27 +4367,32 @@
   "tool:mcp__Claude_Code_Android_Emulator__control": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's built-in Claude_Code_Android_Emulator pane, outside Theseus's separate-tools scope."
+    "note": "Tool of the desktop app's built-in Claude_Code_Android_Emulator pane, outside Theseus's separate-tools scope.",
+    "notPlanned": true
   },
   "tool:mcp__Claude_Code_Android_Emulator__devices": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's built-in Claude_Code_Android_Emulator pane, outside Theseus's separate-tools scope."
+    "note": "Tool of the desktop app's built-in Claude_Code_Android_Emulator pane, outside Theseus's separate-tools scope.",
+    "notPlanned": true
   },
   "tool:mcp__Claude_Code_Android_Emulator__setup": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's built-in Claude_Code_Android_Emulator pane, outside Theseus's separate-tools scope."
+    "note": "Tool of the desktop app's built-in Claude_Code_Android_Emulator pane, outside Theseus's separate-tools scope.",
+    "notPlanned": true
   },
   "tool:mcp__Claude_Code_iOS_Simulator__control": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's built-in Claude_Code_iOS_Simulator pane, outside Theseus's separate-tools scope."
+    "note": "Tool of the desktop app's built-in Claude_Code_iOS_Simulator pane, outside Theseus's separate-tools scope.",
+    "notPlanned": true
   },
   "tool:mcp__Claude_Preview__preview_screenshot": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Seen on 1 local lines from an older desktop app; the current one no longer ships it. Theseus still gives it a dedicated tool-row label."
+    "note": "Seen on 1 local lines from an older desktop app; the current one no longer ships it. Theseus still gives it a dedicated tool-row label.",
+    "notPlanned": true
   },
   "tool:mcp__Claude_Preview__preview_start": {
     "status": "handled",
@@ -4380,7 +4403,8 @@
   "tool:mcp__Claude_Preview__preview_stop": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Seen on 1 local lines from an older desktop app; the current one no longer ships it. Theseus still gives it a dedicated tool-row label."
+    "note": "Seen on 1 local lines from an older desktop app; the current one no longer ships it. Theseus still gives it a dedicated tool-row label.",
+    "notPlanned": true
   },
   "tool:mcp__Claude_Preview__tabs_create": {
     "status": "handled",
@@ -4391,7 +4415,8 @@
   "tool:mcp__ccd_connectors__reconnect_session_connector": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_connectors__session_connectors_status": {
     "status": "handled",
@@ -4402,37 +4427,44 @@
   "tool:mcp__ccd_connectors__set_session_connector_enabled": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_directory__change_directory": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Observed in transcript calls.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_directory__propose_branch": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Offers a proposed branch name for approval. Reported in a desktop app session and defined in the installed bundle."
+    "note": "Offers a proposed branch name for approval. Reported in a desktop app session and defined in the installed bundle.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_directory__request_directory": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Observed in transcript calls.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_host__clean_up_worktrees": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_host__discard_kept_worktree": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_host__get_storage_usage": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_host__open_in_editor": {
     "status": "handled",
@@ -4455,7 +4487,8 @@
   "tool:mcp__ccd_host__sync_with_base_branch": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The published desktop app 2.7032.0 bundle comparison records this addition. Desktop app 7.37095.0 mentions it in a message check. Current registration is unverified."
+    "note": "The published desktop app 2.7032.0 bundle comparison records this addition. Desktop app 7.37095.0 mentions it in a message check. Current registration is unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_pr__bind_pr": {
     "status": "ignored",
@@ -4490,7 +4523,8 @@
   "tool:mcp__ccd_session__dismiss_task": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed in transcript calls."
+    "note": "Observed in transcript calls.",
+    "planned": true
   },
   "tool:mcp__ccd_session__hand_off_to_session": {
     "status": "handled",
@@ -4501,7 +4535,8 @@
   "tool:mcp__ccd_session__list_start_targets": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Observed in transcript calls."
+    "note": "Observed in transcript calls.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_session__mark_chapter": {
     "status": "handled",
@@ -4517,7 +4552,8 @@
   "tool:mcp__ccd_session__read_widget_context": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `ccd_session` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `ccd_session` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_session__spawn_task": {
     "status": "handled",
@@ -4539,17 +4575,20 @@
   "tool:mcp__ccd_session_mgmt__clear_session": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_session_mgmt__delete_session": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_session_mgmt__detach_session": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_session_mgmt__export_transcript": {
     "status": "handled",
@@ -4622,7 +4661,8 @@
   "tool:mcp__ccd_session_mgmt__set_session_output_style": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_session_mgmt__set_session_permission_mode": {
     "status": "handled",
@@ -4651,42 +4691,50 @@
   "tool:mcp__ccd_settings__get_settings": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Observed in transcript calls.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_settings__set_setting": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_sidebar__create_group": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__create_section": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__delete_group": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__delete_section": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__list_groups": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__list_sections": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__mark_completed": {
     "status": "handled",
@@ -4697,17 +4745,20 @@
   "tool:mcp__ccd_sidebar__move_sessions": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__rename_group": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__rename_section": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_sidebar__set_pinned": {
     "status": "handled",
@@ -4724,7 +4775,8 @@
   "tool:mcp__ccd_sidebar__set_view": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "planned": true
   },
   "tool:mcp__ccd_turn__update_plan": {
     "status": "handled",
@@ -4751,7 +4803,8 @@
   "tool:mcp__ccd_view__set_transcript_view": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_view__show_pane": {
     "status": "handled",
@@ -4762,72 +4815,86 @@
   "tool:mcp__ccd_window__close_split": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_window__get_window_layout": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__ccd_window__open_session_in": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Observed in transcript calls."
+    "note": "Observed in transcript calls.",
+    "planned": true
   },
   "tool:mcp__ccd_window__set_sidebar_collapsed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__claude-artifacts__db_list": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 9 local lines."
+    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 9 local lines.",
+    "notPlanned": true
   },
   "tool:mcp__claude-artifacts__db_write": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 4 local lines."
+    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 4 local lines.",
+    "notPlanned": true
   },
   "tool:mcp__claude-artifacts__delete_artifact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__claude-artifacts__get_artifact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 2 local lines."
+    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 2 local lines.",
+    "notPlanned": true
   },
   "tool:mcp__claude-artifacts__list_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 10 local lines."
+    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 10 local lines.",
+    "notPlanned": true
   },
   "tool:mcp__claude-artifacts__publish_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 10 local lines."
+    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 10 local lines.",
+    "notPlanned": true
   },
   "tool:mcp__claude-artifacts__read_artifact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 1 local lines."
+    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 1 local lines.",
+    "notPlanned": true
   },
   "tool:mcp__claude-artifacts__read_file": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 3 local lines."
+    "note": "Tool of the desktop app's `claude-artifacts` server, which Theseus does not host; its calls get the generic row. Seen on 3 local lines.",
+    "notPlanned": true
   },
   "tool:mcp__claude-code-remote__create_session": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-code-remote` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `claude-code-remote` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__claude-device__get_clicked_app": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude-device` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `claude-device` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__claude-in-chrome__browser_batch": {
     "status": "ignored",
@@ -4970,7 +5037,8 @@
   "tool:mcp__claude_ai__us_election_info": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `claude_ai` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `claude_ai` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__computer-use__app_ax_find": {
     "status": "handled",
@@ -5245,242 +5313,290 @@
   "tool:mcp__conversation__reply": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `conversation` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `conversation` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork-onboarding__show_onboarding_role_picker": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork-onboarding` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork-onboarding` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__allow_cowork_file_delete": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__create_artifact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__create_from_type": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__db_get": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__db_list": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__db_write": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__delete_asset": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__describe_type": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__import_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__launch_code_session": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__list_artifacts": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__list_assets": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__list_design_systems": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__list_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__list_typed_artifacts": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__list_types": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__mark_task_complete": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__memory_list": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__memory_read": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__present_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__propose_skills": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__publish_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__read_asset": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__read_comments": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__read_file": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__read_widget_context": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__reply_comment": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__request_cowork_directory": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__resolve_comment": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__save_skill": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__send_user_message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__update_artifact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__upload_asset": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__cowork__writing_draft_v0": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `cowork` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__elicit__present_options": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `elicit` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `elicit` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__hearthbot__no_reply_needed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__hearthbot__post_message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__hearthbot__reply": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__hearthbot__start_thread_session": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__hearthbot__switch_model": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__hearthbot__trust_repository": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__hearthbot__update_progress_checklist": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__hearthbot__update_status": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `hearthbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__mcp-registry__list_connectors": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__mcp-registry__search_mcp_registry": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__mcp-registry__suggest_connectors": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Found in the desktop app bundle. Session availability unverified."
+    "note": "Found in the desktop app bundle. Session availability unverified.",
+    "notPlanned": true
   },
   "tool:mcp__memory__memory_append": {
     "status": "ignored",
@@ -5545,167 +5661,200 @@
   "tool:mcp__plugins__list_plugins": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `plugins` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `plugins` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__plugins__search_connectors": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `plugins` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `plugins` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__plugins__search_plugins": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `plugins` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `plugins` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__plugins__suggest_plugin_install": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `plugins` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `plugins` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__computer": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__computer_app_batch": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__computer_batch": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__computer_request_access": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__computer_request_full_control": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__create_artifact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__device_bash": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__device_commit_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__device_list_code_sessions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__device_list_dir": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__device_request_delete_permission": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__device_request_folder_access": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__device_send_session_message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__device_stage_files": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__get_device_info": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__list_artifacts": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__list_devices": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__list_legacy_live_artifacts": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__plugin_claude": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__project_memory_read": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__project_memory_write": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__remote-devices__update_artifact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `remote-devices` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__scheduled-tasks__create_scheduled_task": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Creates a recurring or one-time task. The public inventory and the installed the desktop app definition name this tool."
+    "note": "Creates a recurring or one-time task. The public inventory and the installed the desktop app definition name this tool.",
+    "notPlanned": true
   },
   "tool:mcp__scheduled-tasks__delete_scheduled_task": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Removes a task from the scheduler. Defined in the installed the desktop app bundle."
+    "note": "Removes a task from the scheduler. Defined in the installed the desktop app bundle.",
+    "notPlanned": true
   },
   "tool:mcp__scheduled-tasks__list_scheduled_tasks": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Lists scheduled tasks and their current state. The public inventory and the installed the desktop app definition name this tool."
+    "note": "Lists scheduled tasks and their current state. The public inventory and the installed the desktop app definition name this tool.",
+    "notPlanned": true
   },
   "tool:mcp__scheduled-tasks__list_task_runs": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Lists the recent sessions started by a scheduled task. Defined in the installed the desktop app bundle."
+    "note": "Lists the recent sessions started by a scheduled task. Defined in the installed the desktop app bundle.",
+    "notPlanned": true
   },
   "tool:mcp__scheduled-tasks__run_scheduled_task": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Starts a run of an existing task immediately. Defined in the installed the desktop app bundle."
+    "note": "Starts a run of an existing task immediately. Defined in the installed the desktop app bundle.",
+    "notPlanned": true
   },
   "tool:mcp__scheduled-tasks__update_scheduled_task": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Updates an existing task by ID. The public inventory and the installed the desktop app definition name this tool."
+    "note": "Updates an existing task by ID. The public inventory and the installed the desktop app definition name this tool.",
+    "notPlanned": true
   },
   "tool:mcp__secrets__request_secret": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `secrets` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `secrets` server, which Theseus does not host; its calls get the generic row.",
+    "planned": true
   },
   "tool:mcp__session_info__list_sessions": {
     "status": "handled",
@@ -5722,37 +5871,44 @@
   "tool:mcp__skills__list_skills": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `skills` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `skills` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__skills__suggest_skills": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `skills` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `skills` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__slackbot__no_reply_needed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `slackbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `slackbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__slackbot__reply": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `slackbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `slackbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__slackbot__update_status": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `slackbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `slackbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__teamsbot__no_reply_needed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `teamsbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `teamsbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__teamsbot__reply": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `teamsbot` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `teamsbot` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__terminal__list_terminal_tabs": {
     "status": "handled",
@@ -5797,32 +5953,38 @@
   "tool:mcp__visualize__visualize": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `visualize` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `visualize` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__webagent__no_reply_needed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `webagent` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `webagent` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__webagent__reply": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `webagent` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `webagent` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__webagent__update_status": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `webagent` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `webagent` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__workspace__bash": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `workspace` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `workspace` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "tool:mcp__workspace__web_fetch": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Tool of the desktop app's `workspace` server, which Theseus does not host; its calls get the generic row."
+    "note": "Tool of the desktop app's `workspace` server, which Theseus does not host; its calls get the generic row.",
+    "notPlanned": true
   },
   "turn-origin:auto_continuation": {
     "status": "handled",
