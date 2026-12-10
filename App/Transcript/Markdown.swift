@@ -240,7 +240,7 @@ enum Markdown {
         case .orderedList, .unorderedList:
           isOrdered = component.kind == .orderedList
           listStart = left
-          left += 33
+          left += 36
         case .listItem(let ordinal):
           // Only an item's first block carries its marker.
           marker = seenItems.insert(component.identity).inserted ? (isOrdered ? "\(ordinal)." : "\u{2022}") : nil
@@ -344,7 +344,7 @@ enum Markdown {
   private static func listLine(_ content: NSMutableAttributedString, marker: String, listStart: CGFloat, left: CGFloat, before: CGFloat, font: NSFont, isOrdered: Bool, style: MarkdownStyle) -> Paragraph {
     let paragraph = TranscriptStyle.paragraph(before: before, indent: left, tail: style.right, lineSpacing: style.lineSpacing)
     paragraph.firstLineHeadIndent = listStart
-    paragraph.tabStops = [NSTextTab(textAlignment: .right, location: listStart + 23), NSTextTab(textAlignment: .left, location: left)]
+    paragraph.tabStops = [NSTextTab(textAlignment: .right, location: listStart + 22), NSTextTab(textAlignment: .left, location: left)]
     // A bullet in the text's own weight reads smaller than the desktop app's.
     let markerFont = isOrdered ? style.font : NSFont.systemFont(ofSize: style.font.pointSize, weight: .heavy)
     content.insert(TranscriptStyle.text("\t\(marker)\t", font: markerFont, color: style.color), at: 0)
