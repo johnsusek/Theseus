@@ -108,6 +108,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     self.thumbnails = thumbnails
     guard content != self.content || thumbnails.version != version else { return }
 
+    // A reload drops the selection, so the icons selected go by what they show and are selected again where they land.
+    let selected = Set(collection.selectionIndexPaths.filter { sections.indices.contains($0.section) && sections[$0.section].entries.indices.contains($0.item) }.map { key(of: entry(at: $0)) })
     self.content = content
     version = thumbnails.version
     pictures = pictures.filter { picture in content.images.contains { $0.id == picture.key } }
@@ -122,6 +124,26 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     collection.reloadData()
     placeholder.isHidden = !sections.isEmpty
     sizeSlider.isHidden = sections.isEmpty
+    guard !selected.isEmpty else { return }
+
+    var kept: Set<IndexPath> = []
+
+    for (section, listed) in sections.enumerated() {
+      for (item, entry) in listed.entries.enumerated() where selected.contains(key(of: entry)) { kept.insert(IndexPath(item: item, section: section)) }
+    }
+
+    collection.selectionIndexPaths = kept
+
+    if kept.count != selected.count { panelControl.refresh() }
+  }
+
+  /// What tells an entry apart from the others across reloads.
+  private func key(of entry: Entry) -> String {
+    switch entry {
+    case .item(let item): "item/" + item.id
+    case .server(let server): "server/" + server.name
+    case .image(let image): "image/" + image.id
+    }
   }
 
   /// Where an image's icon is now. A menu carries the image's id, since the sections can change while the menu is open.
