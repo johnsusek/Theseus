@@ -75,6 +75,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     _ = firstScan
     restoreWindows()
 
+    // A test run hosts its tests in the app, which must not write the real index.
+    guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+
     Task {
       await firstScan.value
       search.start()
