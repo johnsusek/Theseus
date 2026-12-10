@@ -72,7 +72,9 @@ actor SearchIndexer {
   private let index = CSSearchableIndex(name: "Theseus")
   private let cursorURL: URL
   private var cursor: Cursor?
-  private var pending: (sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed])?
+  private var pending: (sources: [SearchSource], triggers: [SearchNamed])?
+  /// The artifacts last given, which a pass indexes again once Spotlight lost them.
+  private var artifacts: [SearchNamed]?
   private var isRunning = false
   let progress: SearchProgress
 
@@ -90,9 +92,12 @@ actor SearchIndexer {
     delegate.onReindex = onReindex
   }
 
-  /// Brings the index up to date with `sources`, and with the artifacts and triggers when given. A call during a pass waits for it.
+  /// Brings the index up to date with `sources` and `triggers`, and with `artifacts`, where nil keeps the last ones given. A call
+  /// during a pass waits for it.
   func update(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]) async {
-    pending = (sources, artifacts ?? pending?.artifacts, triggers)
+    if let artifacts { self.artifacts = artifacts }
+
+    pending = (sources, triggers)
     guard !isRunning else { return }
 
     isRunning = true
@@ -102,20 +107,30 @@ actor SearchIndexer {
       pending = nil
 
       do {
-        try await pass(next.sources, artifacts: next.artifacts, triggers: next.triggers)
+        try await pass(next.sources, triggers: next.triggers)
       } catch {
         log.error("Search stopped indexing: \(error.localizedDescription, privacy: .public)")
       }
     }
   }
 
-  /// Forgets everything indexed, so the next pass rebuilds it all. Spotlight asks for this when it lost the index.
-  func reset() async {
-    do {
-      _ = try await start()
-    } catch {
-      log.error("Search could not reset its index: \(error.localizedDescription, privacy: .public)")
-    }
+  /// Forgets everything indexed. The new cursor's generation is not the index's, so the next pass empties the index and rebuilds it,
+  /// and a pass under way ends at its next save. Spotlight asks for this when it lost the index.
+  func reset() {
+    cursor = Cursor()
+    save()
+  }
+
+  /// Edits the cursor and saves it, unless it was reset since `generation` was read. False then, which ends the pass, so it marks
+  /// nothing as indexed in an index about to be emptied.
+  private func keep(_ generation: String, _ edit: (inout Cursor) -> Void) -> Bool {
+    var current = loadCursor()
+    guard current.generation == generation else { return false }
+
+    edit(&current)
+    cursor = current
+    save()
+    return true
   }
 
   /// Empties the index and tags it with a new generation.
@@ -147,34 +162,41 @@ actor SearchIndexer {
     save()
   }
 
-  private func pass(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]) async throws {
-    var current = loadCursor()
+  /// Spotlight's reset and forget requests change the cursor while a pass waits on Spotlight, so the pass reads the cursor again after
+  /// each wait and saves only its own changes to it.
+  private func pass(_ sources: [SearchSource], triggers: [SearchNamed]) async throws {
     let state = try await spotlight("reading the index's state") { [index] in try? await index.fetchLastClientState() }
+    var generation = loadCursor().generation
 
-    if current.version != SearchText.version || state.map({ String(decoding: $0, as: UTF8.self) }) != current.generation {
-      current = try await start()
+    if loadCursor().version != SearchText.version || state.map({ String(decoding: $0, as: UTF8.self) }) != generation {
+      generation = try await start().generation
     }
 
     let listed = Set(sources.map(\.file.path))
 
     // A transcript gone from disk takes its items along; one not listed because its turn is running keeps them.
-    let gone = current.entries.filter { !listed.contains($0.key) && !FileManager.default.fileExists(atPath: $0.key) }
+    let gone = loadCursor().entries.filter { !listed.contains($0.key) && !FileManager.default.fileExists(atPath: $0.key) }
 
     if !gone.isEmpty {
       let domains = gone.map(\.value.domain)
       try await spotlight("removing deleted conversations") { [index] in try? await index.deleteSearchableItems(withDomainIdentifiers: domains) }
-
-      for path in gone.keys { current.entries[path] = nil }
+      let removed = keep(generation) { cursor in
+        for path in gone.keys { cursor.entries[path] = nil }
+      }
+      guard removed else { return }
     }
 
-    if let artifacts { try await replace(artifacts, domain: "artifacts", built: &current.artifacts) }
+    if let artifacts, let built = try await replace(artifacts, domain: "artifacts", built: loadCursor().artifacts) {
+      guard keep(generation, { $0.artifacts = built }) else { return }
+    }
 
-    try await replace(triggers, domain: "triggers", built: &current.triggers)
-    cursor = current
-    save()
+    if let built = try await replace(triggers, domain: "triggers", built: loadCursor().triggers) {
+      guard keep(generation, { $0.triggers = built }) else { return }
+    }
 
     let stamped = sources.map { ($0, stamp($0)) }
-    let changed = stamped.filter { current.entries[$0.0.file.path]?.stamp != $0.1 }.sorted { $0.0.updatedAt > $1.0.updatedAt }
+    let entries = loadCursor().entries
+    let changed = stamped.filter { entries[$0.0.file.path]?.stamp != $0.1 }.sorted { $0.0.updatedAt > $1.0.updatedAt }
     let alreadyIndexed = stamped.count - changed.count
 
     await MainActor.run { [progress] in
@@ -188,35 +210,38 @@ actor SearchIndexer {
       for (source, _) in batch { items += Self.items(for: source) }
 
       let domains = batch.map(\.0.domain)
-      let state = Data(current.generation.utf8)
+      let state = Data(generation.utf8)
       try await spotlight("clearing \(batch.count) conversations") { [index] in try? await index.deleteSearchableItems(withDomainIdentifiers: domains) }
       index.beginBatch()
       index.indexSearchableItems(items, completionHandler: nil)
       try await spotlight("indexing \(batch.count) conversations") { [index] in try await index.endBatch(withClientState: state) }
 
-      for (source, stamp) in batch { current.entries[source.file.path] = Entry(stamp: stamp, domain: source.domain) }
+      let indexed = keep(generation) { cursor in
+        for (source, stamp) in batch { cursor.entries[source.file.path] = Entry(stamp: stamp, domain: source.domain) }
+      }
+      guard indexed else { return }
 
-      cursor = current
-      save()
       await MainActor.run { [progress, count = batch.count] in progress.done += count }
     }
   }
 
-  /// Replaces a domain's items when what they are built from changed.
-  private func replace(_ named: [SearchNamed], domain: String, built: inout String) async throws {
+  /// Replaces a domain's items when what they are built from is not `built`, and returns what they are built from now. Nil when
+  /// nothing changed or the items could not be indexed.
+  private func replace(_ named: [SearchNamed], domain: String, built: String) async throws -> String? {
     let signature = named.map { "\($0.target.identifier)\u{1}\($0.title)\u{1}\($0.text)" }.joined(separator: "\u{2}")
-    guard signature != built else { return }
+    guard signature != built else { return nil }
 
     let items = named.map { $0.item(domain: domain) }
     try await spotlight("clearing \(domain)") { [index] in try? await index.deleteSearchableItems(withDomainIdentifiers: [domain]) }
 
     do {
       try await spotlight("indexing \(domain)") { [index] in try await index.indexSearchableItems(items) }
-      built = signature
+      return signature
     } catch let stall as SearchStall {
       throw stall
     } catch {
       log.error("Search could not index \(domain, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
     }
   }
 
