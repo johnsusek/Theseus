@@ -1657,12 +1657,14 @@
   "message:auth_status": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine decodes no case for this message type."
+    "note": "ClaudeEngine decodes no case for this message type.",
+    "planned": true
   },
   "message:conversation_reset": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine decodes no case for this message type."
+    "note": "ClaudeEngine decodes no case for this message type.",
+    "planned": true
   },
   "message:prompt_suggestion": {
     "status": "handled",
@@ -1672,7 +1674,8 @@
   "message:rate_limit_event": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine decodes no case for this message type."
+    "note": "ClaudeEngine decodes no case for this message type.",
+    "planned": true
   },
   "message:result": {
     "status": "handled",
@@ -1687,12 +1690,14 @@
   "message:tool_progress": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine decodes no case for this message type."
+    "note": "ClaudeEngine decodes no case for this message type.",
+    "notPlanned": true
   },
   "message:tool_use_summary": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine decodes no case for this message type."
+    "note": "ClaudeEngine decodes no case for this message type.",
+    "notPlanned": true
   },
   "message:user": {
     "status": "handled",
@@ -1794,7 +1799,8 @@
   "origin-key:verifiedLocal": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus does not read it. Seen on 1 local lines."
+    "note": "Theseus does not read it. Seen on 1 local lines.",
+    "notPlanned": true
   },
   "origin-key:verifiedPeerPid": {
     "status": "ignored",
@@ -1889,7 +1895,8 @@
   "record:agent-name": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 28650 local lines."
+    "note": "The history loader skips these lines. Seen on 28650 local lines.",
+    "notPlanned": true
   },
   "record:ai-title": {
     "status": "handled",
@@ -1980,12 +1987,14 @@
   "record:file-history-delta": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 2181 local lines."
+    "note": "The history loader skips these lines. Seen on 2181 local lines.",
+    "notPlanned": true
   },
   "record:file-history-snapshot": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 6198 local lines."
+    "note": "The history loader skips these lines. Seen on 6198 local lines.",
+    "notPlanned": true
   },
   "record:fork-context-ref": {
     "status": "ignored",
@@ -2030,7 +2039,8 @@
   "record:queue-operation": {
     "status": "ignored",
     "importance": "common",
-    "note": "The history loader skips these lines. Seen on 19130 local lines."
+    "note": "The history loader skips these lines. Seen on 19130 local lines.",
+    "notPlanned": true
   },
   "record:relocated": {
     "status": "ignored",
@@ -2075,7 +2085,8 @@
   "record:worktree-state": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "The history loader skips these lines. Seen on 63 local lines."
+    "note": "The history loader skips these lines. Seen on 63 local lines.",
+    "planned": true
   },
   "sentence:finishedSessions": {
     "status": "pinned",
@@ -5846,7 +5857,8 @@
   "turn-origin:system": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Seen on 1 local lines, on a meta prompt the CLI adds. Theseus does not read it."
+    "note": "Seen on 1 local lines, on a meta prompt the CLI adds. Theseus does not read it.",
+    "notPlanned": true
   },
   "turn-origin:task_notification": {
     "status": "handled",
