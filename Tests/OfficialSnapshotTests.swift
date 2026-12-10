@@ -44,7 +44,7 @@ struct OfficialSnapshotTests {
   @Test func pinnedWordingStillShips() {
     for (item, entry) in classification.sorted(by: { $0.key < $1.key }) where entry.status == "pinned" && !ships(item) {
       let missing = snapshot.missingWording[item]?.map { "\"\($0)\"" }.joined(separator: ", ") ?? "the whole matcher"
-      Issue.record("\(item): desktop app \(snapshot.desktop) or Claude Code \(snapshot.cli) no longer has \(missing). Update the matcher in ClaudeEngine's EnglishMarkers.swift and its test, then rescan.")
+      Issue.record("\(item): desktop app \(snapshot.desktop) or Claude Code \(snapshot.cli) no longer has \(missing). Update the matcher in ClaudeWorkspace's EnglishMarkers.swift and its test, then rescan.")
     }
   }
 

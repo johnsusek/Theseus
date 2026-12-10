@@ -1,9 +1,9 @@
-"""Reads the official wording ClaudeEngine's EnglishMarkers matches, straight from its Swift source, and checks the bundles still ship it."""
+"""Reads the official wording EnglishMarkers matches, straight from its Swift source, and checks the bundles still ship it."""
 
 import re
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parents[3] / "ClaudeEngine/Sources/ClaudeEngine/History/EnglishMarkers.swift"
+SOURCE = Path(__file__).resolve().parents[2] / "Packages/ClaudeWorkspace/Sources/ClaudeWorkspace/Transcript/EnglishMarkers.swift"
 BUNDLES = {"Claude Code": "cli", "The desktop app": "desktop"}
 REGEX = re.compile(r"of: /((?:\\.|[^/\\\n])+)/\)")
 STRING = re.compile(r"\"((?:\\.|[^\"\\\n])*)\"")
