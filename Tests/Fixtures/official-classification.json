@@ -1195,177 +1195,212 @@
   "hook:ConfigChange": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:CwdChanged": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:DirectoryAdded": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:Elicitation": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:ElicitationResult": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:FileChanged": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:InstructionsLoaded": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:Interrupt": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:MessageDisplay": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:Notification": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PermissionDenied": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PermissionRequest": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PostCompact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PostModelSwitch": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PostToolBatch": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PostToolUse": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "planned": true
   },
   "hook:PostToolUseFailure": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PreCompact": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PreModelSwitch": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PreSkillShellCommand": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:PreToolUse": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:SessionEnd": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:SessionStart": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:Setup": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:Stop": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "planned": true
   },
   "hook:StopFailure": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:SubagentStart": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:SubagentStop": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:TaskCompleted": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:TaskCreated": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:TeammateIdle": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:UserPromptExpansion": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:UserPromptSubmit": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:WorktreeCreate": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "hook:WorktreeRemove": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI."
+    "note": "ClaudeEngine registers no SDK hook callbacks; hooks from settings files run inside the CLI.",
+    "notPlanned": true
   },
   "init:additionalDirectories": {
     "status": "handled",
