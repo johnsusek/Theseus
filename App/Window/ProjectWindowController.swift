@@ -807,7 +807,7 @@ final class ProjectSplitController: NSSplitViewController {
   init(projects: WindowProjects, column: ProjectColumn, hasSidebar: Bool, servers: WindowServers, runner: PreviewServers) {
     self.projects = projects
     self.hasSidebar = hasSidebar
-    slot = ConversationSlot(project: projects.shown.project, servers: servers, runner: runner)
+    slot = ConversationSlot(servers: servers, runner: runner)
     columns = SidebarColumns(column: column, container: projects.shown.container)
     sidebarItem = NSSplitViewItem(sidebarWithViewController: columns)
     contentItem = NSSplitViewItem(viewController: slot)
@@ -831,11 +831,8 @@ final class ProjectSplitController: NSSplitViewController {
     sidebarItem.maximumThickness = Self.sidebarWidths.upperBound + span
   }
 
-  /// Puts the lists of the project on screen in the sidebar, and its Viewer width in the slot.
-  func showShownProject() {
-    columns.show(shown.container)
-    slot.viewerSplit.project = shown.project
-  }
+  /// Puts the lists of the project on screen in the sidebar.
+  func showShownProject() { columns.show(shown.container) }
 
   /// View > Show Projects and Hide Projects.
   @objc func toggleProjects(_ sender: Any?) { showProjects(!projects.showsColumn) }

@@ -10,8 +10,8 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
   let viewerSplit: ViewerSplit
   private let panelView: PanelView
 
-  init(project: URL, servers: WindowServers, runner: PreviewServers) {
-    viewerSplit = ViewerSplit(project: project)
+  init(servers: WindowServers, runner: PreviewServers) {
+    viewerSplit = ViewerSplit()
     panel = BottomPanel(servers: servers, runner: runner)
     panelView = PanelView(panel: panel)
     servers.panel = panel

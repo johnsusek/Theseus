@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 
 /// Whether each session had its Viewer open, kept across launches. What a new session shows before its
 /// process has started is held in memory and saved once the session has an id.
@@ -38,18 +38,5 @@ import AppKit
     for (name, value) in unsaved { store(value, for: name, session: id) }
 
     unsaved = [:]
-  }
-}
-
-extension NSWindow {
-  /// Widens the window by `delta` to its right, or narrows it for a negative one, as far as its screen allows and staying on it. A right
-  /// panel that opens or closes this way leaves the conversation and the session sidebar their widths.
-  func widen(by delta: Double) {
-    guard let visible = (screen ?? NSScreen.main)?.visibleFrame else { return }
-
-    var frame = frame
-    frame.size.width = min(frame.width + delta, visible.width)
-    frame.origin.x = max(visible.minX, min(frame.origin.x, visible.maxX - frame.width))
-    setFrame(frame, display: true)
   }
 }

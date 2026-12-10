@@ -1,8 +1,9 @@
 import AppKit
 
-/// The conversation with the Viewer's panel at its right, above the bottom panel. The project keeps the width its Viewer's divider was
-/// last dragged to in any of its windows, and opens at 720 until then. The window grows and shrinks with the Viewer so the conversation keeps its width, and a window too narrow for both hides the
-/// Viewer and brings it back as it widens. Narrowing the window takes from a conversation wider than its transcript's column before the Viewer.
+/// The conversation with the Viewer's panel at its right, above the bottom panel. The Viewer opens wide enough for a transcript-width
+/// column and its margins, and the window grows and shrinks with it so the conversation keeps its width; a window too narrow for both
+/// hides the Viewer and brings it back as it widens. Narrowing the window takes from a conversation wider than its transcript's column
+/// before the Viewer.
 final class ViewerSplit: NSSplitViewController {
   /// Holds the conversation on screen.
   let holder = NSView()
@@ -11,25 +12,14 @@ final class ViewerSplit: NSSplitViewController {
   private let conversationItem: NSSplitViewItem
   private let viewerItem: NSSplitViewItem
   private var hasAppeared = false
-  private static let widthsKey = "ViewerWidths"
-  /// The project whose Viewer width the panel takes, which follows the window's project on screen.
-  var project: URL
-  /// The width the Viewer's divider was last dragged to in this project.
-  private var viewerWidth: Double {
-    get { UserDefaults.standard.dictionary(forKey: Self.widthsKey)?[project.path] as? Double ?? 720 }
-    set {
-      var widths = UserDefaults.standard.dictionary(forKey: Self.widthsKey) ?? [:]
-      widths[project.path] = newValue
-      UserDefaults.standard.set(widths, forKey: Self.widthsKey)
-    }
-  }
-  /// Set while this class moves the divider or collapses the panel, so only a drag sets `viewerWidth`.
+  /// The width the Viewer opens at: a transcript-width column and its margins.
+  private let preferredWidth = TranscriptStyle.columnWidth + 2 * TranscriptStyle.columnMargin
+  /// Set while this class moves the divider, so its own move during a live resize doesn't count as the window narrowing.
   private var isPlacing = false
   /// The Viewer's width after the last resize, which a narrowing window gives back while the conversation has room to spare.
   private var lastViewerWidth = 0.0
 
-  init(project: URL) {
-    self.project = project
+  init() {
     conversation.view = holder
     conversationItem = NSSplitViewItem(viewController: conversation)
     viewerItem = NSSplitViewItem(viewController: panel)
@@ -49,41 +39,45 @@ final class ViewerSplit: NSSplitViewController {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ViewerSplit is built in code") }
 
-  /// A window that opens with the Viewer shown takes its saved frame after the panel opened, and the panel takes up the difference;
-  /// it goes back to the width last dragged in this project.
+  /// A window that opens with the Viewer shown takes its saved frame after the panel opened; the Viewer goes back to its preferred width
+  /// and the conversation takes the rest.
   override func viewDidAppear() {
     super.viewDidAppear()
     guard !hasAppeared else { return }
 
     hasAppeared = true
+
+    if !viewerItem.isCollapsed { place(conversationWidth: splitView.bounds.width - preferredWidth - splitView.dividerThickness) }
+  }
+
+  /// Moves the divider so the conversation is `conversationWidth` wide, short of squeezing the Viewer under its minimum.
+  private func place(conversationWidth: Double) {
     isPlacing = true
     defer { isPlacing = false }
 
-    if !viewerItem.isCollapsed { placeDivider() }
+    let limit = splitView.bounds.width - splitView.dividerThickness - viewerItem.minimumThickness
+    splitView.setPosition(max(conversationItem.minimumThickness, min(conversationWidth, limit)), ofDividerAt: 0)
   }
 
-  private func placeDivider() { splitView.setPosition(splitView.bounds.width - viewerWidth - splitView.dividerThickness, ofDividerAt: 0) }
-
-  /// Puts the view of `viewer`, while it shows attached, in the panel at the width last dragged in this project, or closes the panel.
-  /// The window grows or shrinks to its right by the change in the panel's width, as far as its screen allows, so the conversation keeps
-  /// its width.
+  /// Puts the view of `viewer`, while it shows attached, in the panel, or closes the panel. A closed panel opens at its preferred width
+  /// and the window grows to its right by that much, as far as its screen allows, so the conversation keeps its width.
   func showViewer(_ viewer: Viewer?) {
     guard let viewer, let controller = viewer.attachedController else { return closeViewer() }
     guard controller !== panel.children.first else { return }
 
-    isPlacing = true
-    defer { isPlacing = false }
     panel.show(controller)
-    guard viewerItem.isCollapsed else {
-      view.window?.widen(by: viewerWidth - panel.view.frame.width)
-      splitView.layoutSubtreeIfNeeded()
-      return placeDivider()
-    }
+    guard viewerItem.isCollapsed else { return }
 
-    view.window?.widen(by: viewerWidth + splitView.dividerThickness)
+    // The frame and width are taken before the panel opens, in case opening it resizes the window too.
+    let frame = view.window?.frame
+    let width = holder.frame.width
+
     viewerItem.isCollapsed = false
+
+    if let frame { resize(from: frame, by: preferredWidth + splitView.dividerThickness) }
+
     splitView.layoutSubtreeIfNeeded()
-    placeDivider()
+    place(conversationWidth: width)
   }
 
   /// Empties the panel even while a narrow window has collapsed it, so widening the window doesn't bring back what was closed.
@@ -91,17 +85,26 @@ final class ViewerSplit: NSSplitViewController {
     panel.show(nil)
     guard !viewerItem.isCollapsed else { return }
 
+    let frame = view.window?.frame
     let width = panel.view.frame.width + splitView.dividerThickness
 
-    isPlacing = true
-    defer { isPlacing = false }
     viewerItem.isCollapsed = true
-    view.window?.widen(by: -width)
+
+    if let frame { resize(from: frame, by: -width) }
   }
 
-  /// Any resize, a collapse included, shows or hides the Viewer's controls in the toolbar. Only a mouse drag of the divider sets
-  /// `viewerWidth`: opening the panel first lays it out at its narrowest in a later layout pass, after `isPlacing` is cleared, and resizing
-  /// the window squeezes it, and neither is a width anyone chose.
+  /// Sets the window to `frame` widened by `delta` to its right, or narrowed for a negative one, within its screen's visible frame and
+  /// shifted left when it would run off it.
+  private func resize(from frame: NSRect, by delta: Double) {
+    guard let window = view.window, let visible = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+
+    var target = frame
+    target.size.width = min(frame.width + delta, visible.width)
+    target.origin.x = max(visible.minX, min(frame.minX, visible.maxX - target.width))
+    window.setFrame(target, display: true)
+  }
+
+  /// Any resize, a collapse included, shows or hides the Viewer's controls in the toolbar.
   override func splitViewDidResizeSubviews(_ notification: Notification) {
     super.splitViewDidResizeSubviews(notification)
 
@@ -110,17 +113,13 @@ final class ViewerSplit: NSSplitViewController {
     if !isPlacing, !viewerItem.isCollapsed, view.window?.inLiveResize == true { keepViewerWhileNarrowing() }
 
     lastViewerWidth = panel.view.frame.width
-
-    guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, !isPlacing, !viewerItem.isCollapsed, NSApp.currentEvent?.type == .leftMouseDragged, view.window?.inLiveResize == false else { return }
-
-    viewerWidth = panel.view.frame.width
   }
 
   /// The window's resize squeezes the Viewer first; while the conversation is wider than the transcript's column and its margins, the
   /// divider moves left to hand the Viewer back the width it lost.
   private func keepViewerWhileNarrowing() {
     let width = panel.view.frame.width
-    let spare = holder.frame.width - TranscriptStyle.columnWidth - 2 * TranscriptStyle.columnMargin
+    let spare = holder.frame.width - preferredWidth
     guard width < lastViewerWidth, spare > 0 else { return }
 
     isPlacing = true
