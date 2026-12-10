@@ -37,9 +37,6 @@ struct SearchSource: Sendable {
   var updatedAt: Date
   /// Its subagents at every depth.
   var agents: [Agent]
-  /// The session's domain: its project's folder under `~/.claude/projects`, then its id. Deleting the project's folder name as a domain
-  /// removes every session in it.
-  var domain: String { "\(file.deletingLastPathComponent().lastPathComponent).\(id)" }
 }
 
 /// How far the first pass over the transcripts has come, for the results popover.
@@ -52,21 +49,28 @@ final class SearchProgress {
 
 /// Keeps the Core Spotlight index in step with the transcripts on disk, artifacts and triggers. Each pass reads only the transcripts
 /// that changed since the last one, newest first, and saves where it got to after every batch, so a quit mid-pass resumes there.
+/// Items are replaced in place by identifier and only the ones a build no longer has are removed, because removing by domain can take
+/// corespotlightd minutes.
 actor SearchIndexer {
   private struct Cursor: Codable {
     var version = SearchText.version
     /// Also the index's client state, so an index Spotlight reset or rebuilt is noticed.
     var generation = String(UUID().uuidString.prefix(8))
-    /// Each indexed transcript's stamp and domain, by its path.
+    /// Each indexed transcript's stamp and items, by its path.
     var entries: [String: Entry] = [:]
-    /// What the artifact and trigger items were last built from.
-    var artifacts = ""
-    var triggers = ""
+    var artifacts = Built()
+    var triggers = Built()
   }
 
   private struct Entry: Codable {
     var stamp: String
-    var domain: String
+    var ids: [String]
+  }
+
+  /// What the artifact or trigger items were last built from, and their identifiers.
+  private struct Built: Codable {
+    var signature = ""
+    var ids: [String] = []
   }
 
   private let index = CSSearchableIndex(name: "Theseus")
@@ -136,27 +140,23 @@ actor SearchIndexer {
   /// Empties the index and tags it with a new generation.
   private func start() async throws -> Cursor {
     let fresh = Cursor()
-    let state = Data(fresh.generation.utf8)
     cursor = fresh
     try await spotlight("emptying the index") { [index] in try? await index.deleteAllSearchableItems() }
-    index.beginBatch()
-    try await spotlight("tagging the index") { [index] in try await index.endBatch(withClientState: state) }
+    try await write([], removing: [], generation: fresh.generation, call: "tagging the index")
     save()
     return fresh
   }
 
-  /// Forgets the sessions of the items Spotlight could not keep, so the next pass indexes them again.
+  /// Marks what built the items Spotlight could not keep as changed, so the next pass indexes them again.
   func forget(_ identifiers: [String]) {
     var current = loadCursor()
-    let sessions = Set(identifiers.compactMap { identifier -> String? in
-      if case .turn(let session, _, _) = SearchTarget(identifier: identifier) { session } else { nil }
-    })
+    let lost = Set(identifiers)
 
-    current.entries = current.entries.filter { entry in !sessions.contains { entry.value.domain.hasSuffix(".\($0)") } }
+    for (path, entry) in current.entries where entry.ids.contains(where: lost.contains) { current.entries[path]?.stamp = "" }
 
-    if identifiers.contains(where: { $0.hasPrefix("artifact/") }) { current.artifacts = "" }
+    if current.artifacts.ids.contains(where: lost.contains) { current.artifacts.signature = "" }
 
-    if identifiers.contains(where: { $0.hasPrefix("trigger/") }) { current.triggers = "" }
+    if current.triggers.ids.contains(where: lost.contains) { current.triggers.signature = "" }
 
     cursor = current
     save()
@@ -178,19 +178,18 @@ actor SearchIndexer {
     let gone = loadCursor().entries.filter { !listed.contains($0.key) && !FileManager.default.fileExists(atPath: $0.key) }
 
     if !gone.isEmpty {
-      let domains = gone.map(\.value.domain)
-      try await spotlight("removing deleted conversations") { [index] in try? await index.deleteSearchableItems(withDomainIdentifiers: domains) }
+      try await write([], removing: gone.values.flatMap(\.ids), generation: generation, call: "removing \(gone.count) deleted conversations")
       let removed = keep(generation) { cursor in
         for path in gone.keys { cursor.entries[path] = nil }
       }
       guard removed else { return }
     }
 
-    if let artifacts, let built = try await replace(artifacts, domain: "artifacts", built: loadCursor().artifacts) {
+    if let artifacts, let built = try await replace(artifacts, kind: "artifacts", built: loadCursor().artifacts, generation: generation) {
       guard keep(generation, { $0.artifacts = built }) else { return }
     }
 
-    if let built = try await replace(triggers, domain: "triggers", built: loadCursor().triggers) {
+    if let built = try await replace(triggers, kind: "triggers", built: loadCursor().triggers, generation: generation) {
       guard keep(generation, { $0.triggers = built }) else { return }
     }
 
@@ -206,18 +205,23 @@ actor SearchIndexer {
 
     for batch in stride(from: 0, to: changed.count, by: 20).map({ Array(changed[$0..<min($0 + 20, changed.count)]) }) {
       var items: [CSSearchableItem] = []
+      var ids: [String: [String]] = [:]
 
-      for (source, _) in batch { items += Self.items(for: source) }
+      for (source, _) in batch {
+        let built = Self.items(for: source)
+        items += built
+        ids[source.file.path] = built.map(\.uniqueIdentifier)
+      }
 
-      let domains = batch.map(\.0.domain)
-      let state = Data(generation.utf8)
-      try await spotlight("clearing \(batch.count) conversations") { [index] in try? await index.deleteSearchableItems(withDomainIdentifiers: domains) }
-      index.beginBatch()
-      index.indexSearchableItems(items, completionHandler: nil)
-      try await spotlight("indexing \(batch.count) conversations") { [index] in try await index.endBatch(withClientState: state) }
+      let previous = loadCursor().entries
+      let stale = batch.flatMap { source, _ in
+        let kept = Set(ids[source.file.path] ?? [])
+        return (previous[source.file.path]?.ids ?? []).filter { !kept.contains($0) }
+      }
+      try await write(items, removing: stale, generation: generation, call: "indexing \(batch.count) conversations")
 
       let indexed = keep(generation) { cursor in
-        for (source, stamp) in batch { cursor.entries[source.file.path] = Entry(stamp: stamp, domain: source.domain) }
+        for (source, stamp) in batch { cursor.entries[source.file.path] = Entry(stamp: stamp, ids: ids[source.file.path] ?? []) }
       }
       guard indexed else { return }
 
@@ -225,24 +229,37 @@ actor SearchIndexer {
     }
   }
 
-  /// Replaces a domain's items when what they are built from is not `built`, and returns what they are built from now. Nil when
-  /// nothing changed or the items could not be indexed.
-  private func replace(_ named: [SearchNamed], domain: String, built: String) async throws -> String? {
+  /// Replaces the artifact or trigger items when what they are built from is not `built`, and returns what they are built from now.
+  /// Nil when nothing changed or the items could not be indexed.
+  private func replace(_ named: [SearchNamed], kind: String, built: Built, generation: String) async throws -> Built? {
     let signature = named.map { "\($0.target.identifier)\u{1}\($0.title)\u{1}\($0.text)" }.joined(separator: "\u{2}")
-    guard signature != built else { return nil }
+    guard signature != built.signature else { return nil }
 
-    let items = named.map { $0.item(domain: domain) }
-    try await spotlight("clearing \(domain)") { [index] in try? await index.deleteSearchableItems(withDomainIdentifiers: [domain]) }
+    let items = named.map(\.item)
+    let ids = items.map(\.uniqueIdentifier)
+    let kept = Set(ids)
 
     do {
-      try await spotlight("indexing \(domain)") { [index] in try await index.indexSearchableItems(items) }
-      return signature
+      try await write(items, removing: built.ids.filter { !kept.contains($0) }, generation: generation, call: "indexing \(kind)")
+      return Built(signature: signature, ids: ids)
     } catch let stall as SearchStall {
       throw stall
     } catch {
-      log.error("Search could not index \(domain, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      log.error("Search could not index \(kind, privacy: .public): \(error.localizedDescription, privacy: .public)")
       return nil
     }
+  }
+
+  /// Indexes `items` and removes the items with the `stale` identifiers in one batch, which tags the index with `generation`.
+  private func write(_ items: [CSSearchableItem], removing stale: [String], generation: String, call: String) async throws {
+    let state = Data(generation.utf8)
+    index.beginBatch()
+
+    if !stale.isEmpty { index.deleteSearchableItems(withIdentifiers: stale, completionHandler: nil) }
+
+    if !items.isEmpty { index.indexSearchableItems(items, completionHandler: nil) }
+
+    try await spotlight(call) { [index] in try await index.endBatch(withClientState: state) }
   }
 
   /// The sizes and dates of the session's transcript files and its title, which change whenever what it shows could.
@@ -284,7 +301,7 @@ actor SearchIndexer {
           attributes.setValue(source.project.path as NSString, forCustomKey: SearchKey.project)
           attributes.setValue(identifier as NSString, forCustomKey: SearchKey.id)
           attributes.setValue(text as NSString, forCustomKey: SearchKey.text)
-          let item = CSSearchableItem(uniqueIdentifier: identifier, domainIdentifier: source.domain, attributeSet: attributes)
+          let item = CSSearchableItem(uniqueIdentifier: identifier, domainIdentifier: nil, attributeSet: attributes)
           item.expirationDate = .distantFuture
           return item
         }
@@ -349,7 +366,7 @@ struct SearchNamed: Sendable {
   var title: String
   var text: String
 
-  func item(domain: String) -> CSSearchableItem {
+  var item: CSSearchableItem {
     let attributes = CSSearchableItemAttributeSet(contentType: .text)
     attributes.title = title
     attributes.textContent = text
@@ -358,7 +375,7 @@ struct SearchNamed: Sendable {
     attributes.setValue(project.path as NSString, forCustomKey: SearchKey.project)
     attributes.setValue(target.identifier as NSString, forCustomKey: SearchKey.id)
     attributes.setValue(String(text.prefix(SearchText.partLimit)) as NSString, forCustomKey: SearchKey.text)
-    let item = CSSearchableItem(uniqueIdentifier: target.identifier, domainIdentifier: domain, attributeSet: attributes)
+    let item = CSSearchableItem(uniqueIdentifier: target.identifier, domainIdentifier: nil, attributeSet: attributes)
     item.expirationDate = .distantFuture
     return item
   }
