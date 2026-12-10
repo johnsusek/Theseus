@@ -3,10 +3,12 @@ import Foundation
 
 /// An FSEvents stream over some paths that hands each batch of changed paths to `onChange`. It stops when released.
 final class FolderWatch: @unchecked Sendable {
+  let paths: [String]
   private var stream: FSEventStreamRef?
   private let onChange: @Sendable ([String]) -> Void
 
   init?(_ paths: [String], latency: Double = 0.3, onChange: @escaping @Sendable ([String]) -> Void) {
+    self.paths = paths
     self.onChange = onChange
     var context = FSEventStreamContext(version: 0, info: nil, retain: nil, release: nil, copyDescription: nil)
     context.info = Unmanaged.passUnretained(self).toOpaque()

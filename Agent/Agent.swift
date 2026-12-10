@@ -98,14 +98,18 @@ actor Agent {
     watchFiles(watched)
   }
 
-  /// Keeps one FSEvents stream per active file trigger.
+  /// Keeps one FSEvents stream per active file trigger, on the path its file names now.
   private func watchFiles(_ files: [String: TriggerFile]) {
-    for path in fileWatches.keys where files[path] == nil { fileWatches[path] = nil }
+    let targets = files.compactMapValues { file -> String? in
+      guard case .file(let target) = file.event else { return nil }
 
-    for (path, file) in files where fileWatches[path] == nil {
-      guard case .file(let target) = file.event else { continue }
+      return target.path
+    }
 
-      fileWatches[path] = FolderWatch([target.path]) { [weak self] changed in Task { await self?.changed(path, changed) } }
+    for (path, watch) in fileWatches where watch.paths.first != targets[path] { fileWatches[path] = nil }
+
+    for (path, target) in targets where fileWatches[path] == nil {
+      fileWatches[path] = FolderWatch([target]) { [weak self] changed in Task { await self?.changed(path, changed) } }
     }
   }
 
