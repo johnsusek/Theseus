@@ -48,10 +48,10 @@ struct HistoryListTests {
     #expect(listing([app]).recent.map(\.id) == ["a"])
   }
 
-  @Test func listsFiveProjectsNewestFirst() {
-    let projects = (1...7).map { project("p\($0)", [("s\($0)", Double($0))]) }
+  @Test func listsTenProjectsNewestFirst() {
+    let projects = (1...12).map { project("p\($0)", [("s\($0)", Double($0))]) }
 
-    #expect(listing(projects.reversed()).projects.map(\.name) == ["p1", "p2", "p3", "p4", "p5"])
+    #expect(listing(projects.reversed()).projects.map(\.name) == (1...10).map { "p\($0)" })
   }
 
   @Test func leavesOutProjectsWithoutSessionsOrFolders() {

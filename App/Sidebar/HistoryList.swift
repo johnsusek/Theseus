@@ -4,7 +4,7 @@ import Foundation
 /// What the History menu lists: the projects last active, the newest sessions of every project, and the sessions before those from
 /// the last week, by day.
 struct HistoryListing {
-  static let projectCount = 5
+  static let projectCount = 10
   static let sessionCount = 20
   static let dayCount = 7
 
