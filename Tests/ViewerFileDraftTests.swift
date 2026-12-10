@@ -46,6 +46,19 @@ struct ViewerFileDraftTests {
     }
   }
 
+  @Test func rejectsTextLargerThanTheEditorTakes() throws {
+    try withFolder { folder in
+      let file = folder.appending(path: "build.log")
+      try Data(repeating: 0x61, count: Int(ViewerFileDraft.sizeLimit)).write(to: file)
+
+      #expect(try ViewerFileDraft(contentsOf: file).text.utf8.count == Int(ViewerFileDraft.sizeLimit))
+
+      try Data(repeating: 0x61, count: Int(ViewerFileDraft.sizeLimit) + 1).write(to: file)
+
+      #expect(throws: ViewerFileDraft.Failure.unsupported) { try ViewerFileDraft(contentsOf: file) }
+    }
+  }
+
   @Test(.enabled(if: UTType(filenameExtension: "svg") == .svg))
   func rejectsKnownMediaEvenWhenItIsUTF8() throws {
     try withFolder { folder in

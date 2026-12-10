@@ -40,6 +40,9 @@ final class ViewerFileDraft {
 
   private static let bom = Data([0xEF, 0xBB, 0xBF])
   private static let sampleLimit = 4096
+  /// The largest file the editor takes, since it reads the whole file on the main thread. A larger one is unsupported, which the
+  /// Viewer shows with Quick Look.
+  static let sizeLimit: off_t = 4 << 20
   let url: URL
   var text: String
   private var baseline: Snapshot
@@ -115,6 +118,8 @@ final class ViewerFileDraft {
 
   private static func snapshot(at url: URL) throws -> Snapshot {
     let (destination, handle, before) = try openFile(at: url)
+    guard before.st_size <= sizeLimit else { throw Failure.unsupported }
+
     var bytes = try handle.read(upToCount: sampleLimit) ?? Data()
     guard hasTextBytes(bytes) else { throw Failure.unsupported }
 
