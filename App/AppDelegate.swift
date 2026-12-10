@@ -332,10 +332,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Task {
       await firstScan.value
 
+      var placed: [NSPoint] = []
+
       // Only the shown project gets a conversation, since a blank one starts a process.
       for (host, entry) in restoring where windows.contains(where: { $0 === host }) {
         host.showProject(host.projects.holding(URL(filePath: entry.shown, directoryHint: .isDirectory)) ?? host.projects.shown)
-        host.window?.setFrame(entry.frame, display: false)
+        var frame = entry.frame
+
+        // A window saved on top of another steps down and right, so neither hides the other.
+        while placed.contains(frame.origin) { frame.origin = NSPoint(x: frame.minX + 24, y: frame.minY - 24) }
+
+        placed.append(frame.origin)
+        host.window?.setFrame(frame, display: false)
 
         if entry.showsProjects { host.restoreProjectsColumn() }
 
