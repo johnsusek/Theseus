@@ -19,6 +19,8 @@ final class SearchRun {
   private(set) var typed = ""
   private(set) var words: [String] = []
   private(set) var found = Found()
+  /// Whether a query is still running, so the popover can show a spinner before its first results.
+  private(set) var isSearching = false
   var scope = Scope(rawValue: UserDefaults.standard.integer(forKey: SearchRun.scopeKey)) ?? .project {
     didSet { UserDefaults.standard.set(scope.rawValue, forKey: Self.scopeKey) }
   }
@@ -40,9 +42,12 @@ final class SearchRun {
     words = SearchResults.words(typed)
 
     guard !words.isEmpty else {
+      isSearching = false
       found = Found()
       return
     }
+
+    isSearching = true
 
     let project = project
     var roots = Set<URL>()
@@ -72,6 +77,7 @@ final class SearchRun {
 
       guard !Task.isCancelled, let self else { return }
 
+      isSearching = false
       found = Found(typed: typed, groups: SearchResults.groups(hits, project: project))
     }
   }

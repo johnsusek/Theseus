@@ -9,6 +9,7 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     case header(String)
     case result(SearchGroup)
     case note(String)
+    case loading
     case showAll
   }
 
@@ -66,7 +67,7 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     popover.behavior = .semitransient
     popover.animates = false
 
-    keepCurrent(self) { search in search.show(search.run.found, indexing: search.run.progress.isIndexing) }
+    keepCurrent(self) { search in search.show(search.run.found, indexing: search.run.progress.isIndexing, searching: search.run.isSearching) }
   }
 
   /// Puts the keyboard in the field, for Edit > Find > Search All Projects and View > Search.
@@ -83,14 +84,19 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     if run.words.isEmpty { popover.close() }
   }
 
-  /// The first ten results with the window's project first, then Show All Results. The indexing line or No Results stands in when there are none.
-  private func show(_ found: SearchRun.Found, indexing: Bool) {
+  /// The first ten results with the window's project first, then Show All Results. A spinner, the indexing line or No Results
+  /// stands in when there are none. The popover opens with the spinner while a query's first results are still coming.
+  private func show(_ found: SearchRun.Found, indexing: Bool, searching: Bool) {
     let shown = found.groups.prefix(Self.limit)
     let here = shown.filter { $0.project == run.project }.map(Line.result)
     let other = shown.filter { $0.project != run.project }.map(Line.result)
     var note: [Line] = []
 
-    if shown.isEmpty { note = [.note(indexing ? String(localized: .searchIndexing(done: run.progress.done.formatted(), total: run.progress.total.formatted())) : String(localized: .searchNoResults))] }
+    if shown.isEmpty, searching {
+      note = [.loading]
+    } else if shown.isEmpty {
+      note = [.note(indexing ? String(localized: .searchIndexing(done: run.progress.done.formatted(), total: run.progress.total.formatted())) : String(localized: .searchNoResults))]
+    }
 
     let selected = table.selectedRow
     lines = here + (other.isEmpty ? [] : [.header(String(localized: .searchOtherProjects))] + other) + note + [.showAll]
@@ -98,11 +104,19 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     let height = (0..<lines.count).reduce(0) { $0 + tableView(table, heightOfRow: $1) }
     popover.contentSize = NSSize(width: Self.width, height: min(height + 12, 440))
 
+    if searching, !run.typed.isEmpty, run.typed != pickedTyped { showPopover() }
+
     guard found.typed != listedTyped else { return select(lines.indices.contains(selected) && isPickable(lines[selected]) ? selected : -1) }
 
     listedTyped = found.typed
     select(lines.firstIndex { isPickable($0) } ?? -1)
-    guard !found.typed.isEmpty, found.typed != pickedTyped, !popover.isShown, !host.showsSearchList, item.searchField.window != nil else { return }
+    guard !found.typed.isEmpty, found.typed != pickedTyped else { return }
+
+    showPopover()
+  }
+
+  private func showPopover() {
+    guard !popover.isShown, !host.showsSearchList, item.searchField.window != nil else { return }
 
     popover.show(relativeTo: item.searchField.bounds, of: item.searchField, preferredEdge: .minY)
   }
@@ -133,7 +147,7 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
 
       // Down brings back the last results a pick or Esc closed.
       if !popover.isShown, !run.words.isEmpty, commandSelector == #selector(NSResponder.moveDown(_:)) {
-        popover.show(relativeTo: item.searchField.bounds, of: item.searchField, preferredEdge: .minY)
+        showPopover()
         return true
       }
 
@@ -155,6 +169,8 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     case #selector(NSResponder.cancelOperation(_:)):
       guard popover.isShown else { return false }
 
+      // A query still running must not open it again.
+      pickedTyped = lastTyped
       popover.close()
       return true
     default:
@@ -165,7 +181,7 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
   private func isPickable(_ line: Line) -> Bool {
     switch line {
     case .result, .showAll: true
-    case .header, .note: false
+    case .header, .note, .loading: false
     }
   }
 
@@ -209,6 +225,16 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     switch lines[row] {
     case .header(let text): cell.show(icon: nil, title: NSAttributedString(string: text, attributes: [.font: NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor]), detail: "")
     case .note(let text): cell.show(icon: nil, title: NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.tertiaryLabelColor]), detail: "")
+    case .loading:
+      let spinner = NSProgressIndicator()
+      spinner.style = .spinning
+      spinner.controlSize = .small
+      spinner.startAnimation(nil)
+      let row = NSView()
+      spinner.translatesAutoresizingMaskIntoConstraints = false
+      row.addSubview(spinner)
+      NSLayoutConstraint.activate([spinner.centerXAnchor.constraint(equalTo: row.centerXAnchor), spinner.centerYAnchor.constraint(equalTo: row.centerYAnchor)])
+      return row
     case .showAll: cell.show(icon: nil, title: NSAttributedString(string: String(localized: .searchShowAll), attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: NSColor.labelColor]), detail: "\u{2318}\u{21A9}")
     case .result(let group):
       let title = group.title.split(whereSeparator: \.isNewline).first.map(String.init) ?? group.title
