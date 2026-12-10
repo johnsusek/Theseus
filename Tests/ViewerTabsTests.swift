@@ -49,6 +49,16 @@ import Testing
     #expect(tabs.fromHome.isEmpty)
   }
 
+  @Test func theFirstItemOpenedWhileAPinnedTabShowsTakesTheStartPagesPlace() {
+    var tabs = ViewerTabs()
+
+    tabs.group.open(TabItem(id: "pin", title: "pin", isPinned: true))
+    tabs.group.move("pin", to: 0)
+    tabs.open(tab("a"))
+    #expect(ids(tabs) == ["pin", "a"])
+    #expect(tabs.selection == "a")
+  }
+
   @Test func anItemOpenedInTheBackgroundLeavesTheStartPage() {
     var tabs = ViewerTabs()
 

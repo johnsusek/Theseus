@@ -31,7 +31,10 @@ struct ViewerTabs {
   mutating func open(_ item: TabItem, selecting: Bool = true) {
     closed.removeAll { $0 == item.id }
 
-    guard selecting, isHomeSelected, !contains(item.id), let home = group.items.firstIndex(where: { $0.id == Self.homeId }) else {
+    // The start page gives its place to a tab opened from it, or to the first tab beside the pinned ones.
+    let takesHome = isHomeSelected || group.items.filter { !$0.isPinned }.map(\.id) == [Self.homeId]
+
+    guard selecting, takesHome, !contains(item.id), let home = group.items.firstIndex(where: { $0.id == Self.homeId }) else {
       return group.open(item, selecting: selecting)
     }
 
