@@ -21,9 +21,9 @@ enum FileChange: Equatable {
   var color: NSColor {
     switch self {
       case .added: .systemGreen
-      case .modified: .systemOrange
+      case .modified: .systemBlue
       case .deleted: .systemRed
-      case .renamed: .systemBlue
+      case .renamed: .systemPurple
     }
   }
 
