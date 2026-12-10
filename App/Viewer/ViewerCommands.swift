@@ -29,14 +29,20 @@ extension Viewer: NSMenuItemValidation {
   }
 
   /// File > Close: closes the selected unpinned tab, the start page included, or moves off a pinned one to the nearest unpinned tab.
-  /// With only pinned tabs or a lone start page left, or the Viewer hidden, it closes the window.
+  /// The last tab, with none pinned, closes and hides the Viewer. With only pinned tabs left, or the Viewer hidden, it closes the window.
   @objc func closeTabOrWindow(_ sender: Any?) {
     let items = tabs.group.items
 
-    guard isOnScreen, items.contains(where: { !$0.isPinned }), items.map(\.id) != [ViewerTabs.homeId], let selection = tabs.selection,
+    guard isOnScreen, items.contains(where: { !$0.isPinned }), let selection = tabs.selection,
       let index = items.firstIndex(where: { $0.id == selection }) else {
       NSApp.keyWindow?.performClose(sender)
       return
+    }
+
+    if items.count == 1 {
+      if selection != ViewerTabs.homeId { closeTab(selection) }
+
+      return hide()
     }
 
     guard items[index].isPinned else { return closeTab(selection) }
