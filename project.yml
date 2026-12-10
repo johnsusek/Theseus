@@ -36,7 +36,8 @@ packages:
     url: https://github.com/smittytone/HighlighterSwift.git
     exactVersion: 4.0.0
   MarkdownEngine:
-    path: ../../Repos/swift-markdown-engine
+    url: https://github.com/johnsusek/swift-markdown-engine
+    exactVersion: 0.16.0-theseus.2
 schemes:
   Theseus:
     build:
