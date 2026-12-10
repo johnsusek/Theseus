@@ -14,7 +14,8 @@ struct Favorite: Codable, Hashable {
   }
 
   func title(among models: [InitializeInfo.Model]) -> String {
-    let name = models.first { $0.value == model }?.displayName ?? model
+    // A model the CLI no longer lists has only its alias, such as `fable`.
+    let name = models.first { $0.value == model }?.displayName ?? model.capitalized
     guard let effort else { return name }
 
     return name + " " + effortName(effort)

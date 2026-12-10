@@ -63,7 +63,7 @@ extension ConversationController {
 
       let problem = favorites[menuItem.tag].problem(among: models)
       menuItem.state = menuItem.tag == appliedFavorite ? .on : .off
-      menuItem.toolTip = problem.map(problemText)
+      menuItem.subtitle = problem.map(problemText)
       return canPick && problem == nil
     case #selector(saveFavorite(_:)):
       return canSaveFavorite
