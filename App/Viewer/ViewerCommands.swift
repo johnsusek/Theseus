@@ -40,9 +40,10 @@ extension Viewer: NSMenuItemValidation {
     }
 
     if items.count == 1 {
-      if selection != ViewerTabs.homeId { closeTab(selection) }
+      guard selection != ViewerTabs.homeId, let pending = change({ $0.apply(.close(selection)) }) else { return hide() }
 
-      return hide()
+      Task { if await pending.value { hide() } }
+      return
     }
 
     guard items[index].isPinned else { return closeTab(selection) }

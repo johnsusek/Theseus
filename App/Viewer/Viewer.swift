@@ -330,16 +330,21 @@ final class Viewer: NSObject {
     change { $0.apply(action) }
   }
 
-  /// Changes the tabs, first asking about unsaved files in the tabs the change closes.
-  func change(_ mutate: @escaping (inout ViewerTabs) -> Void) {
+  /// Changes the tabs, first asking about unsaved files in the tabs the change closes. When it asks, it returns the task that resolves
+  /// to whether the change went ahead.
+  @discardableResult
+  func change(_ mutate: @escaping (inout ViewerTabs) -> Void) -> Task<Bool, Never>? {
     var next = tabs
     mutate(&next)
     let removing = tabs.group.items.map(\.id).filter { !next.contains($0) }
     let drafts = dirtyFileDraftURLs(for: removing)
-    guard !drafts.isEmpty else { return applyTabs(next) }
+    guard !drafts.isEmpty else {
+      applyTabs(next)
+      return nil
+    }
 
-    Task { [weak self] in
-      guard let self, await viewController.confirmClosingFileDrafts(drafts, in: conversation.window), !isClosed else { return }
+    return Task { [weak self] in
+      guard let self, await viewController.confirmClosingFileDrafts(drafts, in: conversation.window), !isClosed else { return false }
 
       var updated = tabs
       mutate(&updated)
@@ -354,6 +359,7 @@ final class Viewer: NSObject {
       }
 
       applyTabs(updated)
+      return true
     }
   }
 
