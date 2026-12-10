@@ -61,7 +61,7 @@ final class TranscriptView: NSView {
   /// The kind of the oldest unanswered request, which Session > Allow and Deny answer.
   var oldestRequestKind: RequestKind? { requests.first.map(RequestKind.init) }
 
-  private let scrollView = NSScrollView()
+  private let scrollView = TranscriptScrollView()
   private let layoutDelegate = TranscriptLayoutDelegate()
   private var builder = TranscriptBuilder()
   private var renderer = TranscriptRenderer()

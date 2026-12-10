@@ -210,6 +210,18 @@ final class TranscriptTextView: NSTextView {
   }
 }
 
+/// Closing the find bar selects its current match, which would stay highlighted after Find ends and come back with the
+/// saved selection, so the match collapses to a caret at its start.
+final class TranscriptScrollView: NSScrollView {
+  override var isFindBarVisible: Bool {
+    didSet {
+      guard oldValue, !isFindBarVisible, let textView = documentView as? NSTextView else { return }
+
+      textView.setSelectedRange(NSRange(location: textView.selectedRange().location, length: 0))
+    }
+  }
+}
+
 /// The Quick Look panel takes its items from the first responder that accepts it.
 extension TranscriptTextView {
   func quickLook(_ items: [any QLPreviewItem], at index: Int) {
