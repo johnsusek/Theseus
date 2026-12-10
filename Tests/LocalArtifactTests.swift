@@ -38,6 +38,12 @@ import Testing
     #expect(parsed.map { String(decoding: $0.body, as: UTF8.self) } == "{\"a\":2}")
   }
 
+  @Test func readsANegativeContentLengthAsNoBody() {
+    let parsed = ArtifactRequest.parse(Data("PUT /_data/notes.json HTTP/1.1\r\nContent-Length: -1\r\n\r\n{}".utf8))
+
+    #expect(parsed?.body.isEmpty == true)
+  }
+
   @Test func servesFilesAndIndex() throws {
     let folder = try folder()
     defer { try? FileManager.default.removeItem(at: folder) }

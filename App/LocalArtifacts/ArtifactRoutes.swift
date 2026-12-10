@@ -24,7 +24,8 @@ struct ArtifactRequest: Equatable, Sendable {
       headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
     }
 
-    let length = Int(headers["content-length"] ?? "0") ?? 0
+    // A negative length reads as no body, as one that is not a number does.
+    let length = max(Int(headers["content-length"] ?? "0") ?? 0, 0)
     let body = data[end.upperBound...]
     guard body.count >= length else { return nil }
 
