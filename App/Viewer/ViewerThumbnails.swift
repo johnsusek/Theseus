@@ -22,7 +22,7 @@ final class ViewerThumbnails {
     if item.kind == .file, let image { return image }
 
     return NSImage(size: NSSize(width: width, height: (width * 0.75).rounded()), flipped: true) { rect in
-      let outline = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 4, yRadius: 4)
+      let outline = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
 
       NSGraphicsContext.saveGraphicsState()
       outline.addClip()

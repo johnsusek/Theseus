@@ -246,7 +246,14 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private func picture(of image: ViewerImage) -> NSImage {
     if let picture = pictures[image.id] { return picture }
 
-    let picture = NSImage(data: image.thumbnail.data) ?? NSImage(size: NSSize(width: 1, height: 1))
+    let source = NSImage(data: image.thumbnail.data) ?? NSImage(size: NSSize(width: 1, height: 1))
+    // Rounded like the page cards, at a radius that scales with the picture since the cell scales it to the icon size.
+    let picture = NSImage(size: source.size, flipped: false) { rect in
+      let radius = min(rect.width, rect.height) * 0.06
+      NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).addClip()
+      source.draw(in: rect)
+      return true
+    }
     pictures[image.id] = picture
     return picture
   }
