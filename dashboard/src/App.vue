@@ -6,12 +6,7 @@ import ChangesView from "./ChangesView.vue";
 import StatusTabs from "./StatusTabs.vue";
 import { coverageLabels, coverageOrder } from "./coverage";
 import { dashboard, formatDate, publishedItems } from "./data";
-import {
-  matchesFilters,
-  matchesSearch,
-  query,
-  status,
-} from "./useSearchGroups";
+import { matchesFilters, matchesSearch, query, status } from "./filters";
 import appIcon from "../../App/AppIcon.icon/Assets/labyrinth.svg?inline";
 
 let hash = ref(window.location.hash.slice(1));

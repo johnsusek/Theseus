@@ -1,5 +1,5 @@
 {
-  "groupHelp": {
+  "categoryHelp": {
     "attachmentTypes": "Context the CLI attaches to a turn, such as file contents, mode changes or reminders.",
     "controlRequests": "Requests between the app and the CLI, such as asking permission to run a tool or setting the model.",
     "denialKinds": "Why a tool call didn't run, such as a rejection or a permission rule.",
