@@ -1,8 +1,7 @@
 #!/usr/bin/env -S python3 -I -B
-"""Builds the Theseus parity dashboard and its public downloads."""
+"""Builds the Theseus feature comparison page and the README's support chart."""
 
 import argparse
-import json
 import shutil
 import sys
 from pathlib import Path
@@ -17,53 +16,28 @@ DIST = data.DASHBOARD / "dist"
 README_CHART = data.ROOT / "docs/parity.svg"
 
 
-def generate():
-  payload, rows = data.model()
-  GENERATED.mkdir(exist_ok=True)
-  data.write_json(GENERATED / "data.json", payload)
-  (GENERATED / "parity.svg").write_text(report.chart(rows), encoding="utf-8")
-  (GENERATED / "comparison.md").write_text(exports.comparison(payload), encoding="utf-8")
-  (GENERATED / "official-app-report.md").write_text(exports.official(payload), encoding="utf-8")
-
-
 def main():
   parser = argparse.ArgumentParser(description=__doc__)
   commands = parser.add_subparsers(dest="command", required=True)
-  commands.add_parser("generate", help="write dashboard JSON, Markdown downloads, and parity.svg")
-  commands.add_parser("package", help="add the downloads and standalone HTML to the Vite build")
-  commands.add_parser("sync-chart", help="regenerate the README's parity.svg from reviewed data")
+  commands.add_parser("generate", help="write the page data and the comparison Markdown")
+  commands.add_parser("package", help="add the Markdown download and standalone HTML to the Vite build")
+  commands.add_parser("sync-chart", help="regenerate the README's parity.svg from the snapshot and classification")
   commands.add_parser("check-chart", help="fail if the README chart is stale")
-  commands.add_parser("latest-scan", help="print the latest reviewed upstream snapshot path")
-  candidate = commands.add_parser("candidate", help="export a sanitized candidate scan")
-  candidate.add_argument("snapshot", type=Path)
-  candidate.add_argument("directory", type=Path)
   args = parser.parse_args()
+  payload, rows = data.model()
 
   if args.command == "generate":
-    generate()
+    GENERATED.mkdir(exist_ok=True)
+    data.write_json(GENERATED / "data.json", payload)
+    (GENERATED / "comparison.md").write_text(exports.comparison(payload), encoding="utf-8")
   elif args.command == "package":
-    for name in ("data.json", "parity.svg", "comparison.md", "official-app-report.md"):
-      shutil.copyfile(GENERATED / name, DIST / name)
-
+    shutil.copyfile(GENERATED / "comparison.md", DIST / "comparison.md")
     shutil.copytree(data.DASHBOARD / "src/icons", DIST / "icons", dirs_exist_ok=True)
     (DIST / "dashboard.html").write_text(exports.standalone(DIST), encoding="utf-8")
-  elif args.command in ("sync-chart", "check-chart"):
-    _, rows = data.model()
-    chart = report.chart(rows)
-
-    if args.command == "sync-chart":
-      README_CHART.write_text(chart, encoding="utf-8")
-    elif not README_CHART.is_file() or README_CHART.read_text(encoding="utf-8") != chart:
-      parser.exit(1, "README parity.svg is stale. Run scripts/parity-dashboard sync-chart.\n")
-  elif args.command == "latest-scan":
-    print(data.reviewed_scans()[-1][0])
-  elif args.command == "candidate":
-    scan = data.sanitize(data.read_json(args.snapshot))
-    args.directory.mkdir(parents=True, exist_ok=True)
-    target = args.directory / f"{data.scan_name(scan)}.json"
-
-    with target.open("x", encoding="utf-8") as destination:
-      destination.write(json.dumps(scan, indent=2, ensure_ascii=False) + "\n")
+  elif args.command == "sync-chart":
+    README_CHART.write_text(report.chart(rows), encoding="utf-8")
+  elif not README_CHART.is_file() or README_CHART.read_text(encoding="utf-8") != report.chart(rows):
+    parser.exit(1, "README parity.svg is stale. Run scripts/parity-dashboard sync-chart.\n")
 
 
 if __name__ == "__main__":

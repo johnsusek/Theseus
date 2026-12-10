@@ -1,7 +1,6 @@
 """Renders downloads from the same data used by the site."""
 
 import re
-from collections import defaultdict
 from datetime import date
 
 
@@ -47,45 +46,6 @@ def comparison(payload):
 
   end_group()
   lines.extend(["", *(f"[{icon}]: icons/{icon}.svg" for icon in ("full", "partial", "none"))])
-  return "\n".join(lines) + "\n"
-
-
-def official(payload):
-  scan = payload["scans"][0]
-  lines = [
-    "# Official app report", "",
-    f"Claude Desktop {scan['desktop']}, Claude Code CLI {scan['cli']} and Agent SDK {scan['sdk']}, scanned {scan['scanned']}.", "",
-    "## Changes", "",
-  ]
-
-  if scan["previous"] is None:
-    lines.extend(["This scan is the baseline.", ""])
-  else:
-    previous = next(entry for entry in payload["scans"] if entry["id"] == scan["previous"])
-    lines.extend([f"Compared with Desktop {previous['desktop']} and CLI {previous['cli']}.", ""])
-    lines.extend(f"- {entry['change'].capitalize()} `{entry['id']}`" for entry in scan["changes"])
-    if not scan["changes"]:
-      lines.append("The scan found no inventory changes.")
-    lines.append("")
-
-  categories = defaultdict(lambda: defaultdict(list))
-
-  for entry in payload["inventory"]:
-    categories[entry["category"]][entry["group"] or ""].append(entry)
-
-  for category, groups in categories.items():
-    lines.extend([f"## {category}", "", "| Item | Theseus | Source |", "| --- | --- | --- |"])
-
-    for group in sorted(groups, key=str.casefold):
-      if group and group != category:
-        lines.append(f"| **{group}** | | |")
-
-      for entry in groups[group]:
-        source = ", ".join(entry["sources"]) or "Wording missing"
-        lines.append(f"| `{entry['name']}` | {entry['status']} | {source} |")
-
-    lines.append("")
-
   return "\n".join(lines) + "\n"
 
 

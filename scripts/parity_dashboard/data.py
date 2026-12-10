@@ -1,26 +1,16 @@
 """Builds the public dashboard data from reviewed source files."""
 
 import json
-import re
-import subprocess
-from collections import Counter
-from datetime import date
 from pathlib import Path
 
 from official_scan import report
-from parity_dashboard.inventory_groups import INTEGRATIONS, inventory_group
-from parity_dashboard.tracker_features import FEATURES, tracker_feature
 
 ROOT = Path(__file__).resolve().parents[2]
 DASHBOARD = ROOT / "dashboard"
-DATA = DASHBOARD / "data"
-UPSTREAM = DATA / "upstream"
+FIXTURES = ROOT / "Tests/Fixtures"
 REPO = "https://github.com/johnsusek/Theseus"
-OFFICIAL_DOCS = "https://code.claude.com/docs/en/desktop"
-VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)+")
-ITEM = re.compile(r"[A-Za-z0-9_./:*?$-]+")
-BUNDLE_SOURCES = {"cli", "desktop", "sdk"}
-SUPPORT_LABELS = {"full": "Full", "partial": "Partial", "planned": "Planned", "undecided": "Undecided", "not-planned": "Not planned"}
+TRACKER = "https://johnsusek.github.io/claude-code-tracker/"
+BUNDLES = {"cli", "desktop", "sdk"}
 
 
 def read_json(path):
@@ -31,97 +21,13 @@ def write_json(path, value):
   path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def git(*arguments):
-  return subprocess.run(["git", *arguments], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
-
-
-def sanitize(snapshot):
-  versions = {key: snapshot[key] for key in ("desktop", "cli", "sdk") if key in snapshot}
-
-  if not all(VERSION.fullmatch(version) for version in versions.values()) or not {"desktop", "cli"} <= set(versions):
-    raise ValueError("Invalid upstream version")
-
-  items = {}
-
-  for item, sources in snapshot["items"].items():
-    prefix, _, name = item.partition(":")
-    found = sorted(BUNDLE_SOURCES.intersection(sources))
-
-    if not found and prefix != "sentence":
-      continue
-
-    if prefix not in report.CATEGORIES or not ITEM.fullmatch(name):
-      raise ValueError(f"Unexpected inventory item {item!r}")
-
-    items[item] = found
-
-  return {**versions, "scanned": date.fromisoformat(snapshot["scanned"]).isoformat(), "items": dict(sorted(items.items()))}
-
-
-def scan_name(scan):
-  return f"desktop-{scan['desktop']}_cli-{scan['cli']}"
-
-
-def reviewed_scans():
-  scans = []
-
-  for path in UPSTREAM.glob("*.json"):
-    stored = read_json(path)
-    scan = sanitize(stored)
-
-    if stored != scan or path.stem != scan_name(scan):
-      raise ValueError(f"Unexpected contents or name for reviewed scan {path.name}")
-
-    scans.append((path, scan))
-
-  if not scans:
-    raise ValueError("No reviewed upstream scans")
-
-  return sorted(scans, key=lambda entry: (
-    entry[1]["scanned"], *(tuple(map(int, entry[1][key].split("."))) for key in ("desktop", "cli")),
-  ))
-
-
-def item_category(item, classification):
-  """The item's Tracker category and inventory group."""
-  prefix, name = item.split(":", 1)
-  group = inventory_group(prefix, name, classification.get(item, {}).get("direction"))
-
-  if name.startswith("mcp__"):
-    return ("Integrations" if group in INTEGRATIONS else "MCP tools"), group
-
-  return ("Built-in tools" if prefix == "tool" else report.CATEGORIES[prefix]), group
-
-
-def scan_history(scans, classification):
-  history = []
-  previous = None
-
-  for _, scan in scans:
-    changes = report.changes(previous, scan)
-    before = previous["items"] if previous else {}
-    after = scan["items"]
-    history.append({
-      **{key: scan.get(key) for key in ("desktop", "cli", "sdk", "scanned")},
-      "id": scan_name(scan),
-      "previous": scan_name(previous) if previous else None,
-      "changes": [
-        {
-          "change": label, "id": item, "name": item.split(":", 1)[1], "category": item_category(item, classification)[0],
-          "before": before.get(item, []), "after": after.get(item, []),
-        }
-        for label in report.LABELS for item in changes[label]
-      ],
-      "wording": {item.split(":", 1)[1]: bool(sources) for item, sources in after.items() if item.startswith("sentence:")},
-      "counts": dict(Counter(item.split(":", 1)[0] for item in after)),
-    })
-    previous = scan
-
-  return list(reversed(history))
+def shipped(snapshot):
+  """The snapshot without items only local transcripts carry, as the README chart counts what the products ship."""
+  return {**snapshot, "items": {item: sources for item, sources in snapshot["items"].items() if BUNDLES.intersection(sources)}}
 
 
 def model():
-  source = read_json(DATA / "features.json")
+  source = read_json(DASHBOARD / "data/features.json")
   ids = [feature["id"] for feature in source["features"]]
 
   if len(ids) != len(set(ids)):
@@ -130,44 +36,12 @@ def model():
   features = []
 
   for feature in source["features"]:
-    status = feature["support"]
-
-    if status == "none":
-      status = {"No plan": "not-planned", "Planned": "planned"}.get(feature["scope"], "undecided")
-
-    if status == "full" and feature["id"] != "drive-your-own-browser-with-its-sign-ins":
+    if feature["support"] == "full" and feature["id"] != "drive-your-own-browser-with-its-sign-ins":
       feature = {key: value for key, value in feature.items() if key not in {"notes", "highlight", "links", "reviewed"}}
 
-    features.append({**feature, "supportStatus": status})
+    features.append(feature)
 
-  scans = reviewed_scans()
-  _, scan = scans[-1]
-  classification = read_json(ROOT / "Tests/Fixtures/official-classification.json")
-  entries = []
-
-  for item, sources in scan["items"].items():
-    name = item.split(":", 1)[1]
-    entry = classification.get(item, {})
-
-    if entry.get("scanArtifact"):
-      continue
-
-    category, group = item_category(item, classification)
-    status = entry.get("status", "unclassified")
-    not_planned = entry.get("notPlanned", False) or (category == "Integrations" and status == "ignored")
-    feature = None if not_planned or status == "pinned" else tracker_feature(item)
-    entries.append({
-      "id": item, "name": name, "category": category, "sources": sources, "group": group, "feature": feature,
-      "status": status, "notPlanned": not_planned,
-      **{flag: entry.get(flag, False) for flag in ("partial", "planned")},
-    })
-
-  chart = report.chart_rows(classification, scan)
-  payload = {
-    "repository": REPO, "officialDocs": OFFICIAL_DOCS,
-    "main": {"commit": git("rev-parse", "HEAD"), "date": git("show", "-s", "--format=%cs", "HEAD")},
-    "review": source["review"], "sections": source["sections"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries, "trackerFeatures": [*FEATURES, "Unsorted"],
-    "chartColors": report.CHART_COLORS,
-    "scans": scan_history(scans, classification),
-  }
+  snapshot = shipped(read_json(FIXTURES / "official-snapshot.json"))
+  chart = report.chart_rows(read_json(FIXTURES / "official-classification.json"), snapshot)
+  payload = {"repository": REPO, "tracker": TRACKER, "review": source["review"], "sections": source["sections"], "features": features}
   return payload, chart

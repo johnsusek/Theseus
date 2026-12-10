@@ -8,9 +8,9 @@ Theseus is the best native Mac app for [Claude Code](https://code.claude.com). I
 
 More in [SCREENSHOTS.md](SCREENSHOTS.md).
 
-## Theseus Tracker
+## Feature comparison
 
-[Theseus Tracker](https://johnsusek.github.io/Theseus/) compares Theseus `main` with Claude Code Desktop. Browse XML tag, transcript, and tool coverage, and follow release changes.
+The [feature comparison](https://johnsusek.github.io/Theseus/) lists what Theseus `main` supports next to Claude Code Desktop. [Claude Code Tracker](https://johnsusek.github.io/claude-code-tracker/) lists every tool, XML tag and transcript item the official CLI, desktop app and Agent SDK ship, with the version that added each.
 
 ![Support counts for XML tags and tools](docs/parity.svg)
 

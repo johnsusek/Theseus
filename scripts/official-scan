@@ -3,9 +3,11 @@
 
 Usage: scripts/official-scan REPORT_FOLDER
 
-Downloads them into ~/Library/Caches/TheseusOfficialScan when their versions change, writes Tests/Fixtures/official-snapshot.json,
-and saves each Desktop/CLI version pair's first snapshot and diff in notes/official-scan-history. Writes official-app-report.md
-and .html into REPORT_FOLDER. Classify new items in Tests/Fixtures/official-classification.json, then run TheseusTests.
+Runs the scanner of Claude Code Tracker, checked out beside this repository, over its registry plus every name the
+classification knows, then adds local transcripts and the wording EnglishMarkers matches. Writes
+Tests/Fixtures/official-snapshot.json, saves each Desktop/CLI version pair's first snapshot and diff in
+notes/official-scan-history, and writes official-app-report.md and .html into REPORT_FOLDER. Classify new items in
+Tests/Fixtures/official-classification.json, then run TheseusTests.
 """
 
 import argparse
@@ -15,116 +17,60 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from official_scan import bundles, extract, fetch, history, local, markers, report  # noqa: E402
-
 ROOT = Path(__file__).resolve().parents[1]
+TRACKER = ROOT.parent / "claude-code-tracker"
 SNAPSHOT = ROOT / "Tests/Fixtures/official-snapshot.json"
 CLASSIFICATION = ROOT / "Tests/Fixtures/official-classification.json"
-# Categories whose classified names count as found when the CLI's string pool still spells them.
-PRESENCE = ("record", "attachment", "system", "origin", "origin-key", "turn-origin", "denial", "field", "control", "task-status", "init")
-# Categories whose new names the CLI's pool lists beside known ones; the rest are too short and common to tell from other words.
-LISTED = ("control", "system")
-# Values local transcripts add on their own; top-level keys only count for fields the classification names.
-LOCAL = ("record", "attachment", "system", "origin", "origin-key", "turn-origin", "denial")
+
+if not (TRACKER / "scanner").is_dir():
+  raise SystemExit(f"Clone claude-code-tracker into {TRACKER} first")
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(TRACKER))
+
+from official_scan import history, markers, report  # noqa: E402
+from scanner import bundles, collect, extract, fetch, local, registry  # noqa: E402
 
 
-def collect(texts, sdk_items, classification, seen):
+def main():
+  parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+  parser.add_argument("report_folder", type=Path, help="where official-app-report.md and .html go")
+  arguments = parser.parse_args()
+  archive_folder = ROOT / "notes/official-scan-history"
+  previous = history.latest(archive_folder)
+
+  if previous is None and SNAPSHOT.exists():
+    previous = history.record(archive_folder, json.loads(SNAPSHOT.read_text(encoding="utf-8")))["snapshot"]
+
+  desktop_version, desktop_url = fetch.desktop_release()
+  cli_version = fetch.cli_release()
+  sdk_version, _, sdk_entry = fetch.releases("sdk")[-1]
+  texts = {"desktop": bundles.desktop_text(fetch.desktop(desktop_version, desktop_url), fetch.ASARS), "cli": bundles.cli_text(fetch.cli(cli_version))}
+  classification = json.loads(CLASSIFICATION.read_text(encoding="utf-8"))
+  known = {**registry.read(), **{item: {} for item in classification if not item.startswith("sentence:")}}
+  seen = local.survey()
+  sdk_found, directions = extract.sdk_items(fetch.sdk(sdk_version, sdk_entry))
+  desktop_found, servers = collect.desktop_items(texts["desktop"], known)
   items = defaultdict(set)
-  named = defaultdict(set)
+  found = {"desktop": desktop_found, "cli": collect.cli_items(texts["cli"], known), "sdk": set(sdk_found), "local": collect.local_items(seen, known, servers)}
 
-  def add(found, bundle=None):
-    for item in found:
-      items[item] |= found[item] if bundle is None else {bundle}
-
-  for item in classification:
-    prefix, name = item.split(":", 1)
-    named[prefix].add(name)
-
-  cli, desktop = texts["cli"], texts["desktop"]
-  everything = {name for names in named.values() for name in names}
-  add(extract.tags(desktop, named["tag"]))
-  add(extract.cli_tags(cli, named["tag"]))
-  hosted = extract.desktop_tools(desktop)
-  # Desktop-hosted tools count only once classified; new ones surface when a local transcript calls them.
-  add({item: sources for item, sources in hosted.items() if item[5:] in named["tool"]})
-  add(extract.initialize_fields(desktop))
-  add(sdk_items)
-
-  for prefix in PRESENCE:
-    add(dict.fromkeys(f"{prefix}:{name}" for name in named[prefix] if extract.spells(cli, name)), "cli")
-
-  for prefix in LISTED:
-    add(dict.fromkeys(extract.between(cli, prefix, named[prefix], everything)), "cli")
-
-  servers = {item.split("__")[1] for item in hosted}
-  builtins = {name for name in named["tool"] if not name.startswith("mcp__")} | {item[5:] for item in seen if item.startswith("tool:") and not item.startswith("tool:mcp__")}
-  add(dict.fromkeys(f"tool:{name}" for name in builtins if extract.spells(cli, name)), "cli")
-
-  for item in seen:
-    prefix, name = item.split(":", 1)
-    known = name in named[prefix] or item in items
-    observed = prefix in LOCAL or (prefix in ("field", "tag") and known) or (prefix == "tool" and (not name.startswith("mcp__") or name.split("__")[1] in servers))
-
-    if observed and name != "None":
-      items[item].add("local")
+  for source, names in found.items():
+    for item in names:
+      items[item].add(source)
 
   missing = markers.missing(texts)
 
   for item, (bundle, lacking) in missing.items():
     items[item] = set() if lacking else {bundle}
 
-  return items, {item: lacking for item, (_, lacking) in missing.items() if lacking}
-
-
-def main():
-  parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-  parser.add_argument("report_folder", type=Path, nargs="?", help="where official-app-report.md and .html go")
-  parser.add_argument("--candidate", type=Path, nargs=2, metavar=("BASELINE", "OUTPUT"), help="scan changed bundles only and write a candidate snapshot")
-  arguments = parser.parse_args()
-
-  if bool(arguments.report_folder) == bool(arguments.candidate):
-    parser.error("provide REPORT_FOLDER or --candidate BASELINE OUTPUT")
-
-  archive_folder = ROOT / "notes/official-scan-history"
-
-  if arguments.candidate:
-    previous = json.loads(arguments.candidate[0].read_text(encoding="utf-8"))
-  else:
-    previous = history.latest(archive_folder)
-
-    if previous is None and SNAPSHOT.exists():
-      previous = history.record(archive_folder, json.loads(SNAPSHOT.read_text(encoding="utf-8")))["snapshot"]
-
-  desktop_version, desktop_url = fetch.desktop_release()
-  cli_version = fetch.cli_release()
-  sdk_version, sdk_dist = fetch.sdk_release()
-
-  if arguments.candidate and (desktop_version, cli_version, sdk_version) == (previous["desktop"], previous["cli"], previous.get("sdk")):
-    print(f"Desktop {desktop_version}, CLI {cli_version} and SDK {sdk_version} already reviewed")
-    return
-
-  desktop_folder = fetch.desktop(desktop_version, desktop_url)
-  cli_binary = fetch.cli(cli_version)
-  texts = {"desktop": bundles.desktop_text(desktop_folder, fetch.ASARS), "cli": bundles.cli_text(cli_binary)}
-  classification = json.loads(CLASSIFICATION.read_text(encoding="utf-8"))
-  seen = {} if arguments.candidate else local.survey()
-  sdk_items, directions = extract.sdk_items(fetch.sdk(sdk_version, sdk_dist))
-  items, lacking = collect(texts, sdk_items, classification, seen)
   snapshot = {
     "desktop": desktop_version,
     "cli": cli_version,
     "sdk": sdk_version,
     "scanned": date.today().isoformat(),
     "items": {item: sorted(items[item]) for item in sorted(items)},
-    "missingWording": {item: lacking[item] for item in sorted(lacking)},
+    "missingWording": {item: lacking for item, (_, lacking) in sorted(missing.items()) if lacking},
   }
-
-  if arguments.candidate:
-    arguments.candidate[1].write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return
-
   archived = history.record(archive_folder, snapshot, previous)
   print(report.summary(archived, snapshot, classification, directions))
   report.write(arguments.report_folder, snapshot, classification, archived, seen)

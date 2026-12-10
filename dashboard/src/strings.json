@@ -1,17 +1,3 @@
 {
-  "categoryHelp": {
-    "attachmentTypes": "Context the CLI attaches to a turn, such as file contents, mode changes or reminders.",
-    "controlRequests": "Requests between the app and the CLI, such as asking permission to run a tool or setting the model.",
-    "denialKinds": "Why a tool call didn't run, such as a rejection or a permission rule.",
-    "hookEvents": "Events the CLI can run hooks on, such as before a tool call or when a session starts.",
-    "initializeFields": "Options the app passes in the CLI's initialize request.",
-    "jsonlRecordTypes": "The type of each line in a session's JSONL transcript.",
-    "lineFields": "Top-level keys on a transcript line.",
-    "messageTypes": "Top-level message types on the CLI's stream-json output, such as results and rate limit events.",
-    "originKeys": "Keys on a message's origin, which says where the message came from.",
-    "originKinds": "Who sent a message, such as a person, a peer session or a channel.",
-    "systemSubtypes": "Events the CLI reports outside the conversation, such as retries and compaction.",
-    "taskStatuses": "States a background task reports.",
-    "turnOrigins": "What started a turn, such as a person, a schedule or a task notification."
-  }
+  "tracker": "Claude Code Tracker"
 }
