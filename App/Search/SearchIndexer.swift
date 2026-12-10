@@ -3,6 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import Observation
+import os
 
 /// The custom attributes every item carries, which queries filter and fetch by. `text` is the item's text again, stored for snippets,
 /// since Core Spotlight indexes `textContent` without keeping it.
@@ -99,26 +100,32 @@ actor SearchIndexer {
 
     while let next = pending {
       pending = nil
-      await pass(next.sources, artifacts: next.artifacts, triggers: next.triggers)
+
+      do {
+        try await pass(next.sources, artifacts: next.artifacts, triggers: next.triggers)
+      } catch {
+        log.error("Search stopped indexing: \(error.localizedDescription, privacy: .public)")
+      }
     }
   }
 
   /// Forgets everything indexed, so the next pass rebuilds it all. Spotlight asks for this when it lost the index.
-  func reset() async { _ = await start() }
+  func reset() async {
+    do {
+      _ = try await start()
+    } catch {
+      log.error("Search could not reset its index: \(error.localizedDescription, privacy: .public)")
+    }
+  }
 
   /// Empties the index and tags it with a new generation.
-  private func start() async -> Cursor {
+  private func start() async throws -> Cursor {
     let fresh = Cursor()
+    let state = Data(fresh.generation.utf8)
     cursor = fresh
-    try? await index.deleteAllSearchableItems()
+    try await spotlight("emptying the index") { [index] in try? await index.deleteAllSearchableItems() }
     index.beginBatch()
-
-    do {
-      try await index.endBatch(withClientState: Data(fresh.generation.utf8))
-    } catch {
-      log.error("Search could not tag its index: \(error.localizedDescription, privacy: .public)")
-    }
-
+    try await spotlight("tagging the index") { [index] in try await index.endBatch(withClientState: state) }
     save()
     return fresh
   }
@@ -140,12 +147,12 @@ actor SearchIndexer {
     save()
   }
 
-  private func pass(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]) async {
+  private func pass(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]) async throws {
     var current = loadCursor()
-    let state = try? await index.fetchLastClientState()
+    let state = try await spotlight("reading the index's state") { [index] in try? await index.fetchLastClientState() }
 
     if current.version != SearchText.version || state.map({ String(decoding: $0, as: UTF8.self) }) != current.generation {
-      current = await start()
+      current = try await start()
     }
 
     let listed = Set(sources.map(\.file.path))
@@ -154,14 +161,15 @@ actor SearchIndexer {
     let gone = current.entries.filter { !listed.contains($0.key) && !FileManager.default.fileExists(atPath: $0.key) }
 
     if !gone.isEmpty {
-      try? await index.deleteSearchableItems(withDomainIdentifiers: gone.map(\.value.domain))
+      let domains = gone.map(\.value.domain)
+      try await spotlight("removing deleted conversations") { [index] in try? await index.deleteSearchableItems(withDomainIdentifiers: domains) }
 
       for path in gone.keys { current.entries[path] = nil }
     }
 
-    if let artifacts { await replace(artifacts, domain: "artifacts", built: &current.artifacts) }
+    if let artifacts { try await replace(artifacts, domain: "artifacts", built: &current.artifacts) }
 
-    await replace(triggers, domain: "triggers", built: &current.triggers)
+    try await replace(triggers, domain: "triggers", built: &current.triggers)
     cursor = current
     save()
 
@@ -179,16 +187,12 @@ actor SearchIndexer {
 
       for (source, _) in batch { items += Self.items(for: source) }
 
-      try? await index.deleteSearchableItems(withDomainIdentifiers: batch.map(\.0.domain))
+      let domains = batch.map(\.0.domain)
+      let state = Data(current.generation.utf8)
+      try await spotlight("clearing \(batch.count) conversations") { [index] in try? await index.deleteSearchableItems(withDomainIdentifiers: domains) }
       index.beginBatch()
       index.indexSearchableItems(items, completionHandler: nil)
-
-      do {
-        try await index.endBatch(withClientState: Data(current.generation.utf8))
-      } catch {
-        log.error("Search index batch failed: \(error.localizedDescription, privacy: .public)")
-        return
-      }
+      try await spotlight("indexing \(batch.count) conversations") { [index] in try await index.endBatch(withClientState: state) }
 
       for (source, stamp) in batch { current.entries[source.file.path] = Entry(stamp: stamp, domain: source.domain) }
 
@@ -199,15 +203,18 @@ actor SearchIndexer {
   }
 
   /// Replaces a domain's items when what they are built from changed.
-  private func replace(_ named: [SearchNamed], domain: String, built: inout String) async {
+  private func replace(_ named: [SearchNamed], domain: String, built: inout String) async throws {
     let signature = named.map { "\($0.target.identifier)\u{1}\($0.title)\u{1}\($0.text)" }.joined(separator: "\u{2}")
     guard signature != built else { return }
 
-    try? await index.deleteSearchableItems(withDomainIdentifiers: [domain])
+    let items = named.map { $0.item(domain: domain) }
+    try await spotlight("clearing \(domain)") { [index] in try? await index.deleteSearchableItems(withDomainIdentifiers: [domain]) }
 
     do {
-      try await index.indexSearchableItems(named.map { $0.item(domain: domain) })
+      try await spotlight("indexing \(domain)") { [index] in try await index.indexSearchableItems(items) }
       built = signature
+    } catch let stall as SearchStall {
+      throw stall
     } catch {
       log.error("Search could not index \(domain, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
@@ -275,6 +282,37 @@ actor SearchIndexer {
       try JSONEncoder().encode(cursor).write(to: cursorURL, options: .atomic)
     } catch {
       log.error("Search could not save its cursor: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+}
+
+/// A Core Spotlight call that did not return in time.
+struct SearchStall: LocalizedError {
+  var call: String
+  var errorDescription: String? { "Core Spotlight did not finish \(call) within two minutes" }
+}
+
+/// Runs a Core Spotlight call, giving up on it after two minutes, because a call that never returns would otherwise hold back every
+/// later pass until the app quits.
+private func spotlight<T: Sendable>(_ call: String, _ body: @escaping @Sendable () async throws -> T) async throws -> T {
+  try await withCheckedThrowingContinuation { continuation in
+    let waiting = OSAllocatedUnfairLock(initialState: Optional(continuation))
+    let timer = Task {
+      try await Task.sleep(for: .seconds(120))
+      waiting.withLock { $0.take() }?.resume(throwing: SearchStall(call: call))
+    }
+
+    Task {
+      let result: Result<T, Error>
+
+      do {
+        result = .success(try await body())
+      } catch {
+        result = .failure(error)
+      }
+
+      timer.cancel()
+      waiting.withLock { $0.take() }?.resume(with: result)
     }
   }
 }
