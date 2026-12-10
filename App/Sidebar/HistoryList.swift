@@ -13,12 +13,13 @@ struct HistoryListing {
   let days: [(day: Date, sessions: [Session])]
 }
 
-/// Projects list newest first, Scratch, those without sessions and those whose folder is gone left out, unless a window shows them.
+/// Projects list newest first, Scratch, the root folder, those without sessions and those whose folder is gone left out, unless a
+/// window shows them. A session started at `/`, such as by a launch agent, belongs to no project.
 /// Sessions list newest first, without subagents, archived sessions and conversations still starting.
 @MainActor
 func historyListing(_ projects: [Project], open: [URL], now: Date, calendar: Calendar = .current, exists: (URL) -> Bool) -> HistoryListing {
   let openPaths = Set(open.map(\.standardizedFileURL.path))
-  let entries = projects.filter { !$0.isScratch }.map { project in
+  let entries = projects.filter { !$0.isScratch && $0.path.standardizedFileURL.path != "/" }.map { project in
     let path = project.path.standardizedFileURL.path
     return projectEntry(path, project: project, isOpen: openPaths.contains(path))
   }
