@@ -6,3 +6,4 @@ dashboard/.generated/
 dashboard/dist/
 dashboard/node_modules/
 __pycache__/
+.build/

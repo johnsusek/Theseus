@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 
 /// How a tool call reads as a finished row, as a running row, as a row that did not run, and in a group's summary sentence.

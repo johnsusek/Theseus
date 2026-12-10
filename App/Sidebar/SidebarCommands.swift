@@ -283,7 +283,7 @@ extension ProjectWindowController: NSMenuItemValidation {
 
       do {
         try await app.workspace.move(session, to: folder)
-      } catch EngineError.nameTaken(let name, let taken) {
+      } catch WorkspaceError.nameTaken(let name, let taken) {
         return showError(ToolFailure(String(localized: .sidebarMoveNameTaken(name: name, folder: taken.lastPathComponent))), as: String(localized: .sidebarMoveFailed), on: window)
       } catch {
         return showError(error, as: String(localized: .sidebarMoveFailed), on: window)

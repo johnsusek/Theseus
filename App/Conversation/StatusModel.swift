@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import ClaudeWorkspace
 
 /// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
 struct MeterRow: Equatable {

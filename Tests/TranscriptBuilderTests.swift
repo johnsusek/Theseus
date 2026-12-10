@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import ClaudeEngine
+import ClaudeEngine
+import ClaudeWorkspace
 
 struct TranscriptBuilderTests {
   let patch: JSONValue = [["oldStart": 1, "oldLines": 2, "newStart": 1, "newLines": 3, "lines": [" keep", "-old", "+new", "+more"]]]

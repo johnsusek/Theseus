@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import ClaudeWorkspace
 
 /// The conversation as one read-only text view, so selection and Find span all of it.
 /// The text is a list of elements; an update replaces only the ranges of the elements that changed.

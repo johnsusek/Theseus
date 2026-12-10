@@ -17,7 +17,9 @@ settings:
 packages:
   ClaudeEngine:
     url: https://github.com/johnsusek/ClaudeEngine
-    exactVersion: 0.9.0
+    exactVersion: 0.10.0
+  ClaudeWorkspace:
+    path: Packages/ClaudeWorkspace
   Subprocess:
     url: https://github.com/swiftlang/swift-subprocess.git
     from: 1.0.2
@@ -79,8 +81,7 @@ targets:
           destination: executables
       - package: ClaudeEngine
         product: ClaudeEngine
-      - package: ClaudeEngine
-        product: ClaudeWorkspace
+      - package: ClaudeWorkspace
       - package: Subprocess
         product: Subprocess
       - package: SwiftTerm
@@ -194,8 +195,7 @@ targets:
     dependencies:
       - package: ClaudeEngine
         product: ClaudeEngine
-      - package: ClaudeEngine
-        product: ClaudeWorkspace
+      - package: ClaudeWorkspace
       - package: Subprocess
         product: Subprocess
       - package: TabKit

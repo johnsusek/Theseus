@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 
 /// One tool call as a sentence.

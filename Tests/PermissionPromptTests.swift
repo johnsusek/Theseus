@@ -1,5 +1,5 @@
 import Testing
-@testable import ClaudeEngine
+import ClaudeEngine
 
 struct PermissionPromptTests {
   func prompt(_ tool: String, _ input: JSONValue, suggestions: [PermissionUpdate] = [], description: String? = nil, fileExists: Bool = false) -> PermissionPrompt {

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import ClaudeEngine
+import ClaudeEngine
+import ClaudeWorkspace
 
 @Suite struct ViewerItemsTests {
   private let folder = URL(filePath: "/work/app", directoryHint: .isDirectory)

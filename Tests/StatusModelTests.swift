@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ClaudeEngine
+import ClaudeEngine
 
 struct StatusModelTests {
   let english = Locale(identifier: "en_US")

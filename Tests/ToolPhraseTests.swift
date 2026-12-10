@@ -1,5 +1,5 @@
 import Testing
-@testable import ClaudeEngine
+import ClaudeEngine
 
 struct ToolPhraseTests {
   @Test func mcpToolNamesAreReadable() {

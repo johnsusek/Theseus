@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 
 /// One turn's text as the collapsed transcript shows it, for the search index.

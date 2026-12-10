@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ClaudeEngine
+import ClaudeEngine
 @testable import ClaudeWorkspace
 
 @MainActor

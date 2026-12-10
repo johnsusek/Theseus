@@ -1,6 +1,7 @@
 import Foundation
 import Testing
-@testable import ClaudeEngine
+import ClaudeEngine
+import ClaudeWorkspace
 
 struct SearchTextTests {
   @Test func collapsedRowsKeepTheirSummaryButNotTheirDetail() throws {

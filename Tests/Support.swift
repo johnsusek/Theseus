@@ -1,5 +1,6 @@
 import Foundation
-@testable import ClaudeEngine
+import ClaudeEngine
+import ClaudeWorkspace
 
 /// Builds a transcript from stream-json frames, as a live session would.
 func transcript(_ frames: [JSONValue]) throws -> Transcript {

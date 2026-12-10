@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 
 /// Where a file SendUserFile sent shows: drawn in the transcript, opened in the Viewer, or as a file card the user can drag out.

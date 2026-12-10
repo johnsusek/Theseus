@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 
 /// A page or file in a conversation's Viewer by its id, where it last was and its title, as the Viewer keeps it with the conversation.
