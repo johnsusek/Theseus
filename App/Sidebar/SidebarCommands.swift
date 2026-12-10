@@ -212,7 +212,18 @@ extension ProjectWindowController: NSMenuItemValidation {
     let shown = current?.session
     let listed = sidebar.listedSessions
     let index = listed.firstIndex { $0 === shown } ?? 0
-    let remaining = { (session: Session) in !sessions.contains { $0 === session } }
+    // A subsession leaves the list with the session it is under.
+    let remaining = { (session: Session) in
+      var ancestor: Session? = session
+
+      while let checked = ancestor {
+        if sessions.contains(where: { $0 === checked }) { return false }
+
+        ancestor = checked.parent
+      }
+
+      return true
+    }
     let next = listed[index...].first(where: remaining) ?? listed[..<index].last(where: remaining)
 
     toggleFlag(sender, \.isArchived, failure: String(localized: .sidebarArchiveFailed), set: app.workspace.setArchived)
