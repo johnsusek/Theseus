@@ -60,9 +60,13 @@ extension Session {
 
     if owner?.status == "waiting" { return String(localized: .sessionWaitingElsewhere) }
 
-    // A running subagent says what its running call does, while its parent's transcript is read.
+    // A running subagent says what its running call does, and one that did not finish says why, while its parent's transcript is read.
     if agent != nil {
-      guard isAgentRunning, let task = agentTask, let transcript = agentRoot?.transcript else { return "" }
+      guard let task = agentTask, let transcript = agentRoot?.transcript, task.status != .completed else { return "" }
+
+      if task.status == .failed { return String(localized: .statusFailed) }
+
+      guard isAgentRunning else { return String(localized: .statusStopped) }
 
       let running = transcript.toolCalls.last { $0.parentToolUseId == task.id && $0.status == .running }
       return running.map { toolActivity($0.name, input: $0.input) } ?? String(localized: .agentThinking)

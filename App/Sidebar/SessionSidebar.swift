@@ -715,6 +715,7 @@ private final class SidebarCell: NSTableCellView {
     switch status {
     case .waiting: color = .systemOrange
     case .working: color = .systemGray
+    case .idle where session.agent != nil && session.rowStatus == .failed: color = .systemRed
     case .unread, .idle: color = session.isUnread ? .systemBlue : nil
     }
 

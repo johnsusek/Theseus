@@ -731,6 +731,26 @@ struct TranscriptBuilderTests {
     #expect(elements.count == 2)
   }
 
+  @Test func backgroundAgentRowFollowsItsTask() throws {
+    let launch = [prompt("Go"), call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]), finished()]
+    func row(_ status: String?, isLive: Bool) throws -> String? {
+      let ended: [JSONValue] = status.map { [["type": "system", "subtype": "task_notification", "task_id": "x1", "tool_use_id": "a1", "status": .string($0)]] } ?? []
+      var builder = makeBuilder()
+      let rows = builder.elements(for: TranscriptInput(transcript: try transcript(launch + ended), isLive: isLive)).compactMap { element -> ToolRow? in
+        guard case .tool(let row) = element.kind, row.agent == "a1" else { return nil }
+
+        return row
+      }
+      return rows.first.map { "\($0.state) \($0.verb)" }
+    }
+
+    #expect(try row(nil, isLive: true) == "running Running subagent")
+    #expect(try row(nil, isLive: false) == "stopped Running subagent")
+    #expect(try row("killed", isLive: true) == "stopped Running subagent")
+    #expect(try row("failed", isLive: true) == "failed Running subagent")
+    #expect(try row("completed", isLive: true) == "completed Ran subagent")
+  }
+
   @Test func earlierTurnsAreUnchangedWhenALaterOneGrows() throws {
     let frames = [prompt("Go"), said("One."), finished(), prompt("Again", at: "10:05:00"), said("Two.")]
     var builder = makeBuilder()

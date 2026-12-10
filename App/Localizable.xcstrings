@@ -4566,6 +4566,17 @@
         }
       }
     },
+    "status.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        }
+      }
+    },
     "status.tokens": {
       "extractionState": "manual",
       "localizations": {

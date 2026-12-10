@@ -356,6 +356,8 @@ struct TranscriptBuilder {
 
   private struct AgentState: Equatable {
     var status: ClaudeTask.Status
+    /// A background agent runs on only while the session's process does.
+    var isLive: Bool
     var usage: ClaudeTask.Usage?
     var summary: String?
   }
@@ -432,6 +434,8 @@ struct TranscriptBuilder {
     var attachedPaths: [String: [String]] = [:]
     /// The turn being built can still get results for its calls.
     var isRunning = false
+    /// The session's process runs, so its background agents can too.
+    var isLive = false
     /// The turn being built is the last one, finished, with nothing sent after it.
     var isLatest = false
     var activity: Activity?
@@ -475,6 +479,7 @@ struct TranscriptBuilder {
         if case .prompt(_, _, let handback) = item.content { handback?.agentId } else { nil }
       }
     }.compactMap { $0 })
+    context.isLive = input.isLive
     let today = calendar.startOfDay(for: .now)
     var elements: [TranscriptElement] = []
     var placed: Set<String> = []
@@ -548,7 +553,7 @@ struct TranscriptBuilder {
         built = cached.built
       } else {
         built = build(turn, key: key, streaming: [], context: context)
-        cache[turn.id] = CachedTurn(key: key, agents: built.agentIds.map { agentState(context.agents[$0]) }, built: built)
+        cache[turn.id] = CachedTurn(key: key, agents: built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) }, built: built)
       }
 
       elements += built.elements
@@ -723,13 +728,13 @@ struct TranscriptBuilder {
 
   private func subagentsWorking(_ count: Int) -> String { count == 1 ? "1 subagent working" : "\(count) subagents working" }
 
-  private func agentState(_ task: ClaudeTask?) -> AgentState? {
-    task.map { AgentState(status: $0.status, usage: $0.usage, summary: $0.summary) }
+  private func agentState(_ task: ClaudeTask?, isLive: Bool) -> AgentState? {
+    task.map { AgentState(status: $0.status, isLive: isLive, usage: $0.usage, summary: $0.summary) }
   }
 
   /// Whether what a kept turn showed of its agents and unanswered calls still holds. Neither changes the turn's own frames.
   private func isCurrent(_ cached: CachedTurn, context: Context) -> Bool {
-    cached.built.agentIds.map { agentState(context.agents[$0]) } == cached.agents && cached.built.openCallIds.allSatisfy { context.transcript.toolCall($0)?.result == nil }
+    cached.built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) } == cached.agents && cached.built.openCallIds.allSatisfy { context.transcript.toolCall($0)?.result == nil }
   }
 
   private func build(_ turn: Turn, key: TurnKey, streaming: [StreamingMessage.Block], context: Context) -> BuiltTurn {
@@ -1337,9 +1342,16 @@ struct TranscriptBuilder {
       let halt = call?.halt ?? (EnglishMarkers.isInterruption(call?.result?.text ?? "") ? .stopped : nil)
 
       // Only a command runs before it fails; any other tool that reports an error did not do what its verb says.
-      let ran = halt == nil && (name == "Bash" || name == terminalRun) && call?.result?.text.hasPrefix("<tool_use_error>") != true
+      // So does a subagent, which reads in the present because it did not finish.
+      let isAgent = context.agents[id] != nil
+      let ran = halt == nil && (name == "Bash" || name == terminalRun || isAgent) && call?.result?.text.hasPrefix("<tool_use_error>") != true
       row.state = halt == .stopped ? .stopped : ran ? .failed : .notDone
-      row.verb = halt == .stopped ? phrase.present : ran ? phrase.past : phrase.failed
+
+      switch row.state {
+      case .notDone: row.verb = phrase.failed
+      case .failed where !isAgent: row.verb = phrase.past
+      default: row.verb = phrase.present
+      }
 
       if halt == .denied { notes.append("Denied") }
     default:
@@ -1349,6 +1361,19 @@ struct TranscriptBuilder {
     }
 
     if row.state == .completed, isUpdate(name, call: call) { row.verb = "Updated" }
+
+    // A background agent's call returns as soon as the agent starts, so its task says whether it runs, finished, failed or was stopped.
+    if call?.status != .failed, row.state != .waiting, let task = context.agents[id] {
+      if task.status.isActive {
+        row.state = context.isRunning || task.isBackground && context.isLive ? .running : .stopped
+      } else if task.status == .completed {
+        row.state = .completed
+      } else {
+        row.state = task.status == .failed ? .failed : .stopped
+      }
+
+      row.verb = row.state == .completed ? phrase.past : phrase.present
+    }
 
     if context.agents[id] != nil {
       row.opens = false

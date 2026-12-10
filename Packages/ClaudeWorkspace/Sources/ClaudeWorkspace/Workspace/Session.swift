@@ -128,14 +128,12 @@ public final class Session: Identifiable {
   /// A subagent's task in its root session's transcript, which holds every agent's, while that transcript is read.
   public var agentTask: ClaudeTask? { agent.flatMap { agentRoot?.transcript.task($0.toolUseId) } }
 
-  /// A subagent is running while its task is active, or, with its root session's transcript unread, until the CLI marks it finished
-  /// while a process has that session open.
+  /// A subagent is running while a process has its root session open and its task is active, or, with the root's transcript unread,
+  /// until the CLI marks it finished.
   public var isAgentRunning: Bool {
-    guard let agent else { return false }
+    guard let agent, agentRoot?.live?.isRunning == true || agentRoot?.owner != nil else { return false }
 
-    if let task = agentTask { return task.status.isActive }
-
-    return !agent.isFinished && (agentRoot?.live?.isRunning == true || agentRoot?.owner != nil)
+    return agentTask.map(\.status.isActive) ?? !agent.isFinished
   }
 
   /// A turn ended, here or in the desktop app, after the session was last shown in either. Subagents are never unread.
