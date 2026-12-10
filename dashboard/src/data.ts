@@ -23,7 +23,14 @@ export interface Scan {
   sdk: string | null;
   scanned: string;
   previous: string | null;
-  changes: { change: string; id: string; before: string[]; after: string[] }[];
+  changes: {
+    change: string;
+    id: string;
+    name: string;
+    category: string;
+    before: string[];
+    after: string[];
+  }[];
   wording: Record<string, boolean>;
   counts: Record<string, number>;
 }

@@ -16,7 +16,8 @@ let previous = computed(() =>
 let changes = computed(() => scan.value.changes);
 let { sortBy, directionFor, rows } = useTable(changes, {
   change: (entry) => entry.change,
-  item: (entry) => entry.id,
+  item: (entry) => entry.name,
+  category: (entry) => entry.category,
   before: (entry) => sourceText(entry.before),
   after: (entry) => sourceText(entry.after),
 });
@@ -85,6 +86,11 @@ function chooseScan(event: Event) {
                     >Item</SortHeading
                   >
                   <SortHeading
+                    :direction="directionFor('category')"
+                    @sort="sortBy('category')"
+                    >Category</SortHeading
+                  >
+                  <SortHeading
                     :direction="directionFor('before')"
                     @sort="sortBy('before')"
                     >Before</SortHeading
@@ -104,8 +110,9 @@ function chooseScan(event: Event) {
                 >
                   <td class="capitalize">{{ change.change }}</td>
                   <th scope="row">
-                    <code>{{ change.id }}</code>
+                    <code>{{ change.name }}</code>
                   </th>
+                  <td>{{ change.category }}</td>
                   <td>{{ sourceText(change.before) || "–" }}</td>
                   <td>{{ sourceText(change.after) || "–" }}</td>
                 </tr>

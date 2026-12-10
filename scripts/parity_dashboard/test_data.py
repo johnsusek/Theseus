@@ -58,12 +58,12 @@ class PublicScanTests(unittest.TestCase):
       "desktop": "1.1", "cli": "2.0", "scanned": "2026-12-03",
       "items": {"tool:added": ["cli"], "tool:changed": ["cli", "desktop"], "sentence:tracked": []},
     }
-    latest, baseline = data.scan_history([(Path("first"), before), (Path("second"), after)])
+    latest, baseline = data.scan_history([(Path("first"), before), (Path("second"), after)], {})
     self.assertEqual(latest["previous"], baseline["id"])
     self.assertFalse(latest["wording"]["tracked"])
     self.assertEqual(latest["changes"], [
-      {"change": "added", "id": "tool:added", "before": [], "after": ["cli"]},
-      {"change": "removed", "id": "tag:removed", "before": ["desktop"], "after": []},
-      {"change": "sources changed", "id": "sentence:tracked", "before": ["desktop"], "after": []},
-      {"change": "sources changed", "id": "tool:changed", "before": ["cli"], "after": ["cli", "desktop"]},
+      {"change": "added", "id": "tool:added", "name": "added", "category": "Built-in tools", "before": [], "after": ["cli"]},
+      {"change": "removed", "id": "tag:removed", "name": "removed", "category": "XML tags", "before": ["desktop"], "after": []},
+      {"change": "sources changed", "id": "sentence:tracked", "name": "tracked", "category": "Pinned sentences", "before": ["desktop"], "after": []},
+      {"change": "sources changed", "id": "tool:changed", "name": "changed", "category": "Built-in tools", "before": ["cli"], "after": ["cli", "desktop"]},
     ])

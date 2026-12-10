@@ -82,7 +82,18 @@ def reviewed_scans():
   ))
 
 
-def scan_history(scans):
+def item_category(item, classification):
+  """The item's Tracker category and inventory group."""
+  prefix, name = item.split(":", 1)
+  group = inventory_group(prefix, name, classification.get(item, {}).get("direction"))
+
+  if name.startswith("mcp__"):
+    return ("Integrations" if group in INTEGRATIONS else "MCP tools"), group
+
+  return ("Built-in tools" if prefix == "tool" else report.CATEGORIES[prefix]), group
+
+
+def scan_history(scans, classification):
   history = []
   previous = None
 
@@ -95,7 +106,10 @@ def scan_history(scans):
       "id": scan_name(scan),
       "previous": scan_name(previous) if previous else None,
       "changes": [
-        {"change": label, "id": item, "before": before.get(item, []), "after": after.get(item, [])}
+        {
+          "change": label, "id": item, "name": item.split(":", 1)[1], "category": item_category(item, classification)[0],
+          "before": before.get(item, []), "after": after.get(item, []),
+        }
         for label in report.LABELS for item in changes[label]
       ],
       "wording": {item.split(":", 1)[1]: bool(sources) for item, sources in after.items() if item.startswith("sentence:")},
@@ -132,22 +146,13 @@ def model():
   entries = []
 
   for item, sources in scan["items"].items():
-    prefix, name = item.split(":", 1)
+    name = item.split(":", 1)[1]
     entry = classification.get(item, {})
 
     if entry.get("scanArtifact"):
       continue
 
-    category = report.CATEGORIES[prefix]
-
-    group = inventory_group(prefix, name, entry.get("direction"))
-
-    if prefix == "tool":
-      category = "Built-in tools"
-
-    if name.startswith("mcp__"):
-      category = "Integrations" if group in INTEGRATIONS else "MCP tools"
-
+    category, group = item_category(item, classification)
     status = entry.get("status", "unclassified")
     not_planned = entry.get("notPlanned", False) or (category == "Integrations" and status == "ignored")
     feature = None if not_planned or status == "pinned" else tracker_feature(item)
@@ -163,6 +168,6 @@ def model():
     "main": {"commit": git("rev-parse", "HEAD"), "date": git("show", "-s", "--format=%cs", "HEAD")},
     "review": source["review"], "sections": source["sections"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries, "trackerFeatures": [*FEATURES, "Unsorted"],
     "chartColors": report.CHART_COLORS,
-    "scans": scan_history(scans),
+    "scans": scan_history(scans, classification),
   }
   return payload, chart
