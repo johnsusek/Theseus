@@ -124,6 +124,17 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     sizeSlider.isHidden = sections.isEmpty
   }
 
+  /// Where an image's icon is now. A menu carries the image's id, since the sections can change while the menu is open.
+  private func indexPath(ofImage id: String) -> IndexPath? {
+    for (section, listed) in sections.enumerated() {
+      let item = listed.entries.firstIndex { entry in if case .image(let image) = entry { image.id == id } else { false } }
+
+      if let item { return IndexPath(item: item, section: section) }
+    }
+
+    return nil
+  }
+
   @objc private func sliderMoved(_ sender: NSSlider) {
     let size = sender.doubleValue.rounded()
     guard size != ViewerHomeSettings.shared.iconSize else { return }
@@ -155,29 +166,31 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     }
   }
 
-  /// An image's menu, whose items carry the image's place.
-  private func imageMenu(at index: IndexPath) -> NSMenu {
+  /// An image's menu, whose items carry the image's id.
+  private func imageMenu(at index: IndexPath) -> NSMenu? {
+    guard case .image(let image) = entry(at: index) else { return nil }
+
     let menu = NSMenu()
 
     menu.items = [(LocalizedStringResource.viewerImageOpen, #selector(openImage(_:))), (.viewerImageQuickLook, #selector(quickLookImage(_:))), (.viewerImageCopy, #selector(copyImage(_:)))].map { title, action in
       let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
 
       entry.target = self
-      entry.representedObject = index
+      entry.representedObject = image.id
       return entry
     }
     return menu
   }
 
   @objc private func openImage(_ sender: NSMenuItem) {
-    guard let index = sender.representedObject as? IndexPath else { return }
+    guard let index = (sender.representedObject as? String).flatMap(indexPath(ofImage:)) else { return }
 
     open(entry(at: index))
   }
 
   /// Quick Look over the selection when the image is in it, or over the image alone.
   @objc private func quickLookImage(_ sender: NSMenuItem) {
-    guard let index = sender.representedObject as? IndexPath else { return }
+    guard let index = (sender.representedObject as? String).flatMap(indexPath(ofImage:)) else { return }
 
     if !collection.selectionIndexPaths.contains(index) { collection.selectionIndexPaths = [index] }
 
@@ -185,7 +198,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   }
 
   @objc private func copyImage(_ sender: NSMenuItem) {
-    guard let index = sender.representedObject as? IndexPath, case .image(let image) = entry(at: index) else { return }
+    guard let index = (sender.representedObject as? String).flatMap(indexPath(ofImage:)), case .image(let image) = entry(at: index) else { return }
 
     NSPasteboard.general.clearContents()
     NSPasteboard.general.writeObjects([picture(of: image)])
