@@ -108,7 +108,7 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
 
   /// Rebuilds the rows when the sections change, keeping the selected project selected, or selecting the window's own the first time.
   private func refresh() {
-    let sections = projectSections(app.workspace.projects, open: app.openProjects, recent: NSDocumentController.shared.recentDocumentURLs, scratch: app.workspace.scratchDirectory, style: SidebarSettings.shared.projectStyle, query: query, now: .now) { folder in
+    let sections = projectSections(app.workspace.projects, open: app.openProjects, scratch: app.workspace.scratchDirectory, style: SidebarSettings.shared.projectStyle, query: query, now: .now) { folder in
       if let known = folders[folder.path] { return known }
 
       let exists = FileManager.default.fileExists(atPath: folder.path)

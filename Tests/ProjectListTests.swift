@@ -69,36 +69,24 @@ struct ProjectListTests {
     #expect(projectMarks(app.sessions).waiting == 0)
   }
 
-  @Test func recentListsEachFolderOnceNewestFirst() throws {
-    let projects = [try project("zeta", ["running"]), try project("gamma", ["read"])]
-    // Open Recent's URLs come with and without a trailing slash.
-    let recent = [URL(filePath: "/tmp/gamma"), folder("delta"), folder("zeta"), folder("gamma")]
-    let entries = recentProjects(projects, open: [folder("zeta")], recent: recent, scratch: scratch)
-
-    #expect(entries.map(\.name) == ["gamma", "delta", "zeta"])
-    #expect(entries.map(\.marks) == [[], [], [.running]])
-    #expect(entries.map(\.isOpen) == [false, false, true])
-  }
-
   @Test func leavesOutScratch() throws {
     let scratchProject = Project(path: scratch, isScratch: true)
     let projects = [try project("app", ["read"])]
 
-    #expect(recentProjects(projects, open: [], recent: [scratch, folder("app")], scratch: scratch).map(\.name) == ["app"])
     #expect(sections(projects + [scratchProject], open: [scratch]).flatMap(\.entries).map(\.name) == ["app"])
   }
 
   @Test func needsInputCountsAcrossProjects() throws {
     let projects = [try project("app", ["waiting", "waiting", "running"]), try project("lib", ["waiting", "unread"]), try project("doc", ["read"])]
-    let entries = recentProjects(projects, open: [], recent: [folder("app"), folder("lib")], scratch: scratch)
+    let entries = sections(projects, style: ProjectListStyle(order: .name)).flatMap(\.entries).filter { $0.name != "doc" }
 
     #expect(entries.map { "\($0.name) \($0.waiting)" } == ["app 2", "lib 1"])
     #expect(waitingCount(projects) == 3)
     #expect(entries.map(\.unread) == [0, 1])
   }
 
-  func sections(_ projects: [Project], open: [URL] = [], recent: [URL] = [], style: ProjectListStyle = ProjectListStyle(), query: String = "", missing: Set<String> = []) -> [ProjectSection] {
-    projectSections(projects, open: open, recent: recent, scratch: scratch, style: style, query: query, now: now) { !missing.contains($0.lastPathComponent) }
+  func sections(_ projects: [Project], open: [URL] = [], style: ProjectListStyle = ProjectListStyle(), query: String = "", missing: Set<String> = []) -> [ProjectSection] {
+    projectSections(projects, open: open, scratch: scratch, style: style, query: query, now: now) { !missing.contains($0.lastPathComponent) }
   }
 
   @Test func attentionPutsNeedsInputFirstThenTheNewest() throws {
@@ -109,12 +97,12 @@ struct ProjectListTests {
     #expect(listed.flatMap(\.entries).map(\.name) == ["asks", "runs", "new", "old"])
   }
 
-  @Test func listsWindowsAndRecentFoldersButNotMissingOnes() throws {
+  @Test func listsProjectsAndWindowsButNotMissingFolders() throws {
     let projects = [try project("app", ["read"]), try project("gone", ["read"])]
-    let listed = sections(projects, open: [folder("shown")], recent: [folder("recent"), folder("lost")], style: ProjectListStyle(order: .name), missing: ["gone", "lost", "shown"])
+    let listed = sections(projects, open: [folder("shown")], style: ProjectListStyle(order: .name), missing: ["gone", "shown"])
 
-    #expect(listed.flatMap(\.entries).map(\.name) == ["app", "recent", "shown"])
-    #expect(listed.flatMap(\.entries).map(\.isOpen) == [false, false, true])
+    #expect(listed.flatMap(\.entries).map(\.name) == ["app", "shown"])
+    #expect(listed.flatMap(\.entries).map(\.isOpen) == [false, true])
   }
 
   @Test func filtersByWindowAgeAndName() throws {

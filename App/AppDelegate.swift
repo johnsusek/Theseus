@@ -471,14 +471,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   // MARK: Open Recent
 
-  /// Open Recent lists the recent folders, newest first, with the History menu's strips and badges.
-  func menuNeedsUpdate(_ menu: NSMenu) {
-    let recent = recentProjects(workspace.projects, open: openProjects, recent: NSDocumentController.shared.recentDocumentURLs, scratch: workspace.scratchDirectory)
-    menu.items = projectItems([recent], current: nil, action: #selector(openRecentProject(_:)), target: self)
+  /// The projects last active, as History lists them, which Open Recent and the Dock menu list too.
+  var recentProjects: [ProjectEntry] { historyListing(workspace.projects, open: openProjects, now: .now) { FileManager.default.fileExists(atPath: $0.path) }.projects }
 
-    if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = projectItems([recentProjects], current: nil, action: #selector(openRecentProject(_:)), target: self) }
 
-    menu.addItem(withTitle: String(localized: .menuOpenRecentClear), action: #selector(NSDocumentController.clearRecentDocuments(_:)), keyEquivalent: "").target = NSDocumentController.shared
+  func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+    let menu = NSMenu()
+    menu.items = projectItems([recentProjects], current: nil, action: #selector(showProject(_:)), target: self)
+    return menu
   }
 
   /// Open Recent has no shortcuts, so AppKit need not rebuild it to look for one on every key press.

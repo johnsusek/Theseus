@@ -83,22 +83,6 @@ func projectMarks(_ sessions: [Session]) -> (marks: [StatusMark], waiting: Int) 
   return (Set(marks).sorted { $0.rawValue < $1.rawValue }, marks.count { $0 == .waiting })
 }
 
-/// Open Recent's rows: the recent project folders, newest first, once each, Scratch left out. Folders match by path, since the same
-/// folder can come as URLs that differ in a trailing slash.
-@MainActor
-func recentProjects(_ projects: [Project], open: [URL], recent: [URL], scratch: URL) -> [ProjectEntry] {
-  let byPath = Dictionary(projects.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
-  let openPaths = Set(open.map(\.standardizedFileURL.path))
-  var listed: Set<String> = []
-  var entries: [ProjectEntry] = []
-
-  for path in recent.map(\.standardizedFileURL.path) where path != scratch.path && listed.insert(path).inserted {
-    entries.append(projectEntry(path, project: byPath[path], isOpen: openPaths.contains(path)))
-  }
-
-  return entries
-}
-
 @MainActor
 func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> ProjectEntry {
   let folder = URL(filePath: path, directoryHint: .isDirectory)
@@ -111,14 +95,14 @@ func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> ProjectEnt
   return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, activity: urgent?.session.activityText ?? "", lastActive: active.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
 }
 
-/// The projects popover's sections: every project with sessions, in a window or recent, whose folder `exists` (a project in a window
+/// The projects popover's sections: every project with sessions or in a window, whose folder `exists` (a project in a window
 /// always lists), Scratch left out, narrowed to `style`'s filters and names containing `query`. Attention puts projects by their first
 /// mark, needs input first, then the newest. Location groups by the enclosing folder.
 @MainActor
-func projectSections(_ projects: [Project], open: [URL], recent: [URL], scratch: URL, style: ProjectListStyle, query: String, now: Date, exists: (URL) -> Bool) -> [ProjectSection] {
+func projectSections(_ projects: [Project], open: [URL], scratch: URL, style: ProjectListStyle, query: String, now: Date, exists: (URL) -> Bool) -> [ProjectSection] {
   let byPath = Dictionary(projects.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
   let openPaths = Set(open.map(\.standardizedFileURL.path))
-  let paths = Set(byPath.keys).union(openPaths).union(recent.map(\.standardizedFileURL.path)).subtracting([scratch.path])
+  let paths = Set(byPath.keys).union(openPaths).subtracting([scratch.path])
   let cutoff = style.activeAge.map { now.addingTimeInterval(-Double($0) * 3600) }
   let entries = paths.map { projectEntry($0, project: byPath[$0], isOpen: openPaths.contains($0)) }.filter { entry in
     guard entry.isOpen || exists(entry.path), entry.isOpen || !style.inWindowOnly else { return false }

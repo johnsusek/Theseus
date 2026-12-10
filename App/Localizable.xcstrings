@@ -1607,17 +1607,6 @@
         }
       }
     },
-    "menu.openRecent.clear": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Menu"
-          }
-        }
-      }
-    },
     "menu.servers": {
       "extractionState": "manual",
       "localizations": {
