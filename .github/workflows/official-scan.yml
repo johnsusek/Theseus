@@ -20,6 +20,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Clone pinned ClaudeEngine beside the checkout
+        shell: bash
+        run: |
+          version=$(awk '/ClaudeEngine:/ { found = 1 } found && /exactVersion:/ { print $2; exit }' project.yml)
+          git clone --quiet --depth 1 --branch "v$version" https://github.com/johnsusek/ClaudeEngine.git ../ClaudeEngine
       - name: Scan new bundles
         id: scan
         shell: bash
