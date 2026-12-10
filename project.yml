@@ -12,8 +12,8 @@ settings:
     MACOSX_DEPLOYMENT_TARGET: "26.0"
     STRING_CATALOG_GENERATE_SYMBOLS: YES
     ENABLE_HARDENED_RUNTIME: YES
-    MARKETING_VERSION: "0.4.0"
-    CURRENT_PROJECT_VERSION: "377"
+    MARKETING_VERSION: "0.5.0"
+    CURRENT_PROJECT_VERSION: "562"
 packages:
   ClaudeEngine:
     url: https://github.com/johnsusek/ClaudeEngine
