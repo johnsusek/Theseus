@@ -30,6 +30,8 @@ final class Viewer: NSObject {
   private var opened: [ViewerEntry] = []
   /// Where each tab's page or file last was, which a cold page loads again and Reopen Closed Tab opens.
   private var places: [String: ViewerEntry] = [:]
+  /// Tabs brought back from the saved state that have not loaded yet. One whose server no longer answers closes instead.
+  private var restoredTabs: Set<String> = []
   /// The live pages a tool used in the running turn.
   private var driven: Set<String> = []
   private var pageCount = 0
@@ -240,6 +242,8 @@ final class Viewer: NSObject {
       var group = TabGroup()
 
       for entry in state.tabs where entry.id != ViewerTabs.homeId { places[entry.id] = entry }
+
+      restoredTabs = Set(state.tabs.map(\.id))
 
       for entry in state.tabs {
         let item = entry.id == ViewerTabs.homeId ? ViewerTabs.homeItem : tabItem(entry.id)
@@ -666,6 +670,8 @@ final class Viewer: NSObject {
   /// new picture once the page has drawn.
   func pageLoaded(_ page: LivePage, isFailure: Bool) {
     guard pages.contains(where: { $0 === page }) else { return }
+
+    if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, tabs.contains(page.itemId) { return closeTab(page.itemId) }
 
     move(page, to: page.url.flatMap(ViewerItems.pageId) ?? page.blankItemId, address: page.url?.absoluteString ?? "")
 

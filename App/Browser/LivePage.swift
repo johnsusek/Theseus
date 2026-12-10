@@ -56,6 +56,8 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   var blankItemId: String { Self.blankItemId(id) }
   /// The page says why its load failed, in place of what it was asked for.
   var showsFailure: Bool { loadFailure != nil }
+  /// The last load failed because nothing answers at its address, as when a local server has stopped.
+  private(set) var cannotConnect = false
 
   /// `configuration` is the one WebKit hands over for a window the page opens; nil makes the Viewer's own.
   init(id: String, viewer: Viewer, itemId: String?, configuration: WKWebViewConfiguration? = nil) {
@@ -184,7 +186,11 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   }
 
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-    if navigation !== failurePage { loadFailure = nil }
+    if navigation !== failurePage {
+      loadFailure = nil
+      cannotConnect = false
+    }
+
     signal(.start)
   }
 
@@ -214,6 +220,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     let escaped = { (text: String) in text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") }
 
     loadFailure = "\(address) did not load: \(error.localizedDescription)"
+    cannotConnect = error.domain == NSURLErrorDomain && error.code == NSURLErrorCannotConnectToHost
     let heading = escaped(String(localized: .viewerPageNotLoaded))
     failurePage = webView.loadHTMLString("""
       <!doctype html><meta name="color-scheme" content="light dark"><title>\(heading)</title>
