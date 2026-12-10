@@ -474,6 +474,24 @@ struct WorkspaceTests {
     await live.close()
   }
 
+  @Test func initiatedPromptLeavesLastPrompt() async throws {
+    defer { try? FileManager.default.removeItem(at: root) }
+    let repo = root.appending(path: "repo")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+    try writeTranscript("a", folder: "-repo", lines: [message(cwd: repo.path), ["type": "last-prompt", "lastPrompt": "Fix it"]], age: 0)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let session = try #require(workspace.session("a"))
+    let live = try await workspace.open(session)
+
+    try await live.send("Please continue.", initiator: .quitAutoResume)
+    try await until { session.transcript.turns.last?.status == .completed }
+    #expect(session.lastPrompt == "Fix it")
+
+    await live.close()
+  }
+
   @Test func openSeedsTheTaskListFromHistory() async throws {
     defer { try? FileManager.default.removeItem(at: root) }
     let repo = root.appending(path: "repo")

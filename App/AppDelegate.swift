@@ -28,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private lazy var moveMenus = MoveToWindowMenu(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
+  /// Sessions that were mid-turn at quit.
+  private static let resumeKey = "ResumeAtLaunch"
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   private var isRestoring = false
   /// Set while folders opened from Finder or the Dock wait for the first scan, so a launch they started does not also open Scratch.
@@ -81,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     _ = firstScan
     restoreWindows()
+    resumeQuitTurns()
 
     // A test run hosts its tests in the app, which must not write the real index.
     guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
@@ -144,22 +147,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. Quitting mid-turn stops
-  /// that turn, so it asks first; a session waiting on the user loses nothing it cannot resume, so it does not count.
+  /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. A session mid-turn is saved
+  /// for the next launch to resume, as the desktop app does.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     let running = workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning)
-    let working = running.filter { $0.state == .running }.count
-
-    if working > 0 {
-      let alert = NSAlert()
-      alert.messageText = working == 1 ? String(localized: .quitRunningOne) : String(localized: .quitRunningMany(count: working))
-      alert.informativeText = String(localized: working == 1 ? .quitRunningDetailOne : .quitRunningDetailMany)
-      alert.addButton(withTitle: String(localized: .quitConfirm))
-      alert.addButton(withTitle: String(localized: .commonCancel))
-
-      if alert.runModal() != .alertFirstButtonReturn { return .terminateCancel }
-    }
-
+    let working = running.filter { $0.state == .running }.compactMap(\.session?.id)
     let engines = running.map(\.engine)
 
     Task {
@@ -182,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       for session in conversations.filter(\.isBlank).compactMap(\.session) { try? await workspace.close(session) }
 
       await servers
+      UserDefaults.standard.set(working, forKey: Self.resumeKey)
       sender.reply(toApplicationShouldTerminate: true)
     }
 
@@ -274,6 +267,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let ordered = orderedWindows.filter { !$0.isLoneScratch }
 
     return ordered.first { $0.project.path == path } ?? ordered.first { $0.projects.holding(project) != nil }
+  }
+
+  /// Continues the turns that quitting cut off, with the prompt and origin the desktop app sends, so the transcript shows it as a notice.
+  private func resumeQuitTurns() {
+    let ids = UserDefaults.standard.stringArray(forKey: Self.resumeKey) ?? []
+    UserDefaults.standard.removeObject(forKey: Self.resumeKey)
+    guard !ids.isEmpty else { return }
+
+    Task {
+      await firstScan.value
+
+      for session in ids.compactMap(workspace.session) {
+        Task {
+          do {
+            let live = try await workspace.open(session, configure: configureLaunch)
+            try await live.send("The app was quit while you were working. Please continue from where you left off.", initiator: .quitAutoResume)
+          } catch {
+            log.error("Could not resume \(session.id): \(error.localizedDescription)")
+            let content = UNMutableNotificationContent()
+            content.title = String(localized: .notificationResumeFailed)
+            content.subtitle = session.title ?? session.lastPrompt ?? ""
+            content.body = error.localizedDescription
+            content.userInfo = ["session": session.id]
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+          }
+        }
+      }
+    }
   }
 
   /// The scan restored windows wait for, so they can find their sessions.

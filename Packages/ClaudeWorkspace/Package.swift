@@ -8,7 +8,7 @@ let package = Package(
     .library(name: "ClaudeWorkspace", targets: ["ClaudeWorkspace"])
   ],
   dependencies: [
-    .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.10.0")
+    .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.11.0")
   ],
   targets: [
     .target(name: "ClaudeWorkspace", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine")]),

@@ -2751,6 +2751,17 @@
         }
       }
     },
+    "notification.resume.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Conversation Could Not Resume"
+          }
+        }
+      }
+    },
     "notification.server.quit": {
       "extractionState": "manual",
       "localizations": {
@@ -3429,61 +3440,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stop Claude"
-          }
-        }
-      }
-    },
-    "quit.confirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quit"
-          }
-        }
-      }
-    },
-    "quit.running.detail.many": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quitting Theseus stops their turns where they are. You can resume them later."
-          }
-        }
-      }
-    },
-    "quit.running.detail.one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quitting Theseus stops its turn where it is. You can resume it later."
-          }
-        }
-      }
-    },
-    "quit.running.many": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(count)lld conversations are still running."
-          }
-        }
-      }
-    },
-    "quit.running.one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A conversation is still running."
           }
         }
       }

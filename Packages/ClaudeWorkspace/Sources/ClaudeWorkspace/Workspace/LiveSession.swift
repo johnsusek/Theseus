@@ -136,14 +136,17 @@ public final class LiveSession {
   }
 
   @discardableResult
-  public func send(_ text: String, uuid: String = UUID().uuidString.lowercased()) async throws -> String {
-    try await send([.text(text)], uuid: uuid)
+  public func send(_ text: String, uuid: String = UUID().uuidString.lowercased(), initiator: TurnInitiator? = nil) async throws -> String {
+    try await send([.text(text)], uuid: uuid, initiator: initiator)
   }
 
-  /// The CLI's echo of the message carries `uuid`.
+  /// The CLI's echo of the message carries `uuid`. A prompt with an `initiator` was not typed, so it neither titles the session nor
+  /// becomes its last prompt.
   @discardableResult
-  public func send(_ blocks: [InputBlock], uuid: String = UUID().uuidString.lowercased()) async throws -> String {
-    let sent = try await engine.send(blocks, uuid: uuid)
+  public func send(_ blocks: [InputBlock], uuid: String = UUID().uuidString.lowercased(), initiator: TurnInitiator? = nil) async throws -> String {
+    let sent = try await engine.send(blocks, uuid: uuid, initiator: initiator)
+    guard initiator == nil else { return sent }
+
     let texts = blocks.compactMap { block in
       guard case .text(let text) = block else { return nil as String? }
       return text
