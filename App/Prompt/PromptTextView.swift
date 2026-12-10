@@ -44,7 +44,7 @@ final class PromptTextView: NSTextView {
     return finder?.validateMenuItem(menuItem) ?? false
   }
 
-  /// Copied files, or a copied image with no text, become attachments.
+  /// Copied files, a copied image with no text, or long text become attachments.
   override func paste(_ sender: Any?) {
     let attachments = PromptAttachment.read(from: .general, textWins: true)
     guard !attachments.isEmpty else { return super.paste(sender) }

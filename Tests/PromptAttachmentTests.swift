@@ -55,6 +55,24 @@ struct PromptAttachmentTests {
     board.releaseGlobally()
   }
 
+  @Test func longPastedTextBecomesAnAttachmentSentAfterTheText() throws {
+    let board = NSPasteboard(name: NSPasteboard.Name("PromptAttachmentTests"))
+    board.clearContents()
+    board.setString("short", forType: .string)
+    #expect(PromptAttachment.read(from: board, textWins: true).isEmpty)
+
+    let long = String(repeating: "x", count: PromptAttachment.pastedTextLimit + 1)
+    board.clearContents()
+    board.setString(long, forType: .string)
+    let pasted = try #require(PromptAttachment.read(from: board, textWins: true).first)
+    board.releaseGlobally()
+
+    let file = PromptAttachment(url: URL(filePath: "/work/app/A.swift"))
+    #expect(pasted.pastedText == long)
+    #expect(PromptAttachment.paths(of: [pasted, file], base: nil) == ["/work/app/A.swift"])
+    #expect(PromptAttachment.blocks(text: "Explain", attachments: [pasted, file], base: nil) == [.text("/work/app/A.swift\n\nExplain"), .text(long)])
+  }
+
   static func png(width: Int, height: Int) -> Data? {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
     return rep?.representation(using: .png, properties: [:])

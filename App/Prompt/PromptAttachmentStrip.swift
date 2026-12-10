@@ -13,7 +13,7 @@ final class PromptAttachmentStrip: NSView {
 
       for view in stack.arrangedSubviews { view.removeFromSuperview() }
 
-      for attachment in attachments { stack.addArrangedSubview(AttachmentTile(url: attachment.url, imageData: attachment.imageData) { [unowned self] in onRemove(attachment.id) }) }
+      for attachment in attachments { stack.addArrangedSubview(AttachmentTile(url: attachment.url, imageData: attachment.imageData, pastedText: attachment.pastedText) { [unowned self] in onRemove(attachment.id) }) }
     }
   }
 
@@ -45,15 +45,15 @@ final class PromptAttachmentStrip: NSView {
   required init?(coder: NSCoder) { fatalError("PromptAttachmentStrip is built in code") }
 }
 
-/// An image fills its tile; any other file shows its Quick Look thumbnail or icon over its name.
+/// An image fills its tile; any other file shows its Quick Look thumbnail or icon over its name, and pasted text a text icon.
 /// The draft's tiles have a button that removes them; a sent prompt's, in the transcript, have none.
 final class AttachmentTile: NSView {
   private let picture = NSImageView()
   private let remove = NSButton()
   private let onRemove: (() -> Void)?
 
-  /// `url` is nil for an image pasted from the clipboard.
-  init(url: URL?, imageData: Data?, onRemove: (() -> Void)? = nil) {
+  /// `url` is nil for an image or text pasted from the clipboard.
+  init(url: URL?, imageData: Data?, pastedText: String? = nil, onRemove: (() -> Void)? = nil) {
     self.onRemove = onRemove
     super.init(frame: .zero)
     let size = PromptAttachmentStrip.tileSize
@@ -62,10 +62,14 @@ final class AttachmentTile: NSView {
     well.layer?.cornerRadius = 8
     well.layer?.masksToBounds = true
     well.layer?.borderWidth = 0.5
-    toolTip = url?.lastPathComponent
+    var title = url?.lastPathComponent ?? String(localized: .promptPastedImage)
+
+    if pastedText != nil { title = String(localized: .promptPastedText) }
+
+    toolTip = pastedText.map { String($0.prefix(300)) } ?? url?.lastPathComponent
     setAccessibilityElement(true)
     setAccessibilityRole(.image)
-    setAccessibilityLabel(url?.lastPathComponent ?? String(localized: .promptPastedImage))
+    setAccessibilityLabel(title)
 
     remove.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: String(localized: .promptRemoveAttachment))?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .regular).applying(.init(paletteColors: [.white, .black.withAlphaComponent(0.6)])))
     remove.isBordered = false
@@ -98,7 +102,7 @@ final class AttachmentTile: NSView {
       return
     }
 
-    let name = NSTextField(labelWithString: url?.lastPathComponent ?? "")
+    let name = NSTextField(labelWithString: title)
     name.font = .systemFont(ofSize: 9)
     name.textColor = .secondaryLabelColor
     name.alignment = .center
@@ -118,7 +122,10 @@ final class AttachmentTile: NSView {
       name.trailingAnchor.constraint(equalTo: well.trailingAnchor, constant: -3),
       name.bottomAnchor.constraint(equalTo: well.bottomAnchor, constant: -4)
     ])
-    guard let url else { return }
+    guard let url else {
+      picture.image = NSWorkspace.shared.icon(for: .plainText)
+      return
+    }
 
     picture.image = NSWorkspace.shared.icon(forFile: url.path)
     let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 32, height: 32), scale: NSScreen.main?.backingScaleFactor ?? 2, representationTypes: .thumbnail)

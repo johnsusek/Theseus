@@ -3411,6 +3411,17 @@
         }
       }
     },
+    "prompt.pastedText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasted Text"
+          }
+        }
+      }
+    },
     "prompt.removeAttachment": {
       "extractionState": "manual",
       "localizations": {

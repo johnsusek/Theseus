@@ -3,17 +3,18 @@ import ClaudeEngine
 import ImageIO
 import UniformTypeIdentifiers
 
-/// A file or image dropped or pasted into a draft, shown as a tile above the text until it is sent.
-/// Images and PDFs go to Claude as content; any other file goes as its path.
+/// A file, image or long text dropped or pasted into a draft, shown as a tile above the text until it is sent.
+/// Images, PDFs and pasted text go to Claude as content; any other file goes as its path.
 struct PromptAttachment: Equatable {
   enum Content: Equatable {
     case image(Data, mediaType: String)
     case pdf(Data)
     case path
+    case text(String)
   }
 
   var id = UUID()
-  /// Nil for an image pasted from the clipboard.
+  /// Nil for an image or text pasted from the clipboard.
   var url: URL?
   var content: Content
 
@@ -24,11 +25,19 @@ struct PromptAttachment: Equatable {
   private static let largestEdge = 8000
   /// Big enough for Claude to read a screenshot, small enough to stay under the limit as JPEG.
   private static let scaledEdge = 2048
+  /// Pasted text longer than this many characters becomes an attachment rather than text in the draft.
+  static let pastedTextLimit = 1000
 
   var imageData: Data? {
     guard case .image(let data, _) = content else { return nil }
 
     return data
+  }
+
+  var pastedText: String? {
+    guard case .text(let text) = content else { return nil }
+
+    return text
   }
 
   init(url: URL) {
@@ -43,19 +52,26 @@ struct PromptAttachment: Equatable {
     }
   }
 
+  init(pastedText: String) {
+    content = .text(pastedText)
+  }
+
   init?(imageData data: Data, type: UTType) {
     guard let image = Self.sendable(data, type: type) else { return nil }
 
     content = .image(image.data, mediaType: image.mediaType)
   }
 
-  /// Files, or else an image, on a pasteboard. A paste that also has text (`textWins`) pastes the text instead of the image.
+  /// Files, or else an image, on a pasteboard. A paste that also has text (`textWins`) pastes the text instead of the image, and
+  /// text longer than `pastedTextLimit` comes as an attachment.
   static func read(from pasteboard: NSPasteboard, textWins: Bool) -> [PromptAttachment] {
     if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
       return urls.map { PromptAttachment(url: $0) }
     }
 
-    if textWins, pasteboard.availableType(from: [.string]) != nil { return [] }
+    if textWins, let text = pasteboard.string(forType: .string) {
+      return text.count > pastedTextLimit ? [PromptAttachment(pastedText: text)] : []
+    }
 
     for type in [UTType.png, .tiff, .jpeg] {
       guard let data = pasteboard.data(forType: NSPasteboard.PasteboardType(type.identifier)), let attachment = PromptAttachment(imageData: data, type: type) else { continue }
@@ -105,13 +121,14 @@ struct PromptAttachment: Equatable {
     return CGImageDestinationFinalize(destination) ? data as Data : nil
   }
 
-  /// What a draft and its attachments send: images and PDFs as blocks ahead of the text, other files' paths on the text's first line.
+  /// What a draft and its attachments send: images and PDFs as blocks ahead of the text, other files' paths on the text's first line,
+  /// pasted text as blocks after it.
   static func blocks(text: String, attachments: [PromptAttachment], base: URL?) -> [InputBlock] {
     var blocks = attachments.compactMap { attachment -> InputBlock? in
       switch attachment.content {
       case .image(let data, let mediaType): .image(data, mediaType: mediaType)
       case .pdf(let data): .document(data, mediaType: "application/pdf")
-      case .path: nil
+      case .path, .text: nil
       }
     }
 
@@ -119,7 +136,7 @@ struct PromptAttachment: Equatable {
 
     if !prompt.isEmpty { blocks.append(.text(prompt)) }
 
-    return blocks
+    return blocks + attachments.compactMap(\.pastedText).map(InputBlock.text)
   }
 
   /// The paths a prompt's first line names its attached files by, relative to `base` when inside it. An image or PDF goes as content and has none.

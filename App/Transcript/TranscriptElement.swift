@@ -609,8 +609,11 @@ struct TranscriptBuilder {
     for prompt in input.sent {
       let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
       let files = prompt.attachments.compactMap { $0.content == .path ? $0.url : nil }
-      let source = PromptAttachment.text(prompt.text, paths: PromptAttachment.paths(of: prompt.attachments, base: input.folder))
-      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(prompt.text, images: images, files: files, source: source, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
+      // Pasted text shows after the typed text, as the CLI's echo joins the blocks.
+      let pasted = prompt.attachments.compactMap(\.pastedText)
+      let text = ([prompt.text] + pasted).filter { !$0.isEmpty }.joined(separator: "\n")
+      let source = ([PromptAttachment.text(prompt.text, paths: PromptAttachment.paths(of: prompt.attachments, base: input.folder))] + pasted).filter { !$0.isEmpty }.joined(separator: "\n")
+      elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(text, images: images, files: files, source: source, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
     }
 
     if tail.isQueuedBehind, !input.sent.isEmpty { elements.append(TranscriptElement(id: "sendNow", kind: .sendNow, spacing: 6)) }
