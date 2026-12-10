@@ -11,6 +11,8 @@ actor Agent {
   private var environment: [String: String] = [:]
   private var registry = TriggerRegistry()
   private var running: Set<String> = []
+  /// Triggers asked to run while a run was in progress, which run again once it ends.
+  private var pendingRequests: Set<String> = []
   /// Changed paths waiting for a file trigger's next run, by trigger.
   private var pendingChanges: [String: Set<String>] = [:]
   private var settling: Set<String> = []
@@ -62,6 +64,12 @@ actor Agent {
     for request in store.takeRequests() {
       guard let file = armedFile(request.path) else {
         log.error("Run request for \(request.path, privacy: .public) ignored: not approved or edited since")
+        continue
+      }
+
+      // The request's file is gone already, so one made during a run is kept here until the run ends.
+      guard !running.contains(file.path) else {
+        pendingRequests.insert(file.path)
         continue
       }
 
@@ -132,6 +140,14 @@ actor Agent {
       record(finished, for: file.path)
       running.remove(file.path)
       await notify(file, finished)
+
+      // A request made during the run starts now. The changes collected meanwhile wait for that run in turn.
+      if !running.contains(file.path), pendingRequests.remove(file.path) != nil {
+        guard let again = armedFile(file.path) else { return log.error("Run request for \(file.path, privacy: .public) ignored: not approved or edited since") }
+
+        return start(again, cause: .request)
+      }
+
       startPendingChanges(file.path)
     }
   }
