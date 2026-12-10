@@ -33,6 +33,7 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   let outline = SearchOutlineView()
   private let scope = NSSegmentedControl(labels: [String(localized: .searchThisProject), String(localized: .searchAllProjects)], trackingMode: .selectOne, target: nil, action: nil)
   private let indexing = NSTextField(labelWithString: "")
+  private let indexingBar = NSProgressIndicator()
   private let empty = NSTextField(labelWithString: String(localized: .searchNoResults))
   private var items: [Item] = []
   /// The stored text of the turns fetched so far, for their snippets.
@@ -68,12 +69,17 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     scope.segmentDistribution = .fillEqually
     indexing.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     indexing.textColor = .tertiaryLabelColor
+    indexing.setContentHuggingPriority(.required, for: .horizontal)
+    indexingBar.style = .bar
+    indexingBar.isIndeterminate = false
+    indexingBar.controlSize = .small
+    indexingBar.isHidden = true
     empty.textColor = .secondaryLabelColor
     empty.alignment = .center
 
     let root = NSView()
 
-    for view in [scope, indexing, scroll, empty] as [NSView] {
+    for view in [scope, indexing, indexingBar, scroll, empty] as [NSView] {
       view.translatesAutoresizingMaskIntoConstraints = false
       root.addSubview(view)
     }
@@ -84,6 +90,9 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
       scope.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
       indexing.topAnchor.constraint(equalTo: scope.bottomAnchor, constant: 6),
       indexing.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
+      indexingBar.leadingAnchor.constraint(equalTo: indexing.trailingAnchor, constant: 8),
+      indexingBar.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
+      indexingBar.centerYAnchor.constraint(equalTo: indexing.centerYAnchor),
       scroll.topAnchor.constraint(equalTo: indexing.bottomAnchor, constant: 4),
       scroll.bottomAnchor.constraint(equalTo: root.bottomAnchor),
       scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
@@ -98,6 +107,9 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   private func showIndexing(_ progress: SearchProgress) {
     loadViewIfNeeded()
     indexing.stringValue = progress.isIndexing ? String(localized: .searchIndexing(done: progress.done.formatted(), total: progress.total.formatted())) : ""
+    indexingBar.isHidden = !progress.isIndexing
+    indexingBar.maxValue = Double(max(progress.total, 1))
+    indexingBar.doubleValue = Double(progress.done)
   }
 
   /// Lists the run's results in its scope; All Projects puts each project's under its name, in the order the results give.
