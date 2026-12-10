@@ -2018,7 +2018,8 @@
   "system:agents_killed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:api_error": {
     "status": "handled",
@@ -2050,7 +2051,8 @@
   "system:code_change_published": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:commands_changed": {
     "status": "handled",
@@ -2065,37 +2067,44 @@
   "system:control_request_progress": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:dev_intent": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:elicitation_complete": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:feedback_draft_queued": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:file_attachments_missing": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:file_snapshot": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:files_persisted": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:hook_progress": {
     "status": "ignored",
@@ -2123,7 +2132,8 @@
   "system:inherited_asks_settled": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:init": {
     "status": "handled",
@@ -2133,12 +2143,14 @@
   "system:instruction_size_warning": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:late_allow_not_run": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:local_command": {
     "status": "handled",
@@ -2154,7 +2166,8 @@
   "system:memory_recall": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:memory_saved": {
     "status": "ignored",
@@ -2165,7 +2178,8 @@
   "system:mirror_error": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:model_consent_fallback": {
     "status": "handled",
@@ -2195,17 +2209,20 @@
   "system:peer_message_hold": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:per_turn_effort_changed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:permission_check_status": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:permission_denied": {
     "status": "ignored",
@@ -2216,32 +2233,38 @@
   "system:permission_retry": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:plugin_install": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:post_turn_summary": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:read_divider": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:scheduled_task_fire": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:session_metadata": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:session_state_changed": {
     "status": "handled",
@@ -2261,7 +2284,8 @@
   "system:shell_cwd": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:status": {
     "status": "handled",
@@ -2276,7 +2300,8 @@
   "system:task_list_statuses": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:task_notification": {
     "status": "handled",
@@ -2306,12 +2331,14 @@
   "system:thinking": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:thinking_tokens": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:turn_duration": {
     "status": "handled",
@@ -2321,77 +2348,92 @@
   "system:turn_handoff_available": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:turn_preempted": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_focus": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_invalidate": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_log": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_notify": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_notify_cancel": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_panes": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_placed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_scroll": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_status": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:ui_toast": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:upgrade_relay_marker": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "system:vcs_state_changed": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "planned": true
   },
   "system:worker_shutting_down": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Theseus ignores this subtype."
+    "note": "Theseus ignores this subtype.",
+    "notPlanned": true
   },
   "tag:agent-message": {
     "status": "handled",
