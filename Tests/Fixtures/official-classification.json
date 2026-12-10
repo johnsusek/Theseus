@@ -2420,7 +2420,8 @@
   "tag:ax-summary": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Wraps the accessibility tree in computer-use tool results; expanded output shows it as literal text. Seen on 2 local lines."
+    "note": "Wraps the accessibility tree in computer-use tool results; expanded output shows it as literal text. Seen on 2 local lines.",
+    "notPlanned": true
   },
   "tag:bash-exit-code": {
     "status": "handled",
@@ -2445,7 +2446,8 @@
   "tag:body_structure": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:browser_surfaces": {
     "status": "ignored",
@@ -2510,7 +2512,8 @@
   "tag:claude_last_answer": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:claude_md": {
     "status": "ignored",
@@ -2625,7 +2628,8 @@
   "tag:current_skill_md": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:custom_instructions": {
     "status": "ignored",
@@ -2654,7 +2658,8 @@
   "tag:earlier_comments": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:earlier_message": {
     "status": "ignored",
@@ -2695,7 +2700,8 @@
   "tag:fabled-glacier-event": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:failures": {
     "status": "ignored",
@@ -2777,17 +2783,20 @@
   "tag:guidance-loaded": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:how_to_use": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:ide_diagnostics": {
     "status": "ignored",
     "importance": "niche",
-    "note": "The public parser recognizes diagnostic text or JSON inside an IDE user message. The IDE markup stays visible in a human prompt. Renaming the tag in a fixture changes no rendered row."
+    "note": "The public parser recognizes diagnostic text or JSON inside an IDE user message. The IDE markup stays visible in a human prompt. Renaming the tag in a fixture changes no rendered row.",
+    "notPlanned": true
   },
   "tag:ide_opened_file": {
     "status": "ignored",
@@ -2834,7 +2843,8 @@
   "tag:known_bugs": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:launch-selected-element": {
     "status": "ignored",
@@ -2890,7 +2900,8 @@
   "tag:medical_guidance": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:memory_listing": {
     "status": "ignored",
@@ -2949,7 +2960,8 @@
   "tag:non-user-message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:note": {
     "status": "ignored",
@@ -3113,7 +3125,8 @@
   "tag:request_evaluation_checklist": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:responsive-mode": {
     "status": "ignored",
@@ -3130,7 +3143,8 @@
   "tag:retrieval_status": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "Opens a polled `TaskOutput` tool result in local transcripts; the current bundles no longer have it. Theseus reads such a result for its status and output."
+    "note": "Opens a polled `TaskOutput` tool result in local transcripts; the current bundles no longer have it. Theseus reads such a result for its status and output.",
+    "notPlanned": true
   },
   "tag:review-bug": {
     "status": "ignored",
@@ -3153,7 +3167,8 @@
   "tag:routine-fire-payload": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Only the desktop app has it; no handling in Theseus."
+    "note": "Only the desktop app has it; no handling in Theseus.",
+    "notPlanned": true
   },
   "tag:routine_summary": {
     "status": "ignored",
@@ -3263,7 +3278,8 @@
   "tag:starting_now": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:status": {
     "status": "handled",
@@ -3373,12 +3389,14 @@
   "tag:tool-call": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:tool-result": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:tool-use-id": {
     "status": "ignored",
@@ -3464,7 +3482,8 @@
   "tag:user-message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "No handling in Theseus; a prompt or tool result shows it as literal text."
+    "note": "No handling in Theseus; a prompt or tool result shows it as literal text.",
+    "notPlanned": true
   },
   "tag:user-prompt-submit-hook": {
     "status": "ignored",
@@ -3487,22 +3506,26 @@
   "tag:user_claude_md": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:user_environment_to_replace": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:user_hard_deny_rules_to_replace": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:user_memory_snapshot": {
     "status": "ignored",
     "importance": "niche",
-    "note": "A memory block the CLI keeps out of summaries; Theseus has no handling for it."
+    "note": "A memory block the CLI keeps out of summaries; Theseus has no handling for it.",
+    "notPlanned": true
   },
   "tag:user_preferences": {
     "status": "ignored",
@@ -3519,7 +3542,8 @@
   "tag:user_soft_deny_rules_to_replace": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:voice-call-talk": {
     "status": "ignored",
@@ -3548,7 +3572,8 @@
   "tag:when_to_save": {
     "status": "ignored",
     "importance": "niche",
-    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus."
+    "note": "Part of a prompt the CLI writes for its own side queries; never seen in a transcript. No handling in Theseus.",
+    "scanArtifact": true
   },
   "tag:when_to_verify": {
     "status": "ignored",
