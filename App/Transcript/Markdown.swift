@@ -551,8 +551,11 @@ enum Markdown {
     return lines
   }
 
-  /// Straight quotes as typographic ones. A quote opens at the start, after a space or after an opening bracket or quote.
+  /// Straight quotes as typographic ones. A quote opens at the start, after a space or after an opening bracket or quote. Text with
+  /// JSON in it, such as an API error's body, keeps its straight quotes.
   static func curled(_ text: String, after previous: Character?) -> String {
+    if text.contains("{\"") || text.contains("\":") { return text }
+
     var result = ""
     var before = previous
 

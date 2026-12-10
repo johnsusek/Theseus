@@ -130,6 +130,7 @@ struct MarkdownTests {
   @Test func quotesCurlOutsideCode() {
     #expect(Markdown.curled("\"hello\", it's 'done'", after: nil) == "\u{201C}hello\u{201D}, it\u{2019}s \u{2018}done\u{2019}")
     #expect(Markdown.curled("\" ok", after: "a") == "\u{201D} ok")
+    #expect(Markdown.curled("API Error: 529 {\"type\":\"error\"}", after: nil) == "API Error: 529 {\"type\":\"error\"}")
     #expect(Markdown.paragraphs("Say `\"x\"` and \"y\"").joined(terminated: false).string == "Say \"x\" and \u{201C}y\u{201D}")
   }
 
