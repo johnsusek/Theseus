@@ -48,8 +48,16 @@ final class PromptField: NSView, NSTextViewDelegate {
     }
   }
 
-  /// Drops the draft's first `length` characters.
-  func consumePrefix(_ length: Int) { draft = String(draft.dropFirst(length)) }
+  /// Drops the draft's first `length` characters and leaves the caret in the text it was in.
+  func consumePrefix(_ length: Int) {
+    let text = textView.string
+    let prefix = NSRange(text.startIndex..<text.index(text.startIndex, offsetBy: min(length, text.count)), in: text)
+    let caret = max(textView.selectedRange().location - prefix.length, 0)
+    textView.textStorage?.replaceCharacters(in: prefix, with: "")
+    textView.undoManager?.removeAllActions()
+    textView.setSelectedRange(NSRange(location: caret, length: 0))
+    textView.didChangeText()
+  }
 
   private static let font = NSFont.systemFont(ofSize: 14)
   private static let lineHeight = ceil(font.ascender - font.descender + font.leading)
