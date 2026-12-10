@@ -223,7 +223,9 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
       sections.append(SidebarSection(title: status.title, sessions: rest.filter { groups[ObjectIdentifier($0)] == status }))
     }
   case .topics:
-    let known = query.isEmpty ? topics?(rest) ?? [:] : searchedTopics
+    // A topic named as a fixed section would share its header, so its sessions stay unsorted.
+    let fixed = [String(localized: .sidebarSectionPinned), String(localized: .sidebarSectionUnsorted)]
+    let known = (query.isEmpty ? topics?(rest) ?? [:] : searchedTopics).filter { !fixed.contains($0.value) }
     var names: [String] = []
 
     for session in rest {
