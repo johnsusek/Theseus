@@ -23,6 +23,8 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
   private var lastTyped = ""
   /// The query whose results the table lists; new results select their first row and open the popover.
   private var listedTyped = ""
+  /// The field's text when a pick closed the popover, whose results must not open it again when they come in late.
+  private var pickedTyped: String?
   private static let width = 460.0
   private static let limit = 10
 
@@ -75,6 +77,7 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     guard typed != lastTyped else { return }
 
     lastTyped = typed
+    pickedTyped = nil
     run.search(typed)
 
     if run.words.isEmpty { popover.close() }
@@ -99,7 +102,7 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
 
     listedTyped = found.typed
     select(lines.firstIndex { isPickable($0) } ?? -1)
-    guard !found.typed.isEmpty, !popover.isShown, !host.showsSearchList, item.searchField.window != nil else { return }
+    guard !found.typed.isEmpty, found.typed != pickedTyped, !popover.isShown, !host.showsSearchList, item.searchField.window != nil else { return }
 
     popover.show(relativeTo: item.searchField.bounds, of: item.searchField, preferredEdge: .minY)
   }
@@ -173,11 +176,13 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
   private func open(_ index: Int) {
     guard case .result(let group) = lines[index] else { return showAll() }
 
+    pickedTyped = lastTyped
     popover.close()
     run.open(group.target)
   }
 
   private func showAll() {
+    pickedTyped = lastTyped
     popover.close()
     host.showSearchList()
   }
