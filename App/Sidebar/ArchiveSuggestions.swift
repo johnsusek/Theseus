@@ -39,8 +39,9 @@ final class ArchiveSuggestions {
     for start in stride(from: 0, to: sessions.count, by: Self.batchSize) {
       let batch = Array(sessions[start..<min(start + Self.batchSize, sessions.count)])
       let answer = try await sideQuery("Which of these conversations should be archived? One JSON object per line:", sessions: batch, system: Self.system, schema: Self.schema, as: Answer.self)
-      let byId = Dictionary(batch.map { ($0.id, $0) }) { first, _ in first }
-      found += answer.suggestions.compactMap { suggestion in byId[suggestion.id].map { Row(id: $0.id, session: $0, reason: suggestion.reason) } }
+      var byId = Dictionary(batch.map { ($0.id, $0) }) { first, _ in first }
+      // Each session lists once, even when the answer names it twice.
+      found += answer.suggestions.compactMap { suggestion in byId.removeValue(forKey: suggestion.id).map { Row(id: $0.id, session: $0, reason: suggestion.reason) } }
     }
 
     rows = found
