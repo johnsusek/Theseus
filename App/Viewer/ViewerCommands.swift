@@ -28,18 +28,31 @@ extension Viewer: NSMenuItemValidation {
     if let selection = tabs.selection { closeTab(selection) }
   }
 
-  /// File > Close: closes the selected unpinned tab, or moves off a pinned one to the nearest unpinned tab. With none open but the
-  /// start page, or the Viewer hidden, it closes the window.
+  /// File > Close: closes the selected unpinned tab, or moves off a pinned one to the nearest unpinned tab. On a pinned tab with
+  /// nowhere to move, it does nothing while the Viewer has focus. The start page beside pinned tabs closes to the nearest of them. With
+  /// no other tabs open, or the Viewer hidden, it closes the window.
   @objc func closeTabOrWindow(_ sender: Any?) {
     let items = tabs.group.items
     let unpinned = items.filter { !$0.isPinned && $0.id != ViewerTabs.homeId }
+    let responder = NSApp.keyWindow?.firstResponder as? NSView
+    let hasFocus = responder?.isDescendant(of: viewController.view) == true
+    let selected = tabs.selection.flatMap { selection in items.firstIndex { $0.id == selection } }
 
-    guard isOnScreen, !unpinned.isEmpty, let selection = tabs.selection, let index = items.firstIndex(where: { $0.id == selection }) else {
+    if isOnScreen, hasFocus, let selected, items[selected].isPinned, unpinned.isEmpty { return }
+
+    // The start page beside pinned tabs gives way to the nearest of them instead of closing the window.
+    if isOnScreen, tabs.isHomeSelected, unpinned.isEmpty, let index = selected,
+      let pinned = items[index...].first(where: \.isPinned) ?? items[..<index].last(where: \.isPinned) {
+      tabs.discard(ViewerTabs.homeId)
+      return present(pinned.id)
+    }
+
+    guard isOnScreen, !unpinned.isEmpty, let index = selected else {
       NSApp.keyWindow?.performClose(sender)
       return
     }
 
-    guard items[index].isPinned else { return closeTab(selection) }
+    guard items[index].isPinned else { return closeTab(items[index].id) }
 
     if let nearest = items[index...].first(where: { !$0.isPinned }) ?? items[..<index].last(where: { !$0.isPinned }) { present(nearest.id) }
   }
