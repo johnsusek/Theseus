@@ -78,6 +78,10 @@ final class SidebarContainer: NSViewController {
   private(set) var kind = SidebarKind(rawValue: UserDefaults.standard.integer(forKey: SidebarContainer.kindKey)) ?? .sessions
   private let picker = NSStackView()
   private let filterBar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
+  /// Where the lists go: down to the filter bar, or to the bottom edge while the bar is hidden.
+  private let lists = NSLayoutGuide()
+  private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
+  private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
   init(sessions: SessionSidebar, triggers: TriggerSidebar, commands: SessionListCommands) {
     self.sessions = sessions
@@ -119,14 +123,16 @@ final class SidebarContainer: NSViewController {
     }
     view.addSubview(picker)
     view.addSubview(filterBar)
+    view.addLayoutGuide(lists)
 
-    for child in [sessions, files, triggers].compactMap(\.self) as [NSViewController] { place(child) }
-
-    place(search, bottom: view.bottomAnchor)
+    for child in [sessions, files, triggers, search].compactMap(\.self) as [NSViewController] { place(child) }
 
     NSLayoutConstraint.activate([
       picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
       picker.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      lists.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
+      lists.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      lists.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       filterBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       filterBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
@@ -135,16 +141,23 @@ final class SidebarContainer: NSViewController {
     keepCurrent(self) { $0.followFilterBar() }
   }
 
-  private func place(_ child: NSViewController, bottom: NSLayoutYAxisAnchor? = nil) {
+  private func place(_ child: NSViewController) {
     addChild(child)
     child.view.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(child.view)
     NSLayoutConstraint.activate([
-      child.view.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
-      child.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      child.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      child.view.bottomAnchor.constraint(equalTo: bottom ?? filterBar.topAnchor)
+      child.view.topAnchor.constraint(equalTo: lists.topAnchor),
+      child.view.leadingAnchor.constraint(equalTo: lists.leadingAnchor),
+      child.view.trailingAnchor.constraint(equalTo: lists.trailingAnchor),
+      child.view.bottomAnchor.constraint(equalTo: lists.bottomAnchor)
     ])
+  }
+
+  /// A hidden bar gives its room to the list.
+  private func showFilterBar(_ shows: Bool) {
+    filterBar.isHidden = !shows
+    (shows ? listsToEdge : listsAboveBar).isActive = false
+    (shows ? listsAboveBar : listsToEdge).isActive = true
   }
 
   /// The new files take over the old ones' filter text.
@@ -198,7 +211,7 @@ final class SidebarContainer: NSViewController {
     files?.view.isHidden = kind != .files
     triggers.view.isHidden = kind != .triggers
     search.view.isHidden = kind != .search
-    filterBar.isHidden = kind == .search || !SidebarSettings.shared.showsFilterBar
+    showFilterBar(kind != .search && SidebarSettings.shared.showsFilterBar)
 
     switch kind {
     case .sessions:
@@ -223,7 +236,7 @@ final class SidebarContainer: NSViewController {
   /// Hiding the bar also clears every query, so no hidden search narrows a list.
   private func followFilterBar() {
     let shows = SidebarSettings.shared.showsFilterBar
-    filterBar.isHidden = !shows || kind == .search
+    showFilterBar(shows && kind != .search)
 
     guard !shows, !(sessions.query.isEmpty && files?.query.isEmpty != false && triggers.query.isEmpty) else { return }
 
