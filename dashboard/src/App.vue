@@ -3,12 +3,15 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import ParityView from "./ParityView.vue";
 import OverviewView from "./OverviewView.vue";
 import ChangesView from "./ChangesView.vue";
+import StatusTabs from "./StatusTabs.vue";
+import { coverageLabels, coverageOrder } from "./coverage";
 import { dashboard, formatDate, publishedItems } from "./data";
 import {
   hideUncommon,
-  hideUnplanned,
   matchesFilters,
+  matchesSearch,
   query,
+  status,
 } from "./useSearchGroups";
 import appIcon from "../../App/AppIcon.icon/Assets/labyrinth.svg?inline";
 
@@ -16,15 +19,21 @@ let hash = ref(window.location.hash.slice(1));
 let view = computed(() => hash.value.split("/")[0]);
 let selected = computed(() => hash.value.split("/")[1] ?? "");
 let standalone = document.documentElement.hasAttribute("data-standalone");
-let inventories: {
-  id: "xml" | "transcript" | "tools" | "integrations";
-  label: string;
-}[] = [
-  { id: "xml", label: "XML tags" },
-  { id: "transcript", label: "Transcript" },
-  { id: "tools", label: "Tools" },
-  { id: "integrations", label: "Integrations" },
-];
+let features = dashboard.trackerFeatures.map((label) => ({
+  label,
+  slug: label.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+}));
+let statusTabs = computed(() => {
+  let matches = publishedItems.filter(matchesSearch);
+
+  return coverageOrder
+    .map((key) => ({
+      status: key,
+      label: coverageLabels[key],
+      count: matches.filter((entry) => entry.status === key).length,
+    }))
+    .filter((tab) => tab.count > 0 || tab.status === status.value);
+});
 let tab = computed(() => {
   if (view.value === "" || view.value === "overview") return "overview";
 
@@ -72,7 +81,7 @@ watch(
           >Overview</a
         >
         <a
-          href="#parity/xml"
+          href="#tracker"
           :aria-current="tab === 'tracker' ? 'page' : undefined"
           >Tracker</a
         >
@@ -106,21 +115,22 @@ watch(
             ><input v-model="hideUncommon" type="checkbox" /> Hide
             uncommon</label
           >
-          <label class="check"
-            ><input v-model="hideUnplanned" type="checkbox" /> Hide
-            unplanned</label
-          >
         </div>
       </div>
+      <StatusTabs
+        v-model="status"
+        class="summary-tabs"
+        label="Theseus status"
+        :tabs="statusTabs"
+      />
       <div v-if="!hasMatches" class="view">
         <p class="panel empty">No matches.</p>
       </div>
       <ParityView
-        v-for="{ id, label } in inventories"
-        :id="`parity/${id}`"
-        :key="id"
-        :selected="id"
-        :heading="label"
+        v-for="{ label, slug } in features"
+        :id="`tracker/${slug}`"
+        :key="slug"
+        :feature="label"
       />
     </template>
 

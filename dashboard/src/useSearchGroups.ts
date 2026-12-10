@@ -2,8 +2,18 @@ import { computed, ref, watch } from "vue";
 
 export let query = ref("");
 export let hideUncommon = ref(true);
-export let hideUnplanned = ref(true);
+export let status = ref("");
 let searchTerm = computed(() => query.value.trim().toLowerCase());
+
+export function matchesSearch(entry: {
+  name: string;
+  importance: string | null;
+}) {
+  return (
+    entry.name.toLowerCase().includes(searchTerm.value) &&
+    (!hideUncommon.value || entry.importance === "common")
+  );
+}
 
 export function matchesFilters(entry: {
   name: string;
@@ -11,9 +21,7 @@ export function matchesFilters(entry: {
   status: string;
 }) {
   return (
-    entry.name.toLowerCase().includes(searchTerm.value) &&
-    (!hideUncommon.value || entry.importance === "common") &&
-    (!hideUnplanned.value || entry.status !== "not-planned")
+    matchesSearch(entry) && (!status.value || entry.status === status.value)
   );
 }
 

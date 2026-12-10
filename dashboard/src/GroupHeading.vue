@@ -11,7 +11,7 @@ defineEmits<{ toggle: [] }>();
 
 <template>
   <tr class="table-group">
-    <th scope="rowgroup" colspan="4">
+    <th scope="rowgroup" colspan="3">
       <button
         class="table-group-toggle"
         type="button"

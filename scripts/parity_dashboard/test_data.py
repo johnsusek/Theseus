@@ -20,6 +20,12 @@ class PublicScanTests(unittest.TestCase):
     self.assertEqual(inventory_group("control", "can_use_tool", "toHost"), "Control requests: CLI to host")
     self.assertEqual(inventory_group("control", "comparison_fork"), "Control requests: direction unknown")
 
+  def test_every_tracked_item_has_a_feature(self):
+    payload, _ = data.model()
+    unsorted = [entry["id"] for entry in payload["inventory"] if entry["feature"] == "Unsorted"]
+    self.assertEqual(unsorted, [])
+    self.assertTrue(all(entry["feature"] is None for entry in payload["inventory"] if entry["notPlanned"]))
+
   def test_markdown_keeps_all_inventory_rows_under_their_group_headers(self):
     payload, _ = data.model()
     markdown = exports.official(payload)

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from official_scan import report
 from parity_dashboard.inventory_groups import INTEGRATIONS, inventory_group
+from parity_dashboard.tracker_features import FEATURES, tracker_feature
 
 ROOT = Path(__file__).resolve().parents[2]
 DASHBOARD = ROOT / "dashboard"
@@ -166,17 +167,20 @@ def model():
     if name.startswith("mcp__"):
       category = "Integrations" if group in INTEGRATIONS else "MCP tools"
 
+    status = entry.get("status", "unclassified")
+    not_planned = entry.get("notPlanned", False) or (category == "Integrations" and status == "ignored")
+    feature = None if not_planned or status == "pinned" else tracker_feature(item)
     entries.append({
-      "id": item, "name": name, "category": category, "sources": sources, "group": group,
-      "status": entry.get("status", "unclassified"), "importance": entry.get("importance"),
-      **{flag: entry.get(flag, False) for flag in ("partial", "planned", "notPlanned")},
+      "id": item, "name": name, "category": category, "sources": sources, "group": group, "feature": feature,
+      "status": status, "importance": entry.get("importance"), "notPlanned": not_planned,
+      **{flag: entry.get(flag, False) for flag in ("partial", "planned")},
     })
 
   chart = report.chart_rows(classification, scan)
   payload = {
     "repository": REPO, "officialDocs": OFFICIAL_DOCS,
     "main": {"commit": git("rev-parse", "HEAD"), "date": git("show", "-s", "--format=%cs", "HEAD")},
-    "review": source["review"], "sections": source["sections"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries,
+    "review": source["review"], "sections": source["sections"], "features": features, "supportLabels": SUPPORT_LABELS, "inventory": entries, "trackerFeatures": [*FEATURES, "Unsorted"],
     "coverage": coverage_rows(entries), "chartColors": report.CHART_COLORS,
     "scans": scan_history(scans),
   }

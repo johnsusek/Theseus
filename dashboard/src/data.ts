@@ -8,6 +8,7 @@ export interface InventoryItem {
   name: string;
   category: string;
   group: string | null;
+  feature: string | null;
   sources: string[];
   status: "handled" | "ignored" | "pinned" | "unclassified";
   importance: string | null;
@@ -35,6 +36,7 @@ interface Dashboard {
   review: { commit: string; date: string };
   supportLabels: Record<SupportStatus, string>;
   inventory: InventoryItem[];
+  trackerFeatures: string[];
   chartColors: Record<InventoryItem["status"], string>;
   coverage: {
     category: string;
@@ -51,7 +53,7 @@ let statusMap = {
   unclassified: "unclassified",
 } as const;
 export let publishedItems = dashboard.inventory.flatMap((entry) => {
-  if (entry.status === "pinned") return [];
+  if (!entry.feature || entry.status === "pinned") return [];
 
   let status: SupportStatus | "unclassified" = statusMap[entry.status];
 
@@ -59,13 +61,7 @@ export let publishedItems = dashboard.inventory.flatMap((entry) => {
 
   if (entry.planned) status = "planned";
 
-  if (
-    entry.status === "ignored" &&
-    (entry.category === "Integrations" || entry.notPlanned)
-  )
-    status = "not-planned";
-
-  return [{ ...entry, status }];
+  return [{ ...entry, feature: entry.feature, status }];
 });
 export let sourceLabels: Record<string, string> = {
   desktop: "Desktop",

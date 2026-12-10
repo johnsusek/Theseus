@@ -279,12 +279,6 @@ select {
   color: var(--ink);
   font-weight: 680;
 }
-.tabs-row + .panel {
-  border-start-start-radius: 0;
-}
-.tabs-row + .panel thead th {
-  border-block-start: 0;
-}
 .check,
 .filters .check {
   display: inline-flex;
@@ -416,15 +410,6 @@ th[aria-sort] .sort-heading {
   color: inherit;
   font-weight: inherit;
   text-align: left;
-}
-.tabs-row {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
-}
-.tabs-row .status-tabs {
-  min-width: 0;
 }
 .expand-all {
   display: grid;
@@ -628,6 +613,10 @@ th[aria-sort] .sort-heading {
     flex-direction: column;
     gap: 7px;
   }
+  .feature-head {
+    flex-direction: row;
+    align-items: center;
+  }
   .filters {
     gap: 8px;
     padding-inline: 11px;
@@ -706,13 +695,15 @@ th[aria-sort] .sort-heading {
 .overview td[data-plan="no"] {
   color: #8a96a6;
 }
-.overview .status-tabs {
+.overview .status-tabs,
+.summary-tabs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 10px;
   margin-block: 20px 8px;
 }
-.overview .status-tab {
+.overview .status-tab,
+.summary-tabs .status-tab {
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
@@ -723,14 +714,17 @@ th[aria-sort] .sort-heading {
   box-shadow: 0 2px 4px #17243908;
   font-size: 14px;
 }
-.overview .status-tab:hover {
+.overview .status-tab:hover,
+.summary-tabs .status-tab:hover {
   border-color: var(--line);
 }
-.overview .status-tab[aria-pressed="true"] {
+.overview .status-tab[aria-pressed="true"],
+.summary-tabs .status-tab[aria-pressed="true"] {
   border-color: var(--accent);
   box-shadow: 0 2px 4px #17243908;
 }
-.overview .tab-count {
+.overview .tab-count,
+.summary-tabs .tab-count {
   font-size: 30px;
   line-height: 1.1;
 }
