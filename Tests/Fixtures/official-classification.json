@@ -1380,17 +1380,20 @@
   "init:agentSdkVersion": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:agents": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:appendSubagentSystemPrompt": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:appendSystemPrompt": {
     "status": "handled",
@@ -1400,7 +1403,8 @@
   "init:attachServeRequest": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:cloudEchoBeforeInit": {
     "status": "ignored",
@@ -1417,27 +1421,32 @@
   "init:codeRunningMcpTools": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:disallowedTools": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:excludeDynamicSections": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:forwardNestedSubagentToolCalls": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:forwardSubagentText": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:hooks": {
     "status": "ignored",
@@ -1448,32 +1457,38 @@
   "init:ignored_count": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:jsonSchema": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:keepsBypassHeld": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:managedSettings": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:mcpServers": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:offersBypassSwitchBack": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:outcome": {
     "status": "ignored",
@@ -1484,17 +1499,20 @@
   "init:perTaskStopAffordance": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "planned": true
   },
   "init:planModeInstructions": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:plugins": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:promptSuggestions": {
     "status": "handled",
@@ -1504,17 +1522,20 @@
   "init:rapidFollowupPreempt": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "planned": true
   },
   "init:rendersChromeSetupOffer": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:sdkMcpServerConfigs": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:sdkMcpServerManifests": {
     "status": "ignored",
@@ -1525,7 +1546,8 @@
   "init:sdkMcpServerManifestsOrigin": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:sdkMcpServers": {
     "status": "handled",
@@ -1535,12 +1557,14 @@
   "init:settings": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:skills": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:supportedDialogKinds": {
     "status": "ignored",
@@ -1551,22 +1575,26 @@
   "init:systemPrompt": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:systemPromptSnapshot": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:title": {
     "status": "ignored",
     "importance": "occasional",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:toolAliases": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:trigger": {
     "status": "ignored",
@@ -1577,12 +1605,14 @@
   "init:webSearchIsolationExemptMcpServers": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "notPlanned": true
   },
   "init:workspaceTrust": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine's initialize leaves it out."
+    "note": "ClaudeEngine's initialize leaves it out.",
+    "planned": true
   },
   "message:assistant": {
     "status": "handled",
