@@ -1112,6 +1112,17 @@
         }
       }
     },
+    "menu.app.checkForUpdates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates…"
+          }
+        }
+      }
+    },
     "menu.app.hide": {
       "extractionState": "manual",
       "localizations": {

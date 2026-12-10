@@ -1,6 +1,7 @@
 import AppKit
 import CoreSpotlight
 import ClaudeWorkspace
+import Sparkle
 import UserNotifications
 
 @MainActor
@@ -10,6 +11,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var viewerStore = ViewerStore(directory: workspace.recordsURL.deletingLastPathComponent())
   let localArtifacts = LocalArtifacts()
   let triggers = Triggers()
+  #if DEBUG
+  /// Stopped in Debug, so a dev copy in /Applications never offers to replace itself with a release.
+  let updater = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
+  #else
+  let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+  #endif
   private(set) lazy var search = Search(app: self)
   private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
   private(set) var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
@@ -40,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    NSApp.mainMenu = makeMainMenu(recentMenus: self, historyMenus: historyMenus, moveMenus: moveMenus, sessionMenus: sessionMenus, serverMenus: serverMenus, accountMenus: accountMenus)
+    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, historyMenus: historyMenus, moveMenus: moveMenus, sessionMenus: sessionMenus, serverMenus: serverMenus, accountMenus: accountMenus)
   }
 
   /// Launch opens only the project windows that were open at quit.

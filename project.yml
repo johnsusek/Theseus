@@ -38,6 +38,9 @@ packages:
   MarkdownEngine:
     url: https://github.com/johnsusek/swift-markdown-engine
     exactVersion: 0.16.0-theseus.2
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 schemes:
   Theseus:
     build:
@@ -95,6 +98,8 @@ targets:
         product: MarkdownEngine
       - package: MarkdownEngine
         product: MarkdownEngineCodeBlocks
+      - package: Sparkle
+        product: Sparkle
     info:
       path: App/Info.plist
       properties:
@@ -103,6 +108,9 @@ targets:
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: © 2026 John Susek
         NSPrincipalClass: NSApplication
+        SUFeedURL: https://github.com/johnsusek/Theseus/releases/latest/download/appcast.xml
+        SUPublicEDKey: RWqqdFK3Ix1ZdcOli/X0+Gjb24PCURxLySxqOwvf/Uo=
+        SUEnableAutomaticChecks: true
         # The Viewer loads any site, and dev servers on this Mac and the local network over plain http.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true

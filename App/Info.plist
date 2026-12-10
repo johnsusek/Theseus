@@ -46,5 +46,11 @@
 	<string>© 2026 John Susek</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/johnsusek/Theseus/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>RWqqdFK3Ix1ZdcOli/X0+Gjb24PCURxLySxqOwvf/Uo=</string>
 </dict>
 </plist>

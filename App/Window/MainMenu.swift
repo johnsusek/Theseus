@@ -1,4 +1,5 @@
 import AppKit
+import Sparkle
 
 /// The Session menu's submenus, whose items come from the conversation in front.
 enum SessionMenu: Int {
@@ -25,7 +26,7 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, moveMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, accountMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, moveMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, accountMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let history = NSMenu(title: String(localized: .menuHistory))
@@ -47,6 +48,7 @@ func makeMainMenu(recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDele
   main.items = [
     menu(.menuApp, [
       item(.menuAppAbout, #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+      item(.menuAppCheckForUpdates, #selector(SPUStandardUpdaterController.checkForUpdates(_:)), target: updater),
       .separator(),
       item(.menuAppSettings, #selector(AppDelegate.showSettings(_:)), ","),
       .separator(),
