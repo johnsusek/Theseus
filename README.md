@@ -47,7 +47,17 @@ Each conversation runs in a separate `claude` process, driven over the control p
 
 ## Download
 
-Get the notarized DMG from the [latest release](https://github.com/johnsusek/Theseus/releases/latest) and drag Theseus to Applications.
+Install with Homebrew, which also installs Claude Code:
+
+```bash
+brew install --cask johnsusek/tap/theseus
+```
+
+Or get the notarized DMG from the [latest release](https://github.com/johnsusek/Theseus/releases/latest) and drag Theseus to Applications. From 0.6.0 on, each DMG has a GitHub build attestation, so you can check that a download came from this repository's release workflow:
+
+```bash
+gh attestation verify Theseus-X.Y.Z.dmg --repo johnsusek/Theseus
+```
 
 ## Build
 
