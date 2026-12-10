@@ -1833,7 +1833,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rename…"
+            "value": "Rename"
           }
         }
       }
@@ -4408,28 +4408,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could Not Save Pin Changes"
-          }
-        }
-      }
-    },
-    "sidebar.rename.confirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename"
-          }
-        }
-      }
-    },
-    "sidebar.rename.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename Conversation"
           }
         }
       }

@@ -10,10 +10,16 @@ private final class SidebarHeader {
 }
 
 /// A conversation window's sidebar, with subsessions under their parent. A plain click or Return opens a single selection.
-final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
+final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   /// Posted when the listed sessions change.
   static let listChanged = Notification.Name("SessionSidebarListChanged")
   var onOpen: (Session) -> Void = { _ in }
+  /// A title typed in a row; empty goes back to the CLI's own.
+  var onRename: (Session, String) -> Void = { _, _ in }
+  /// The session whose title is being edited in its row; the rows hold still until the edit ends.
+  private var renaming: Session?
+  /// The style of the latest `show`, which a rename ending applies.
+  private var requestedStyle = SidebarStyle()
   /// The list lost keyboard focus, so rows it held in place may move.
   var onBlur: () -> Void = {}
   weak var commandTarget: AnyObject?
@@ -107,6 +113,10 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func show(_ roots: [Session], style: SidebarStyle) {
     var rows: [AnyObject] = []
     self.roots = roots
+    requestedStyle = style
+
+    guard renaming == nil else { return }
+
     let layout = sidebarLayout(roots, style: style, query: query, now: .now, topics: GeneralSettings.shared.usesClaudeHelpers ? { SidebarTopics.shared.topics(for: $0) } : nil)
     var nested = layout.children
 
@@ -127,11 +137,17 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       && nested.mapValues { $0.map(ObjectIdentifier.init) } == self.nested.mapValues { $0.map(ObjectIdentifier.init) }
 
     guard !unchanged else {
+      var resized = IndexSet()
+
       for row in 0..<outline.numberOfRows {
         guard let session = outline.item(atRow: row) as? Session else { continue }
 
+        if outline.rect(ofRow: row).height - outline.intercellSpacing.height != SidebarCell.height(style, size, session) { resized.insert(row) }
+
         (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCell)?.show(session, style: style, size: size)
       }
+
+      if !resized.isEmpty { outline.noteHeightOfRows(withIndexesChanged: resized) }
 
       return
     }
@@ -194,6 +210,57 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     outline.selectRowIndexes([row], byExtendingSelection: false)
     outline.scrollRowToVisible(row)
+  }
+
+  /// Edits `session`'s title in its row, opening its parents first; false when the list doesn't show it.
+  func beginRename(_ session: Session) -> Bool {
+    var ancestor = session.parent
+
+    while let parent = ancestor {
+      outline.expandItem(parent)
+      ancestor = parent.parent
+    }
+
+    let row = outline.row(forItem: session)
+
+    guard row >= 0, let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarCell else { return false }
+
+    outline.scrollRowToVisible(row)
+    cell.title.delegate = self
+    cell.isRenaming = true
+
+    guard view.window?.makeFirstResponder(cell.title) == true else {
+      cell.isRenaming = false
+      return false
+    }
+
+    renaming = session
+    cell.title.currentEditor()?.selectAll(nil)
+    return true
+  }
+
+  func controlTextDidEndEditing(_ notification: Notification) {
+    guard let field = notification.object as? NSTextField, let cell = field.superview as? SidebarCell else { return }
+
+    let session = renaming
+    let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    renaming = nil
+    cell.isRenaming = false
+
+    // Return or Escape leaves the keyboard in the list; a click elsewhere keeps it where it went.
+    if let window = view.window, window.firstResponder === field || (window.firstResponder as? NSText)?.delegate === field { window.makeFirstResponder(outline) }
+
+    if let session, title != session.rowTitle { onRename(session, title) }
+
+    show(roots, style: requestedStyle)
+  }
+
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+    guard selector == #selector(cancelOperation(_:)), renaming != nil else { return false }
+
+    renaming = nil
+    view.window?.makeFirstResponder(outline)
+    return true
   }
 
   @objc private func clickRow(_ sender: Any?) {
@@ -304,9 +371,9 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
-    if item is SidebarHeader { return 26 }
+    guard let session = item as? Session else { return 26 }
 
-    return SidebarCell.height(style, rowSize)
+    return SidebarCell.height(style, rowSize, session)
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
@@ -471,6 +538,17 @@ private final class SidebarCell: NSTableCellView {
   private var style = SidebarStyle()
   private var size = NSTableView.RowSizeStyle.default
   private var session: Session?
+  /// While true the title is plain editable text across the row, and refreshes leave it alone.
+  var isRenaming = false {
+    didSet {
+      guard isRenaming != oldValue else { return }
+
+      title.isEditable = isRenaming
+      title.cell?.isScrollable = isRenaming
+      title.lineBreakMode = isRenaming ? .byClipping : .byTruncatingTail
+      showTitle()
+    }
+  }
 
   /// Update the title when the row's selection changes.
   override var backgroundStyle: NSView.BackgroundStyle {
@@ -487,6 +565,8 @@ private final class SidebarCell: NSTableCellView {
     worktree.contentTintColor = .tertiaryLabelColor
     title.maximumNumberOfLines = 1
     title.lineBreakMode = .byTruncatingTail
+    prompt.maximumNumberOfLines = 1
+    prompt.lineBreakMode = .byTruncatingTail
     dot.wantsLayer = true
 
     for view in [title, dot, worktree, prompt, preview] { addSubview(view) }
@@ -509,8 +589,10 @@ private final class SidebarCell: NSTableCellView {
     return lineHeights[points]!
   }
 
-  /// The lines of text each part takes: title, prompt, response; zero for a part the style hides.
-  private static func lineCounts(_ style: SidebarStyle) -> [Int] { [1, style.showsPrompt ? 1 : 0, style.responseLines] }
+  /// The lines of text each part takes: title, prompt, response; zero for a part the style hides or the session has no text for.
+  private static func lineCounts(_ style: SidebarStyle, _ session: Session) -> [Int] {
+    [1, style.showsPrompt && !promptText(session).isEmpty ? 1 : 0, previewText(session).isEmpty ? 0 : style.responseLines]
+  }
 
   /// What the session is doing, else its closing text on one line without Markdown.
   private static func previewText(_ session: Session) -> String {
@@ -522,7 +604,15 @@ private final class SidebarCell: NSTableCellView {
 
     if let cached = previews.object(forKey: source) { return cached as String }
 
-    let lines = (source as String).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces).trimmingPrefix(while: { $0 == "#" }) }
+    // Block Markdown the inline parser leaves as typed: fences, table rules and pipes, headings, quotes and list markers.
+    let lines = (source as String).split(whereSeparator: \.isNewline).compactMap { line -> String? in
+      let trimmed = line.trimmingCharacters(in: .whitespaces)
+
+      guard !trimmed.hasPrefix("```"), !trimmed.hasPrefix("~~~"), trimmed.wholeMatch(of: /\|?[\s:|-]*-[\s:|-]*\|?/) == nil else { return nil }
+
+      let cells = trimmed.hasPrefix("|") ? trimmed.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: "  ") : trimmed
+      return cells.replacing(/^(?:#+|>+|[-*+]|\d+[.)])\s+/, with: "").replacing(/^\[[ xX]\]\s+/, with: "")
+    }
     // Inline HTML such as `<kbd>` renders in the transcript, so a preview shows only its text.
     let joined = lines.joined(separator: " ").replacing(/<\/?(?:kbd|sub|sup|mark|ins|del|u|s|b|i|em|strong|small|br)\s*\/?>/, with: "")
     let text = (try? AttributedString(markdown: joined, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))).map { String($0.characters) } ?? joined
@@ -537,34 +627,30 @@ private final class SidebarCell: NSTableCellView {
     return (session.lastPrompt ?? session.firstPrompt)?.promptLines.joined(separator: " ") ?? ""
   }
 
-  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
+  /// A row's height: its lines of text with 9 points above and below.
+  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, _ session: Session) -> Double {
     if style.titleOnly { return sidebarMetrics(size).rowHeight }
 
-    // 9 points above and below the text.
-    return 18 + textHeight(style, size)
+    let counts = lineCounts(style, session).filter { $0 > 0 }
+    return 18 + Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
   }
 
   /// Where the first line starts below the row's top, centering the text in the row.
-  static func top(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double { (height(style, size) - textHeight(style, size)) / 2 }
-
-  private static func textHeight(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
-    let counts = lineCounts(style).filter { $0 > 0 }
-    return Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
-  }
+  static func top(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double { style.titleOnly ? (sidebarMetrics(size).rowHeight - lineHeight(style, size)) / 2 : 9 }
 
   override func layout() {
     super.layout()
 
-    guard session != nil else { return }
+    guard let session else { return }
 
     let lineHeight = Self.lineHeight(style, size)
-    let counts = Self.lineCounts(style)
+    let counts = Self.lineCounts(style, session)
     let leading = 2.0
     let trailing = bounds.width - 4
     var top = Self.top(style, size)
     let titleRight = trailing - (worktree.isHidden ? 0 : 15)
     // A label's fitting width leaves out the first line's indent, which makes room for the dot.
-    let titleWidth = min(ceil(title.fittingSize.width + titleIndent), titleRight - leading)
+    let titleWidth = isRenaming ? titleRight - leading : min(ceil(title.fittingSize.width + titleIndent), titleRight - leading)
 
     title.frame = NSRect(x: leading, y: top, width: max(0, titleWidth), height: lineHeight)
     let font = title.font ?? .systemFont(ofSize: style.textPoints(size))
@@ -574,7 +660,11 @@ private final class SidebarCell: NSTableCellView {
     worktree.frame = NSRect(x: title.frame.maxX + 3, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
     top += title.frame.height + 2
 
-    for (label, count) in zip([prompt, preview], counts.dropFirst()) where count > 0 {
+    for (label, count) in zip([prompt, preview], counts.dropFirst()) {
+      label.isHidden = count == 0
+
+      guard count > 0 else { continue }
+
       label.frame = NSRect(x: leading, y: top, width: max(0, trailing - leading), height: Double(count) * lineHeight)
       top += label.frame.height + 2
     }
@@ -593,10 +683,8 @@ private final class SidebarCell: NSTableCellView {
     worktree.isHidden = session.worktree == nil
     worktree.toolTip = session.worktree.map { String(localized: .sidebarWorktreeNamed(name: $0)) }
 
-    prompt.isHidden = !style.showsPrompt
     prompt.font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
     prompt.stringValue = lastPrompt
-    preview.isHidden = style.responseLines == 0
     preview.maximumNumberOfLines = style.responseLines
     preview.lineBreakMode = style.responseLines == 1 ? .byTruncatingTail : .byWordWrapping
     preview.stringValue = text
@@ -608,6 +696,13 @@ private final class SidebarCell: NSTableCellView {
   /// The title after its status dot.
   private func showTitle() {
     guard let session else { return }
+
+    if isRenaming {
+      dot.isHidden = true
+      title.attributedStringValue = NSAttributedString(string: session.rowTitle, attributes: [.font: title.font ?? .systemFont(ofSize: style.textPoints(size)), .foregroundColor: NSColor.labelColor])
+      needsLayout = true
+      return
+    }
 
     let selected = backgroundStyle == .emphasized
     let points = style.textPoints(size)

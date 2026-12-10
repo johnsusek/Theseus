@@ -236,28 +236,20 @@ extension ProjectWindowController: NSMenuItemValidation {
     app.showConversation(next, in: self)
   }
 
-  /// Session > Rename… and the sidebar's context menu: a sheet with the title to edit. An empty title goes back to the CLI's own.
+  /// Session > Rename… and the sidebar's context menu: edits the title in the session's sidebar row, showing the sessions list first.
   @objc func renameSession(_ sender: Any?) {
     let sessions = commandSessions(sender)
 
-    guard sessions.count == 1, let session = sessions.first, let window else { return }
+    guard sessions.count == 1, let session = sessions.first else { return }
 
-    let alert = NSAlert()
-    let field = NSTextField(string: session.rowTitle)
+    showSessionsList()
 
-    field.frame = NSRect(x: 0, y: 0, width: 300, height: 22)
-    alert.messageText = String(localized: .sidebarRenameTitle)
-    alert.accessoryView = field
-    alert.addButton(withTitle: String(localized: .sidebarRenameConfirm))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    alert.window.initialFirstResponder = field
+    if !sidebar.beginRename(session) { NSSound.beep() }
+  }
 
-    alert.beginSheetModal(for: window) { [unowned self] response in
-      guard response == .alertFirstButtonReturn else { return }
-
-      let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-      perform(String(localized: .sidebarRenameFailed)) { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
-    }
+  /// A title typed in a sidebar row; an empty one goes back to the CLI's own.
+  func commitRename(_ session: Session, to title: String) {
+    perform(String(localized: .sidebarRenameFailed)) { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
   }
 
   /// Session > Reveal in Finder, for scratch sessions: their folders, selected in Finder.
@@ -361,7 +353,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       let sessions = commandSessions(menuItem)
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuSessionUnarchive) : String(localized: .menuSessionArchive)
       return !sessions.isEmpty
-    case #selector(renameSession(_:)): return commandSessions(menuItem).count == 1
+    case #selector(renameSession(_:)): return !isLoneScratch && commandSessions(menuItem).count == 1
     case #selector(revealSessionFolder(_:)):
       menuItem.isHidden = !areScratch(commandSessions(menuItem))
       return !menuItem.isHidden

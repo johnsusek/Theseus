@@ -125,6 +125,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     held.sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     held.sidebar.onBlur = { [unowned self] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
     held.sidebar.commandTarget = self
+    held.sidebar.onRename = { [unowned self] in commitRename($0, to: $1) }
     held.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     held.triggers.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
@@ -684,6 +685,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   @objc func searchAllProjects(_ sender: Any?) { chrome?.focusSearch() }
+
+  func showSessionsList() { split.showSidebar(.sessions) }
 
   var showsSearchList: Bool { split.shows(.search) }
 
