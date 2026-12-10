@@ -236,48 +236,56 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:channel_enable": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:claim_session": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:claude_authenticate": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:claude_oauth_callback": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:claude_oauth_wait_for_completion": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:comparison_fork": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:decide_held_peer_message": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:dictate": {
     "status": "ignored",
@@ -295,7 +303,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:end_tags": {
     "status": "ignored",
@@ -307,7 +316,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:file_suggestions": {
     "status": "ignored",
@@ -326,19 +336,22 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:get_chrome_browsers": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:get_chrome_dialog": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:get_cloud_session": {
     "status": "ignored",
@@ -370,19 +383,22 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:get_plan": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:get_sandbox_dialog": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:get_session_cost": {
     "status": "ignored",
@@ -401,7 +417,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:get_sp": {
     "status": "ignored",
@@ -413,7 +430,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:get_task_output": {
     "status": "handled",
@@ -431,7 +449,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:hook_callback": {
     "status": "ignored",
@@ -444,7 +463,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toHost"
+    "direction": "toHost",
+    "notPlanned": true
   },
   "control:initialize": {
     "status": "handled",
@@ -469,7 +489,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:list_models": {
     "status": "ignored",
@@ -487,24 +508,28 @@
   "control:log_host_events": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:mcp_authenticate": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:mcp_call": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:mcp_clear_auth": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:mcp_message": {
     "status": "handled",
@@ -516,13 +541,15 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:mcp_read_resource": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:mcp_reconnect": {
     "status": "handled",
@@ -552,46 +579,54 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:oauth_token_refresh": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toHost"
+    "direction": "toHost",
+    "notPlanned": true
   },
   "control:prompt_draft_activity": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:read_file": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:register_device_hooks": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:register_repo_root": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:reload_connectors": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:reload_output_styles": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:reload_plugins": {
     "status": "handled",
@@ -603,13 +638,15 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:remote_control": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:remote_control_work_secret": {
     "status": "ignored",
@@ -672,42 +709,49 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:select_chrome_browser": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:set_chrome_browser_hints": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:set_color": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:set_cwd": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:set_has_subscribers": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:set_host_prompt_open": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:set_max_thinking_tokens": {
     "status": "handled",
@@ -719,13 +763,15 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:set_message_waiting": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:set_model": {
     "status": "handled",
@@ -737,7 +783,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:set_permission_mode": {
     "status": "handled",
@@ -761,12 +808,14 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:start_shell_task": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:stop_task": {
     "status": "handled",
@@ -778,146 +827,173 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:submit_survey_feedback": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:terminated": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:turn_handoff": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "control:ui_attach": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_client_fault": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_client_module": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_client_press": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_close": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_copy": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toHost"
+    "direction": "toHost",
+    "planned": true
   },
   "control:ui_detach": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_input": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_message": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_pane_focus": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_pane_show": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_press": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_prompt_autocomplete": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_prompt_edit": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_prompt_fill": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toHost"
+    "direction": "toHost",
+    "planned": true
   },
   "control:ui_prompt_paint": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toHost"
+    "direction": "toHost",
+    "planned": true
   },
   "control:ui_prompt_read": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toHost"
+    "direction": "toHost",
+    "planned": true
   },
   "control:ui_prompt_suggest": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toHost"
+    "direction": "toHost",
+    "planned": true
   },
   "control:ui_read_selection": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toHost"
+    "direction": "toHost",
+    "planned": true
   },
   "control:ui_render": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_select": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "planned": true
   },
   "control:ui_view": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toHost"
+    "direction": "toHost",
+    "planned": true
   },
   "control:ultrareview_launch": {
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "notPlanned": true
   },
   "control:update_cloud_session": {
     "status": "ignored",
@@ -929,7 +1005,8 @@
     "status": "ignored",
     "importance": "niche",
     "note": "ClaudeEngine neither sends nor answers it.",
-    "direction": "toCLI"
+    "direction": "toCLI",
+    "planned": true
   },
   "control:update_settings": {
     "status": "handled",
@@ -940,7 +1017,8 @@
   "control:upload_device_hook_template": {
     "status": "ignored",
     "importance": "niche",
-    "note": "ClaudeEngine neither sends nor answers it."
+    "note": "ClaudeEngine neither sends nor answers it.",
+    "notPlanned": true
   },
   "denial:automode-blocked": {
     "status": "handled",
