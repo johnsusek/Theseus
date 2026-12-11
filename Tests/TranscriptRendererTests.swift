@@ -186,12 +186,17 @@ struct TranscriptRendererTests {
     let row = TranscriptElement(id: "t1", kind: .tool(ToolRow(id: "t1", verb: "Ran", target: "ls")), spacing: 8, box: BoxSlot(isFirst: true))
     let detail = TranscriptElement(id: "t1/detail", kind: .detail([.command("$ ls"), .diff([" keep", "-old", "+new"])]), spacing: 0, box: BoxSlot(isLast: true))
     let rowText = renderer.attributedString(for: row)
+    let plainText = renderer.attributedString(for: TranscriptElement(id: "t1", kind: .tool(ToolRow(id: "t1", verb: "Ran", target: "ls")), spacing: 8))
     let detailText = renderer.attributedString(for: detail)
+    let boxed = (paragraphStyle(rowText)?.paragraphSpacingBefore ?? 0, paragraphStyle(rowText)?.paragraphSpacing ?? 0)
+    let plain = (paragraphStyle(plainText)?.paragraphSpacingBefore ?? 0, paragraphStyle(plainText)?.paragraphSpacing ?? 0)
     let boxes = [0, 5, 10, 14].map { (detailText.attribute(.decoration, at: $0, effectiveRange: nil) as? DecorationValue)?.decoration.box }
 
     #expect((rowText.attribute(.decoration, at: 0, effectiveRange: nil) as? DecorationValue)?.decoration.box == Decoration.Box(isFirst: true, isLast: false, topGap: 8, hasDivider: false))
     #expect(paragraphStyle(rowText)?.headIndent == CGFloat(Decoration.boxInset))
-    #expect(paragraphStyle(rowText)?.paragraphSpacingBefore == CGFloat(16))
+    // The border adds its padding above and below the row, moved down a little to center the capitals between the dividers.
+    #expect(abs(boxed.0 + boxed.1 - plain.0 - plain.1 - 2 * Decoration.boxPadding) < 0.001)
+    #expect(boxed.0 < plain.0 + Decoration.boxPadding)
     #expect(detailText.string == "$ ls\nkeep\nold\nnew\n")
     #expect(boxes.map { $0?.isLast } == [false, false, false, true])
     #expect([0, 5, 10, 14].map { (detailText.attribute(.decoration, at: $0, effectiveRange: nil) as? DecorationValue)?.decoration.fill } == [.code, nil, .removed, .added])
