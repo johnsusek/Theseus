@@ -3219,7 +3219,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On pace to run out %(time)@"
+            "value": "%(limit)@ on pace to run out %(time)@"
           }
         }
       }
@@ -3230,7 +3230,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On pace for %(percent)lld%% at reset"
+            "value": "%(limit)@ on pace for %(percent)lld%% at reset"
           }
         }
       }

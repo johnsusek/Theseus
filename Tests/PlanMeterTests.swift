@@ -59,9 +59,10 @@ struct PlanMeterTests {
     let session = try #require(usage.limits.first { $0.group == "session" })
     let week = try #require(usage.limits.first { $0.group == "weekly" })
 
-    #expect(PlanMeter.pace(week, resets: now.addingTimeInterval(3.5 * 86400), now: now) == "On pace for 58% at reset")
-    #expect(PlanMeter.pace(session, resets: now.addingTimeInterval(3 * 3600), now: now)?.hasPrefix("On pace to run out") == true)
-    #expect(PlanMeter.pace(week, resets: now.addingTimeInterval(6.5 * 86400), now: now) == nil)
+    #expect(PlanMeter.projection(week, resets: now.addingTimeInterval(3.5 * 86400), now: now)?.percent == 58)
+    #expect(PlanMeter.projection(week, resets: now.addingTimeInterval(3.5 * 86400), now: now)?.runsOut == nil)
+    #expect(PlanMeter.projection(session, resets: now.addingTimeInterval(3 * 3600), now: now)?.runsOut != nil)
+    #expect(PlanMeter.projection(week, resets: now.addingTimeInterval(6.5 * 86400), now: now) == nil)
   }
 
   @Test func usedUpLimitIsFull() throws {
