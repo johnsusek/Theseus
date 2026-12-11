@@ -50,6 +50,9 @@ final class ViewerToolbar: NSObject {
   private let tabs = NSView()
   private let back = ViewerToolbar.button(.viewerBack)
   private let forward = ViewerToolbar.button(.viewerForward)
+  /// The toolbar folds items of equal priority from its trailing end, so a crowded conversation column would fold the Viewer's items
+  /// first. They outrank the conversation's, the breadcrumb included, since the Viewer's minimum width always holds them.
+  private static let priority = NSToolbarItem.VisibilityPriority(rawValue: NSToolbarItem.VisibilityPriority.high.rawValue + 1)
 
   override init() {
     super.init()
@@ -88,6 +91,7 @@ final class ViewerToolbar: NSObject {
 
     guard forToolbar else { return item }
 
+    item.visibilityPriority = Self.priority
     items[identifier] = item
     apply()
     // The spaces after the Viewer's items join the toolbar after them, so they hide on the next turn.
@@ -131,6 +135,9 @@ final class ViewerToolbar: NSObject {
 
     // A space left among or after the hidden items splits the width with the content's own flexible space and centers its items.
     guard let toolbarItems = items.values.first?.toolbar?.items, let start = toolbarItems.firstIndex(where: { items[$0.itemIdentifier] === $0 }) else { return }
+
+    // The Viewer toggle sits over the Viewer while it shows, and over the conversation while it does not.
+    toolbarItems.first { $0.itemIdentifier == .viewerToggle }?.visibilityPriority = isShown ? Self.priority : .standard
 
     for item in toolbarItems[start...].prefix(while: { items[$0.itemIdentifier] === $0 || $0.itemIdentifier == .flexibleSpace || $0.itemIdentifier == .space }) where items[item.itemIdentifier] !== item {
       item.isHidden = !isShown
