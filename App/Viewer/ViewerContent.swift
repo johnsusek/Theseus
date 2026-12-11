@@ -17,10 +17,8 @@ final class ViewerContent: NSView {
   var menuItems: () -> [NSMenuItem] = { [] }
   private let placeholder = ViewerPlaceholder()
   private var pages: [LivePage] = []
-  /// The view a swipe slides.
-  private var swiping: NSView?
-  /// The opaque card under the swiped view, so what it reveals does not show through it.
-  private let swipeCard = NSBox()
+  /// The view a swipe slides, and its layer's background before the swipe.
+  private var swiping: (view: NSView, background: CGColor?)?
 
   init() {
     super.init(frame: .zero)
@@ -33,13 +31,6 @@ final class ViewerContent: NSView {
     }
 
     clipsToBounds = true
-    swipeCard.boxType = .custom
-    swipeCard.borderWidth = 0
-    swipeCard.fillColor = .windowBackgroundColor
-    swipeCard.wantsLayer = true
-    swipeCard.shadow = NSShadow()
-    swipeCard.shadow?.shadowBlurRadius = 8
-    swipeCard.shadow?.shadowColor = .black.withAlphaComponent(0.25)
   }
 
   @available(*, unavailable)
@@ -104,41 +95,49 @@ final class ViewerContent: NSView {
     for view in subviews where view.isHidden != (view !== shown) { view.isHidden = view !== shown }
   }
 
-  /// Starts a swipe of the view showing, over the start page when the swipe goes back to it.
+  /// Starts a swipe of the view showing, over the start page when the swipe goes back to it. The view gets an opaque background and
+  /// a shadow for the swipe, since Markdown and images draw none and what it reveals would show through.
   func beginSwipe(revealing behind: Showing?) {
     guard let shown = subviews.last(where: { !$0.isHidden }) else { return }
 
-    swiping = shown
     shown.wantsLayer = true
-    swipeCard.frame = bounds
-    addSubview(swipeCard, positioned: .below, relativeTo: shown)
+    guard let layer = shown.layer else { return }
+
+    swiping = (shown, layer.backgroundColor)
+    effectiveAppearance.performAsCurrentDrawingAppearance { layer.backgroundColor = NSColor.windowBackgroundColor.cgColor }
+    layer.shadowColor = .black
+    layer.shadowOpacity = 0.25
+    layer.shadowRadius = 4
+    layer.shadowOffset = .zero
+    layer.shadowPath = CGPath(rect: layer.bounds, transform: nil)
     guard case .home(let content, let thumbnails) = behind else { return }
 
     home.show(content, thumbnails: thumbnails)
-    addSubview(home, positioned: .below, relativeTo: swipeCard)
+    addSubview(home, positioned: .below, relativeTo: shown)
     home.isHidden = false
   }
 
   /// Slides the swiped view by `amount` of the area's width, right for Back. It moves by its layer's transform, since a web view
   /// whose frame moves keeps drawing where it was until the gesture ends.
   func swipe(_ amount: CGFloat) {
-    let shift = CGAffineTransform(translationX: amount * bounds.width, y: 0)
-
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    swiping?.layer?.setAffineTransform(shift)
-    swipeCard.layer?.setAffineTransform(shift)
+    swiping?.view.layer?.setAffineTransform(CGAffineTransform(translationX: amount * bounds.width, y: 0))
     CATransaction.commit()
   }
 
   func endSwipe() {
     guard let swiping else { return }
 
-    swiping.layer?.setAffineTransform(.identity)
-    swipeCard.layer?.setAffineTransform(.identity)
-    swipeCard.removeFromSuperview()
+    if let layer = swiping.view.layer {
+      layer.setAffineTransform(.identity)
+      layer.backgroundColor = swiping.background
+      layer.shadowOpacity = 0
+      layer.shadowPath = nil
+    }
+
     self.swiping = nil
 
-    if swiping !== home { home.isHidden = true }
+    if swiping.view !== home { home.isHidden = true }
   }
 }
