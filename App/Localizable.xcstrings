@@ -4467,6 +4467,17 @@
         }
       }
     },
+    "sidebar.suggestArchiving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest Archiving"
+          }
+        }
+      }
+    },
     "sidebar.status.idle": {
       "extractionState": "manual",
       "localizations": {
@@ -5974,7 +5985,7 @@
         }
       }
     },
-    "menu.session.suggestArchiving": {
+    "menu.view.suggestArchiving": {
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -20,7 +20,7 @@ final class GeneralSettings {
     didSet { UserDefaults.standard.set(allowsBypassPermissions, forKey: Self.allowsBypassPermissionsKey) }
   }
 
-  /// Adds the sidebar's Topics grouping and Session > Suggest Archiving…, which ask Haiku about the project's sessions.
+  /// Adds the sidebar's Topics grouping and Suggest Archiving, which ask Haiku about the project's sessions.
   var usesClaudeHelpers = UserDefaults.standard.object(forKey: usesClaudeHelpersKey) as? Bool ?? true {
     didSet { UserDefaults.standard.set(usesClaudeHelpers, forKey: Self.usesClaudeHelpersKey) }
   }

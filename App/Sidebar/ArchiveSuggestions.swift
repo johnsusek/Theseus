@@ -110,8 +110,8 @@ struct ArchiveSuggestionsView: View {
 }
 
 extension ProjectWindowController {
-  /// Session > Suggest Archiving…: asks Haiku which of the project's idle, unpinned sessions look done, and shows them in a sheet to
-  /// check off and archive.
+  /// View > Suggest Archiving… and the sessions list's bar: asks Haiku which of the project's idle, unpinned sessions look done, and
+  /// shows them in a sheet to check off and archive.
   @objc func suggestArchiving(_ sender: Any?) {
     guard let window, window.attachedSheet == nil else { return }
 
@@ -143,4 +143,24 @@ extension ProjectWindowController {
     })
     window.contentViewController?.presentAsSheet(sheet)
   }
+}
+
+extension NSImage {
+  /// The archivebox symbol with a sparkle cut into its top-trailing corner, as a template like the sidebar bar's other symbols.
+  @MainActor static let suggestArchiving: NSImage = {
+    let box = NSImage(systemSymbolName: "archivebox", accessibilityDescription: nil)!.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular))!
+    let sparkle = NSImage(systemSymbolName: "sparkle", accessibilityDescription: nil)!.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 8, weight: .semibold))!
+    let gap: CGFloat = 1.5
+    let size = NSSize(width: box.size.width + sparkle.size.width / 3, height: box.size.height + sparkle.size.height / 3)
+    let sparkleRect = NSRect(x: size.width - sparkle.size.width, y: size.height - sparkle.size.height, width: sparkle.size.width, height: sparkle.size.height)
+    let image = NSImage(size: size, flipped: false) { _ in
+      box.draw(in: NSRect(origin: .zero, size: box.size))
+      // A wider sparkle erased first leaves a gap between the two.
+      sparkle.draw(in: sparkleRect.insetBy(dx: -gap, dy: -gap), from: .zero, operation: .destinationOut, fraction: 1)
+      sparkle.draw(in: sparkleRect)
+      return true
+    }
+    image.isTemplate = true
+    return image
+  }()
 }

@@ -7,7 +7,7 @@ enum SidebarFilter {
 }
 
 /// The bar under a sidebar list and atop the list popovers: an optional round + button, a search field that narrows the list to names containing
-/// its text, then the filter and sort pull-downs. The filter symbol fills and takes the accent color while a filter is on.
+/// its text, then the filter and sort pull-downs and an optional accessory button. The filter symbol fills and takes the accent color while a filter is on.
 final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   var onQuery: (String) -> Void = { _ in }
   /// Commands typed in the field, such as `moveDown:`; true when the list handled one.
@@ -16,6 +16,7 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   private let filterButton = TabStopPopUp(frame: .zero, pullsDown: true)
   private let filterToggle = TabStopButton()
   private let sortButton = TabStopPopUp(frame: .zero, pullsDown: true)
+  private let accessory = TabStopButton()
   private var newButton: NSButton?
   /// The filter for the list on screen, and whether it is on; nil for a list with no filter.
   private var filterState: () -> (filter: SidebarFilter, isOn: Bool)? = { nil }
@@ -38,13 +39,15 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     let sortTitle = String(localized: .sidebarSortAndGroup)
     sortButton.toolTip = sortTitle
 
-    for button in [filterButton, filterToggle, sortButton] {
+    for button in [filterButton, filterToggle, sortButton, accessory] {
       button.isBordered = false
       button.imagePosition = .imageOnly
     }
 
     filterToggle.isHidden = true
-    let row = NSStackView(views: [field, filterButton, filterToggle, sortButton])
+    accessory.isHidden = true
+    accessory.contentTintColor = .secondaryLabelColor
+    let row = NSStackView(views: [field, filterButton, filterToggle, sortButton, accessory])
     row.spacing = 0
     row.setCustomSpacing(8, after: field)
     row.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 8)
@@ -81,6 +84,18 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     newButton?.setAccessibilityLabel(title)
     newButton?.action = action
     newButton?.target = target
+  }
+
+  /// Shows the accessory button after the sort pull-down, or hides it for nil. Its action goes up the responder chain.
+  func showAccessory(_ button: (image: NSImage, title: String, action: Selector)?) {
+    accessory.isHidden = button == nil
+
+    guard let button else { return }
+
+    accessory.image = button.image
+    accessory.action = button.action
+    accessory.toolTip = button.title
+    accessory.setAccessibilityLabel(button.title)
   }
 
   /// Shows `query`, the sort menu (hidden for nil) and the filter `filterState` gives (hidden for nil). `filterState` is read inside `keepCurrent`,
@@ -137,7 +152,7 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   /// Tab goes from the field through the menus and the + button, then back to the field. For a popover, whose window has no key view
   /// loop of its own.
   func loopKeyViews() {
-    var views: [NSView] = [field, filterButton, filterToggle, sortButton]
+    var views: [NSView] = [field, filterButton, filterToggle, sortButton, accessory]
 
     if let newButton { views.append(newButton) }
 

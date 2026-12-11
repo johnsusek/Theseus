@@ -172,6 +172,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
       item(.menuViewCustomizeToolbar, #selector(NSWindow.runToolbarCustomizationPalette(_:))),
       .separator(),
       item(.menuViewShowArchivedSessions, #selector(SessionListCommands.toggleArchivedSessions(_:))),
+      item(.menuViewSuggestArchiving, #selector(ProjectWindowController.suggestArchiving(_:))),
       .separator(),
       item(.menuViewEnterFullScreen, #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
     ]),
@@ -222,7 +223,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     item(.changesReveal, #selector(ProjectWindowController.revealSessionFolder(_:))),
     item(.menuSessionMoveToFolder, #selector(ProjectWindowController.moveToFolder(_:))),
     item(.menuSessionArchive, #selector(ProjectWindowController.toggleArchived(_:)), "d"),
-    item(.menuSessionSuggestArchiving, #selector(ProjectWindowController.suggestArchiving(_:))),
     .separator(),
     item(.menuSessionFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
     item(.menuSessionStop, #selector(ConversationController.stopSession(_:)), "."),
