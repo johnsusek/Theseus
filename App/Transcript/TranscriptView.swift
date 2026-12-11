@@ -665,16 +665,18 @@ final class TranscriptView: NSView {
 
   func hasTurn(_ turn: Int) -> Bool { text.firstElement(of: turn) != nil }
 
-  /// Opens the Find bar on `query` with the first match from the start of `turn` selected, so Find Next walks on from there.
+  /// Selects the first match of `query` from the start of `turn` and opens the Find bar with that match as its search string, so the
+  /// bar counts and highlights every match and Find Next walks on from there. A query that only matched as separate words opens nothing.
   func find(_ query: String, from turn: Int) {
-    guard let element = text.firstElement(of: turn), let range = text.range(of: element.id, in: textView.textStorage?.length ?? 0) else { return }
+    let string = textView.string as NSString
+    guard let element = text.firstElement(of: turn), let start = text.range(of: element.id, in: string.length)?.location else { return }
 
-    let pasteboard = NSPasteboard(name: .find)
-    pasteboard.clearContents()
-    pasteboard.setString(query, forType: .string)
-    textView.setSelectedRange(NSRange(location: range.location, length: 0))
+    let match = string.range(of: query, options: [.caseInsensitive, .diacriticInsensitive], range: NSRange(location: start, length: string.length - start))
+    guard match.location != NSNotFound else { return }
 
-    for action in [NSTextFinder.Action.showFindInterface, .nextMatch] {
+    textView.setSelectedRange(match)
+
+    for action in [NSTextFinder.Action.setSearchString, .showFindInterface] {
       let item = NSMenuItem()
       item.tag = action.rawValue
       textView.performTextFinderAction(item)
