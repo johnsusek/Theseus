@@ -54,7 +54,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private func showPlan() {
     let label = plan.summary ?? String(localized: .promptPlanUsage)
     usage.isHidden = plan.limits.isEmpty
-    usage.image = planGauge(plan, label: label)
+    usage.image = planGauge(plan, label: label, colored: GeneralSettings.shared.usageThresholdColors)
     usage.toolTip = label
       usage.setAccessibilityValue(label)
   }

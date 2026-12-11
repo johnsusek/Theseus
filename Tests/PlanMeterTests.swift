@@ -42,7 +42,7 @@ struct PlanMeterTests {
     let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 72, pixelsHigh: 72, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    planGauge(meter, label: "").draw(in: NSRect(x: 0, y: 0, width: 72, height: 72))
+    planGauge(meter, label: "", colored: true).draw(in: NSRect(x: 0, y: 0, width: 72, height: 72))
     NSGraphicsContext.restoreGraphicsState()
     // Image points measured from the bottom left; the bitmap's rows run from the top.
     let alpha = { (x: Double, y: Double) in rep.colorAt(x: Int(x * scale), y: Int((18 - y) * scale))?.alphaComponent ?? -1 }
