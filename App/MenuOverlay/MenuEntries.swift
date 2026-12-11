@@ -55,7 +55,7 @@ private func collect(_ menu: NSMenu, into entries: inout [MenuEntry]) {
     let key = item.keyEquivalent
     guard !key.isEmpty, item.isEnabled, let action = item.action, !action.description.hasPrefix("_") else { continue }
 
-    var modifiers = item.keyEquivalentModifierMask
+    var modifiers = item.keyEquivalentModifierMask.intersection([.command, .option, .control, .shift, .function])
 
     if key != key.lowercased() { modifiers.insert(.shift) }
 

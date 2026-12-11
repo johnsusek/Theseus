@@ -45,7 +45,7 @@ final class MenuOverlay {
     let wasEmpty = lastFlags.isEmpty
     lastFlags = flags
 
-    if !flags.isEmpty { held.flags = flags }
+    held.flags = flags
 
     guard !isShown else { return }
 

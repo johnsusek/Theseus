@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The modifiers last held while the overlay shows; shortcuts that use them draw their keys in the accent color.
+/// The modifiers held now; shortcuts that use exactly these draw their keys in the accent color.
 @MainActor
 @Observable
 final class HeldModifiers {
@@ -39,7 +39,7 @@ struct MenuOverlayView: View {
 
               ForEach(section.entries) { entry in
                 if let item = entry.item {
-                  MenuEntryRow(entry: entry, isMatch: !held.flags.isEmpty && entry.modifiers.isSuperset(of: held.flags)) { run(item) }
+                  MenuEntryRow(entry: entry, isMatch: !held.flags.isEmpty && entry.modifiers == held.flags) { run(item) }
                 } else {
                   Text(entry.title)
                     .font(.subheadline)
