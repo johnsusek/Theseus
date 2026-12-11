@@ -15,6 +15,11 @@ extension Transcript {
     var endsTurn = false
   }
 
+  /// Whether a main transcript's line opens a turn: by its `turnPosition`, or by its `origin` in a file an older CLI wrote without positions.
+  static func opensTurn(type: String?, hasTurnPosition: Bool, origin: String?, marksTurns: Bool) -> Bool {
+    type == "user" && (marksTurns ? hasTurnPosition : origin != nil)
+  }
+
   /// Parses and decodes a transcript's lines in parallel, which is pure per line, and returns the messages in file order.
   static func historyMessages(_ data: Data, file: URL, firstLine: Int, parentToolUseId: String?, marksTurns: Bool) throws -> [HistoryEntry] {
     let data = Data(data)
@@ -109,7 +114,7 @@ extension Transcript {
     if let parentToolUseId, line["message"]?["content"]?.array?.contains(where: { $0["id"]?.string == parentToolUseId || $0["tool_use_id"]?.string == parentToolUseId }) == true { return nil }
 
     let origin = line["origin"]?["kind"]?.string
-    let opensTurn = parentToolUseId == nil && line["type"]?.string == "user" && (marksTurns ? line["turnPosition"] != nil : origin != nil)
+    let opensTurn = parentToolUseId == nil && Transcript.opensTurn(type: line["type"]?.string, hasTurnPosition: line["turnPosition"] != nil, origin: origin, marksTurns: marksTurns)
     fields["parent_tool_use_id"] = parentToolUseId.map(JSONValue.string) ?? .null
     fields["tool_use_result"] = line["toolUseResult"]
     if opensTurn { fields["isReplay"] = true }

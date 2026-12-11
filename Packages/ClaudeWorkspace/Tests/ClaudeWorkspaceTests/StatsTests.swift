@@ -1,0 +1,114 @@
+import Foundation
+import StatsSnapshot
+import Testing
+@testable import ClaudeWorkspace
+
+@Suite struct StatsTests {
+  let calendar: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    return calendar
+  }()
+
+  func lines(_ rows: [[String: Any]]) -> Data {
+    Data(rows.map { String(data: try! JSONSerialization.data(withJSONObject: $0), encoding: .utf8)! }.joined(separator: "\n").utf8)
+  }
+
+  func prompt(_ time: String) -> [String: Any] {
+    ["type": "user", "timestamp": time, "turnPosition": ["promptIndex": 0, "turnIndex": 1], "message": ["role": "user", "content": "go"]]
+  }
+
+  func reply(_ time: String, id: String, model: String = "claude-opus-5-5", content: [[String: Any]] = []) -> [String: Any] {
+    ["type": "assistant", "timestamp": time, "message": ["id": id, "model": model, "content": content, "usage": ["input_tokens": 10, "cache_read_input_tokens": 80, "cache_creation_input_tokens": 10]]]
+  }
+
+  func result(_ time: String, toolUseId: String, isError: Bool = false, source: String = "config") -> [String: Any] {
+    ["type": "user", "timestamp": time, "permissionDecision": ["decision": "accept", "source": source], "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": toolUseId, "is_error": isError, "content": "ok"]]]]
+  }
+
+  @Test func countsTokensOncePerReply() {
+    let data = lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:01Z", id: "msg_1"), reply("2026-12-01T10:00:02Z", id: "msg_1"), reply("2026-12-01T10:00:03Z", id: "msg_2", model: "<synthetic>")])
+    let day = TranscriptStats.days(in: data, isAgent: false, calendar: calendar)["2026-12-01"]
+    #expect(day?.inputTokens == 10)
+    #expect(day?.cacheReadTokens == 80)
+    #expect(day?.cacheWriteTokens == 10)
+  }
+
+  @Test func turnTimeSkipsAnswersAndCapsGaps() {
+    let bash: [String: Any] = ["type": "tool_use", "id": "toolu_1", "name": "Bash", "input": ["command": "cd /tmp && git push origin main"]]
+    let data = lines([
+      prompt("2026-12-01T10:00:00Z"),
+      reply("2026-12-01T10:00:10Z", id: "msg_1", content: [bash]),
+      // Five minutes waiting on the user is skipped.
+      result("2026-12-01T10:05:10Z", toolUseId: "toolu_1", source: "user_temporary"),
+      reply("2026-12-01T10:05:20Z", id: "msg_2"),
+      // An answered question is skipped too, and is not a permission prompt.
+      ["type": "user", "timestamp": "2026-12-01T10:07:20Z", "permissionDecision": ["decision": "accept", "source": "user_temporary"], "toolUseResult": ["answers": ["Q": "A"]], "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "toolu_9", "content": "A"]]]],
+      reply("2026-12-01T10:07:30Z", id: "msg_5"),
+      // A two-hour gap counts 30 minutes.
+      reply("2026-12-01T12:05:20Z", id: "msg_3"),
+      prompt("2026-12-01T13:00:00Z"),
+      reply("2026-12-01T13:00:30Z", id: "msg_4")
+    ])
+    let day = TranscriptStats.days(in: data, isAgent: false, calendar: calendar)["2026-12-01"]
+    #expect(day?.turnSeconds == [10 + 10 + 10 + 1800, 30])
+    #expect(day?.permissionPrompts == 1)
+    #expect(day?.askedCommands == ["git push": 1])
+  }
+
+  @Test func turnCrossingMidnightCountsForItsFirstDay() {
+    let data = lines([prompt("2026-12-01T23:59:00Z"), reply("2026-12-02T00:01:00Z", id: "msg_1")])
+    let days = TranscriptStats.days(in: data, isAgent: false, calendar: calendar)
+    #expect(days["2026-12-01"]?.turnSeconds == [120])
+    #expect(days["2026-12-02"]?.turnSeconds ?? [] == [])
+  }
+
+  @Test func agentFilesCountToolsButNotTurns() {
+    let read: [String: Any] = ["type": "tool_use", "id": "toolu_2", "name": "Read", "input": ["file_path": "/tmp/a"]]
+    let data = lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:05Z", id: "msg_1", content: [read]), result("2026-12-01T10:00:06Z", toolUseId: "toolu_2", isError: true), result("2026-12-01T10:00:07Z", toolUseId: "toolu_3")])
+    let day = TranscriptStats.days(in: data, isAgent: true, calendar: calendar)["2026-12-01"]
+    #expect(day?.turnSeconds == [])
+    #expect(day?.toolResults == 2)
+    #expect(day?.toolErrors == 1)
+  }
+
+  @Test func commandKeyDropsLeadingCd() {
+    #expect(TranscriptStats.commandKey("cd ~/Code/x && npm run build --watch") == "npm run")
+    #expect(TranscriptStats.commandKey("  ls") == "ls")
+  }
+
+  @Test func efficiencyUsesSevenDaysAndFourteenDaySeries() {
+    let today = Date(timeIntervalSince1970: 1_796_000_000)
+    let keys = SnapshotBuilder.dayKeys(14, endingAt: today, calendar: calendar)
+    var recent = DayStats()
+    recent.toolResults = 10
+    recent.toolErrors = 1
+    recent.turnSeconds = [10, 30, 20]
+    recent.askedCommands = ["git push": 2, "Write": 3]
+    recent.permissionPrompts = 5
+    var old = DayStats()
+    old.toolResults = 10
+    old.toolErrors = 10
+    let section = SnapshotBuilder.efficiency([keys[13]: recent, keys[0]: old], today: today, calendar: calendar)
+    let failures = section.tiles.first { $0.kind == .toolFailures }
+    #expect(failures?.value == 0.1)
+    #expect(failures?.series.count == 14)
+    #expect(failures?.series.first == 1)
+    #expect(failures?.series[1] == nil)
+    #expect(section.tiles.first { $0.kind == .medianTurn }?.value == 20)
+    #expect(section.tiles.first { $0.kind == .cacheHits }?.value == nil)
+    #expect(section.mostAsked == [AskedCommand(command: "Write", count: 3), AskedCommand(command: "git push", count: 2)])
+  }
+
+  /// Times a full scan of the real transcripts; runs only with STATS_PROBE set.
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["STATS_PROBE"] != nil)) func probeRealTranscripts() async throws {
+    let folder = URL(filePath: ProcessInfo.processInfo.environment["STATS_PROBE"]!)
+    let start = Date.now
+    let snapshot = await StatsCollector(folder: folder).snapshot()
+    let first = Date.now.timeIntervalSince(start)
+    let again = Date.now
+    _ = await StatsCollector(folder: folder).snapshot()
+    print("probe: first \(first)s, cached \(Date.now.timeIntervalSince(again))s")
+    print(String(data: try JSONEncoder().encode(snapshot), encoding: .utf8)!)
+  }
+}

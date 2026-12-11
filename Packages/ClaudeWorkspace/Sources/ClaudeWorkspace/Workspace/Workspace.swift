@@ -49,11 +49,13 @@ public final class Workspace {
     var turnEndedAt: Date?
   }
 
+  /// The CLI's folder: `$CLAUDE_CONFIG_DIR`, or `~/.claude`.
+  nonisolated public static let configDirectory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(filePath: $0) } ?? URL.homeDirectory.appending(path: ".claude")
+
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
   public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil) {
-    let configDirectory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(filePath: $0) } ?? URL.homeDirectory.appending(path: ".claude")
-    self.projectsDirectory = projectsDirectory ?? configDirectory.appending(path: "projects")
-    self.sessionsDirectory = sessionsDirectory ?? configDirectory.appending(path: "sessions")
+    self.projectsDirectory = projectsDirectory ?? Self.configDirectory.appending(path: "projects")
+    self.sessionsDirectory = sessionsDirectory ?? Self.configDirectory.appending(path: "sessions")
     self.recordsURL = recordsDirectory.appending(path: "records.json")
     self.scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
     self.desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
