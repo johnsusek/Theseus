@@ -24,6 +24,16 @@ struct FilePathsTests {
     #expect(target(URL(filePath: "/tmp/a.swift#L12")) == "/tmp/a.swift")
   }
 
+  @Test func linksKeepTheirLine() {
+    #expect(FilePaths.line(ofLink: URL(string: "App/Markdown.swift:42")!) == 42)
+    #expect(FilePaths.line(ofLink: URL(string: "Package.swift:12:3")!) == 12)
+    #expect(FilePaths.line(ofLink: URL(string: "notes/plan.md#L7")!) == 7)
+    #expect(FilePaths.line(ofLink: URL(filePath: "/tmp/a.swift:42")) == 42)
+    #expect(FilePaths.line(ofLink: URL(filePath: "/tmp/a.swift#L12")) == 12)
+    #expect(FilePaths.line(ofLink: "README.md") == nil)
+    #expect(FilePaths.line(ofLink: "notes/plan.md#usage") == nil)
+  }
+
   @Test func webAndMailLinksAreLeftAlone() {
     #expect(target(URL(string: "https://example.com/a.md")!) == nil)
     #expect(target(URL(string: "mailto:someone@example.com")!) == nil)

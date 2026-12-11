@@ -166,6 +166,39 @@ final class ViewerFileView: NSView {
     shown = nil
   }
 
+  /// Selects line `line` of the shown text and scrolls it to the middle, once the text view has its size.
+  func reveal(line: Int) {
+    guard let textView = (shown as? any ViewerEditorView)?.editingText else { return }
+
+    DispatchQueue.main.async {
+      let text = textView.string as NSString
+      var range = NSRange(location: 0, length: 0)
+
+      for _ in 0..<line {
+        guard range.upperBound < text.length || range.upperBound == 0 else { break }
+
+        range = text.lineRange(for: NSRange(location: range.upperBound, length: 0))
+      }
+
+      let content = text.substring(with: range).trimmingCharacters(in: .newlines) as NSString
+      let selection = NSRange(location: range.location, length: content.length)
+      textView.setSelectedRange(selection)
+      textView.scrollRangeToVisible(selection)
+
+      // `firstRect` answers in screen coordinates, so the line comes back into the text view's own to center it in the clip view.
+      if let scroll = textView.enclosingScrollView, let window = textView.window {
+        let screenRect = textView.firstRect(forCharacterRange: selection, actualRange: nil)
+        let rect = textView.convert(window.convertFromScreen(screenRect), from: nil)
+        let clip = scroll.contentView
+        let top = min(max(rect.midY - clip.bounds.height / 2, 0), max(textView.frame.height - clip.bounds.height, 0))
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: top))
+        scroll.reflectScrolledClipView(clip)
+      }
+
+      textView.showFindIndicator(for: selection)
+    }
+  }
+
   /// Reads a disk change into a clean draft. Local edits survive even if the path disappears.
   private func load(keepingScroll: Bool) {
     guard let url else { return }

@@ -40,6 +40,8 @@ final class Viewer: NSObject {
   var isPlaced = false
   private(set) var isClosed = false
 
+  /// The line a file link asked for, scrolled to once its file shows.
+  var revealing: (id: String, line: Int)?
   /// The selected tab's id, nil while the start page is selected.
   var selectedId: String? { tabs.isHomeSelected ? nil : tabs.selection }
   var selected: ViewerItem? { selectedId.flatMap(item) }
@@ -491,8 +493,9 @@ final class Viewer: NSObject {
       guard let url = BrowserAddress.url(from: address, in: folder) else { return NSSound.beep() }
 
       open(url, reloads: false)
-    case .file(let url):
+    case .file(let url, let line):
       let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
+      revealing = line.map { (entry.id, $0) }
 
       if !tabs.contains(entry.id) { places[entry.id] = entry }
 

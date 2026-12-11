@@ -25,6 +25,21 @@ enum FilePaths {
     return path.isEmpty ? nil : resolve(path, in: base)
   }
 
+  /// The line a transcript link names with a `:line` or `:line:column` suffix or a `#L12` fragment, or nil for none.
+  static func line(ofLink link: Any) -> Int? {
+    guard let string = (link as? URL)?.absoluteString ?? (link as? String) else { return nil }
+
+    let path = URL(string: string).flatMap { $0.isFileURL ? $0.path : nil } ?? string.removingPercentEncoding ?? string
+
+    if let hash = path.firstIndex(of: "#") {
+      let fragment = path[path.index(after: hash)...]
+      return fragment.hasPrefix("L") ? Int(fragment.dropFirst().prefix { $0.isNumber }) : nil
+    }
+
+    let numbers = path.split(separator: ":", omittingEmptySubsequences: false).dropFirst().reversed().prefix { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
+    return numbers.last.flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+  }
+
   /// A missing `url` under `base` found one folder down instead, as when the model writes a path relative to a subproject it changed
   /// into. Nil unless exactly one subfolder has it.
   static func inSubfolder(_ url: URL, of base: URL) -> URL? {

@@ -878,7 +878,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     } else if isFolder.boolValue || isCommand {
       NSWorkspace.shared.open(url)
     } else {
-      showInViewer(.file(url))
+      showInViewer(.file(url, line: FilePaths.line(ofLink: link)))
     }
 
     return true

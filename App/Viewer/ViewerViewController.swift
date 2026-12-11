@@ -134,7 +134,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     var directory: ObjCBool = false
     guard FileManager.default.fileExists(atPath: file.path, isDirectory: &directory) else { return NSSound.beep() }
 
-    if external || directory.boolValue { NSWorkspace.shared.open(file) } else { viewer?.show(.file(file)) }
+    if external || directory.boolValue { NSWorkspace.shared.open(file) } else { viewer?.show(.file(file, line: FilePaths.line(ofLink: link))) }
   }
 
   /// Brings the view in line with the Viewer: its tabs and what is selected, in the view and in its window's toolbar.
@@ -146,6 +146,11 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
     strip.group = viewer.tabs.group
     content.show(showing(selected, in: viewer))
+
+    if let revealing = viewer.revealing, revealing.id == selected?.id {
+      viewer.revealing = nil
+      content.file.reveal(line: revealing.line)
+    }
 
     if findPage !== viewer.shownPage?.webView { setFindPage(viewer.shownPage?.webView) }
 
