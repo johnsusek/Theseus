@@ -83,6 +83,7 @@ targets:
         embed: true
         copy:
           destination: executables
+      - target: TheseusWidgets
       - package: ClaudeEngine
         product: ClaudeEngine
       - package: ClaudeWorkspace
@@ -133,12 +134,57 @@ targets:
       - path: Agent
         excludes:
           - "*.plist"
+          - "*.entitlements"
       - path: App/Triggers/Core
       - path: App/Localizable.xcstrings
+    dependencies:
+      - package: ClaudeWorkspace
+      - package: ClaudeWorkspace
+        product: StatsSnapshot
+    # It writes the widgets' snapshot into the group container the widget extension reads.
+    entitlements:
+      path: Agent/TheseusAgent.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+        com.apple.security.application-groups:
+          - WX2UGCD2SK.net.johnsolo.Theseus
     settings:
       base:
         PRODUCT_NAME: TheseusAgent
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.agent
+        SKIP_INSTALL: YES
+  # The desktop widgets. They read only the snapshot the agent writes, and a widget extension that is not sandboxed never shows in the gallery.
+  TheseusWidgets:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: DesktopWidgets
+        excludes:
+          - "*.plist"
+          - "*.entitlements"
+      - path: App/Localizable.xcstrings
+    dependencies:
+      - package: ClaudeWorkspace
+        product: StatsSnapshot
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: DesktopWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Theseus
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: DesktopWidgets/TheseusWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - WX2UGCD2SK.net.johnsolo.Theseus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.widgets
         SKIP_INSTALL: YES
   # The transcript's pure parts, compiled straight into the bundle so the tests run without launching the app.
   TheseusTests:
@@ -202,10 +248,18 @@ targets:
       - path: App/Viewer/ViewerSourceView.swift
       - path: App/Viewer/ViewerTabs.swift
       - path: App/Widget/WidgetGuide.swift
+      - path: DesktopWidgets
+        excludes:
+          - "*.plist"
+          - "*.entitlements"
+          - TheseusWidgets.swift
     dependencies:
       - package: ClaudeEngine
         product: ClaudeEngine
       - package: ClaudeWorkspace
+      - package: ClaudeWorkspace
+        product: StatsSnapshot
+      - sdk: WidgetKit.framework
       - package: Subprocess
         product: Subprocess
       - package: TabKit

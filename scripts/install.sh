@@ -31,4 +31,6 @@ fi
 
 rm -rf "$installed"
 ditto "$app" "$installed"
+# A second copy of the widget extension with the same id would also register, so only the installed one stays.
+rm -rf "$app"
 echo "installed $installed"
