@@ -575,8 +575,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// A new terminal row in the bottom panel, running `code` when it is given some. Its shell takes the keyboard.
-  func runInTerminal(_ code: String?, in directory: URL) {
-    panel.newTerminal(in: directory, code: code)
+  func runInTerminal(_ code: String?, in directory: URL, onFinish: ((_ output: String, _ status: Int32?) -> Void)? = nil) {
+    panel.newTerminal(in: directory, code: code, onFinish: onFinish)
     split.slot.focusPanel()
   }
 

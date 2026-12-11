@@ -2,14 +2,14 @@ import AppKit
 import SwiftTerm
 
 /// A login shell in a folder, running a command when it is given one. The shell starts once the view is on screen, so it starts at
-/// the size it has there.
+/// the size it has there. On exit it hands over the text the shell left on screen and in scrollback, and its exit status.
 final class EmbeddedTerminal: LocalProcessTerminalView {
   private let directory: URL
   private let code: String?
-  private let onExit: () -> Void
+  private let onExit: (_ output: String, _ status: Int32?) -> Void
   private var isStarted = false
 
-  init(directory: URL, code: String?, onExit: @escaping () -> Void) {
+  init(directory: URL, code: String?, onExit: @escaping (_ output: String, _ status: Int32?) -> Void) {
     self.directory = directory
     self.code = code
     self.onExit = onExit
@@ -44,9 +44,11 @@ final class EmbeddedTerminal: LocalProcessTerminalView {
 
   override func processTerminated(_ source: LocalProcess, exitCode: Int32?) {
     super.processTerminated(source, exitCode: exitCode)
+    let lines = String(decoding: getBufferAsData(kind: .normal), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).map { $0.replacing(/\s+$/, with: "") }
+    let output = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     let status = exitCode.map { String(localized: .terminalExited(status: Int($0))) } ?? String(localized: .terminalEnded)
     feed(text: "\r\n\(status)\r\n")
-    onExit()
+    onExit(output, exitCode)
   }
 
   func close() {

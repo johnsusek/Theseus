@@ -607,6 +607,11 @@ struct TranscriptBuilder {
     if let activity, tail.isQueuedBehind { elements.append(activity) }
 
     for prompt in input.sent {
+      if let run = ShellRun(prompt: prompt.text) {
+        elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .shell(command: run.command, output: run.output), spacing: 22))
+        continue
+      }
+
       let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
       let files = prompt.attachments.compactMap { $0.content == .path ? $0.url : nil }
       // Pasted text shows after the typed text, as the CLI's echo joins the blocks.

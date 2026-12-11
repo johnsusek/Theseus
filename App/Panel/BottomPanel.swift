@@ -99,11 +99,17 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
 
   // MARK: Terminals
 
-  /// Adds a terminal row, selected, and shows the panel.
-  func newTerminal(in directory: URL, code: String? = nil) {
+  /// Adds a terminal row, selected, and shows the panel. `onFinish` gets the terminal's text and exit status when its shell ends on its
+  /// own, not when its row is closed.
+  func newTerminal(in directory: URL, code: String? = nil, onFinish: ((_ output: String, _ status: Int32?) -> Void)? = nil) {
     let id = rows.addTerminal(named: PanelRows.commandTitle(code) ?? String(localized: .terminalTitle))
 
-    terminals[id] = EmbeddedTerminal(directory: directory, code: code) { [weak self] in self?.rows.end(id) }
+    terminals[id] = EmbeddedTerminal(directory: directory, code: code) { [weak self] output, status in
+      guard let self, terminals[id] != nil else { return }
+
+      rows.end(id)
+      onFinish?(output, status)
+    }
     isShown = true
   }
 

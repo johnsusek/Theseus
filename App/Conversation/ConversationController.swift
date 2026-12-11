@@ -485,8 +485,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   // MARK: Commands
 
+  /// Runs a code block in the bottom panel and, as the desktop app does, sends the finished command and its output to Claude as a prompt.
   @objc func runInTerminal(_ sender: CodeButtonsView) {
-    host.runInTerminal(sender.block.code, in: folder)
+    let command = sender.block.code.trimmingCharacters(in: .whitespacesAndNewlines)
+
+    host.runInTerminal(command, in: folder) { [weak self] output, status in
+      guard let self, !isClosed, session?.owner == nil else { return }
+
+      let escape = { (text: String) in text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;") }
+      let exit = status.flatMap { $0 == 0 ? nil : "<bash-exit-code>\($0)</bash-exit-code>" } ?? ""
+      send("<bash-input>\(escape(command))</bash-input><bash-stdout>\(escape(output))</bash-stdout><bash-stderr></bash-stderr>\(exit)")
+    }
   }
 
   /// A conversation with a turn whose process is free can compact, which the CLI's `/compact` does.

@@ -796,6 +796,16 @@ struct TranscriptBuilderTests {
     ])
   }
 
+  @Test func sentCommandRunShowsAsItsOutputUntilEchoed() throws {
+    let transcript = try transcript([prompt("Go"), said("Done."), finished()])
+    var builder = makeBuilder()
+    let run = SentPrompt(uuid: "r1", text: "<bash-input>date</bash-input><bash-stdout>Tue</bash-stdout><bash-stderr></bash-stderr><bash-exit-code>1</bash-exit-code>")
+
+    let shown = builder.elements(for: TranscriptInput(transcript: transcript, sent: [run])).map(\.shape)
+
+    #expect(shown.last == "shell(date | Tue\nExit code 1)")
+  }
+
   @Test func replyKeepsItsDetailsBlocksAsItsCopySource() throws {
     let reply = "Before.\n\n<details>\n<summary>More</summary>\n\nHidden.\n</details>\n\nAfter."
     let transcript = try transcript([prompt("Go"), said(reply), finished()])
