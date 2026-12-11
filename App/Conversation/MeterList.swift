@@ -7,19 +7,12 @@ struct MeterListAction {
   var run: () -> Void
 }
 
-/// A popover's list of meters, for the context ring and the plan usage ring: an optional header with an action at its trailing edge and a subtitle under it,
+/// A popover's list of meters, for the context ring and the plan usage ring: an optional header with an action at its trailing edge,
 /// then each meter's title, detail and value on one line over a bar in its level's color.
 final class MeterListController: NSViewController {
   var header: String? {
     didSet {
       if header != oldValue, isViewLoaded { build() }
-    }
-  }
-
-  /// A smaller line under the header.
-  var subtitle: String? {
-    didSet {
-      if subtitle != oldValue, isViewLoaded { build() }
     }
   }
 
@@ -66,20 +59,7 @@ final class MeterListController: NSViewController {
         line.append(button)
       }
 
-      let headerLine = fillLine(line)
-
-      if let subtitle {
-        let below = label(subtitle, color: .secondaryLabelColor)
-        below.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        let column = NSStackView(views: [headerLine, below])
-        column.orientation = .vertical
-        column.alignment = .leading
-        column.spacing = 2
-        add(column)
-        headerLine.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
-      } else {
-        add(headerLine)
-      }
+      add(fillLine(line))
     }
 
     var previous: MeterRow?
@@ -107,6 +87,12 @@ final class MeterListController: NSViewController {
         bar.setAccessibilityLabel(row.title)
         bar.setAccessibilityValue(row.value)
         column.addArrangedSubview(bar)
+      }
+
+      if let pace = row.pace {
+        let line = label(pace, color: .secondaryLabelColor)
+        line.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        column.addArrangedSubview(line)
       }
 
       add(column)

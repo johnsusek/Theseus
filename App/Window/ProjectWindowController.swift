@@ -501,7 +501,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
         guard let meter = self?.planMeter else { return }
 
         list.header = meter.header
-        list.subtitle = meter.pace()
         list.rows = meter.rows()
       }
 

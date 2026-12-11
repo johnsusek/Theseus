@@ -24,6 +24,8 @@ struct MeterRow: Equatable {
   var fraction: Double?
   var detail: String?
   var level = Level.normal
+  /// Where the limit is headed at the rate used so far, under the bar.
+  var pace: String?
 }
 
 /// How full the context is, shown by the prompt's context ring.
@@ -86,24 +88,17 @@ struct PlanMeter {
       let detail = resets.map { date in
         Calendar.current.isDate(date, inSameDayAs: now) ? String(localized: .planUsageResetsAt(time: date.formatted(date: .omitted, time: .shortened))) : String(localized: .planUsageResets(time: date.formatted(.dateTime.weekday(.abbreviated).hour().minute())))
       }
-      return MeterRow(title: Self.title(limit), value: String(localized: .planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity))
+      return MeterRow(title: Self.title(limit), value: String(localized: .planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity), pace: resets.flatMap { Self.pace(limit, resets: $0, now: now) })
     }
   }
 
-  /// Where the limits are headed at the rate used so far: the first to run out before its reset, else the one that ends fullest.
-  func pace(now: Date = .now) -> String? {
-    let projected = limits.compactMap { limit in
-      limit.resetsAt.flatMap { try? Date($0, strategy: .iso8601) }.flatMap { Self.projection(limit, resets: $0, now: now) }.map { (limit: limit, projection: $0) }
-    }
+  /// The projection as a line under the bar: when the limit runs out, else the percent it ends at.
+  static func pace(_ limit: PlanUsage.Limit, resets: Date, now: Date) -> String? {
+    guard let projection = projection(limit, resets: resets, now: now) else { return nil }
+    guard let full = projection.runsOut else { return String(localized: .planUsagePaceUnder(percent: projection.percent)) }
 
-    if let first = projected.compactMap({ item in item.projection.runsOut.map { (limit: item.limit, full: $0) } }).min(by: { $0.full < $1.full }) {
-      let time = Calendar.current.isDate(first.full, inSameDayAs: now) ? first.full.formatted(date: .omitted, time: .shortened) : first.full.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-      return String(localized: .planUsagePaceOver(limit: Self.title(first.limit), time: time))
-    }
-
-    guard let fullest = projected.max(by: { $0.projection.percent < $1.projection.percent }) else { return nil }
-
-    return String(localized: .planUsagePaceUnder(limit: Self.title(fullest.limit), percent: fullest.projection.percent))
+    let time = Calendar.current.isDate(full, inSameDayAs: now) ? full.formatted(date: .omitted, time: .shortened) : full.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+    return String(localized: .planUsagePaceOver(time: time))
   }
 
   /// Projects the rate used since the window opened to its reset: when it runs out first, else the percent it ends at.
