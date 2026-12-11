@@ -12,7 +12,7 @@ struct PromptPicks: Equatable {
 
 /// The row under the prompt's draft: Attach and Permissions at the leading edge; the context ring, Model, Effort, the fast mode bolt,
 /// the plan usage gauge and Send or Stop at the trailing edge.
-final class PromptBar: NSView, NSMenuDelegate {
+final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   static let height = 28.0
   let attach = SymbolButton()
   let send = SymbolButton()
@@ -48,13 +48,15 @@ final class PromptBar: NSView, NSMenuDelegate {
 
   /// Hidden until a session has read the limits, and for an account without any.
   var plan = PlanMeter(nil) {
-    didSet {
-      let label = plan.summary ?? String(localized: .promptPlanUsage)
-      usage.isHidden = plan.limits.isEmpty
-      usage.image = planGauge(plan, label: label)
-      usage.toolTip = label
+    didSet { showPlan() }
+  }
+
+  private func showPlan() {
+    let label = plan.summary ?? String(localized: .promptPlanUsage)
+    usage.isHidden = plan.limits.isEmpty
+    usage.image = planGauge(plan, label: label)
+    usage.toolTip = label
       usage.setAccessibilityValue(label)
-    }
   }
 
   init() {
@@ -71,6 +73,9 @@ final class PromptBar: NSView, NSMenuDelegate {
     meter.setAccessibilityLabel(String(localized: .promptContext))
     usage.isHidden = true
     usage.setAccessibilityLabel(String(localized: .promptPlanUsage))
+    usage.menu = NSMenu()
+    usage.menu?.addItem(withTitle: String(localized: .promptThresholdColors), action: #selector(toggleThresholdColors), keyEquivalent: "").target = self
+    NotificationCenter.default.addObserver(self, selector: #selector(thresholdColorsChanged), name: .usageThresholdColorsChanged, object: nil)
 
     for button in [attach, meter, usage, send] {
       button.isBordered = false
@@ -125,6 +130,15 @@ final class PromptBar: NSView, NSMenuDelegate {
     (popUp.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
     (popUp.cell as? NSPopUpButtonCell)?.lineBreakMode = .byTruncatingTail
     return popUp
+  }
+
+  @objc private func toggleThresholdColors() { GeneralSettings.shared.usageThresholdColors.toggle() }
+
+  @objc private func thresholdColorsChanged() { showPlan() }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    if menuItem.action == #selector(toggleThresholdColors) { menuItem.state = GeneralSettings.shared.usageThresholdColors ? .on : .off }
+    return true
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {

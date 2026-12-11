@@ -8,6 +8,7 @@ final class GeneralSettings {
   private static let promptSuggestionsKey = "PromptSuggestions"
   private static let allowsBypassPermissionsKey = "AllowsBypassPermissions"
   private static let usesClaudeHelpersKey = "UsesClaudeHelpers"
+  private static let usageThresholdColorsKey = "UsageThresholdColors"
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
   /// The conversation settings popover and the Session menu change it.
@@ -24,6 +25,18 @@ final class GeneralSettings {
   var usesClaudeHelpers = UserDefaults.standard.object(forKey: usesClaudeHelpersKey) as? Bool ?? true {
     didSet { UserDefaults.standard.set(usesClaudeHelpers, forKey: Self.usesClaudeHelpersKey) }
   }
+
+  /// Colors the plan usage gauge orange and red as limits near their end. The gauge's context menu changes it.
+  var usageThresholdColors = UserDefaults.standard.object(forKey: usageThresholdColorsKey) as? Bool ?? true {
+    didSet {
+      UserDefaults.standard.set(usageThresholdColors, forKey: Self.usageThresholdColorsKey)
+      NotificationCenter.default.post(name: .usageThresholdColorsChanged, object: nil)
+    }
+  }
+}
+
+extension Notification.Name {
+  static let usageThresholdColorsChanged = Notification.Name("UsageThresholdColorsChanged")
 }
 
 /// The Settings window: toolbar tabs over grouped forms.

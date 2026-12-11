@@ -4819,6 +4819,17 @@
         }
       }
     },
+    "prompt.thresholdColors": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Threshold Colors"
+          }
+        }
+      }
+    },
     "sidebar.triggers": {
       "extractionState": "manual",
       "localizations": {

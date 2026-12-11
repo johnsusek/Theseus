@@ -29,12 +29,13 @@ func usageRing(_ fraction: Double, color: NSColor, label: String) -> NSImage {
 
 /// The plan limits in one image: the weekly limit as a ring and the 5-hour limit as a half-tone pie inside it, each in its own limit's
 /// color; a red disc once a limit is used up. In a session whose model has a weekly limit of its own, such as Weekly Fable, the ring
-/// shows whichever weekly limit is fuller. Drawn when shown, so the colors follow the appearance.
+/// shows whichever weekly limit is fuller. With threshold colors off, every limit takes the normal color. Drawn when shown, so the colors follow the appearance.
 @MainActor
 func planGauge(_ meter: PlanMeter, label: String) -> NSImage {
+  let colored = GeneralSettings.shared.usageThresholdColors
   let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
     if meter.isFull {
-      NSColor.systemRed.setFill()
+      (colored ? NSColor.systemRed : MeterRow.Level.normal.color).setFill()
       NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
       return true
     }
@@ -43,7 +44,7 @@ func planGauge(_ meter: PlanMeter, label: String) -> NSImage {
     let radius = 6.75
     let width = 2.5
     let fraction = { (limit: PlanUsage.Limit?) in min(max((limit?.percent ?? 0) / 100, 0), 1) }
-    let color = { (limit: PlanUsage.Limit) in MeterRow.Level(severity: limit.severity).color }
+    let color = { (limit: PlanUsage.Limit) in (colored ? MeterRow.Level(severity: limit.severity) : .normal).color }
 
     if let session = meter.session, fraction(session) > 0 {
       let pie = NSBezierPath()
