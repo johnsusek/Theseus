@@ -30,6 +30,19 @@ struct BrowserAddressTests {
     #expect(address("Design/logo.html", in: folder) == folder.appending(path: "Design/logo.html").absoluteString)
   }
 
+  @Test func pathsKeepTheirQueryAndFragment() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "browser-address-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try Data().write(to: folder.appending(path: "sheet.html"))
+    try Data().write(to: folder.appending(path: "take#2.html"))
+
+    #expect(address("/tmp/a.html#menus") == "file:///tmp/a.html#menus")
+    #expect(address("/tmp/a.html?v=2#menus") == "file:///tmp/a.html?v=2#menus")
+    #expect(address(folder.appending(path: "take#2.html").path) == folder.appending(path: "take#2.html").absoluteString)
+    #expect(address("sheet.html#menus", in: folder) == folder.appending(path: "sheet.html").absoluteString + "#menus")
+  }
+
   @Test func otherTextIsSearched() {
     #expect(address("swift testing docs") == "https://duckduckgo.com/?q=swift%20testing%20docs")
     #expect(address("webkit") == "https://duckduckgo.com/?q=webkit")
