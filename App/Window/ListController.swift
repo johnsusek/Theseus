@@ -63,12 +63,14 @@ class ListController: NSViewController, NSTableViewDataSource, NSTableViewDelega
     view = scrollView
   }
 
-  /// Shows `newIds`' rows, keeping the selection on the rows it was on.
+  /// Shows `newIds`' rows, animating the ones added and removed, keeping the selection on the rows it was on.
   func reload(_ newIds: [String]) {
     let selected = Set(selectedIds)
 
-    ids = newIds
-    tableView.reloadData()
+    let oldIds = ids
+    let kept = IndexSet(newIds.indices.filter { oldIds.contains(newIds[$0]) })
+    tableView.animateRows(from: oldIds, to: newIds, by: ==) { ids = newIds }
+    tableView.reloadData(forRowIndexes: kept, columnIndexes: IndexSet(integersIn: 0..<tableView.numberOfColumns))
     tableView.selectRowIndexes(IndexSet(ids.indices.filter { selected.contains(ids[$0]) }), byExtendingSelection: false)
     fitHeight()
   }

@@ -181,6 +181,7 @@ targets:
       - path: App/Conversation/StatusModel.swift
       - path: App/Window/UsageGauge.swift
       - path: App/Window/ProjectPlacement.swift
+      - path: App/Window/ListChanges.swift
       - path: App/Transcript/StorageDiff.swift
       - path: App/Transcript/ToolPhrases.swift
       - path: App/Transcript/SentFiles.swift

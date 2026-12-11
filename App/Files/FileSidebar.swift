@@ -182,9 +182,21 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
     for gone in old.keys where !kept.contains(gone) { forget(gone) }
 
-    listings[path] = fresh
+    // The first listing of a folder appears at once; later changes to an open folder animate.
+    let isFirst = listings[path] == nil
+    let before = visible(path)
+    let item = path == rootPath ? nil : node(forPath: path)
     isReloading = true
-    outline.reloadItem(path == rootPath ? nil : node(forPath: path), reloadChildren: true)
+
+    if !isFirst, path == rootPath || item.map(outline.isItemExpanded) == true {
+      let children = { [unowned self] (folder: AnyObject?) -> [AnyObject] in visible((folder as? FileNode)?.path ?? rootPath) }
+      outline.animateChildren(of: item, oldChildren: { $0 === item ? before : children($0) }, newChildren: children) { listings[path] = fresh }
+      refreshCells()
+    } else {
+      listings[path] = fresh
+      outline.reloadItem(item, reloadChildren: true)
+    }
+
     isReloading = false
     let remembered = expanded
 

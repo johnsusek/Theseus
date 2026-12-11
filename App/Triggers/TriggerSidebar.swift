@@ -21,6 +21,8 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// Triggers whose runs the user opened; the rest stay closed.
   private var expanded: Set<String> = []
   private var isReloading = false
+  /// The filter text the rows were last built for.
+  private var builtQuery = ""
 
   override func loadView() {
     let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("trigger"))
@@ -75,27 +77,35 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let listed = query.isEmpty ? items : items.filter { $0.name.localizedStandardContains(query) }
     empty.isHidden = !items.isEmpty
 
-    guard listed != self.listed || agentOn != self.agentOn else {
-      for row in 0..<outline.numberOfRows {
-        guard let trigger = outline.item(atRow: row) as? TriggerRow else { continue }
-
-        (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? TriggerCell)?.show(trigger.item, agentOn: agentOn)
-      }
-
-      return
-    }
+    guard listed != self.listed || agentOn != self.agentOn else { return refreshCells() }
 
     let selected = outline.selectedRow < 0 ? nil : outline.item(atRow: outline.selectedRow) as AnyObject?
-    self.listed = listed
-    self.agentOn = agentOn
-    rows = listed.map { item in
+    // A trigger added, removed or run animates; a new filter or the agent turning on or off rebuilds the rows at once.
+    let animates = !rows.isEmpty && agentOn == self.agentOn && query == builtQuery
+    let oldRows = rows
+    let oldRuns = Dictionary(uniqueKeysWithValues: rows.map { (ObjectIdentifier($0), runChildren($0) as [AnyObject]) })
+    let newRows = listed.map { item in
       let row = triggerRows[item.path] ?? TriggerRow(item)
-      row.item = item
       triggerRows[item.path] = row
       return row
     }
+    self.listed = listed
+    self.agentOn = agentOn
+    builtQuery = query
     isReloading = true
-    outline.reloadData()
+    // The rows' items change inside the update, so the runs counted before it are the old ones.
+    let update = { [unowned self] in
+      for (row, item) in zip(newRows, listed) { row.item = item }
+      rows = newRows
+    }
+
+    if animates {
+      outline.animateChildren(of: nil, oldChildren: { ($0 as? TriggerRow).map { oldRuns[ObjectIdentifier($0)] ?? [] } ?? oldRows }, newChildren: { [unowned self] in ($0 as? TriggerRow).map(runChildren) ?? rows }, update: update)
+      refreshCells()
+    } else {
+      update()
+      outline.reloadData()
+    }
 
     for row in rows where expanded.contains(row.item.path) { outline.expandItem(row) }
 
@@ -105,6 +115,15 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard row >= 0 else { return outline.deselectAll(nil) }
 
     outline.selectRowIndexes([row], byExtendingSelection: false)
+  }
+
+  /// Shows the visible triggers' current state in their cells.
+  private func refreshCells() {
+    for row in 0..<outline.numberOfRows {
+      guard let trigger = outline.item(atRow: row) as? TriggerRow else { continue }
+
+      (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? TriggerCell)?.show(trigger.item, agentOn: agentOn)
+    }
   }
 
   func select(_ path: String) {

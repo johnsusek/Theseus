@@ -47,6 +47,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// Section titles the user closed.
   private var collapsedSections: Set<String> = []
   private var isReloading = false
+  /// The filter text the rows were last built for. Rows a new filter adds or drops appear at once; others animate.
+  private var builtQuery = ""
   /// Set before the view loads for a popover whose rows act like a menu's items.
   var isMenu = false
   private var pointer: PointerSelection?
@@ -136,30 +138,31 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let unchanged = style == self.style && size == rowSize && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
       && nested.mapValues { $0.map(ObjectIdentifier.init) } == self.nested.mapValues { $0.map(ObjectIdentifier.init) }
 
-    guard !unchanged else {
-      var resized = IndexSet()
-
-      for row in 0..<outline.numberOfRows {
-        guard let session = outline.item(atRow: row) as? Session else { continue }
-
-        if outline.rect(ofRow: row).height - outline.intercellSpacing.height != SidebarCell.height(style, size, session) { resized.insert(row) }
-
-        (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCell)?.show(session, style: style, size: size)
-      }
-
-      if !resized.isEmpty { outline.noteHeightOfRows(withIndexesChanged: resized) }
-
-      return
-    }
+    guard !unchanged else { return refreshCells(style: style, size: size) }
 
     let selected = Set(selectedSessions.map(\.id))
-    self.rows = rows
-    self.nested = nested
+    let animates = !self.rows.isEmpty && style == self.style && size == rowSize && query == builtQuery
+    let oldRows = self.rows
+    let oldNested = self.nested
+    let newNested = nested
     self.style = style
     rowSize = size
+    builtQuery = query
     outline.titleLine = (SidebarCell.top(style, size), SidebarCell.lineHeight(style, size))
     isReloading = true
-    outline.reloadData()
+
+    if animates {
+      outline.animateChildren(of: nil, oldChildren: { $0.map { oldNested[ObjectIdentifier($0)] ?? [] } ?? oldRows }, newChildren: { $0.map { newNested[ObjectIdentifier($0)] ?? [] } ?? rows }) {
+        self.rows = rows
+        self.nested = newNested
+      }
+      refreshCells(style: style, size: size)
+    } else {
+      self.rows = rows
+      self.nested = newNested
+      outline.reloadData()
+    }
+
     expand(rows)
     isReloading = false
     NotificationCenter.default.post(name: Self.listChanged, object: self)
@@ -173,6 +176,21 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard !visibleSelection.isEmpty else { return selectCurrent() }
 
     outline.selectRowIndexes(visibleSelection, byExtendingSelection: false)
+  }
+
+  /// Shows the visible sessions' current state in their cells and fixes the heights of rows whose text changed.
+  private func refreshCells(style: SidebarStyle, size: NSTableView.RowSizeStyle) {
+    var resized = IndexSet()
+
+    for row in 0..<outline.numberOfRows {
+      guard let session = outline.item(atRow: row) as? Session else { continue }
+
+      if outline.rect(ofRow: row).height - outline.intercellSpacing.height != SidebarCell.height(style, size, session) { resized.insert(row) }
+
+      (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCell)?.show(session, style: style, size: size)
+    }
+
+    if !resized.isEmpty { outline.noteHeightOfRows(withIndexesChanged: resized) }
   }
 
   /// Opens every header and parent among `items` and below them, except the ones the user closed.
