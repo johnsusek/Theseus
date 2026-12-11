@@ -29,6 +29,8 @@ final class TranscriptView: NSView {
   var canFork = true
   /// Send Now under the queued prompts.
   var onSendNow: () -> Void = {}
+  /// Esc in a question card, or answering it from the keyboard, hands focus back to the prompt.
+  var onLeaveCard: () -> Void = {}
 
   /// Off while another process has the session open, which turns off the next-step card's buttons.
   var canReply = true {
@@ -297,6 +299,9 @@ final class TranscriptView: NSView {
     return allow ? card.submit() : true
   }
 
+  /// Moves focus into the oldest question's card. Returns false when no question card is shown.
+  func focusQuestion() -> Bool { views(QuestionCardView.self).first?.focus() ?? false }
+
   /// Colored marks are for the main window: diff tints, line counts, running and failed marks, and the cards' orange.
   func windowActiveChanged() {
     let isActive = window?.isMainWindow ?? false
@@ -445,7 +450,7 @@ final class TranscriptView: NSView {
         questionStates[requestId] = state
 
         return ViewAttachment { [unowned self] in
-          QuestionCardView(questions: request.questions, state: state, isActive: isActive) { [unowned self] answers in
+          QuestionCardView(questions: request.questions, state: state, isActive: isActive, leave: { [unowned self] in onLeaveCard() }) { [unowned self] answers in
             onDecision(request, answers.map { .answer($0, to: request) } ?? .deny(message: "The user declined to answer."))
           }
         }

@@ -63,6 +63,8 @@ final class QuestionForm: NSStackView {
   private let send = NSButton(title: String(localized: .requestAnswer), target: nil, action: nil)
   private let decide: ([String: String]?) -> Void
   private let state: QuestionFormState
+  /// Hands focus back when Esc leaves the form or it is answered while focused. Nil in the popover, where Esc closes the popover.
+  var onLeave: (() -> Void)?
   /// Wrapping labels and how far each sits in from the form's padding.
   private var wrapping: [(label: NSTextField, indent: CGFloat)] = []
 
@@ -121,7 +123,8 @@ final class QuestionForm: NSStackView {
 
     for option in question.options {
       // Radio buttons that share a superview and an action act as one group.
-      let button = question.multiSelect ? NSButton(checkboxWithTitle: option.label, target: self, action: #selector(picked)) : NSButton(radioButtonWithTitle: option.label, target: self, action: #selector(picked))
+      let button = question.multiSelect ? QuestionChoice(checkboxWithTitle: option.label, target: self, action: #selector(picked)) : QuestionChoice(radioButtonWithTitle: option.label, target: self, action: #selector(picked))
+      button.form = self
       button.toolTip = option.description
       buttons.append(button)
       options.addArrangedSubview(button)
@@ -139,7 +142,8 @@ final class QuestionForm: NSStackView {
     }
 
     // Other takes an answer in the user's own words, as the CLI's own question form does. Typing in its field picks it.
-    let other = question.multiSelect ? NSButton(checkboxWithTitle: String(localized: .requestOther), target: self, action: #selector(picked)) : NSButton(radioButtonWithTitle: String(localized: .requestOther), target: self, action: #selector(picked))
+    let other = question.multiSelect ? QuestionChoice(checkboxWithTitle: String(localized: .requestOther), target: self, action: #selector(picked)) : QuestionChoice(radioButtonWithTitle: String(localized: .requestOther), target: self, action: #selector(picked))
+    other.form = self
     let field = NSTextField(string: "")
     field.placeholderString = String(localized: .requestOtherPlaceholder)
     field.delegate = self
@@ -208,12 +212,19 @@ final class QuestionForm: NSStackView {
   @discardableResult func submit() -> Bool {
     guard let answers else { return false }
 
-    decide(answers)
+    finish(answers)
     return true
   }
 
   func skip() {
-    decide(nil)
+    finish(nil)
+  }
+
+  private func finish(_ answers: [String: String]?) {
+    let hadFocus = (window?.firstResponder as? NSView)?.isDescendant(of: self) ?? false
+    decide(answers)
+
+    if hadFocus { onLeave?() }
   }
 
   @objc private func pressAnswer() {
@@ -221,7 +232,83 @@ final class QuestionForm: NSStackView {
   }
 
   @objc private func pressSkip() {
-    decide(nil)
+    skip()
+  }
+
+  /// Focuses the first picked option, else the first option. Returns false when there is none.
+  @discardableResult func focus() -> Bool {
+    let all = choices.flatMap(\.self)
+    guard let button = all.first(where: { $0.state == .on }) ?? all.first else { return false }
+
+    return window?.makeFirstResponder(button) ?? false
+  }
+
+  /// Moves focus by a number of options across every question, stopping at the ends.
+  private func move(from button: NSButton, by step: Int) {
+    let all = choices.flatMap(\.self)
+    guard let index = all.firstIndex(of: button) else { return }
+
+    window?.makeFirstResponder(all[min(max(index + step, 0), all.count - 1)])
+  }
+
+  /// Moves focus to the first option of the next or previous question, wrapping around.
+  private func jump(from button: NSButton, by step: Int) {
+    guard let question = choices.firstIndex(where: { $0.contains(button) }) else { return }
+
+    let next = (question + step + choices.count) % choices.count
+    window?.makeFirstResponder(choices[next].first)
+  }
+
+  /// Keys on a focused option: arrows move, Tab and Shift-Tab change question, Return answers, Esc leaves, 1 to 9 pick by position.
+  /// Space is the button's own.
+  fileprivate func handle(_ event: NSEvent, on button: NSButton) -> Bool {
+    guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty, let question = choices.firstIndex(where: { $0.contains(button) }) else { return false }
+
+    switch event.specialKey {
+    case .upArrow?:
+      move(from: button, by: -1)
+      return true
+    case .downArrow?:
+      move(from: button, by: 1)
+      return true
+    case .tab?:
+      jump(from: button, by: 1)
+      return true
+    case .backTab?:
+      jump(from: button, by: -1)
+      return true
+    case .carriageReturn?, .enter?:
+      if !submit() { NSSound.beep() }
+      return true
+    default:
+      break
+    }
+
+    if event.keyCode == 53, let onLeave {
+      onLeave()
+      return true
+    }
+
+    guard let digit = Int(event.charactersIgnoringModifiers ?? ""), choices[question].indices.contains(digit - 1) else { return false }
+
+    let target = choices[question][digit - 1]
+    window?.makeFirstResponder(target)
+    target.performClick(nil)
+    return true
+  }
+}
+
+/// An option that takes focus even with keyboard navigation off in System Settings, so the form works from the keyboard.
+private final class QuestionChoice: NSButton {
+  weak var form: QuestionForm?
+
+  override var acceptsFirstResponder: Bool { true }
+  override var canBecomeKeyView: Bool { true }
+
+  override func keyDown(with event: NSEvent) {
+    if form?.handle(event, on: self) == true { return }
+
+    super.keyDown(with: event)
   }
 }
 
@@ -236,5 +323,31 @@ extension QuestionForm: NSTextFieldDelegate {
     } else {
       update()
     }
+  }
+
+  /// In Other's field: Up and Down move to the options around it, Tab changes question, Return answers, Esc leaves.
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+    guard let other = others.first(where: { $0.field === control }) else { return false }
+
+    switch selector {
+    case #selector(NSResponder.moveUp(_:)):
+      move(from: other.button, by: -1)
+    case #selector(NSResponder.moveDown(_:)):
+      move(from: other.button, by: 1)
+    case #selector(NSResponder.insertTab(_:)):
+      jump(from: other.button, by: 1)
+    case #selector(NSResponder.insertBacktab(_:)):
+      jump(from: other.button, by: -1)
+    case #selector(NSResponder.insertNewline(_:)):
+      if !submit() { NSSound.beep() }
+    case #selector(NSResponder.cancelOperation(_:)):
+      guard let onLeave else { return false }
+
+      onLeave()
+    default:
+      return false
+    }
+
+    return true
   }
 }

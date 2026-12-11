@@ -22,6 +22,8 @@ final class ConversationView: NSView {
   init() {
     super.init(frame: .zero)
     prompt.textView.finder = transcript.textView
+    prompt.textView.onTabOut = { [unowned self] in transcript.focusQuestion() }
+    transcript.onLeaveCard = { [unowned self] in window?.makeFirstResponder(prompt.textView) }
     backdrop.boxType = .custom
     backdrop.borderWidth = 0
     backdrop.fillColor = .windowBackgroundColor

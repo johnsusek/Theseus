@@ -21,7 +21,12 @@ final class PromptTextView: NSTextView {
     }
   }
 
+  /// Tab in an empty draft moves into a question Claude asked. Returns whether it did.
+  var onTabOut: () -> Bool = { false }
+
   override func insertTab(_ sender: Any?) {
+    if textStorage?.length == 0, onTabOut() { return }
+
     guard let suggestion, textStorage?.length == 0 else { return super.insertTab(sender) }
 
     insertText(suggestion, replacementRange: selectedRange())

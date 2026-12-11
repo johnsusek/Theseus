@@ -12,8 +12,9 @@ final class QuestionCardView: NSView, CardContent, ActiveAppearing {
 
   override var isFlipped: Bool { true }
 
-  init(questions: [UserQuestion], state: QuestionFormState, isActive: Bool, decide: @escaping ([String: String]?) -> Void) {
+  init(questions: [UserQuestion], state: QuestionFormState, isActive: Bool, leave: @escaping () -> Void, decide: @escaping ([String: String]?) -> Void) {
     form = QuestionForm(questions, answersOnReturn: false, state: state, decide: decide)
+    form.onLeave = leave
     formWidth = form.widthAnchor.constraint(equalToConstant: form.width)
     self.isActive = isActive
     super.init(frame: .zero)
@@ -31,6 +32,8 @@ final class QuestionCardView: NSView, CardContent, ActiveAppearing {
   @discardableResult func submit() -> Bool { form.submit() }
 
   func skip() { form.skip() }
+
+  @discardableResult func focus() -> Bool { form.focus() }
 
   func height(for width: CGFloat) -> CGFloat {
     if form.width != width {
