@@ -710,19 +710,20 @@ private final class SidebarCell: NSTableCellView {
     let titleFont = style.responseLines > 0 ? NSFont.boldSystemFont(ofSize: points) : font
     let titleColor = selected ? NSColor.alternateSelectedControlTextColor : session.isArchived ? .secondaryLabelColor : .labelColor
     let status = SidebarStatus(session)
+    let isFailedAgent = status == .idle && session.agent != nil && session.rowStatus == .failed
     let color: NSColor?
 
     switch status {
     case .waiting: color = .systemOrange
     case .working: color = .systemGray
-    case .idle where session.agent != nil && session.rowStatus == .failed: color = .systemRed
+    case .idle where isFailedAgent: color = .systemRed
     case .unread, .idle: color = session.isUnread ? .systemBlue : nil
     }
 
     dot.isHidden = color == nil
     dot.image = color == nil ? nil : statusDotImage
     dot.contentTintColor = color
-    dot.setAccessibilityLabel(status.title)
+    dot.setAccessibilityLabel(isFailedAgent ? String(localized: .statusFailed) : status.title)
     if let layer = dot.layer {
       if status == .working && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
         if layer.animation(forKey: "pulse") == nil {
