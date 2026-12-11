@@ -127,33 +127,41 @@ final class PromptActionsView: NSView {
   @objc private func fork() { onFork?() }
 }
 
-/// Under the prompts queued behind the running turn, flush with their bubbles' right edge: Send Now, which stops the turn so they run.
+/// Under the prompts queued behind the running turn, flush with their bubbles' right edge: Edit, which takes them back into the draft,
+/// and Send Now, which stops the turn so they run.
 final class SendNowView: NSView, CardContent {
   private let onSend: () -> Void
+  private let onEdit: () -> Void
   private lazy var button = NSButton(title: String(localized: .transcriptSendNow), target: self, action: #selector(send))
+  private lazy var editButton = symbolButton("pencil", label: String(localized: .transcriptEditPrompt), target: self, action: #selector(edit))
 
   override var isFlipped: Bool { true }
 
-  init(onSend: @escaping () -> Void) {
+  init(onSend: @escaping () -> Void, onEdit: @escaping () -> Void) {
     self.onSend = onSend
+    self.onEdit = onEdit
     super.init(frame: .zero)
     button.controlSize = .small
     button.isBordered = false
     button.contentTintColor = .controlAccentColor
     button.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium)
     button.sizeToFit()
+    addSubview(editButton)
     addSubview(button)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SendNowView is built in code") }
 
-  func height(for width: CGFloat) -> CGFloat { button.frame.height }
+  func height(for width: CGFloat) -> CGFloat { max(button.frame.height, editButton.frame.height) }
 
   override func layout() {
     super.layout()
     button.frame.origin = NSPoint(x: bounds.width - button.frame.width, y: 0)
+    editButton.frame.origin = NSPoint(x: button.frame.minX - editButton.frame.width - 6, y: (button.frame.height - editButton.frame.height) / 2)
   }
 
   @objc private func send() { onSend() }
+
+  @objc private func edit() { onEdit() }
 }

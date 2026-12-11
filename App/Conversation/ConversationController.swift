@@ -106,6 +106,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
+    content.transcript.onEditQueued = { [unowned self] in editQueued() }
     content.prompt.bar.meter.target = self
     content.prompt.bar.meter.action = #selector(showContext(_:))
     content.prompt.bar.usage.action = #selector(ProjectWindowController.showPlanUsage(_:))
@@ -436,6 +437,23 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       } catch {
         restore(prompt)
         report(error, as: String(localized: .conversationSendFailed))
+      }
+    }
+  }
+
+  /// Takes the prompts queued behind the running turn back into the draft, once each is out of the CLI's queue. One the turn has
+  /// already taken in stays where it is.
+  private func editQueued() {
+    guard let live = session?.live else { return }
+
+    let queued = sent
+    Task { [sending] in
+      await sending?.value
+
+      do {
+        for prompt in queued where try await live.cancelQueued(prompt.uuid) { restore(prompt) }
+      } catch {
+        report(error, as: String(localized: .conversationEditQueuedFailed))
       }
     }
   }

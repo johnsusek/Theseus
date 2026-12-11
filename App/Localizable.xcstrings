@@ -430,6 +430,17 @@
         }
       }
     },
+    "conversation.editQueuedFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued Message Could Not Be Edited"
+          }
+        }
+      }
+    },
     "conversation.effortFailed": {
       "extractionState": "manual",
       "localizations": {

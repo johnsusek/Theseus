@@ -29,6 +29,8 @@ final class TranscriptView: NSView {
   var canFork = true
   /// Send Now under the queued prompts.
   var onSendNow: () -> Void = {}
+  /// Edit beside Send Now.
+  var onEditQueued: () -> Void = {}
   /// Esc in a question card, or answering it from the keyboard, hands focus back to the prompt.
   var onLeaveCard: () -> Void = {}
 
@@ -430,7 +432,7 @@ final class TranscriptView: NSView {
         }, onResize: { [unowned self] in relayout(element.id) })
       }
     case .sendNow:
-      return ViewAttachment { [unowned self] in SendNowView { [unowned self] in onSendNow() } }
+      return ViewAttachment { [unowned self] in SendNowView(onSend: { [unowned self] in onSendNow() }, onEdit: { [unowned self] in onEditQueued() }) }
     case .footer(let footer):
       guard let turn = element.turn else { return NSTextAttachment() }
 
