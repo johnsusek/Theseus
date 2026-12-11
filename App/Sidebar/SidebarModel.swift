@@ -94,9 +94,6 @@ final class SidebarSettings {
   var pickerStyle: SidebarStyle {
     didSet { storeSetting(pickerStyle, "SessionPickerStyle") }
   }
-  var projectStyle: ProjectListStyle {
-    didSet { storeSetting(projectStyle, "ProjectListStyle") }
-  }
   var showsFilterBar = UserDefaults.standard.object(forKey: "ShowsSidebarFilterBar") as? Bool ?? true {
     didSet { UserDefaults.standard.set(showsFilterBar, forKey: "ShowsSidebarFilterBar") }
   }
@@ -115,7 +112,6 @@ final class SidebarSettings {
   private init() {
     style = storedSetting("SidebarStyle") ?? SidebarStyle()
     pickerStyle = storedSetting("SessionPickerStyle") ?? SidebarStyle()
-    projectStyle = storedSetting("ProjectListStyle") ?? ProjectListStyle()
   }
 }
 

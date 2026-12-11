@@ -3345,61 +3345,6 @@
         }
       }
     },
-    "projects.filter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter Projects"
-          }
-        }
-      }
-    },
-    "projects.filter.inWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In a Window"
-          }
-        }
-      }
-    },
-    "projects.filter.lastActive": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last Active"
-          }
-        }
-      }
-    },
-    "projects.grouping.location": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Location"
-          }
-        }
-      }
-    },
-    "projects.order.name": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name"
-          }
-        }
-      }
-    },
     "projects.title": {
       "extractionState": "manual",
       "localizations": {

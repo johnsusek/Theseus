@@ -40,35 +40,6 @@ struct ProjectEntry: Equatable {
   let isOpen: Bool
 }
 
-/// How the projects popover lists projects: its own sort, group and filters, apart from the session sidebar's.
-struct ProjectListStyle: Codable, Equatable {
-  enum Order: Int, CaseIterable, Codable {
-    case attention, lastActive, name
-
-    var title: String { [String(localized: .sidebarOrderAttention), String(localized: .sidebarOrderLastActive), String(localized: .projectsOrderName)][rawValue] }
-  }
-
-  enum Grouping: Int, CaseIterable, Codable {
-    case none, status, location
-
-    var title: String { [String(localized: .sidebarGroupingNone), String(localized: .sidebarGroupingStatus), String(localized: .projectsGroupingLocation)][rawValue] }
-  }
-
-  var order = Order.attention
-  var grouping = Grouping.none
-  var inWindowOnly = false
-  /// Hours since a project's newest session was active, nil for any time.
-  var activeAge: Int?
-
-  var isFiltered: Bool { inWindowOnly || activeAge != nil }
-}
-
-/// A run of the projects popover's rows under an optional header.
-struct ProjectSection: Equatable {
-  let title: String?
-  let entries: [ProjectEntry]
-}
-
 /// "Scratch" for the scratch directory, else the folder's name.
 func projectTitle(_ path: URL, scratch: URL) -> String { path.standardizedFileURL.path == scratch.path ? String(localized: .projectScratch) : path.lastPathComponent }
 
@@ -95,48 +66,20 @@ func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> ProjectEnt
   return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, activity: urgent?.session.activityText ?? "", lastActive: active.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
 }
 
-/// The projects popover's sections: every project with sessions or in a window, whose folder `exists` (a project in a window
-/// always lists), Scratch left out, narrowed to `style`'s filters and names containing `query`. Attention puts projects by their first
-/// mark, needs input first, then the newest. Location groups by the enclosing folder.
+/// The projects popover's rows: every project with sessions or in a window, whose folder `exists` (a project in a window always
+/// lists), Scratch left out, narrowed to names containing `query`. Projects order by their first mark, needs input first, then the newest.
 @MainActor
-func projectSections(_ projects: [Project], open: [URL], scratch: URL, style: ProjectListStyle, query: String, now: Date, exists: (URL) -> Bool) -> [ProjectSection] {
+func projectEntries(_ projects: [Project], open: [URL], scratch: URL, query: String, exists: (URL) -> Bool) -> [ProjectEntry] {
   let byPath = Dictionary(projects.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
   let openPaths = Set(open.map(\.standardizedFileURL.path))
   let paths = Set(byPath.keys).union(openPaths).subtracting([scratch.path])
-  let cutoff = style.activeAge.map { now.addingTimeInterval(-Double($0) * 3600) }
   let entries = paths.map { projectEntry($0, project: byPath[$0], isOpen: openPaths.contains($0)) }.filter { entry in
-    guard entry.isOpen || exists(entry.path), entry.isOpen || !style.inWindowOnly else { return false }
-
-    if let cutoff, entry.lastActive < cutoff { return false }
+    guard entry.isOpen || exists(entry.path) else { return false }
 
     return query.isEmpty || entry.name.localizedStandardContains(query)
   }
   let rank = { (entry: ProjectEntry) in entry.marks.first?.rawValue ?? StatusMark.allCases.count }
-  let sorted: [ProjectEntry]
-
-  switch style.order {
-  case .attention: sorted = entries.sorted { (rank($0), $1.lastActive, $0.name) < (rank($1), $0.lastActive, $1.name) }
-  case .lastActive: sorted = entries.sorted { ($1.lastActive, $0.name) < ($0.lastActive, $1.name) }
-  case .name: sorted = entries.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-  }
-
-  switch style.grouping {
-  case .none:
-    return sorted.isEmpty ? [] : [ProjectSection(title: nil, entries: sorted)]
-  case .status:
-    let status = { (entry: ProjectEntry) -> SidebarStatus in
-      if entry.marks.contains(.waiting) { return .waiting }
-
-      if entry.marks.contains(.running) { return .working }
-
-      return entry.unread > 0 ? .unread : .idle
-    }
-    return SidebarStatus.allCases.map { group in ProjectSection(title: group.title, entries: sorted.filter { status($0) == group }) }.filter { !$0.entries.isEmpty }
-  case .location:
-    let folder = { (entry: ProjectEntry) in (entry.path.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
-    let folders = Set(sorted.map(folder)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-    return folders.map { title in ProjectSection(title: title, entries: sorted.filter { folder($0) == title }) }
-  }
+  return entries.sorted { (rank($0), $1.lastActive, $0.name) < (rank($1), $0.lastActive, $1.name) }
 }
 
 /// Sessions needing input across `projects`, which the Dock badge shows.

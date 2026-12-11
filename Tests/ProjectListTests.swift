@@ -73,60 +73,39 @@ struct ProjectListTests {
     let scratchProject = Project(path: scratch, isScratch: true)
     let projects = [try project("app", ["read"])]
 
-    #expect(sections(projects + [scratchProject], open: [scratch]).flatMap(\.entries).map(\.name) == ["app"])
+    #expect(entries(projects + [scratchProject], open: [scratch]).map(\.name) == ["app"])
   }
 
   @Test func needsInputCountsAcrossProjects() throws {
     let projects = [try project("app", ["waiting", "waiting", "running"]), try project("lib", ["waiting", "unread"]), try project("doc", ["read"])]
-    let entries = sections(projects, style: ProjectListStyle(order: .name)).flatMap(\.entries).filter { $0.name != "doc" }
+    let entries = entries(projects).filter { $0.name != "doc" }
 
     #expect(entries.map { "\($0.name) \($0.waiting)" } == ["app 2", "lib 1"])
     #expect(waitingCount(projects) == 3)
     #expect(entries.map(\.unread) == [0, 1])
   }
 
-  func sections(_ projects: [Project], open: [URL] = [], style: ProjectListStyle = ProjectListStyle(), query: String = "", missing: Set<String> = []) -> [ProjectSection] {
-    projectSections(projects, open: open, scratch: scratch, style: style, query: query, now: now) { !missing.contains($0.lastPathComponent) }
+  func entries(_ projects: [Project], open: [URL] = [], query: String = "", missing: Set<String> = []) -> [ProjectEntry] {
+    projectEntries(projects, open: open, scratch: scratch, query: query) { !missing.contains($0.lastPathComponent) }
   }
 
   @Test func attentionPutsNeedsInputFirstThenTheNewest() throws {
     let projects = [try project("old", ["read"], hoursAgo: 30), try project("new", ["read"], hoursAgo: 1), try project("asks", ["waiting"], hoursAgo: 50), try project("runs", ["running"], hoursAgo: 40)]
-    let listed = sections(projects)
-
-    #expect(listed.map(\.title) == [nil])
-    #expect(listed.flatMap(\.entries).map(\.name) == ["asks", "runs", "new", "old"])
+    #expect(entries(projects).map(\.name) == ["asks", "runs", "new", "old"])
   }
 
   @Test func listsProjectsAndWindowsButNotMissingFolders() throws {
     let projects = [try project("app", ["read"]), try project("gone", ["read"])]
-    let listed = sections(projects, open: [folder("shown")], style: ProjectListStyle(order: .name), missing: ["gone", "shown"])
+    let listed = entries(projects, open: [folder("shown")], missing: ["gone", "shown"])
 
-    #expect(listed.flatMap(\.entries).map(\.name) == ["app", "shown"])
-    #expect(listed.flatMap(\.entries).map(\.isOpen) == [false, true])
+    #expect(listed.map(\.name) == ["app", "shown"])
+    #expect(listed.map(\.isOpen) == [false, true])
   }
 
-  @Test func filtersByWindowAgeAndName() throws {
-    let projects = [try project("alpha", ["read"], hoursAgo: 1), try project("beta", ["read"], hoursAgo: 30), try project("alphabet", ["read"], hoursAgo: 2)]
+  @Test func filtersByName() throws {
+    let projects = [try project("alpha", ["read"], hoursAgo: 1), try project("alphabet", ["read"], hoursAgo: 2)]
 
-    #expect(sections(projects, open: [folder("beta")], style: ProjectListStyle(inWindowOnly: true)).flatMap(\.entries).map(\.name) == ["beta"])
-    #expect(sections(projects, style: ProjectListStyle(order: .name, activeAge: 24)).flatMap(\.entries).map(\.name) == ["alpha", "alphabet"])
-    #expect(sections(projects, style: ProjectListStyle(order: .name), query: "ALPHAB").flatMap(\.entries).map(\.name) == ["alphabet"])
-    #expect(sections(projects, query: "zzz").isEmpty)
-  }
-
-  @Test func groupsByEnclosingFolder() throws {
-    let projects = [try project("Repos/kit", ["read"]), try project("Code/app", ["read"]), try project("Code/lib", ["read"])]
-    let listed = sections(projects, style: ProjectListStyle(order: .name, grouping: .location))
-
-    #expect(listed.map(\.title) == ["/tmp/Code", "/tmp/Repos"])
-    #expect(listed.map { $0.entries.map(\.name) } == [["app", "lib"], ["kit"]])
-  }
-
-  @Test func groupsByStatus() throws {
-    let projects = [try project("asks", ["waiting", "running"]), try project("runs", ["running", "unread"]), try project("news", ["unread"]), try project("rests", ["failed"])]
-    let listed = sections(projects, style: ProjectListStyle(grouping: .status))
-
-    #expect(listed.map(\.title) == SidebarStatus.allCases.map(\.title))
-    #expect(listed.map { $0.entries.map(\.name) } == [["asks"], ["runs"], ["news"], ["rests"]])
+    #expect(entries(projects, query: "ALPHAB").map(\.name) == ["alphabet"])
+    #expect(entries(projects, query: "zzz").isEmpty)
   }
 }
