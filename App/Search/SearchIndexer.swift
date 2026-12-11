@@ -141,7 +141,7 @@ actor SearchIndexer {
   private func start() async throws -> Cursor {
     let fresh = Cursor()
     cursor = fresh
-    try await spotlight("emptying the index") { [index] in try? await index.deleteAllSearchableItems() }
+    try await spotlight("emptying the index") { [index] in try await index.deleteAllSearchableItems() }
     try await write([], removing: [], generation: fresh.generation, call: "tagging the index")
     save()
     return fresh
@@ -165,10 +165,11 @@ actor SearchIndexer {
   /// Spotlight's reset and forget requests change the cursor while a pass waits on Spotlight, so the pass reads the cursor again after
   /// each wait and saves only its own changes to it.
   private func pass(_ sources: [SearchSource], triggers: [SearchNamed]) async throws {
-    let state = try await spotlight("reading the index's state") { [index] in try? await index.fetchLastClientState() }
+    // A state that cannot be read ends the pass. Only one that reads as another generation, as a new or emptied index's does, starts over.
+    let state = String(decoding: try await spotlight("reading the index's state") { [index] in try await index.fetchLastClientState() }, as: UTF8.self)
     var generation = loadCursor().generation
 
-    if loadCursor().version != SearchText.version || state.map({ String(decoding: $0, as: UTF8.self) }) != generation {
+    if loadCursor().version != SearchText.version || state != generation {
       generation = try await start().generation
     }
 
