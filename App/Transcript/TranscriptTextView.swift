@@ -9,6 +9,8 @@ final class TranscriptTextView: NSTextView {
   var contextItems: (Int) -> [NSMenuItem] = { _ in [] }
   /// The menu of a link right-clicked, empty for a link with none.
   var linkItems: (Any) -> [NSMenuItem] = { _ in [] }
+  /// The file a link points at, nil for a web link.
+  var fileOfLink: (Any) -> URL? = { _ in nil }
   /// The character offset of the paragraph under the pointer, or nil once it leaves the text.
   var onHover: (Int?) -> Void = { _ in }
   /// The images a click chose, which the Quick Look panel steps through.
@@ -26,12 +28,60 @@ final class TranscriptTextView: NSTextView {
     let isPlain = event.clickCount == 1 && event.modifierFlags.intersection([.shift, .command, .control, .option]).isEmpty
     let toggle = isPlain ? toggleId(at: start) : nil
 
+    if event.clickCount == 1, let link = attributes(at: start)?[.link], let file = fileOfLink(link), FileManager.default.fileExists(atPath: file.path) {
+      return trackProxy(file, link: link, event: event)
+    }
+
     super.mouseDown(with: event)
     guard let toggle, let window, selectedRange().length == 0 else { return }
 
     let end = convert(window.mouseLocationOutsideOfEventStream, from: nil)
 
     if hypot(end.x - start.x, end.y - start.y) < 3 { onToggle(toggle) }
+  }
+
+  /// A link to an existing file acts as the file's proxy, as a window's title icon does: a drag carries the file and a
+  /// Command-click shows the folders that hold it. A click without a drag opens the link as usual.
+  private func trackProxy(_ file: URL, link: Any, event: NSEvent) {
+    if event.modifierFlags.contains(.command) { return showPath(of: file, at: convert(event.locationInWindow, from: nil)) }
+
+    guard let window else { return }
+
+    while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+      if next.type == .leftMouseUp { return clicked(onLink: link, at: characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))) }
+
+      guard hypot(next.locationInWindow.x - event.locationInWindow.x, next.locationInWindow.y - event.locationInWindow.y) > 3 else { continue }
+
+      let point = convert(next.locationInWindow, from: nil)
+      let item = NSDraggingItem(pasteboardWriter: file as NSURL)
+      item.setDraggingFrame(NSRect(x: point.x - 16, y: point.y - 16, width: 32, height: 32), contents: NSWorkspace.shared.icon(forFile: file.path))
+      beginDraggingSession(with: [item], event: event, source: self)
+      return
+    }
+  }
+
+  private func showPath(of file: URL, at point: NSPoint) {
+    let menu = NSMenu()
+    let chain = Array(sequence(first: file) { $0.path == "/" ? nil : $0.deletingLastPathComponent() })
+
+    for (index, folder) in chain.enumerated() {
+      let item = NSMenuItem(title: FileManager.default.displayName(atPath: folder.path), action: #selector(revealPathItem(_:)), keyEquivalent: "")
+      let icon = NSWorkspace.shared.icon(forFile: folder.path)
+      icon.size = NSSize(width: 16, height: 16)
+      item.image = icon
+      item.target = self
+      // Choosing a folder opens it in Finder with the item below it selected, as in a title bar's path menu.
+      item.representedObject = chain[max(index - 1, 0)]
+      menu.addItem(item)
+    }
+
+    menu.popUp(positioning: menu.items.first, at: point, in: self)
+  }
+
+  @objc private func revealPathItem(_ sender: NSMenuItem) {
+    guard let url = sender.representedObject as? URL else { return }
+
+    NSWorkspace.shared.activateFileViewerSelecting([url])
   }
 
   private lazy var pointerArea = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeInActiveApp, .inVisibleRect], owner: self)

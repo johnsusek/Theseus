@@ -21,6 +21,8 @@ struct TranscriptRenderer {
   var picture: (SentFile, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   /// A file SendUserFile attached, as a card.
   var sentFile: (SentFile) -> NSTextAttachment = { _ in NSTextAttachment() }
+  /// The file a link points at, nil for a web link.
+  var fileOfLink: (Any) -> URL? = { _ in nil }
 
   private var secondary: [NSAttributedString.Key: Any] { [.font: TranscriptStyle.font, .foregroundColor: NSColor.secondaryLabelColor] }
 
@@ -51,6 +53,66 @@ struct TranscriptRenderer {
 
     return paragraphs.joined(terminated: true)
   }
+
+  /// A link to an existing file or folder starts with its Finder icon, as a tab does, and the icon is part of the link. The link sits on
+  /// a chip instead of an underline.
+  private func withFileIcons(_ paragraph: Paragraph) -> Paragraph {
+    let content = NSMutableAttributedString(attributedString: paragraph.content)
+
+    content.enumerateAttribute(.link, in: NSRange(location: 0, length: content.length), options: .reverse) { value, range, _ in
+      guard let value, let file = fileOfLink(value), FileManager.default.fileExists(atPath: file.path) else { return }
+
+      content.removeAttribute(.underlineStyle, range: range)
+      content.addAttribute(.inlineCode, value: NSColor.quaternarySystemFill, range: range)
+      content.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: NSMaxRange(range) - 1, length: 1))
+      var attributes = content.attributes(at: range.location, effectiveRange: nil)
+      attributes[.kern] = nil
+      let font = attributes[.font] as? NSFont ?? TranscriptStyle.font
+      let side = (font.capHeight + 6).rounded()
+      let icon = NSTextAttachment()
+      icon.image = Self.rightAligned(file, side: side)
+      // Finder icons leave about a sixteenth of their height blank below the art, so drop the box by that to sit the art on the baseline.
+      icon.bounds = NSRect(x: 0, y: -(side / 16).rounded(), width: side, height: side)
+      let prefix = NSMutableAttributedString(string: "\u{FFFC} ", attributes: attributes)
+      prefix.addAttribute(.attachment, value: icon, range: NSRange(location: 0, length: 1))
+      content.insert(prefix, at: range.location)
+
+      if range.location > 0 { content.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: range.location - 1, length: 1)) }
+    }
+
+    var result = paragraph
+    result.content = content
+    return result
+  }
+
+  /// The file's Finder icon with its art moved to the right edge of the square, so a narrow document icon ends where a wide folder does.
+  private static func rightAligned(_ file: URL, side: CGFloat) -> NSImage {
+    let key = "\(file.path)@\(side)"
+    if let cached = icons[key] { return cached }
+
+    let original = NSWorkspace.shared.icon(forFile: file.path)
+    let pixels = 64
+    var shift = 0.0
+
+    if let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
+      NSGraphicsContext.saveGraphicsState()
+      NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+      original.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
+      NSGraphicsContext.restoreGraphicsState()
+
+      let opaque = (0..<pixels).filter { column in (0..<pixels).contains { row in (bitmap.colorAt(x: column, y: row)?.alphaComponent ?? 0) > 0.1 } }
+      if let right = opaque.last { shift = CGFloat(pixels - 1 - right) / CGFloat(pixels) * side }
+    }
+
+    let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+      original.draw(in: rect.offsetBy(dx: shift, dy: 0))
+      return true
+    }
+    icons[key] = image
+    return image
+  }
+
+  private static var icons: [String: NSImage] = [:]
 
   /// What a permission card shows of the tool call it asks about.
   func permissionBody(_ body: PermissionPrompt.Body) -> NSAttributedString {
@@ -86,7 +148,7 @@ struct TranscriptRenderer {
 
       return [line(content)]
     case .reply(let text), .thought(let text):
-      return Markdown.paragraphs(text, style: MarkdownStyle(font: TranscriptStyle.font, lineSpacing: TranscriptStyle.lineSpacing, width: columnWidth))
+      return Markdown.paragraphs(text, style: MarkdownStyle(font: TranscriptStyle.font, lineSpacing: TranscriptStyle.lineSpacing, width: columnWidth)).map(withFileIcons)
     case .activity(let text, let since):
       let content = NSMutableAttributedString(attachment: mark())
       content.append(NSAttributedString(string: " \(text)  ", attributes: secondary))
