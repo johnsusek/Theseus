@@ -168,7 +168,7 @@ final class QuestionForm: NSStackView {
     return stack
   }
 
-  /// Each question's picked labels, several joined with ", " as the CLI expects. Nil while a question has no pick.
+  /// Each question's picked labels, several joined with ", " as the CLI expects. Nil while a single-pick question has no pick; a checkbox question may be left empty.
   private var answers: [String: String]? {
     var answers: [String: String] = [:]
 
@@ -178,9 +178,10 @@ final class QuestionForm: NSStackView {
       if other.button.state == .on, typed.isEmpty { return nil }
 
       let picked = buttons.filter { $0.state == .on }.map { $0 === other.button ? typed : $0.title }
-      guard !picked.isEmpty else { return nil }
 
-      answers[question.question] = picked.joined(separator: ", ")
+      if picked.isEmpty, !question.multiSelect { return nil }
+
+      answers[question.question] = picked.isEmpty ? "None of these" : picked.joined(separator: ", ")
     }
 
     return answers
