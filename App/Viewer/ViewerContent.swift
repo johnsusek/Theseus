@@ -17,8 +17,8 @@ final class ViewerContent: NSView {
   var menuItems: () -> [NSMenuItem] = { [] }
   private let placeholder = ViewerPlaceholder()
   private var pages: [LivePage] = []
-  /// The view a swipe slides, and its frame before the swipe.
-  private var swiping: (view: NSView, frame: NSRect)?
+  /// The view a swipe slides.
+  private var swiping: NSView?
   /// The opaque card under the swiped view, so what it reveals does not show through it.
   private let swipeCard = NSBox()
 
@@ -108,7 +108,8 @@ final class ViewerContent: NSView {
   func beginSwipe(revealing behind: Showing?) {
     guard let shown = subviews.last(where: { !$0.isHidden }) else { return }
 
-    swiping = (shown, shown.frame)
+    swiping = shown
+    shown.wantsLayer = true
     swipeCard.frame = bounds
     addSubview(swipeCard, positioned: .below, relativeTo: shown)
     guard case .home(let content, let thumbnails) = behind else { return }
@@ -118,21 +119,26 @@ final class ViewerContent: NSView {
     home.isHidden = false
   }
 
-  /// Slides the swiped view by `amount` of the area's width, right for Back.
+  /// Slides the swiped view by `amount` of the area's width, right for Back. It moves by its layer's transform, since a web view
+  /// whose frame moves keeps drawing where it was until the gesture ends.
   func swipe(_ amount: CGFloat) {
-    guard let swiping else { return }
+    let shift = CGAffineTransform(translationX: amount * bounds.width, y: 0)
 
-    swiping.view.frame.origin.x = swiping.frame.origin.x + amount * bounds.width
-    swipeCard.frame.origin.x = amount * bounds.width
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    swiping?.layer?.setAffineTransform(shift)
+    swipeCard.layer?.setAffineTransform(shift)
+    CATransaction.commit()
   }
 
   func endSwipe() {
     guard let swiping else { return }
 
-    swiping.view.frame = swiping.frame
+    swiping.layer?.setAffineTransform(.identity)
+    swipeCard.layer?.setAffineTransform(.identity)
     swipeCard.removeFromSuperview()
     self.swiping = nil
 
-    if swiping.view !== home { home.isHidden = true }
+    if swiping !== home { home.isHidden = true }
   }
 }
