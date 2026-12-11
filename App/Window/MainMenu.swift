@@ -218,7 +218,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     .separator(),
     item(.menuSessionOpenInNewWindow, #selector(ProjectWindowController.openInNewWindow(_:))),
     item(.menuSessionMarkAsRead, #selector(ProjectWindowController.markSessionsRead(_:))),
-    item(.menuSessionPin, #selector(ProjectWindowController.togglePinned(_:))),
+    item(.menuSessionPin, #selector(ProjectWindowController.togglePinned(_:)), "p"),
     item(.menuSessionRename, #selector(ProjectWindowController.renameSession(_:))),
     item(.changesReveal, #selector(ProjectWindowController.revealSessionFolder(_:))),
     item(.menuSessionMoveToFolder, #selector(ProjectWindowController.moveToFolder(_:))),
