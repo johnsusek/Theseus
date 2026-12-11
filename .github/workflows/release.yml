@@ -76,7 +76,8 @@ jobs:
         run: |
           brew install --quiet xcodegen
           xcodegen generate --quiet
-          xcodebuild archive -quiet -project Theseus.xcodeproj -scheme Theseus -configuration Release -destination 'generic/platform=macOS' -archivePath "$OUT/Theseus.xcarchive" -derivedDataPath "$DERIVED" \
+          # A fresh runner has never trusted SwiftTerm's build plugin, and xcodebuild cannot ask.
+          xcodebuild archive -quiet -skipPackagePluginValidation -skipMacroValidation -project Theseus.xcodeproj -scheme Theseus -configuration Release -destination 'generic/platform=macOS' -archivePath "$OUT/Theseus.xcarchive" -derivedDataPath "$DERIVED" \
             CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=Developer ID Application" "DEVELOPMENT_TEAM=$TEAM_ID" "OTHER_CODE_SIGN_FLAGS=--keychain $KEYCHAIN"
 
       - name: Export
