@@ -1,4 +1,5 @@
 import Foundation
+import IOKit.pwr_mgt
 import UserNotifications
 import os
 
@@ -18,8 +19,26 @@ actor Agent {
   private var settling: Set<String> = []
   private var fileWatches: [String: FolderWatch] = [:]
   private var storeWatch: FolderWatch?
+  /// Total time slept since boot when last checked, and the uptime at the end of the latest sleep.
+  private var sleptAtCheck = Agent.slept()
+  private var awakeSince = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
 
   init(store: TriggerStore) { self.store = store }
+
+  /// Nanoseconds the Mac has slept since boot: the continuous clock counts sleep, the uptime clock does not.
+  private static func slept() -> UInt64 { clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
+
+  /// Whether the Mac has been awake for a minute. A dark wake (Power Nap, network upkeep) lasts seconds and the Mac sleeps again
+  /// under any run started in it, so scheduled runs wait for a real wake.
+  private func settledAwake() -> Bool {
+    let slept = Self.slept()
+    let uptime = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+
+    if slept > sleptAtCheck + 1_000_000_000 { awakeSince = uptime }
+
+    sleptAtCheck = slept
+    return uptime - awakeSince >= 60_000_000_000
+  }
 
   func start() async {
     environment = await loginEnvironment()
@@ -77,6 +96,7 @@ actor Agent {
     }
 
     var watched: [String: TriggerFile] = [:]
+    let awake = settledAwake()
 
     for path in registry.triggers.keys.sorted() {
       guard let file = armedFile(path) else { continue }
@@ -85,7 +105,7 @@ actor Agent {
 
       switch file.event {
       case .schedule(let schedule):
-        guard active, !running.contains(path), let entry = registry.triggers[path] else { continue }
+        guard active, awake, !running.contains(path), let entry = registry.triggers[path] else { continue }
 
         if let due = schedule.due(approvedAt: entry.approvedAt, runs: store.readRuns(path), now: .now) { start(file, cause: .schedule, scheduledFor: due) }
       case .file:
@@ -139,7 +159,19 @@ actor Agent {
     record(run, for: file.path)
 
     Task {
+      var assertion: IOPMAssertionID = 0
+      let held = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), file.name as CFString, &assertion) == kIOReturnSuccess
+      let sleptBefore = Self.slept()
       var finished = await perform(file, run, event: event)
+
+      if held { IOPMAssertionRelease(assertion) }
+
+      // A run cut off by sleep (lid closed, low battery) gives up its schedule time, so the next real wake runs it again.
+      if finished.outcome == .failed, Self.slept() - sleptBefore > 30_000_000_000 {
+        finished.scheduledFor = nil
+        finished.summary = String(localized: .triggerRunSlept)
+      }
+
       finished.ended = .now
       record(finished, for: file.path)
       running.remove(file.path)

@@ -5369,6 +5369,17 @@
         }
       }
     },
+    "trigger.run.slept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac slept during this run, so it runs again once the Mac is awake."
+          }
+        }
+      }
+    },
     "trigger.run.claudeFailed": {
       "extractionState": "manual",
       "localizations": {
