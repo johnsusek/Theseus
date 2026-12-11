@@ -35,7 +35,7 @@ final class GeneralSettings {
     }
   }
 
-  /// Holding Command, Option or Control alone for a second shows the menu commands over the window.
+  /// Holding Command or Control alone for a second shows the menu commands over the window.
   var showsMenuOverlay = UserDefaults.standard.object(forKey: showsMenuOverlayKey) as? Bool ?? true {
     didSet { UserDefaults.standard.set(showsMenuOverlay, forKey: Self.showsMenuOverlayKey) }
   }

@@ -14,7 +14,7 @@ struct MenuOverlayView: View {
   let run: (NSMenuItem) -> Void
 
   static let columnWidth: CGFloat = 280
-  static let titleInset: CGFloat = 6 + 52 + 2 + 22 + 10
+  static let titleInset: CGFloat = 6 + 66 + 6
 
   var body: some View {
     ViewThatFits(in: .vertical) {
@@ -31,7 +31,7 @@ struct MenuOverlayView: View {
 
         VStack(alignment: .leading, spacing: 16) {
           ForEach(columns[column]) { section in
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 3) {
               Text(section.title)
                 .font(.headline)
                 .padding(.leading, Self.titleInset)
@@ -88,29 +88,28 @@ private struct MenuEntryRow: View {
 
   var body: some View {
     Button(action: action) {
-      HStack(spacing: 10) {
-        HStack(spacing: 2) {
+      HStack(spacing: 6) {
+        HStack(spacing: 1) {
           Text(entry.symbols)
             .foregroundStyle(isMatch ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            .frame(width: 52, alignment: .trailing)
           Text(entry.key)
             .fontWeight(.semibold)
             .foregroundStyle(isMatch ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-            .frame(width: 22)
+            .frame(minWidth: 14)
         }
         .lineLimit(1)
+        .frame(width: 66, alignment: .trailing)
         Text(entry.title)
+          .fontWeight(isMatch ? .semibold : nil)
           .lineLimit(1)
         Spacer(minLength: 0)
       }
       .padding(.horizontal, 6)
       .padding(.vertical, 2)
       .contentShape(.rect)
-      .background(.quinary.opacity(isMatch ? 1 : 0), in: .rect(cornerRadius: 5))
-      .background(.quaternary.opacity(isHovered && entry.isEnabled ? 1 : 0), in: .rect(cornerRadius: 5))
+      .background(.quaternary.opacity(isHovered ? 1 : 0), in: .rect(cornerRadius: 5))
     }
     .buttonStyle(.plain)
-    .disabled(!entry.isEnabled)
     .onHover { isHovered = $0 }
   }
 }

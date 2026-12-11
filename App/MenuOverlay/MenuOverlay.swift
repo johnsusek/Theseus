@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Shows the menu bar's commands over the key window after Command, Option or Control is held alone for a second.
+/// Shows the menu bar's commands over the key window after Command or Control is held alone for a second.
 /// Before it shows, any key, click, scroll or other modifier cancels it, so shortcuts, Command-click and Command-drag never show it.
 /// Once shown it stays until Escape, a key, a click outside it, or a command run from it.
 @MainActor
@@ -51,7 +51,7 @@ final class MenuOverlay {
 
     pending?.cancel()
 
-    guard wasEmpty, [.command, .option, .control].contains(flags), GeneralSettings.shared.showsMenuOverlay else { return }
+    guard wasEmpty, [.command, .control].contains(flags), GeneralSettings.shared.showsMenuOverlay else { return }
 
     pending = Task { [weak self] in
       try? await Task.sleep(for: .seconds(1))

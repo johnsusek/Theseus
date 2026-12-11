@@ -15,31 +15,8 @@ struct MenuEntry: Identifiable {
   var symbols = ""
   var key = ""
   var modifiers: NSEvent.ModifierFlags = []
-  var isEnabled = true
   var item: NSMenuItem?
 }
-
-/// Commands every Mac app has, left out so the overlay shows this app's own.
-private let systemActions: Set<Selector> = [
-  #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
-  #selector(NSApplication.hide(_:)),
-  #selector(NSApplication.hideOtherApplications(_:)),
-  #selector(NSApplication.unhideAllApplications(_:)),
-  #selector(NSApplication.terminate(_:)),
-  #selector(NSApplication.arrangeInFront(_:)),
-  #selector(NSWindow.performMiniaturize(_:)),
-  #selector(NSWindow.performZoom(_:)),
-  #selector(NSWindow.makeKeyAndOrderFront(_:)),
-  #selector(NSWindow.toggleFullScreen(_:)),
-  #selector(NSWindow.toggleToolbarShown(_:)),
-  #selector(NSWindow.runToolbarCustomizationPalette(_:)),
-  #selector(NSWindow.toggleTabBar(_:)),
-  #selector(NSWindow.toggleTabOverview(_:)),
-  #selector(NSWindow.mergeAllWindows(_:)),
-  #selector(NSWindow.moveTabToNewWindow(_:)),
-  #selector(NSWindow.selectNextTab(_:)),
-  #selector(NSWindow.selectPreviousTab(_:))
-]
 
 /// Reads the menu bar as it stands now, so the list follows the key window and each menu's own validation.
 /// Edit, Services and Help are left out, and so are rows that stand for data (conversations, projects, models) rather than commands.
@@ -76,13 +53,13 @@ private func collect(_ menu: NSMenu, into entries: inout [MenuEntry]) {
     }
 
     let key = item.keyEquivalent
-    guard !key.isEmpty, let action = item.action, !action.description.hasPrefix("_"), !systemActions.contains(action) else { continue }
+    guard !key.isEmpty, item.isEnabled, let action = item.action, !action.description.hasPrefix("_") else { continue }
 
     var modifiers = item.keyEquivalentModifierMask
 
     if key != key.lowercased() { modifiers.insert(.shift) }
 
-    entries.append(MenuEntry(id: entries.count, title: item.title, symbols: modifierSymbols(modifiers), key: keyNames[key] ?? key.uppercased(), modifiers: modifiers, isEnabled: item.isEnabled, item: item))
+    entries.append(MenuEntry(id: entries.count, title: item.title, symbols: modifierSymbols(modifiers), key: keyNames[key] ?? key.uppercased(), modifiers: modifiers, item: item))
   }
 }
 
