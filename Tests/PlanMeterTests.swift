@@ -34,9 +34,8 @@ struct PlanMeterTests {
     #expect(opus.scoped == nil)
   }
 
-  /// Alpha only, since the accent color follows the system setting and the label-colored dot is slightly translucent. The pie runs to 76%, the ring to 29% and the dot sits at 50%,
-  /// straight down, so the halo cuts into the pie there.
-  @MainActor @Test func gaugeDrawsPieHaloAndDot() throws {
+  /// Alpha only, since the accent color follows the system setting. The pie runs to 76%, and the ring shows the fuller of the weekly (29%) and Fable (50%) limits.
+  @MainActor @Test func gaugeDrawsPieAndFullerWeeklyRing() throws {
     let half = #"{"kind": "weekly_scoped", "group": "weekly", "percent": 50, "severity": "normal", "scope": {"model": {"display_name": "Fable"}}}"#
     let meter = PlanMeter(try usage([fiveHour, weekly, half]), model: "claude-fable-5-2")
     let scale = 4.0
@@ -49,8 +48,8 @@ struct PlanMeterTests {
     let alpha = { (x: Double, y: Double) in rep.colorAt(x: Int(x * scale), y: Int((18 - y) * scale))?.alphaComponent ?? -1 }
 
     #expect(abs(alpha(12, 9) - 0.5) < 0.05)
-    #expect(alpha(9 - 2, 9 - 6.75) == 0)
-    #expect(alpha(9, 9 - 6.75) > 0.8)
+    #expect(alpha(9 + 6.75 * cos(-54 * .pi / 180), 9 + 6.75 * sin(-54 * .pi / 180)) > 0.8)
+    #expect(alpha(9 - 6.75, 9) < 0.8)
   }
 
   @Test func usedUpLimitIsFull() throws {

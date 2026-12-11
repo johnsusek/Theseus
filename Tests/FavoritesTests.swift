@@ -20,7 +20,7 @@ struct FavoritesTests {
   @Test func titlesNameModelAndEffort() {
     #expect(favorites[1].title(among: models) == "Fable Extra High")
     #expect(favorites[2].title(among: models) == "Haiku")
-    #expect(Favorite(model: "sonnet", effort: "high").title(among: models) == "sonnet High")
+    #expect(Favorite(model: "sonnet", effort: "high").title(among: models) == "Sonnet High")
   }
 
   @Test func problemsNameWhatIsMissing() {
