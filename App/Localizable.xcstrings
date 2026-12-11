@@ -4082,13 +4082,13 @@
         }
       }
     },
-    "settings.shortcutsOnHold": {
+    "settings.menuOverlay": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show shortcuts while holding Command"
+            "value": "Hold ⌘, ⌥ or ⌃ to show menu commands"
           }
         }
       }

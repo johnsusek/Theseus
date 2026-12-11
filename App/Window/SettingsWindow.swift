@@ -9,7 +9,7 @@ final class GeneralSettings {
   private static let allowsBypassPermissionsKey = "AllowsBypassPermissions"
   private static let usesClaudeHelpersKey = "UsesClaudeHelpers"
   private static let usageThresholdColorsKey = "UsageThresholdColors"
-  private static let showsShortcutsOnHoldKey = "ShowsShortcutsOnHold"
+  private static let showsMenuOverlayKey = "ShowsMenuOverlay"
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
   /// The conversation settings popover and the Session menu change it.
@@ -35,9 +35,9 @@ final class GeneralSettings {
     }
   }
 
-  /// Holding Command alone for a second shows every menu shortcut over the window.
-  var showsShortcutsOnHold = UserDefaults.standard.object(forKey: showsShortcutsOnHoldKey) as? Bool ?? true {
-    didSet { UserDefaults.standard.set(showsShortcutsOnHold, forKey: Self.showsShortcutsOnHoldKey) }
+  /// Holding Command, Option or Control alone for a second shows the menu commands over the window.
+  var showsMenuOverlay = UserDefaults.standard.object(forKey: showsMenuOverlayKey) as? Bool ?? true {
+    didSet { UserDefaults.standard.set(showsMenuOverlay, forKey: Self.showsMenuOverlayKey) }
   }
 }
 
@@ -92,7 +92,7 @@ private struct GeneralPane: View {
       }
 
       Section {
-        Toggle(String(localized: .settingsShortcutsOnHold), isOn: $settings.showsShortcutsOnHold)
+        Toggle(String(localized: .settingsMenuOverlay), isOn: $settings.showsMenuOverlay)
       }
     }
     .formStyle(.grouped)
