@@ -72,15 +72,37 @@ enum SearchText {
   }
 
   /// Markdown as the words it shows: no fences, heading marks, emphasis or link targets, and a `<details>` link as its summary.
+  /// Fenced code stays as written, since its `*` and `_` are not emphasis.
   static func plain(_ markdown: String) -> String {
-    let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false).filter { line in
-      let trimmed = line.drop { $0 == " " }
-      return !trimmed.hasPrefix("```") && !trimmed.hasPrefix("~~~")
-    }
-    let source = lines.map { $0.replacing(/^\s{0,3}#{1,6}\s+/, with: "") }.joined(separator: "\n")
     let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
-    let text = (try? AttributedString(markdown: source, options: options)).map { String($0.characters) } ?? source
-    return text.replacing("\u{25B8} ", with: "").replacing("\u{25BE} ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    var shown: [String] = []
+    var prose: [Substring] = []
+    var isCode = false
+
+    // The prose between two fences is parsed as one piece, so emphasis that spans lines still closes.
+    func closeProse() {
+      guard !prose.isEmpty else { return }
+
+      let source = prose.joined(separator: "\n")
+      shown.append((try? AttributedString(markdown: source, options: options)).map { String($0.characters) } ?? source)
+      prose = []
+    }
+
+    for line in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
+      let trimmed = line.drop { $0 == " " }
+
+      if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+        closeProse()
+        isCode.toggle()
+      } else if isCode {
+        shown.append(String(line))
+      } else {
+        prose.append(line.replacing(/^\s{0,3}#{1,6}\s+/, with: ""))
+      }
+    }
+
+    closeProse()
+    return shown.joined(separator: "\n").replacing("\u{25B8} ", with: "").replacing("\u{25BE} ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
   /// `text` in pieces of at most `limit` characters, cut at line ends where it can be, each repeating the line before it.

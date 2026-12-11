@@ -52,6 +52,7 @@ struct SearchTextTests {
 
   @Test func plainDropsMarkdown() {
     #expect(SearchText.plain("## Fees\n\n```swift\nlet x = 1\n```\n- `code` and _soft_ [link](https://a.b)\n[\u{25B8} More](theseus-toggle:1/0/details0)") == "Fees\n\nlet x = 1\n- code and soft link\nMore")
+    #expect(SearchText.plain("Run *this*:\n```python\ndef __init__(self, **kwargs): return 2*3*4\n# glob src/**/*.py\n```\nand _that_") == "Run this:\ndef __init__(self, **kwargs): return 2*3*4\n# glob src/**/*.py\nand that")
   }
 
   @Test func partsStayUnderTheLimitAndOverlapByALine() {
