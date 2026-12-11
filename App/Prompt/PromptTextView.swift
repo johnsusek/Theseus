@@ -44,10 +44,18 @@ final class PromptTextView: NSTextView {
     return finder?.validateMenuItem(menuItem) ?? false
   }
 
-  /// Copied files, a copied image with no text, or long text become attachments.
+  /// Copied files, a copied image with no text, or long text become attachments, from Paste and Paste and Match Style alike.
   override func paste(_ sender: Any?) {
+    attachPasteboard { super.paste(sender) }
+  }
+
+  override func pasteAsPlainText(_ sender: Any?) {
+    attachPasteboard { super.pasteAsPlainText(sender) }
+  }
+
+  private func attachPasteboard(otherwise insert: () -> Void) {
     let attachments = PromptAttachment.read(from: .general, textWins: true)
-    guard !attachments.isEmpty else { return super.paste(sender) }
+    guard !attachments.isEmpty else { return insert() }
 
     onAttach(attachments)
   }
