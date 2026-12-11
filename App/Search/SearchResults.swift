@@ -3,6 +3,7 @@ import Foundation
 /// What an index item or a file name match points at, as its identifier spells it.
 enum SearchTarget: Hashable, Sendable {
   case turn(session: String, turn: Int, part: Int)
+  case conversation(session: String)
   case artifact(folder: String)
   case trigger(file: String)
   case file(path: String)
@@ -17,6 +18,7 @@ enum SearchTarget: Hashable, Sendable {
       guard fields.count == 3, let turn = Int(fields[1]), let part = Int(fields[2]) else { return nil }
 
       self = .turn(session: String(fields[0]), turn: turn, part: part)
+    case "conversation": self = .conversation(session: pieces[1])
     case "artifact": self = .artifact(folder: pieces[1])
     case "trigger": self = .trigger(file: pieces[1])
     default: return nil
@@ -26,6 +28,7 @@ enum SearchTarget: Hashable, Sendable {
   var identifier: String {
     switch self {
     case .turn(let session, let turn, let part): "turn/\(session)/\(turn)/\(part)"
+    case .conversation(let session): "conversation/\(session)"
     case .artifact(let folder): "artifact/\(folder)"
     case .trigger(let file): "trigger/\(file)"
     case .file(let path): "file/\(path)"
@@ -53,12 +56,16 @@ struct SearchGroup: Equatable, Sendable {
 }
 
 enum SearchResults {
-  /// A query that finds items whose text or title has every typed word at a word start, ignoring case and diacritics. Nil for no words.
+  /// A query that finds items whose text or title has every typed word at a word start, ignoring case and diacritics. A turn also needs
+  /// one word in its text, since every turn carries its conversation's title and the conversation item stands for a title match. Nil
+  /// for no words.
   static func query(_ typed: String) -> String? {
-    let words = self.words(typed)
+    let words = self.words(typed).map(escaped)
     guard !words.isEmpty else { return nil }
 
-    return words.map { "(textContent == \"\(escaped($0))*\"cdw || title == \"\(escaped($0))*\"cdw)" }.joined(separator: " && ")
+    let each = words.map { "(textContent == \"\($0)*\"cdw || title == \"\($0)*\"cdw)" }
+    let inText = words.map { "textContent == \"\($0)*\"cdw" } + ["conversation", "artifact", "trigger"].map { "theseusId == \"\($0)/*\"" }
+    return (each + ["(" + inText.joined(separator: " || ") + ")"]).joined(separator: " && ")
   }
 
   /// Text inside a query's quotes, with its quotes, backslashes and wildcards taken literally.
@@ -67,7 +74,7 @@ enum SearchResults {
   static func words(_ typed: String) -> [String] { typed.split(whereSeparator: \.isWhitespace).map(String.init) }
 
   /// The results for `hits`, the window's `project` first and then the others. Names come first in each, then sessions newest first.
-  /// A turn indexed in several parts keeps its first matching part.
+  /// A turn indexed in several parts keeps its first matching part. A conversation that also has matching turns lists only as them.
   static func groups(_ hits: [SearchHit], project: String) -> [SearchGroup] {
     var turns: [String: [Int: SearchHit]] = [:]
     var names: [SearchGroup] = []
@@ -83,7 +90,7 @@ enum SearchResults {
       turns[session, default: [:]][turn] = hit
     }
 
-    let conversations = turns.values.compactMap { byTurn -> SearchGroup? in
+    let sessions = turns.values.compactMap { byTurn -> SearchGroup? in
       let sorted = byTurn.sorted { $0.key > $1.key }.map(\.value)
       guard let newest = sorted.first else { return nil }
 
@@ -94,10 +101,16 @@ enum SearchResults {
       case .file: 0
       case .artifact: 1
       case .trigger: 2
-      case .turn: 3
+      case .conversation: 3
+      case .turn: 4
       }
     }
-    let all = names.sorted { order($0) != order($1) ? order($0) < order($1) : $0.title.localizedStandardCompare($1.title) == .orderedAscending } + conversations
+    let shown = names.filter { name in
+      guard case .conversation(let session) = name.target else { return true }
+
+      return turns[session] == nil
+    }
+    let all = shown.sorted { order($0) != order($1) ? order($0) < order($1) : $0.title.localizedStandardCompare($1.title) == .orderedAscending } + sessions
 
     return all.filter { $0.project == project } + all.filter { $0.project != project }
   }

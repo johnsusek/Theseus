@@ -78,12 +78,13 @@ struct SearchTextTests {
 struct SearchResultsTests {
   @Test func queryNeedsEveryWordAtAWordStart() {
     #expect(SearchResults.query("  ") == nil)
-    #expect(SearchResults.query("show turn") == "(textContent == \"show*\"cdw || title == \"show*\"cdw) && (textContent == \"turn*\"cdw || title == \"turn*\"cdw)")
-    #expect(SearchResults.query("a\"b*") == "(textContent == \"a\\\"b\\**\"cdw || title == \"a\\\"b\\**\"cdw)")
+    let named = "theseusId == \"conversation/*\" || theseusId == \"artifact/*\" || theseusId == \"trigger/*\""
+    #expect(SearchResults.query("show turn") == "(textContent == \"show*\"cdw || title == \"show*\"cdw) && (textContent == \"turn*\"cdw || title == \"turn*\"cdw) && (textContent == \"show*\"cdw || textContent == \"turn*\"cdw || \(named))")
+    #expect(SearchResults.query("a\"b*") == "(textContent == \"a\\\"b\\**\"cdw || title == \"a\\\"b\\**\"cdw) && (textContent == \"a\\\"b\\**\"cdw || \(named))")
   }
 
   @Test func targetsRoundTrip() {
-    for target in [SearchTarget.turn(session: "agent-a1", turn: 3, part: 1), .artifact(folder: "/work/app/site"), .trigger(file: "/work/app/.claude/triggers/nightly.md")] {
+    for target in [SearchTarget.turn(session: "agent-a1", turn: 3, part: 1), .conversation(session: "s1"), .artifact(folder: "/work/app/site"), .trigger(file: "/work/app/.claude/triggers/nightly.md")] {
       #expect(SearchTarget(identifier: target.identifier) == target)
     }
 
@@ -98,13 +99,16 @@ struct SearchResultsTests {
       SearchHit(target: .turn(session: "s1", turn: 5, part: 2), project: "/a", title: "Old", date: day(5)),
       SearchHit(target: .turn(session: "s1", turn: 5, part: 1), project: "/a", title: "Old", date: day(5)),
       SearchHit(target: .turn(session: "s2", turn: 1, part: 0), project: "/a", title: "New", date: day(9)),
-      SearchHit(target: .trigger(file: "/a/.claude/triggers/t.md"), project: "/a", title: "Nightly", date: nil)
+      SearchHit(target: .trigger(file: "/a/.claude/triggers/t.md"), project: "/a", title: "Nightly", date: nil),
+      SearchHit(target: .conversation(session: "s1"), project: "/a", title: "Old", date: day(5)),
+      SearchHit(target: .conversation(session: "s4"), project: "/a", title: "Titled only", date: day(1))
     ]
     let groups = SearchResults.groups(hits, project: "/a")
 
-    #expect(groups.map(\.title) == ["Nightly", "New", "Old", "Elsewhere"])
-    #expect(groups[2].target == .turn(session: "s1", turn: 5, part: 1))
-    #expect(groups[2].turns.map(\.target) == [.turn(session: "s1", turn: 5, part: 1), .turn(session: "s1", turn: 2, part: 0)])
+    #expect(groups.map(\.title) == ["Nightly", "Titled only", "New", "Old", "Elsewhere"])
+    #expect(groups[1].target == .conversation(session: "s4"))
+    #expect(groups[3].target == .turn(session: "s1", turn: 5, part: 1))
+    #expect(groups[3].turns.map(\.target) == [.turn(session: "s1", turn: 5, part: 1), .turn(session: "s1", turn: 2, part: 0)])
     #expect(groups[0].turns.isEmpty)
   }
 
@@ -141,5 +145,72 @@ struct SearchResultsTests {
     let found = SearchResults.files("search index", root: base, skipped: [], ignored: [base.appending(path: "build").path])
 
     #expect(found.map(\.lastPathComponent) == ["SearchIndexer.swift"])
+  }
+}
+
+struct SearchChangesTests {
+  let day = Date(timeIntervalSinceReferenceDate: 86400)
+
+  func turn(_ number: Int, _ text: String) -> TurnText { TurnText(turn: number, date: day, prompt: "Prompt \(number)", text: text) }
+
+  func changes(_ turns: [TurnText], title: String = "Fix the build", after previous: SearchChanges? = nil) -> SearchChanges {
+    SearchChanges(previous: previous?.indexed ?? [:], conversations: [SearchConversation(session: "s1", title: title, turns: turns)], projectName: "app")
+  }
+
+  @Test func firstReadSubmitsEveryTurnAndTheConversation() {
+    let first = changes([turn(0, "one"), turn(1, "two")])
+
+    #expect(first.submit.map(\.target) == [.conversation(session: "s1"), .turn(session: "s1", turn: 0, part: 0), .turn(session: "s1", turn: 1, part: 0)])
+    #expect(first.submit[0].text == nil)
+    #expect(first.submit[0].prompt == "Prompt 0")
+    #expect(first.removing.isEmpty)
+  }
+
+  @Test func unchangedTranscriptSubmitsNothing() {
+    let first = changes([turn(0, "one"), turn(1, "two")])
+    let again = changes([turn(0, "one"), turn(1, "two")], after: first)
+
+    #expect(again.submit.isEmpty)
+    #expect(again.removing.isEmpty)
+    #expect(again.indexed == first.indexed)
+  }
+
+  @Test func appendedTurnSubmitsOnlyItAndTheConversation() {
+    let first = changes([turn(0, "one")])
+    let later = TurnText(turn: 1, date: day.addingTimeInterval(60), prompt: "Prompt 1", text: "two")
+    let appended = changes([turn(0, "one"), later], after: first)
+
+    #expect(appended.submit.map(\.target) == [.conversation(session: "s1"), .turn(session: "s1", turn: 1, part: 0)])
+  }
+
+  @Test func changedTurnWithFewerPartsRemovesTheRest() {
+    let long = String(repeating: "word ", count: 2000)
+    let first = changes([turn(0, long)])
+    let shorter = changes([turn(0, "short now")], after: first)
+
+    let parts = SearchText.parts(long).count
+
+    #expect(parts > 1)
+    #expect(first.indexed["s1"]?.turns[0]?.parts == parts)
+    #expect(shorter.submit.map(\.target) == [.turn(session: "s1", turn: 0, part: 0)])
+    #expect(shorter.removing == (1..<parts).map { "turn/s1/0/\($0)" })
+  }
+
+  @Test func removedTurnAndConversationRemoveTheirItems() {
+    let first = SearchChanges(previous: [:], conversations: [SearchConversation(session: "s1", title: "Main", turns: [turn(0, "one"), turn(1, "two")]), SearchConversation(session: "agent-a1", title: "Agent", turns: [turn(0, "three")])], projectName: "app")
+    let trimmed = SearchChanges(previous: first.indexed, conversations: [SearchConversation(session: "s1", title: "Main", turns: [turn(0, "one")])], projectName: "app")
+
+    #expect(trimmed.submit.isEmpty)
+    #expect(Set(trimmed.removing) == ["turn/s1/1/0", "conversation/agent-a1", "turn/agent-a1/0/0"])
+    #expect(trimmed.indexed["agent-a1"] == nil)
+  }
+
+  @Test func retitleSubmitsEveryItem() {
+    let first = changes([turn(0, "one"), turn(1, "two")])
+    let retitled = changes([turn(0, "one"), turn(1, "two")], title: "Fix the tests", after: first)
+
+    #expect(retitled.submit.count == 3)
+    #expect(retitled.submit.allSatisfy { $0.title == "Fix the tests" })
+    #expect(retitled.removing.isEmpty)
   }
 }

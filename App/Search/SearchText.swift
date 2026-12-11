@@ -13,7 +13,7 @@ struct TurnText: Equatable {
 
 /// What a transcript shows with every disclosure collapsed, by turn. Long prompts count whole; text only an opened row shows does not.
 enum SearchText {
-  /// Bumped whenever `turns(of:)` changes what it returns, which rebuilds the whole index.
+  /// Bumped whenever `turns(of:)` changes what it returns, which reads every transcript again and resubmits the turns whose text changed.
   static let version = 1
   /// The most characters an index item holds. Spotlight stalls on items much larger than this.
   static let partLimit = 8000

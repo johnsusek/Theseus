@@ -48,24 +48,38 @@ final class SearchProgress {
 }
 
 /// Keeps the Core Spotlight index in step with the transcripts on disk, artifacts and triggers. Each pass reads only the transcripts
-/// that changed since the last one, newest first, and saves where it got to after every batch, so a quit mid-pass resumes there.
-/// Items are replaced in place by identifier and only the ones a build no longer has are removed, because removing by domain can take
+/// that changed since the last one, newest first, submits only the turns whose hash changed, and saves where it got to after every
+/// batch, so a quit mid-pass resumes there. Items are replaced in place by identifier and only the ones a build no longer has are removed, because removing by domain can take
 /// corespotlightd minutes.
 actor SearchIndexer {
   private struct Cursor: Codable {
     var version = SearchText.version
     /// Also the index's client state, so an index Spotlight reset or rebuilt is noticed.
     var generation = String(UUID().uuidString.prefix(8))
-    /// Each indexed transcript's stamp and items, by its path.
+    /// Each indexed transcript's stamp and conversations, by its path.
     var entries: [String: Entry] = [:]
     var artifacts = Built()
     var triggers = Built()
   }
 
-  private struct Entry: Codable {
+  private struct Entry: Codable, Equatable {
     var stamp: String
-    var ids: [String]
+    /// By session: the transcript's session and each of its subagents.
+    var conversations: [String: SearchIndexed] = [:]
+    var identifiers: [String] { conversations.flatMap { $0.value.identifiers(session: $0.key) } }
   }
+
+  /// Items written together, and the transcripts they complete.
+  private struct Batch {
+    var items: [CSSearchableItem] = []
+    var removing: [String] = []
+    var entries: [String: Entry] = [:]
+    /// Transcripts with a slice Spotlight refused, which keep the items they had.
+    var refused: Set<String> = []
+  }
+
+  /// A write holds at most this many items, or 20 transcripts, whichever comes first.
+  private static let batchItems = 500
 
   /// What the artifact or trigger items were last built from, and their identifiers.
   private struct Built: Codable {
@@ -155,7 +169,22 @@ actor SearchIndexer {
     var current = loadCursor()
     let lost = Set(identifiers)
 
-    for (path, entry) in current.entries where entry.ids.contains(where: lost.contains) { current.entries[path]?.stamp = "" }
+    for (path, entry) in current.entries {
+      var edited = entry
+
+      for (session, indexed) in entry.conversations {
+        if lost.contains(SearchTarget.conversation(session: session).identifier) { edited.conversations[session]?.hash = "" }
+
+        for (turn, kept) in indexed.turns where (0..<kept.parts).contains(where: { lost.contains(SearchTarget.turn(session: session, turn: turn, part: $0).identifier) }) {
+          edited.conversations[session]?.turns[turn] = nil
+        }
+      }
+
+      guard edited != entry else { continue }
+
+      edited.stamp = ""
+      current.entries[path] = edited
+    }
 
     if current.artifacts.ids.contains(where: lost.contains) { current.artifacts.signature = "" }
 
@@ -172,8 +201,15 @@ actor SearchIndexer {
     let state = String(decoding: try await spotlight("reading the index's state") { [index] in try await index.fetchLastClientState() }, as: UTF8.self)
     var generation = loadCursor().generation
 
-    if loadCursor().version != SearchText.version || state != generation {
+    if state != generation {
       generation = try await start().generation
+    } else if loadCursor().version != SearchText.version {
+      // Every transcript is read again, and only turns whose text changed are submitted.
+      let cleared = keep(generation) { cursor in
+        cursor.version = SearchText.version
+        for path in cursor.entries.keys { cursor.entries[path]?.stamp = "" }
+      }
+      guard cleared else { return }
     }
 
     let listed = Set(sources.map(\.file.path))
@@ -182,7 +218,7 @@ actor SearchIndexer {
     let gone = loadCursor().entries.filter { !listed.contains($0.key) && !FileManager.default.fileExists(atPath: $0.key) }
 
     if !gone.isEmpty {
-      try await write([], removing: gone.values.flatMap(\.ids), generation: generation, call: "removing \(gone.count) deleted conversations")
+      try await write([], removing: gone.values.flatMap(\.identifiers), generation: generation, call: "removing \(gone.count) deleted conversations")
       let removed = keep(generation) { cursor in
         for path in gone.keys { cursor.entries[path] = nil }
       }
@@ -207,40 +243,69 @@ actor SearchIndexer {
       progress.done = alreadyIndexed
     }
 
-    for batch in stride(from: 0, to: changed.count, by: 20).map({ Array(changed[$0..<min($0 + 20, changed.count)]) }) {
-      var items: [CSSearchableItem] = []
-      var ids: [String: [String]] = [:]
+    var batch = Batch()
 
-      for (source, _) in batch {
-        // A transcript that cannot be read keeps the items it has.
-        guard let built = Self.items(for: source) else { continue }
+    for (source, stamp) in changed {
+      let path = source.file.path
+      let previous = loadCursor().entries[path]?.conversations ?? [:]
+      // A transcript that cannot be read keeps the items it has.
+      var entry = Entry(stamp: stamp, conversations: previous)
 
-        items += built
-        ids[source.file.path] = built.map(\.uniqueIdentifier)
+      if let conversations = Self.conversations(for: source) {
+        let changes = SearchChanges(previous: previous, conversations: conversations, projectName: source.projectName)
+        var items = changes.submit.map { Self.item($0, source: source) }
+        batch.removing += changes.removing
+        entry.conversations = changes.indexed
+
+        // A conversation with more items than a write holds is written in slices, and counts as indexed after the last one.
+        while batch.items.count + items.count > Self.batchItems {
+          let room = Self.batchItems - batch.items.count
+          batch.items += items.prefix(room)
+          items.removeFirst(room)
+          guard try await flush(&batch, generation: generation, open: path) else { return }
+        }
+
+        batch.items += items
       }
 
-      let previous = loadCursor().entries
-      let stale = batch.flatMap { source, _ in
-        guard let kept = ids[source.file.path].map(Set.init) else { return [String]() }
+      batch.entries[path] = entry
 
-        return (previous[source.file.path]?.ids ?? []).filter { !kept.contains($0) }
+      if batch.items.count >= Self.batchItems || batch.entries.count >= 20 {
+        guard try await flush(&batch, generation: generation, open: nil) else { return }
       }
-
-      do {
-        try await write(items, removing: stale, generation: generation, call: "indexing \(batch.count) conversations")
-      } catch let error as CSIndexError where error.code == .invalidItemError {
-        // One refused item refuses the batch, so its conversations keep the items they have until they change again.
-        log.error("Search could not index \(batch.map(\.0.file.path).joined(separator: ", "), privacy: .public): \(error.localizedDescription, privacy: .public)")
-        ids = [:]
-      }
-
-      let indexed = keep(generation) { cursor in
-        for (source, stamp) in batch { cursor.entries[source.file.path] = Entry(stamp: stamp, ids: ids[source.file.path] ?? cursor.entries[source.file.path]?.ids ?? []) }
-      }
-      guard indexed else { return }
-
-      await MainActor.run { [progress, count = batch.count] in progress.done += count }
     }
+
+    if !batch.entries.isEmpty {
+      guard try await flush(&batch, generation: generation, open: nil) else { return }
+    }
+  }
+
+  /// Writes `batch` and saves the transcripts it completes, then empties it. `open` is a transcript the batch holds only some of the
+  /// items of. False when the cursor was reset meanwhile, which ends the pass.
+  private func flush(_ batch: inout Batch, generation: String, open: String?) async throws -> Bool {
+    do {
+      try await write(batch.items, removing: batch.removing, generation: generation, call: "indexing \(batch.items.count) items")
+    } catch let error as CSIndexError where error.code == .invalidItemError {
+      // One refused item refuses the write, so its transcripts keep the items they have until they change again.
+      let paths = (Array(batch.entries.keys) + [open].compactMap { $0 }).joined(separator: ", ")
+      log.error("Search could not index \(paths, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      batch.refused.formUnion(batch.entries.keys)
+
+      if let open { batch.refused.insert(open) }
+    }
+
+    let entries = batch.entries
+    let refused = batch.refused
+    let saved = keep(generation) { cursor in
+      for (path, entry) in entries {
+        cursor.entries[path] = refused.contains(path) ? Entry(stamp: entry.stamp, conversations: cursor.entries[path]?.conversations ?? [:]) : entry
+      }
+    }
+    guard saved else { return false }
+
+    batch = Batch(refused: refused.subtracting(entries.keys))
+    await MainActor.run { [progress, count = entries.count] in progress.done += count }
+    return true
   }
 
   /// Replaces the artifact or trigger items when what they are built from is not `built`, and returns what they are built from now.
@@ -299,9 +364,8 @@ actor SearchIndexer {
     return ([source.title] + source.agents.map(\.title) + stamps).joined(separator: "|")
   }
 
-  /// The session's turns and its subagents' turns as items, each turn in parts small enough for Spotlight. Nil when its transcript
-  /// cannot be read.
-  private static func items(for source: SearchSource) -> [CSSearchableItem]? {
+  /// The session and its subagents with their turns. Nil when its transcript cannot be read.
+  private static func conversations(for source: SearchSource) -> [SearchConversation]? {
     let transcript: Transcript
 
     do {
@@ -311,29 +375,25 @@ actor SearchIndexer {
       return nil
     }
 
-    let conversations = [(source.id, source.title, transcript)] + source.agents.compactMap { agent in
-      transcript.agentTranscript(agent.toolUseId).map { (agent.id, agent.title, $0) }
-    }
+    let agents = source.agents.compactMap { agent in transcript.agentTranscript(agent.toolUseId).map { SearchConversation(session: agent.id, title: agent.title, turns: SearchText.turns(of: $0)) } }
+    return [SearchConversation(session: source.id, title: source.title, turns: SearchText.turns(of: transcript))] + agents
+  }
 
-    return conversations.flatMap { session, title, transcript in
-      SearchText.turns(of: transcript).flatMap { turn in
-        SearchText.parts(turn.text).enumerated().map { part, text in
-          let attributes = CSSearchableItemAttributeSet(contentType: .text)
-          attributes.title = title
-          attributes.contentDescription = String(turn.prompt.prefix(300))
-          attributes.textContent = text
-          attributes.containerTitle = source.projectName
-          attributes.contentCreationDate = turn.date
-          let identifier = SearchTarget.turn(session: session, turn: turn.turn, part: part).identifier
-          attributes.setValue(source.project.path as NSString, forCustomKey: SearchKey.project)
-          attributes.setValue(identifier as NSString, forCustomKey: SearchKey.id)
-          attributes.setValue(text as NSString, forCustomKey: SearchKey.text)
-          let item = CSSearchableItem(uniqueIdentifier: identifier, domainIdentifier: nil, attributeSet: attributes)
-          item.expirationDate = .distantFuture
-          return item
-        }
-      }
-    }
+  private static func item(_ text: SearchItemText, source: SearchSource) -> CSSearchableItem {
+    let attributes = CSSearchableItemAttributeSet(contentType: .text)
+    attributes.title = text.title
+    attributes.contentDescription = text.prompt
+    attributes.textContent = text.text
+    attributes.containerTitle = source.projectName
+    attributes.contentCreationDate = text.date
+    attributes.setValue(source.project.path as NSString, forCustomKey: SearchKey.project)
+    attributes.setValue(text.target.identifier as NSString, forCustomKey: SearchKey.id)
+
+    if let body = text.text { attributes.setValue(body as NSString, forCustomKey: SearchKey.text) }
+
+    let item = CSSearchableItem(uniqueIdentifier: text.target.identifier, domainIdentifier: nil, attributeSet: attributes)
+    item.expirationDate = .distantFuture
+    return item
   }
 
   private func loadCursor() -> Cursor {

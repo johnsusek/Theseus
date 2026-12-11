@@ -121,6 +121,7 @@ final class SearchRun {
   static func icon(of target: SearchTarget) -> NSImage? {
     switch target {
     case .turn: NSImage(systemSymbolName: "bubble.left", accessibilityDescription: nil)
+    case .conversation: NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: nil)
     case .file(let path): NSWorkspace.shared.icon(forFile: path)
     case .artifact: NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: nil)
     case .trigger: NSImage(systemSymbolName: "bolt", accessibilityDescription: nil)
