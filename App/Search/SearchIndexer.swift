@@ -209,20 +209,23 @@ actor SearchIndexer {
       var ids: [String: [String]] = [:]
 
       for (source, _) in batch {
-        let built = Self.items(for: source)
+        // A transcript that cannot be read keeps the items it has.
+        guard let built = Self.items(for: source) else { continue }
+
         items += built
         ids[source.file.path] = built.map(\.uniqueIdentifier)
       }
 
       let previous = loadCursor().entries
       let stale = batch.flatMap { source, _ in
-        let kept = Set(ids[source.file.path] ?? [])
+        guard let kept = ids[source.file.path].map(Set.init) else { return [String]() }
+
         return (previous[source.file.path]?.ids ?? []).filter { !kept.contains($0) }
       }
       try await write(items, removing: stale, generation: generation, call: "indexing \(batch.count) conversations")
 
       let indexed = keep(generation) { cursor in
-        for (source, stamp) in batch { cursor.entries[source.file.path] = Entry(stamp: stamp, ids: ids[source.file.path] ?? []) }
+        for (source, stamp) in batch { cursor.entries[source.file.path] = Entry(stamp: stamp, ids: ids[source.file.path] ?? cursor.entries[source.file.path]?.ids ?? []) }
       }
       guard indexed else { return }
 
@@ -274,15 +277,16 @@ actor SearchIndexer {
     return ([source.title] + source.agents.map(\.title) + stamps).joined(separator: "|")
   }
 
-  /// The session's turns and its subagents' turns as items, each turn in parts small enough for Spotlight.
-  private static func items(for source: SearchSource) -> [CSSearchableItem] {
+  /// The session's turns and its subagents' turns as items, each turn in parts small enough for Spotlight. Nil when its transcript
+  /// cannot be read.
+  private static func items(for source: SearchSource) -> [CSSearchableItem]? {
     let transcript: Transcript
 
     do {
       transcript = try Transcript(contentsOf: source.file)
     } catch {
       log.error("Search could not read \(source.file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      return []
+      return nil
     }
 
     let conversations = [(source.id, source.title, transcript)] + source.agents.compactMap { agent in
