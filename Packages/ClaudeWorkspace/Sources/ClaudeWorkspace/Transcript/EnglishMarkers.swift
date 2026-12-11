@@ -49,7 +49,10 @@ public enum EnglishMarkers {
 
   /// The desktop app: its "Linked sessions now" note, which lists "site-redesign = local_9f88... (needs the user)" or "(idle, started by other-name)".
   public static func linkedSessions(_ text: String) -> [LinkedSession] {
-    text.matches(of: /([\w.-]+) = (local_[0-9a-f-]+) \(([^,)]+)[^)]*\)/).map { LinkedSession(name: String($0.1), id: String($0.2), state: String($0.3)) }
+    // The pattern retries from every character of a long unbroken run, which took 16 seconds on a megabyte of pasted text.
+    guard text.contains(" = local_") else { return [] }
+
+    return text.matches(of: /([\w.-]+) = (local_[0-9a-f-]+) \(([^,)]+)[^)]*\)/).map { LinkedSession(name: String($0.1), id: String($0.2), state: String($0.3)) }
   }
 
   /// The desktop app: `start_session`'s result, which names the started session's id.
