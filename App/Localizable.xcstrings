@@ -4082,6 +4082,17 @@
         }
       }
     },
+    "settings.shortcutsOnHold": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show shortcuts while holding Command"
+          }
+        }
+      }
+    },
     "shortcode.applyFailed": {
       "extractionState": "manual",
       "localizations": {

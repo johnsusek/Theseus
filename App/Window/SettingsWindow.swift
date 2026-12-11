@@ -9,6 +9,7 @@ final class GeneralSettings {
   private static let allowsBypassPermissionsKey = "AllowsBypassPermissions"
   private static let usesClaudeHelpersKey = "UsesClaudeHelpers"
   private static let usageThresholdColorsKey = "UsageThresholdColors"
+  private static let showsShortcutsOnHoldKey = "ShowsShortcutsOnHold"
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
   /// The conversation settings popover and the Session menu change it.
@@ -32,6 +33,11 @@ final class GeneralSettings {
       UserDefaults.standard.set(usageThresholdColors, forKey: Self.usageThresholdColorsKey)
       NotificationCenter.default.post(name: .usageThresholdColorsChanged, object: nil)
     }
+  }
+
+  /// Holding Command alone for a second shows every menu shortcut over the window.
+  var showsShortcutsOnHold = UserDefaults.standard.object(forKey: showsShortcutsOnHoldKey) as? Bool ?? true {
+    didSet { UserDefaults.standard.set(showsShortcutsOnHold, forKey: Self.showsShortcutsOnHoldKey) }
   }
 }
 
@@ -83,6 +89,10 @@ private struct GeneralPane: View {
       } footer: {
         Text(.settingsClaudeHelpersFooter)
           .foregroundStyle(.secondary)
+      }
+
+      Section {
+        Toggle(String(localized: .settingsShortcutsOnHold), isOn: $settings.showsShortcutsOnHold)
       }
     }
     .formStyle(.grouped)
