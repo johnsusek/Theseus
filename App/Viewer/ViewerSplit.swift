@@ -77,7 +77,11 @@ final class ViewerSplit: NSSplitViewController {
     if let frame { resize(from: frame, by: preferredWidth + splitView.dividerThickness) }
 
     splitView.layoutSubtreeIfNeeded()
-    place(conversationWidth: width)
+
+    // A window that could not grow enough, as at the screen's width or in full screen, takes the rest from a conversation wider than
+    // its transcript's column.
+    let room = splitView.bounds.width - splitView.dividerThickness - preferredWidth
+    place(conversationWidth: max(min(width, room), min(width, preferredWidth)))
   }
 
   /// Empties the panel even while a narrow window has collapsed it, so widening the window doesn't bring back what was closed.
