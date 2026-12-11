@@ -5512,6 +5512,39 @@
         }
       }
     },
+    "trust.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trust"
+          }
+        }
+      }
+    },
+    "trust.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code runs the commands this folder's settings name, such as hooks and MCP servers, as soon as it starts."
+          }
+        }
+      }
+    },
+    "trust.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trust %(name)@?"
+          }
+        }
+      }
+    },
     "viewer.address": {
       "extractionState": "manual",
       "localizations": {

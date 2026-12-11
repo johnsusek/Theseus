@@ -152,7 +152,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     SessionPanels.clearUnsaved()
     loggedIssues = 0
     generation += 1
-    let starting = Task { [workspace = app.workspace, project] in try await workspace.start(in: project, settings: .lastChosen, configure: configureLaunch) }
+    let starting = Task { [workspace = app.workspace, project] in
+      try await ensureTrusted()
+      return try await workspace.start(in: project, settings: .lastChosen, configure: configureLaunch)
+    }
     self.starting = starting
     startFailed = false
 
@@ -171,9 +174,18 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         observeSession()
       } catch {
         startFailed = true
+        guard !(error is ProjectTrust.Declined) else { return }
+
         report(error, as: String(localized: .conversationStartFailed))
       }
     }
+  }
+
+  /// Theseus makes its scratch folders itself, so only project folders ask.
+  private func ensureTrusted() async throws {
+    guard project.standardizedFileURL != app.workspace.scratchDirectory else { return }
+
+    try await ProjectTrust.ensure(project, in: window)
   }
 
   /// Shows a conversation that already exists. Its history loads read-only, and the first send resumes it,
@@ -423,6 +435,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         // A failed start has already put up its own alert.
         guard let session = try? await starting?.value else { return restore(prompt) }
 
+        if session.live?.isRunning != true { try await ensureTrusted() }
+
         let live = try await app.workspace.open(session, configure: configureLaunch)
 
         if let code {
@@ -442,6 +456,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         hasSent = true
       } catch {
         restore(prompt)
+        guard !(error is ProjectTrust.Declined) else { return }
+
         report(error, as: String(localized: .conversationSendFailed))
       }
     }
