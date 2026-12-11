@@ -24,6 +24,8 @@ struct MeterRow: Equatable {
   var fraction: Double?
   var detail: String?
   var level = Level.normal
+  /// Where the limit is headed at the rate used so far, under the bar.
+  var pace: String?
 }
 
 /// How full the context is, shown by the prompt's context ring.
@@ -86,8 +88,27 @@ struct PlanMeter {
       let detail = resets.map { date in
         Calendar.current.isDate(date, inSameDayAs: now) ? String(localized: .planUsageResetsAt(time: date.formatted(date: .omitted, time: .shortened))) : String(localized: .planUsageResets(time: date.formatted(.dateTime.weekday(.abbreviated).hour().minute())))
       }
-      return MeterRow(title: Self.title(limit), value: String(localized: .planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity))
+      return MeterRow(title: Self.title(limit), value: String(localized: .planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity), pace: resets.flatMap { Self.pace(limit, resets: $0, now: now) })
     }
+  }
+
+  /// Projects the rate used since the window opened to its reset: the percent it ends at, or when it runs out first.
+  /// Nil for a window other than 5 hours or a week, and in its first tenth, when the rate says little.
+  static func pace(_ limit: PlanUsage.Limit, resets: Date, now: Date) -> String? {
+    let length: TimeInterval? = limit.group == "session" ? 5 * 3600 : limit.group == "weekly" ? 7 * 86400 : nil
+    guard let length, limit.percent > 0, limit.percent < 100 else { return nil }
+
+    let elapsed = length - resets.timeIntervalSince(now)
+    guard elapsed > length / 10 else { return nil }
+
+    let full = now.addingTimeInterval(elapsed * (100 - limit.percent) / limit.percent)
+
+    if full < resets {
+      let time = Calendar.current.isDate(full, inSameDayAs: now) ? full.formatted(date: .omitted, time: .shortened) : full.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+      return String(localized: .planUsagePaceOver(time: time))
+    }
+
+    return String(localized: .planUsagePaceUnder(percent: Int((limit.percent * length / elapsed).rounded())))
   }
 
   private static func title(_ limit: PlanUsage.Limit) -> String {

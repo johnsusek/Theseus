@@ -89,6 +89,12 @@ final class MeterListController: NSViewController {
         column.addArrangedSubview(bar)
       }
 
+      if let pace = row.pace {
+        let line = label(pace, color: .secondaryLabelColor)
+        line.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        column.addArrangedSubview(line)
+      }
+
       add(column)
     }
   }

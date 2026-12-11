@@ -52,6 +52,18 @@ struct PlanMeterTests {
     #expect(alpha(9 - 6.75, 9) < 0.8)
   }
 
+  /// Weekly at 29% three and a half days in ends near 58%; the 5-hour limit at 76% two hours in runs out before its reset.
+  @Test func paceProjectsTheRateToTheReset() throws {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let usage = try usage([fiveHour, weekly])
+    let session = try #require(usage.limits.first { $0.group == "session" })
+    let week = try #require(usage.limits.first { $0.group == "weekly" })
+
+    #expect(PlanMeter.pace(week, resets: now.addingTimeInterval(3.5 * 86400), now: now) == "On pace for 58% at reset")
+    #expect(PlanMeter.pace(session, resets: now.addingTimeInterval(3 * 3600), now: now)?.hasPrefix("On pace to run out") == true)
+    #expect(PlanMeter.pace(week, resets: now.addingTimeInterval(6.5 * 86400), now: now) == nil)
+  }
+
   @Test func usedUpLimitIsFull() throws {
     let spent = #"{"kind": "session", "group": "session", "percent": 100, "severity": "critical"}"#
     let over = #"{"kind": "weekly", "group": "weekly", "percent": 104, "severity": "critical"}"#

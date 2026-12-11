@@ -3202,6 +3202,28 @@
         }
       }
     },
+    "planUsage.paceOver": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On pace to run out %(time)@"
+          }
+        }
+      }
+    },
+    "planUsage.paceUnder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On pace for %(percent)lld%% at reset"
+          }
+        }
+      }
+    },
     "planUsage.percent": {
       "extractionState": "manual",
       "localizations": {
