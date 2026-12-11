@@ -115,6 +115,9 @@ actor SearchIndexer {
       } catch {
         log.error("Search stopped indexing: \(error.localizedDescription, privacy: .public)")
       }
+
+      // A pass that stopped early is no longer indexing, whatever it had left.
+      await MainActor.run { [progress] in progress.done = progress.total }
     }
   }
 
