@@ -93,6 +93,28 @@ final class TranscriptView: NSView {
   /// The buttons on the code block the pointer is on.
   private var codeButtons: CodeButtonsView?
   private var suspendedScroll: (origin: NSPoint, pinned: Bool, selection: [NSValue])?
+  private let spinner = NSProgressIndicator()
+  private var spinnerDelay: Task<Void, Never>?
+
+  /// While a conversation's history loads. The spinner waits a moment, so a quick load shows none.
+  var isLoading = false {
+    didSet {
+      guard isLoading != oldValue else { return }
+
+      spinnerDelay?.cancel()
+      spinner.stopAnimation(nil)
+      spinner.isHidden = true
+      guard isLoading else { return }
+
+      spinnerDelay = Task { [weak self] in
+        try? await Task.sleep(for: .milliseconds(300))
+        guard let self, !Task.isCancelled else { return }
+
+        spinner.isHidden = false
+        spinner.startAnimation(nil)
+      }
+    }
+  }
 
   private var isActive: Bool { layoutDelegate.state.isActive }
   private var isAtBottom: Bool { scrollView.contentView.bounds.maxY >= textView.frame.maxY + scrollView.contentInsets.bottom - 4 }
@@ -177,6 +199,13 @@ final class TranscriptView: NSView {
     scrollView.autoresizingMask = [.width, .height]
     scrollView.contentView.postsBoundsChangedNotifications = true
     addSubview(scrollView)
+
+    spinner.style = .spinning
+    spinner.isDisplayedWhenStopped = false
+    spinner.isHidden = true
+    spinner.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(spinner)
+    NSLayoutConstraint.activate([spinner.centerXAnchor.constraint(equalTo: centerXAnchor), spinner.centerYAnchor.constraint(equalTo: centerYAnchor)])
 
     NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
     NotificationCenter.default.addObserver(self, selector: #selector(documentResized), name: NSView.frameDidChangeNotification, object: textView)

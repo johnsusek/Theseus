@@ -220,6 +220,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       historyLoading?.cancel()
       historyLoading = nil
       display.isLoadingHistory = false
+      content.transcript.isLoading = false
       streamingRefresh?.cancel()
       streamingRefresh = nil
       content.transcript.suspend()
@@ -229,8 +230,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
+  /// Until the history is in, the transcript shows a spinner and the prompt reads as a reply with its picks, not as a new conversation.
   private func loadHistory(_ session: Session) {
     display.isLoadingHistory = true
+    content.transcript.isLoading = true
+    content.prompt.textView.placeholder = String(localized: .conversationPlaceholderReply)
+    showPicks()
     historyLoading = Task { [weak self, workspace = app.workspace] in
       do {
         try await workspace.loadHistory(session)
@@ -250,6 +255,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       }
 
       display.isLoadingHistory = false
+      content.transcript.isLoading = false
       historyLoading = nil
     }
   }
