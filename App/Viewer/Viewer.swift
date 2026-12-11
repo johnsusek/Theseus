@@ -65,6 +65,13 @@ final class Viewer: NSObject {
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(sidebarListChanged), name: SessionSidebar.listChanged, object: nil)
     syncPins()
+
+    // A project with pinned tabs opens on the first of them instead of the start page.
+    if let first = store.pinned(in: conversation.project).first {
+      tabs.group.close(ViewerTabs.homeId)
+      tabs.group.select(first.id)
+    }
+
     keepCurrent(self) { viewer in
       _ = viewer.servers
       viewer.refreshHome()
@@ -238,7 +245,7 @@ final class Viewer: NSObject {
     messageCount = -1
     sentCalls = nil
 
-    if let state, tabs.group.items.filter({ !$0.isPinned }).map(\.id) == [ViewerTabs.homeId] {
+    if let state, [[], [ViewerTabs.homeId]].contains(tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
       var group = TabGroup()
 
       for entry in state.tabs where entry.id != ViewerTabs.homeId { places[entry.id] = entry }
