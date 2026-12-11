@@ -222,7 +222,14 @@ actor SearchIndexer {
 
         return (previous[source.file.path]?.ids ?? []).filter { !kept.contains($0) }
       }
-      try await write(items, removing: stale, generation: generation, call: "indexing \(batch.count) conversations")
+
+      do {
+        try await write(items, removing: stale, generation: generation, call: "indexing \(batch.count) conversations")
+      } catch let error as CSIndexError where error.code == .invalidItemError {
+        // One refused item refuses the batch, so its conversations keep the items they have until they change again.
+        log.error("Search could not index \(batch.map(\.0.file.path).joined(separator: ", "), privacy: .public): \(error.localizedDescription, privacy: .public)")
+        ids = [:]
+      }
 
       let indexed = keep(generation) { cursor in
         for (source, stamp) in batch { cursor.entries[source.file.path] = Entry(stamp: stamp, ids: ids[source.file.path] ?? cursor.entries[source.file.path]?.ids ?? []) }
@@ -255,15 +262,27 @@ actor SearchIndexer {
   }
 
   /// Indexes `items` and removes the items with the `stale` identifiers in one batch, which tags the index with `generation`.
+  /// Throws what Spotlight refused to take, which the batch's end does not report.
   private func write(_ items: [CSSearchableItem], removing stale: [String], generation: String, call: String) async throws {
     let state = Data(generation.utf8)
-    index.beginBatch()
 
-    if !stale.isEmpty { index.deleteSearchableItems(withIdentifiers: stale, completionHandler: nil) }
+    try await spotlight(call) { [index] in
+      var refusal: (any Error)?
+      index.beginBatch()
 
-    if !items.isEmpty { index.indexSearchableItems(items, completionHandler: nil) }
+      do {
+        if !stale.isEmpty { try await index.deleteSearchableItems(withIdentifiers: stale) }
 
-    try await spotlight(call) { [index] in try await index.endBatch(withClientState: state) }
+        if !items.isEmpty { try await index.indexSearchableItems(items) }
+      } catch {
+        refusal = error
+      }
+
+      // The batch ends even after a refusal, because the next one cannot begin until it has.
+      try await index.endBatch(withClientState: state)
+
+      if let refusal { throw refusal }
+    }
   }
 
   /// The sizes and dates of the session's transcript files and its title, which change whenever what it shows could.
