@@ -116,15 +116,89 @@ func matchingPaths(_ query: String, root: URL, skipped: Set<String>, ignored: Se
   return found
 }
 
-/// Visits every item under `root` with its standardized path, depth first, leaving out `skipped` names and `ignored` paths with
-/// everything inside them, until `visit` returns false.
+/// A line of a project's `.ignore` file, which search tools such as ripgrep read over `.gitignore` and git leaves alone, so `!notes/`
+/// keeps a git-ignored folder searchable.
+struct IgnoreRule {
+  let pattern: NSRegularExpression
+  let negated: Bool
+  let folderOnly: Bool
+
+  /// Whether the rule covers `path`, relative to the project.
+  func matches(_ path: String, isFolder: Bool) -> Bool {
+    guard isFolder || !folderOnly else { return false }
+    return pattern.firstMatch(in: path, range: NSRange(path.startIndex..., in: path)) != nil
+  }
+}
+
+/// The rules of the `.ignore` file in `root`, in file order. Patterns follow gitignore: a slash at the start or in the middle anchors
+/// one to `root`, `*`, `?` and `[...]` stay within a name, and `**` crosses folders.
+func ignoreRules(root: URL) -> [IgnoreRule] {
+  guard let text = try? String(contentsOf: root.appending(path: ".ignore"), encoding: .utf8) else { return [] }
+
+  return text.split(whereSeparator: \.isNewline).compactMap { line -> IgnoreRule? in
+    var glob = line.trimmingCharacters(in: .whitespaces)
+    guard !glob.isEmpty, !glob.hasPrefix("#") else { return nil }
+
+    let negated = glob.hasPrefix("!")
+    if negated { glob.removeFirst() }
+
+    let folderOnly = glob.hasSuffix("/")
+    if folderOnly { glob.removeLast() }
+
+    var source = glob.contains("/") ? "^" : "^(?:.*/)?"
+    var rest = Substring(glob.hasPrefix("/") ? String(glob.dropFirst()) : glob)
+
+    while let char = rest.first {
+      if rest.hasPrefix("**/") {
+        source += "(?:.*/)?"
+        rest.removeFirst(3)
+      } else if rest.hasPrefix("**") {
+        source += ".*"
+        rest.removeFirst(2)
+      } else if char == "[", let close = rest.dropFirst().firstIndex(of: "]") {
+        let members = rest[rest.index(after: rest.startIndex)..<close]
+        source += members.hasPrefix("!") ? "[^\(members.dropFirst())]" : "[\(members)]"
+        rest = rest[rest.index(after: close)...]
+      } else {
+        switch char {
+        case "*": source += "[^/]*"
+        case "?": source += "[^/]"
+        default: source += NSRegularExpression.escapedPattern(for: String(char))
+        }
+
+        rest.removeFirst()
+      }
+    }
+
+    do {
+      return IgnoreRule(pattern: try NSRegularExpression(pattern: source + "$"), negated: negated, folderOnly: folderOnly)
+    } catch {
+      log.error("Unreadable .ignore pattern \(line, privacy: .public) in \(root.path, privacy: .public)")
+      return nil
+    }
+  }
+}
+
+/// Visits every item under `root` with its standardized path, depth first, leaving out `skipped` names and excluded items with
+/// everything inside them, until `visit` returns false. An item is excluded when it is in `ignored`, unless the last rule of
+/// `root`'s `.ignore` file that covers it says otherwise.
 func walkNames(root: URL, skipped: Set<String>, ignored: Set<String>, _ visit: (URL, String) -> Bool) {
   guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
 
+  let rules = ignoreRules(root: root)
+  let base = root.standardizedFileURL.path
+
   for case let url as URL in walk {
     let path = url.standardizedFileURL.path
+    var excluded = ignored.contains(path)
 
-    if skipped.contains(url.lastPathComponent) || ignored.contains(path) {
+    if !rules.isEmpty {
+      let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+      let relative = String(path.dropFirst(base.count + 1))
+      if let rule = rules.last(where: { $0.matches(relative, isFolder: isFolder) }) { excluded = !rule.negated }
+    }
+
+    if skipped.contains(url.lastPathComponent) || excluded {
       walk.skipDescendants()
       continue
     }

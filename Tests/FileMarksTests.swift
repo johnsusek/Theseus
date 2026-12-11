@@ -40,4 +40,40 @@ struct FileMarksTests {
 
     #expect(found == Set(["App", "App/Login", "App/Login/View.swift", "Docs", "Docs/login.md"].map { base.appending(path: $0).path }))
   }
+
+  @Test func ignoreFileBringsBackGitIgnoredFoldersAndLeavesOutMore() throws {
+    let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
+    defer { try? FileManager.default.removeItem(at: base) }
+
+    for path in ["notes/brief.md", "notes/old/brief.log", "build/brief.o", "App/brief.swift", "App/brief.log"] {
+      let file = base.appending(path: path)
+      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data().write(to: file)
+    }
+
+    try "# searchable notes\n!notes/\n*.log\n".write(to: base.appending(path: ".ignore"), atomically: true, encoding: .utf8)
+    let found = matchingPaths("brief", root: base, skipped: [], ignored: Set(["notes", "build"].map { base.appending(path: $0).path }))
+
+    #expect(found == Set(["notes", "notes/brief.md", "App", "App/brief.swift"].map { base.appending(path: $0).path }))
+  }
+
+  @Test func ignorePatternsFollowGitignore() throws {
+    let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: base) }
+
+    try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+    try "/top\nnotes/\ndocs/**/draft.md\nv[0-9].txt\n".write(to: base.appending(path: ".ignore"), atomically: true, encoding: .utf8)
+    let rules = ignoreRules(root: base)
+    let covered = { (path: String, isFolder: Bool) in rules.contains { $0.matches(path, isFolder: isFolder) } }
+
+    #expect(covered("top", false))
+    #expect(!covered("App/top", false))
+    #expect(covered("App/notes", true))
+    #expect(!covered("App/notes", false))
+    #expect(covered("docs/draft.md", false))
+    #expect(covered("docs/a/b/draft.md", false))
+    #expect(!covered("other/draft.md", false))
+    #expect(covered("App/v2.txt", false))
+    #expect(!covered("App/vx.txt", false))
+  }
 }
