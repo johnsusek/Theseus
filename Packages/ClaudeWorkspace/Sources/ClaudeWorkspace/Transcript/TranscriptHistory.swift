@@ -57,6 +57,8 @@ extension Transcript {
     }
   }
 
+  private static let requestRecordPrefix = Data(#"{"type":"api-request"#.utf8)
+
   /// Reshapes a transcript line into the stream-json frame the CLI would have sent. Nil for lines that are not messages,
   /// a compaction's boundary, a turn's duration and the notice lines aside, and for compaction summaries, which the CLI wrote for the model, not the user.
   /// `opensTurn` marks a main-thread prompt, where the previous turn ends: a line with `turnPosition`, or with `origin` in a file that has no `turnPosition`.
@@ -64,6 +66,9 @@ extension Transcript {
   /// A line that is not JSON even after repairing lone surrogates is skipped, as the CLI skips it: one cut off while another process
   /// is still writing it, or the fragment a crash left behind, which the next resume's first line then runs into.
   private static func historyMessage(_ data: Data, parentToolUseId: String?, marksTurns: Bool) throws -> HistoryEntry? {
+    // The CLI's records of its API requests are never messages and can be a sixth of a transcript's bytes, so they are not parsed.
+    if data.starts(with: requestRecordPrefix) { return nil }
+
     var data = data
     let line: JSONValue
 
