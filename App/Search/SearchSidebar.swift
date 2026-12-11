@@ -217,7 +217,7 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     case .turn(let hit):
       if texts[hit.target] == nil { want(hit.target) }
 
-      let snippet = SearchResults.snippet(texts[hit.target] ?? "", words: run.words).text
+      let snippet = texts[hit.target].map { SearchResults.snippet($0, title: hit.title, words: run.words).text } ?? ""
       cell.show(icon: nil, title: run.emphasized(snippet, size: NSFont.smallSystemFontSize, color: .secondaryLabelColor), detail: hit.date.map(Self.date) ?? "")
     }
 
@@ -248,7 +248,7 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
         guard !Task.isCancelled else { return }
 
-        // A turn whose text could not be fetched keeps an empty snippet, so its row does not ask again on every draw.
+        // A turn whose text could not be fetched keeps empty text, so its row does not ask again on every draw.
         for target in targets { texts[target] = found[target] ?? "" }
 
         let rows = IndexSet((0..<outline.numberOfRows).filter { row in

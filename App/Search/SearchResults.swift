@@ -103,22 +103,23 @@ enum SearchResults {
   }
 
   /// About `length` characters of `text` on one line, starting a little before the first typed word that starts a word in it, and
-  /// the ranges of every typed word's matches in what is kept. The text's start when no word matches.
-  static func snippet(_ text: String, words: [String], length: Int = 160) -> (text: String, matches: [Range<String.Index>]) {
-    let line = text.replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
-    let first = words.compactMap { wordStart($0, in: line) }.min()
-    var start = line.startIndex
+  /// the ranges of every typed word's matches in what is kept. From `title` when only the title matches, and empty when neither does.
+  static func snippet(_ text: String, title: String, words: [String], length: Int = 160) -> (text: String, matches: [Range<String.Index>]) {
+    for source in [text, title] {
+      let line = source.replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
+      guard let first = words.compactMap({ wordStart($0, in: line) }).min() else { continue }
 
-    if let first {
-      start = line.index(first, offsetBy: -12, limitedBy: line.startIndex) ?? line.startIndex
+      var start = line.index(first, offsetBy: -12, limitedBy: line.startIndex) ?? line.startIndex
 
       // Starts at a word, unless that would drop the match.
       if start > line.startIndex, let space = line[start..<first].firstIndex(of: " ") { start = line.index(after: space) }
+
+      let end = line.index(start, offsetBy: length, limitedBy: line.endIndex) ?? line.endIndex
+      let cut = (start > line.startIndex ? "\u{2026}" : "") + line[start..<end] + (end < line.endIndex ? "\u{2026}" : "")
+      return (cut, matches(of: words, in: cut))
     }
 
-    let end = line.index(start, offsetBy: length, limitedBy: line.endIndex) ?? line.endIndex
-    let cut = (start > line.startIndex ? "\u{2026}" : "") + line[start..<end] + (end < line.endIndex ? "\u{2026}" : "")
-    return (cut, matches(of: words, in: cut))
+    return ("", [])
   }
 
   /// The ranges of every typed word's matches at a word start in `text`, in order.

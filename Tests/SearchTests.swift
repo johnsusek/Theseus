@@ -109,13 +109,22 @@ struct SearchResultsTests {
 
   @Test func snippetStartsNearTheFirstWordStartMatch() {
     let text = String(repeating: "filler ", count: 30) + "then call showTurn here\nand more"
-    let snippet = SearchResults.snippet(text, words: ["turn"], length: 60)
+    let snippet = SearchResults.snippet(text, title: "Turn order", words: ["turn"], length: 60)
     let matched = snippet.matches.map { String(snippet.text[$0]) }
 
     #expect(snippet.text.hasPrefix("\u{2026}"))
     #expect(snippet.text.contains("showTurn here and more"))
     #expect(matched == ["Turn"])
-    #expect(SearchResults.snippet("no match", words: ["zz"]).text == "no match")
+  }
+
+  @Test func snippetShowsOnlyTextThatMatches() {
+    let titleOnly = SearchResults.snippet("Done. sleep 8 finished.", title: "Hunt for the egg", words: ["hunt"])
+
+    #expect(titleOnly.text == "Hunt for the egg")
+    #expect(titleOnly.matches.map { String(titleOnly.text[$0]) } == ["Hunt"])
+    #expect(SearchResults.snippet("Create hunt.txt in the project", title: "Hunt", words: ["hunt"]).text == "Create hunt.txt in the project")
+    #expect(SearchResults.snippet("Create hunt.txt in the project", title: "Recipes", words: ["zz"]).text == "")
+    #expect(SearchResults.snippet("rehunting", title: "Recipes", words: ["hunt"]).text == "")
   }
 
   @Test func filesMatchEveryWordInTheirName() throws {
