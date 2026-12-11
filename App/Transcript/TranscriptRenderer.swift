@@ -21,8 +21,6 @@ struct TranscriptRenderer {
   var picture: (SentFile, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   /// A file SendUserFile attached, as a card.
   var sentFile: (SentFile) -> NSTextAttachment = { _ in NSTextAttachment() }
-  /// The file a link points at, nil for a web link.
-  var fileOfLink: (Any) -> URL? = { _ in nil }
 
   private var secondary: [NSAttributedString.Key: Any] { [.font: TranscriptStyle.font, .foregroundColor: NSColor.secondaryLabelColor] }
 
@@ -53,44 +51,6 @@ struct TranscriptRenderer {
 
     return paragraphs.joined(terminated: true)
   }
-
-  /// A link to an existing file or folder starts with its Finder icon, as a tab does, and the icon is part of the link. The link sits on
-  /// a chip instead of an underline.
-  private func withFileIcons(_ paragraph: Paragraph) -> Paragraph {
-    let content = NSMutableAttributedString(attributedString: paragraph.content)
-
-    content.enumerateAttribute(.link, in: NSRange(location: 0, length: content.length), options: .reverse) { value, range, _ in
-      guard let value, let file = fileOfLink(value), FileManager.default.fileExists(atPath: file.path) else { return }
-
-      content.removeAttribute(.underlineStyle, range: range)
-      content.addAttribute(.inlineCode, value: NSColor.quaternarySystemFill, range: range)
-      content.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: NSMaxRange(range) - 1, length: 1))
-      var attributes = content.attributes(at: range.location, effectiveRange: nil)
-      let font = attributes[.font] as? NSFont ?? TranscriptStyle.font
-      let side = (font.capHeight + 6).rounded()
-      // Finder icons leave about a sixteenth of their width blank at each side, so the left blank is cut to match the chip's right padding.
-      let trim = (side / 16).rounded()
-      let icon = NSTextAttachment()
-      icon.image = Self.icons[file.path] ?? NSImage(size: NSSize(width: side - trim, height: side), flipped: false) { rect in
-        NSWorkspace.shared.icon(forFile: file.path).draw(in: NSRect(x: -trim, y: 0, width: side, height: side))
-        return true
-      }
-      Self.icons[file.path] = icon.image
-      icon.bounds = NSRect(x: 0, y: ((font.capHeight - side) / 2).rounded(), width: side - trim, height: side)
-      attributes[.attachment] = icon
-      attributes[.kern] = (" " as NSString).size(withAttributes: [.font: font]).width
-      let prefix = NSAttributedString(string: "\u{FFFC}", attributes: attributes)
-      content.insert(prefix, at: range.location)
-
-      if range.location > 0 { content.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: range.location - 1, length: 1)) }
-    }
-
-    var result = paragraph
-    result.content = content
-    return result
-  }
-
-  private static var icons: [String: NSImage] = [:]
 
   /// What a permission card shows of the tool call it asks about.
   func permissionBody(_ body: PermissionPrompt.Body) -> NSAttributedString {
@@ -126,7 +86,7 @@ struct TranscriptRenderer {
 
       return [line(content)]
     case .reply(let text), .thought(let text):
-      return Markdown.paragraphs(text, style: MarkdownStyle(font: TranscriptStyle.font, lineSpacing: TranscriptStyle.lineSpacing, width: columnWidth)).map(withFileIcons)
+      return Markdown.paragraphs(text, style: MarkdownStyle(font: TranscriptStyle.font, lineSpacing: TranscriptStyle.lineSpacing, width: columnWidth))
     case .activity(let text, let since):
       let content = NSMutableAttributedString(attachment: mark())
       content.append(NSAttributedString(string: " \(text)  ", attributes: secondary))
