@@ -135,6 +135,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// A folder opened from Finder or the Dock answers an open Open panel, so the panel goes. A folder that launched the app waits for
   /// the first scan, since its conversation saves records.json and would replace the records the scan has not read yet.
   func application(_ application: NSApplication, open urls: [URL]) {
+    // The Efficiency widget opens `theseus://stats`.
+    if urls.contains(where: { $0.scheme == "theseus" && $0.host() == "stats" }) { showStats(nil) }
+
     let folders = urls.filter(\.hasDirectoryPath)
     guard !folders.isEmpty else { return }
 

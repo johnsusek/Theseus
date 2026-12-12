@@ -122,6 +122,11 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
           NSAllowsLocalNetworking: true
+        # A click on the Efficiency widget opens theseus://stats.
+        CFBundleURLTypes:
+          - CFBundleURLName: net.johnsolo.Theseus
+            CFBundleURLSchemes:
+              - theseus
         CFBundleDocumentTypes:
           - CFBundleTypeName: Folder
             CFBundleTypeRole: Viewer

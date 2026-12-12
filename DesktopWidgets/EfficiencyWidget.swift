@@ -14,6 +14,7 @@ struct EfficiencyWidget: SwiftUI.Widget {
         }
       }
       .containerBackground(.fill.tertiary, for: .widget)
+      .widgetURL(URL(string: "theseus://stats"))
     }
     .configurationDisplayName(LocalizedStringResource.widgetEfficiencyTitle)
     .description(LocalizedStringResource.widgetEfficiencyDescription)
