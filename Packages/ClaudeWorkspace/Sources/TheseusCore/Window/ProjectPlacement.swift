@@ -5,7 +5,7 @@ public struct PlacedWindow: Equatable {
   /// The paths of the projects it holds.
   public var projects: [String]
   public var shown: String
-  /// It shows its projects column or holds more than one project.
+  /// It holds more than one project.
   public var collects: Bool
   public var isLoneScratch = false
 
@@ -42,8 +42,8 @@ public func placement(of project: String, in windows: [PlacedWindow], preferred:
   return .newWindow
 }
 
-/// A project window open at quit: its projects in column order, each with the session it last showed once that had a turn, the one on
-/// screen, whether the column showed, and its frame.
+/// A project window open at quit: its projects in sidebar order, each with the session it last showed once that had a turn, the one on
+/// screen, the paths of its closed project rows, its filters, whether it is a lone Scratch window, and its frame.
 public struct SavedWindow: Codable, Equatable {
   public struct Project: Codable, Equatable {
     public var path: String
@@ -57,13 +57,19 @@ public struct SavedWindow: Codable, Equatable {
 
   public var projects: [Project]
   public var shown: String
-  public var showsProjects: Bool
+  public var collapsed: [String]
+  public var messageAge: Int?
+  public var changedFilesOnly: Bool
+  public var isLoneScratch: Bool
   public var frame: CGRect
 
-  public init(projects: [Project], shown: String, showsProjects: Bool, frame: CGRect) {
+  public init(projects: [Project], shown: String, collapsed: [String] = [], messageAge: Int? = nil, changedFilesOnly: Bool = false, isLoneScratch: Bool = false, frame: CGRect) {
     self.projects = projects
     self.shown = shown
-    self.showsProjects = showsProjects
+    self.collapsed = collapsed
+    self.messageAge = messageAge
+    self.changedFilesOnly = changedFilesOnly
+    self.isLoneScratch = isLoneScratch
     self.frame = frame
   }
 }

@@ -2,12 +2,9 @@ import AppKit
 import Observation
 import TheseusCore
 
-/// A project's sidebar filters and transcript level, shared by its windows and remembered across launches.
+/// A project's transcript level, shared by its windows and remembered across launches.
 @MainActor @Observable
 final class ProjectViewSettings {
-  /// Hours since a session's last message, nil for any time.
-  var messageAge: Int? { didSet { save() } }
-  var changedFilesOnly = false { didSet { save() } }
   var transcriptLevel = TranscriptLevel.normal { didSet { save() } }
   @ObservationIgnored private let key: String
   private static var projects: [String: ProjectViewSettings] = [:]
@@ -23,17 +20,11 @@ final class ProjectViewSettings {
   private init(project: URL) {
     key = "ProjectViewSettings \(project.path)"
     let stored = UserDefaults.standard.dictionary(forKey: key) ?? [:]
-    messageAge = stored["messageAge"] as? Int
-    changedFilesOnly = stored["changedFilesOnly"] as? Bool ?? false
     transcriptLevel = (stored["transcriptLevel"] as? Int).flatMap(TranscriptLevel.init) ?? .normal
   }
 
   private func save() {
-    var stored: [String: Any] = ["changedFilesOnly": changedFilesOnly, "transcriptLevel": transcriptLevel.rawValue]
-
-    if let messageAge { stored["messageAge"] = messageAge }
-
-    UserDefaults.standard.set(stored, forKey: key)
+    UserDefaults.standard.set(["transcriptLevel": transcriptLevel.rawValue], forKey: key)
   }
 }
 
@@ -226,7 +217,7 @@ final class SidebarContainer: NSViewController {
       files?.activate()
       filterBar.setNew(title: String(localized: .filesNewFile), action: #selector(FileSidebar.newFile(_:)), target: files)
       filterBar.show(query: files?.query ?? "", sortMenu: nil) { [unowned self] in
-        (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files?.viewSettings.changedFilesOnly == true)
+        (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files?.filters.changedFilesOnly == true)
       }
     case .triggers:
       filterBar.setNew(title: String(localized: .triggerNew), action: #selector(ProjectWindowController.newTrigger(_:)), target: nil)

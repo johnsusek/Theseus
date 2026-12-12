@@ -49,7 +49,7 @@ func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> 
   }
 }
 
-/// Sort, grouping, filter and row commands for one session list: a project window's sidebar, whose filter is its own and the rest
+/// Sort, grouping, filter and row commands for one session list: a project window's sidebar, whose filter is the window's and the rest
 /// shared by every window, or the sessions popover, which has its own. They apply while a project window is in front.
 @MainActor
 final class SessionListCommands: NSObject, NSMenuItemValidation {
@@ -68,15 +68,15 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
   }
 
   /// A window's sidebar: the shared style with the window's message age.
-  convenience init(sidebar viewSettings: ProjectViewSettings) {
+  convenience init(sidebar filters: WindowFilters) {
     self.init(get: {
       var style = SidebarSettings.shared.style
-      style.messageAge = viewSettings.messageAge
+      style.messageAge = filters.messageAge
       return style
     }, set: { style in
       var shared = style
       shared.messageAge = nil
-      viewSettings.messageAge = style.messageAge
+      filters.messageAge = style.messageAge
 
       if shared != SidebarSettings.shared.style { SidebarSettings.shared.style = shared }
     })
@@ -373,6 +373,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(showNextProject(_:)), #selector(showPreviousProject(_:)): return projects.all.count > 1
     case #selector(closeProject(_:)): return !isLoneScratch
     case #selector(moveToNewWindow(_:)): return !isLoneScratch
+    case #selector(addProjectToWindow(_:)): return !isLoneScratch && window?.attachedSheet == nil
     default: break
     }
 

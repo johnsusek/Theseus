@@ -334,10 +334,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
       guard let first = kept.first else { return nil }
 
-      let isLoneScratch = kept.count == 1 && first.url == workspace.scratchDirectory && !entry.showsProjects
-      let host = ProjectWindowController(app: self, project: first.url, isLoneScratch: isLoneScratch)
+      let host = ProjectWindowController(app: self, project: first.url, isLoneScratch: entry.isLoneScratch && kept.count == 1)
 
       for project in kept { host.hold(project.url).restoreSession = project.session }
+
+      host.sidebar.collapsedProjects = Set(entry.collapsed)
+      host.projects.filters.messageAge = entry.messageAge
+      host.projects.filters.changedFilesOnly = entry.changedFilesOnly
 
       windows.append(host)
       return (host, entry)
@@ -371,8 +374,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         placed.append(frame.origin)
         host.window?.setFrame(frame, display: false)
-
-        if entry.showsProjects { host.restoreProjectsColumn() }
 
         host.window?.makeKeyAndOrderFront(nil)
       }

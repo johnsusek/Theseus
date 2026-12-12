@@ -67,6 +67,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
       item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
       .separator(),
       item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
+      item(.menuFileAddProjectToWindow, #selector(ProjectWindowController.addProjectToWindow(_:)), "o", [.command, .option]),
       submenu(recent),
       .separator(),
       item(.menuFileSave, #selector(Viewer.saveViewerFile(_:)), "s"),
@@ -132,7 +133,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     ]),
     menu(.menuView, [
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "1", [.control]),
-      item(.menuViewShowProjects, #selector(ProjectSplitController.toggleProjects(_:)), "s", [.command, .option]),
       .separator(),
       item(.sidebarSessions, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.rawValue),
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.rawValue),

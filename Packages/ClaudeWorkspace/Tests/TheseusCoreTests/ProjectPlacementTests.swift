@@ -55,7 +55,7 @@ struct ProjectPlacementTests {
   }
 
   @Test func savedWindowsKeepEveryProject() throws {
-    let saved = SavedWindow(projects: [.init(path: lib, session: "one"), .init(path: app, session: nil)], shown: app, showsProjects: true, frame: CGRect(x: 1, y: 2, width: 3, height: 4))
+    let saved = SavedWindow(projects: [.init(path: lib, session: "one"), .init(path: app, session: nil)], shown: app, collapsed: [lib], messageAge: 4, changedFilesOnly: true, frame: CGRect(x: 1, y: 2, width: 3, height: 4))
     let decoded = try JSONDecoder().decode(SavedWindow.self, from: JSONEncoder().encode(saved))
 
     #expect(decoded == saved)

@@ -3,20 +3,56 @@ import ClaudeWorkspace
 import QuartzCore
 import TheseusCore
 
-/// A sidebar section's header row. One object per title, so the outline view sees the same item across reloads.
+/// A sidebar section's header row. One object per key (the title, after its project's path in a window's sidebar), so the outline
+/// view sees the same item across reloads and closing a section in one project leaves the others open.
 private final class SidebarHeader {
   let title: String
+  let key: String
 
-  init(_ title: String) { self.title = title }
+  init(_ title: String, key: String) {
+    self.title = title
+    self.key = key
+  }
 }
 
-/// A conversation window's sidebar, with subsessions under their parent. A plain click or Return opens a single selection.
+/// A project's row in a window's sidebar, over its sections and conversations. One object per project path, kept across reloads.
+private final class SidebarProjectRow {
+  let path: String
+  var entry: ProjectEntry
+
+  init(_ entry: ProjectEntry) {
+    path = entry.path.standardizedFileURL.path
+    self.entry = entry
+  }
+}
+
+/// A project a window's sidebar lists: its row and its root sessions.
+struct SidebarProject {
+  let entry: ProjectEntry
+  let roots: [Session]
+}
+
+/// What a project row's context menu or + button asks the window to do, besides Reveal in Finder, which the sidebar does itself.
+enum ProjectRowCommand: Int {
+  case newConversation, moveToNewWindow, close
+}
+
+/// A conversation window's sidebar, with subsessions under their parent. A window's sidebar nests the conversations under a row per
+/// project; the sessions popover lists one project's flat. A plain click or Return opens a single selection.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   /// Posted when the listed sessions change.
   static let listChanged = Notification.Name("SessionSidebarListChanged")
+  private static let projectRowType = NSPasteboard.PasteboardType("net.johnsolo.theseus.project-row")
   var onOpen: (Session) -> Void = { _ in }
   /// A title typed in a row; empty goes back to the CLI's own.
   var onRename: (Session, String) -> Void = { _, _ in }
+  var onProjectCommand: (ProjectRowCommand, URL) -> Void = { _, _ in }
+  /// A project row dragged before another's, or to the end when that is nil.
+  var onMoveProject: (_ moved: URL, _ before: URL?) -> Void = { _, _ in }
+  /// Runs after a project row opens or closes.
+  var onCollapseProjects: () -> Void = {}
+  /// The paths of the project rows that are closed. New projects start open.
+  var collapsedProjects: Set<String> = []
   /// The session whose title is being edited in its row; the rows hold still until the edit ends.
   private var renaming: Session?
   /// The style of the latest `show`, which a rename ending applies.
@@ -24,28 +60,38 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// The list lost keyboard focus, so rows it held in place may move.
   var onBlur: () -> Void = {}
   weak var commandTarget: AnyObject?
-  /// The session of the conversation beside the sidebar, which the selection returns to.
+  /// The session of the conversation beside the sidebar, which the selection returns to. A new one opens the rows holding it.
   weak var current: Session? {
     // The conversation re-sets this on every refresh; re-selecting each time would scroll the list back while someone browses it.
-    didSet { if current !== oldValue, !outline.isFocused { selectCurrent() } }
+    didSet {
+      guard current !== oldValue else { return }
+
+      revealsCurrent = true
+      if !outline.isFocused { selectCurrent() }
+    }
   }
+  /// The conversation on screen changed and its row has not been opened since, as at launch before the rows are built.
+  private var revealsCurrent = false
   private let outline = SidebarOutlineView()
   private var style = SidebarStyle()
   /// The outline's effective row size style when the rows were last built.
   private var rowSize = NSTableView.RowSizeStyle.default
   private var roots: [Session] = []
+  /// The projects a window's sidebar lists, nil for a flat list of `roots`.
+  private var projects: [SidebarProject]?
   /// Text from the filter field; only sessions whose title or last prompt contains it list.
   var query = "" {
-    didSet { if query != oldValue { show(roots, style: style) } }
+    didSet { if query != oldValue { rebuild(style) } }
   }
-  /// The top-level rows: section headers, or sessions when the list has no headers.
+  /// The top-level rows: project rows, else section headers, or sessions when the list has no headers.
   private var rows: [AnyObject] = []
-  /// The sessions under each header, and the subsessions under each session.
-  private var nested: [ObjectIdentifier: [Session]] = [:]
+  /// The rows under each project and header, and the subsessions under each session.
+  private var nested: [ObjectIdentifier: [AnyObject]] = [:]
   private var headers: [String: SidebarHeader] = [:]
+  private var projectRows: [String: SidebarProjectRow] = [:]
   /// Parents the user closed, by session id; every other parent opens when the rows are rebuilt.
   private var collapsed: Set<String> = []
-  /// Section titles the user closed.
+  /// Section keys the user closed.
   private var collapsedSections: Set<String> = []
   private var isReloading = false
   /// The filter text the rows were last built for. Rows a new filter adds or drops appear at once; others animate.
@@ -101,6 +147,10 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       pointer = PointerSelection(outline) { [unowned self] row in
         if outline.item(atRow: row) is Session { outline.selectRowIndexes([row], byExtendingSelection: false) }
       }
+    } else {
+      outline.registerForDraggedTypes([Self.projectRowType])
+      outline.draggingDestinationFeedbackStyle = .gap
+      outline.setDraggingSourceOperationMask(.move, forLocal: true)
     }
 
     let scroll = NSScrollView()
@@ -111,28 +161,67 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     view = scroll
   }
 
-  /// Lists `roots` and their subsessions in `style`. The rows are rebuilt only when the list or the
-  /// style changes; otherwise the visible cells refresh in place. While the list has focus its selection stays where the arrows put it.
+  /// Lists `roots` and their subsessions in `style`, flat, as the sessions popover does.
   func show(_ roots: [Session], style: SidebarStyle) {
-    var rows: [AnyObject] = []
     self.roots = roots
+    projects = nil
+    rebuild(style)
+  }
+
+  /// Lists each project's row with its conversations under it in `style`.
+  func show(projects: [SidebarProject], style: SidebarStyle) {
+    self.projects = projects
+    rebuild(style)
+  }
+
+  /// The rows of `layout`'s sections: a header per titled section over its sessions, keyed after `key`, or the sessions alone.
+  private func sectionRows(_ layout: SidebarLayout, key: String, into nested: inout [ObjectIdentifier: [AnyObject]]) -> [AnyObject] {
+    var items: [AnyObject] = []
+
+    for section in layout.sections {
+      guard let title = section.title else {
+        items += section.sessions as [AnyObject]
+        continue
+      }
+
+      let header = headers[key + title] ?? SidebarHeader(title, key: key + title)
+      headers[header.key] = header
+      nested[ObjectIdentifier(header)] = section.sessions
+      items.append(header)
+    }
+
+    return items
+  }
+
+  /// Rebuilds the rows only when the list or the style changes; otherwise the visible cells refresh in place. While the list has focus
+  /// its selection stays where the arrows put it.
+  private func rebuild(_ style: SidebarStyle) {
     requestedStyle = style
 
     guard renaming == nil else { return }
 
-    let layout = sidebarLayout(roots, style: style, query: query, now: .now, topics: GeneralSettings.shared.usesClaudeHelpers ? { SidebarTopics.shared.topics(for: $0) } : nil)
-    var nested = layout.children
+    let topics: (([Session]) -> [String: String])? = GeneralSettings.shared.usesClaudeHelpers ? { SidebarTopics.shared.topics(for: $0) } : nil
+    var rows: [AnyObject] = []
+    var nested: [ObjectIdentifier: [AnyObject]] = [:]
 
-    for section in layout.sections {
-      guard let title = section.title else {
-        rows += section.sessions as [AnyObject]
-        continue
+    if let projects {
+      let entries = Dictionary(projects.map { ($0.entry.path.standardizedFileURL.path, $0.entry) }) { first, _ in first }
+
+      for listed in projectLayouts(projects.map { ($0.entry.path, $0.roots) }, style: style, query: query, now: .now, topics: topics) {
+        let path = listed.project.standardizedFileURL.path
+        guard let entry = entries[path] else { continue }
+
+        let row = projectRows[path] ?? SidebarProjectRow(entry)
+        row.entry = entry
+        projectRows[path] = row
+        nested.merge(listed.layout.children.mapValues { $0 as [AnyObject] }) { first, _ in first }
+        nested[ObjectIdentifier(row)] = sectionRows(listed.layout, key: path + "\n", into: &nested)
+        rows.append(row)
       }
-
-      let header = headers[title] ?? SidebarHeader(title)
-      headers[title] = header
-      nested[ObjectIdentifier(header)] = section.sessions
-      rows.append(header)
+    } else {
+      let layout = sidebarLayout(roots, style: style, query: query, now: .now, topics: topics)
+      nested = layout.children.mapValues { $0 as [AnyObject] }
+      rows = sectionRows(layout, key: "", into: &nested)
     }
 
     let size = outline.effectiveRowSizeStyle
@@ -142,7 +231,11 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard !unchanged else { return refreshCells(style: style, size: size) }
 
     let selected = Set(selectedSessions.map(\.id))
-    let animates = !self.rows.isEmpty && style == self.style && size == rowSize && query == builtQuery
+    // The row animation mixes up the rows under a project row that moves, so a new order of projects reloads instead.
+    let projectOrder = { (items: [AnyObject]) in items.compactMap { $0 as? SidebarProjectRow }.map(\.path) }
+    let kept = Set(projectOrder(self.rows))
+    let reordered = projectOrder(rows).filter(kept.contains) != projectOrder(self.rows).filter(Set(projectOrder(rows)).contains)
+    let animates = !self.rows.isEmpty && style == self.style && size == rowSize && query == builtQuery && !reordered
     let oldRows = self.rows
     let oldNested = self.nested
     let newNested = nested
@@ -179,12 +272,19 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.selectRowIndexes(visibleSelection, byExtendingSelection: false)
   }
 
-  /// Shows the visible sessions' current state in their cells and fixes the heights of rows whose text changed.
+  /// Shows the visible sessions' and projects' current state in their cells and fixes the heights of rows whose text changed.
   private func refreshCells(style: SidebarStyle, size: NSTableView.RowSizeStyle) {
     var resized = IndexSet()
 
     for row in 0..<outline.numberOfRows {
-      guard let session = outline.item(atRow: row) as? Session else { continue }
+      let item = outline.item(atRow: row)
+
+      if let project = item as? SidebarProjectRow {
+        (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? ProjectCell).map { showProject(project, in: $0) }
+        continue
+      }
+
+      guard let session = item as? Session else { continue }
 
       if outline.rect(ofRow: row).height - outline.intercellSpacing.height != SidebarCell.height(style, size, session) { resized.insert(row) }
 
@@ -194,34 +294,72 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if !resized.isEmpty { outline.noteHeightOfRows(withIndexesChanged: resized) }
   }
 
-  /// Opens every header and parent among `items` and below them, except the ones the user closed.
+  /// A project row shows its status strip only while it is closed; open, its conversations carry their own marks.
+  private func showProject(_ project: SidebarProjectRow, in cell: ProjectCell) {
+    cell.show(project.entry, isCurrent: nil, showsMarks: !outline.isItemExpanded(project))
+    cell.onNew = { [unowned self] in onProjectCommand(.newConversation, URL(filePath: project.path, directoryHint: .isDirectory)) }
+  }
+
+  /// Opens every project, header and parent among `items` and below them, except the ones the user closed.
   private func expand(_ items: [AnyObject]) {
     for item in items {
-      guard let shown = nested[ObjectIdentifier(item)] else { continue }
+      guard let shown = nested[ObjectIdentifier(item)], !shown.isEmpty else { continue }
 
       if let session = item as? Session, collapsed.contains(session.id) { continue }
 
-      if let header = item as? SidebarHeader, collapsedSections.contains(header.title) { continue }
+      if let header = item as? SidebarHeader, collapsedSections.contains(header.key) { continue }
+
+      if let project = item as? SidebarProjectRow, collapsedProjects.contains(project.path) { continue }
 
       outline.expandItem(item)
       expand(shown)
     }
   }
 
+  /// The project row and section header that hold `root`, outermost first.
+  private func containers(of root: Session) -> [AnyObject] {
+    for row in rows {
+      let children = nested[ObjectIdentifier(row)] ?? []
+
+      if children.contains(where: { $0 === root }) { return [row] }
+
+      if let header = children.first(where: { nested[ObjectIdentifier($0)]?.contains { $0 === root } == true }) { return [row, header] }
+    }
+
+    return []
+  }
+
+  /// Opens the rows holding `session`: its project, its section and its parents.
+  private func open(around session: Session) {
+    var ancestors: [AnyObject] = []
+    var root = session
+
+    while let parent = root.parent {
+      ancestors.insert(parent, at: 0)
+      root = parent
+    }
+
+    for item in containers(of: root) + ancestors { outline.expandItem(item) }
+  }
+
+  /// Selects the conversation on screen. A newly shown one opens the closed project or section holding it; after that, rows the
+  /// user closes stay closed.
   func selectCurrent() {
     guard isViewLoaded else { return }
 
     guard let current else { return outline.deselectAll(nil) }
 
-    var ancestors: [Session] = []
-    var ancestor = current.parent
+    if revealsCurrent {
+      open(around: current)
+      revealsCurrent = outline.row(forItem: current) < 0
+    } else {
+      var ancestor = current.parent
 
-    while let parent = ancestor {
-      ancestors.insert(parent, at: 0)
-      ancestor = parent.parent
+      while let parent = ancestor {
+        outline.expandItem(parent)
+        ancestor = parent.parent
+      }
     }
-
-    for parent in ancestors { outline.expandItem(parent) }
 
     let row = outline.row(forItem: current)
 
@@ -231,14 +369,9 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.scrollRowToVisible(row)
   }
 
-  /// Edits `session`'s title in its row, opening its parents first; false when the list doesn't show it.
+  /// Edits `session`'s title in its row, opening the rows holding it first; false when the list doesn't show it.
   func beginRename(_ session: Session) -> Bool {
-    var ancestor = session.parent
-
-    while let parent = ancestor {
-      outline.expandItem(parent)
-      ancestor = parent.parent
-    }
+    open(around: session)
 
     let row = outline.row(forItem: session)
 
@@ -271,7 +404,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     if let session, title != session.rowTitle { onRename(session, title) }
 
-    show(roots, style: requestedStyle)
+    rebuild(requestedStyle)
   }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -282,9 +415,19 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     return true
   }
 
+  /// A click on a project row opens or closes it, except on its disclosure triangle or + button, which do their own.
   @objc private func clickRow(_ sender: Any?) {
-    let modifiers = NSApp.currentEvent?.modifierFlags ?? []
+    let event = NSApp.currentEvent
+    let modifiers = event?.modifierFlags ?? []
     let row = outline.clickedRow
+
+    if row >= 0, let project = outline.item(atRow: row) as? SidebarProjectRow, let event, let holder = outline.superview {
+      let point = outline.convert(event.locationInWindow, from: nil)
+
+      guard !outline.frameOfOutlineCell(atRow: row).contains(point), !(outline.hitTest(holder.convert(event.locationInWindow, from: nil)) is NSButton) else { return }
+
+      return outline.isItemExpanded(project) ? outline.collapseItem(project) : outline.expandItem(project)
+    }
 
     guard modifiers.isDisjoint(with: [.command, .shift, .control]), row >= 0, outline.isRowSelected(row) else { return }
 
@@ -327,6 +470,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     menu.removeAllItems()
     let row = outline.clickedRow
 
+    if row >= 0, let project = outline.item(atRow: row) as? SidebarProjectRow { return addProjectItems(to: menu, for: project) }
+
     guard row >= 0, let session = outline.item(atRow: row) as? Session else { return }
 
     let selected = outline.isRowSelected(row) ? selectedSessions : [session]
@@ -367,6 +512,34 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     stop.representedObject = selected
   }
 
+  private func addProjectItems(to menu: NSMenu, for project: SidebarProjectRow) {
+    let folder = URL(filePath: project.path, directoryHint: .isDirectory)
+
+    for (title, command) in [(String(localized: .conversationNew), ProjectRowCommand.newConversation), (String(localized: .projectMoveToNewWindow), .moveToNewWindow), (String(localized: .menuFileCloseProject), .close)] {
+      let item = menu.addItem(withTitle: title, action: #selector(runProjectCommand(_:)), keyEquivalent: "")
+      item.target = self
+      item.tag = command.rawValue
+      item.representedObject = folder
+    }
+
+    menu.addItem(.separator())
+    let reveal = menu.addItem(withTitle: String(localized: .changesReveal), action: #selector(revealProject(_:)), keyEquivalent: "")
+    reveal.target = self
+    reveal.representedObject = folder
+  }
+
+  @objc private func runProjectCommand(_ sender: NSMenuItem) {
+    guard let folder = sender.representedObject as? URL, let command = ProjectRowCommand(rawValue: sender.tag) else { return }
+
+    onProjectCommand(command, folder)
+  }
+
+  @objc private func revealProject(_ sender: NSMenuItem) {
+    guard let folder = sender.representedObject as? URL else { return }
+
+    NSWorkspace.shared.activateFileViewerSelecting([folder])
+  }
+
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
     guard let item else { return rows.count }
 
@@ -380,22 +553,32 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 
   func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
-    nested[ObjectIdentifier(item as AnyObject)] != nil
+    nested[ObjectIdentifier(item as AnyObject)]?.isEmpty == false
   }
 
   func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
 
+  /// Only sessions select; a click on a project row or header keeps the selection as it was.
   func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
-    IndexSet(indexes.filter { outlineView.item(atRow: $0) is Session })
+    let sessions = IndexSet(indexes.filter { outlineView.item(atRow: $0) is Session })
+    return sessions.isEmpty && !indexes.isEmpty ? outlineView.selectedRowIndexes : sessions
   }
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
+    if item is SidebarProjectRow { return sidebarMetrics(rowSize).rowHeight }
+
     guard let session = item as? Session else { return 26 }
 
     return SidebarCell.height(style, rowSize, session)
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+    if let project = item as? SidebarProjectRow {
+      let cell = outlineView.makeView(withIdentifier: ProjectCell.identifier, owner: nil) as? ProjectCell ?? ProjectCell()
+      showProject(project, in: cell)
+      return cell
+    }
+
     if let header = item as? SidebarHeader {
       let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
       cell.textField?.stringValue = header.title
@@ -411,20 +594,79 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
   func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: style.responseLines > 0, isMenu: isMenu) : nil }
 
-  func outlineViewItemDidExpand(_ notification: Notification) {
-    guard !isReloading else { return }
+  // MARK: Reordering projects
 
-    let item = notification.userInfo?["NSObject"]
-    if let session = item as? Session { collapsed.remove(session.id) }
-    if let header = item as? SidebarHeader { collapsedSections.remove(header.title) }
+  func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
+    guard let project = item as? SidebarProjectRow else { return nil }
+
+    let written = NSPasteboardItem()
+    written.setString(project.path, forType: Self.projectRowType)
+    return written
   }
 
-  func outlineViewItemDidCollapse(_ notification: Notification) {
+  /// Project rows drop only between project rows: before a project row when over its upper half, else after it, and after a project
+  /// when over its contents.
+  func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
+    guard info.draggingSource as? NSOutlineView === outline, info.draggingPasteboard.string(forType: Self.projectRowType) != nil else { return [] }
+
+    guard var top = item as AnyObject? else {
+      if index == NSOutlineViewDropOnItemIndex { outlineView.setDropItem(nil, dropChildIndex: rows.count) }
+
+      return .move
+    }
+
+    while let parent = outlineView.parent(forItem: top) as AnyObject? { top = parent }
+
+    guard let position = rows.firstIndex(where: { $0 === top }) else { return [] }
+
+    let row = outlineView.row(forItem: top)
+    let isUpperHalf = item as AnyObject? === top && outlineView.convert(info.draggingLocation, from: nil).y < outlineView.rect(ofRow: row).midY
+    outlineView.setDropItem(nil, dropChildIndex: isUpperHalf ? position : position + 1)
+    return .move
+  }
+
+  func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+    guard item == nil, let path = info.draggingPasteboard.string(forType: Self.projectRowType) else { return false }
+
+    let before = rows.indices.contains(index) ? rows[index] as? SidebarProjectRow : nil
+    let after = index > 0 && rows.indices.contains(index - 1) ? rows[index - 1] as? SidebarProjectRow : nil
+
+    guard before?.path != path, after?.path != path else { return false }
+
+    // Reloading inside the drop leaves the dragged row's old place hidden, so the move waits for the drag to end.
+    let moved = URL(filePath: path, directoryHint: .isDirectory)
+    let target = before.map { URL(filePath: $0.path, directoryHint: .isDirectory) }
+    Task { @MainActor in onMoveProject(moved, target) }
+    return true
+  }
+
+  func outlineViewItemDidExpand(_ notification: Notification) { noteDisclosure(notification, closed: false) }
+
+  func outlineViewItemDidCollapse(_ notification: Notification) { noteDisclosure(notification, closed: true) }
+
+  private func noteDisclosure(_ notification: Notification, closed: Bool) {
+    let item = notification.userInfo?["NSObject"]
+
+    if let project = item as? SidebarProjectRow {
+      let row = outline.row(forItem: project)
+
+      if row >= 0, let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? ProjectCell { showProject(project, in: cell) }
+    }
+
     guard !isReloading else { return }
 
-    let item = notification.userInfo?["NSObject"]
-    if let session = item as? Session { collapsed.insert(session.id) }
-    if let header = item as? SidebarHeader { collapsedSections.insert(header.title) }
+    if let session = item as? Session { toggle(&collapsed, session.id, closed) }
+
+    if let header = item as? SidebarHeader { toggle(&collapsedSections, header.key, closed) }
+
+    if let project = item as? SidebarProjectRow {
+      toggle(&collapsedProjects, project.path, closed)
+      onCollapseProjects()
+    }
+  }
+
+  private func toggle(_ set: inout Set<String>, _ key: String, _ isIn: Bool) {
+    if isIn { set.insert(key) } else { set.remove(key) }
   }
 }
 
@@ -478,6 +720,11 @@ private final class SidebarOutlineView: NSOutlineView {
   override func selectAll(_ sender: Any?) {
     let sessions = IndexSet((0..<numberOfRows).filter { item(atRow: $0) is Session })
     selectRowIndexes(sessions, byExtendingSelection: false)
+  }
+
+  /// Only project rows drag; a drag that starts on any other row would hide its cell and move nothing.
+  override func canDragRows(with rowIndexes: IndexSet, at mouseDownPoint: NSPoint) -> Bool {
+    rowIndexes.allSatisfy { item(atRow: $0) is SidebarProjectRow } && super.canDragRows(with: rowIndexes, at: mouseDownPoint)
   }
 
   override func keyDown(with event: NSEvent) {

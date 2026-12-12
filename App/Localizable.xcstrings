@@ -1178,6 +1178,17 @@
         }
       }
     },
+    "menu.file.addProjectToWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Project to Window…"
+          }
+        }
+      }
+    },
     "menu.file.close": {
       "extractionState": "manual",
       "localizations": {
@@ -2025,17 +2036,6 @@
         }
       }
     },
-    "menu.view.hideProjects": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Projects"
-          }
-        }
-      }
-    },
     "menu.view.hideViewer": {
       "extractionState": "manual",
       "localizations": {
@@ -2175,17 +2175,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Previous Project"
-          }
-        }
-      }
-    },
-    "menu.view.showProjects": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Projects"
           }
         }
       }
