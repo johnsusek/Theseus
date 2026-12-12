@@ -41,5 +41,5 @@ func sideQuery<Answer: Decodable>(_ instructions: String, sessions: [Session], s
   encoder.outputFormatting = [.withoutEscapingSlashes]
   let lines = try sessions.map { String(decoding: try encoder.encode(SessionDigest($0)), as: UTF8.self) }
   let prompt = ([instructions, ""] + lines).joined(separator: "\n")
-  return try await ClaudeCLI(installation: installation, workingDirectory: .temporaryDirectory).query(prompt, system: system, schema: schema, as: type)
+  return try await ClaudeCLI(installation: installation).query(prompt, system: system, schema: schema, as: type)
 }
