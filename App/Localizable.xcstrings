@@ -1640,6 +1640,17 @@
         }
       }
     },
+    "planUsage.suggestionsPaused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prompt suggestions disabled because you are near your plan limit"
+          }
+        }
+      }
+    },
     "settings.promptSuggestions": {
       "extractionState": "manual",
       "localizations": {

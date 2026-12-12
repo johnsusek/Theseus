@@ -76,6 +76,9 @@ struct PlanMeter {
   /// Whether a limit is used up, which turns the plan usage gauge into a red disc. Rounded as the popover rounds, so it agrees with a row reading 100%.
   var isFull: Bool { limits.contains { $0.percent.rounded() >= 100 } }
 
+  /// Whether a limit is past its warning threshold, where the CLI stops sending prompt suggestions.
+  var isNearLimit: Bool { limits.contains { $0.severity != "normal" } }
+
   var header: String { plan.map { String(localized: .planUsageHeaderPlan(plan: $0)) } ?? String(localized: .planUsageHeader) }
 
   /// "5-hour limit 76%, Weekly all models 29%"

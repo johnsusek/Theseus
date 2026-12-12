@@ -28,6 +28,13 @@ final class MeterListController: NSViewController {
     }
   }
 
+  /// A line under the meters.
+  var note: String? {
+    didSet {
+      if note != oldValue, isViewLoaded { build() }
+    }
+  }
+
   /// The popover's margins. Settings, whose form row has its own, sets them to zero.
   var insets = NSEdgeInsets(top: 16, left: 18, bottom: 18, right: 18)
 
@@ -106,6 +113,13 @@ final class MeterListController: NSViewController {
 
       add(column)
     }
+
+    guard let note else { return }
+
+    let line = NSTextField(wrappingLabelWithString: note)
+    line.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    line.textColor = .secondaryLabelColor
+    add(line)
   }
 
   /// A line whose first view takes the slack, so it sits at the leading edge and the rest at the trailing edge.

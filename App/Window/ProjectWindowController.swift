@@ -529,6 +529,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
         list.header = meter.header
         list.rows = meter.rows()
+        list.note = GeneralSettings.shared.promptSuggestions && meter.isNearLimit ? String(localized: .planUsageSuggestionsPaused) : nil
       }
 
       popover.show(relativeTo: gauge.bounds, of: gauge, preferredEdge: .minY)
