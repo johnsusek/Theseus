@@ -1,6 +1,6 @@
 import Foundation
 
-/// Folds a transcript into per-day counters. It keeps only turn-scoped state, so a whole file is refolded whenever it changes.
+/// Folds a transcript into per-day counters. A fold's state carries over, so a transcript that grew is folded from where it stopped.
 enum TranscriptStats {
   /// Longer gaps inside a turn are sleep or a lost connection, not work.
   static let gapCap: Double = 30 * 60
@@ -11,38 +11,89 @@ enum TranscriptStats {
     var workingDirectory: String?
   }
 
-  private struct OpenTurn {
+  struct OpenTurn: Codable, Sendable {
     var day: String
     var seconds: Double = 0
     var broken = false
   }
 
-  static func fold(_ file: URL, calendar: Calendar) throws -> Fold {
-    fold(try Data(contentsOf: file, options: .alwaysMapped), isAgent: file.deletingLastPathComponent().lastPathComponent == "subagents", calendar: calendar)
+  struct Call: Codable, Sendable {
+    var name: String
+    var command: String?
   }
 
-  /// Agent transcripts count toward tokens and tools but not turns, time, prompts or sessions, since the parent's turn stays open while they run.
-  static func fold(_ data: Data, isAgent: Bool, calendar: Calendar) -> Fold {
-    var fold = Fold()
-    let marksTurns = data.range(of: Data(#""turnPosition":"#.utf8)) != nil
+  /// Where a fold stopped: the bytes folded, which end at a line break, the counters so far, the turn still open and the calls
+  /// whose results have not come yet.
+  struct State: Codable, Sendable {
+    var isAgent: Bool
+    var offset = 0
+    var marksTurns = false
+    var days: [String: DayStats] = [:]
+    var workingDirectory: String?
     var countedMessages: Set<String> = []
-    var calls: [String: (name: String, command: String?)] = [:]
+    var calls: [String: Call] = [:]
     var turn: OpenTurn?
     var previous: Date?
     var firstDay: String?
     var entrypoint: String?
 
-    func closeTurn() {
-      guard let open = turn else { return }
+    init(isAgent: Bool) { self.isAgent = isAgent }
 
-      fold.days[open.day, default: DayStats()].turnSeconds.append(open.seconds)
+    /// The counters with the open turn closed and the session counted.
+    var fold: Fold {
+      var days = days
 
-      if !open.broken { fold.days[open.day, default: DayStats()].longestRunSeconds = max(fold.days[open.day]?.longestRunSeconds ?? 0, open.seconds) }
+      if let turn { TranscriptStats.close(turn, into: &days) }
 
-      turn = nil
+      if !isAgent, let firstDay { days[firstDay, default: DayStats()].sessions[entrypoint ?? "", default: 0] += 1 }
+
+      return Fold(days: days, workingDirectory: workingDirectory)
+    }
+  }
+
+  static let turnMarker = Data(#""turnPosition":"#.utf8)
+
+  /// Folds the lines `file` gained since `saved`, or the whole file when there is no saved state, it shrank, or it began marking turns.
+  static func fold(_ file: URL, from saved: State?, calendar: Calendar) throws -> State {
+    let data = try Data(contentsOf: file, options: .alwaysMapped)
+
+    if let saved, saved.offset <= data.count {
+      let added = data[saved.offset...]
+
+      if saved.marksTurns || added.range(of: turnMarker) == nil { return fold(added, into: saved, calendar: calendar) }
     }
 
-    for line in data.split(separator: 0x0A) {
+    return fold(data, into: State(isAgent: file.deletingLastPathComponent().lastPathComponent == "subagents"), calendar: calendar)
+  }
+
+  static func fold(_ data: Data, isAgent: Bool, calendar: Calendar) -> Fold { fold(data, into: State(isAgent: isAgent), calendar: calendar).fold }
+
+  private static func close(_ open: OpenTurn, into days: inout [String: DayStats]) {
+    days[open.day, default: DayStats()].turnSeconds.append(open.seconds)
+
+    if !open.broken { days[open.day, default: DayStats()].longestRunSeconds = max(days[open.day]?.longestRunSeconds ?? 0, open.seconds) }
+  }
+
+  /// Agent transcripts count toward tokens and tools but not turns, time, prompts or sessions, since the parent's turn stays open while
+  /// they run. Only whole lines are folded; a line still being written waits for the next fold.
+  static func fold(_ data: Data, into state: State, calendar: Calendar) -> State {
+    var fold = state
+    guard let end = data.lastIndex(of: 0x0A) else { return fold }
+
+    let lines = data[..<end]
+    let isAgent = fold.isAgent
+    fold.offset = end + 1
+    fold.marksTurns = fold.marksTurns || lines.range(of: turnMarker) != nil
+    let marksTurns = fold.marksTurns
+
+    func closeTurn() {
+      guard let open = fold.turn else { return }
+
+      close(open, into: &fold.days)
+      fold.turn = nil
+    }
+
+    for line in lines.split(separator: 0x0A) {
       guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let date = timestamp(row["timestamp"]) else { continue }
 
       let day = DayStats.key(date, calendar: calendar)
@@ -54,15 +105,15 @@ enum TranscriptStats {
 
       if fold.workingDirectory == nil, let cwd = row["cwd"] as? String { fold.workingDirectory = cwd }
 
-      if firstDay == nil { firstDay = day }
+      if fold.firstDay == nil { fold.firstDay = day }
 
-      if entrypoint == nil { entrypoint = row["entrypoint"] as? String }
+      if fold.entrypoint == nil { fold.entrypoint = row["entrypoint"] as? String }
 
       if type == "system", row["subtype"] as? String == "compact_boundary" { count { $0.compactions += 1 } }
 
       if type == "assistant", row["isApiErrorMessage"] as? Bool == true { count { $0.apiErrors += 1 } }
 
-      if type == "assistant", let id = message?["id"] as? String, let model = message?["model"] as? String, model != "<synthetic>", countedMessages.insert(id).inserted, let usage = message?["usage"] as? [String: Any] {
+      if type == "assistant", let id = message?["id"] as? String, let model = message?["model"] as? String, model != "<synthetic>", fold.countedMessages.insert(id).inserted, let usage = message?["usage"] as? [String: Any] {
         let speed = usage["speed"] as? String
         count { day in
           day.tokens[model, default: DayStats.Tokens()].add(DayStats.Tokens(
@@ -87,7 +138,7 @@ enum TranscriptStats {
           guard let id = block["id"] as? String, let name = block["name"] as? String else { continue }
 
           let input = block["input"] as? [String: Any]
-          calls[id] = (name, input?["command"] as? String)
+          fold.calls[id] = Call(name: name, command: input?["command"] as? String)
           count { day in
             day.tools[name, default: DayStats.ToolCounts()].calls += 1
 
@@ -113,7 +164,7 @@ enum TranscriptStats {
         if decision?["decision"] as? String == "reject", decision?["source"] as? String == "user_reject" { count { $0.rejections += 1 } }
 
         for result in results {
-          let call = (result["tool_use_id"] as? String).flatMap { calls[$0] }
+          let call = (result["tool_use_id"] as? String).flatMap { fold.calls[$0] }
           let failed = result["is_error"] as? Bool == true
 
           count { day in
@@ -136,7 +187,7 @@ enum TranscriptStats {
         if let toolResult { count { countLines(toolResult, into: &$0) } }
 
         // A call made before the session was resumed sits in another file, so its command is unknown here.
-        let call = (results.first?["tool_use_id"] as? String).flatMap { calls[$0] }
+        let call = (results.first?["tool_use_id"] as? String).flatMap { fold.calls[$0] }
 
         if decidedByUser, !isQuestionAnswer, call?.name != "AskUserQuestion" {
           count { day in
@@ -148,6 +199,10 @@ enum TranscriptStats {
             day.askedCommands[call.name == "Bash" ? call.command.map(commandKey) ?? call.name : call.name, default: 0] += 1
           }
         }
+
+        for result in results {
+          if let id = result["tool_use_id"] as? String { fold.calls[id] = nil }
+        }
       }
 
       guard !isAgent else { continue }
@@ -157,8 +212,8 @@ enum TranscriptStats {
 
       if isTurnLine, Transcript.opensTurn(type: type, hasTurnPosition: row["turnPosition"] != nil, origin: (row["origin"] as? [String: Any])?["kind"] as? String, marksTurns: marksTurns) {
         closeTurn()
-        turn = OpenTurn(day: day)
-        previous = date
+        fold.turn = OpenTurn(day: day)
+        fold.previous = date
         count { day in
           day.turns += 1
 
@@ -167,33 +222,30 @@ enum TranscriptStats {
         continue
       }
 
-      if turn != nil, let last = previous {
+      if fold.turn != nil, let last = fold.previous {
         let gap = max(date.timeIntervalSince(last), 0)
 
         // Time spent waiting on the user's answer is theirs, not the turn's.
-        if decidedByUser || isQuestionAnswer || gap > gapCap { turn?.broken = true }
+        if decidedByUser || isQuestionAnswer || gap > gapCap { fold.turn?.broken = true }
 
         if !decidedByUser, !isQuestionAnswer {
           let seconds = min(gap, gapCap)
-          turn?.seconds += seconds
+          fold.turn?.seconds += seconds
           let start = DayStats.key(last, calendar: calendar)
           fold.days[start, default: DayStats()].workingSeconds += seconds
           fold.days[start, default: DayStats()].hours[calendar.component(.hour, from: last)] += seconds
         }
       }
 
-      previous = date
+      fold.previous = date
     }
-
-    closeTurn()
-
-    if !isAgent, let firstDay { fold.days[firstDay, default: DayStats()].sessions[entrypoint ?? "", default: 0] += 1 }
 
     return fold
   }
 
-  nonisolated(unsafe) static let commitPattern = /\bgit\b[^|;&]*\bcommit\b/
-  nonisolated(unsafe) static let pushPattern = /\bgit\b[^|;&]*\bpush\b/
+  // `git`, its global options (`-C dir`, `-c key=value`, `--no-pager`), then the subcommand, unless the command is a dry run.
+  nonisolated(unsafe) static let commitPattern = /\bgit(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+commit\b(?![^|;&]*--dry-run)/
+  nonisolated(unsafe) static let pushPattern = /\bgit(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+push\b(?![^|;&]*(?:--dry-run|\s-n\b))/
   nonisolated(unsafe) static let pullRequestPattern = /\bgh\s+pr\s+create\b/
 
   /// Lines from an edit's patch, a Bash edit's hunks, or a created file's content.

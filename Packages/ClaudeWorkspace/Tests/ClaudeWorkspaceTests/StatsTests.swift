@@ -11,7 +11,7 @@ import Testing
   }()
 
   func lines(_ rows: [[String: Any]]) -> Data {
-    Data(rows.map { String(data: try! JSONSerialization.data(withJSONObject: $0), encoding: .utf8)! }.joined(separator: "\n").utf8)
+    Data(rows.map { String(data: try! JSONSerialization.data(withJSONObject: $0), encoding: .utf8)! + "\n" }.joined().utf8)
   }
 
   func prompt(_ time: String) -> [String: Any] {
@@ -73,6 +73,36 @@ import Testing
   @Test func commandKeyDropsLeadingCd() {
     #expect(TranscriptStats.commandKey("cd ~/Code/x && npm run build --watch") == "npm run")
     #expect(TranscriptStats.commandKey("  ls") == "ls")
+  }
+
+  @Test func gitPatternsMatchTheSubcommandOnly() {
+    for command in ["git commit -m x", "cd ~/Code/x && git -C app commit -am x", "git --no-pager -c user.name=me commit"] { #expect(command.contains(TranscriptStats.commitPattern), "\(command)") }
+
+    for command in ["git log --grep commit", "git commit --dry-run", "git show HEAD | grep commit", "legit commit"] { #expect(!command.contains(TranscriptStats.commitPattern), "\(command)") }
+
+    for command in ["git push", "git push -u origin main", "git -C app push --tags"] { #expect(command.contains(TranscriptStats.pushPattern), "\(command)") }
+
+    for command in ["git stash push -m wip", "git push --dry-run", "git push -n origin main"] { #expect(!command.contains(TranscriptStats.pushPattern), "\(command)") }
+  }
+
+  @Test func resumedFoldMatchesWholeFold() throws {
+    let call = ["type": "tool_use", "id": "toolu_1", "name": "Bash", "input": ["command": "git push"]] as [String: Any]
+    let first = lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:05Z", id: "msg_1", content: [call])])
+    let second = lines([result("2026-12-01T10:00:20Z", toolUseId: "toolu_1"), reply("2026-12-01T10:00:30Z", id: "msg_1"), reply("2026-12-01T10:00:40Z", id: "msg_2")])
+    let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).jsonl")
+    defer { try? FileManager.default.removeItem(at: file) }
+
+    // The first fold sees a line still being written, which waits for the next.
+    try (first + second.prefix(10)).write(to: file)
+    let saved = try TranscriptStats.fold(file, from: nil, calendar: calendar)
+    #expect(saved.offset == first.count)
+
+    try (first + second).write(to: file)
+    let resumed = try TranscriptStats.fold(file, from: saved, calendar: calendar)
+    let whole = TranscriptStats.fold(first + second, isAgent: false, calendar: calendar)
+    #expect(resumed.fold.days == whole.days)
+    #expect(resumed.fold.days["2026-12-01"]?.pushes == 1)
+    #expect(resumed.calls.isEmpty)
   }
 
   @Test func efficiencyUsesSevenDaysAndFourteenDaySeries() {

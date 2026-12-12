@@ -10,7 +10,7 @@ import Testing
   }()
 
   func lines(_ rows: [[String: Any]]) -> Data {
-    Data(rows.map { String(data: try! JSONSerialization.data(withJSONObject: $0), encoding: .utf8)! }.joined(separator: "\n").utf8)
+    Data(rows.map { String(data: try! JSONSerialization.data(withJSONObject: $0), encoding: .utf8)! + "\n" }.joined().utf8)
   }
 
   func fold(_ rows: [[String: Any]], isAgent: Bool = false) -> DayStats {

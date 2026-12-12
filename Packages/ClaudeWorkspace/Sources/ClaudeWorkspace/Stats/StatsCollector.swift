@@ -5,8 +5,8 @@ import os
 
 private let log = Logger(subsystem: "net.johnsolo.Theseus", category: "stats")
 
-/// Keeps per-day counters for every transcript under the CLI's projects folder, refolding a file only when its size or modification
-/// date changed, and builds the widgets' snapshot and the Stats window's report from them. Each transcript's counters are saved in
+/// Keeps per-day counters for every transcript under the CLI's projects folder, folding the lines a file gained when its size or
+/// modification date changed, and builds the widgets' snapshot and the Stats window's report from them. Each transcript's counters are saved in
 /// `folder/files`, so a relaunch rescans nothing that has not changed, and a transcript deleted since still counts. The agent and the
 /// app each run one over the same folder; a record the other process already wrote is used instead of refolding.
 public actor StatsCollector {
@@ -17,6 +17,8 @@ public actor StatsCollector {
     /// The project's path, after the worktree rule; empty when the transcript records no working directory.
     var project: String
     var days: [String: DayStats]
+    /// Where the fold stopped; a record without one refolds its whole transcript when that changes.
+    var state: TranscriptStats.State?
   }
 
   private let recordsFolder: URL
@@ -56,7 +58,7 @@ public actor StatsCollector {
     return ReportBuilder.report(projects, today: now, calendar: calendar)
   }
 
-  /// Refolds the transcripts modified in the report's 84 days whose size or modification date changed.
+  /// Folds what changed in the transcripts modified in the report's 84 days whose size or modification date changed.
   private func update(now: Date, calendar: Calendar, progress: (@Sendable (Int, Int) -> Void)?) {
     let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
     let since = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -ReportBuilder.historyDays, to: now) ?? now)
@@ -86,12 +88,13 @@ public actor StatsCollector {
       }
 
       do {
-        let fold = try TranscriptStats.fold(entry.file, calendar: calendar)
+        let state = try TranscriptStats.fold(entry.file, from: records[path]?.state, calendar: calendar)
+        let fold = state.fold
         let project = fold.workingDirectory.map { directory in
           let url = URL(filePath: directory, directoryHint: .isDirectory)
           return (Workspace.worktree(of: url)?.project ?? url).standardizedFileURL.path
         }
-        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", days: fold.days)
+        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", days: fold.days, state: state)
         records[path] = record
         try save(record)
       } catch {
