@@ -53,15 +53,16 @@ public enum WorkspaceTrust {
 
   /// The nearest folder at or above `folder` holding `.git`, which is a folder in a repository and a file in a worktree.
   static func gitRoot(of folder: URL) -> URL? {
-    var candidate = canonical(folder)
+    var path = canonical(folder).path
 
+    // Walks paths, not URLs: a directory URL at the root has the parent `/../`, so comparing URLs never ends.
     while true {
-      if FileManager.default.fileExists(atPath: candidate.appending(path: ".git").path) { return candidate }
+      if FileManager.default.fileExists(atPath: (path as NSString).appendingPathComponent(".git")) { return URL(filePath: path, directoryHint: .isDirectory) }
 
-      let parent = candidate.deletingLastPathComponent()
-      if parent.path == candidate.path { return nil }
+      let parent = (path as NSString).deletingLastPathComponent
+      if parent == path { return nil }
 
-      candidate = parent
+      path = parent
     }
   }
 }
