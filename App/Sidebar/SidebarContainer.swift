@@ -70,9 +70,7 @@ final class SidebarContainer: NSViewController {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
   /// None in a Scratch window, which has no sidebar.
-  var files: FileSidebar? {
-    didSet { replaceFiles(oldValue) }
-  }
+  let files: FileSidebar?
   let triggers: TriggerSidebar
   let search = SearchSidebar()
   let commands: SessionListCommands
@@ -84,8 +82,9 @@ final class SidebarContainer: NSViewController {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, triggers: TriggerSidebar, commands: SessionListCommands) {
+  init(sessions: SessionSidebar, files: FileSidebar?, triggers: TriggerSidebar, commands: SessionListCommands) {
     self.sessions = sessions
+    self.files = files
     self.triggers = triggers
     self.commands = commands
     super.init(nibName: nil, bundle: nil)
@@ -160,22 +159,6 @@ final class SidebarContainer: NSViewController {
     filterBar.isHidden = !shows
     (shows ? listsToEdge : listsAboveBar).isActive = false
     (shows ? listsAboveBar : listsToEdge).isActive = true
-  }
-
-  /// The new files take over the old ones' filter text.
-  private func replaceFiles(_ old: FileSidebar?) {
-    guard files !== old else { return }
-
-    old?.view.removeFromSuperview()
-    old?.removeFromParent()
-    guard isViewLoaded else { return }
-
-    if let files {
-      files.query = old?.query ?? ""
-      place(files)
-    }
-
-    showKind()
   }
 
   @objc private func pick(_ sender: NSButton) {

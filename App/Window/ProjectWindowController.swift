@@ -87,7 +87,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.container.triggers.commandTarget = self
     split.container.search.run = searchRun
     split.container.search.onFocusField = { [unowned self] in chrome?.focusSearch() }
-    split.showFiles(in: isScratch ? nil : project)
     files?.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
@@ -620,7 +619,6 @@ final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
   private static let placedSidebarKey = "PlacedSidebar"
-  private let project: URL
   let hasSidebar: Bool
   let sidebar = SessionSidebar()
   let viewSettings: ProjectViewSettings
@@ -635,12 +633,12 @@ final class ProjectSplitController: NSSplitViewController {
   private var filteredByUncommitted = false
 
   init(project: URL, hasSidebar: Bool, servers: WindowServers, runner: PreviewServers) {
-    self.project = project
     self.hasSidebar = hasSidebar
     slot = ConversationSlot(servers: servers, runner: runner)
     viewSettings = ProjectViewSettings.of(project)
     uncommitted = UncommittedFiles(root: project)
-    container = SidebarContainer(sessions: sidebar, triggers: TriggerSidebar(), commands: SessionListCommands(sidebar: viewSettings))
+    let files = hasSidebar ? FileSidebar(root: project, viewSettings: viewSettings, git: uncommitted) : nil
+    container = SidebarContainer(sessions: sidebar, files: files, triggers: TriggerSidebar(), commands: SessionListCommands(sidebar: viewSettings))
     sidebarItem = NSSplitViewItem(sidebarWithViewController: container)
     contentItem = NSSplitViewItem(viewController: slot)
     super.init(nibName: nil, bundle: nil)
@@ -686,13 +684,6 @@ final class ProjectSplitController: NSSplitViewController {
   }
 
   func shows(_ kind: SidebarKind) -> Bool { hasSidebar && !sidebarItem.isCollapsed && container.kind == kind }
-
-  /// Lists `root`'s files in the sidebar, or none while it is nil.
-  func showFiles(in root: URL?) {
-    guard root?.standardizedFileURL.path != container.files?.rootPath else { return }
-
-    container.files = root.map { FileSidebar(root: $0, viewSettings: viewSettings, git: $0.standardizedFileURL == project ? uncommitted : UncommittedFiles(root: $0)) }
-  }
 
   /// Shows `kind`'s list, opening the sidebar first when it is closed.
   func showSidebar(_ kind: SidebarKind) {
