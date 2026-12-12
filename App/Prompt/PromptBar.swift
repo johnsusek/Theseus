@@ -30,7 +30,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
   /// While a turn runs the pickers' titles fade.
   var isBusy = false {
-    didSet { for picker in [mode, model, effort] { picker.dims = isBusy } }
+    didSet { if isBusy != oldValue { showPicks() } }
   }
 
   /// Nil hides the pickers and the bolt: another app has the session open.
@@ -90,7 +90,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
       button.contentTintColor = .secondaryLabelColor
     }
 
-    for picker in [mode, model, effort] { picker.pickerMenu.delegate = self }
+    for popUp in [mode, model, effort] { popUp.menu?.delegate = self }
 
     // The model's name gives way first when the field is narrow.
     model.setContentCompressionResistancePriority(.init(1), for: .horizontal)
@@ -98,12 +98,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     let leading = NSStackView(views: [attach, model, effort, fast, mode])
     let trailing = NSStackView(views: [meter, usage, send])
 
-    // Pickers overhang their alignment rects, so they sit flush and overlap in their padding. The bolt is wide enough to keep its
-    // glyph clear of a neighbor's capsule, and the trailing inset keeps the last capsule inside the stack.
-    leading.spacing = 0
-    leading.setCustomSpacing(6, after: attach)
-    leading.edgeInsets.right = PromptPicker.overhang
-    fast.widthAnchor.constraint(equalToConstant: 20).isActive = true
+    leading.spacing = 6
     trailing.spacing = 8
 
     for stack in [leading, trailing] {
@@ -126,12 +121,17 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("PromptBar is built in code") }
 
-  private static func pullDown(_ kind: SessionMenu, label: LocalizedStringResource) -> PromptPicker {
-    let picker = PromptPicker()
-    picker.tag = kind.rawValue
-    picker.setAccessibilityLabel(String(localized: label))
-    picker.toolTip = String(localized: label)
-    return picker
+  /// A borderless pull-down whose title is its menu's first item.
+  private static func pullDown(_ kind: SessionMenu, label: LocalizedStringResource) -> NSPopUpButton {
+    let popUp = NSPopUpButton(frame: .zero, pullsDown: true)
+    popUp.isBordered = false
+    popUp.tag = kind.rawValue
+    popUp.addItem(withTitle: "")
+    popUp.setAccessibilityLabel(String(localized: label))
+    popUp.toolTip = String(localized: label)
+    (popUp.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
+    (popUp.cell as? NSPopUpButtonCell)?.lineBreakMode = .byTruncatingTail
+    return popUp
   }
 
   @objc private func toggleThresholdColors() { GeneralSettings.shared.usageThresholdColors.toggle() }
@@ -144,9 +144,9 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
-    guard let picker = [mode, model, effort].first(where: { $0.pickerMenu === menu }), let kind = SessionMenu(rawValue: picker.tag) else { return }
+    guard let popUp = [mode, model, effort].first(where: { $0.menu === menu }), let kind = SessionMenu(rawValue: popUp.tag), let title = menu.items.first else { return }
 
-    menu.items = menuItems(kind)
+    menu.items = [title] + menuItems(kind)
   }
 
   /// Only the main window's Bypass has color.
@@ -174,9 +174,13 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     for control in [mode, model, effort] { control.isEnabled = picks.canPick }
   }
 
-  private func title(_ picker: PromptPicker, _ title: String?, color: NSColor) {
-    picker.isHidden = title == nil
-    picker.title = title ?? ""
-    picker.titleColor = color
+  /// While a turn runs the titles fade; the pull-downs still open.
+  private func title(_ popUp: NSPopUpButton, _ title: String?, color: NSColor) {
+    let color = isBusy ? color.withAlphaComponent(0.5) : color
+    popUp.isHidden = title == nil
+    popUp.contentTintColor = color
+    popUp.itemArray.first?.attributedTitle = NSAttributedString(string: title ?? "", attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: color])
+    popUp.synchronizeTitleAndSelectedItem()
+    popUp.invalidateIntrinsicContentSize()
   }
 }
