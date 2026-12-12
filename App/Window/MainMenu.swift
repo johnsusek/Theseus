@@ -246,6 +246,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     submenu(move),
     .separator(),
     item(.menuWindowArtifacts, #selector(AppDelegate.showArtifacts(_:)), "a", [.command, .shift]),
+    item(.menuWindowStats, #selector(AppDelegate.showStats(_:))),
     .separator(),
     item(.menuWindowBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
   ]

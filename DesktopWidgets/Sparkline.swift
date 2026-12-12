@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /// A line through daily values, oldest on the left, scaled between their minimum and maximum. A day with no value breaks the line,
 /// and the last day gets a dot.

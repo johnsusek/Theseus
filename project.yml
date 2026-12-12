@@ -72,6 +72,8 @@ targets:
       # highlight.js with every grammar, built by scripts/update-highlight.sh, for the transcript.
       - path: App/Highlight
         buildPhase: resources
+      # The Stats window draws the widgets' sparkline.
+      - path: DesktopWidgets/Sparkline.swift
       # The trigger agent's launchd plist, which SMAppService registers from the bundle.
       - path: Agent/net.johnsolo.Theseus.agent.plist
         buildPhase:
