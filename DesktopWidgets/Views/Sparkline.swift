@@ -3,10 +3,12 @@ import WidgetKit
 
 /// A line through daily values, oldest on the left, scaled between their minimum and maximum. A day with no value breaks the line,
 /// and the last day gets a dot.
-struct Sparkline: View {
+package struct Sparkline: View {
   let values: [Double?]
 
-  var body: some View {
+  package init(values: [Double?]) { self.values = values }
+
+  package var body: some View {
     GeometryReader { geometry in
       let points = points(in: geometry.size)
 

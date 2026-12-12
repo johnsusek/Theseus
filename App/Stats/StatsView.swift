@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 import SwiftUI
+import WidgetViews
 
 /// The Stats page: the Pace table, the stat groups, then the breakdowns for the period picked in the toolbar.
 struct StatsView: View {

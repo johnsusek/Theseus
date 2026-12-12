@@ -1,6 +1,7 @@
 import Foundation
 import StatsSnapshot
 import WidgetKit
+import WidgetViews
 import os
 
 private let widgetLog = Logger(subsystem: "net.johnsolo.Theseus", category: "widgets")
