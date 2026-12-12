@@ -7,9 +7,9 @@ import TheseusCore
 /// loads the typed address, and Escape closes the list.
 @MainActor
 final class AddressFileSearch: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-  private let popover = NSPopover()
-  private let table = PickTableView()
-  private let scroll = NSScrollView()
+  private let results = SearchResultsPopover(table: PickTableView())
+  private var table: PickTableView { results.table }
+  private var popover: NSPopover { results.popover }
   private var files: [URL] = []
   private var search: Task<Void, Never>?
   /// The git-ignored paths, read once per edit of the field.
@@ -17,35 +17,16 @@ final class AddressFileSearch: NSObject, NSTableViewDataSource, NSTableViewDeleg
   private weak var strip: TabStrip?
   private var root: () -> URL = { URL(filePath: "/") }
   private var open: (URL) -> Void = { _ in }
-  private static let width = 460.0
   private static let limit = 12
-  private static let rowHeight = 28.0
 
   func attach(to strip: TabStrip, root: @escaping () -> URL, open: @escaping (URL) -> Void) {
     self.strip = strip
     self.root = root
     self.open = open
 
-    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("file"))
-    column.resizingMask = .autoresizingMask
-    table.addTableColumn(column)
-    table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-    table.headerView = nil
-    table.style = .inset
-    table.backgroundColor = .clear
-    table.refusesFirstResponder = true
     table.dataSource = self
     table.delegate = self
     table.onPick = { [unowned self] row in pick(row) }
-    scroll.documentView = table
-    scroll.hasVerticalScroller = true
-    scroll.drawsBackground = false
-
-    let controller = NSViewController()
-    controller.view = scroll
-    popover.contentViewController = controller
-    popover.behavior = .semitransient
-    popover.animates = false
 
     strip.onFieldChange = { [unowned self] text in typed(text) }
     strip.fieldCommand = { [unowned self] command in handle(command) }
@@ -66,12 +47,12 @@ final class AddressFileSearch: NSObject, NSTableViewDataSource, NSTableViewDeleg
     let ignored = ignored ?? Task { await gitIgnoredPaths(root: root) }
     self.ignored = ignored
 
-    search = Task { [weak self, skipped = FileSidebar.skippedNames] in
+    search = Task { [weak self] in
       try? await Task.sleep(for: .milliseconds(100))
       let skip = await ignored.value
       guard !Task.isCancelled else { return }
 
-      let found = await Task.detached { matchingFiles(query, root: root, skipped: skipped, ignored: skip) }.value
+      let found = await Task.detached { matchingFiles(query, root: root, ignored: skip) }.value
       guard !Task.isCancelled, let self else { return }
 
       show(Array(found.prefix(Self.limit)))
@@ -84,17 +65,10 @@ final class AddressFileSearch: NSObject, NSTableViewDataSource, NSTableViewDeleg
 
     guard !found.isEmpty, let field = strip?.fieldView, field.window != nil else { return popover.close() }
 
-    popover.contentSize = NSSize(width: Self.width, height: Double(found.count) * Self.rowHeight + 12)
-    select(0)
+    results.fit(rows: found.count)
+    results.select(0)
 
     if !popover.isShown { popover.show(relativeTo: field.bounds, of: field, preferredEdge: .minY) }
-  }
-
-  private func select(_ row: Int) {
-    guard row >= 0 else { return table.deselectAll(nil) }
-
-    table.selectRowIndexes([row], byExtendingSelection: false)
-    table.scrollRowToVisible(row)
   }
 
   private func handle(_ command: Selector) -> Bool {
@@ -102,9 +76,9 @@ final class AddressFileSearch: NSObject, NSTableViewDataSource, NSTableViewDeleg
 
     switch command {
     case #selector(NSResponder.moveDown(_:)):
-      select(min(table.selectedRow + 1, files.count - 1))
+      results.select(min(table.selectedRow + 1, files.count - 1))
     case #selector(NSResponder.moveUp(_:)):
-      select(table.selectedRow - 1)
+      results.select(table.selectedRow - 1)
     case #selector(NSResponder.insertNewline(_:)):
       guard table.selectedRow >= 0 else { return false }
 
@@ -134,7 +108,7 @@ final class AddressFileSearch: NSObject, NSTableViewDataSource, NSTableViewDeleg
   /// The field keeps the keyboard, so the popover is never key; the selection still draws in the accent color.
   func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { EmphasizedRowView() }
 
-  func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat { Self.rowHeight }
+  func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat { results.rowHeight }
 
   func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
     let identifier = NSUserInterfaceItemIdentifier("addressFile")

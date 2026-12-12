@@ -24,7 +24,6 @@ final class FileNode {
 /// and Space shows the selection in Quick Look, which follows the selection. Files git has changes to carry a dot, as do the folders holding them, and
 /// git-ignored and hidden items are dimmed.
 final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
-  static let skippedNames: Set<String> = [".git", ".DS_Store"]
   let root: URL
   let rootPath: String
   let viewSettings: ProjectViewSettings
@@ -174,7 +173,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
   private func apply(_ entries: [DirectoryEntry], to path: String) {
     let old = Dictionary((listings[path] ?? []).map { ($0.path, $0) }) { first, _ in first }
-    let fresh = entries.filter { !Self.skippedNames.contains($0.url.lastPathComponent) }.map { entry in
+    let fresh = entries.filter { !skippedFileNames.contains($0.url.lastPathComponent) }.map { entry in
       let node = old[entry.url.standardizedFileURL.path] ?? FileNode(entry)
       node.entry = entry
       return node
@@ -311,11 +310,11 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       return reloadFiltered()
     }
 
-    search = Task { [weak self, root, ignored, skipped = Self.skippedNames] in
+    search = Task { [weak self, root, ignored] in
       try? await Task.sleep(for: .milliseconds(150))
       guard !Task.isCancelled else { return }
 
-      let found = await Task.detached { matchingPaths(query, root: root, skipped: skipped, ignored: ignored) }.value
+      let found = await Task.detached { matchingPaths(query, root: root, ignored: ignored) }.value
       guard !Task.isCancelled, let self else { return }
 
       matches = found

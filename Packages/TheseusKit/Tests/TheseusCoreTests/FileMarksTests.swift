@@ -37,7 +37,7 @@ struct FileMarksTests {
       try Data().write(to: file)
     }
 
-    let found = matchingPaths("login", root: base, skipped: [".git"], ignored: [base.appending(path: "build").path])
+    let found = matchingPaths("login", root: base, ignored: [base.appending(path: "build").path])
 
     #expect(found == Set(["App", "App/Login", "App/Login/View.swift", "Docs", "Docs/login.md"].map { base.appending(path: $0).path }))
   }
@@ -46,13 +46,13 @@ struct FileMarksTests {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
     defer { try? FileManager.default.removeItem(at: base) }
 
-    for path in ["App/Login/View.swift", "App/Deep/Nested/Login.swift", "Docs/old-login.md", "build/Login.o"] {
+    for path in ["App/Login/View.swift", "App/Deep/Nested/Login.swift", "Docs/old-login.md", "build/Login.o", ".git/login"] {
       let file = base.appending(path: path)
       try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
       try Data().write(to: file)
     }
 
-    let found = matchingFiles("login", root: base, skipped: [], ignored: [base.appending(path: "build").path])
+    let found = matchingFiles("login", root: base, ignored: [base.appending(path: "build").path])
 
     #expect(found.map(\.standardizedFileURL.path) == ["App/Deep/Nested/Login.swift", "Docs/old-login.md"].map { base.appending(path: $0).path })
   }
