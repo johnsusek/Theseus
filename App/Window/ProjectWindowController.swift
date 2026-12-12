@@ -72,7 +72,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
-    sidebar.onBlur = { [unowned self] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
+    sidebar.onBlur = { [unowned app] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
     sidebar.commandTarget = self
     sidebar.onRename = { [unowned self] in commitRename($0, to: $1) }
     split.container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }

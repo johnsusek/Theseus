@@ -722,10 +722,10 @@ private final class SidebarCell: NSTableCellView {
     let color: NSColor?
 
     switch status {
-    case .waiting: color = .systemOrange
-    case .working: color = .systemGray
-    case .idle where isFailedAgent: color = .systemRed
-    case .unread, .idle: color = session.isUnread ? .systemBlue : nil
+    case .waiting: color = StatusMark.waiting.color
+    case .working: color = StatusMark.running.color
+    case .idle where isFailedAgent: color = StatusMark.failed.color
+    case .unread, .idle: color = session.isUnread ? StatusMark.unread.color : nil
     }
 
     dot.isHidden = color == nil

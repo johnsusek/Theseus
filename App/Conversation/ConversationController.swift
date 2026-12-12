@@ -102,8 +102,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return FileManager.default.fileExists(atPath: target.path) ? target : FilePaths.inSubfolder(target, of: folder) ?? target
     }
     content.transcript.fileActions.window = { [unowned self] in window }
-    content.transcript.fileActions.revealInSidebar = { [unowned self] url in host.revealInSidebar(url) }
-    content.transcript.fileActions.sidebarHolds = { [unowned self] url in host.files.holds(url) }
+    connectSidebar(to: content.transcript.fileActions)
     content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
@@ -134,6 +133,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     content.prompt.draft = Drafts.text(for: draftId)
+  }
+
+  func connectSidebar(to actions: FileActions) {
+    actions.revealInSidebar = { [unowned self] url in host.revealInSidebar(url) }
+    actions.sidebarHolds = { [unowned self] url in host.files.holds(url) }
   }
 
   /// A conversation keeps its draft under its session's id once it has sent a prompt; before that, under its project's.

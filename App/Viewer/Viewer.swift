@@ -56,8 +56,7 @@ final class Viewer: NSObject {
     fileActions.beginRename = { [unowned self] url in viewController.beginRename(url) }
     // A new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }
-    fileActions.revealInSidebar = { [unowned self] url in conversation.host.revealInSidebar(url) }
-    fileActions.sidebarHolds = { [unowned self] url in conversation.host.files.holds(url) }
+    conversation.connectSidebar(to: fileActions)
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(sidebarListChanged), name: SessionSidebar.listChanged, object: nil)
