@@ -538,7 +538,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing.
   func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer) }
 
-  /// The breadcrumbs name the project and the conversation on screen; the hidden window title names the conversation for the Window menu.
+  /// The window title names the conversation on screen, as do the breadcrumbs when added.
   private func retitle() {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let icon = folderIcon(project)
