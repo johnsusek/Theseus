@@ -10,25 +10,11 @@ enum SidebarStatus: Int, CaseIterable, Codable {
 
   @MainActor
   init(_ session: Session) {
-    if session.agent != nil {
-      self = session.isAgentRunning ? .working : .idle
-    } else if let owner = session.owner {
-      if owner.status == "waiting" {
-        self = .waiting
-      } else {
-        self = owner.isBusy ? .working : .idle
-      }
-    } else if let live = session.live, live.isRunning {
-      if session.request != nil || live.state == .requiresAction {
-        self = .waiting
-      } else {
-        self = live.state == .running ? .working : .idle
-      }
-    } else {
-      self = .idle
+    switch session.activityState {
+    case .waiting: self = .waiting
+    case .working: self = .working
+    case .idle: self = !session.isArchived && ranksUnread(session) ? .unread : .idle
     }
-
-    if self == .idle && !session.isArchived && ranksUnread(session) { self = .unread }
   }
 }
 

@@ -7,6 +7,10 @@ public enum RowStatus {
   case waiting, failed, running, finished, closed
 }
 
+public enum SessionActivityState {
+  case waiting, working, idle
+}
+
 /// What a waiting session asks for, which decides the control that answers it.
 public enum RequestKind {
   case permission, question, plan
@@ -24,27 +28,41 @@ extension Session {
   /// The oldest request the running process waits on.
   public var request: PermissionRequest? { live?.isRunning == true ? live?.pendingPermissions.first : nil }
 
-  /// Closed without a process; finished once a process, here or in another app, is up and idle; failed when the last turn failed or the process died.
-  public var rowStatus: RowStatus {
-    if agent != nil {
-      if isAgentRunning { return .running }
-
-      return agentTask?.status == .failed ? .failed : .closed
-    }
+  public var activityState: SessionActivityState {
+    if agent != nil { return isAgentRunning ? .working : .idle }
 
     if let owner {
       if owner.status == "waiting" { return .waiting }
 
-      return owner.isBusy ? .running : .finished
+      return owner.isBusy ? .working : .idle
     }
+
+    guard let live, live.isRunning else { return .idle }
+
+    if request != nil || live.state == .requiresAction { return .waiting }
+
+    return live.state == .running ? .working : .idle
+  }
+
+  /// Closed without a process; finished once a process, here or in another app, is up and idle; failed when the last turn failed or the process died.
+  public var rowStatus: RowStatus {
+    let activity = activityState
+
+    if agent != nil {
+      if activity == .working { return .running }
+
+      return agentTask?.status == .failed ? .failed : .closed
+    }
+
+    if activity == .waiting { return .waiting }
+
+    if owner != nil { return activity == .working ? .running : .finished }
 
     guard let live else { return lastTurnStatus == .failed ? .failed : .closed }
 
-    if live.isRunning, request != nil || live.state == .requiresAction { return .waiting }
-
     if live.exit.map({ $0.failure != nil || ($0.code ?? 0) != 0 }) == true || lastTurnStatus == .failed { return .failed }
 
-    if live.isRunning, live.state == .running { return .running }
+    if activity == .working { return .running }
 
     return live.isRunning ? .finished : .closed
   }

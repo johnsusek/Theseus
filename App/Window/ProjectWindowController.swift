@@ -391,7 +391,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     sessionPopover.open(sessionPicker) { popover in
       sessionPicker.prepare(current: current?.session)
-      refreshSidebar()
+      refreshSidebar(populatingPicker: true)
       present(popover, at: chrome?.crumbs.map(\.session))
       sessionPicker.list.trackPress()
     }
@@ -484,11 +484,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// The sidebar lists the project's sessions as the sidebar style says, subsessions under their parent, and the sessions popover
   /// lists them in its own style.
-  private func refreshSidebar() {
+  private func refreshSidebar(populatingPicker: Bool = false) {
     guard !isClosed, !isScratch else { return }
 
     let style = split.container.commands.style
-    let pickerStyle = SidebarSettings.shared.shownPickerStyle
 
     // Ages, date groups and the message-age filter all move with the clock.
     if sidebarTicker == nil {
@@ -501,7 +500,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.show(roots, style: style)
     split.container.triggers.show(triggers, agentOn: app.triggers.agentStatus == .enabled)
 
-    if sessionPicker.isViewLoaded { sessionPicker.show(roots, style: pickerStyle) }
+    if populatingPicker || sessionPopover.popover?.isShown == true {
+      sessionPicker.show(roots, style: SidebarSettings.shared.shownPickerStyle)
+    }
   }
 
   /// Shows the Files sidebar with `url` selected, opening the folders that hold it.
