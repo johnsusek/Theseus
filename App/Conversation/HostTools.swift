@@ -57,8 +57,6 @@ enum HostTools {
       return target
     }
 
-    func isWorking(_ session: Session) -> Bool { session.live.map { $0.isRunning && $0.state != .idle } == true || session.owner?.isBusy == true || session.isAgentRunning }
-
     let path: [String: JSONValue] = ["path": ["type": "string", "description": "Absolute, or relative to the working directory."]]
     let pane: [String: JSONValue] = ["pane": ["type": "string", "enum": .array(ProjectWindowController.Pane.allCases.map { .string($0.rawValue) })]]
 
@@ -203,7 +201,7 @@ enum HostTools {
         guard !others.isEmpty else { return "No other conversations." }
 
         return HostToolResult(others.map { other in
-          let marks = [isWorking(other) ? "working" : "idle", other.isArchived ? "archived" : nil, other.isPinned ? "pinned" : nil].compactMap { $0 }
+          let marks = [other.isWorkingForTools ? "working" : "idle", other.isArchived ? "archived" : nil, other.isPinned ? "pinned" : nil].compactMap { $0 }
           return "- \(other.id): \(other.rowTitle) (\(marks.joined(separator: ", ")); last active \(other.lastActive.formatted(.iso8601)))"
         }.joined(separator: "\n"))
       },
@@ -212,7 +210,7 @@ enum HostTools {
         guard let app else { throw ToolFailure("Theseus is quitting.") }
         guard !target.isArchived else { return "\(target.rowTitle) is already archived." }
         guard !target.isPinned else { throw ToolFailure("\(target.rowTitle) is pinned, so it stays until the user unpins it.") }
-        guard target === session || !isWorking(target) else { throw ToolFailure("\(target.rowTitle) is still working; archive it once it is idle.") }
+        guard target === session || !target.isWorkingForTools else { throw ToolFailure("\(target.rowTitle) is still working; archive it once it is idle.") }
 
         try app.workspace.setArchived(target, true)
         return "Archived \(target.rowTitle)."
@@ -334,7 +332,7 @@ private func keepAwake(_ session: Session, reason: String) throws {
   awakeSessions.insert(id)
 
   Task { @MainActor [weak session] in
-    repeat { try? await Task.sleep(for: .seconds(30)) } while session.map { $0.live.map { $0.state != .idle } == true || $0.isAgentRunning } == true
+    repeat { try? await Task.sleep(for: .seconds(30)) } while session?.shouldStayAwake == true
 
     IOPMAssertionRelease(assertion)
     awakeSessions.remove(id)

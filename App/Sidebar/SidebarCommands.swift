@@ -169,7 +169,7 @@ extension ProjectWindowController: NSMenuItemValidation {
   /// The first unread session after the one on screen in this window's sidebar, wrapping around, then the first in each other
   /// project window's sidebar, front to back.
   private var nextUnread: (Session, ProjectWindowController)? {
-    let listed = sidebar.listedSessions
+    let listed = listedSessions
     let start = listed.firstIndex { $0 === current?.session }.map { $0 + 1 } ?? 0
 
     if let session = (listed[start...] + listed[..<start]).first(where: \.isUnread) { return (session, self) }
@@ -177,7 +177,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     let others = NSApp.orderedWindows.compactMap { $0.windowController as? ProjectWindowController }.filter { $0 !== self }
 
     for host in others {
-      if let session = host.sidebar.listedSessions.first(where: \.isUnread) { return (session, host) }
+      if let session = host.listedSessions.first(where: \.isUnread) { return (session, host) }
     }
 
     return nil
@@ -206,7 +206,7 @@ extension ProjectWindowController: NSMenuItemValidation {
   @objc func toggleArchived(_ sender: Any?) {
     let sessions = commandSessions(sender)
     let shown = current?.session
-    let listed = sidebar.listedSessions
+    let listed = listedSessions
     let index = listed.firstIndex { $0 === shown } ?? 0
     // A subsession leaves the list with the session it is under.
     let remaining = { (session: Session) in
@@ -263,7 +263,7 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     showSessionsList()
 
-    if !sidebar.beginRename(session) { NSSound.beep() }
+    if sidebar?.beginRename(session) != true { NSSound.beep() }
   }
 
   /// A title typed in a sidebar row; an empty one goes back to the CLI's own.

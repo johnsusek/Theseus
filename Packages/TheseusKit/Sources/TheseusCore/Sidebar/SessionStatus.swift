@@ -11,19 +11,40 @@ public enum SessionActivityState {
   case waiting, working, idle
 }
 
+extension LiveSession {
+  fileprivate var hasTurnActivity: Bool { state != .idle }
+  fileprivate var isWaitingForInput: Bool { !pendingPermissions.isEmpty || state == .requiresAction }
+}
+
+extension SessionOwner {
+  fileprivate var isWaitingForInput: Bool { status == "waiting" }
+}
+
 extension Session {
+  /// An owner can remain busy with background agents after the displayed turn ends.
+  public var isBusyInConversation: Bool {
+    live?.hasTurnActivity == true || (owner?.isBusy == true && transcript.turns.last?.status == .running) || isAgentRunning
+  }
+
+  public var isWaitingInConversation: Bool { live?.isWaitingForInput == true || owner?.isWaitingForInput == true }
+
+  /// The session tools report busy owners and running local processes with an active turn.
+  public var isWorkingForTools: Bool { live.map { $0.isRunning && $0.hasTurnActivity } == true || owner?.isBusy == true || isAgentRunning }
+
+  public var shouldStayAwake: Bool { live?.hasTurnActivity == true || isAgentRunning }
+
   public var activityState: SessionActivityState {
     if agent != nil { return isAgentRunning ? .working : .idle }
 
     if let owner {
-      if owner.status == "waiting" { return .waiting }
+      if owner.isWaitingForInput { return .waiting }
 
       return owner.isBusy ? .working : .idle
     }
 
     guard let live, live.isRunning else { return .idle }
 
-    if request != nil || live.state == .requiresAction { return .waiting }
+    if live.isWaitingForInput { return .waiting }
 
     return live.state == .running ? .working : .idle
   }
@@ -60,7 +81,7 @@ extension Session {
       return requestSummary(request, projectName: project?.name ?? "")
     }
 
-    if owner?.status == "waiting" { return String(localized: .sessionWaitingElsewhere) }
+    if owner?.isWaitingForInput == true { return String(localized: .sessionWaitingElsewhere) }
 
     // A running subagent says what its running call does, and one that did not finish says why, while its parent's transcript is read.
     if agent != nil {

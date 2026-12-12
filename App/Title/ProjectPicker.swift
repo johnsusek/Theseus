@@ -18,8 +18,7 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
   private var rows: [ProjectEntry]?
   private var pointer: PointerSelection?
   private var query = ""
-  /// Whether each folder exists, read once per opening.
-  private var folders: [String: Bool] = [:]
+  private var folders = ProjectFolderLookup()
 
   init(app: AppDelegate, current: URL) {
     self.app = app
@@ -31,26 +30,11 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
   required init?(coder: NSCoder) { fatalError("ProjectPicker is built in code") }
 
   override func loadView() {
-    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("project"))
-    column.resizingMask = .autoresizingMask
-    table.addTableColumn(column)
-    table.headerView = nil
-    table.style = .sourceList
-    // Rows take the height of the sidebar size picked in System Settings.
-    table.rowSizeStyle = .default
-    table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-    table.dataSource = self
-    table.delegate = self
+    let scroll = projectListScrollView(table, owner: self)
     table.target = self
     table.action = #selector(clickRow(_:))
-    table.setAccessibilityLabel(String(localized: .projectsTitle))
     pointer = PointerSelection(table) { [unowned self] row in table.selectRowIndexes([row], byExtendingSelection: false) }
 
-    let scroll = NSScrollView()
-    scroll.documentView = table
-    scroll.drawsBackground = false
-    scroll.hasVerticalScroller = true
-    scroll.autohidesScrollers = true
     view = NSView()
 
     for child in [scroll, bar] {
@@ -101,13 +85,7 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
 
   /// Rebuilds the rows when they change, keeping the selected project selected, or selecting the window's own the first time.
   private func refresh() {
-    let rows = projectEntries(app.workspace.projects, open: app.openProjects, query: query) { folder in
-      if let known = folders[folder.path] { return known }
-
-      let exists = FileManager.default.fileExists(atPath: folder.path)
-      folders[folder.path] = exists
-      return exists
-    }
+    let rows = projectEntries(app.workspace.projects, open: app.openProjects, query: query) { folders.exists($0) }
 
     guard rows != self.rows else { return }
 

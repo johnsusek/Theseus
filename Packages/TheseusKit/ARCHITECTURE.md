@@ -1,6 +1,6 @@
 # ClaudeWorkspace architecture
 
-Theseus's model of Claude Code sessions, on top of [ClaudeEngine](https://github.com/johnsusek/ClaudeEngine): reducers that turn the message stream into something to draw, the `@Observable` workspace of projects and sessions, and wrappers for one-shot CLI subcommands and worktrees.
+ClaudeWorkspace tracks Theseus's Claude Code projects and sessions on top of [ClaudeEngine](https://github.com/johnsusek/ClaudeEngine). Its reducers turn the CLI's message stream into state a UI can draw. The package runs structured CLI queries and manages worktrees.
 
 ## Reducers
 
@@ -32,14 +32,7 @@ try await child.live?.send("Write the tests")
 
 Subsession links, app titles, archived flags and each session's `settings` live in `records.json` in the records directory. `reload()` drops a record whose session has neither a transcript file nor a live process. `SessionSettings` holds the model, effort, permission mode and fast mode picked through `LiveSession`, plus a mode change the CLI made, such as leaving plan mode after an approval. Because `--resume` restores no settings, `start` and `open` pass the model, effort and mode as launch flags every time and turn fast mode on after `initialize`. Session objects keep their identity across reloads, so views and live processes survive a rescan.
 
-## CLI helpers
-
-`ClaudeCLI` runs one-shot `claude` subcommands for configuration that lives outside a session:
-
-- Plugins: `plugins(includeAvailable:)`, `installPlugin`, `updatePlugin`, `uninstallPlugin`, `setPluginEnabled`
-- Marketplaces: `marketplaces()`, `addMarketplace`, `removeMarketplace`, `updateMarketplace`
-- MCP config: `addMcpServer`, `removeMcpServer`, `loginMcpServer` (OAuth in the browser), `logoutMcpServer`
-- Background sessions: `backgroundSessions`, `startBackgroundSession`, `backgroundLogs`, `stopBackgroundSession`, `respawnBackgroundSession`, `removeBackgroundSession`
+## Worktrees
 
 `ClaudeWorktree.list(in:)` and `remove(from:deletingBranch:)` manage the worktrees that `--worktree` creates under `.claude/worktrees/`. Their locks outlive the session process, so `isInUse` checks whether the locking pid is still running.
 
@@ -49,4 +42,4 @@ Subsession links, app titles, archived flags and each session's `settings` live 
 swift test
 ```
 
-The suite runs fake CLIs (`Tests/ClaudeWorkspaceTests/Fixtures/fake_claude.py` and `fake_cli.py`) and replays recorded frames, so it needs no network. `CLAUDE_ENGINE_LIVE=1 swift test --filter LiveWorkspaceTests` scans your real `~/.claude/projects` and loads every history without changing anything, printing how long each step took. It also launches the real CLI once and changes its model, effort and permission mode without running a turn. `CLAUDE_ENGINE_LIVE=1 swift test --filter LiveCLITests` reads the real plugin and marketplace catalogs.
+The suite runs `Tests/ClaudeWorkspaceTests/Fixtures/fake_claude.py` and replays recorded frames, so it needs no network. Run `CLAUDE_ENGINE_LIVE=1 swift test --filter LiveWorkspaceTests` to time a read-only scan of `~/.claude/projects` and load the histories. The live suite launches the real CLI once to check changes to model, effort and permission mode before the first turn.

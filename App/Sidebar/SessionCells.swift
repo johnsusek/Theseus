@@ -1,216 +1,320 @@
 import AppKit
-import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
-/// A history row's answers, which its buttons send through the responder chain to the conversation.
-@MainActor @objc protocol RowRequestActions {
-  func allowRow(_ sender: NSControl)
-  func denyRow(_ sender: NSControl)
-  func answerRow(_ sender: NSPopUpButton)
-  func reviewRow(_ sender: NSControl)
-}
+/// A section header of a sidebar or list popover; the source list styles its label.
+final class SidebarHeaderCell: NSTableCellView {
+  static let identifier = NSUserInterfaceItemIdentifier("SidebarHeaderCell")
 
-/// A label for a table cell: one line, truncated, in the system font.
-@MainActor
-func cellLabel(_ color: NSColor = .labelColor, truncation: NSLineBreakMode = .byTruncatingTail) -> NSTextField {
-  let label = NSTextField(labelWithString: "")
-  label.textColor = color
-  label.lineBreakMode = truncation
-  label.translatesAutoresizingMaskIntoConstraints = false
-  label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-  return label
-}
-
-/// A cell whose secondary label fills it, centered vertically.
-final class TextCellView: NSTableCellView {
   init() {
     super.init(frame: .zero)
-    let label = cellLabel(.secondaryLabelColor)
-
+    identifier = Self.identifier
+    let label = cellLabel()
     textField = label
     addSubview(label)
     NSLayoutConstraint.activate([
       label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+      label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
       label.centerYAnchor.constraint(equalTo: centerYAnchor)
     ])
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("TextCellView is built in code") }
+  required init?(coder: NSCoder) { fatalError("SidebarHeaderCell is built in code") }
 }
 
-/// The point size of every status dot: rows, tabs, the sidebar and the history.
-let statusDotSize = 7.0
+/// The dot before a session's name, tinted by its status.
+@MainActor private let statusDotImage: NSImage = {
+  let image = NSImage(size: NSSize(width: 6, height: 6), flipped: false) { rect in
+    NSColor.black.setFill()
+    NSBezierPath(ovalIn: rect).fill()
+    return true
+  }
+  image.isTemplate = true
+  return image
+}()
 
-/// A session's status mark, or a group's symbol, in a fixed slot so titles beside it line up.
-final class RowStatusMark: NSView {
-  private let mark = NSImageView()
-  private let dot = NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular)
+/// A session's row. The style picks its parts: the title after its status dot, with a worktree symbol beside it, then the
+/// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height.
+final class SidebarCell: NSTableCellView {
+  static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
+  /// Closing text as a row shows it, by the text it came from, so a refresh parses only what changed.
+  private static let previews = {
+    let cache = NSCache<NSString, NSString>()
+    cache.countLimit = 500
+    return cache
+  }()
+  let title = sidebarLabel()
+  /// The status dot, a tinted view over the title's indented first line: a label draws a text attachment in its text color.
+  private let dot = NSImageView()
+  /// The title's first-line indent, the dot's room.
+  private var titleIndent = 0.0
+  private let worktree = NSImageView()
+  private let prompt = sidebarLabel(.secondaryLabelColor)
+  private let preview = sidebarLabel(.secondaryLabelColor)
+  private var style = SidebarStyle.standard
+  private var size = NSTableView.RowSizeStyle.default
+  private var session: Session?
+  /// While true the title is plain editable text across the row, and refreshes leave it alone.
+  var isRenaming = false {
+    didSet {
+      guard isRenaming != oldValue else { return }
+
+      title.isEditable = isRenaming
+      title.cell?.isScrollable = isRenaming
+      title.lineBreakMode = isRenaming ? .byClipping : .byTruncatingTail
+      showTitle()
+    }
+  }
+
+  /// Update the title when the row's selection changes.
+  override var backgroundStyle: NSView.BackgroundStyle {
+    didSet { showTitle() }
+  }
+
+  override var isFlipped: Bool { true }
+
   init() {
     super.init(frame: .zero)
-    translatesAutoresizingMaskIntoConstraints = false
-    mark.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(mark)
+    identifier = Self.identifier
+    worktree.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: String(localized: .sidebarWorktree))
+    worktree.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .regular)
+    worktree.contentTintColor = .tertiaryLabelColor
+    title.maximumNumberOfLines = 1
+    title.lineBreakMode = .byTruncatingTail
+    prompt.maximumNumberOfLines = 1
+    prompt.lineBreakMode = .byTruncatingTail
+    dot.wantsLayer = true
 
-    NSLayoutConstraint.activate([
-      widthAnchor.constraint(equalToConstant: 20),
-      heightAnchor.constraint(equalToConstant: 16),
-      mark.centerXAnchor.constraint(equalTo: centerXAnchor),
-      mark.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
+    for view in [title, dot, worktree, prompt, preview] { addSubview(view) }
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("RowStatusMark is built in code") }
+  required init?(coder: NSCoder) { fatalError("SidebarCell is built in code") }
 
-  /// A session passes its mark; a group passes a symbol instead.
-  func show(_ status: StatusMark?, symbol: String? = nil) {
-    guard let status else {
-      mark.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-      mark.symbolConfiguration = nil
-      mark.contentTintColor = .secondaryLabelColor
-      mark.toolTip = nil
+  private static var lineHeights: [Double: Double] = [:]
+
+  /// A label's own line height, which runs a point above the layout manager's default at some sizes, so a second line would not fit.
+  static func lineHeight(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
+    let points = style.textPoints(size)
+
+    if let height = lineHeights[points] { return height }
+
+    let label = NSTextField(labelWithString: "Xg")
+    label.font = .systemFont(ofSize: points)
+    lineHeights[points] = label.cell!.cellSize.height
+    return lineHeights[points]!
+  }
+
+  /// The lines of text each part takes: title, prompt, response; zero for a part the style hides or the session has no text for.
+  private static func lineCounts(_ style: SidebarStyle, _ session: Session) -> [Int] {
+    [1, style.showsPrompt && !promptText(session).isEmpty ? 1 : 0, previewText(session).isEmpty ? 0 : style.responseLines]
+  }
+
+  /// What the session is doing, else its closing text on one line without Markdown.
+  private static func previewText(_ session: Session) -> String {
+    let activity = session.activityText
+
+    if !activity.isEmpty { return activity }
+
+    guard let closing = session.closing else { return "" }
+
+    let source = String(closing.prefix(600)) as NSString
+
+    if let cached = previews.object(forKey: source) { return cached as String }
+
+    // Block Markdown the inline parser leaves as typed: fences, table rules and pipes, headings, quotes and list markers.
+    let lines = (source as String).split(whereSeparator: \.isNewline).compactMap { line -> String? in
+      let trimmed = line.trimmingCharacters(in: .whitespaces)
+
+      guard !trimmed.hasPrefix("```"), !trimmed.hasPrefix("~~~"), trimmed.wholeMatch(of: /\|?[\s:|-]*-[\s:|-]*\|?/) == nil else { return nil }
+
+      let cells = trimmed.hasPrefix("|") ? trimmed.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: "  ") : trimmed
+      return cells.replacing(/^(?:#+|>+|[-*+]|\d+[.)])\s+/, with: "").replacing(/^\[[ xX]\]\s+/, with: "")
+    }
+    // Inline HTML such as `<kbd>` renders in the transcript, so a preview shows only its text.
+    let joined = lines.joined(separator: " ").replacing(/<\/?(?:kbd|sub|sup|mark|ins|del|u|s|b|i|em|strong|small|br)\s*\/?>/, with: "")
+    let text = (try? AttributedString(markdown: joined, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))).map { String($0.characters) } ?? joined
+    previews.setObject(text as NSString, forKey: source)
+    return text
+  }
+
+  /// The last prompt on one line, empty for an untitled session, whose title is its prompt already.
+  private static func promptText(_ session: Session) -> String {
+    guard session.appTitle != nil || session.customTitle != nil else { return "" }
+
+    return (session.lastPrompt ?? session.firstPrompt)?.promptLines.joined(separator: " ") ?? ""
+  }
+
+  /// A row's height: its lines of text with 9 points above and below.
+  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, _ session: Session) -> Double {
+    if style.titleOnly { return sidebarMetrics(size).rowHeight }
+
+    let counts = lineCounts(style, session).filter { $0 > 0 }
+    return 18 + Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
+  }
+
+  /// Where the first line starts below the row's top, centering the text in the row.
+  static func top(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double { style.titleOnly ? (sidebarMetrics(size).rowHeight - lineHeight(style, size)) / 2 : 9 }
+
+  override func layout() {
+    super.layout()
+
+    guard let session else { return }
+
+    let lineHeight = Self.lineHeight(style, size)
+    let counts = Self.lineCounts(style, session)
+    let leading = 2.0
+    let trailing = bounds.width - 4
+    var top = Self.top(style, size)
+    let titleRight = trailing - (worktree.isHidden ? 0 : 15)
+    // A label's fitting width leaves out the first line's indent, which makes room for the dot.
+    let titleWidth = isRenaming ? titleRight - leading : min(ceil(title.fittingSize.width + titleIndent), titleRight - leading)
+
+    title.frame = NSRect(x: leading, y: top, width: max(0, titleWidth), height: lineHeight)
+    let font = title.font ?? .systemFont(ofSize: style.textPoints(size))
+    let baseline = top + (lineHeight - font.ascender + font.descender) / 2 + font.ascender
+    let dotSize = dot.image?.size ?? .zero
+    dot.frame = NSRect(x: leading, y: round(baseline - font.capHeight / 2 - dotSize.height / 2), width: dotSize.width, height: dotSize.height)
+    worktree.frame = NSRect(x: title.frame.maxX + 3, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
+    top += title.frame.height + 2
+
+    for (label, count) in zip([prompt, preview], counts.dropFirst()) {
+      label.isHidden = count == 0
+
+      guard count > 0 else { continue }
+
+      label.frame = NSRect(x: leading, y: top, width: max(0, trailing - leading), height: Double(count) * lineHeight)
+      top += label.frame.height + 2
+    }
+  }
+
+  func show(_ session: Session, style: SidebarStyle, size: NSTableView.RowSizeStyle) {
+    self.style = style
+    self.size = size
+    self.session = session
+    let font = NSFont.systemFont(ofSize: style.textPoints(size))
+    let text = Self.previewText(session)
+    let lastPrompt = Self.promptText(session)
+
+    preview.font = font
+
+    worktree.isHidden = session.worktree == nil
+    worktree.toolTip = session.worktree.map { String(localized: .sidebarWorktreeNamed(name: $0)) }
+
+    prompt.font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+    prompt.stringValue = lastPrompt
+    preview.maximumNumberOfLines = style.responseLines
+    preview.lineBreakMode = style.responseLines == 1 ? .byTruncatingTail : .byWordWrapping
+    preview.stringValue = text
+    toolTip = [lastPrompt.isEmpty ? "" : "> " + tooltipText(lastPrompt), updatedText(session.lastActive, now: .now), tooltipText(text)].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    showTitle()
+    needsLayout = true
+  }
+
+  /// The title after its status dot.
+  private func showTitle() {
+    guard let session else { return }
+
+    if isRenaming {
+      dot.isHidden = true
+      title.attributedStringValue = NSAttributedString(string: session.rowTitle, attributes: [.font: title.font ?? .systemFont(ofSize: style.textPoints(size)), .foregroundColor: NSColor.labelColor])
+      needsLayout = true
       return
     }
 
-    mark.image = NSImage(systemSymbolName: status.symbol, accessibilityDescription: status.title)
-    mark.symbolConfiguration = status == .failed ? nil : dot
-    mark.contentTintColor = status.color
-    mark.toolTip = status.title
-  }
-}
+    let selected = backgroundStyle == .emphasized
+    let points = style.textPoints(size)
+    let font = NSFont.systemFont(ofSize: points)
+    let titleFont = style.responseLines > 0 ? NSFont.boldSystemFont(ofSize: points) : font
+    let titleColor = selected ? NSColor.alternateSelectedControlTextColor : session.isArchived ? .secondaryLabelColor : .labelColor
+    let status = SidebarStatus(session)
+    let isFailedAgent = status == .idle && session.agent != nil && session.rowStatus == .failed
+    let color: NSColor?
 
-/// How a status mark looks wherever it is drawn, in the sidebar's dot colors: orange while waiting, a red cross after a failure, gray
-/// while running, blue while unread.
-extension StatusMark {
-  var symbol: String { self == .failed ? "xmark.circle.fill" : "circle.fill" }
-  var color: NSColor {
-    switch self {
-    case .waiting: .systemOrange
-    case .failed: .systemRed
-    case .running: .systemGray
-    case .unread: .systemBlue
+    switch status {
+    case .waiting: color = StatusMark.waiting.color
+    case .working: color = StatusMark.running.color
+    case .idle where isFailedAgent: color = StatusMark.failed.color
+    case .unread, .idle: color = session.isUnread ? StatusMark.unread.color : nil
     }
+
+    dot.isHidden = color == nil
+    dot.image = color == nil ? nil : statusDotImage
+    dot.contentTintColor = color
+    dot.setAccessibilityLabel(isFailedAgent ? String(localized: .statusFailed) : status.title)
+    if let layer = dot.layer {
+      if status == .working && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if layer.animation(forKey: "pulse") == nil {
+          let pulse = CABasicAnimation(keyPath: "opacity")
+          pulse.fromValue = 1.0
+          pulse.toValue = 0.4
+          pulse.duration = 0.75
+          pulse.autoreverses = true
+          pulse.repeatCount = .infinity
+          pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+          layer.add(pulse, forKey: "pulse")
+        }
+      } else {
+        layer.removeAnimation(forKey: "pulse")
+      }
+    }
+
+    let titleParagraph = NSMutableParagraphStyle()
+    titleParagraph.lineBreakMode = .byTruncatingTail
+    titleIndent = dot.image.map { $0.size.width + ceil((" " as NSString).size(withAttributes: [.font: titleFont]).width) } ?? 0
+    titleParagraph.firstLineHeadIndent = titleIndent
+    title.font = titleFont
+    title.attributedStringValue = NSAttributedString(string: session.rowTitle, attributes: [.font: titleFont, .foregroundColor: titleColor, .paragraphStyle: titleParagraph])
+    // A dot that comes or goes changes the title's width.
+    needsLayout = true
   }
 }
 
-/// The Name column: a session's status mark or a group's symbol, then the title.
-final class NameCellView: NSTableCellView {
-  private let mark = RowStatusMark()
+/// A frame-laid label for a sidebar row; the row sets its lines and wrapping.
+@MainActor
+private func sidebarLabel(_ color: NSColor = .labelColor) -> NSTextField {
+  let label = NSTextField(labelWithString: "")
+  label.textColor = color
+  label.cell?.truncatesLastVisibleLine = true
+  return label
+}
 
-  init() {
+/// A row with Mail's separator when the style shows the last response: a hairline under the row from the title's leading edge, left out beside a selected row.
+/// A menu's row is highlighted as `MenuRowView` is.
+final class SidebarRowView: NSTableRowView {
+  private let separators: Bool
+  private let isMenu: Bool
+
+  override var isSelected: Bool {
+    didSet { needsDisplay = true }
+  }
+  override var isNextRowSelected: Bool {
+    didSet { needsDisplay = true }
+  }
+
+  override var isEmphasized: Bool {
+    get { isMenu || super.isEmphasized }
+    set { super.isEmphasized = newValue }
+  }
+
+  init(separators: Bool, isMenu: Bool) {
+    self.separators = separators
+    self.isMenu = isMenu
     super.init(frame: .zero)
-    let label = cellLabel()
-
-    textField = label
-    addSubview(mark)
-    addSubview(label)
-
-    NSLayoutConstraint.activate([
-      mark.leadingAnchor.constraint(equalTo: leadingAnchor),
-      mark.centerYAnchor.constraint(equalTo: centerYAnchor),
-      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24),
-      label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
-      label.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
   }
 
   @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("NameCellView is built in code") }
+  required init?(coder: NSCoder) { fatalError("SidebarRowView is built in code") }
 
-  /// A session's row passes its mark; a group's passes its symbol.
-  func show(title: String, status: StatusMark? = nil, symbol: String? = nil, isDimmed: Bool = false) {
-    textField?.stringValue = title
-    textField?.textColor = isDimmed ? .secondaryLabelColor : .labelColor
-    toolTip = tooltipText(title)
-    mark.show(status, symbol: symbol)
-  }
-}
+  override func draw(_ dirtyRect: NSRect) {
+    super.draw(dirtyRect)
+    guard separators, !isSelected, !isNextRowSelected, let cell = subviews.lazy.compactMap({ $0 as? SidebarCell }).first else { return }
 
-/// An option of a row's pull-down, with the request it answers.
-struct RowAnswer {
-  let session: Session
-  let request: PermissionRequest
-  let label: String
-}
-
-/// The Activity column: what the session is doing, and the smallest control that answers its request.
-/// Deny and Allow for a permission, a pull-down of the options for one question, Answer… for several, Review for a plan.
-final class ActivityCellView: NSTableCellView {
-  private let deny = NSButton(title: String(localized: .requestDeny), target: nil, action: #selector(RowRequestActions.denyRow(_:)))
-  private let allow = NSButton(title: String(localized: .requestAllow), target: nil, action: #selector(RowRequestActions.allowRow(_:)))
-  private let answer = NSPopUpButton(frame: .zero, pullsDown: true)
-  private let review = NSButton(title: String(localized: .requestReview), target: nil, action: #selector(RowRequestActions.reviewRow(_:)))
-  private let buttons = NSStackView()
-  /// The request the controls answer. The pull-down's menu is rebuilt only for another request, so an open menu stays put.
-  private(set) var listedRequest: PermissionRequest?
-
-  init() {
-    super.init(frame: .zero)
-    let label = cellLabel(.secondaryLabelColor)
-
-    for button in [deny, allow, review] {
-      button.controlSize = .small
-      button.bezelStyle = .push
-    }
-
-    deny.toolTip = String(localized: .requestDenyTip)
-    allow.toolTip = String(localized: .requestAllowTip)
-    answer.controlSize = .small
-    answer.action = #selector(RowRequestActions.answerRow(_:))
-    answer.addItem(withTitle: String(localized: .requestAnswer))
-    buttons.orientation = .horizontal
-    buttons.spacing = 4
-    buttons.setViews([deny, allow, answer, review], in: .trailing)
-    buttons.translatesAutoresizingMaskIntoConstraints = false
-    buttons.setContentCompressionResistancePriority(.required, for: .horizontal)
-    textField = label
-    addSubview(label)
-    addSubview(buttons)
-
-    NSLayoutConstraint.activate([
-      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      label.centerYAnchor.constraint(equalTo: centerYAnchor),
-      buttons.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 6),
-      buttons.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
-      buttons.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ActivityCellView is built in code") }
-
-  /// `request` is the session's oldest open request, which the cell offers to answer.
-  func show(_ text: String, request: PermissionRequest?, of session: Session? = nil) {
-    let kind = request.map(RequestKind.init)
-    let questions = request?.questions ?? []
-    let picksOne = questions.count == 1 && !questions[0].multiSelect
-
-    textField?.stringValue = text
-    textField?.textColor = request == nil ? .secondaryLabelColor : .labelColor
-    textField?.toolTip = tooltipText(text)
-    deny.isHidden = kind != .permission
-    allow.isHidden = kind != .permission
-    answer.isHidden = kind != .question || !picksOne
-    review.isHidden = kind != .plan && (kind != .question || picksOne)
-    review.title = String(localized: kind == .plan ? .requestReview : .requestAnswerMore)
-    review.toolTip = String(localized: kind == .plan ? .requestReviewPlanTip : .requestAnswerQuestionsTip)
-
-    guard request?.requestId != listedRequest?.requestId else { return }
-
-    listedRequest = request
-    guard picksOne, kind == .question, let request, let session else { return }
-
-    // The pull-down shows its first item as its title; the rest are the options.
-    answer.menu?.items = [NSMenuItem(title: String(localized: .requestAnswer), action: nil, keyEquivalent: "")] + questions[0].options.map { option in
-      let item = NSMenuItem(title: option.label, action: nil, keyEquivalent: "")
-      item.toolTip = option.description
-      // The item names its session and request, since the rows can reload while the menu is open.
-      item.representedObject = RowAnswer(session: session, request: request, label: option.label)
-      return item
-    }
-    answer.toolTip = tooltipText(questions[0].question)
+    let leading = cell.convert(cell.title.frame.origin, to: self).x
+    let thickness = 1 / (window?.backingScaleFactor ?? 2)
+    NSColor.separatorColor.setFill()
+    NSRect(x: leading, y: bounds.maxY - thickness, width: bounds.maxX - leading, height: thickness).fill()
   }
 }

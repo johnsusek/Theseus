@@ -67,6 +67,75 @@ struct SessionStatusTests {
     #expect(all[2].activityText.isEmpty)
   }
 
+  @Test func ownerWaitingCountsInTheSidebarAndToolsBeforeTheConversationReadsItsTurn() throws {
+    let owned = sessions([("waiting", 5)])[0]
+    owned.owner = SessionOwner(pid: 1, status: "waiting", entrypoint: "cli")
+    owned.unloadedHistory = (firstPrompt: "Go", lastStatus: .running, lastStartedAt: now)
+
+    #expect(owned.activityState == .waiting)
+    #expect(owned.isWaitingInConversation)
+    #expect(owned.isWorkingForTools)
+    #expect(!owned.shouldStayAwake)
+    #expect(!owned.isBusyInConversation)
+
+    owned.transcript = try transcript([prompt("Go")])
+    #expect(owned.isBusyInConversation)
+
+    owned.transcript = try transcript([prompt("Go"), said("Stopped"), ["type": "result", "subtype": "success", "is_error": false, "num_turns": 1, "duration_ms": 10, "duration_api_ms": 4]])
+    #expect(!owned.isBusyInConversation)
+    #expect(owned.isWorkingForTools)
+  }
+
+  @Test func activeAgentKeepsAwakeWhenItsOwnersTurnHasEnded() {
+    let pair = sessions([("root", 5), ("agent", 3)])
+    let root = pair[0]
+    let agent = pair[1]
+    root.owner = SessionOwner(pid: 1, status: "idle", entrypoint: "cli")
+    agent.parent = root
+    agent.agent = SessionAgent(toolUseId: "call", type: nil, isFinished: false)
+
+    #expect(root.activityState == .idle)
+    #expect(!root.shouldStayAwake)
+    #expect(agent.activityState == .working)
+    #expect(!agent.isWaitingInConversation)
+    #expect(agent.isBusyInConversation)
+    #expect(agent.isWorkingForTools)
+    #expect(agent.shouldStayAwake)
+
+    agent.agent = SessionAgent(toolUseId: "call", type: nil, isFinished: true)
+    #expect(!agent.shouldStayAwake)
+  }
+
+  @Test func localPermissionWaitCountsAsActivity() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let projects = root.appending(path: "projects")
+    try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+      .appending(path: "ClaudeWorkspaceTests/Fixtures/fake_claude.py")
+    let installation = ClaudeInstallation(executable: fixture, searchPath: "/usr/bin:/bin")
+    let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: projects, sessionsDirectory: root.appending(path: "sessions"), desktopSessionsDirectory: root.appending(path: "desktop"), installation: installation)
+    try await workspace.reload()
+    let session = try await workspace.start(in: root)
+    let live = try #require(session.live)
+
+    try await live.send("permission")
+    let deadline = ContinuousClock.now + .seconds(5)
+
+    while live.pendingPermissions.isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(25)) }
+
+    #expect(live.state == .requiresAction)
+    #expect(session.activityState == .waiting)
+    #expect(session.isWaitingInConversation)
+    #expect(session.isBusyInConversation)
+    #expect(session.isWorkingForTools)
+    #expect(session.shouldStayAwake)
+
+    await live.close()
+    #expect(!session.shouldStayAwake)
+  }
+
   @Test func rowTitleIsTheFirstLine() {
     let session = Session(id: "s", workingDirectory: URL(filePath: "/tmp"), updatedAt: now)
 
