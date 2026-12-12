@@ -75,6 +75,8 @@ targets:
         buildPhase: resources
       # The Stats window draws the widgets' sparkline.
       - path: DesktopWidgets/Sparkline.swift
+      # The agent reads its strings from the enclosing app bundle.
+      - path: Agent/Agent.xcstrings
       # The trigger agent's launchd plist, which SMAppService registers from the bundle.
       - path: Agent/net.johnsolo.Theseus.agent.plist
         buildPhase:
@@ -148,7 +150,6 @@ targets:
         excludes:
           - "*.plist"
           - "*.entitlements"
-      - path: App/Localizable.xcstrings
     dependencies:
       - package: TheseusKit
         product: ClaudeWorkspace
@@ -177,7 +178,6 @@ targets:
         excludes:
           - "*.plist"
           - "*.entitlements"
-      - path: App/Localizable.xcstrings
     dependencies:
       - package: TheseusKit
         product: StatsSnapshot
@@ -238,12 +238,8 @@ targets:
       - package: TheseusKit
         product: TheseusRenderer
       - package: TheseusKit
-        product: Triggers
-      - package: TheseusKit
         product: StatsSnapshot
       - sdk: WidgetKit.framework
-      - package: Subprocess
-        product: Subprocess
       - package: TabKit
       - package: MarkdownEngine
         product: MarkdownEngine

@@ -10,14 +10,14 @@ struct EfficiencyWidget: SwiftUI.Widget {
         if let section = entry.snapshot?.efficiency {
           EfficiencyEntryView(section: section)
         } else {
-          Label(String(localized: .widgetUnavailable), systemImage: "chart.bar.xaxis").font(.callout).foregroundStyle(.secondary)
+          Label(String(localized: .Widgets.widgetUnavailable), systemImage: "chart.bar.xaxis").font(.callout).foregroundStyle(.secondary)
         }
       }
       .containerBackground(.fill.tertiary, for: .widget)
       .widgetURL(URL(string: "theseus://stats"))
     }
-    .configurationDisplayName(LocalizedStringResource.widgetEfficiencyTitle)
-    .description(LocalizedStringResource.widgetEfficiencyDescription)
+    .configurationDisplayName(LocalizedStringResource.Widgets.widgetEfficiencyTitle)
+    .description(LocalizedStringResource.Widgets.widgetEfficiencyDescription)
     .supportedFamilies([.systemMedium, .systemLarge])
   }
 }
@@ -83,10 +83,10 @@ private struct MostAskedList: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(.widgetEfficiencyMostAsked).font(.caption).foregroundStyle(.secondary)
+      Text(.Widgets.widgetEfficiencyMostAsked).font(.caption).foregroundStyle(.secondary)
 
       if commands.isEmpty {
-        Text(.widgetEfficiencyNoneAsked).font(.callout).foregroundStyle(.tertiary)
+        Text(.Widgets.widgetEfficiencyNoneAsked).font(.callout).foregroundStyle(.tertiary)
       }
 
       ForEach(commands, id: \.command) { asked in
@@ -103,17 +103,17 @@ private struct MostAskedList: View {
 extension EfficiencyTile.Kind {
   var title: LocalizedStringResource {
     switch self {
-    case .cacheHits: .widgetEfficiencyCacheHits
-    case .toolFailures: .widgetEfficiencyToolFailures
-    case .permissionPrompts: .widgetEfficiencyPermissionPrompts
-    case .medianTurn: .widgetEfficiencyMedianTurn
+    case .cacheHits: .Widgets.widgetEfficiencyCacheHits
+    case .toolFailures: .Widgets.widgetEfficiencyToolFailures
+    case .permissionPrompts: .Widgets.widgetEfficiencyPermissionPrompts
+    case .medianTurn: .Widgets.widgetEfficiencyMedianTurn
     }
   }
 }
 
 extension EfficiencyTile {
   var formattedValue: String {
-    guard let value else { return String(localized: .widgetNoValue) }
+    guard let value else { return String(localized: .Widgets.widgetNoValue) }
 
     switch kind {
     case .cacheHits, .toolFailures:

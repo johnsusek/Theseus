@@ -64,7 +64,7 @@ actor Agent {
       for index in runs.indices where runs[index].outcome == .running {
         runs[index].outcome = .failed
         runs[index].ended = .now
-        runs[index].summary = String(localized: .triggerRunAgentStopped)
+        runs[index].summary = String(localized: .Agent.triggerRunAgentStopped)
       }
 
       try? store.writeRuns(runs, for: path)
@@ -170,7 +170,7 @@ actor Agent {
       // A run cut off by sleep (lid closed, low battery) gives up its schedule time, so the next real wake runs it again.
       if finished.outcome == .failed, Self.slept() - sleptBefore > 30_000_000_000 {
         finished.scheduledFor = nil
-        finished.summary = String(localized: .triggerRunSlept)
+        finished.summary = String(localized: .Agent.triggerRunSlept)
       }
 
       finished.ended = .now
@@ -224,14 +224,14 @@ actor Agent {
         if !printed.isEmpty { data.append("Gate output:\n" + printed) }
       } catch {
         run.outcome = .failed
-        run.summary = String(localized: .triggerRunGateFailed(error: error.localizedDescription))
+        run.summary = String(localized: .Agent.triggerRunGateFailed(error: error.localizedDescription))
         return run
       }
     }
 
     guard let claude = findExecutable("claude", in: environment) else {
       run.outcome = .failed
-      run.summary = String(localized: .triggerRunNoClaude)
+      run.summary = String(localized: .Agent.triggerRunNoClaude)
       return run
     }
 
@@ -263,7 +263,7 @@ actor Agent {
       }
     } catch {
       run.outcome = .failed
-      run.summary = String(localized: .triggerRunClaudeFailed(error: error.localizedDescription))
+      run.summary = String(localized: .Agent.triggerRunClaudeFailed(error: error.localizedDescription))
     }
 
     return run

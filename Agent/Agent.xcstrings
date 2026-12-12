@@ -1,0 +1,61 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "trigger.run.agentStopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent stopped during this run."
+          }
+        }
+      }
+    },
+    "trigger.run.slept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Mac slept during this run, so it runs again once the Mac is awake."
+          }
+        }
+      }
+    },
+    "trigger.run.claudeFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "claude didn't start: %(error)@"
+          }
+        }
+      }
+    },
+    "trigger.run.gateFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The gate didn't start: %(error)@"
+          }
+        }
+      }
+    },
+    "trigger.run.noClaude": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No claude on the login shell's PATH."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
