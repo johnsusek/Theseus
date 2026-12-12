@@ -25,9 +25,21 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     projectState.conversations + projectStates.values.filter { $0 !== projectState }.flatMap(\.conversations)
   }
   var current: ConversationController? { projectState.history.current }
-  var sidebar: SessionSidebar { split.sidebar }
-  var files: FileSidebar { split.container.files }
-  var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar.commandSelection : nil }
+  var sidebar: SessionSidebar? { split.container?.sessions }
+  var files: FileSidebar? { split.container?.files }
+  var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
+  var listedSessions: [Session] {
+    if let sidebar { return sidebar.listedSessions }
+
+    let roots = conversationRoots(excluding: app.triggers.items(in: project))
+    let layout = sidebarLayout(roots, style: projectState.commands.style, now: .now, topics: GeneralSettings.shared.usesClaudeHelpers ? { _ in SidebarTopics.shared.topics } : nil)
+
+    func flatten(_ sessions: [Session]) -> [Session] {
+      sessions.flatMap { session in [session] + flatten(layout.children[ObjectIdentifier(session)] ?? []) }
+    }
+
+    return flatten(layout.sections.flatMap(\.sessions))
+  }
   var panel: BottomPanel { split.slot.panel }
   private var isClosed = false
   private var isConfirmingClose = false
@@ -64,8 +76,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     self.isQuick = isQuick
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
-    let state = ProjectWindowState(project: project, servers: servers)
-    split = ProjectSplitController(projects: ProjectsPanel(app: app, current: project), state: state, servers: servers, runner: app.previewServers, hasSidebar: !isQuick)
+    let state = ProjectWindowState(project: project, servers: servers, hasSidebar: !isQuick)
+    let projects = isQuick ? nil : ProjectsPanel(app: app, current: project)
+    split = ProjectSplitController(projects: projects, state: state, servers: servers, runner: app.previewServers)
     projectStates = [project.path: state]
     let quickWindow = isQuick ? QuickWindow() : nil
     let window = quickWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -81,9 +94,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.delegate = self
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
-    split.projects.onPick = { [unowned self] picked in switchProject(to: picked) }
-    wireLists(state.container)
-    if !isQuick { chrome = WindowChrome(window: window, split: split, servers: servers, host: self) }
+    split.projects?.onPick = { [unowned self] picked in switchProject(to: picked) }
+
+    if let container = state.container {
+      wireLists(container)
+      chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
+    }
 
     // Esc in the prompt or the transcript, not in a card, a find bar or the Viewer, and not while the prompt is composing text.
     quickWindow?.hidesOnEscape = { [unowned self] in
@@ -96,7 +112,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
-    keepCurrent(self) { $0.refreshSidebar() }
+    if !isQuick { keepCurrent(self) { $0.refreshSidebar() } }
     retitle()
     NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
     inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
@@ -142,13 +158,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if let existing = projectStates[url.path] {
       state = existing
     } else {
-      state = ProjectWindowState(project: url, servers: servers)
+      state = ProjectWindowState(project: url, servers: servers, hasSidebar: !isQuick)
       projectStates[url.path] = state
-      wireLists(state.container)
+
+      if let container = state.container { wireLists(container) }
     }
 
     split.show(state)
-    searchRun.project = url.path
+    if !isQuick { searchRun.project = url.path }
     refreshSidebar()
     UserDefaults.standard.set(url.path, forKey: "LastProject")
 
@@ -210,7 +227,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// Puts `conversation` on screen. Focus stays in the sidebar when a pick there made the swap.
   private func present(_ conversation: ConversationController) {
     let previous = shown
-    let keepsFocus = window?.firstResponder.map { ($0 as? NSView)?.isDescendant(of: split.container.view) == true } ?? false
+    let responder = window?.firstResponder as? NSView
+    let keepsFocus = split.container.map { responder?.isDescendant(of: $0.view) == true } ?? false
 
     conversation.host = self
     shown = conversation
@@ -242,7 +260,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
       controller.servers.show(conversation.folder, for: conversation)
       controller.shownModel.show(conversation.session?.live?.model)
-      controller.sidebar.current = conversation.session
+      controller.sidebar?.current = conversation.session
       controller.retitle()
     }
   }
@@ -463,7 +481,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     sessionPopover.open(sessionPicker) { popover in
       sessionPicker.prepare(current: current?.session)
-      refreshSidebar(populatingPicker: true)
+      if isQuick {
+        keepCurrent(popover) { [weak self] popover in
+          guard let self, sessionPopover.popover === popover else { return }
+
+          refreshSidebar(populatingPicker: true)
+        }
+      } else {
+        refreshSidebar(populatingPicker: true)
+      }
+
       present(popover, at: chrome?.crumbs.map(\.session))
       sessionPicker.list.trackPress()
     }
@@ -521,7 +548,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     case .bottomPanel: panel.isShown
     case .files: split.shows(.files)
     case .changedFiles: split.shows(.files) && split.viewSettings.changedFilesOnly
-    case .sidebar: split.hasSidebar && !split.listItem.isCollapsed
+    case .sidebar: split.isListShown
     }
   }
 
@@ -556,28 +583,36 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private func refreshSidebar(populatingPicker: Bool = false) {
     guard !isClosed else { return }
 
-    let style = split.container.commands.style
-
-    // Ages, date groups and the message-age filter all move with the clock.
-    if sidebarTicker == nil {
-      sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshSidebar() } }
-    }
+    let container = split.container
+    let showsPicker = populatingPicker || sessionPopover.popover?.isShown == true
+    guard container != nil || showsPicker else { return }
 
     let triggers = app.triggers.items(in: project)
-    let runSessions = Set(triggers.flatMap { $0.runs.compactMap(\.session) })
-    let roots = (app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []).filter { !runSessions.contains($0.id) }
-    sidebar.show(roots, style: style)
-    split.container.triggers.show(triggers, agentOn: app.triggers.agentStatus == .enabled)
+    let roots = conversationRoots(excluding: triggers)
 
-    if populatingPicker || sessionPopover.popover?.isShown == true {
-      sessionPicker.show(roots, style: SidebarSettings.shared.shownPickerStyle)
+    if let container {
+      // Ages, date groups and the message-age filter all move with the clock.
+      if sidebarTicker == nil {
+        sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshSidebar() } }
+      }
+
+      container.sessions.show(roots, style: container.commands.style)
+      container.triggers.show(triggers, agentOn: app.triggers.agentStatus == .enabled)
     }
+
+    if showsPicker { sessionPicker.show(roots, style: SidebarSettings.shared.shownPickerStyle) }
+  }
+
+  private func conversationRoots(excluding triggers: [TriggerItem]) -> [Session] {
+    let runSessions = Set(triggers.flatMap { $0.runs.compactMap(\.session) })
+    let roots = app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []
+    return roots.filter { !runSessions.contains($0.id) }
   }
 
   /// Shows the Files sidebar with `url` selected, opening the folders that hold it.
   func revealInSidebar(_ url: URL) {
     split.showSidebar(.files)
-    files.reveal(url)
+    files?.reveal(url)
   }
 
   @objc func searchAllProjects(_ sender: Any?) { chrome?.focusSearch() }
@@ -592,7 +627,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// Shows the Triggers list with the trigger at `path` selected, and its file in the Viewer, as a click on it does.
   func revealTrigger(_ path: String) {
     split.showSidebar(.triggers)
-    split.container.triggers.select(path)
+    split.container?.triggers.select(path)
     current?.showInViewer(.file(URL(filePath: path)))
   }
 
@@ -600,7 +635,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
     if let current, let target = current.target(forAction: action) { return target }
 
-    if split.container.commands.responds(to: action) { return split.container.commands }
+    if projectState.commands.responds(to: action) { return projectState.commands }
 
     return super.supplementalTarget(forAction: action, sender: sender)
   }

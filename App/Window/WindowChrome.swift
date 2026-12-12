@@ -52,15 +52,12 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
     window.titleVisibility = .hidden
-
-    split.projectsItem.allowsFullHeightLayout = true
-    split.listItem.automaticallyAdjustsSafeAreaInsets = false
-    split.contentItem.automaticallyAdjustsSafeAreaInsets = false
   }
 
   /// The sessions filter menu. Its symbol fills while a filter is on.
   private func showFilter(_ item: NSMenuToolbarItem) {
-    let state = split.container.filterState()
+    guard let state = split.container?.filterState() else { return }
+
     item.label = state.menu.title
     item.toolTip = state.menu.title
     item.image = NSImage(systemSymbolName: state.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle", accessibilityDescription: state.menu.title)
@@ -161,9 +158,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
         item.image = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: title)
         // Follows the project on screen, whose list the menu sorts.
         keepCurrent(item) { [weak split] item in
-          guard let split else { return }
+          guard let commands = split?.container?.commands else { return }
 
-          item.menu = SidebarMenu.order.menu(split.container.commands)
+          item.menu = SidebarMenu.order.menu(commands)
         }
       }
 
@@ -209,9 +206,9 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.label = String(localized: .toolbarUncommitted)
     item.action = #selector(ProjectSplitController.showUncommitted(_:))
     keepCurrent(item) { [weak split] item in
-      guard let split else { return }
+      guard let files = split?.container?.files else { return }
 
-      let count = split.uncommitted.paths.count
+      let count = files.git.paths.count
       let summary = count == 1 ? String(localized: .toolbarUncommittedOne) : String(localized: .toolbarUncommittedMany(count: count))
       item.isHidden = count == 0
       item.image = countImage(count, symbol: "text.document", label: summary)

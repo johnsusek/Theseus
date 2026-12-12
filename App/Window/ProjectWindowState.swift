@@ -6,24 +6,32 @@ import TheseusCore
 final class ProjectWindowState {
   let project: URL
   let viewSettings: ProjectViewSettings
-  let uncommitted: UncommittedFiles
-  let container: SidebarContainer
+  let commands: SessionListCommands
+  let container: SidebarContainer?
   var history = NavigationHistory<ConversationController>()
   /// Conversations that left the forward history with unsaved Viewer edits.
   var drafts: [ConversationController] = []
   var conversations: [ConversationController] { history.unique + drafts }
 
-  init(project: URL, servers: WindowServers) {
+  init(project: URL, servers: WindowServers, hasSidebar: Bool) {
     self.project = project
     viewSettings = ProjectViewSettings.of(project)
-    uncommitted = UncommittedFiles(root: project)
-    let files = FileSidebar(root: project, viewSettings: viewSettings, git: uncommitted)
-    container = SidebarContainer(sessions: SessionSidebar(), files: files, triggers: TriggerSidebar(), servers: ServerSidebar(servers: servers), commands: SessionListCommands(sidebar: viewSettings))
+    commands = SessionListCommands(sidebar: viewSettings)
+    guard hasSidebar else {
+      container = nil
+      return
+    }
+
+    let git = UncommittedFiles(root: project)
+    let files = FileSidebar(root: project, viewSettings: viewSettings, git: git)
+    container = SidebarContainer(sessions: SessionSidebar(), files: files, triggers: TriggerSidebar(), servers: ServerSidebar(servers: servers), commands: commands)
   }
 
   func setParked(_ parked: Bool) {
-    container.files.setParked(parked)
+    guard let files = container?.files else { return }
 
-    if parked { uncommitted.stop() } else { uncommitted.start() }
+    files.setParked(parked)
+
+    if parked { files.git.stop() } else { files.git.start() }
   }
 }
