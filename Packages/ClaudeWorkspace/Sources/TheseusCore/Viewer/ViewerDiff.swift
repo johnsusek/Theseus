@@ -1,21 +1,13 @@
-import AppKit
+import Foundation
 import Subprocess
 
 /// How a line of a file differs from its last commit.
-enum LineChange {
+public enum LineChange {
   case added, changed, deleted
-
-  var color: NSColor {
-    switch self {
-    case .added: .systemGreen.withAlphaComponent(0.18)
-    case .changed: .systemOrange.withAlphaComponent(0.18)
-    case .deleted: .systemRed.withAlphaComponent(0.25)
-    }
-  }
 }
 
 /// The file's text at HEAD, empty for an untracked file, nil outside a repository or for an ignored file.
-func committedText(of url: URL) async -> String? {
+public func committedText(of url: URL) async -> String? {
   let git = ["-C", url.deletingLastPathComponent().path]
   let name = url.lastPathComponent
   let shown = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["--no-optional-locks", "show", "HEAD:./\(name)"]), output: .string(limit: 1 << 22), error: .discarded)
@@ -29,7 +21,7 @@ func committedText(of url: URL) async -> String? {
 }
 
 /// Each changed line of `text` against `base`, as its UTF-16 range in `text`. A deletion marks the line that now follows it.
-func lineChanges(of text: String, from base: String) -> [(range: NSRange, change: LineChange)] {
+public func lineChanges(of text: String, from base: String) -> [(range: NSRange, change: LineChange)] {
   let old = base.isEmpty ? [] : base.split(separator: "\n", omittingEmptySubsequences: false)
   let new = text.split(separator: "\n", omittingEmptySubsequences: false)
   var removed = Set<Int>()

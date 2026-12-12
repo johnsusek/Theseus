@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TheseusCore
 
 struct ViewerDiffMarksTests {
   @Test func linesAreMarkedAddedChangedOrBesideADeletion() {

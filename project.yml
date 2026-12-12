@@ -45,7 +45,7 @@ schemes:
   Theseus:
     build:
       targets:
-        Theseus: all
+        Theseus: [run, profile, analyze, archive]
     run:
       config: Debug
     test:
@@ -54,6 +54,14 @@ schemes:
         - TheseusTests
     archive:
       config: Release
+  TheseusTests:
+    build:
+      targets:
+        TheseusTests: [test]
+    test:
+      config: Debug
+      targets:
+        - TheseusTests
 targets:
   Theseus:
     type: application
@@ -211,7 +219,6 @@ targets:
       - path: App/Conversation/StatusModel.swift
       - path: App/Window/UsageGauge.swift
       - path: App/Window/ListChanges.swift
-      - path: App/Viewer/ViewerDiffMarks.swift
       - path: App/Viewer/ViewerFileView.swift
       - path: App/Viewer/ViewerMarkdownEditor.swift
       - path: App/Viewer/ViewerMarkdownImages.swift

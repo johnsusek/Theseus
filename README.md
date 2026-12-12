@@ -84,7 +84,7 @@ scripts/install.sh
 ## Tests
 
 ```bash
-xcodebuild -project Theseus.xcodeproj -scheme Theseus -destination 'platform=macOS' test
+xcodebuild -project Theseus.xcodeproj -scheme TheseusTests -destination 'platform=macOS' test
 ```
 
 The `TheseusTests` target covers the AppKit side: the transcript renderer, Markdown, the Viewer and the sidebar model. It runs without launching the app or a CLI.

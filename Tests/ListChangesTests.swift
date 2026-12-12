@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import TheseusCore
 
 /// A folder tree over plain objects, so the outline sees the same item across changes.
 @MainActor

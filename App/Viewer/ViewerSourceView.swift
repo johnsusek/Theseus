@@ -256,3 +256,13 @@ private actor ViewerSourceColors {
     return colors
   }
 }
+
+private extension LineChange {
+  var color: NSColor {
+    switch self {
+    case .added: .systemGreen.withAlphaComponent(0.18)
+    case .changed: .systemOrange.withAlphaComponent(0.18)
+    case .deleted: .systemRed.withAlphaComponent(0.25)
+    }
+  }
+}
