@@ -117,30 +117,26 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   private func openFileLink(_ target: String, from source: URL, external: Bool) {
     guard let link = URL(string: target) else { return NSSound.beep() }
 
+    let resolved: ViewerLink
+
     switch link.scheme?.lowercased() {
-    case "http", "https":
-      if external { NSWorkspace.shared.open(link) } else { viewer?.show(.page(link.absoluteString)) }
-      return
-    case "mailto":
-      NSWorkspace.shared.open(link)
-      return
-    case nil, "file": break
-    default: return NSSound.beep()
+    case "http", "https", "mailto":
+      resolved = .address(link)
+    case nil, "file":
+      if target.hasPrefix("#") {
+        guard external, let url = URL(string: target, relativeTo: source) else { return NSSound.beep() }
+
+        resolved = .address(url.absoluteURL)
+      } else {
+        guard let file = FilePaths.target(ofLink: link, in: source.deletingLastPathComponent()) else { return NSSound.beep() }
+
+        resolved = .file(file, line: FilePaths.line(ofLink: link))
+      }
+    default:
+      return NSSound.beep()
     }
 
-    if target.hasPrefix("#") {
-      guard external, let url = URL(string: target, relativeTo: source) else { return NSSound.beep() }
-
-      NSWorkspace.shared.open(url.absoluteURL)
-      return
-    }
-
-    guard let file = FilePaths.target(ofLink: link, in: source.deletingLastPathComponent()) else { return NSSound.beep() }
-
-    var directory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: file.path, isDirectory: &directory) else { return NSSound.beep() }
-
-    if external || directory.boolValue { NSWorkspace.shared.open(file) } else { viewer?.show(.file(file, line: FilePaths.line(ofLink: link))) }
+    resolved.open(externally: external, show: { viewer?.show($0) }, missing: { _ in NSSound.beep() })
   }
 
   /// Brings the view in line with the Viewer: its tabs and what is selected, in the view and in its window's toolbar.

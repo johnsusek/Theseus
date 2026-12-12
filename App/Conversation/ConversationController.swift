@@ -884,31 +884,23 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     guard let target = FilePaths.target(ofLink: link, in: folder) else {
       guard let web = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else { return false }
 
-      if isCommand || !["http", "https"].contains(web.scheme?.lowercased()) {
-        NSWorkspace.shared.open(web)
-      } else {
-        showInViewer(.page(web.absoluteString))
-      }
-
+      ViewerLink.address(web).open(externally: isCommand, show: showInViewer, missing: showMissingLink)
       return true
     }
 
     let url = content.transcript.fileOfLink(link) ?? target
-    var isFolder: ObjCBool = false
-
-    if !FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) {
-      guard let window else { return true }
-      let alert = NSAlert()
-      alert.messageText = String(localized: .conversationMissingLink(name: url.lastPathComponent))
-      alert.informativeText = url.path
-      alert.beginSheetModal(for: window)
-    } else if isFolder.boolValue || isCommand {
-      NSWorkspace.shared.open(url)
-    } else {
-      showInViewer(.file(url, line: FilePaths.line(ofLink: link)))
-    }
+    ViewerLink.file(url, line: FilePaths.line(ofLink: link)).open(externally: isCommand, show: showInViewer, missing: showMissingLink)
 
     return true
+  }
+
+  private func showMissingLink(_ url: URL) {
+    guard let window else { return }
+
+    let alert = NSAlert()
+    alert.messageText = String(localized: .conversationMissingLink(name: url.lastPathComponent))
+    alert.informativeText = url.path
+    alert.beginSheetModal(for: window)
   }
 
   // MARK: Viewer
