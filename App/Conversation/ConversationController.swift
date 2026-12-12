@@ -59,9 +59,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   var isBlank: Bool { !hasSent && session?.transcript.turns.isEmpty != false }
   /// A subagent's conversation has no prompt.
   var focusView: NSView { session?.agent == nil ? content.prompt.textView : content.transcript.textView }
-  private var isBusy: Bool { session?.live.map { $0.state != .idle } == true || isOwnerBusy || session?.isAgentRunning == true }
-  /// The other process reports busy while background agents run after its turn, so a turn its transcript shows ended counts as idle.
-  private var isOwnerBusy: Bool { session?.owner?.isBusy == true && session?.transcript.turns.last?.status == .running }
+  private var isBusy: Bool { session?.isBusyInConversation == true }
 
   var conversationTitle: String { session?.rowTitle ?? String(localized: .conversationNew) }
 
@@ -331,7 +329,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     let owner = session.owner
     let requests = live?.pendingPermissions ?? []
     let busy = isBusy
-    let isWaiting = !requests.isEmpty || live?.state == .requiresAction || owner?.status == "waiting"
+    let isWaiting = session.isWaitingInConversation
 
     markReadIfShown()
     viewer.follow(session, isBusy: busy)
