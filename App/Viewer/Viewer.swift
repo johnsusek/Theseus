@@ -10,10 +10,7 @@ import WebKit
 @MainActor
 final class Viewer: NSObject {
   var tabs = ViewerTabs()
-  private var keptItems: [ViewerItem] = []
-  private var keptNeedsUpdate = true
-  private var images: [ViewerImage] = []
-  private var imagesNeedUpdate = true
+  private var itemHistory = ViewerItemHistory()
   /// The pages loaded now, which Claude's browser tools call tabs.
   private(set) var pages: [LivePage] = []
   let thumbnails = ViewerThumbnails()
@@ -28,9 +25,6 @@ final class Viewer: NSObject {
   private var followedRevision: Int?
   /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the conversation first loads.
   private var sentCalls: Set<String>?
-  private var opened: [ViewerEntry] = []
-  /// Where each tab's page or file last was, which a cold page loads again and Reopen Closed Tab opens.
-  private var places: [String: ViewerEntry] = [:]
   /// Tabs brought back from the saved state that have not loaded yet. One whose server no longer answers closes instead.
   private var restoredTabs: Set<String> = []
   /// The live pages a tool used in the running turn.
@@ -83,22 +77,18 @@ final class Viewer: NSObject {
 
   /// What the start page lists.
   var home: ViewerHomeContent {
-    if imagesNeedUpdate, let session = conversation.session, session.id == sessionId {
-      images = ViewerItems.images(in: session.transcript)
-      imagesNeedUpdate = false
-    }
+    let images = itemHistory.images(in: currentTranscript)
 
     return ViewerHomeContent(kept: kept, servers: servers, elsewhere: elsewhere, images: images)
   }
 
   /// What the transcript showed and what the user opened, resolved when the start page or an item needs it.
-  private var kept: [ViewerItem] {
-    if keptNeedsUpdate, let session = conversation.session, session.id == sessionId {
-      keptItems = ViewerItems.kept(in: session.transcript, opened: opened, folder: folder)
-      keptNeedsUpdate = false
-    }
+  private var kept: [ViewerItem] { itemHistory.kept(in: currentTranscript, folder: folder) }
 
-    return keptItems
+  private var currentTranscript: Transcript? {
+    guard let session = conversation.session, session.id == sessionId else { return nil }
+
+    return session.transcript
   }
 
   /// The servers of the project the window shows, in launch.json's order, then running servers whose configuration was renamed or
@@ -140,7 +130,7 @@ final class Viewer: NSObject {
   /// A pinned page that is cold here follows where another Viewer left it, so this Viewer's next save does not put the old address back.
   @objc private func pinsChanged() {
     let pinned = store.pinned(in: conversation.project)
-    let hasMoved = pinned.contains { livePage(for: $0.id) == nil && places[$0.id] != $0 }
+    let hasMoved = pinned.contains { livePage(for: $0.id) == nil && itemHistory.place(for: $0.id) != $0 }
     guard hasMoved || tabs.group.items.filter(\.isPinned).map(\.id) != pinned.map(\.id) else { return }
 
     syncPins()
@@ -162,7 +152,7 @@ final class Viewer: NSObject {
     }
 
     for (index, entry) in pinned.enumerated() {
-      places[entry.id] = entry
+      itemHistory.setPlace(entry)
 
       if !tabs.contains(entry.id) { tabs.group.open(tabItem(entry.id, pinned: true), selecting: false) }
 
@@ -192,18 +182,7 @@ final class Viewer: NSObject {
 
   /// A tab's or the start page's item: one the conversation keeps, where its tab last was, or that place alone.
   func item(_ id: String) -> ViewerItem? {
-    let place = places[id]
-
-    guard var item = kept.first(where: { $0.id == id }) else {
-      return place.map { ViewerItem(id: id, kind: ViewerItems.kind(of: id), origin: .browser, address: $0.address, title: $0.title) } ?? elsewhere.first { $0.id == id }
-    }
-
-    if let place, !place.address.isEmpty {
-      item.address = place.address
-      item.title = place.title
-    }
-
-    return item
+    itemHistory.item(id, in: currentTranscript, folder: folder) ?? elsewhere.first { $0.id == id }
   }
 
   private func title(of item: ViewerItem) -> String { item.label.isEmpty ? String(localized: .viewerUntitled) : item.label }
@@ -227,8 +206,7 @@ final class Viewer: NSObject {
 
     if needsUpdate {
       followedRevision = session.transcriptRevision
-      keptNeedsUpdate = true
-      imagesNeedUpdate = true
+      itemHistory.invalidateTranscript()
     }
 
     if changedSession { adopt(session.id) }
@@ -237,7 +215,7 @@ final class Viewer: NSObject {
 
     guard needsUpdate else { return }
 
-    if changedSession || tabs.group.items.contains(where: { $0.id != ViewerTabs.homeId && places[$0.id] == nil }) { update() }
+    if changedSession || tabs.group.items.contains(where: { $0.id != ViewerTabs.homeId && itemHistory.place(for: $0.id) == nil }) { update() }
 
     let sends = session.transcript.toolCalls.filter { $0.name == ViewerItems.sendFileToolName && $0.status == .completed }
     let fresh = sentCalls.map { seen in sends.filter { !seen.contains($0.id) } } ?? []
@@ -269,13 +247,13 @@ final class Viewer: NSObject {
     if let sessionId { store[sessionId] = nil }
 
     sessionId = id
-    opened = (state?.opened ?? []) + opened.filter { entry in state?.opened.contains { $0.id == entry.id } != true }
+    itemHistory.restoreOpened(state?.opened ?? [])
     sentCalls = nil
 
     if let state, [[], [ViewerTabs.homeId]].contains(tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
       var group = TabGroup()
 
-      for entry in state.tabs where entry.id != ViewerTabs.homeId { places[entry.id] = entry }
+      for entry in state.tabs where entry.id != ViewerTabs.homeId { itemHistory.setPlace(entry) }
 
       restoredTabs = Set(state.tabs.map(\.id))
 
@@ -305,7 +283,7 @@ final class Viewer: NSObject {
 
     guard let sessionId else { return }
 
-    store[sessionId] = ViewerState(opened: opened, tabs: open.filter { !$0.isPinned }.map(entry), selection: tabs.selection)
+    store[sessionId] = ViewerState(opened: itemHistory.opened, tabs: open.filter { !$0.isPinned }.map(entry), selection: tabs.selection)
   }
 
   /// A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
@@ -334,7 +312,7 @@ final class Viewer: NSObject {
     }
 
     // Files and tabs from other conversations keep their place when they open here.
-    if item.kind == .file || item.origin == .elsewhere { places[id] = item.entry }
+    if item.kind == .file || item.origin == .elsewhere { itemHistory.setPlace(item.entry) }
 
     if tabs.contains(id) { tabs.group.select(id) } else { tabs.open(tabItem(id)) }
 
@@ -522,9 +500,9 @@ final class Viewer: NSObject {
       let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
       revealing = line.map { (entry.id, $0) }
 
-      if !tabs.contains(entry.id) { places[entry.id] = entry }
+      if !tabs.contains(entry.id) { itemHistory.setPlace(entry) }
 
-      keep(entry)
+      itemHistory.keep(entry, in: currentTranscript, folder: folder)
       tabs.open(tabItem(entry.id))
       present(entry.id)
     }
@@ -554,18 +532,10 @@ final class Viewer: NSObject {
     bring(page)
   }
 
-  /// Keeps a page or file the user opened.
-  private func keep(_ entry: ViewerEntry) {
-    guard !kept.contains(where: { $0.id == entry.id }) else { return }
-
-    opened.append(entry)
-    keptItems.append(ViewerItem(id: entry.id, kind: ViewerItems.kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title))
-  }
-
   private func keep(_ page: LivePage) {
     guard let url = page.url, ViewerItems.pageId(url) == page.itemId else { return }
 
-    keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
+    itemHistory.keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title), in: currentTranscript, folder: folder)
   }
 
   /// Shows a file the start page renamed under its new name. What the user opened and the file's tab go there with it; what the
@@ -576,8 +546,7 @@ final class Viewer: NSObject {
     // A path under /private gets a different id once its file is gone, so the old item is found by the path it showed.
     if let old = kept.first(where: { $0.kind == .file && item($0.id)?.address == source.path })?.id, dirtyFileDraftURL(for: old) == nil {
       viewController.closeFileDraft(at: source)
-      places[entry.id] = entry
-      ViewerItems.rename(old, to: entry, opened: &opened, kept: &keptItems)
+      itemHistory.rename(old, to: entry)
 
       if tabs.contains(old) { tabs.rename(old, to: tabItem(entry.id)) }
     }
@@ -632,7 +601,7 @@ final class Viewer: NSObject {
   func bring(_ page: LivePage) {
     use(page)
 
-    if item(page.itemId) == nil { places[page.itemId] = ViewerEntry(id: page.itemId, address: page.isBlank ? "" : page.url?.absoluteString ?? "", title: page.title) }
+    if item(page.itemId) == nil { itemHistory.setPlace(ViewerEntry(id: page.itemId, address: page.isBlank ? "" : page.url?.absoluteString ?? "", title: page.title)) }
 
     present(page.itemId)
   }
@@ -694,7 +663,7 @@ final class Viewer: NSObject {
 
     page.itemId = id
 
-    if item(id) == nil { places[id] = ViewerEntry(id: id, address: address, title: page.title) }
+    if item(id) == nil { itemHistory.setPlace(ViewerEntry(id: id, address: address, title: page.title)) }
 
     if tabs.contains(old) { tabs.rename(old, to: tabItem(id)) }
   }
@@ -737,12 +706,7 @@ final class Viewer: NSObject {
   private func remember(_ page: LivePage) {
     guard !page.showsFailure, let url = page.url, ViewerItems.pageId(url) == page.itemId else { return }
 
-    places[page.itemId] = ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title)
-
-    guard let place = opened.firstIndex(where: { $0.id == page.itemId }) else { return }
-
-    opened[place].address = url.absoluteString
-    opened[place].title = page.title
+    itemHistory.remember(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
   }
 
   /// Lets go of the least recently used pages beyond the few that stay live.
