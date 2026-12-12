@@ -408,8 +408,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private func send() {
     let draft = content.prompt.draft
     let attachments = content.prompt.attachments
-    let match = Shortcode.prefix(of: draft, among: Shortcode.all(for: models))
-    let code = match?.shortcode.keeping(pickedEffort, among: models)
+    let match = Shortcode.prefix(of: draft, among: models, keeping: pickedEffort)
+    let code = match?.shortcode
     let text = String(draft.dropFirst(match?.length ?? 0)).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty || !attachments.isEmpty else { return }
 
@@ -663,111 +663,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   // MARK: Model, effort and permission mode
 
-  /// No process runs this conversation, so its picks are the settings its next launch passes.
-  var awaitsLaunch: Bool { session?.live?.isRunning != true }
-  /// The models to pick from: the running process's, else the list the last one reported.
-  var models: [InitializeInfo.Model] { session?.live?.initializeInfo?.models ?? InitializeInfo.Model.lastReported }
-  var pickedEffort: String? { awaitsLaunch ? session?.settings.effort : session?.live?.effort }
-  var pickedFast: Bool { awaitsLaunch ? session?.settings.fastMode == true : session?.live?.fastMode == true }
-  var pickedMode: PermissionMode? { awaitsLaunch ? session?.settings.permissionMode : session?.live?.permissionMode }
-
-  /// The model in force, or the one the next launch asks for.
-  var pickedModel: InitializeInfo.Model? {
-    guard awaitsLaunch else { return session?.live?.modelInfo }
-
-    return models.first { $0.value == session?.settings.model }
-  }
-
   /// A running process takes picks once it has answered `initialize`. A stopped one takes them until a prompt is on its way, since its launch reads them then.
   var canPick: Bool {
     guard let session, session.owner == nil, session.agent == nil else { return false }
 
     return awaitsLaunch ? sent.isEmpty : session.live?.initializeInfo != nil
-  }
-
-  /// The entry the session's model shows as: for the CLI's `default`, the listed model it resolves to.
-  var shownModel: InitializeInfo.Model? { pickedModel.flatMap { models.shown(for: $0) } }
-
-  /// The modes to pick from. The CLI refuses bypassPermissions in a session launched without the flag Settings adds, so it is offered only then.
-  var modes: [PermissionMode] {
-    var modes: [PermissionMode] = pickedModel?.supportsAutoMode == true ? [.default, .acceptEdits, .plan, .auto] : [.default, .acceptEdits, .plan]
-
-    if GeneralSettings.shared.allowsBypassPermissions { modes.append(.bypassPermissions) }
-
-    return modes
-  }
-
-  /// The items of a session menu in the menu bar. `validateMenuItem` checks the current one.
-  func menuItems(_ kind: SessionMenu) -> [NSMenuItem] {
-    guard session != nil else { return [] }
-
-    func modelItem(_ model: InitializeInfo.Model) -> NSMenuItem {
-      let item = pickItem(model.displayName, #selector(pickModel(_:)), model.value)
-      item.toolTip = model.description
-      return item
-    }
-
-    switch kind {
-    case .model:
-      let older = models.older
-      guard !older.isEmpty else { return models.current.map(modelItem) }
-
-      let other = NSMenuItem(title: String(localized: .conversationSettingsOtherModels), action: nil, keyEquivalent: "")
-      other.submenu = NSMenu()
-      other.submenu?.items = older.map(modelItem)
-      return models.current.map(modelItem) + [.separator(), other]
-    case .effort:
-      return (pickedModel?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
-    case .mode:
-      return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
-    case .favorites:
-      return favoriteItems() + [.separator()] + favoriteEditItems()
-    }
-  }
-
-  /// An item that picks `value` in this conversation, whichever window is key when it is chosen.
-  func pickItem(_ title: String, _ action: Selector, _ value: String?) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-    item.target = self
-    item.representedObject = value
-    return item
-  }
-
-  @objc func pickModel(_ sender: NSMenuItem) {
-    guard let value = sender.representedObject as? String else { return }
-
-    pick(model: value)
-  }
-
-  @objc func pickEffort(_ sender: NSMenuItem) {
-    guard let level = sender.representedObject as? String else { return }
-
-    pick(effort: level)
-  }
-
-  @objc func pickPermissionMode(_ sender: NSMenuItem) {
-    guard let mode = (sender.representedObject as? String).map(PermissionMode.init(rawValue:)) else { return }
-
-    pick(mode: mode)
-  }
-
-  @objc func toggleFastMode(_ sender: Any?) { setFastMode(!pickedFast) }
-
-  func pick(model value: String) {
-    change(String(localized: .conversationModelFailed)) { $0.model = value } with: { try await $0.setModel(value) }
-  }
-
-  func pick(effort level: String) {
-    change(String(localized: .conversationEffortFailed)) { $0.effort = level } with: { try await $0.setEffort(level) }
-  }
-
-  /// A mode picked for a new conversation is what the next one starts in; one picked partway through, say Plan for one question, is not.
-  func pick(mode: PermissionMode) {
-    change(String(localized: .conversationModeFailed), remembers: isBlank) { $0.permissionMode = mode } with: { try await $0.setPermissionMode(mode) }
-  }
-
-  func setFastMode(_ isOn: Bool) {
-    change(String(localized: .conversationFastModeFailed)) { $0.fastMode = isOn } with: { try await $0.setFastMode(isOn) }
   }
 
   /// Applies a pick to the running process, or saves it for the next launch when none runs. One that succeeds is also what a new
@@ -814,25 +714,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    let pick = menuItem.representedObject as? String
-    let canPick = canPick
-
-    if let valid = validateFavorite(menuItem, canPick: canPick) { return valid }
+    if let valid = validatePick(menuItem) { return valid }
 
     switch menuItem.action {
-    case #selector(pickModel(_:)):
-      menuItem.state = pick == shownModel?.value ? .on : .off
-      return canPick
-    case #selector(pickEffort(_:)):
-      menuItem.state = pick == pickedEffort ? .on : .off
-      return canPick
-    case #selector(pickPermissionMode(_:)):
-      menuItem.state = pick == pickedMode?.rawValue ? .on : .off
-      return canPick
-    case #selector(toggleFastMode(_:)):
-      // A model without fast mode can still turn off the flag an earlier model set.
-      menuItem.state = pickedFast ? .on : .off
-      return canPick && (pickedFast || pickedModel?.supportsFastMode == true)
     case #selector(stopSession(_:)):
       return isBusy
     case #selector(focusPrompt(_:)):

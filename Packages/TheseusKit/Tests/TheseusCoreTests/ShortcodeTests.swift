@@ -56,36 +56,39 @@ struct ShortcodeTests {
   }
 
   @Test func prefixMatchesKnownCodeAndSpaces() throws {
-    let match = try #require(Shortcode.prefix(of: "fe:  do a thing", among: codes))
+    let match = try #require(Shortcode.prefix(of: "fe:  do a thing", among: models, keeping: nil))
 
     #expect(match.shortcode.code == "fe")
     #expect(match.length == 5)
   }
 
   @Test func prefixIgnoresCase() {
-    #expect(Shortcode.prefix(of: "OMAX: hi", among: codes)?.shortcode.code == "omax")
+    #expect(Shortcode.prefix(of: "OMAX: hi", among: models, keeping: nil)?.shortcode.code == "omax")
   }
 
   @Test func prefixNeedsColonAndSpace() {
     for draft in ["om hi", "om:hi", "om:", "om", "say om: hi", ": hi", "xx: hi", "omx: hi"] {
-      #expect(Shortcode.prefix(of: draft, among: codes) == nil, "\(draft)")
+      #expect(Shortcode.prefix(of: draft, among: models, keeping: nil) == nil, "\(draft)")
     }
   }
 
   @Test func prefixStopsAtNewline() {
-    #expect(Shortcode.prefix(of: "om:\nhi", among: codes)?.length == 3)
+    #expect(Shortcode.prefix(of: "om:\nhi", among: models, keeping: nil)?.length == 3)
   }
 
   @Test func aLetterAloneKeepsAnEffortTheModelTakes() throws {
-    let sonnet = try #require(codes.first { $0.code == "s" })
+    let sonnet = try #require(Shortcode.prefix(of: "s:  hi", among: models, keeping: "high"))
 
-    #expect(sonnet.keeping("high", among: models).effort == "high")
-    #expect(sonnet.keeping("max", among: models).effort == nil)
-    #expect(sonnet.keeping(nil, among: models).effort == nil)
-    #expect(try #require(codes.first { $0.code == "h" }).keeping("high", among: models).effort == nil)
+    #expect(sonnet.length == 4)
+    #expect(sonnet.shortcode.favorite == Favorite(model: "sonnet", effort: "high"))
+    #expect(Shortcode.prefix(of: "s: hi", among: models, keeping: "max")?.shortcode.effort == nil)
+    #expect(Shortcode.prefix(of: "s: hi", among: models, keeping: nil)?.shortcode.effort == nil)
+    #expect(Shortcode.prefix(of: "h: hi", among: models, keeping: "high")?.shortcode.effort == nil)
   }
 
   @Test func aCodeWithAnEffortKeepsItsOwn() throws {
-    #expect(try #require(codes.first { $0.code == "ol" }).keeping("max", among: models).favorite == Favorite(model: "opus", effort: "low"))
+    let match = try #require(Shortcode.prefix(of: "ol: hi", among: models, keeping: "max"))
+
+    #expect(match.shortcode.favorite == Favorite(model: "opus", effort: "low"))
   }
 }

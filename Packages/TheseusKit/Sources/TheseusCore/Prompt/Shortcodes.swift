@@ -59,24 +59,19 @@ public struct Shortcode: Hashable {
     return codes
   }
 
-  /// A known `code: ` at the start of `draft`, with the length of the prefix including its spaces.
-  public static func prefix(of draft: String, among codes: [Shortcode]) -> (shortcode: Shortcode, length: Int)? {
+  /// A known `code: ` and its prefix length. A model-only code keeps the session's effort if the model supports it.
+  public static func prefix(of draft: String, among models: [InitializeInfo.Model], keeping effort: String?) -> (shortcode: Shortcode, length: Int)? {
     guard let colon = draft.firstIndex(of: ":") else { return nil }
 
     let code = draft[..<colon].lowercased()
     let rest = draft[draft.index(after: colon)...]
-    guard rest.first?.isWhitespace == true, let shortcode = codes.first(where: { $0.code == code }) else { return nil }
+    guard rest.first?.isWhitespace == true, var shortcode = all(for: models).first(where: { $0.code == code }) else { return nil }
+
+    if shortcode.effort == nil, let effort, models.first(where: { $0.value == shortcode.model })?.supportedEffortLevels?.contains(effort) == true {
+      shortcode.effort = effort
+    }
 
     let spaces = rest.prefix { $0.isWhitespace && !$0.isNewline }
     return (shortcode, draft.distance(from: draft.startIndex, to: spaces.endIndex))
-  }
-
-  /// This code with the effort its send applies: its own, or for a model's letter alone the session's `effort` when that model takes it.
-  public func keeping(_ effort: String?, among models: [InitializeInfo.Model]) -> Shortcode {
-    guard self.effort == nil, let effort, models.first(where: { $0.value == model })?.supportedEffortLevels?.contains(effort) == true else { return self }
-
-    var kept = self
-    kept.effort = effort
-    return kept
   }
 }
