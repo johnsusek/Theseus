@@ -86,21 +86,11 @@ enum Markdown {
 
     var lines: [String] = []
     var notes: [(label: String, text: String)] = []
-    var fence: Substring?
+    var references: [Int] = []
+    var fence = MarkdownFence()
 
-    for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
-      let trimmed = line.drop { $0 == " " }
-      let marker = trimmed.prefix { $0 == "`" || $0 == "~" }
-
-      if let open = fence {
-        if marker.count >= open.count, marker.first == open.first { fence = nil }
-
-        lines.append(String(line))
-        continue
-      }
-
-      if marker.count >= 3, Set(marker).count == 1 {
-        fence = marker
+    for line in source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+      if fence.consume(line) != .prose {
         lines.append(String(line))
         continue
       }
@@ -110,6 +100,8 @@ enum Markdown {
         continue
       }
 
+      if line.contains("[^") { references.append(lines.count) }
+
       lines.append(String(line).replacing(/<kbd>(.*?)<\/kbd>/) { "`\($0.1)`" })
     }
 
@@ -118,22 +110,8 @@ enum Markdown {
     var order: [String] = []
     let digits = Array("\u{2070}\u{00B9}\u{00B2}\u{00B3}\u{2074}\u{2075}\u{2076}\u{2077}\u{2078}\u{2079}")
     let labels = Set(notes.map(\.label))
-    fence = nil
 
-    for index in lines.indices {
-      let marker = lines[index].drop { $0 == " " }.prefix { $0 == "`" || $0 == "~" }
-
-      if let open = fence {
-        if marker.count >= open.count, marker.first == open.first { fence = nil }
-
-        continue
-      }
-
-      if marker.count >= 3, Set(marker).count == 1 {
-        fence = marker
-        continue
-      }
-
+    for index in references {
       lines[index] = lines[index].replacing(/\[\^([^\]\s]+)\]/) { match in
         let label = String(match.1)
         guard labels.contains(label) else { return String(match.0) }
@@ -157,14 +135,10 @@ enum Markdown {
     var chunks: [String] = []
     var current: [Substring] = []
     var blanks: [Substring] = []
-    var fence: Substring?
+    var fence = MarkdownFence()
 
-    for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
-      let trimmed = line.drop { $0 == " " }
-      // Four or more spaces of indentation make a line code, not a fence.
-      let marker = line.count - trimmed.count < 4 ? trimmed.prefix { $0 == "`" || $0 == "~" } : ""
-
-      if line.allSatisfy(\.isWhitespace), fence == nil {
+    for line in source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+      if line.allSatisfy(\.isWhitespace), !fence.isOpen {
         blanks.append(line)
         continue
       }
@@ -179,16 +153,12 @@ enum Markdown {
       blanks = []
       current.append(line)
 
-      if let open = fence {
-        if marker.count >= open.count, marker.first == open.first, trimmed.dropFirst(marker.count).allSatisfy(\.isWhitespace) { fence = nil }
-      } else if marker.count >= 3, Set(marker).count == 1 {
-        fence = marker
-      }
+      _ = fence.consume(line)
     }
 
     if !current.isEmpty { chunks.append(current.joined(separator: "\n")) }
 
-    return (chunks, fence != nil)
+    return (chunks, fence.isOpen)
   }
 
   /// A code block still streaming past this many lines shows plain, without buttons, until its fence closes.

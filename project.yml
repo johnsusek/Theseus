@@ -63,14 +63,10 @@ targets:
         excludes:
           - "*.plist"
           - "**/*.js"
-          - Highlight
       # The scripts the Viewer injects into its pages, built from SafariPilot by scripts/update-page-scripts.sh.
       - path: App/Browser/page-content.js
         buildPhase: resources
       - path: App/Browser/page-main.js
-        buildPhase: resources
-      # highlight.js with every grammar, built by scripts/update-highlight.sh, for the transcript.
-      - path: App/Highlight
         buildPhase: resources
       # The Stats window draws the widgets' sparkline.
       - path: DesktopWidgets/Sparkline.swift
@@ -91,6 +87,8 @@ targets:
       - package: ClaudeWorkspace
       - package: ClaudeWorkspace
         product: TheseusCore
+      - package: ClaudeWorkspace
+        product: TheseusRenderer
       - package: ClaudeWorkspace
         product: Triggers
       - package: Subprocess
@@ -198,7 +196,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.widgets
         SKIP_INSTALL: YES
-  # The transcript's pure parts, compiled straight into the bundle so the tests run without launching the app.
+  # A hostless test bundle so the tests run without launching the app.
   TheseusTests:
     type: bundle.unit-test
     platform: macOS
@@ -208,18 +206,11 @@ targets:
       - path: Packages/ClaudeWorkspace/Tests/TheseusCoreTests/Support.swift
       - path: App/Browser/BrowserKeys.swift
       - path: App/Localizable.xcstrings
-      - path: App/Transcript/Markdown.swift
-      - path: App/Transcript/CodeHighlighter.swift
-      - path: App/Highlight
-        buildPhase: resources
       - path: App/Prompt/PromptAttachment.swift
       - path: App/Sidebar/SidebarModel.swift
       - path: App/Conversation/StatusModel.swift
       - path: App/Window/UsageGauge.swift
       - path: App/Window/ListChanges.swift
-      - path: App/Transcript/TranscriptRenderer.swift
-      - path: App/Transcript/TranscriptSettings.swift
-      - path: App/Transcript/TranscriptStyle.swift
       - path: App/Viewer/ViewerDiffMarks.swift
       - path: App/Viewer/ViewerFileView.swift
       - path: App/Viewer/ViewerMarkdownEditor.swift
@@ -239,6 +230,8 @@ targets:
       - package: ClaudeWorkspace
       - package: ClaudeWorkspace
         product: TheseusCore
+      - package: ClaudeWorkspace
+        product: TheseusRenderer
       - package: ClaudeWorkspace
         product: Triggers
       - package: ClaudeWorkspace

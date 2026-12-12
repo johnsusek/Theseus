@@ -10,24 +10,28 @@ public struct LineDelta: Sendable, Hashable {
   init?(output: JSONValue?) {
     guard let lines = patchLines(output) else { return nil }
 
-    added = lines.count { $0.hasPrefix("+") }
-    removed = lines.count { $0.hasPrefix("-") }
+    self.init(lines: lines)
+  }
+
+  init(lines: [String]) {
+    var added = 0
+    var removed = 0
+
+    for line in lines {
+      if line.hasPrefix("+") { added += 1 }
+      if line.hasPrefix("-") { removed += 1 }
+    }
+
+    self.added = added
+    self.removed = removed
   }
 }
 
-/// An Edit or Write tool output's `structuredPatch` as diff lines, with a hunk header before each hunk, which gives the hunk's line numbers.
-/// A created file has an empty patch, so its content's lines come back as added lines. Nil for output with no patch.
+/// An Edit or Write tool output's patch with its hunk headers. Nil for output with no patch.
 public func patchLines(_ output: JSONValue?) -> [String]? {
   guard let hunks = output?["structuredPatch"]?.array else { return nil }
 
-  if hunks.isEmpty, output?["type"]?.string == "create", let content = output?["content"]?.string, !content.isEmpty {
-    // Split bytes, not characters: "\r\n" is one Character, which would hide the newline in it.
-    var lines = content.utf8.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false).map { "+" + String(decoding: $0, as: UTF8.self) }
-
-    if lines.last == "+" { lines.removeLast() }
-
-    return lines
-  }
+  if hunks.isEmpty, output?["type"]?.string == "create", let content = output?["content"]?.string { return createdFileLines(content) }
 
   return hunks.flatMap { hunk in
     let lines = hunk["lines"]?.array?.compactMap(\.string) ?? []
@@ -35,6 +39,15 @@ public func patchLines(_ output: JSONValue?) -> [String]? {
 
     return ["@@ -\(oldStart),\(oldLines) +\(newStart),\(newLines) @@"] + lines
   }
+}
+
+/// A new file's content as added diff lines. Split at LF bytes so CRLF also ends a line.
+func createdFileLines(_ content: String) -> [String] {
+  var lines = content.utf8.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false).map { "+" + String(decoding: $0, as: UTF8.self) }
+
+  if lines.last == "+" { lines.removeLast() }
+
+  return lines
 }
 
 /// A tool_use block paired with its tool_result.
@@ -394,5 +407,25 @@ public struct Transcript: Sendable {
     default:
       break
     }
+  }
+}
+
+extension Transcript {
+  /// Where forks of a finished turn end, as message uuids the CLI's `--resume-session-at` takes: `before`, the last message ahead of
+  /// the turn's prompt, for sending the prompt again edited; `after`, the turn's last message, for going on from its reply.
+  /// Only main-thread prompts and replies count, because result frames and subagents' messages are not in the session's chain.
+  public func forkPoints(of turnId: Int) -> (before: String?, after: String?) {
+    guard let turn = turns.first(where: { $0.id == turnId }), turn.status != .running else { return (nil, nil) }
+
+    let chain = { (message: Message) -> String? in
+      guard message.raw["parent_tool_use_id"]?.string == nil else { return nil }
+
+      switch message.kind {
+      case .user, .assistant: return message.uuid
+      default: return nil
+      }
+    }
+
+    return (messages[..<turn.messageRange.lowerBound].reversed().lazy.compactMap(chain).first, messages[turn.messageRange].reversed().lazy.compactMap(chain).first)
   }
 }

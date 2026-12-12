@@ -1,4 +1,5 @@
 import AppKit
+import TheseusRenderer
 
 /// The conversation with the Viewer's panel at its right, above the bottom panel. The Viewer opens wide enough for a transcript-width
 /// column and its margins, and the window grows and shrinks with it so the conversation keeps its width; a window too narrow for both

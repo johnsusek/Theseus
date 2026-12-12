@@ -70,6 +70,20 @@ import Testing
     #expect(day?.toolErrors == 1)
   }
 
+  @Test func countsCreatedCRLFLinesLikeTheTranscript() throws {
+    let content = "first\r\n\r\nlast\r\n"
+    let result: [String: Any] = ["type": "create", "structuredPatch": [], "filePath": "/tmp/example", "content": content]
+    let delta = try #require(LineDelta(output: ["type": "create", "structuredPatch": [], "content": .string(content)]))
+    var day = DayStats()
+
+    TranscriptStats.countLines(result, into: &day)
+
+    #expect(day.linesAdded == 3)
+    #expect(day.linesAdded == delta.added)
+    #expect(day.linesRemoved == delta.removed)
+    #expect(day.files == ["/tmp/example"])
+  }
+
   @Test func commandKeyDropsLeadingCd() {
     #expect(TranscriptStats.commandKey("cd ~/Code/x && npm run build --watch") == "npm run")
     #expect(TranscriptStats.commandKey("  ls") == "ls")

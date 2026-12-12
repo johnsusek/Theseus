@@ -1,11 +1,19 @@
 import AppKit
 import Testing
+@testable import TheseusRenderer
 
 @MainActor
 struct MarkdownTests {
   func text(_ source: String) -> String { Markdown.paragraphs(source).joined(terminated: false).string }
 
   func decorations(_ source: String) -> [Decoration?] { Markdown.paragraphs(source).map { ($0.base[.decoration] as? DecorationValue)?.decoration } }
+
+  @Test func extensionsLeaveLongFencedExamplesAlone() {
+    let source = ["````", "```", "```` info", "<kbd>Enter</kbd> [^one]", "````", "Press <kbd>Enter</kbd>. [^one]", "[^one]: Explanation"].joined(separator: "\n")
+    let expected = ["````", "```", "```` info", "<kbd>Enter</kbd> [^one]", "````", "Press `Enter`. \u{00B9}", "", "---", "", "1. Explanation"].joined(separator: "\n")
+
+    #expect(Markdown.extended(source) == expected)
+  }
 
   @Test func chunksSplitOnlyBetweenTopLevelBlocks() {
     #expect(Markdown.chunks(of: "One.\n\nTwo.\n\n\nThree.") == ["One.", "Two.", "Three."])

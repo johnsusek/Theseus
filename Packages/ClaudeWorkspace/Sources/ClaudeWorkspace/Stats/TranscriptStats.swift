@@ -255,13 +255,12 @@ enum TranscriptStats {
     var lines = patch + hunks.flatMap { ($0["hunks"] as? [[String: Any]] ?? []).flatMap { $0["lines"] as? [String] ?? [] } }
 
     if result["type"] as? String == "create", patch.isEmpty, let text = result["content"] as? String, !text.isEmpty {
-      lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { "+" + $0 }
-
-      if text.hasSuffix("\n") { lines.removeLast() }
+      lines = createdFileLines(text)
     }
 
-    day.linesAdded += lines.count { $0.hasPrefix("+") }
-    day.linesRemoved += lines.count { $0.hasPrefix("-") }
+    let delta = LineDelta(lines: lines)
+    day.linesAdded += delta.added
+    day.linesRemoved += delta.removed
 
     if !lines.isEmpty, let path = result["filePath"] as? String { day.files.insert(path) }
 

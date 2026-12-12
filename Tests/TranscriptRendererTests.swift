@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 import TheseusCore
+@testable import TheseusRenderer
 
 
 @MainActor

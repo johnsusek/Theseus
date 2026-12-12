@@ -4,6 +4,7 @@ import ImageIO
 import Quartz
 import TheseusCore
 import UniformTypeIdentifiers
+import TheseusRenderer
 
 /// A view in the transcript whose colors follow whether its window is main.
 @MainActor

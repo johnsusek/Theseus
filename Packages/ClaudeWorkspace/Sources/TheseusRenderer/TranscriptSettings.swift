@@ -3,15 +3,15 @@ import AppKit
 /// The transcript's body text size every window draws, kept in UserDefaults and changed from View > Font Size. Views observe `size`;
 /// the fonts made from it are not observed, so rendering text does not tie a caller to this object.
 @MainActor @Observable
-final class TranscriptSettings {
-  static let shared = TranscriptSettings()
-  static let defaultSize = 15.0
+public final class TranscriptSettings {
+  public static let shared = TranscriptSettings()
+  public static let defaultSize = 15.0
   private static let key = "TranscriptFontSize"
   private static let sizes = 11.0...24.0
   /// A line's height as a multiple of the font size, as CSS's line-height.
   private static let lineHeight = 1.4
 
-  var size = UserDefaults.standard.object(forKey: key) as? Double ?? defaultSize {
+  public var size = UserDefaults.standard.object(forKey: key) as? Double ?? defaultSize {
     didSet {
       UserDefaults.standard.set(size, forKey: Self.key)
       derive()
@@ -25,7 +25,7 @@ final class TranscriptSettings {
 
   private init() { derive() }
 
-  func step(by points: Double) { size = min(max(size + points, Self.sizes.lowerBound), Self.sizes.upperBound) }
+  public func step(by points: Double) { size = min(max(size + points, Self.sizes.lowerBound), Self.sizes.upperBound) }
 
   private func derive() {
     font = NSFont.systemFont(ofSize: size)

@@ -1,4 +1,5 @@
 import AppKit
+import TheseusRenderer
 
 /// Whether the transcript's window is main. Colored decorations draw gray when it is not.
 /// Only touched on the main thread, where AppKit lays out and draws text.
@@ -24,7 +25,7 @@ final class TranscriptLayoutDelegate: NSObject, NSTextLayoutManagerDelegate {
     guard decoration != nil || hasCode else { return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange) }
 
     let style = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
-    return DecoratedFragment(textElement: textElement, decoration: decoration ?? Decoration(), headIndent: style?.headIndent ?? 0, appearance: state)
+    return DecoratedFragment(textElement: textElement, decoration: decoration ?? .empty, headIndent: style?.headIndent ?? 0, appearance: state)
   }
 }
 

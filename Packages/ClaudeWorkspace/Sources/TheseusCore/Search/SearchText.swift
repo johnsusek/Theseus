@@ -84,7 +84,7 @@ public enum SearchText {
     let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
     var shown: [String] = []
     var prose: [Substring] = []
-    var isCode = false
+    var fence = MarkdownFence()
 
     // The prose between two fences is parsed as one piece, so emphasis that spans lines still closes.
     func closeProse() {
@@ -95,16 +95,12 @@ public enum SearchText {
       prose = []
     }
 
-    for line in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
-      let trimmed = line.drop { $0 == " " }
-
-      if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-        closeProse()
-        isCode.toggle()
-      } else if isCode {
-        shown.append(String(line))
-      } else {
-        prose.append(line.replacing(/^\s{0,3}#{1,6}\s+/, with: ""))
+    for line in markdown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+      switch fence.consume(line) {
+      case .opening: closeProse()
+      case .closing: break
+      case .code: shown.append(String(line))
+      case .prose: prose.append(line.replacing(/^\s{0,3}#{1,6}\s+/, with: ""))
       }
     }
 

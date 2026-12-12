@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusRenderer
 
 /// An editor for one file's draft: plain text with syntax colors, or Markdown with live styling.
 @MainActor protocol ViewerEditorView: NSView {

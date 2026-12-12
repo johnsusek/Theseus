@@ -4,7 +4,7 @@ import TheseusCore
 
 /// Colors code with highlight.js, run in JavaScriptCore, in Atom One colors that follow light and dark mode.
 @MainActor
-enum CodeHighlighter {
+public enum CodeHighlighter {
   typealias Run = (range: NSRange, color: NSColor)
 
   private struct Key: Hashable {
@@ -19,10 +19,6 @@ enum CodeHighlighter {
     var color: NSColor
   }
 
-  private final class BundleMarker {}
-
-  /// The app's bundle, or the test bundle the sources are compiled into.
-  private static let bundle = Bundle(for: BundleMarker.self)
   private static let hljs = load()
   private static let light = rules("atom-one-light.css")
   private static let dark = rules("atom-one-dark.css")
@@ -55,13 +51,13 @@ enum CodeHighlighter {
   }
 
   /// Whether highlight.js knows `language` as a name or an alias.
-  static func knows(_ language: String) -> Bool { hljs?.invokeMethod("getLanguage", withArguments: [language])?.isObject == true }
+  public static func knows(_ language: String) -> Bool { hljs?.invokeMethod("getLanguage", withArguments: [language])?.isObject == true }
 
   private static func load() -> JSValue? {
     guard let context = JSContext() else { return nil }
 
     for name in ["highlight.min.js", "output-language.js"] {
-      guard let url = bundle.url(forResource: name, withExtension: nil), let script = try? String(contentsOf: url, encoding: .utf8) else {
+      guard let url = Bundle.module.url(forResource: name, withExtension: nil), let script = try? String(contentsOf: url, encoding: .utf8) else {
         log.error("\(name, privacy: .public) is missing; code shows without colors")
         return nil
       }
@@ -76,7 +72,7 @@ enum CodeHighlighter {
 
   /// A stylesheet's rules that set a color on highlight.js's classes.
   private static func rules(_ name: String) -> [Rule] {
-    guard let url = bundle.url(forResource: name, withExtension: nil), let css = try? String(contentsOf: url, encoding: .utf8) else {
+    guard let url = Bundle.module.url(forResource: name, withExtension: nil), let css = try? String(contentsOf: url, encoding: .utf8) else {
       log.error("\(name, privacy: .public) is missing; code shows without colors")
       return []
     }

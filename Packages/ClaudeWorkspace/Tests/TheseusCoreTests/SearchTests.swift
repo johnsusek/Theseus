@@ -56,6 +56,18 @@ struct SearchTextTests {
     #expect(SearchText.plain("Run *this*:\n```python\ndef __init__(self, **kwargs): return 2*3*4\n# glob src/**/*.py\n```\nand _that_") == "Run this:\ndef __init__(self, **kwargs): return 2*3*4\n# glob src/**/*.py\nand that")
   }
 
+  @Test func nestedMarkersStayInsideALongerFence() {
+    let markdown = ["   ````markdown", "```", "~~~~", "```` with text", "    ````", "**untouched**", "   ````` ", "## *After*"].joined(separator: "\r\n")
+    let code = "```\n~~~~\n```` with text\n    ````\n**untouched**"
+
+    #expect(SearchText.plain(markdown) == code + "\nAfter")
+    #expect(fencedBlocks(markdown).map(\.code) == [code])
+
+    if let block = fencedBlocks(markdown).first {
+      #expect(markdown[block.end...] == "\r\n## *After*")
+    }
+  }
+
   @Test func partsStayUnderTheLimitAndOverlapByALine() {
     let text = (1...30).map { "line \($0) " + String(repeating: "x", count: 20) }.joined(separator: "\n")
     let parts = SearchText.parts(text, limit: 200)

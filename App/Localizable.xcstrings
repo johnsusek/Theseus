@@ -4192,28 +4192,6 @@
         }
       }
     },
-    "transcript.showLess": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show less"
-          }
-        }
-      }
-    },
-    "transcript.showMore": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show more"
-          }
-        }
-      }
-    },
     "transcript.toggleSentence": {
       "extractionState": "manual",
       "localizations": {

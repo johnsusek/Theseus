@@ -2,7 +2,7 @@ import AppKit
 import ImageIO
 import TheseusCore
 
-extension NSAttributedString.Key {
+public extension NSAttributedString.Key {
   /// A `DecorationValue`, on a paragraph the layout draws something behind.
   static let decoration = NSAttributedString.Key("Theseus.decoration")
   /// The id a click on the paragraph opens or closes.
@@ -22,11 +22,13 @@ extension NSAttributedString.Key {
 }
 
 /// What the layout draws behind one paragraph: a slice of a bubble, code block or diff, a group's border, quote bars, a rule.
-struct Decoration: Hashable, Sendable, Codable {
-  enum Fill: Hashable, Sendable, Codable {
+public struct Decoration: Hashable, Sendable, Codable {
+  public static let empty = Decoration()
+
+  public enum Fill: Hashable, Sendable, Codable {
     case bubble, code, added, removed
 
-    var radius: CGFloat {
+    public var radius: CGFloat {
       switch self {
       case .bubble: 12
       case .code: 8
@@ -35,7 +37,7 @@ struct Decoration: Hashable, Sendable, Codable {
     }
 
     /// How far the fill reaches above the first line and below the last.
-    var padding: CGFloat {
+    public var padding: CGFloat {
       switch self {
       case .bubble: 12
       case .code: 12
@@ -44,44 +46,44 @@ struct Decoration: Hashable, Sendable, Codable {
     }
   }
 
-  struct Box: Hashable, Sendable, Codable {
-    var isFirst = false
-    var isLast = false
+  public struct Box: Hashable, Sendable, Codable {
+    public internal(set) var isFirst = false
+    public internal(set) var isLast = false
     /// Space kept clear above the border, on the first paragraph.
-    var topGap: CGFloat = 0
-    var hasDivider = false
+    public internal(set) var topGap: CGFloat = 0
+    public internal(set) var hasDivider = false
   }
 
-  enum Rule: Hashable, Sendable, Codable {
+  public enum Rule: Hashable, Sendable, Codable {
     case below, middle
   }
 
   /// A bubble leaves at least `bubbleLead` of the column free on its left, and pads its text by `bubbleInset`.
   static let bubbleLead = 80.0
-  static let bubbleInset = 16.0
+  public static let bubbleInset = 16.0
   /// Rows and their detail sit this far inside a group's border.
-  static let boxInset = 12.0
+  public static let boxInset = 12.0
   /// Space between a group's border and the rows inside it, above and below.
-  static let boxPadding = 8.0
+  public static let boxPadding = 8.0
   /// How far an inline code chip reaches past its text on each side.
-  static let chipPadding = 4.0
+  public static let chipPadding = 4.0
   /// A code block's text sits this far inside its border.
-  static let codeInset = 16.0
+  public static let codeInset = 16.0
 
-  var fill: Fill?
+  public internal(set) var fill: Fill?
   /// The fill's left edge in the column, and how far its right edge stops short of the column's. A bubble starts at its text instead.
-  var left: CGFloat = 0
-  var right: CGFloat = 0
-  var roundsTop = false
-  var roundsBottom = false
-  var box: Box?
-  var quoteBars: [CGFloat] = []
-  var rule: Rule?
+  public internal(set) var left: CGFloat = 0
+  public internal(set) var right: CGFloat = 0
+  public internal(set) var roundsTop = false
+  public internal(set) var roundsBottom = false
+  public internal(set) var box: Box?
+  public internal(set) var quoteBars: [CGFloat] = []
+  public internal(set) var rule: Rule?
   /// An SF Symbol drawn at the right end of a code block's first line, such as a command output's terminal.
-  var symbol: String?
+  public internal(set) var symbol: String?
 
   /// A gray SF Symbol the size of a code block's text.
-  static func image(_ symbol: String) -> NSImage? {
+  public static func image(_ symbol: String) -> NSImage? {
     let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular).applying(NSImage.SymbolConfiguration(hierarchicalColor: .secondaryLabelColor))
     return NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
   }
@@ -89,55 +91,55 @@ struct Decoration: Hashable, Sendable, Codable {
 
 /// A `Decoration` as an attribute value. AppKit archives attributed text for Look Up, Share and Services,
 /// and a bare Swift struct in it makes the archiver throw.
-final class DecorationValue: NSObject, NSSecureCoding {
-  static var supportsSecureCoding: Bool { true }
-  let decoration: Decoration
+public final class DecorationValue: NSObject, NSSecureCoding {
+  public static var supportsSecureCoding: Bool { true }
+  public let decoration: Decoration
 
   init(_ decoration: Decoration) {
     self.decoration = decoration
   }
 
-  init?(coder: NSCoder) {
+  public init?(coder: NSCoder) {
     guard let data = coder.decodeObject(of: NSData.self, forKey: "decoration"), let decoration = try? JSONDecoder().decode(Decoration.self, from: data as Data) else { return nil }
 
     self.decoration = decoration
   }
 
-  func encode(with coder: NSCoder) {
+  public func encode(with coder: NSCoder) {
     coder.encode(try? JSONEncoder().encode(decoration), forKey: "decoration")
   }
 
-  override var hash: Int { decoration.hashValue }
+  public override var hash: Int { decoration.hashValue }
 
-  override func isEqual(_ object: Any?) -> Bool { (object as? DecorationValue)?.decoration == decoration }
+  public override func isEqual(_ object: Any?) -> Bool { (object as? DecorationValue)?.decoration == decoration }
 }
 
 /// A code block's code and language as an attribute value, an object for the same reason as `DecorationValue`.
-final class CodeBlockValue: NSObject, NSSecureCoding {
-  static var supportsSecureCoding: Bool { true }
-  let code: String
-  let language: String?
+public final class CodeBlockValue: NSObject, NSSecureCoding {
+  public static var supportsSecureCoding: Bool { true }
+  public let code: String
+  public let language: String?
 
   init(code: String, language: String?) {
     self.code = code
     self.language = language
   }
 
-  init?(coder: NSCoder) {
+  public init?(coder: NSCoder) {
     guard let code = coder.decodeObject(of: NSString.self, forKey: "code") else { return nil }
 
     self.code = code as String
     language = coder.decodeObject(of: NSString.self, forKey: "language") as String?
   }
 
-  func encode(with coder: NSCoder) {
+  public func encode(with coder: NSCoder) {
     coder.encode(code, forKey: "code")
     coder.encode(language, forKey: "language")
   }
 
-  override var hash: Int { code.hashValue ^ (language?.hashValue ?? 0) }
+  public override var hash: Int { code.hashValue ^ (language?.hashValue ?? 0) }
 
-  override func isEqual(_ object: Any?) -> Bool { (object as? CodeBlockValue).map { $0.code == code && $0.language == language } ?? false }
+  public override func isEqual(_ object: Any?) -> Bool { (object as? CodeBlockValue).map { $0.code == code && $0.language == language } ?? false }
 }
 
 /// One paragraph of an element. `base` also styles the newline that ends it, which an empty line needs to keep its decoration.
@@ -151,7 +153,7 @@ struct Paragraph {
   }
 
   var decoration: Decoration {
-    get { (base[.decoration] as? DecorationValue)?.decoration ?? Decoration() }
+    get { (base[.decoration] as? DecorationValue)?.decoration ?? .empty }
     set { base[.decoration] = DecorationValue(newValue) }
   }
 
@@ -188,35 +190,35 @@ extension [Paragraph] {
 }
 
 @MainActor
-enum TranscriptStyle {
-  static let columnWidth = 920.0
-  static let columnMargin = 20.0
-  static var font: NSFont { TranscriptSettings.shared.font }
-  static var digits: NSFont { TranscriptSettings.shared.digits }
+public enum TranscriptStyle {
+  public static let columnWidth = 920.0
+  public static let columnMargin = 20.0
+  public static var font: NSFont { TranscriptSettings.shared.font }
+  public static var digits: NSFont { TranscriptSettings.shared.digits }
   /// The space between the lines of a body paragraph.
   static var lineSpacing: CGFloat { TranscriptSettings.shared.lineSpacing }
-  static let callout = NSFont.systemFont(ofSize: 12)
+  public static let callout = NSFont.systemFont(ofSize: 12)
   /// An image a tool call returned, at the right edge of its row.
   static let thumbnailSize = NSSize(width: 34, height: 20)
   /// An image pasted into a prompt, above its bubble: 64 points high, and as wide as its shape allows between 64 and 160 points.
-  static func promptImageSize(_ thumbnail: Thumbnail) -> NSSize {
+  public static func promptImageSize(_ thumbnail: Thumbnail) -> NSSize {
     guard let image = thumbnail.image, image.height > 0 else { return NSSize(width: 64, height: 64) }
 
     let width = (CGFloat(image.width) / CGFloat(image.height) * 64).rounded()
     return NSSize(width: min(max(width, 64), 160), height: 64)
   }
   /// A file attached to a prompt, as the tile the prompt field showed.
-  static let promptFileSide = 56.0
-  static let calloutDigits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-  static let code = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+  public static let promptFileSide = 56.0
+  public static let calloutDigits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+  public static let code = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
   /// Whether a code block offers Run beside Copy.
-  static func isShell(_ language: String?) -> Bool { ["bash", "sh", "zsh", "shell", "console"].contains(language?.lowercased() ?? "") }
+  public static func isShell(_ language: String?) -> Bool { ["bash", "sh", "zsh", "shell", "console"].contains(language?.lowercased() ?? "") }
   /// How wide a code block's buttons are: Copy, and Run for a shell block.
-  static func codeButtonsWidth(language: String?) -> CGFloat { isShell(language) ? 44 : 22 }
-  static let codeLineSpacing = 3.0
+  public static func codeButtonsWidth(language: String?) -> CGFloat { isShell(language) ? 44 : 22 }
+  public static let codeLineSpacing = 3.0
   private static var symbols: [String: NSTextAttachment] = [:]
 
-  static func paragraph(before: CGFloat = 0, after: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, lineSpacing: CGFloat = 0) -> NSMutableParagraphStyle {
+  public static func paragraph(before: CGFloat = 0, after: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, lineSpacing: CGFloat = 0) -> NSMutableParagraphStyle {
     let style = NSMutableParagraphStyle()
     style.paragraphSpacingBefore = before
     style.paragraphSpacing = after
@@ -232,7 +234,7 @@ enum TranscriptStyle {
   }
 
   /// A gray SF Symbol set in a line of `font`. The attachment is shared, so re-rendered text compares equal to what the view holds.
-  static func symbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight = .regular, in font: NSFont = font) -> NSAttributedString {
+  public static func symbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight = .regular, in font: NSFont = font) -> NSAttributedString {
     let key = "\(name) \(pointSize) \(weight.rawValue) \(font.fontName) \(font.pointSize)"
 
     if let attachment = symbols[key] { return NSAttributedString(attachment: attachment) }
@@ -252,7 +254,7 @@ enum TranscriptStyle {
   }
 
   /// Where a bubble's text starts: far enough right that its widest line ends at the column's edge, but never inside the lead.
-  static func bubbleIndent(textWidth: CGFloat, columnWidth: CGFloat) -> CGFloat {
+  public static func bubbleIndent(textWidth: CGFloat, columnWidth: CGFloat) -> CGFloat {
     max(Decoration.bubbleLead + Decoration.bubbleInset, columnWidth - Decoration.bubbleInset - ceil(textWidth) - 1)
   }
 }
@@ -291,7 +293,7 @@ private final class DecodedThumbnail {
 @MainActor private let decodedThumbnails = NSCache<NSString, DecodedThumbnail>()
 
 extension Thumbnail {
-  @MainActor var image: CGImage? {
+  @MainActor public var image: CGImage? {
     if let decoded = decodedThumbnails.object(forKey: id as NSString), decoded.data == data { return decoded.image }
 
     let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 320, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary

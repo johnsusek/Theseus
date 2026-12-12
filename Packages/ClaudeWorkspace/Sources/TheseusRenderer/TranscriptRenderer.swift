@@ -4,29 +4,33 @@ import TheseusCore
 
 /// Turns one element into the attributed text the transcript holds for it.
 @MainActor
-struct TranscriptRenderer {
+public struct TranscriptRenderer {
   /// The text container's width, which decides where prompt bubbles start and how wide tables can be.
-  var columnWidth = 920.0
+  public var columnWidth: CGFloat
   /// Makes the view attachment for a task list or a permission request.
-  var card: (TranscriptElement) -> NSTextAttachment = { _ in NSTextAttachment() }
+  public var card: (TranscriptElement) -> NSTextAttachment = { _ in NSTextAttachment() }
   /// The moving ellipsis of something running.
-  var mark: () -> NSTextAttachment = { NSTextAttachment() }
+  public var mark: () -> NSTextAttachment = { NSTextAttachment() }
   /// The running turn's timer, with a chevron after it when it heads a group that is open (true) or closed (false).
-  var clock: (Date, Bool?) -> NSTextAttachment = { _, _ in NSTextAttachment() }
-  var thumbnail: (Thumbnail, NSSize) -> NSTextAttachment = { _, _ in NSTextAttachment() }
+  public var clock: (Date, Bool?) -> NSTextAttachment = { _, _ in NSTextAttachment() }
+  public var thumbnail: (Thumbnail, NSSize) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   /// Makes the view attachment for a prompt's image at an index among its images.
-  var promptImage: ([Thumbnail], Int) -> NSTextAttachment = { _, _ in NSTextAttachment() }
+  public var promptImage: ([Thumbnail], Int) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   /// Makes the view attachment for a file attached to a prompt, the tile the prompt field showed for it.
-  var promptFile: (URL) -> NSTextAttachment = { _ in NSTextAttachment() }
+  public var promptFile: (URL) -> NSTextAttachment = { _ in NSTextAttachment() }
   /// An image SendUserFile showed, drawn no wider than the column.
-  var picture: (SentFile, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
+  public var picture: (SentFile, CGFloat) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   /// A file SendUserFile attached, as a card.
-  var sentFile: (SentFile) -> NSTextAttachment = { _ in NSTextAttachment() }
+  public var sentFile: (SentFile) -> NSTextAttachment = { _ in NSTextAttachment() }
+
+  public init(columnWidth: CGFloat = TranscriptStyle.columnWidth) {
+    self.columnWidth = columnWidth
+  }
 
   private var secondary: [NSAttributedString.Key: Any] { [.font: TranscriptStyle.font, .foregroundColor: NSColor.secondaryLabelColor] }
 
   /// The element's text, ended by a newline. Empty for an element with nothing to show, such as a reply that is only an opening code fence.
-  func attributedString(for element: TranscriptElement) -> NSAttributedString {
+  public func attributedString(for element: TranscriptElement) -> NSAttributedString {
     var paragraphs = paragraphs(for: element)
     guard !paragraphs.isEmpty else { return NSAttributedString() }
 
@@ -54,7 +58,7 @@ struct TranscriptRenderer {
   }
 
   /// What a permission card shows of the tool call it asks about.
-  func permissionBody(_ body: PermissionPrompt.Body) -> NSAttributedString {
+  public func permissionBody(_ body: PermissionPrompt.Body) -> NSAttributedString {
     switch body {
     case .diff(let lines, let language):
       diffLines(lines, language: language, inset: 0).joined(terminated: false)
@@ -238,9 +242,9 @@ struct TranscriptRenderer {
       for (piece, alpha) in zip(pieces.suffix(2), [0.6, 0.25]) { fade(kept[piece.paragraph], in: piece.range, alpha: alpha) }
 
       lines = kept
-      more = TranscriptStyle.text(String(localized: .transcriptShowMore))
+      more = TranscriptStyle.text(String(localized: "transcript.showMore", bundle: .module))
     } else if isLong {
-      more = TranscriptStyle.text(String(localized: .transcriptShowLess))
+      more = TranscriptStyle.text(String(localized: "transcript.showLess", bundle: .module))
     }
 
     let all = lines + (more.map { [$0] } ?? [])

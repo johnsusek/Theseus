@@ -8,6 +8,7 @@ let package = Package(
   products: [
     .library(name: "ClaudeWorkspace", targets: ["ClaudeWorkspace"]),
     .library(name: "TheseusCore", targets: ["TheseusCore"]),
+    .library(name: "TheseusRenderer", targets: ["TheseusRenderer"]),
     .library(name: "Triggers", targets: ["Triggers"]),
     .library(name: "StatsSnapshot", targets: ["StatsSnapshot"])
   ],
@@ -19,6 +20,7 @@ let package = Package(
     .target(name: "ClaudeWorkspace", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), "StatsSnapshot"]),
     // Theseus's logic that needs no UI framework, so it builds and tests without the app.
     .target(name: "TheseusCore", dependencies: ["ClaudeWorkspace", .product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess")], resources: [.process("Localizable.xcstrings")]),
+    .target(name: "TheseusRenderer", dependencies: ["TheseusCore", .product(name: "ClaudeEngine", package: "ClaudeEngine")], resources: [.process("Highlight"), .process("Localizable.xcstrings")]),
     // Trigger files and schedules, shared by the app and the agent.
     .target(name: "Triggers", resources: [.process("Localizable.xcstrings")]),
     // What the desktop widgets draw; Foundation only, so the widget extension links nothing else.

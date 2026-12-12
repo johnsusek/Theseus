@@ -592,7 +592,7 @@ struct TranscriptBuilderTests {
       "notice(exclamationmark.triangle, Opus is overloaded, so Sonnet answered)",
       "notice(exclamationmark.triangle, The model declined this request)",
       "notice(exclamationmark.triangle, Fast mode is off: extra usage is disabled)",
-      "notice(externaldrive.badge.exclamationmark, The disk is full, so this session's transcript is missing recent messages)"
+      "notice(externaldrive.badge.exclamationmark, The disk is full, so this conversation's transcript is missing recent messages)"
     ])
   }
 

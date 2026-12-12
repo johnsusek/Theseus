@@ -1,6 +1,7 @@
 import AppKit
 import Sparkle
 import TheseusCore
+import TheseusRenderer
 
 /// The Conversation menu's submenus, whose items come from the conversation in front.
 enum SessionMenu: Int {

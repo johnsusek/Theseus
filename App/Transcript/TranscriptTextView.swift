@@ -1,6 +1,7 @@
 import AppKit
 import Quartz
 import TheseusCore
+import TheseusRenderer
 
 /// The transcript's text. A click on a tool sentence opens or closes it, a right-click offers Copy for what is under it,
 /// and Copy leaves out the characters that stand in for attached views.
