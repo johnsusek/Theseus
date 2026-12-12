@@ -89,7 +89,7 @@ final class SearchRun {
   /// The right-edge text of a result: the date, after the project's name when it is another project.
   func detail(of group: SearchGroup) -> String {
     let other = group.project == project ? nil : projectName(group.project)
-    var detail = group.date?.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
+    let detail = group.date?.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
 
     return [other, detail].compactMap { $0 }.joined(separator: " \u{B7} ")
   }
