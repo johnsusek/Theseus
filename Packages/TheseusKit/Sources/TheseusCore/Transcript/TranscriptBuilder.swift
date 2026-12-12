@@ -807,9 +807,11 @@ public struct TranscriptBuilder {
         built.placed.insert(request.requestId)
       }
 
+      guard row.isExpanded else { return }
+
       let detail = toolDetail(id: id, name: name, input: input, call: call)
 
-      if row.isExpanded, !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
+      if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
     }
   }
 
