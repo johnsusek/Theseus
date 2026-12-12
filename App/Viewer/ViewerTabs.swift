@@ -3,32 +3,32 @@ import TabKit
 /// A Viewer's tabs: TabKit's group, plus the start page and the tabs closed most recently. There is at most one start page, it fills a
 /// Viewer that has nothing else open, and an item opened while it is selected takes its place.
 @MainActor
-struct ViewerTabs {
-  static let homeId = "home"
-  static let homeItem = TabItem(id: homeId, title: String(localized: .viewerHome), icon: .symbol("square.grid.2x2"))
+package struct ViewerTabs {
+  package static let homeId = "home"
+  package static let homeItem = TabItem(id: homeId, title: String(localized: .Components.viewerHome), icon: .symbol("square.grid.2x2"))
 
-  var group = TabGroup()
+  package var group = TabGroup()
   /// The ids of the closed tabs, the latest last, for Reopen Closed Tab.
-  private(set) var closed: [String] = []
+  package private(set) var closed: [String] = []
   /// The tabs that took the start page's place, where Back brings the start page back.
-  private(set) var fromHome: Set<String> = []
+  package private(set) var fromHome: Set<String> = []
   /// The tab Back left for the start page, which Forward opens again.
-  private(set) var homeForward: String?
+  package private(set) var homeForward: String?
 
-  init() { openHome() }
+  package init() { openHome() }
 
-  var selection: String? { group.selection }
-  var isHomeSelected: Bool { group.selection == Self.homeId }
+  package var selection: String? { group.selection }
+  package var isHomeSelected: Bool { group.selection == Self.homeId }
 
-  func contains(_ id: String) -> Bool { group.items.contains { $0.id == id } }
+  package func contains(_ id: String) -> Bool { group.items.contains { $0.id == id } }
 
-  mutating func openHome() {
+  package mutating func openHome() {
     if contains(Self.homeId) { return group.select(Self.homeId) }
 
     group.open(Self.homeItem)
   }
 
-  mutating func open(_ item: TabItem, selecting: Bool = true) {
+  package mutating func open(_ item: TabItem, selecting: Bool = true) {
     closed.removeAll { $0 == item.id }
 
     // The start page gives its place to a tab opened from it, or to the first tab beside the pinned ones.
@@ -46,7 +46,7 @@ struct ViewerTabs {
   }
 
   /// Puts the start page back in the place of a tab that took it.
-  mutating func backToHome(from id: String) {
+  package mutating func backToHome(from id: String) {
     guard fromHome.contains(id), let index = group.items.firstIndex(where: { $0.id == id }) else { return }
 
     let hadHome = contains(Self.homeId)
@@ -60,16 +60,16 @@ struct ViewerTabs {
     homeForward = id
   }
 
-  mutating func close(_ id: String) { apply(.close(id)) }
+  package mutating func close(_ id: String) { apply(.close(id)) }
 
   /// Closes a tab that has nothing to reopen, such as a blank page's.
-  mutating func discard(_ id: String) { apply(.release(id)) }
+  package mutating func discard(_ id: String) { apply(.release(id)) }
 
   /// Takes the latest closed tab off the list, for the Viewer to open again.
-  mutating func popClosed() -> String? { closed.popLast() }
+  package mutating func popClosed() -> String? { closed.popLast() }
 
   /// A page moved to another site: its tab takes the site's id in place, or gives way to the site's tab when there is one.
-  mutating func rename(_ id: String, to item: TabItem) {
+  package mutating func rename(_ id: String, to item: TabItem) {
     guard let index = group.items.firstIndex(where: { $0.id == id }), id != item.id else { return }
 
     let wasSelected = group.selection == id
@@ -95,7 +95,7 @@ struct ViewerTabs {
 
   /// Applies an action from the strip. Tabs it closes go on the closed list, except a discarded one, and the start page comes back
   /// when nothing is left.
-  mutating func apply(_ action: TabAction) {
+  package mutating func apply(_ action: TabAction) {
     let before = group.items.map(\.id)
 
     group.apply(action)

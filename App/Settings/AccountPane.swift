@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TheseusUI
 
 /// The plan limits as the usage gauge's popover lists them, then the gauge's colors and a link to the account on claude.ai.
 /// Showing the pane reads the limits again through the first running conversation.

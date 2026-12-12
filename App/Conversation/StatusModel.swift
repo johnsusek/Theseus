@@ -4,14 +4,14 @@ import ClaudeWorkspace
 import TheseusCore
 
 /// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
-struct MeterRow: Equatable {
+package struct MeterRow: Equatable {
   /// How close a limit is, which colors its bar and the plan usage gauge.
-  enum Level: Comparable {
+  package enum Level: Comparable {
     case normal, warning, critical
 
     init(severity: String) { self = severity == "critical" ? .critical : severity == "warning" ? .warning : .normal }
 
-    var color: NSColor {
+    package var color: NSColor {
       switch self {
       case .normal: .controlAccentColor
       case .warning: .systemOrange
@@ -20,94 +20,99 @@ struct MeterRow: Equatable {
     }
   }
 
-  var title: String
-  var value: String
-  var fraction: Double?
-  var detail: String?
-  var level = Level.normal
+  package var title: String
+  package var value: String
+  package var fraction: Double?
+  package var detail: String?
+  package var level = Level.normal
   /// Where the limit is headed at the rate used so far, under the bar.
-  var pace: String?
+  package var pace: String?
 }
 
 /// How full the context is, shown by the prompt's context ring.
-struct ContextMeter: Equatable {
-  var used = 0
-  var max = 0
+package struct ContextMeter: Equatable {
+  package var used: Int
+  package var max: Int
 
-  var fraction: Double { max > 0 ? min(Double(used) / Double(max), 1) : 0 }
+  package init(used: Int = 0, max: Int = 0) {
+    self.used = used
+    self.max = max
+  }
+
+  package var fraction: Double { max > 0 ? min(Double(used) / Double(max), 1) : 0 }
 
   /// "Context: 54.8k of 200k tokens (27%)"
-  func tooltip(locale: Locale = .current) -> String {
-    String(localized: .statusContext(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded())))
+  package func tooltip(locale: Locale = .current) -> String {
+    String(localized: .Components.statusContext(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded())))
   }
 
   /// The popover's rows: how full the context is, then what fills it.
-  func rows(_ categories: [ContextUsage.Category], locale: Locale = .current) -> [MeterRow] {
-    let total = MeterRow(title: String(localized: .contextTitle), value: String(localized: .contextValue(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded()))), fraction: fraction)
+  package func rows(_ categories: [ContextUsage.Category], locale: Locale = .current) -> [MeterRow] {
+    let total = MeterRow(title: String(localized: .Components.contextTitle), value: String(localized: .Components.contextValue(used: shortCount(used, locale: locale), max: shortCount(max, locale: locale), percent: Int((fraction * 100).rounded()))), fraction: fraction)
     return [total] + categories.filter { $0.tokens > 0 }.map { MeterRow(title: $0.name, value: shortCount($0.tokens, locale: locale)) }
   }
 }
 
 /// The plan limits as the prompt's usage gauge and its popover show them. A limit scoped to one model, such as Weekly Fable, shows only
 /// while the conversation on screen runs that model. Empty when the account has no limits or none were read yet.
-struct PlanMeter {
-  let plan: String?
-  let limits: [PlanUsage.Limit]
+package struct PlanMeter {
+  package let plan: String?
+  package let limits: [PlanUsage.Limit]
 
   /// Every limit, whatever model it is scoped to.
-  init(_ usage: PlanUsage?) {
+  package init(_ usage: PlanUsage?) {
     plan = usage?.subscriptionType?.capitalized
     limits = usage?.rateLimitsAvailable == true ? usage?.limits ?? [] : []
   }
 
   /// `model` is the resolved id the session runs, such as `claude-fable-5-2`.
-  init(_ usage: PlanUsage?, model: String?) {
+  package init(_ usage: PlanUsage?, model: String?) {
     let all = PlanMeter(usage)
     plan = all.plan
     limits = all.limits.filter { limit in limit.scopeName.map { model?.lowercased().contains($0.lowercased()) == true } ?? true }
   }
 
-  var session: PlanUsage.Limit? { limits.first { $0.group == "session" } }
-  var weekly: PlanUsage.Limit? { limits.first { $0.group == "weekly" && $0.scopeName == nil } }
+  package var session: PlanUsage.Limit? { limits.first { $0.group == "session" } }
+  package var weekly: PlanUsage.Limit? { limits.first { $0.group == "weekly" && $0.scopeName == nil } }
 
   /// The fullest weekly limit scoped to the model on screen, such as Weekly Fable.
-  var scoped: PlanUsage.Limit? { limits.filter { $0.group == "weekly" && $0.scopeName != nil }.max { $0.percent < $1.percent } }
+  package var scoped: PlanUsage.Limit? { limits.filter { $0.group == "weekly" && $0.scopeName != nil }.max { $0.percent < $1.percent } }
 
   /// Whether a limit is used up, which turns the plan usage gauge into a red disc. Rounded as the popover rounds, so it agrees with a row reading 100%.
-  var isFull: Bool { limits.contains { $0.percent.rounded() >= 100 } }
+  package var isFull: Bool { limits.contains { $0.percent.rounded() >= 100 } }
 
   /// Whether a limit is past its warning threshold, where the CLI stops sending prompt suggestions.
-  var isNearLimit: Bool { limits.contains { $0.severity != "normal" } }
+  package var isNearLimit: Bool { limits.contains { $0.severity != "normal" } }
 
-  var header: String { plan.map { String(localized: .planUsageHeaderPlan(plan: $0)) } ?? String(localized: .planUsageHeader) }
+  package var header: String { plan.map { String(localized: .Components.planUsageHeaderPlan(plan: $0)) } ?? String(localized: .Components.planUsageHeader) }
 
   /// "5-hour limit 76%, Weekly all models 29%"
-  var summary: String? {
-    limits.isEmpty ? nil : limits.map { String(localized: .planUsageSummary(limit: Self.title($0), percent: Int($0.percent.rounded()))) }.formatted(.list(type: .and, width: .narrow))
+  package var summary: String? {
+    limits.isEmpty ? nil : limits.map { String(localized: .Components.planUsageSummary(limit: Self.title($0), percent: Int($0.percent.rounded()))) }.formatted(.list(type: .and, width: .narrow))
   }
 
-  func rows(now: Date = .now) -> [MeterRow] {
+  package func rows(now: Date = .now) -> [MeterRow] {
     limits.map { limit in
       let resets = limit.resetsAt.flatMap { try? Date($0, strategy: .iso8601) }
       let detail = resets.map { date in
-        Calendar.current.isDate(date, inSameDayAs: now) ? String(localized: .planUsageResetsAt(time: date.formatted(date: .omitted, time: .shortened))) : String(localized: .planUsageResets(time: date.formatted(.dateTime.weekday(.abbreviated).hour().minute())))
+        Calendar.current.isDate(date, inSameDayAs: now) ? String(localized: .Components.planUsageResetsAt(time: date.formatted(date: .omitted, time: .shortened))) : String(localized: .Components.planUsageResets(time: date.formatted(.dateTime.weekday(.abbreviated).hour().minute())))
       }
-      return MeterRow(title: Self.title(limit), value: String(localized: .planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity), pace: resets.flatMap { Self.pace(limit, resets: $0, now: now) })
+      return MeterRow(title: Self.title(limit), value: String(localized: .Components.planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity), pace: resets.flatMap { Self.pace(limit, resets: $0, now: now) })
     }
   }
 
   /// The projection as a line under the bar: when the limit runs out, else the percent it ends at.
-  static func pace(_ limit: PlanUsage.Limit, resets: Date, now: Date) -> String? {
+  package static func pace(_ limit: PlanUsage.Limit, resets: Date, now: Date) -> String? {
     guard let projection = projection(limit, resets: resets, now: now) else { return nil }
-    guard let full = projection.runsOut else { return String(localized: .planUsagePaceUnder(percent: projection.percent)) }
+    guard let full = projection.runsOut else { return String(localized: .Components.planUsagePaceUnder(percent: projection.percent)) }
 
     let time = Calendar.current.isDate(full, inSameDayAs: now) ? full.formatted(date: .omitted, time: .shortened) : full.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-    return String(localized: .planUsagePaceOver(time: time))
+    return String(localized: .Components.planUsagePaceOver(time: time))
   }
 
   /// Projects the rate used since the window opened to its reset: when it runs out first, else the percent it ends at.
   /// Nil for a window other than 5 hours or a week, and in its first tenth, when the rate says little.
-  static func projection(_ limit: PlanUsage.Limit, resets: Date, now: Date) -> (runsOut: Date?, percent: Int)? {
+  package static func projection(_ limit: PlanUsage.Limit, resets: Date, now: Date) -> (runsOut: Date?, percent: Int)? {
     let length: TimeInterval? = limit.group == "session" ? 5 * 3600 : limit.group == "weekly" ? 7 * 86400 : nil
     guard let length, limit.percent > 0, limit.percent < 100 else { return nil }
 
@@ -119,10 +124,10 @@ struct PlanMeter {
   }
 
   private static func title(_ limit: PlanUsage.Limit) -> String {
-    if limit.group == "session" { return String(localized: .planUsageFiveHour) }
+    if limit.group == "session" { return String(localized: .Components.planUsageFiveHour) }
 
-    if let model = limit.scopeName { return String(localized: .planUsageWeeklyScoped(model: model)) }
+    if let model = limit.scopeName { return String(localized: .Components.planUsageWeeklyScoped(model: model)) }
 
-    return limit.group == "weekly" ? String(localized: .planUsageWeeklyAll) : limit.kind
+    return limit.group == "weekly" ? String(localized: .Components.planUsageWeeklyAll) : limit.kind
   }
 }

@@ -9,7 +9,7 @@ extension NSTableView {
 
   /// Turns rows `old` into `new`, matched by `same`. `update` switches the data source to `new`, once the table has counted `old`;
   /// a table that had not counted its rows yet would count `new` and then add the insertions to it.
-  func animateRows<Item>(from old: [Item], to new: [Item], by same: (Item, Item) -> Bool, update: () -> Void) {
+  package func animateRows<Item>(from old: [Item], to new: [Item], by same: (Item, Item) -> Bool, update: () -> Void) {
     _ = numberOfRows
     update()
     let (removed, inserted) = rowChanges(from: old, to: new, by: same)
@@ -26,7 +26,7 @@ extension NSOutlineView {
   /// Turns `parent`'s children from `oldChildren` into `newChildren`, then does the same under each child that stays: animated while it
   /// is open, reloaded while it is closed. A nil item is the root. Items match by identity. `update` switches the data source to the new
   /// children, once the outline has counted the old ones.
-  func animateChildren(of parent: AnyObject?, oldChildren: (AnyObject?) -> [AnyObject], newChildren: (AnyObject?) -> [AnyObject], update: () -> Void) {
+  package func animateChildren(of parent: AnyObject?, oldChildren: (AnyObject?) -> [AnyObject], newChildren: (AnyObject?) -> [AnyObject], update: () -> Void) {
     let old = oldChildren(parent)
     _ = numberOfRows
     update()

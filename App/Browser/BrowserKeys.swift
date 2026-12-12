@@ -1,10 +1,10 @@
 import AppKit
 
 /// One key press for a page: the hardware key, the characters it types, and the modifiers held.
-struct KeyStroke: Equatable {
-  var code: UInt16
-  var characters: String
-  var modifiers: NSEvent.ModifierFlags = []
+package struct KeyStroke: Equatable {
+  package var code: UInt16
+  package var characters: String
+  package var modifiers: NSEvent.ModifierFlags = []
 }
 
 struct UnknownKey: LocalizedError {
@@ -12,7 +12,7 @@ struct UnknownKey: LocalizedError {
 }
 
 /// Key names and characters as key presses on a US keyboard, which is what a page's `code` and `keyCode` report.
-enum BrowserKeys {
+package enum BrowserKeys {
   /// Each printable key's plain and shifted character, by key code.
   private static let printable: [UInt16: String] = [
     0: "aA", 1: "sS", 2: "dD", 3: "fF", 4: "hH", 5: "gG", 6: "zZ", 7: "xX", 8: "cC", 9: "vV", 11: "bB", 12: "qQ", 13: "wW", 14: "eE", 15: "rR", 16: "yY", 17: "tT",
@@ -60,10 +60,10 @@ enum BrowserKeys {
   ]
 
   /// The press that types `character`. One no US key types, such as an accented letter or an emoji, rides on the A key, as an input method would send it.
-  static func stroke(typing character: Character) -> KeyStroke { typed[character] ?? KeyStroke(code: 0, characters: String(character)) }
+  package static func stroke(typing character: Character) -> KeyStroke { typed[character] ?? KeyStroke(code: 0, characters: String(character)) }
 
   /// A press written as a key name or a character with modifiers in front, such as `Enter`, `cmd+a` or `shift+ArrowLeft`.
-  static func stroke(named text: String) throws -> KeyStroke {
+  package static func stroke(named text: String) throws -> KeyStroke {
     // "cmd++" presses the plus key.
     let parts = text.hasSuffix("+") ? text.dropLast().split(separator: "+").map(String.init) + ["+"] : text.split(separator: "+").map(String.init)
     guard let key = parts.last else { throw UnknownKey(errorDescription: "No key was named.") }
@@ -91,7 +91,7 @@ enum BrowserKeys {
   }
 
   /// Modifier names as flags, for a click with keys held.
-  static func flags(_ names: String) throws -> NSEvent.ModifierFlags {
+  package static func flags(_ names: String) throws -> NSEvent.ModifierFlags {
     try names.split(separator: "+").reduce(into: []) { flags, name in
       guard let flag = modifiers[name.lowercased()] else { throw UnknownKey(errorDescription: "Unknown modifier \(name). Use cmd, ctrl, alt or shift.") }
 

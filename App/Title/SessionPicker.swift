@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import TheseusUI
 
 /// The sessions popover: the window's sessions drawn as the sidebar draws them, with the popover's own sort, grouping and filters.
 /// Its rows act like a menu's items. The filter field keeps the keyboard: arrows move the selection, Return or a click shows the

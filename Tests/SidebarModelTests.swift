@@ -3,6 +3,7 @@ import ClaudeEngine
 import Foundation
 import Testing
 import TheseusCore
+@testable import TheseusUI
 
 @MainActor
 struct SidebarModelTests {

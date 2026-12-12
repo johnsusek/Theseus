@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// What the prompt's row shows of the conversation's picks. A nil title hides its pull-down.
 struct PromptPicks: Equatable {

@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 import WebKit
 
 /// The Artifacts window's page: the picked artifact, or why it could not be opened.

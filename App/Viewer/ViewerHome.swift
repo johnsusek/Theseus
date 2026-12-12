@@ -2,6 +2,7 @@ import AppKit
 import FolderKit
 import Quartz
 import TheseusCore
+import TheseusUI
 
 /// The start page: the project's servers, what the transcript showed and linked to, the tabs open in the project's other
 /// conversations, and the images its tools returned and its prompts attached, as icons with one line under them in a section each,
@@ -52,7 +53,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     collection.isSelectable = true
     collection.allowsMultipleSelection = true
     collection.backgroundColors = [.clear]
-    collection.setAccessibilityLabel(String(localized: .viewerHome))
+    collection.setAccessibilityLabel(String(localized: .Components.viewerHome))
     collection.onDoubleClick = { [unowned self] index in open(entry(at: index)) }
     collection.onOpen = { [unowned self] in
       // The entries are read first, since opening one can rebuild the sections.

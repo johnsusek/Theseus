@@ -43,7 +43,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     textView.backgroundColor = .textBackgroundColor
     textView.delegate = self
     textView.onCompositionEnd = { [weak self] in self?.highlight() }
-    textView.setAccessibilityLabel(String(localized: .viewerFile))
+    textView.setAccessibilityLabel(String(localized: .Components.viewerFile))
   }
 
   @available(*, unavailable)
@@ -92,7 +92,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
 
     textView.textStorage?.replaceCharacters(in: range, with: NSAttributedString(string: replacement, attributes: attributes))
     textView.didChangeText()
-    editingUndo.setActionName(String(localized: .viewerEditorDiskChange))
+    editingUndo.setActionName(String(localized: .Components.viewerEditorDiskChange))
     textView.breakUndoCoalescing()
     contentView.scroll(to: origin)
     reflectScrolledClipView(contentView)

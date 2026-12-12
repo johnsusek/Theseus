@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import TheseusUI
 
 /// One session as a side query sees it, each text cut short.
 struct SessionDigest: Encodable {

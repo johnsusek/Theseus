@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import Foundation
 import Testing
+@testable import TheseusUI
 
 struct PlanMeterTests {
   private let fiveHour = #"{"kind": "session", "group": "session", "percent": 76, "severity": "warning"}"#

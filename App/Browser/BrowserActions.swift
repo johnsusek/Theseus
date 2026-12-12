@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import TheseusCore
+import TheseusUI
 
 /// What the browser tools do to a tab's page, each answering in text the model reads.
 extension LivePage {

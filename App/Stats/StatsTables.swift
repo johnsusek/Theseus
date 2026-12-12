@@ -1,6 +1,7 @@
 import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
+import TheseusUI
 
 /// One table on the Stats page, already formatted, so the view and Copy read the same text.
 struct StatsTable: Identifiable {

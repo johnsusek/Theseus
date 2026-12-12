@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
+import TheseusUI
 
 enum SidebarMenu: CaseIterable {
   case messageAge, grouping, order

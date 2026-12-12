@@ -41,7 +41,7 @@ final class ViewerQuickLookView: NSView {
       let placeholder = ViewerPlaceholder()
 
       log.error("Could not create a Quick Look preview for \(url.path, privacy: .private)")
-      placeholder.show(symbol: "doc.questionmark", title: String(localized: .viewerFileUnreadable(path: url.lastPathComponent)), detail: url.path)
+      placeholder.show(symbol: "doc.questionmark", title: String(localized: .Components.viewerFileUnreadable(path: url.lastPathComponent)), detail: url.path)
       placeholder.frame = bounds
       placeholder.autoresizingMask = [.width, .height]
       addSubview(placeholder)

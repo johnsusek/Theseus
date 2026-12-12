@@ -1,12 +1,12 @@
 import AppKit
 
 /// What the Viewer's content shows in place of a page or a file: a symbol, a line, and a detail such as the path that is missing.
-final class ViewerPlaceholder: NSView {
+package final class ViewerPlaceholder: NSView {
   private let symbol = NSImageView()
   private let title = NSTextField(labelWithString: "")
   private let detail = NSTextField(wrappingLabelWithString: "")
 
-  init() {
+  package init() {
     super.init(frame: .zero)
 
     let column = NSStackView(views: [symbol, title, detail])
@@ -39,7 +39,7 @@ final class ViewerPlaceholder: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ViewerPlaceholder is built in code") }
 
-  func show(symbol name: String, title text: String, detail more: String = "") {
+  package func show(symbol name: String, title text: String, detail more: String = "") {
     symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
     title.stringValue = text
     detail.stringValue = more

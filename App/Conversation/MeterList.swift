@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// A button at the trailing edge of a meter list's first line.
 struct MeterListAction {

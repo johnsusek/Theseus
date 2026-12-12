@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import Testing
 import TheseusCore
+@testable import TheseusUI
 
 struct PromptAttachmentTests {
   @Test func filesSendAsPathsRelativeToTheProject() {

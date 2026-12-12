@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import TheseusCore
+import TheseusUI
 
 /// A project's sidebar filters and transcript level, shared by its windows and remembered across launches.
 @MainActor @Observable
@@ -55,7 +56,7 @@ enum SidebarKind: Int, CaseIterable {
 
   var title: String {
     switch self {
-    case .sessions: String(localized: .sidebarSessions)
+    case .sessions: String(localized: .Components.sidebarSessions)
     case .files: String(localized: .sidebarFiles)
     case .triggers: String(localized: .sidebarTriggers)
     case .search: String(localized: .sidebarSearch)

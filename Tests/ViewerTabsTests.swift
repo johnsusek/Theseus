@@ -1,5 +1,6 @@
 import TabKit
 import Testing
+@testable import TheseusUI
 
 @MainActor @Suite struct ViewerTabsTests {
   private func tab(_ id: String) -> TabItem { TabItem(id: id, title: id) }

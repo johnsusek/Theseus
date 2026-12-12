@@ -1,4 +1,5 @@
 import AppKit
+import TheseusUI
 
 /// A table whose Return key opens the selection.
 final class ListTableView: NSTableView {

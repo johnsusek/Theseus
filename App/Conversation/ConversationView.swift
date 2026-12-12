@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 import UniformTypeIdentifiers
 
 /// A conversation window's content: the transcript and the prompt field floating over its bottom edge.

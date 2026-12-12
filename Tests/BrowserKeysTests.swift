@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+@testable import TheseusUI
 
 struct BrowserKeysTests {
   @Test func typedCharactersUseTheirUSKeys() {

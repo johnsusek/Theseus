@@ -3,6 +3,7 @@ import ClaudeWorkspace
 import CoreSpotlight
 import Sparkle
 import TheseusCore
+import TheseusUI
 import UserNotifications
 
 @MainActor

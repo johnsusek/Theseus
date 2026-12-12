@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 extension PromptAttachment {
   /// Files, or else an image, on a pasteboard. A paste that also has text (`textWins`) pastes the text instead of the image, and
   /// text longer than `pastedTextLimit` comes as an attachment.
-  static func read(from pasteboard: NSPasteboard, textWins: Bool) -> [PromptAttachment] {
+  package static func read(from pasteboard: NSPasteboard, textWins: Bool) -> [PromptAttachment] {
     if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
       return urls.map { PromptAttachment(url: $0) }
     }
@@ -24,7 +24,7 @@ extension PromptAttachment {
   }
 
   /// Whether a drag carries anything `read` would attach, checked without reading the data.
-  static func canRead(_ pasteboard: NSPasteboard) -> Bool {
+  package static func canRead(_ pasteboard: NSPasteboard) -> Bool {
     pasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) || pasteboard.availableType(from: [.png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier)]) != nil
   }
 }

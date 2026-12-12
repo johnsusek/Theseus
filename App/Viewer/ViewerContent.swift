@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// The Viewer's area under its tabs: the selected page or file, or the start page. Every live page's web view stays in it, hidden
 /// unless it is the one showing, so each keeps its size.

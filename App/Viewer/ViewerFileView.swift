@@ -13,7 +13,7 @@ extension ViewerSourceView: ViewerEditorView {
 }
 
 /// Shows the selected file and keeps each open editor's draft, selection and undo history.
-final class ViewerFileView: NSView {
+package final class ViewerFileView: NSView {
   private static let markdownExtensions: Set = ["md", "markdown", "mdown", "mkd"]
 
   private final class Editor {
@@ -28,10 +28,10 @@ final class ViewerFileView: NSView {
   }
 
   private var url: URL?
-  var onChange: (URL) -> Void = { _ in }
-  var onDraftChange: () -> Void = {}
-  var onOpenLink: (String, URL, Bool) -> Void = { _, _, _ in }
-  var menuItems: () -> [NSMenuItem] = { [] }
+  package var onChange: (URL) -> Void = { _ in }
+  package var onDraftChange: () -> Void = {}
+  package var onOpenLink: (String, URL, Bool) -> Void = { _, _, _ in }
+  package var menuItems: () -> [NSMenuItem] = { [] }
   private let quickLook = ViewerQuickLookView()
   private lazy var readOnlySource = sourceView()
   private var editors: [String: Editor] = [:]
@@ -44,9 +44,9 @@ final class ViewerFileView: NSView {
   private var isMissing = false
 
   private var editor: Editor? { url.flatMap { editors[$0.path] } }
-  var focusView: NSView { (shown as? any ViewerEditorView)?.editingText ?? shown ?? self }
-  var isEditing: Bool { editor != nil }
-  var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }
+  package var focusView: NSView { (shown as? any ViewerEditorView)?.editingText ?? shown ?? self }
+  package var isEditing: Bool { editor != nil }
+  package var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }
 
   private func sourceView() -> ViewerSourceView {
     let source = ViewerSourceView()
@@ -56,7 +56,7 @@ final class ViewerFileView: NSView {
   }
 
   private func conflictLabel() -> NSTextField {
-    let field = NSTextField(wrappingLabelWithString: String(localized: .viewerFileDraftKept))
+    let field = NSTextField(wrappingLabelWithString: String(localized: .Components.viewerFileDraftKept))
 
     field.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     field.textColor = .secondaryLabelColor
@@ -74,7 +74,7 @@ final class ViewerFileView: NSView {
   }
 
   /// Shows `url`, and follows it on disk. A file already showing stays as it is.
-  func show(_ url: URL) {
+  package func show(_ url: URL) {
     guard url != self.url || isMissing != !FileManager.default.fileExists(atPath: url.path) else { return }
 
     reloading?.cancel()
@@ -84,7 +84,7 @@ final class ViewerFileView: NSView {
     watchFile()
   }
 
-  func reload(discardingDraft: Bool = false) {
+  package func reload(discardingDraft: Bool = false) {
     guard let url else { return }
 
     if discardingDraft { editors.removeValue(forKey: url.path) }
@@ -128,7 +128,7 @@ final class ViewerFileView: NSView {
     display(view)
   }
 
-  func saveDraft(at url: URL) throws {
+  package func saveDraft(at url: URL) throws {
     guard let editor = editors[url.path], editor.draft.isDirty else { return }
 
     do {
@@ -152,7 +152,7 @@ final class ViewerFileView: NSView {
     onDraftChange()
   }
 
-  func closeDraft(at url: URL) {
+  package func closeDraft(at url: URL) {
     editors.removeValue(forKey: url.path)
     guard self.url?.path == url.path else { return }
 
@@ -163,7 +163,7 @@ final class ViewerFileView: NSView {
   }
 
   /// Selects line `line` of the shown text and scrolls it to the middle, once the text view has its size.
-  func reveal(line: Int) {
+  package func reveal(line: Int) {
     guard let textView = (shown as? any ViewerEditorView)?.editingText else { return }
 
     DispatchQueue.main.async {
@@ -222,7 +222,7 @@ final class ViewerFileView: NSView {
 
     if isMissing {
       log.error("The Viewer's file \(url.path, privacy: .public) is gone")
-      placeholder.show(symbol: "doc.questionmark", title: String(localized: .viewerFileMissing), detail: url.path)
+      placeholder.show(symbol: "doc.questionmark", title: String(localized: .Components.viewerFileMissing), detail: url.path)
       return display(placeholder)
     }
 
@@ -238,7 +238,7 @@ final class ViewerFileView: NSView {
       quickLook.show(url)
     } catch {
       log.error("Could not read the Viewer's file \(url.path, privacy: .public): \(error)")
-      placeholder.show(symbol: "doc.questionmark", title: String(localized: .viewerFileUnreadable(path: url.path)), detail: error.localizedDescription)
+      placeholder.show(symbol: "doc.questionmark", title: String(localized: .Components.viewerFileUnreadable(path: url.path)), detail: error.localizedDescription)
       display(placeholder)
     }
   }
@@ -274,7 +274,7 @@ final class ViewerFileView: NSView {
 
   /// Quick Look draws to its edges, so it gets a margin; Markdown has its own. The view may still be zero-sized when a file first shows,
   /// where `insetBy` would give a null rect, so the margin is clamped.
-  override func layout() {
+  package override func layout() {
     super.layout()
 
     guard let shown else { return }
@@ -291,7 +291,7 @@ final class ViewerFileView: NSView {
     shown.frame = NSRect(x: margin, y: margin, width: max(area.width - margin * 2, 0), height: max(area.height - margin * 2, 0))
   }
 
-  func stop() {
+  package func stop() {
     watch?.cancel()
     watch = nil
     reloading?.cancel()

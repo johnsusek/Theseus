@@ -1,6 +1,7 @@
 import AppKit
 import Quartz
 import Testing
+@testable import TheseusUI
 
 @MainActor
 struct ViewerQuickLookViewTests {

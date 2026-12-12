@@ -3,6 +3,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import TabKit
 import TheseusCore
+import TheseusUI
 import WebKit
 
 /// A conversation's Viewer: its tabs, what the conversation keeps for the start page, and the few pages that are loaded. A tab whose

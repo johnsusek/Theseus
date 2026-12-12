@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// The draft. Return submits; Shift-Return and Option-Return insert a newline.
 final class PromptTextView: NSTextView {

@@ -2,6 +2,7 @@ import AppKit
 import ClaudeWorkspace
 import QuartzCore
 import TheseusCore
+import TheseusUI
 
 /// A sidebar section's header row. One object per title, so the outline view sees the same item across reloads.
 private final class SidebarHeader {
@@ -20,7 +21,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// The session whose title is being edited in its row; the rows hold still until the edit ends.
   private var renaming: Session?
   /// The style of the latest `show`, which a rename ending applies.
-  private var requestedStyle = SidebarStyle()
+  private var requestedStyle = SidebarStyle.standard
   /// The list lost keyboard focus, so rows it held in place may move.
   var onBlur: () -> Void = {}
   weak var commandTarget: AnyObject?
@@ -30,7 +31,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     didSet { if current !== oldValue, !outline.isFocused { selectCurrent() } }
   }
   private let outline = SidebarOutlineView()
-  private var style = SidebarStyle()
+  private var style = SidebarStyle.standard
   /// The outline's effective row size style when the rows were last built.
   private var rowSize = NSTableView.RowSizeStyle.default
   private var roots: [Session] = []
@@ -93,7 +94,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       onBlur()
       if outline.numberOfSelectedRows <= 1 { selectCurrent() }
     }
-    outline.setAccessibilityLabel(String(localized: .sidebarSessions))
+    outline.setAccessibilityLabel(String(localized: .Components.sidebarSessions))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
 
@@ -541,7 +542,7 @@ private final class SidebarCell: NSTableCellView {
   private let worktree = NSImageView()
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
-  private var style = SidebarStyle()
+  private var style = SidebarStyle.standard
   private var size = NSTableView.RowSizeStyle.default
   private var session: Session?
   /// While true the title is plain editable text across the row, and refreshes leave it alone.
