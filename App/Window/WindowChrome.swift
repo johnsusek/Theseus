@@ -255,7 +255,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   /// Opens the next unread conversation. Validation sets its symbol, so it validates again whenever a session's read state changes.
   private func nextUnreadItem() -> NSToolbarItem {
     let item = NSToolbarItem(itemIdentifier: .nextUnread)
-    let title = String(localized: .menuSessionNextUnread)
+    let title = String(localized: .menuConversationNextUnread)
     item.label = title
     item.toolTip = title
     item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)

@@ -134,7 +134,7 @@ extension ProjectWindowController {
 
     sheet.rootView = ArchiveSuggestionsView(model: model, archive: { [unowned self, unowned sheet] sessions in
       sheet.dismiss(nil)
-      // Session > Archive also moves the window off the conversation on screen when that one is archived.
+      // Conversation > Archive also moves the window off the conversation on screen when that one is archived.
       let item = NSMenuItem()
       item.representedObject = sessions
       toggleArchived(item)

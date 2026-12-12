@@ -40,7 +40,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could Not Suggest Sessions to Archive"
+            "value": "Could Not Suggest Conversations to Archive"
           }
         }
       }
@@ -683,17 +683,6 @@
         }
       }
     },
-    "favorites.editor.done": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done"
-          }
-        }
-      }
-    },
     "favorites.editor.favorite": {
       "extractionState": "manual",
       "localizations": {
@@ -876,7 +865,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(count)lld sessions"
+            "value": "%(count)lld conversations"
           }
         }
       }
@@ -887,7 +876,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 session"
+            "value": "1 conversation"
           }
         }
       }
@@ -932,28 +921,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trigger"
-          }
-        }
-      }
-    },
-    "menu.account": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account"
-          }
-        }
-      }
-    },
-    "menu.account.settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account Settings"
           }
         }
       }
@@ -1464,7 +1431,7 @@
         }
       }
     },
-    "menu.servers": {
+    "menu.project.servers": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1486,18 +1453,18 @@
         }
       }
     },
-    "menu.session": {
+    "menu.conversation": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session"
+            "value": "Conversation"
           }
         }
       }
     },
-    "menu.session.allow": {
+    "menu.conversation.allow": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1508,7 +1475,7 @@
         }
       }
     },
-    "menu.session.archive": {
+    "menu.conversation.archive": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1519,7 +1486,7 @@
         }
       }
     },
-    "menu.session.focusPrompt": {
+    "menu.conversation.focusPrompt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1530,7 +1497,7 @@
         }
       }
     },
-    "menu.session.compact": {
+    "menu.conversation.compact": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1541,7 +1508,7 @@
         }
       }
     },
-    "menu.session.deny": {
+    "menu.conversation.deny": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1552,7 +1519,7 @@
         }
       }
     },
-    "menu.session.effort": {
+    "menu.conversation.effort": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1563,7 +1530,7 @@
         }
       }
     },
-    "menu.session.fastMode": {
+    "menu.conversation.fastMode": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1574,7 +1541,7 @@
         }
       }
     },
-    "menu.session.markAsRead": {
+    "menu.conversation.markAsRead": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1585,7 +1552,7 @@
         }
       }
     },
-    "menu.session.model": {
+    "menu.conversation.model": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1596,7 +1563,7 @@
         }
       }
     },
-    "menu.session.nextUnread": {
+    "menu.conversation.nextUnread": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1607,7 +1574,7 @@
         }
       }
     },
-    "menu.session.openInNewWindow": {
+    "menu.conversation.openInNewWindow": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1618,7 +1585,7 @@
         }
       }
     },
-    "menu.session.openInNewWindows": {
+    "menu.conversation.openInNewWindows": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1629,7 +1596,7 @@
         }
       }
     },
-    "menu.session.pauseAllTriggers": {
+    "menu.project.pauseAllTriggers": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1640,7 +1607,7 @@
         }
       }
     },
-    "menu.session.permissionMode": {
+    "menu.conversation.permissionMode": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1651,7 +1618,7 @@
         }
       }
     },
-    "menu.session.pin": {
+    "menu.conversation.pin": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1662,7 +1629,7 @@
         }
       }
     },
-    "menu.session.promptSuggestions": {
+    "settings.promptSuggestions": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1673,7 +1640,7 @@
         }
       }
     },
-    "menu.session.rename": {
+    "menu.conversation.rename": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1684,7 +1651,7 @@
         }
       }
     },
-    "menu.session.moveToFolder": {
+    "menu.conversation.moveToFolder": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1695,7 +1662,7 @@
         }
       }
     },
-    "menu.session.stop": {
+    "menu.conversation.stop": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1706,7 +1673,7 @@
         }
       }
     },
-    "menu.session.unarchive": {
+    "menu.conversation.unarchive": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1717,7 +1684,7 @@
         }
       }
     },
-    "menu.session.unpin": {
+    "menu.conversation.unpin": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2009,7 +1976,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide Archived Sessions"
+            "value": "Hide Archived Conversations"
           }
         }
       }
@@ -2135,7 +2102,7 @@
         }
       }
     },
-    "menu.view.newTerminal": {
+    "menu.project.newTerminal": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2152,7 +2119,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Archived Sessions"
+            "value": "Show Archived Conversations"
           }
         }
       }
@@ -2190,7 +2157,7 @@
         }
       }
     },
-    "menu.view.showNextProject": {
+    "menu.project.showNext": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2201,7 +2168,7 @@
         }
       }
     },
-    "menu.view.showPreviousProject": {
+    "menu.project.showPrevious": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2267,7 +2234,7 @@
         }
       }
     },
-    "menu.view.switchProject": {
+    "menu.project.switch": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2278,13 +2245,24 @@
         }
       }
     },
-    "menu.view.switchSession": {
+    "menu.project": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switch Session…"
+            "value": "Project"
+          }
+        }
+      }
+    },
+    "menu.conversation.switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Conversation…"
           }
         }
       }
@@ -3367,6 +3345,39 @@
         }
       }
     },
+    "settings.account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        }
+      }
+    },
+    "settings.manageAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage Account"
+          }
+        }
+      }
+    },
+    "settings.favorites": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites"
+          }
+        }
+      }
+    },
     "settings.menuOverlay": {
       "extractionState": "manual",
       "localizations": {
@@ -3571,7 +3582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Sessions From the Last"
+            "value": "Show Conversations From the Last"
           }
         }
       }
@@ -3648,7 +3659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Session Could Not Be Renamed"
+            "value": "The Conversation Could Not Be Renamed"
           }
         }
       }
@@ -3670,7 +3681,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Session Could Not Be Moved"
+            "value": "The Conversation Could Not Be Moved"
           }
         }
       }
@@ -3725,7 +3736,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sessions"
+            "value": "Conversations"
           }
         }
       }
@@ -3989,7 +4000,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Project and Session"
+            "value": "Project and Conversation"
           }
         }
       }
@@ -4077,7 +4088,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session"
+            "value": "Conversation"
           }
         }
       }
@@ -4099,7 +4110,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switch Session"
+            "value": "Switch Conversation"
           }
         }
       }
@@ -5067,7 +5078,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open in Other Sessions"
+            "value": "Open in Other Conversations"
           }
         }
       }
@@ -5122,7 +5133,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends session titles, first prompts and last replies to Haiku, which counts toward your plan's usage."
+            "value": "Sends conversation titles, first prompts and last replies to Haiku, which counts toward your plan's usage."
           }
         }
       }
@@ -5155,7 +5166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could Not Sort Sessions into Topics"
+            "value": "Could Not Sort Conversations into Topics"
           }
         }
       }

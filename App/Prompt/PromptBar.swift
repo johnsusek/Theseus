@@ -21,8 +21,8 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   /// The plan limits drawn by `planGauge`. A click opens their popover.
   let usage = SymbolButton()
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
-  private let model = PromptBar.pullDown(.model, label: .menuSessionModel)
-  private let effort = PromptBar.pullDown(.effort, label: .menuSessionEffort)
+  private let model = PromptBar.pullDown(.model, label: .menuConversationModel)
+  private let effort = PromptBar.pullDown(.effort, label: .menuConversationEffort)
   /// Shows only while fast mode is on, which the Model pull-down turns on and off.
   private let fast = NSImageView()
   /// The items each pull-down lists after its title item.
@@ -65,9 +65,9 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
     attach.image = NSImage(systemSymbolName: "plus", accessibilityDescription: String(localized: .promptAttach))?.withSymbolConfiguration(small)
     attach.toolTip = String(localized: .promptAttach)
-    fast.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: String(localized: .menuSessionFastMode))?.withSymbolConfiguration(small)
+    fast.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: String(localized: .menuConversationFastMode))?.withSymbolConfiguration(small)
     fast.contentTintColor = .controlAccentColor
-    fast.toolTip = String(localized: .menuSessionFastMode)
+    fast.toolTip = String(localized: .menuConversationFastMode)
 
     meter.isHidden = true
     meter.setAccessibilityLabel(String(localized: .promptContext))

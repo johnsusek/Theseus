@@ -28,7 +28,7 @@ final class QuestionCardView: NSView, CardContent, ActiveAppearing {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("QuestionCardView is built in code") }
 
-  /// Session > Answer and Skip Question.
+  /// Conversation > Answer and Skip Question.
   @discardableResult func submit() -> Bool { form.submit() }
 
   func skip() { form.skip() }

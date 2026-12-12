@@ -36,7 +36,7 @@ struct SidebarModelTests {
     let roots = sessions([("a", 30), ("b", 5), ("c", 60)])
     roots[2].isPinned = true
 
-    #expect(layout(roots, SidebarStyle()) == ["Pinned: c", "Sessions: b a"])
+    #expect(layout(roots, SidebarStyle()) == ["Pinned: c", "Conversations: b a"])
   }
 
   @Test func groupsByDate() {

@@ -8,7 +8,7 @@ final class PermissionCardState {
 }
 
 /// A permission request in the transcript: what the tool would do, a checkbox to stop asking, and the two answers.
-/// Its buttons have no key equivalents: Return belongs to the prompt field, and the Session menu carries the shortcuts.
+/// Its buttons have no key equivalents: Return belongs to the prompt field, and the Conversation menu carries the shortcuts.
 final class PermissionCardView: NSView, CardContent, ActiveAppearing {
   private static let padding = 12.0
   private static let spacing = 10.0

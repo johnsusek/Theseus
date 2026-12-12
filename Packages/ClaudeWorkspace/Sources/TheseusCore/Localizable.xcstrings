@@ -843,7 +843,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The disk is full, so this session's transcript is missing recent messages"
+            "value": "The disk is full, so this conversation's transcript is missing recent messages"
           }
         }
       }

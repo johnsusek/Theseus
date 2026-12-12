@@ -28,15 +28,24 @@ final class MeterListController: NSViewController {
     }
   }
 
+  /// The popover's margins. Settings, whose form row has its own, sets them to zero.
+  var insets = NSEdgeInsets(top: 16, left: 18, bottom: 18, right: 18)
+
+  var width = 360.0 {
+    didSet { widthConstraint?.constant = width }
+  }
+
   private let stack = NSStackView()
   private weak var actionButton: NSButton?
+  private var widthConstraint: NSLayoutConstraint?
 
   override func loadView() {
     stack.orientation = .vertical
     stack.alignment = .leading
     stack.spacing = 16
-    stack.edgeInsets = NSEdgeInsets(top: 16, left: 18, bottom: 18, right: 18)
-    stack.widthAnchor.constraint(equalToConstant: 360).isActive = true
+    stack.edgeInsets = insets
+    widthConstraint = stack.widthAnchor.constraint(equalToConstant: width)
+    widthConstraint?.isActive = true
     view = stack
     build()
   }
@@ -114,7 +123,7 @@ final class MeterListController: NSViewController {
 
   private func add(_ view: NSView) {
     stack.addArrangedSubview(view)
-    view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -36).isActive = true
+    view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -(insets.left + insets.right)).isActive = true
   }
 
   private func label(_ text: String, color: NSColor) -> NSTextField {

@@ -72,7 +72,7 @@ final class PanelAddCell: NSTableCellView {
     super.init(frame: .zero)
     identifier = Self.identifier
 
-    let add = panelButton("plus", String(localized: .menuViewNewTerminal), target: nil, action: #selector(ProjectWindowController.newTerminal(_:)))
+    let add = panelButton("plus", String(localized: .menuProjectNewTerminal), target: nil, action: #selector(ProjectWindowController.newTerminal(_:)))
     add.translatesAutoresizingMaskIntoConstraints = false
     addSubview(add)
     NSLayoutConstraint.activate([

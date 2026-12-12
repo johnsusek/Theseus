@@ -168,7 +168,7 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     }
 
     menu.addItem(.separator())
-    menu.addItem(withTitle: String(localized: .menuSessionPauseAllTriggers), action: #selector(AppDelegate.togglePauseAllTriggers(_:)), keyEquivalent: "")
+    menu.addItem(withTitle: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppDelegate.togglePauseAllTriggers(_:)), keyEquivalent: "")
   }
 
   /// A trigger's latest runs, newest first.

@@ -12,7 +12,6 @@ final class GeneralSettings {
   private static let showsMenuOverlayKey = "ShowsMenuOverlay"
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
-  /// The conversation settings popover and the Session menu change it.
   var promptSuggestions = UserDefaults.standard.bool(forKey: promptSuggestionsKey) {
     didSet { UserDefaults.standard.set(promptSuggestions, forKey: Self.promptSuggestionsKey) }
   }
@@ -45,22 +44,23 @@ extension Notification.Name {
   static let usageThresholdColorsChanged = Notification.Name("UsageThresholdColorsChanged")
 }
 
+/// The Settings window's tabs, in order.
+enum SettingsTab: Int {
+  case general, account, favorites
+}
+
 /// The Settings window: toolbar tabs over grouped forms.
 final class SettingsWindowController: NSWindowController {
-  static let shared = SettingsWindowController()
+  private let tabs = NSTabViewController()
 
-  private init() {
-    let tabs = NSTabViewController()
+  init(app: AppDelegate) {
     tabs.tabStyle = .toolbar
     tabs.canPropagateSelectedChildViewControllerTitle = true
-
-    let general = NSHostingController(rootView: GeneralPane(settings: .shared))
-    general.sizingOptions = .preferredContentSize
-    general.title = String(localized: .settingsGeneral)
-    let tab = NSTabViewItem(viewController: general)
-    tab.label = general.title ?? ""
-    tab.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
-    tabs.addTabViewItem(tab)
+    tabs.tabViewItems = [
+      Self.tab(Self.hosted(GeneralPane(settings: .shared)), .settingsGeneral, "gearshape"),
+      Self.tab(Self.hosted(AccountPane(app: app, settings: .shared)), .settingsAccount, "person.crop.circle"),
+      Self.tab(FavoritesPane(), .settingsFavorites, "star")
+    ]
 
     let window = NSWindow(contentViewController: tabs)
     window.styleMask = [.titled, .closable]
@@ -70,33 +70,24 @@ final class SettingsWindowController: NSWindowController {
   }
 
   required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-}
 
-private struct GeneralPane: View {
-  @Bindable var settings: GeneralSettings
+  func show(_ tab: SettingsTab) {
+    tabs.selectedTabViewItemIndex = tab.rawValue
+    showWindow(nil)
+  }
 
-  var body: some View {
-    Form {
-      Section {
-        Toggle(String(localized: .settingsAllowBypassPermissions), isOn: $settings.allowsBypassPermissions)
-      } footer: {
-        Text(.settingsAllowBypassPermissionsFooter)
-          .foregroundStyle(.secondary)
-      }
+  private static func tab(_ controller: NSViewController, _ title: LocalizedStringResource, _ symbol: String) -> NSTabViewItem {
+    controller.title = String(localized: title)
+    let item = NSTabViewItem(viewController: controller)
+    item.label = controller.title ?? ""
+    item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+    return item
+  }
 
-      Section {
-        Toggle(String(localized: .settingsClaudeHelpers), isOn: $settings.usesClaudeHelpers)
-      } footer: {
-        Text(.settingsClaudeHelpersFooter)
-          .foregroundStyle(.secondary)
-      }
-
-      Section {
-        Toggle(String(localized: .settingsMenuOverlay), isOn: $settings.showsMenuOverlay)
-      }
-    }
-    .formStyle(.grouped)
-    .frame(width: 460)
-    .fixedSize(horizontal: false, vertical: true)
+  /// A SwiftUI pane whose window follows its height.
+  private static func hosted(_ pane: some View) -> NSViewController {
+    let host = NSHostingController(rootView: pane)
+    host.sizingOptions = .preferredContentSize
+    return host
   }
 }

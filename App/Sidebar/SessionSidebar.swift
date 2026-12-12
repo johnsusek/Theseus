@@ -330,16 +330,16 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard row >= 0, let session = outline.item(atRow: row) as? Session else { return }
 
     let selected = outline.isRowSelected(row) ? selectedSessions : [session]
-    let openItem = menu.addItem(withTitle: String(localized: .menuSessionOpenInNewWindow), action: #selector(ProjectWindowController.openInNewWindow(_:)), keyEquivalent: "")
+    let openItem = menu.addItem(withTitle: String(localized: .menuConversationOpenInNewWindow), action: #selector(ProjectWindowController.openInNewWindow(_:)), keyEquivalent: "")
     openItem.target = commandTarget
     openItem.representedObject = selected
     menu.addItem(.separator())
 
     for (title, action) in [
-      (String(localized: .menuSessionMarkAsRead), #selector(ProjectWindowController.markSessionsRead(_:))),
-      (String(localized: .menuSessionPin), #selector(ProjectWindowController.togglePinned(_:))),
-      (String(localized: .menuSessionRename), #selector(ProjectWindowController.renameSession(_:))),
-      (String(localized: .menuSessionArchive), #selector(ProjectWindowController.toggleArchived(_:)))
+      (String(localized: .menuConversationMarkAsRead), #selector(ProjectWindowController.markSessionsRead(_:))),
+      (String(localized: .menuConversationPin), #selector(ProjectWindowController.togglePinned(_:))),
+      (String(localized: .menuConversationRename), #selector(ProjectWindowController.renameSession(_:))),
+      (String(localized: .menuConversationArchive), #selector(ProjectWindowController.toggleArchived(_:)))
     ] {
       let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
       item.target = commandTarget
@@ -351,7 +351,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
       for (title, action) in [
         (String(localized: .changesReveal), #selector(ProjectWindowController.revealSessionFolder(_:))),
-        (String(localized: .menuSessionMoveToFolder), #selector(ProjectWindowController.moveToFolder(_:)))
+        (String(localized: .menuConversationMoveToFolder), #selector(ProjectWindowController.moveToFolder(_:)))
       ] {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
         item.target = commandTarget

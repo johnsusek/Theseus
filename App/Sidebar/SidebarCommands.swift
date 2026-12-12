@@ -153,7 +153,7 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
   }
 }
 
-/// Session commands for the sidebar's selection, its context menu, the sessions popover and the Session menu.
+/// Session commands for the sidebar's selection, its context menu, the sessions popover and the Conversation menu.
 extension ProjectWindowController: NSMenuItemValidation {
   // MARK: Session commands
 
@@ -202,12 +202,12 @@ extension ProjectWindowController: NSMenuItemValidation {
     }
   }
 
-  /// Session > Pin and the sidebar's context menu.
+  /// Conversation > Pin and the sidebar's context menu.
   @objc func togglePinned(_ sender: Any?) {
     toggleFlag(sender, \.isPinned, failure: String(localized: .sidebarPinFailed), set: app.workspace.setPinned)
   }
 
-  /// Session > Archive and the sidebar's context menu.
+  /// Conversation > Archive and the sidebar's context menu.
   @objc func toggleArchived(_ sender: Any?) {
     let sessions = commandSessions(sender)
     let shown = current?.session
@@ -237,7 +237,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     app.showConversation(next, in: self)
   }
 
-  /// Session > Rename… and the sidebar's context menu: edits the title in the session's sidebar row, showing the sessions list first.
+  /// Conversation > Rename… and the sidebar's context menu: edits the title in the session's sidebar row, showing the sessions list first.
   @objc func renameSession(_ sender: Any?) {
     let sessions = commandSessions(sender)
 
@@ -253,12 +253,12 @@ extension ProjectWindowController: NSMenuItemValidation {
     perform(String(localized: .sidebarRenameFailed)) { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
   }
 
-  /// Session > Reveal in Finder, for scratch sessions: their folders, selected in Finder.
+  /// Conversation > Reveal in Finder, for scratch sessions: their folders, selected in Finder.
   @objc func revealSessionFolder(_ sender: Any?) {
     NSWorkspace.shared.activateFileViewerSelecting(commandSessions(sender).map(\.workingDirectory))
   }
 
-  /// Session > Move to Folder…: a scratch session's files and transcript move into the folder picked, and the session opens there as
+  /// Conversation > Move to Folder…: a scratch session's files and transcript move into the folder picked, and the session opens there as
   /// that project's. Its Scratch window closes.
   @objc func moveToFolder(_ sender: Any?) {
     let sessions = commandSessions(sender)
@@ -343,16 +343,16 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
     case #selector(openInNewWindow(_:)):
       let sessions = commandSessions(menuItem)
-      menuItem.title = String(localized: sessions.count > 1 ? .menuSessionOpenInNewWindows : .menuSessionOpenInNewWindow)
+      menuItem.title = String(localized: sessions.count > 1 ? .menuConversationOpenInNewWindows : .menuConversationOpenInNewWindow)
       return !sessions.isEmpty
     case #selector(markSessionsRead(_:)): return commandSessions(menuItem).contains(where: \.isUnread)
     case #selector(togglePinned(_:)):
       let sessions = commandSessions(menuItem)
-      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? String(localized: .menuSessionUnpin) : String(localized: .menuSessionPin)
+      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? String(localized: .menuConversationUnpin) : String(localized: .menuConversationPin)
       return !sessions.isEmpty
     case #selector(toggleArchived(_:)):
       let sessions = commandSessions(menuItem)
-      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuSessionUnarchive) : String(localized: .menuSessionArchive)
+      menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuConversationUnarchive) : String(localized: .menuConversationArchive)
       return !sessions.isEmpty
     case #selector(renameSession(_:)): return !isLoneScratch && commandSessions(menuItem).count == 1
     case #selector(revealSessionFolder(_:)):

@@ -240,7 +240,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// A relaunch brings back the projects column of a window that showed it.
   func restoreProjectsColumn() { split.showProjects(true, widens: false) }
 
-  /// View > Show Next Project and Show Previous Project, wrapping at the ends.
+  /// Project > Show Next Project and Show Previous Project, wrapping at the ends.
   @objc func showNextProject(_ sender: Any?) { stepProject(by: 1) }
 
   @objc func showPreviousProject(_ sender: Any?) { stepProject(by: -1) }
@@ -365,7 +365,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var canGoBack: Bool { !history.back(isListed).isEmpty }
   var canGoForward: Bool { !history.forward(isListed).isEmpty }
 
-  /// Session > Back and the toolbar's Back. Cmd-[ reaches a web page instead while it has focus.
+  /// Conversation > Back and the toolbar's Back. Cmd-[ reaches a web page instead while it has focus.
   @objc func goBack(_ sender: Any?) {
     if let position = history.back(isListed).first { go(to: position) }
   }
@@ -533,7 +533,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// View > Switch Project… and the breadcrumb's project: the projects popover.
+  /// Project > Switch Project… and the breadcrumb's project: the projects popover.
   @objc func switchProject(_ sender: Any?) {
     sessionPopover.popover?.close()
     let picker = ProjectPicker(app: app, current: project)
@@ -545,7 +545,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// View > Switch Session… and the breadcrumb's session: the sessions popover.
+  /// Conversation > Switch Conversation… and the breadcrumb's session: the sessions popover.
   @objc func switchSession(_ sender: Any?) {
     projectPopover.popover?.close()
 

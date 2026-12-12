@@ -7,7 +7,7 @@ import TheseusCore
 /// The text is a list of elements; an update replaces only the ranges of the elements that changed.
 final class TranscriptView: NSView {
   let textView = TranscriptTextView(usingTextLayoutManager: true)
-  /// Answers a permission request from its card or from the Session menu.
+  /// Answers a permission request from its card or from the Conversation menu.
   var onDecision: (PermissionRequest, PermissionDecision) -> Void = { _, _ in }
   /// A click on a link. Returns false to let the text view open it as usual.
   var onLink: (Any) -> Bool = { _ in false }
@@ -63,7 +63,7 @@ final class TranscriptView: NSView {
     }
   }
 
-  /// The kind of the oldest unanswered request, which Session > Allow and Deny answer.
+  /// The kind of the oldest unanswered request, which Conversation > Allow and Deny answer.
   var oldestRequestKind: RequestKind? { requests.first.map(RequestKind.init) }
 
   private let scrollView = TranscriptScrollView()
@@ -314,7 +314,7 @@ final class TranscriptView: NSView {
     hoverCode()
   }
 
-  /// Session > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
+  /// Conversation > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
   /// with what is picked on its card, and Skip Question. Returns false when the question's card has no complete answer yet.
   @discardableResult func answerOldestRequest(allow: Bool) -> Bool {
     guard let request = requests.first else { return false }

@@ -139,7 +139,7 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
 
     if row != nil { menu.addItem(.separator()) }
 
-    menu.addItem(withTitle: String(localized: .menuViewNewTerminal), action: #selector(ProjectWindowController.newTerminal(_:)), keyEquivalent: "")
+    menu.addItem(withTitle: String(localized: .menuProjectNewTerminal), action: #selector(ProjectWindowController.newTerminal(_:)), keyEquivalent: "")
   }
 
   /// A menu left open can be stale, so a server that stopped or started by now stays as it is.

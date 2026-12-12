@@ -542,14 +542,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// A conversation with a turn whose process is free can compact, which the CLI's `/compact` does.
   var canCompact: Bool { !isBlank && session?.owner == nil && session?.agent == nil && !isBusy }
 
-  /// Session > Compact and the context popover's Compact: summarizes the conversation so far to free its context.
+  /// Conversation > Compact and the context popover's Compact: summarizes the conversation so far to free its context.
   @objc func compactConversation(_ sender: Any?) {
     guard canCompact else { return NSSound.beep() }
 
     send("/compact")
   }
 
-  /// Session > Focus Prompt: the prompt takes the keyboard.
+  /// Conversation > Focus Prompt: the prompt takes the keyboard.
   @objc func focusPrompt(_ sender: Any?) {
     content.window?.makeFirstResponder(content.prompt.textView)
   }
@@ -558,7 +558,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   @objc func showContext(_ sender: Any?) {
     let ring = content.prompt.bar.meter
     let list = MeterListController()
-    list.action = MeterListAction(title: String(localized: .menuSessionCompact)) { [unowned self] in
+    list.action = MeterListAction(title: String(localized: .menuConversationCompact)) { [unowned self] in
       contextPopover.popover?.close()
       compactConversation(nil)
     }
@@ -575,7 +575,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     interrupt(live) { [weak self] error in self?.report(error, as: String(localized: .conversationStopFailed)) }
   }
 
-  /// Session > Allow and Deny answer the oldest permission request, as its card's buttons would.
+  /// Conversation > Allow and Deny answer the oldest permission request, as its card's buttons would.
   @objc func allowRequest(_ sender: Any?) {
     if !content.transcript.answerOldestRequest(allow: true) { NSSound.beep() }
   }
@@ -833,7 +833,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):
       let isQuestion = content.transcript.oldestRequestKind == .question
       let isAllow = menuItem.action == #selector(allowRequest(_:))
-      menuItem.title = String(localized: isQuestion ? (isAllow ? .conversationMenuAnswer : .conversationMenuSkipQuestion) : (isAllow ? .menuSessionAllow : .menuSessionDeny))
+      menuItem.title = String(localized: isQuestion ? (isAllow ? .conversationMenuAnswer : .conversationMenuSkipQuestion) : (isAllow ? .menuConversationAllow : .menuConversationDeny))
       return content.transcript.oldestRequestKind != nil
     case #selector(toggleHistory(_:)):
       menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuHistoryShowAll)

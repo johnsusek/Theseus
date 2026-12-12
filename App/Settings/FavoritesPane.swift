@@ -2,33 +2,15 @@ import AppKit
 import ClaudeEngine
 import TheseusCore
 
-/// A sheet listing the favorites: drag to reorder, Delete to remove. Changes save as they are made.
+/// The Settings tab listing the favorites: drag to reorder, Delete to remove. Changes save as they are made.
 @MainActor
-final class FavoritesEditor: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+final class FavoritesPane: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
   private static let rowType = NSPasteboard.PasteboardType("net.johnsolo.Theseus.favorite-row")
-  private let sheet = EditorSheet(contentRect: NSRect(x: 0, y: 0, width: 360, height: 240), styleMask: [.titled], backing: .buffered, defer: true)
   private let table = FavoritesTable()
   private let remove = NSButton(image: NSImage(named: NSImage.removeTemplateName)!, target: nil, action: nil)
-  private let models: [InitializeInfo.Model]
   private var store: FavoriteStore { .shared }
-  /// The open editor, kept alive until its sheet ends.
-  private static var open: FavoritesEditor?
 
-  private init(models: [InitializeInfo.Model]) {
-    self.models = models
-    super.init()
-    build()
-  }
-
-  static func show(on window: NSWindow, models: [InitializeInfo.Model]) {
-    guard open == nil else { return }
-
-    let editor = FavoritesEditor(models: models)
-    open = editor
-    window.beginSheet(editor.sheet) { _ in open = nil }
-  }
-
-  private func build() {
+  override func loadView() {
     let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("favorite"))
     column.title = String(localized: .favoritesEditorFavorite)
     table.addTableColumn(column)
@@ -51,46 +33,48 @@ final class FavoritesEditor: NSObject, NSTableViewDataSource, NSTableViewDelegat
     remove.toolTip = String(localized: .favoritesEditorRemove)
     remove.setAccessibilityLabel(remove.toolTip)
 
-    let done = NSButton(title: String(localized: .favoritesEditorDone), target: self, action: #selector(close(_:)))
-    done.keyEquivalent = "\r"
-
     let content = NSView()
-    sheet.contentView = content
-    sheet.onCancel = { [unowned self] in close(nil) }
 
-    for view in [scroll, remove, done] {
+    for view in [scroll, remove] {
       view.translatesAutoresizingMaskIntoConstraints = false
       content.addSubview(view)
     }
 
     NSLayoutConstraint.activate([
+      content.widthAnchor.constraint(equalToConstant: 460),
       scroll.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
       scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
       scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
-      scroll.heightAnchor.constraint(equalToConstant: 150),
+      scroll.heightAnchor.constraint(equalToConstant: 200),
       remove.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: -1),
       remove.leadingAnchor.constraint(equalTo: scroll.leadingAnchor),
-      done.topAnchor.constraint(equalTo: remove.bottomAnchor, constant: 16),
-      done.trailingAnchor.constraint(equalTo: scroll.trailingAnchor),
-      done.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20)
+      remove.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20)
     ])
-  }
+    view = content
+    preferredContentSize = content.fittingSize
 
-  @objc private func close(_ sender: Any?) { sheet.sheetParent?.endSheet(sheet) }
+    // A favorite saved from a conversation while Settings is open shows here at once.
+    keepCurrent(table) { [weak self] table in
+      guard let self else { return }
+
+      _ = store.favorites
+      table.reloadData()
+      remove.isEnabled = !table.selectedRowIndexes.isEmpty
+    }
+  }
 
   @objc private func removeSelected(_ sender: Any?) {
     let rows = table.selectedRowIndexes
     guard !rows.isEmpty else { return }
 
     store.favorites = store.favorites.enumerated().filter { !rows.contains($0.offset) }.map(\.element)
-    table.reloadData()
-    remove.isEnabled = false
   }
 
   func numberOfRows(in tableView: NSTableView) -> Int { store.favorites.count }
 
   func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-    let field = NSTextField(labelWithString: store.favorites[row].title(among: models))
+    // Settings has no conversation, so the names come from the models the CLI last reported.
+    let field = NSTextField(labelWithString: store.favorites[row].title(among: InitializeInfo.Model.lastReported))
     let cell = NSTableCellView()
     field.lineBreakMode = .byTruncatingTail
     field.translatesAutoresizingMaskIntoConstraints = false
@@ -127,16 +111,8 @@ final class FavoritesEditor: NSObject, NSTableViewDataSource, NSTableViewDelegat
     let favorite = favorites.remove(at: from)
     favorites.insert(favorite, at: from < row ? row - 1 : row)
     store.favorites = favorites
-    table.reloadData()
     return true
   }
-}
-
-/// Escape closes the sheet like Done.
-private final class EditorSheet: NSWindow {
-  var onCancel: () -> Void = {}
-
-  override func cancelOperation(_ sender: Any?) { onCancel() }
 }
 
 /// Delete and Forward Delete remove the selected rows.

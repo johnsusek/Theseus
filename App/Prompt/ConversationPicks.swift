@@ -77,13 +77,13 @@ extension ConversationController {
   }
 
   /// The Model pull-down leads with the favorites, then the models and Fast Mode, and ends with saving and editing favorites; the
-  /// others list what the Session menu does.
+  /// others list what the Conversation menu does.
   private func pullDownItems(_ kind: SessionMenu) -> [NSMenuItem] {
     guard kind == .model else { return menuItems(kind) }
 
     let favorites = favoriteItems()
     let header = favorites.isEmpty ? [] : [NSMenuItem.sectionHeader(title: String(localized: .favoritesMenu))] + favorites + [.separator()]
-    let fast = NSMenuItem(title: String(localized: .menuSessionFastMode), action: #selector(toggleFastMode(_:)), keyEquivalent: "")
+    let fast = NSMenuItem(title: String(localized: .menuConversationFastMode), action: #selector(toggleFastMode(_:)), keyEquivalent: "")
     fast.target = self
     return header + menuItems(.model) + [.separator(), fast, .separator()] + favoriteEditItems()
   }

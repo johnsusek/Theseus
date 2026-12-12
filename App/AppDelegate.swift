@@ -25,9 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var conversations: [ConversationController] { windows.flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
-  private lazy var accountMenus = AccountMenuDelegate(workspace: workspace)
   private lazy var historyMenus = HistoryMenuDelegate(app: self)
   private lazy var moveMenus = MoveToWindowMenu(app: self)
+  private(set) lazy var settings = SettingsWindowController(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
   /// Sessions that were mid-turn at quit.
@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, historyMenus: historyMenus, moveMenus: moveMenus, sessionMenus: sessionMenus, serverMenus: serverMenus, accountMenus: accountMenus)
+    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, historyMenus: historyMenus, moveMenus: moveMenus, sessionMenus: sessionMenus, serverMenus: serverMenus)
   }
 
   /// Launch opens only the project windows that were open at quit.

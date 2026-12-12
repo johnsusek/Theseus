@@ -2,12 +2,12 @@ import AppKit
 import Sparkle
 import TheseusCore
 
-/// The Session menu's submenus, whose items come from the conversation in front.
+/// The Conversation menu's submenus, whose items come from the conversation in front.
 enum SessionMenu: Int {
   case model = 1, effort, mode, favorites
 }
 
-/// Fills the Session menu's Favorites, Model, Effort and Permission Mode submenus when the menu opens, and disables the ones with nothing to offer.
+/// Fills the Conversation menu's Favorites, Model, Effort and Permission Mode submenus when the menu opens, and disables the ones with nothing to offer.
 final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
     // With a popover open the key window is the popover's, and the conversation is the main window.
@@ -27,13 +27,12 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, moveMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, accountMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, moveMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let history = NSMenu(title: String(localized: .menuHistory))
-  let session = NSMenu(title: String(localized: .menuSession))
-  let servers = NSMenu(title: String(localized: .menuServers))
-  let account = NSMenu(title: String(localized: .menuAccount))
+  let session = NSMenu(title: String(localized: .menuConversation))
+  let servers = NSMenu(title: String(localized: .menuProjectServers))
   let window = NSMenu(title: String(localized: .menuWindow))
   let move = NSMenu(title: String(localized: .menuWindowMoveToWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
@@ -43,7 +42,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
   history.delegate = historyMenus
   session.delegate = sessionMenus
   servers.delegate = serverMenus
-  account.delegate = accountMenus
   move.delegate = moveMenus
 
   main.items = [
@@ -65,13 +63,14 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
       item(.menuFileNewConversation, #selector(AppDelegate.newConversation(_:)), "n"),
       item(.menuFileNewScratchConversation, #selector(AppDelegate.newScratchConversation(_:)), "n", [.command, .option]),
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .shift]),
+      item(.filesNewFile, #selector(FileSidebar.newFile(_:))),
+      item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
+      .separator(),
       item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
       submenu(recent),
       .separator(),
       item(.menuFileSave, #selector(Viewer.saveViewerFile(_:)), "s"),
       .separator(),
-      item(.filesNewFile, #selector(FileSidebar.newFile(_:))),
-      item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
       item(.changesOpen, #selector(FileSidebar.openFiles(_:))),
       item(.filesQuickLook, #selector(FileSidebar.quickLookFiles(_:))),
       item(.changesReveal, #selector(FileSidebar.revealFiles(_:))),
@@ -132,24 +131,23 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
       ])
     ]),
     menu(.menuView, [
-      item(.menuViewSwitchProject, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),
-      item(.menuViewSwitchSession, #selector(ProjectWindowController.switchSession(_:)), "0", [.control, .shift]),
-      .separator(),
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "1", [.control]),
       item(.menuViewShowProjects, #selector(ProjectSplitController.toggleProjects(_:)), "s", [.command, .option]),
-      item(.menuViewShowNextProject, #selector(ProjectWindowController.showNextProject(_:)), "\t", [.control]),
-      item(.menuViewShowPreviousProject, #selector(ProjectWindowController.showPreviousProject(_:)), "\t", [.control, .shift]),
+      .separator(),
       item(.sidebarSessions, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.rawValue),
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.rawValue),
       item(.sidebarTriggers, #selector(ProjectSplitController.showSidebarKind(_:)), "3", tag: SidebarKind.triggers.rawValue),
       item(.sidebarSearch, #selector(ProjectSplitController.showSidebarKind(_:)), "4", tag: SidebarKind.search.rawValue),
-      item(.filesChangedOnly, #selector(ProjectSplitController.toggleChangedFiles(_:))),
+      .separator(),
       menu(.menuViewSortBy, sidebarMenuItems(.order, nil)),
       menu(.menuViewGroupBy, sidebarMenuItems(.grouping, nil)),
       menu(.menuViewLastMessage, sidebarMenuItems(.messageAge, nil)),
       menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(SessionListCommands.showResponseLines(_:)), tag: $0) }),
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:))),
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),
+      item(.filesChangedOnly, #selector(ProjectSplitController.toggleChangedFiles(_:))),
+      item(.menuViewShowArchivedSessions, #selector(SessionListCommands.toggleArchivedSessions(_:))),
+      item(.menuViewSuggestArchiving, #selector(ProjectWindowController.suggestArchiving(_:))),
       .separator(),
       menu(.menuViewTranscript, [
         item(.menuViewTranscriptNormal, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.normal.rawValue),
@@ -165,15 +163,10 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
       ]),
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
-      item(.menuViewNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
-      item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "2", [.control]),
       .separator(),
       item(.menuViewShowToolbar, #selector(NSWindow.toggleToolbarShown(_:))),
       item(.menuViewCustomizeToolbar, #selector(NSWindow.runToolbarCustomizationPalette(_:))),
-      .separator(),
-      item(.menuViewShowArchivedSessions, #selector(SessionListCommands.toggleArchivedSessions(_:))),
-      item(.menuViewSuggestArchiving, #selector(ProjectWindowController.suggestArchiving(_:))),
       .separator(),
       item(.menuViewEnterFullScreen, #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
     ]),
@@ -194,10 +187,21 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
       item(.viewerItemCopyAddress, #selector(Viewer.copyItemAddress(_:))),
       item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:)))
     ]),
-    submenu(servers),
     submenu(history),
+    menu(.menuProject, [
+      item(.menuProjectSwitch, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),
+      item(.menuProjectShowNext, #selector(ProjectWindowController.showNextProject(_:)), "\t", [.control]),
+      item(.menuProjectShowPrevious, #selector(ProjectWindowController.showPreviousProject(_:)), "\t", [.control, .shift]),
+      .separator(),
+      submenu(servers),
+      .separator(),
+      item(.menuProjectNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
+      item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
+      .separator(),
+      item(.triggerNew, #selector(ProjectWindowController.newTrigger(_:))),
+      item(.menuProjectPauseAllTriggers, #selector(AppDelegate.togglePauseAllTriggers(_:)))
+    ]),
     submenu(session),
-    submenu(account),
     submenu(window),
     submenu(help)
   ]
@@ -212,31 +216,28 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
   ]
 
   session.items = [
-    item(.menuSessionNextUnread, #selector(ProjectWindowController.showNextUnread(_:)), "e"),
+    item(.menuConversationSwitch, #selector(ProjectWindowController.switchSession(_:)), "0", [.control, .shift]),
+    item(.menuConversationNextUnread, #selector(ProjectWindowController.showNextUnread(_:)), "e"),
+    item(.menuConversationFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
     .separator(),
-    item(.menuSessionAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
-    item(.menuSessionDeny, #selector(ConversationController.denyRequest(_:)), "\u{1b}"),
+    item(.menuConversationAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
+    item(.menuConversationDeny, #selector(ConversationController.denyRequest(_:)), "\u{1b}"),
+    item(.menuConversationStop, #selector(ConversationController.stopSession(_:)), "."),
+    item(.menuConversationCompact, #selector(ConversationController.compactConversation(_:))),
     .separator(),
-    item(.menuSessionOpenInNewWindow, #selector(ProjectWindowController.openInNewWindow(_:))),
-    item(.menuSessionMarkAsRead, #selector(ProjectWindowController.markSessionsRead(_:))),
-    item(.menuSessionPin, #selector(ProjectWindowController.togglePinned(_:)), "p"),
-    item(.menuSessionRename, #selector(ProjectWindowController.renameSession(_:))),
+    item(.menuConversationOpenInNewWindow, #selector(ProjectWindowController.openInNewWindow(_:))),
+    item(.menuConversationMarkAsRead, #selector(ProjectWindowController.markSessionsRead(_:))),
+    item(.menuConversationPin, #selector(ProjectWindowController.togglePinned(_:)), "p"),
+    item(.menuConversationRename, #selector(ProjectWindowController.renameSession(_:))),
     item(.changesReveal, #selector(ProjectWindowController.revealSessionFolder(_:))),
-    item(.menuSessionMoveToFolder, #selector(ProjectWindowController.moveToFolder(_:))),
-    item(.menuSessionArchive, #selector(ProjectWindowController.toggleArchived(_:)), "d"),
-    .separator(),
-    item(.menuSessionFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
-    item(.menuSessionStop, #selector(ConversationController.stopSession(_:)), "."),
-    item(.menuSessionCompact, #selector(ConversationController.compactConversation(_:))),
+    item(.menuConversationMoveToFolder, #selector(ProjectWindowController.moveToFolder(_:))),
+    item(.menuConversationArchive, #selector(ProjectWindowController.toggleArchived(_:)), "d"),
     .separator(),
     sessionSubmenu(.favoritesMenu, .favorites),
-    sessionSubmenu(.menuSessionModel, .model),
-    sessionSubmenu(.menuSessionEffort, .effort),
-    item(.menuSessionFastMode, #selector(ConversationController.toggleFastMode(_:))),
-    sessionSubmenu(.menuSessionPermissionMode, .mode),
-    .separator(),
-    item(.menuSessionPromptSuggestions, #selector(AppDelegate.togglePromptSuggestions(_:))),
-    item(.menuSessionPauseAllTriggers, #selector(AppDelegate.togglePauseAllTriggers(_:)))
+    sessionSubmenu(.menuConversationModel, .model),
+    sessionSubmenu(.menuConversationEffort, .effort),
+    item(.menuConversationFastMode, #selector(ConversationController.toggleFastMode(_:))),
+    sessionSubmenu(.menuConversationPermissionMode, .mode)
   ]
 
   window.items = [
@@ -303,8 +304,7 @@ extension AppDelegate {
   @objc func increaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: 1) }
   @objc func decreaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: -1) }
   @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
-  @objc func togglePromptSuggestions(_ sender: Any?) { GeneralSettings.shared.promptSuggestions.toggle() }
-  @objc func showSettings(_ sender: Any?) { SettingsWindowController.shared.showWindow(sender) }
+  @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
 
   /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
   @objc func closeTabOrWindow(_ sender: Any?) { NSApp.keyWindow?.performClose(sender) }
@@ -313,11 +313,6 @@ extension AppDelegate {
 extension AppDelegate: NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     if menuItem.action == #selector(closeTabOrWindow(_:)) { return NSApp.keyWindow != nil }
-
-    if menuItem.action == #selector(togglePromptSuggestions(_:)) {
-      menuItem.state = GeneralSettings.shared.promptSuggestions ? .on : .off
-      menuItem.toolTip = String(localized: .conversationSettingsPromptSuggestionsHelp)
-    }
 
     if menuItem.action == #selector(togglePauseAllTriggers(_:)) { menuItem.state = triggers.registry.pausedAll ? .on : .off }
 

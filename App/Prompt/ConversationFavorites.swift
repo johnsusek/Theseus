@@ -16,7 +16,7 @@ extension ConversationController {
 
   var canSaveFavorite: Bool { canPick && pickedModel != nil && appliedFavorite == nil }
 
-  /// One item per favorite, picked by its tag, for Session > Favorites and the prompt's Model pull-down.
+  /// One item per favorite, picked by its tag, for Conversation > Favorites and the prompt's Model pull-down.
   func favoriteItems() -> [NSMenuItem] {
     let models = models
     return favorites.enumerated().map { index, favorite in
@@ -50,11 +50,7 @@ extension ConversationController {
     FavoriteStore.shared.add(model: model, effort: model.supportedEffortLevels?.isEmpty == false ? pickedEffort : nil)
   }
 
-  @objc func editFavorites(_ sender: Any?) {
-    guard let window else { return }
-
-    FavoritesEditor.show(on: window, models: models)
-  }
+  @objc func editFavorites(_ sender: Any?) { app.settings.show(.favorites) }
 
   /// Checks the favorite in force and disables the ones the session cannot apply. Nil for items that are not about favorites.
   func validateFavorite(_ menuItem: NSMenuItem, canPick: Bool) -> Bool? {
