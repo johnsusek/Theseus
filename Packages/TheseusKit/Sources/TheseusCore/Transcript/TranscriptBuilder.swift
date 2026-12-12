@@ -15,7 +15,7 @@ private let wrapUpToolNames: Set = [wrapUpToolName, "mcp__ccd_turn__wrap_up"]
 private let unshownToolNames = wrapUpToolNames.union([planToolName])
 
 /// The desktop app's tool that runs a command in its terminal, whose row and detail read like Bash's.
-private let terminalRun = "mcp__terminal__run_in_terminal"
+let terminalRun = "mcp__terminal__run_in_terminal"
 
 /// Turns a transcript into elements. Finished turns are kept between calls, so a streaming reply rebuilds only the last turn.
 public struct TranscriptBuilder {
@@ -42,9 +42,6 @@ public struct TranscriptBuilder {
     cache = [:]
     tail = nil
   }
-  private static let cappedLines = 16
-  private static let mostLines = 2000
-
   private struct AgentState: Equatable {
     var status: ClaudeTask.Status
     /// A background agent runs on only while the session's process does.
@@ -74,7 +71,6 @@ public struct TranscriptBuilder {
     var isFollowedByRun: Bool
     /// The next turn shows no prompt, so it reads as more of this one, and this one leaves the footer to it.
     var continuesInNext: Bool
-    var outcomes: [String: String]
     /// The permission mode the turn was sent in, when it differs from the turn before.
     var switchedMode: PermissionMode?
   }
@@ -92,6 +88,8 @@ public struct TranscriptBuilder {
     var agentIds: [String] = []
     /// Calls with no result yet. One can still arrive after the turn's own frames have stopped.
     var openCallIds: [String] = []
+    /// Outcomes read from other reports, including findings that have no outcome yet.
+    var findingOutcomes: [String: String?] = [:]
     /// The turn's last group shows the activity, so the activity line is left out.
     var showsActivity = false
   }
@@ -228,7 +226,8 @@ public struct TranscriptBuilder {
       if let previous = mode, let current = turn.permissionMode, current != previous { switchedMode = current }
 
       mode = turn.permissionMode ?? mode
-      let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, isRunning: isRunning, isLatest: isLatest, tasks: index == turns.count - 1 ? card : [], pending: input.pending, today: today, activity: isRunning ? input.activity : nil, runs: runs[turn.id] ?? [], isAttached: attached.contains(turn.id), isFollowedByRun: isFollowedByRun, continuesInNext: continuesInNext, outcomes: context.outcomes, switchedMode: switchedMode)
+      let pending = input.pending.filter { request in request.toolUseId.map(turn.toolCallIds.contains) == true }
+      let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, isRunning: isRunning, isLatest: isLatest, tasks: index == turns.count - 1 ? card : [], pending: pending, today: today, activity: isRunning ? input.activity : nil, runs: runs[turn.id] ?? [], isAttached: attached.contains(turn.id), isFollowedByRun: isFollowedByRun, continuesInNext: continuesInNext, switchedMode: switchedMode)
       var built: BuiltTurn
 
       context.isRunning = isRunning
@@ -332,9 +331,11 @@ public struct TranscriptBuilder {
     task.map { AgentState(status: $0.status, isLive: isLive, usage: $0.usage, summary: $0.summary) }
   }
 
-  /// Whether what a kept turn showed of its agents and unanswered calls still holds. Neither changes the turn's own frames.
+  /// Agents, late tool results and review outcomes can change without changing a kept turn's frames.
   private func isCurrent(_ cached: CachedTurn, context: Context) -> Bool {
-    cached.built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) } == cached.agents && cached.built.openCallIds.allSatisfy { context.transcript.toolCall($0)?.result == nil }
+    cached.built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) } == cached.agents
+      && cached.built.openCallIds.allSatisfy { context.transcript.toolCall($0)?.result == nil }
+      && cached.built.findingOutcomes.allSatisfy { context.outcomes[$0.key] == $0.value }
   }
 
   private func build(_ turn: Turn, key: TurnKey, streaming: [StreamingMessage.Block], context: Context) -> BuiltTurn {
@@ -363,6 +364,7 @@ public struct TranscriptBuilder {
     built.placed = body.placed
     built.agentIds = body.agentIds
     built.openCallIds = body.openCallIds
+    built.findingOutcomes = body.findingOutcomes
     built.showsActivity = body.showsActivity
 
     let wrapUp = turn.items.reversed().lazy.compactMap { item -> ToolCall? in
@@ -805,7 +807,7 @@ public struct TranscriptBuilder {
         built.placed.insert(request.requestId)
       }
 
-      let detail = detail(id: id, name: name, input: input, call: call, context: context)
+      let detail = toolDetail(id: id, name: name, input: input, call: call)
 
       if row.isExpanded, !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
     }
@@ -828,7 +830,7 @@ public struct TranscriptBuilder {
       guard case .tool(let id, let name, let input, let call) = entry else { continue }
 
       let row = row(id: id, name: name, input: input, call: call, context: context)
-      rows.append((row, row.isExpanded ? detail(id: id, name: name, input: input, call: call, context: context) : []))
+      rows.append((row, row.isExpanded ? toolDetail(id: id, name: name, input: input, call: call) : []))
       // A Write that replaced a file counts as an edit. A call that did not do its work counts apart, at the summary's end.
       if ![.notDone, .stopped].contains(row.state) { calls += (isUpdate(name, call: call) ? ["Edit"] : phraseNames(name, input: input)).map { ($0, toolPath(name, input: input) ?? row.target) } }
 
@@ -895,7 +897,15 @@ public struct TranscriptBuilder {
       let findingId = "\(id)/\(index)"
       let title = item["short_summary"]?.string ?? oneLine(item["summary"]?.string ?? "", limit: 80)
       let detail = [item["summary"]?.string, item["failure_scenario"]?.string].compactMap { $0 }.joined(separator: "\n\n")
-      return ReviewFinding(id: findingId, file: ((item["file"]?.string ?? "") as NSString).lastPathComponent, title: title, detail: detail, severity: item["severity"]?.string, outcome: item["outcome"]?.string ?? context.outcomes[findingKey(item)], isExpanded: isOpen(findingId))
+      var outcome = item["outcome"]?.string
+
+      if outcome == nil {
+        let key = findingKey(item)
+        outcome = context.outcomes[key]
+        built.findingOutcomes.updateValue(outcome, forKey: key)
+      }
+
+      return ReviewFinding(id: findingId, file: ((item["file"]?.string ?? "") as NSString).lastPathComponent, title: title, detail: detail, severity: item["severity"]?.string, outcome: outcome, isExpanded: isOpen(findingId))
     }
     let card = TranscriptElement(id: id, kind: .review(ReviewCard(heading: [level, total].compactMap { $0 }.joined(separator: ", "), findings: findings)), box: BoxSlot(isFirst: true, isLast: true))
 
@@ -1050,73 +1060,6 @@ public struct TranscriptBuilder {
   /// A Write whose file already existed, which the CLI reports as an update.
   private func isUpdate(_ name: String, call: ToolCall?) -> Bool {
     name == "Write" && call?.output?["type"]?.string == "update"
-  }
-
-  /// What an expanded row shows: Bash's command and output, an edit's patch, anything else's result text.
-  private func detail(id: String, name: String, input: JSONValue, call: ToolCall?, context: Context) -> [DetailBlock] {
-    var blocks: [DetailBlock] = []
-    // The CLI's display leaves out the sandbox's report of denied access, which is for Claude.
-    var result = call?.result.map { $0.text.replacing(/<sandbox_violations>[\s\S]*?<\/sandbox_violations>/, with: "").trimmingCharacters(in: .newlines).unwrappingOutput } ?? ""
-
-    // A polled task's result tags its fields; only its output is for the user.
-    if name == "TaskOutput", result.hasPrefix("<retrieval_status>") { result = result.firstMatch(of: /<output>\n?([\s\S]*?)\n?<\/output>/).map { String($0.1) } ?? "" }
-
-    if name == "Bash" || name == terminalRun, let command = input["command"]?.string {
-      let shown = bounded("$ " + command)
-      blocks.append(.command(shown.text))
-      blocks += shown.trailer
-    } else if toolPhrase(for: name).showsRawInput {
-      let json = readableJSON(input)
-
-      if !json.isEmpty {
-        let shown = bounded(json)
-        blocks.append(.output(shown.text, language: "json"))
-        blocks += shown.trailer
-      }
-    }
-
-    guard let call, call.result != nil else { return blocks }
-
-    // The words the CLI gives Claude for a call that was refused or stopped are for Claude; the row already says what happened.
-    if call.halt != nil { return blocks + (EnglishMarkers.refusalComment(result).map { [.report($0)] } ?? []) }
-
-    let patch = call.isError ? [] : patchLines(call.output) ?? []
-
-    if !patch.isEmpty {
-      let shown = capped(patch, id: id)
-      blocks.append(.diff(shown.lines, file: toolPath(name, input: input).map { URL(filePath: $0).lastPathComponent }))
-      blocks += shown.trailer
-    } else if !result.isEmpty {
-      let shown = capped(result.components(separatedBy: "\n"), id: id)
-      blocks.append(.output(shown.lines.joined(separator: "\n"), language: codeLanguage(ofOutput: result)))
-      blocks += shown.trailer
-    }
-
-    return blocks
-  }
-
-  /// A tool's input in full, up to the most lines and line length an unfolded output shows, so a huge heredoc or argument cannot stall the render.
-  private func bounded(_ text: String) -> (text: String, trailer: [DetailBlock]) {
-    let lines = text.components(separatedBy: "\n")
-    let shown = lines.prefix(Self.mostLines).map { $0.count > 2000 ? String($0.prefix(2000)) + "\u{2026}" : $0 }
-    let trailer: [DetailBlock] = lines.count > Self.mostLines ? [.note("\((lines.count - Self.mostLines).formatted(.number.locale(locale))) more lines not shown")] : []
-    return (shown.joined(separator: "\n"), trailer)
-  }
-
-  /// The lines to show of a long output, and the lines under them that say what was left out.
-  private func capped(_ lines: [String], id: String) -> (lines: [String], trailer: [DetailBlock]) {
-    let isUnfolded = unfolded.contains(id)
-    let limit = isUnfolded ? Self.mostLines : Self.cappedLines
-    let shown = lines.prefix(limit).map { $0.count > 2000 ? String($0.prefix(2000)) + "\u{2026}" : $0 }
-    var trailer: [DetailBlock] = []
-
-    if lines.count > limit, !isUnfolded { trailer.append(.more(id: "\(id)/more", hidden: lines.count - limit)) }
-
-    if lines.count > limit, isUnfolded { trailer.append(.note("\((lines.count - limit).formatted(.number.locale(locale))) more lines not shown")) }
-
-    if lines.count > Self.cappedLines, isUnfolded { trailer.append(.less(id: "\(id)/more")) }
-
-    return (shown, trailer)
   }
 
   /// "2:14 PM · 1m 52s", with "Stopped" after a turn the user interrupted, which the CLI marks with a user message of its own.

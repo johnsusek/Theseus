@@ -447,6 +447,32 @@ struct TranscriptBuilderTests {
     #expect(builder.elements(for: TranscriptInput(transcript: transcript, isLive: true)).map(\.shape) == ["prompt(Go)", "group(Ran a command, read a)"])
   }
 
+  @Test func permissionRequestUpdatesACachedTurn() throws {
+    let transcript = try transcript([
+      prompt("Go"), call("t1", "Read", ["file_path": "/tmp/a"]),
+      call("t2", "Read", ["file_path": "/tmp/b"]), returned("t2", "b"), finished(),
+      prompt("Next", at: "10:05:00"), said("Ready.")
+    ])
+    var builder = makeBuilder()
+    var input = TranscriptInput(transcript: transcript, isLive: true)
+    let original = builder.elements(for: input)
+    #expect(original.contains { $0.id == "group/t1" })
+
+    input.pending = [PendingRequest(requestId: "inline", toolUseId: "t1"), PendingRequest(requestId: "unmatched", toolUseId: "other")]
+    let shown = builder.elements(for: input)
+    let callIndex = try #require(shown.firstIndex { $0.id == "t1" })
+
+    guard case .tool(let row) = shown[callIndex].kind else { return #expect(Bool(false), "The waiting tool row is missing") }
+
+    #expect(row.state == .waiting)
+    #expect(shown.dropFirst(callIndex + 1).first?.id == "permission/inline")
+    #expect(shown.filter { $0.id == "permission/inline" }.count == 1)
+    #expect(shown.last?.id == "permission/unmatched")
+
+    input.pending = []
+    #expect(builder.elements(for: input) == original)
+  }
+
   @Test func taskListEndsTheRunningTurn() throws {
     let frames = [prompt("Go"), said("Planning."), call("k1", "TaskCreate", ["subject": "Write tests"]), returned("k1", "ok", output: ["task": ["id": "1", "subject": "Write tests"]])]
     let running = try transcript(frames)
@@ -998,18 +1024,25 @@ struct TranscriptBuilderTests {
   @Test func reviewIsACardAndItsOutcomesMarkIt() throws {
     let first: JSONValue = ["level": "high", "findings": [["file": "Ext/Write.swift", "line": 40, "summary": "Long.", "short_summary": "Throws", "severity": "important"], ["file": "App/Library.swift", "short_summary": "Slow", "severity": "nit"]]]
     let second: JSONValue = ["level": "high", "findings": [["file": "Ext/Write.swift", "line": 40, "summary": "Long.", "short_summary": "Throws", "severity": "important", "outcome": "fixed"], ["file": "App/Library.swift", "short_summary": "Slow", "severity": "nit", "outcome": "skipped"]]]
-    let shown = shapes(try transcript([
+    let beforeReport = [
       prompt("Review"),
       call("b1", "Bash", ["command": "git log"]), returned("b1", "a"),
       call("f1", "ReportFindings", first), returned("f1", "2 findings reported."),
       finished(),
-      prompt("Fix it", at: "10:05:00"),
-      call("f2", "ReportFindings", second), returned("f2", "2 findings reported.")
-    ]))
+      prompt("Fix it", at: "10:05:00")
+    ]
+    var builder = makeBuilder()
+    let original = TranscriptInput(transcript: try transcript(beforeReport))
+    let before = builder.elements(for: original).map(\.shape)
+    #expect(before.contains("review(High effort, 2 findings: important Throws, nit Slow)"))
+
+    let report = try transcript(beforeReport + [call("f2", "ReportFindings", second), returned("f2", "2 findings reported.")])
+    let shown = builder.elements(for: TranscriptInput(transcript: report)).map(\.shape)
 
     #expect(shown.contains("tool(Ran a command)"))
     #expect(shown.contains("review(High effort, 2 findings: important fixed Throws, nit skipped Slow)"))
     #expect(shown.contains("group(Code review 1 fixed, 1 skipped)"))
+    #expect(builder.elements(for: original).map(\.shape) == before)
   }
 
   @Test func verboseOpensAReviewOutcomeButNotItsFindings() throws {
