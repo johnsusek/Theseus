@@ -60,7 +60,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     ]),
     menu(.menuFile, [
       item(.menuFileNewConversation, #selector(AppDelegate.newConversation(_:)), "n"),
-      item(.menuFileNewScratchConversation, #selector(AppDelegate.newScratchConversation(_:)), "n", [.command, .option]),
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .shift]),
       item(.filesNewFile, #selector(FileSidebar.newFile(_:))),
       item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
@@ -224,8 +223,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     item(.menuConversationMarkAsRead, #selector(ProjectWindowController.markSessionsRead(_:))),
     item(.menuConversationPin, #selector(ProjectWindowController.togglePinned(_:)), "p"),
     item(.menuConversationRename, #selector(ProjectWindowController.renameSession(_:))),
-    item(.changesReveal, #selector(ProjectWindowController.revealSessionFolder(_:))),
-    item(.menuConversationMoveToFolder, #selector(ProjectWindowController.moveToFolder(_:))),
     item(.menuConversationArchive, #selector(ProjectWindowController.toggleArchived(_:)), "d"),
     .separator(),
     sessionSubmenu(.favoritesMenu, .favorites),

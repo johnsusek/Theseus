@@ -63,23 +63,13 @@ struct HistoryListTests {
     #expect(listing.projects.map(\.isOpen) == [true, false])
   }
 
-  @Test func listsScratchSessionsButNotScratch() {
-    let scratch = project("Scratch", [("s", 1)])
-    let scratchProject = Project(path: scratch.path, isScratch: true)
-    scratchProject.sessions = scratch.sessions
-    let listing = listing([scratchProject, project("app", [("a", 2)])], open: [scratch.path])
-
-    #expect(listing.projects.map(\.name) == ["app"])
-    #expect(listing.recent.map(\.id) == ["s", "a"])
-  }
-
   @Test func searchMatchesTitlesAndProjectNamesNewestFirst() {
     let app = project("app", [("a", 1), ("b", 2), ("archived", 3)])
     let lab = project("lab", [("c", 4), ("d", 5)])
     app.sessions[1].customTitle = "Fix the Lab build"
     app.sessions[2].customTitle = "Lab notes"
     app.sessions[2].isArchived = true
-    let found = historySearch([lab, app], search: "lab") { $0.project?.path.lastPathComponent ?? "" }
+    let found = historySearch([lab, app], search: "lab")
 
     #expect(found.map(\.id) == ["b", "c", "d"])
   }

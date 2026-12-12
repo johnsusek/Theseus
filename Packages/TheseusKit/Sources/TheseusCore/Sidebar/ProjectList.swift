@@ -38,12 +38,9 @@ public struct ProjectEntry: Equatable {
   public let isOpen: Bool
 }
 
-/// "Scratch" for the scratch directory, else the folder's name.
-public func projectTitle(_ path: URL, scratch: URL) -> String { path.standardizedFileURL.path == scratch.path ? String(localized: .projectScratch) : path.lastPathComponent }
-
 /// The name of the project `session` lists under.
 @MainActor
-public func projectTitle(of session: Session, scratch: URL) -> String { projectTitle(session.project?.path ?? session.workingDirectory, scratch: scratch) }
+public func projectTitle(of session: Session) -> String { (session.project?.path ?? session.workingDirectory).lastPathComponent }
 
 /// The marks a strip shows for `sessions`, archived ones left out, and how many of them need input.
 @MainActor
@@ -63,12 +60,12 @@ public func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> Pro
 }
 
 /// The projects popover's rows: every project with sessions or in a window, whose folder `exists` (a project in a window always
-/// lists), Scratch left out, narrowed to names containing `query`. Projects order by their first mark, needs input first, then the newest.
+/// lists), narrowed to names containing `query`. Projects order by their first mark, needs input first, then the newest.
 @MainActor
-public func projectEntries(_ projects: [Project], open: [URL], scratch: URL, query: String, exists: (URL) -> Bool) -> [ProjectEntry] {
+public func projectEntries(_ projects: [Project], open: [URL], query: String, exists: (URL) -> Bool) -> [ProjectEntry] {
   let byPath = Dictionary(projects.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
   let openPaths = Set(open.map(\.standardizedFileURL.path))
-  let paths = Set(byPath.keys).union(openPaths).subtracting([scratch.path])
+  let paths = Set(byPath.keys).union(openPaths)
   let entries = paths.map { projectEntry($0, project: byPath[$0], isOpen: openPaths.contains($0)) }.filter { entry in
     guard entry.isOpen || exists(entry.path) else { return false }
 

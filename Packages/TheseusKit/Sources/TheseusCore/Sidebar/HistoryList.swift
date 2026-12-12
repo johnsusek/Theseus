@@ -13,13 +13,13 @@ public struct HistoryListing {
   public let days: [(day: Date, sessions: [Session])]
 }
 
-/// Projects list newest first, Scratch, the root folder, those without sessions and those whose folder is gone left out, unless a
+/// Projects list newest first, the root folder, those without sessions and those whose folder is gone left out, unless a
 /// window shows them. A session started at `/`, such as by a launch agent, belongs to no project.
 /// Sessions list newest first, without subagents, archived sessions and conversations still starting.
 @MainActor
 public func historyListing(_ projects: [Project], open: [URL], now: Date, calendar: Calendar = .current, exists: (URL) -> Bool) -> HistoryListing {
   let openPaths = Set(open.map(\.standardizedFileURL.path))
-  let entries = projects.filter { !$0.isScratch && $0.path.standardizedFileURL.path != "/" }.map { project in
+  let entries = projects.filter { $0.path.standardizedFileURL.path != "/" }.map { project in
     let path = project.path.standardizedFileURL.path
     return projectEntry(path, project: project, isOpen: openPaths.contains(path))
   }
@@ -40,14 +40,14 @@ public func historyListing(_ projects: [Project], open: [URL], now: Date, calend
 
 /// The History menu's search: the newest sessions whose title or project name contains it.
 @MainActor
-public func historySearch(_ projects: [Project], search: String, projectName: (Session) -> String) -> [Session] {
-  Array(historySessions(projects).filter { matchesHistorySearch($0, search, projectName: projectName($0)) }.prefix(HistoryListing.sessionCount))
+public func historySearch(_ projects: [Project], search: String) -> [Session] {
+  Array(historySessions(projects).filter { matchesHistorySearch($0, search) }.prefix(HistoryListing.sessionCount))
 }
 
 /// Whether the History page and menu list a session for a search: an empty one lists every session.
 @MainActor
-public func matchesHistorySearch(_ session: Session, _ search: String, projectName: String) -> Bool {
-  search.isEmpty || session.rowTitle.localizedCaseInsensitiveContains(search) || projectName.localizedCaseInsensitiveContains(search)
+public func matchesHistorySearch(_ session: Session, _ search: String) -> Bool {
+  search.isEmpty || session.rowTitle.localizedCaseInsensitiveContains(search) || projectTitle(of: session).localizedCaseInsensitiveContains(search)
 }
 
 /// Every project's sessions newest first, without subagents, archived sessions and conversations still starting.

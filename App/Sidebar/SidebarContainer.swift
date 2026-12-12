@@ -69,8 +69,7 @@ enum SidebarKind: Int, CaseIterable {
 final class SidebarContainer: NSViewController {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
-  /// None in a Scratch window, which has no sidebar.
-  let files: FileSidebar?
+  let files: FileSidebar
   let triggers: TriggerSidebar
   let search = SearchSidebar()
   let commands: SessionListCommands
@@ -82,7 +81,7 @@ final class SidebarContainer: NSViewController {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, files: FileSidebar?, triggers: TriggerSidebar, commands: SessionListCommands) {
+  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, commands: SessionListCommands) {
     self.sessions = sessions
     self.files = files
     self.triggers = triggers
@@ -116,7 +115,7 @@ final class SidebarContainer: NSViewController {
     filterBar.onQuery = { [unowned self] query in
       switch kind {
       case .sessions: sessions.query = query
-      case .files: files?.query = query
+      case .files: files.query = query
       case .triggers: triggers.query = query
       case .search: break
       }
@@ -174,7 +173,7 @@ final class SidebarContainer: NSViewController {
     showKind()
     switch kind {
     case .sessions: view.window?.makeFirstResponder((sessions.view as? NSScrollView)?.documentView)
-    case .files: view.window?.makeFirstResponder(files?.outline)
+    case .files: view.window?.makeFirstResponder(files.outline)
     case .triggers: view.window?.makeFirstResponder(triggers.outline)
     case .search: search.focus()
     }
@@ -193,7 +192,7 @@ final class SidebarContainer: NSViewController {
     }
 
     sessions.view.isHidden = kind != .sessions
-    files?.view.isHidden = kind != .files
+    files.view.isHidden = kind != .files
     triggers.view.isHidden = kind != .triggers
     search.view.isHidden = kind != .search
     showFilterBar(kind != .search && SidebarSettings.shared.showsFilterBar)
@@ -206,10 +205,10 @@ final class SidebarContainer: NSViewController {
         return (.menu(state.menu), state.isOn)
       }
     case .files:
-      files?.activate()
+      files.activate()
       filterBar.setNew(title: String(localized: .filesNewFile), action: #selector(FileSidebar.newFile(_:)), target: files)
-      filterBar.show(query: files?.query ?? "", sortMenu: nil) { [unowned self] in
-        (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files?.viewSettings.changedFilesOnly == true)
+      filterBar.show(query: files.query, sortMenu: nil) { [unowned self] in
+        (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files.viewSettings.changedFilesOnly)
       }
     case .triggers:
       filterBar.setNew(title: String(localized: .triggerNew), action: #selector(ProjectWindowController.newTrigger(_:)), target: nil)
@@ -232,11 +231,11 @@ final class SidebarContainer: NSViewController {
     let shows = SidebarSettings.shared.showsFilterBar
     showFilterBar(shows && kind != .search)
 
-    guard !shows, !(sessions.query.isEmpty && files?.query.isEmpty != false && triggers.query.isEmpty) else { return }
+    guard !shows, !(sessions.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty) else { return }
 
     filterBar.field.stringValue = ""
     sessions.query = ""
-    files?.query = ""
+    files.query = ""
     triggers.query = ""
   }
 

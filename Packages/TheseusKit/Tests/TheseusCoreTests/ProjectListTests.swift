@@ -7,7 +7,6 @@ import TheseusCore
 @MainActor
 struct ProjectListTests {
   let now = Date(timeIntervalSince1970: 1_800_000_000)
-  let scratch = URL(filePath: "/tmp/records/Scratch", directoryHint: .isDirectory)
 
   /// A project whose sessions have the given states: "waiting", "running", "failed", "unread" or "read".
   func project(_ name: String, _ states: [String], hoursAgo: Double = 0) throws -> Project {
@@ -54,13 +53,6 @@ struct ProjectListTests {
     #expect(projectMarks(app.sessions).waiting == 0)
   }
 
-  @Test func leavesOutScratch() throws {
-    let scratchProject = Project(path: scratch, isScratch: true)
-    let projects = [try project("app", ["read"])]
-
-    #expect(entries(projects + [scratchProject], open: [scratch]).map(\.name) == ["app"])
-  }
-
   @Test func needsInputCountsAcrossProjects() throws {
     let projects = [try project("app", ["waiting", "waiting", "running"]), try project("lib", ["waiting", "unread"]), try project("doc", ["read"])]
     let entries = entries(projects).filter { $0.name != "doc" }
@@ -71,7 +63,7 @@ struct ProjectListTests {
   }
 
   func entries(_ projects: [Project], open: [URL] = [], query: String = "", missing: Set<String> = []) -> [ProjectEntry] {
-    projectEntries(projects, open: open, scratch: scratch, query: query) { !missing.contains($0.lastPathComponent) }
+    projectEntries(projects, open: open, query: query) { !missing.contains($0.lastPathComponent) }
   }
 
   @Test func attentionPutsNeedsInputFirstThenTheNewest() throws {

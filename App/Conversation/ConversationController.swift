@@ -103,7 +103,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
     content.transcript.fileActions.window = { [unowned self] in window }
     content.transcript.fileActions.revealInSidebar = { [unowned self] url in host.revealInSidebar(url) }
-    content.transcript.fileActions.sidebarHolds = { [unowned self] url in host.files?.holds(url) == true }
+    content.transcript.fileActions.sidebarHolds = { [unowned self] url in host.files.holds(url) }
     content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
@@ -125,7 +125,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       content.showsHistory = false
       app.showConversation(picked)
     }
-    content.historyPage.history.projectName = { [unowned app] in projectTitle(of: $0, scratch: app.workspace.scratchDirectory) }
     content.historyPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
 
     if let existing {
@@ -181,7 +180,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
-  /// Theseus makes its scratch folders itself, so only project folders ask.
+  /// Theseus makes the Scratch folder itself, so only project folders ask.
   private func ensureTrusted() async throws {
     guard project.standardizedFileURL != app.workspace.scratchDirectory else { return }
 
@@ -350,7 +349,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       input.activity = Activity(text: text, since: turn?.startedAt ?? busySince)
     }
 
-    content.transcript.show(input, requests: requests, projectName: projectTitle(project, scratch: app.workspace.scratchDirectory))
+    content.transcript.show(input, requests: requests, projectName: project.lastPathComponent)
     renderedTranscriptRevision = session.transcriptRevision
     showFoundTurn()
 

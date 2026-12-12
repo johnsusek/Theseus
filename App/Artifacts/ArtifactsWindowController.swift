@@ -85,7 +85,7 @@ final class ArtifactsWindowController: NSWindowController, NSWindowDelegate, NST
   private func fetch() {
     guard fetching == nil, let app = NSApp.delegate as? AppDelegate else { return }
 
-    let roots = app.workspace.projects.filter { !$0.isScratch }.map(\.path) + app.localArtifacts.registered
+    let roots = app.workspace.projects.map(\.path) + app.localArtifacts.registered
 
     fetching = Task {
       let found = await Task.detached { findArtifacts(in: roots) }.value

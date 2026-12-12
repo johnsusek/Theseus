@@ -49,7 +49,7 @@ final class Search {
       guard let self else { return }
 
       scheduled = nil
-      let projects = app.workspace.projects.filter { !$0.isScratch }.map(\.path)
+      let projects = app.workspace.projects.map(\.path)
       let sources = sources()
 
       if findsArtifacts {
@@ -76,7 +76,7 @@ final class Search {
       project.sessions.compactMap { session in
         guard session.agent == nil, let file = session.transcriptFile, ![.working, .waiting].contains(SidebarStatus(session)) else { return nil }
 
-        return SearchSource(id: session.id, file: file, project: project.path, projectName: projectTitle(project.path, scratch: app.workspace.scratchDirectory), title: session.rowTitle, updatedAt: session.updatedAt, agents: agents(of: session))
+        return SearchSource(id: session.id, file: file, project: project.path, projectName: project.name, title: session.rowTitle, updatedAt: session.updatedAt, agents: agents(of: session))
       }
     }
   }

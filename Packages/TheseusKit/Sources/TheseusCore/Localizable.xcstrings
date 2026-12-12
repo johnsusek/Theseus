@@ -617,17 +617,6 @@
         }
       }
     },
-    "project.scratch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scratch"
-          }
-        }
-      }
-    },
     "server.result.exit": {
       "extractionState": "manual",
       "localizations": {

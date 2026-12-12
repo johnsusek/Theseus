@@ -230,8 +230,8 @@ extension ProjectWindowController: NSMenuItemValidation {
     toggleFlag(sender, \.isArchived, failure: String(localized: .sidebarArchiveFailed), set: app.workspace.setArchived)
 
     // When this archived the conversation on screen, the sidebar no longer lists it, so like Mail the window moves to the
-    // session below it, or above it when it was last, or goes back. A Scratch window keeps its one conversation.
-    guard !isScratch, let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
+    // session below it, or above it when it was last, or goes back.
+    guard let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
     guard let next else { return leave() }
 
     app.showConversation(next, in: self)
@@ -251,44 +251,6 @@ extension ProjectWindowController: NSMenuItemValidation {
   /// A title typed in a sidebar row; an empty one goes back to the CLI's own.
   func commitRename(_ session: Session, to title: String) {
     perform(String(localized: .sidebarRenameFailed)) { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
-  }
-
-  /// Conversation > Reveal in Finder, for scratch sessions: their folders, selected in Finder.
-  @objc func revealSessionFolder(_ sender: Any?) {
-    NSWorkspace.shared.activateFileViewerSelecting(commandSessions(sender).map(\.workingDirectory))
-  }
-
-  /// Conversation > Move to Folder…: a scratch session's files and transcript move into the folder picked, and the session opens there as
-  /// that project's. Its Scratch window closes.
-  @objc func moveToFolder(_ sender: Any?) {
-    let sessions = commandSessions(sender)
-
-    guard canMoveToFolder(sessions), let session = sessions.first, let window else { return }
-
-    let panel = NSOpenPanel()
-    panel.canChooseFiles = false
-    panel.canChooseDirectories = true
-    panel.canCreateDirectories = true
-    panel.prompt = String(localized: .sidebarMoveConfirm)
-
-    Task {
-      guard await panel.beginSheetModal(for: window) == .OK, let folder = panel.url else { return }
-
-      do {
-        try await app.workspace.move(session, to: folder)
-      } catch WorkspaceError.nameTaken(let name, let taken) {
-        return showError(ToolFailure(String(localized: .sidebarMoveNameTaken(name: name, folder: taken.lastPathComponent))), as: String(localized: .sidebarMoveFailed), on: window)
-      } catch {
-        return showError(error, as: String(localized: .sidebarMoveFailed), on: window)
-      }
-
-      if let open = app.conversation(for: session) {
-        open.host.remove(open)
-        open.close()
-      }
-
-      app.showConversation(session)
-    }
   }
 
   /// The sidebar's Stop: stops the running subagents among the sessions, which this app's own process runs.
@@ -354,22 +316,14 @@ extension ProjectWindowController: NSMenuItemValidation {
       let sessions = commandSessions(menuItem)
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuConversationUnarchive) : String(localized: .menuConversationArchive)
       return !sessions.isEmpty
-    case #selector(renameSession(_:)): return !isScratch && commandSessions(menuItem).count == 1
-    case #selector(revealSessionFolder(_:)):
-      menuItem.isHidden = !areScratch(commandSessions(menuItem))
-      return !menuItem.isHidden
-    case #selector(moveToFolder(_:)):
-      let sessions = commandSessions(menuItem)
-      menuItem.isHidden = !areScratch(sessions)
-      return canMoveToFolder(sessions) && window?.attachedSheet == nil
+    case #selector(renameSession(_:)): return commandSessions(menuItem).count == 1
     case #selector(suggestArchiving(_:)):
       menuItem.isHidden = !GeneralSettings.shared.usesClaudeHelpers
-      return !isScratch && window?.attachedSheet == nil
+      return window?.attachedSheet == nil
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
     case #selector(showNextUnread(_:)): return nextUnread != nil
-    case #selector(switchSession(_:)): return !isScratch
     default: break
     }
 

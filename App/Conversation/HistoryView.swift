@@ -62,8 +62,6 @@ final class HistoryDay {
 final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDelegate {
   let outline = HistoryOutlineView()
   var onOpen: (Session) -> Void = { _ in }
-  /// The name the Project column shows for a session.
-  var projectName: (Session) -> String = { _ in "" }
   /// Shows only sessions whose title or project contains it, with every day open.
   var search = "" {
     didSet {
@@ -157,7 +155,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     let listed = sessions.filter { session in
       guard listsSession(session, archived: true) else { return false }
 
-      return matchesHistorySearch(session, search, projectName: projectName(session))
+      return matchesHistorySearch(session, search)
     }
     let matching = listed.sorted { $0.lastActive > $1.lastActive }
     let grouped = sessionsByDay(matching)
@@ -236,7 +234,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     case .title:
       (view as? NameCellView)?.show(title: session.rowTitle, status: StatusMark(session), isDimmed: session.isArchived)
     case .project:
-      (view as? NSTableCellView)?.textField?.stringValue = projectName(session)
+      (view as? NSTableCellView)?.textField?.stringValue = projectTitle(of: session)
     case .status:
       (view as? ActivityCellView)?.show(session.activityText, request: session.request, of: session)
     case .updated:

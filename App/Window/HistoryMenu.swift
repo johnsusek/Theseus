@@ -74,8 +74,7 @@ final class HistoryMenuDelegate: NSObject, NSMenuDelegate, NSSearchFieldDelegate
 
   /// The newest conversations matching the search, as the History page filters.
   private func searchRows() -> [NSMenuItem] {
-    let scratch = app.workspace.scratchDirectory
-    let found = historySearch(app.workspace.projects, search: search.stringValue) { projectTitle(of: $0, scratch: scratch) }
+    let found = historySearch(app.workspace.projects, search: search.stringValue)
 
     if found.isEmpty { return [] }
 

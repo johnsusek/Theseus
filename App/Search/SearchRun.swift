@@ -94,7 +94,7 @@ final class SearchRun {
     return [other, detail].compactMap { $0 }.joined(separator: " \u{B7} ")
   }
 
-  func projectName(_ path: String) -> String { projectTitle(URL(filePath: path), scratch: host.app.workspace.scratchDirectory) }
+  func projectName(_ path: String) -> String { URL(filePath: path).lastPathComponent }
 
   /// `text` with the typed words in bold.
   func emphasized(_ text: String, size: CGFloat, color: NSColor = .labelColor) -> NSAttributedString {

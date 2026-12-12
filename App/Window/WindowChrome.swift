@@ -24,10 +24,8 @@ extension NSToolbarItem.Identifier {
 /// edge, stands in for the window title, which shows only while the toolbar is hidden, with Back and Forward before it. The sidebar's section holds the system sidebar toggle, so the sidebar runs full
 /// height; New Conversation and the sidebar's sort and filter menus live in its bottom
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
-/// A Scratch window's toolbar has its own identifier and items, and shows the window title.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let scratchItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .transcriptLevel, .bottomPanelToggle, .viewerToggle]
   private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .search, .uncommitted, .servers, .transcriptLevel, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private let toolbar: NSToolbar
   let breadcrumb = TitleBreadcrumb()
@@ -46,7 +44,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     self.servers = servers
     self.split = split
     self.host = host
-    toolbar = NSToolbar(identifier: host.isScratch ? "ScratchWindowToolbar" : "ProjectWindowToolbar")
+    toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
     super.init()
     backMenu.delegate = self
     forwardMenu.delegate = self
@@ -55,10 +53,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
 
-    if !host.isScratch {
-      toolbarShown = toolbar.observe(\.isVisible, options: [.initial, .new]) { [weak window] toolbar, _ in
-        MainActor.assumeIsolated { window?.titleVisibility = toolbar.isVisible ? .hidden : .visible }
-      }
+    toolbarShown = toolbar.observe(\.isVisible, options: [.initial, .new]) { [weak window] toolbar, _ in
+      MainActor.assumeIsolated { window?.titleVisibility = toolbar.isVisible ? .hidden : .visible }
     }
 
     split.sidebarItem.allowsFullHeightLayout = true
@@ -92,12 +88,10 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
   // MARK: Toolbar
 
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { host.isScratch ? Self.scratchItems : Self.defaultItems }
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    if host.isScratch { return Self.scratchItems + [.search, .space] }
-
-    return Self.defaultItems + [.newConversation, .projectPicker, .sessionPicker, .sidebarOrder, .sidebarFilter, .space]
+    Self.defaultItems + [.newConversation, .projectPicker, .sessionPicker, .sidebarOrder, .sidebarFilter, .space]
   }
 
   private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
