@@ -10,8 +10,7 @@ final class ProjectsPanel: NSViewController, NSTableViewDataSource, NSTableViewD
   var onPick: (URL) -> Void = { _ in }
   private let table = NSTableView()
   private var rows: [ProjectEntry] = []
-  /// Whether each folder exists, read once per window.
-  private var folders: [String: Bool] = [:]
+  private var folders = ProjectFolderLookup()
 
   init(app: AppDelegate, current: URL) {
     self.app = app
@@ -23,34 +22,13 @@ final class ProjectsPanel: NSViewController, NSTableViewDataSource, NSTableViewD
   required init?(coder: NSCoder) { fatalError("ProjectsPanel is built in code") }
 
   override func loadView() {
-    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("project"))
-    column.resizingMask = .autoresizingMask
-    table.addTableColumn(column)
-    table.headerView = nil
-    table.style = .sourceList
-    table.rowSizeStyle = .default
-    table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-    table.dataSource = self
-    table.delegate = self
-    table.setAccessibilityLabel(String(localized: .projectsTitle))
-
-    let scroll = NSScrollView()
-    scroll.documentView = table
-    scroll.drawsBackground = false
-    scroll.hasVerticalScroller = true
-    scroll.autohidesScrollers = true
+    let scroll = projectListScrollView(table, owner: self)
     view = scroll
     keepCurrent(self) { $0.refresh() }
   }
 
   private func refresh() {
-    let rows = projectEntries(app.workspace.projects, open: [current], query: "") { folder in
-      if let known = folders[folder.path] { return known }
-
-      let exists = FileManager.default.fileExists(atPath: folder.path)
-      folders[folder.path] = exists
-      return exists
-    }
+    let rows = projectEntries(app.workspace.projects, open: [current], query: "") { folders.exists($0) }
 
     guard rows != self.rows else { return }
 
