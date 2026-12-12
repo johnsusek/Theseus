@@ -11,8 +11,9 @@ import WebKit
 final class Viewer: NSObject {
   var tabs = ViewerTabs()
   private var itemHistory = ViewerItemHistory()
+  private let livePages = ViewerPages<LivePage>()
   /// The pages loaded now, which Claude's browser tools call tabs.
-  private(set) var pages: [LivePage] = []
+  var pages: [LivePage] { livePages.loaded }
   let thumbnails = ViewerThumbnails()
   /// The file browser's commands, for the file showing.
   let fileActions = FileActions()
@@ -27,10 +28,6 @@ final class Viewer: NSObject {
   private var sentCalls: Set<String>?
   /// Tabs brought back from the saved state that have not loaded yet. One whose server no longer answers closes instead.
   private var restoredTabs: Set<String> = []
-  /// The live pages a tool used in the running turn.
-  private var driven: Set<String> = []
-  private var pageCount = 0
-  private var uses = 0
   /// The view has a window: the conversation's, or the off-screen one.
   var isPlaced = false
   private(set) var isClosed = false
@@ -41,7 +38,7 @@ final class Viewer: NSObject {
   var selectedId: String? { tabs.isHomeSelected ? nil : tabs.selection }
   var selected: ViewerItem? { selectedId.flatMap(item) }
   /// The selected tab's live page, which the tools call the tab in front.
-  var shownPage: LivePage? { selectedId.flatMap(livePage) }
+  var shownPage: LivePage? { selectedId.flatMap(livePages.mostRecent(for:)) }
   var folder: URL { conversation.folder }
 
   init(conversation: ConversationController, store: ViewerStore) {
@@ -129,7 +126,7 @@ final class Viewer: NSObject {
   /// A pinned page that is cold here follows where another Viewer left it, so this Viewer's next save does not put the old address back.
   @objc private func pinsChanged() {
     let pinned = store.pinned(in: conversation.project)
-    let hasMoved = pinned.contains { livePage(for: $0.id) == nil && itemHistory.place(for: $0.id) != $0 }
+    let hasMoved = pinned.contains { livePages.mostRecent(for: $0.id) == nil && itemHistory.place(for: $0.id) != $0 }
     guard hasMoved || tabs.group.items.filter(\.isPinned).map(\.id) != pinned.map(\.id) else { return }
 
     syncPins()
@@ -176,8 +173,6 @@ final class Viewer: NSObject {
     save()
     viewController.refresh()
   }
-
-  func livePage(for id: String) -> LivePage? { pages.filter { $0.itemId == id }.max { $0.lastUsed < $1.lastUsed } }
 
   /// A tab's or the start page's item: one the conversation keeps, where its tab last was, or that place alone.
   func item(_ id: String) -> ViewerItem? {
@@ -230,10 +225,7 @@ final class Viewer: NSObject {
   }
 
   func finishDriving() {
-    guard !driven.isEmpty else { return }
-
-    driven = []
-    coolSpares()
+    if livePages.finishDriving() { coolSpares() }
   }
 
   func suspend() { followedRevision = nil }
@@ -315,7 +307,7 @@ final class Viewer: NSObject {
 
     if tabs.contains(id) { tabs.group.select(id) } else { tabs.open(tabItem(id)) }
 
-    if item.kind == .page { use(livePage(for: id) ?? revive(item)) }
+    if item.kind == .page { livePages.use(livePages.mostRecent(for: id) ?? revive(item)) }
 
     let file = item.kind == .file ? URL(filePath: item.address) : URL(string: item.address).flatMap { $0.isFileURL ? $0 : nil }
 
@@ -391,7 +383,7 @@ final class Viewer: NSObject {
 
   /// Reloads a tab's live page, or its file when that shows. A cold page loads when shown, and a file is read again when shown.
   func reload(_ id: String) {
-    if let webView = livePage(for: id)?.webView {
+    if let webView = livePages.mostRecent(for: id)?.webView {
       webView.reload()
       return
     }
@@ -439,12 +431,7 @@ final class Viewer: NSObject {
   }
 
   private func closePages(of id: String) {
-    for page in pages where page.itemId == id {
-      viewController.remove(page)
-      driven.remove(page.id)
-    }
-
-    pages.removeAll { $0.itemId == id }
+    livePages.removeAll(for: id, beforeRemoving: viewController.remove)
   }
 
   // MARK: File drafts
@@ -556,26 +543,18 @@ final class Viewer: NSObject {
   // MARK: Live pages
 
   private func makePage(itemId: String?, isUsers: Bool, configuration: WKWebViewConfiguration? = nil) -> LivePage {
-    pageCount += 1
-    let page = LivePage(id: String(pageCount), viewer: self, itemId: itemId, configuration: configuration)
+    livePages.open({ id in
+      let page = LivePage(id: id, viewer: self, itemId: itemId, configuration: configuration)
+      page.isUsers = isUsers
 
-    page.isUsers = isUsers
+      // A page needs a window to have a size, also while nobody looks.
+      if !isPlaced {
+        isPlaced = true
+        place()
+      }
 
-    // A page needs a window to have a size, also while nobody looks.
-    if !isPlaced {
-      isPlaced = true
-      place()
-    }
-
-    pages.append(page)
-    viewController.add(page)
-    use(page)
-    return page
-  }
-
-  private func use(_ page: LivePage) {
-    uses += 1
-    page.lastUsed = uses
+      return page
+    }, attach: viewController.add)
   }
 
   /// Loads a cold tab's page again where it last was.
@@ -598,7 +577,7 @@ final class Viewer: NSObject {
 
   /// Selects a live page's tab, opening one for it, and shows the page.
   func bring(_ page: LivePage) {
-    use(page)
+    livePages.use(page)
 
     if item(page.itemId) == nil { itemHistory.setPlace(ViewerEntry(id: page.itemId, address: page.isBlank ? "" : page.url?.absoluteString ?? "", title: page.title)) }
 
@@ -612,7 +591,7 @@ final class Viewer: NSObject {
       return shownPage
     }
 
-    guard let page = pages.first(where: { $0.id == id }) else { throw ToolFailure("No tab has id \(id); tabs_context lists them.") }
+    guard let page = livePages.page(withId: id) else { throw ToolFailure("No tab has id \(id); tabs_context lists them.") }
 
     return page
   }
@@ -620,7 +599,7 @@ final class Viewer: NSObject {
   /// The page to load `url` in: the live page of its site, a new page under the site's item, the blank page showing, or a new page.
   func page(showing url: URL, isUsers: Bool) -> LivePage {
     if let id = ViewerItems.pageId(url) {
-      if let page = livePage(for: id) { return page }
+      if let page = livePages.mostRecent(for: id) { return page }
 
       if item(id) != nil { return makePage(itemId: id, isUsers: isUsers) }
     }
@@ -630,8 +609,7 @@ final class Viewer: NSObject {
 
   /// A tool is using the page, which keeps it live until the turn ends. A page in the background marks its tab.
   func drive(_ page: LivePage) {
-    driven.insert(page.id)
-    use(page)
+    livePages.drive(page)
 
     guard page !== shownPage, tabs.group.items.contains(where: { $0.id == page.itemId && !$0.hasActivity }) else { return }
 
@@ -669,7 +647,7 @@ final class Viewer: NSObject {
 
   /// A live page's title, address or loading changed.
   func pageChanged(_ page: LivePage) {
-    guard pages.contains(where: { $0 === page }) else { return }
+    guard livePages.contains(page) else { return }
 
     remember(page)
     refresh()
@@ -678,7 +656,7 @@ final class Viewer: NSObject {
   /// A live page finished a load, which says which site it is on from here. A page the user asked for is kept, and the item gets a
   /// new picture once the page has drawn.
   func pageLoaded(_ page: LivePage, isFailure: Bool) {
-    guard pages.contains(where: { $0 === page }) else { return }
+    guard livePages.contains(page) else { return }
 
     if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, tabs.contains(page.itemId) { return closeTab(page.itemId) }
 
@@ -691,7 +669,7 @@ final class Viewer: NSObject {
 
       Task {
         try? await Task.sleep(for: .milliseconds(600))
-        guard pages.contains(where: { $0 === page }), !page.webView.isLoading, let image = await page.snapshot() else { return }
+        guard livePages.contains(page), !page.webView.isLoading, let image = await page.snapshot() else { return }
 
         thumbnails.setSnapshot(image, for: page.itemId)
       }
@@ -710,22 +688,15 @@ final class Viewer: NSObject {
 
   /// Lets go of the least recently used pages beyond the few that stay live.
   private func coolSpares() {
-    let live = pages.map { ViewerCooling.Page(id: $0.id, lastUsed: $0.lastUsed) }
-
-    for id in ViewerCooling.pagesToCool(live, shown: shownPage?.id, driven: driven) {
-      if let page = pages.first(where: { $0.id == id }) { cool(page) }
-    }
+    for page in livePages.coolingCandidates(shown: shownPage) { cool(page) }
   }
 
   /// Lets go of a live page and keeps its tab, with a last picture of a page the start page lists. A blank page's tab goes with it.
   private func cool(_ page: LivePage) {
-    guard let place = pages.firstIndex(where: { $0 === page }) else { return }
+    guard livePages.remove(page) else { return }
 
-    let isLast = pages.count { $0.itemId == page.itemId } == 1
+    let isLast = livePages.mostRecent(for: page.itemId) == nil
     let takesPicture = !page.isBlank && !page.showsFailure && kept.contains { $0.id == page.itemId } && isLast
-
-    pages.remove(at: place)
-    driven.remove(page.id)
 
     if page.isBlank, isLast { tabs.discard(page.itemId) }
 
@@ -743,9 +714,8 @@ final class Viewer: NSObject {
   /// The conversation is closing. A blank conversation that is discarded takes what was opened with it.
   func close(discarding: Bool) {
     isClosed = true
-    for page in pages { viewController.remove(page) }
 
-    pages = []
+    livePages.removeAll(beforeRemoving: viewController.remove)
     viewController.stop()
 
     if discarding, let sessionId { store[sessionId] = nil }
@@ -753,3 +723,5 @@ final class Viewer: NSObject {
     shelf?.close()
   }
 }
+
+extension LivePage: ViewerPage {}
