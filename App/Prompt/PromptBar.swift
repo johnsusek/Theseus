@@ -10,12 +10,12 @@ struct PromptPicks: Equatable {
   var canPick = false
 }
 
-/// The row under the prompt's draft: Attach and Permissions at the leading edge; the context ring, Model, Effort, the fast mode bolt,
-/// the plan usage gauge and Send or Stop at the trailing edge.
+/// The row under the prompt's draft: Attach, Model, Effort, the fast mode bolt and Permissions at the leading edge; the context
+/// ring, the plan usage gauge and Send or Stop at the trailing edge.
 final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
-  static let height = 28.0
-  let attach = SymbolButton()
-  let send = SymbolButton()
+  static let height = 32.0
+  let attach = PromptCircleButton(restFill: 0)
+  let send = PromptCircleButton(restFill: 0.1)
   /// How full the context is. A click opens its popover.
   let meter = SymbolButton()
   /// The plan limits drawn by `planGauge`. A click opens their popover.
@@ -27,6 +27,11 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private let fast = NSImageView()
   /// The items each pull-down lists after its title item.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
+
+  /// While a turn runs the pickers' titles fade.
+  var isBusy = false {
+    didSet { for picker in [mode, model, effort] { picker.dims = isBusy } }
+  }
 
   /// Nil hides the pickers and the bolt: another app has the session open.
   var picks: PromptPicks? {
@@ -63,7 +68,8 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     super.init(frame: .zero)
     let small = NSImage.SymbolConfiguration(pointSize: NSFont.smallSystemFontSize + 2, weight: .medium)
 
-    attach.image = NSImage(systemSymbolName: "plus", accessibilityDescription: String(localized: .promptAttach))?.withSymbolConfiguration(small)
+    attach.image = NSImage(systemSymbolName: "paperclip", accessibilityDescription: String(localized: .promptAttach))?.withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
+    attach.contentTintColor = .labelColor
     attach.toolTip = String(localized: .promptAttach)
     fast.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: String(localized: .menuConversationFastMode))?.withSymbolConfiguration(small)
     fast.contentTintColor = .controlAccentColor
@@ -77,26 +83,28 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     usage.menu?.addItem(withTitle: String(localized: .promptThresholdColors), action: #selector(toggleThresholdColors), keyEquivalent: "").target = self
     NotificationCenter.default.addObserver(self, selector: #selector(thresholdColorsChanged), name: .usageThresholdColorsChanged, object: nil)
 
-    for button in [attach, meter, usage, send] {
+    for button in [meter, usage] {
       button.isBordered = false
       button.controlSize = .small
       button.imagePosition = .imageOnly
       button.contentTintColor = .secondaryLabelColor
     }
 
-    for popUp in [mode, model, effort] { popUp.menu?.delegate = self }
+    for picker in [mode, model, effort] { picker.pickerMenu.delegate = self }
 
     // The model's name gives way first when the field is narrow.
     model.setContentCompressionResistancePriority(.init(1), for: .horizontal)
 
-    let leading = NSStackView(views: [attach, mode])
-    let trailing = NSStackView(views: [meter, model, effort, fast, usage, send])
+    let leading = NSStackView(views: [attach, model, effort, fast, mode])
+    let trailing = NSStackView(views: [meter, usage, send])
 
-    // Spacings even out the visible gaps around the pull-downs' 3.5pt leading and 6pt trailing padding, matching Attach to
-    // Permissions, while Model and Effort pull together.
-    leading.spacing = 6
+    // Pickers overhang their alignment rects, so they sit flush and overlap in their padding. The bolt is wide enough to keep its
+    // glyph clear of a neighbor's capsule, and the trailing inset keeps the last capsule inside the stack.
+    leading.spacing = 0
+    leading.setCustomSpacing(6, after: attach)
+    leading.edgeInsets.right = PromptPicker.overhang
+    fast.widthAnchor.constraint(equalToConstant: 20).isActive = true
     trailing.spacing = 8
-    trailing.setCustomSpacing(4, after: effort)
 
     for stack in [leading, trailing] {
       stack.translatesAutoresizingMaskIntoConstraints = false
@@ -104,9 +112,9 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     }
 
     NSLayoutConstraint.activate([
-      leading.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+      leading.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
       leading.centerYAnchor.constraint(equalTo: centerYAnchor),
-      trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+      trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
       trailing.centerYAnchor.constraint(equalTo: centerYAnchor),
       trailing.leadingAnchor.constraint(greaterThanOrEqualTo: leading.trailingAnchor, constant: 6),
       heightAnchor.constraint(equalToConstant: Self.height)
@@ -118,18 +126,12 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("PromptBar is built in code") }
 
-  /// A borderless pull-down whose title is its menu's first item.
-  private static func pullDown(_ kind: SessionMenu, label: LocalizedStringResource) -> NSPopUpButton {
-    let popUp = NSPopUpButton(frame: .zero, pullsDown: true)
-    popUp.isBordered = false
-    popUp.controlSize = .small
-    popUp.tag = kind.rawValue
-    popUp.addItem(withTitle: "")
-    popUp.setAccessibilityLabel(String(localized: label))
-    popUp.toolTip = String(localized: label)
-    (popUp.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtBottom
-    (popUp.cell as? NSPopUpButtonCell)?.lineBreakMode = .byTruncatingTail
-    return popUp
+  private static func pullDown(_ kind: SessionMenu, label: LocalizedStringResource) -> PromptPicker {
+    let picker = PromptPicker()
+    picker.tag = kind.rawValue
+    picker.setAccessibilityLabel(String(localized: label))
+    picker.toolTip = String(localized: label)
+    return picker
   }
 
   @objc private func toggleThresholdColors() { GeneralSettings.shared.usageThresholdColors.toggle() }
@@ -142,9 +144,9 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
-    guard let popUp = [mode, model, effort].first(where: { $0.menu === menu }), let kind = SessionMenu(rawValue: popUp.tag), let title = menu.items.first else { return }
+    guard let picker = [mode, model, effort].first(where: { $0.pickerMenu === menu }), let kind = SessionMenu(rawValue: picker.tag) else { return }
 
-    menu.items = [title] + menuItems(kind)
+    menu.items = menuItems(kind)
   }
 
   /// Only the main window's Bypass has color.
@@ -153,32 +155,28 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   /// Send while there is a draft to send, Stop while a turn runs and the draft is empty.
   func showSend(stops: Bool, canSend: Bool) {
     let label = String(localized: stops ? .promptStop : .promptSend)
-    let symbol = NSImage.SymbolConfiguration(pointSize: 20, weight: .regular)
-    send.image = NSImage(systemSymbolName: stops ? "stop.circle.fill" : "arrow.up.circle.fill", accessibilityDescription: label)?.withSymbolConfiguration(symbol)
-    send.contentTintColor = stops ? .secondaryLabelColor : .controlAccentColor
-    send.toolTip = label
+    let symbol = NSImage.SymbolConfiguration(pointSize: stops ? 11 : 14, weight: .medium)
+    send.image = NSImage(systemSymbolName: stops ? "stop.fill" : "arrow.up", accessibilityDescription: label)?.withSymbolConfiguration(symbol)
     send.isEnabled = stops || canSend
+    send.contentTintColor = send.isEnabled ? .labelColor : .tertiaryLabelColor
+    send.toolTip = label
   }
 
   private func showPicks() {
     let picks = picks ?? PromptPicks()
-    let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : .secondaryLabelColor
+    let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : .labelColor
 
     title(mode, picks.mode, color: color)
-    title(model, picks.model, color: .secondaryLabelColor)
-    title(effort, picks.effort, color: .secondaryLabelColor)
+    title(model, picks.model, color: .labelColor)
+    title(effort, picks.effort, color: .labelColor)
     fast.isHidden = !picks.isFast
-    (model.superview as? NSStackView)?.setCustomSpacing(effort.isHidden ? 4 : 0, after: model)
 
     for control in [mode, model, effort] { control.isEnabled = picks.canPick }
   }
 
-  private func title(_ popUp: NSPopUpButton, _ title: String?, color: NSColor) {
-    popUp.isHidden = title == nil
-    popUp.contentTintColor = color
-    let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium)
-    popUp.itemArray.first?.attributedTitle = NSAttributedString(string: title ?? "", attributes: [.font: font, .foregroundColor: color])
-    popUp.synchronizeTitleAndSelectedItem()
-    popUp.invalidateIntrinsicContentSize()
+  private func title(_ picker: PromptPicker, _ title: String?, color: NSColor) {
+    picker.isHidden = title == nil
+    picker.title = title ?? ""
+    picker.titleColor = color
   }
 }

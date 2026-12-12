@@ -4,9 +4,10 @@ import ClaudeEngine
 /// A ring over a faint track, filled clockwise from the top to `fraction`. Drawn when shown, so the colors follow the appearance.
 @MainActor
 func usageRing(_ fraction: Double, color: NSColor, label: String) -> NSImage {
-  let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-    let width = 2.5
-    let circle = rect.insetBy(dx: 1 + width / 2, dy: 1 + width / 2)
+  let side = PromptCircleButton.diameter
+  let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+    let width = 3.5
+    let circle = rect.insetBy(dx: 2 + width / 2, dy: 2 + width / 2)
     let track = NSBezierPath(ovalIn: circle)
     track.lineWidth = width
     NSColor.tertiaryLabelColor.setStroke()
@@ -32,23 +33,24 @@ func usageRing(_ fraction: Double, color: NSColor, label: String) -> NSImage {
 /// shows whichever weekly limit is fuller. With threshold colors off, every limit takes the normal color. Drawn when shown, so the colors follow the appearance.
 @MainActor
 func planGauge(_ meter: PlanMeter, label: String, colored: Bool) -> NSImage {
-  let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+  let side = PromptCircleButton.diameter
+  let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
     if meter.isFull {
       (colored ? NSColor.systemRed : MeterRow.Level.normal.color).setFill()
-      NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+      NSBezierPath(ovalIn: rect.insetBy(dx: 2, dy: 2)).fill()
       return true
     }
 
     let center = NSPoint(x: rect.midX, y: rect.midY)
-    let radius = 6.75
-    let width = 2.5
+    let width = 3.5
+    let radius = side / 2 - 2 - width / 2
     let fraction = { (limit: PlanUsage.Limit?) in min(max((limit?.percent ?? 0) / 100, 0), 1) }
     let color = { (limit: PlanUsage.Limit) in (colored ? MeterRow.Level(severity: limit.severity) : .normal).color }
 
     if let session = meter.session, fraction(session) > 0 {
       let pie = NSBezierPath()
       pie.move(to: center)
-      pie.appendArc(withCenter: center, radius: 5.6, startAngle: 90, endAngle: 90 - 360 * fraction(session), clockwise: true)
+      pie.appendArc(withCenter: center, radius: radius - width / 2 - 1, startAngle: 90, endAngle: 90 - 360 * fraction(session), clockwise: true)
       pie.close()
       color(session).withAlphaComponent(0.5).setFill()
       pie.fill()

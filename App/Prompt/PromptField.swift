@@ -14,7 +14,12 @@ final class PromptField: NSView, NSTextViewDelegate {
 
   /// A turn is running, so an empty draft turns Send into Stop.
   var isBusy = false {
-    didSet { if isBusy != oldValue { updateSend() } }
+    didSet {
+      guard isBusy != oldValue else { return }
+
+      bar.isBusy = isBusy
+      updateSend()
+    }
   }
 
   /// Another process has the session open, so nothing can be typed, attached or sent.
