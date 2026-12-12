@@ -32,9 +32,6 @@ packages:
   TabKit:
     url: https://github.com/johnsusek/TabKit
     exactVersion: 0.3.2
-  HighlighterSwift:
-    url: https://github.com/smittytone/HighlighterSwift.git
-    exactVersion: 4.0.0
   MarkdownEngine:
     url: https://github.com/johnsusek/swift-markdown-engine
     exactVersion: 0.16.0-theseus.2
@@ -105,8 +102,6 @@ targets:
         product: SwiftTerm
       - package: FolderKit
       - package: TabKit
-      - package: HighlighterSwift
-        product: Highlighter
       - package: MarkdownEngine
         product: MarkdownEngine
       - package: MarkdownEngine
@@ -247,8 +242,6 @@ targets:
       - package: Subprocess
         product: Subprocess
       - package: TabKit
-      - package: HighlighterSwift
-        product: Highlighter
       - package: MarkdownEngine
         product: MarkdownEngine
       - package: MarkdownEngine

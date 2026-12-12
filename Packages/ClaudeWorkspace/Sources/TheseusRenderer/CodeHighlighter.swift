@@ -3,9 +3,21 @@ import JavaScriptCore
 import TheseusCore
 
 /// Colors code with highlight.js, run in JavaScriptCore, in Atom One colors that follow light and dark mode.
-@MainActor
-public enum CodeHighlighter {
-  typealias Run = (range: NSRange, color: NSColor)
+public final class CodeHighlighter {
+  public typealias Run = (range: NSRange, color: NSColor)
+
+  @MainActor private static let transcript = CodeHighlighter()
+  private static let editor = EditorHighlighter()
+
+  private actor EditorHighlighter {
+    private let highlighter = CodeHighlighter()
+
+    func runs(_ code: String, language: String) -> [Run] {
+      guard !Task.isCancelled else { return [] }
+
+      return highlighter.runs(code, language: language)
+    }
+  }
 
   private struct Key: Hashable {
     var code: String
@@ -19,20 +31,27 @@ public enum CodeHighlighter {
     var color: NSColor
   }
 
-  private static let hljs = load()
+  private lazy var hljs = Self.load()
   private static let light = rules("atom-one-light.css")
   private static let dark = rules("atom-one-dark.css")
   /// Each span's color by the classes of it and its outer spans, nil where the theme leaves it plain.
-  private static var colors: [String: NSColor?] = [:]
-  private static var cache: [Key: [Run]] = [:]
-  private static var cachedBytes = 0
+  private var colors: [String: NSColor?] = [:]
+  private var cache: [Key: [Run]] = [:]
+  private var cachedBytes = 0
+
+  private init() {}
+
+  /// The editor's colors are computed off the main actor with the same grammar and theme as transcript code.
+  public static func editorRuns(_ code: String, language: String) async -> [Run] {
+    await editor.runs(code, language: language)
+  }
 
   /// `lines` as text in `font`, colored as `language`, which highlight.js reads as a name or an alias. Without a language it knows, the lines are plain.
-  static func lines(_ lines: [String], language: String?, font: NSFont, color: NSColor) -> [NSMutableAttributedString] {
+  @MainActor static func lines(_ lines: [String], language: String?, font: NSFont, color: NSColor) -> [NSMutableAttributedString] {
     let colored = lines.map { NSMutableAttributedString(string: $0, attributes: [.font: font, .foregroundColor: color]) }
     guard let language, !language.isEmpty else { return colored }
 
-    let runs = runs(lines.joined(separator: "\n"), language: language)
+    let runs = transcript.runs(lines.joined(separator: "\n"), language: language)
     var start = 0
 
     for line in colored {
@@ -51,10 +70,10 @@ public enum CodeHighlighter {
   }
 
   /// Whether highlight.js knows `language` as a name or an alias.
-  public static func knows(_ language: String) -> Bool { hljs?.invokeMethod("getLanguage", withArguments: [language])?.isObject == true }
+  private func knows(_ language: String) -> Bool { hljs?.invokeMethod("getLanguage", withArguments: [language])?.isObject == true }
 
-  private static func load() -> JSValue? {
-    guard let context = JSContext() else { return nil }
+  private static let scripts: [String]? = {
+    var scripts: [String] = []
 
     for name in ["highlight.min.js", "output-language.js"] {
       guard let url = Bundle.module.url(forResource: name, withExtension: nil), let script = try? String(contentsOf: url, encoding: .utf8) else {
@@ -62,8 +81,16 @@ public enum CodeHighlighter {
         return nil
       }
 
-      context.evaluateScript(script)
+      scripts.append(script)
     }
+
+    return scripts
+  }()
+
+  private static func load() -> JSValue? {
+    guard let scripts, let context = JSContext() else { return nil }
+
+    for script in scripts { context.evaluateScript(script) }
 
     if let exception = context.exception { log.error("highlight.js did not load: \(exception.toString() ?? "", privacy: .public)") }
 
@@ -96,12 +123,12 @@ public enum CodeHighlighter {
   }
 
   /// The colored stretches of `code`. Text the theme leaves plain is left out, so it keeps the transcript's color.
-  private static func runs(_ code: String, language: String) -> [Run] {
+  private func runs(_ code: String, language: String) -> [Run] {
     let key = Key(code: code, language: language)
 
     if let cached = cache[key] { return cached }
 
-    guard let hljs, knows(language) else { return [] }
+    guard !code.isEmpty, let hljs, knows(language) else { return [] }
 
     let options: [String: Any] = ["language": language, "ignoreIllegals": true]
     guard let html = hljs.invokeMethod("highlight", withArguments: [code, options])?.objectForKeyedSubscript("value")?.toString(), let parsed = runs(html: html), parsed.length == (code as NSString).length else {
@@ -120,7 +147,7 @@ public enum CodeHighlighter {
   }
 
   /// The colored stretches of highlight.js's HTML, placed in the text it stands for, and that text's length. Nil for HTML it does not write.
-  private static func runs(html: String) -> (runs: [Run], length: Int)? {
+  private func runs(html: String) -> (runs: [Run], length: Int)? {
     var runs: [Run] = []
     var stack: [(classes: Set<String>, path: String, color: NSColor?)] = []
     var location = 0
@@ -154,7 +181,7 @@ public enum CodeHighlighter {
         let attribute = rest[rest.index(rest.startIndex, offsetBy: 13)..<end.lowerBound]
         let classes = Set(attribute.split(separator: " ").map(String.init))
         let path = (stack.last?.path ?? "") + ">" + attribute
-        let color = colors[path] ?? spanColor(classes, outer: stack.map(\.classes))
+        let color = colors[path] ?? Self.spanColor(classes, outer: stack.map(\.classes))
         colors[path] = .some(color)
         stack.append((classes, path, color ?? stack.last?.color))
         rest = rest[end.upperBound...]

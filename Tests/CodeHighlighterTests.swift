@@ -29,6 +29,24 @@ struct CodeHighlighterTests {
     #expect(colored("def run():\n  pass", "py").attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor != .labelColor)
   }
 
+  @Test func sourceRunsUseTheTranscriptGrammarForAliases() async throws {
+    let code = "value = '👋 <&>'\ndef run():\n    pass"
+    let runs = await CodeHighlighter.editorRuns(code, language: "py")
+    let text = colored(code, "python")
+    let range = (code as NSString).range(of: "def")
+    let keyword = try #require(runs.first { $0.range == range })
+
+    for name in [NSAppearance.Name.aqua, .darkAqua] {
+      let appearance = try #require(NSAppearance(named: name))
+
+      appearance.performAsCurrentDrawingAppearance {
+        #expect(keyword.color.usingColorSpace(.sRGB) == color(of: "def", in: text)?.usingColorSpace(.sRGB))
+      }
+    }
+
+    #expect(await CodeHighlighter.editorRuns(code, language: "no-such-language").isEmpty)
+  }
+
   @Test func outputsReadAsJSONDiffXMLOrOutput() {
     #expect(codeLanguage(ofOutput: "  {\"a\": [1, 2]}\n") == "json")
     #expect(codeLanguage(ofOutput: "[1/3] Compiling [debug]") == "output")

@@ -1,6 +1,5 @@
 import AppKit
 import TheseusCore
-import TheseusRenderer
 
 /// An editor for one file's draft: plain text with syntax colors, or Markdown with live styling.
 @MainActor protocol ViewerEditorView: NSView {
@@ -67,16 +66,11 @@ final class ViewerFileView: NSView {
   }
 
   private static func language(of url: URL) -> String? {
-    let language: String?
-
     switch url.lastPathComponent.lowercased() {
-    case "makefile", "gnumakefile": language = "makefile"
-    case "dockerfile", "containerfile": language = "dockerfile"
-    default: language = codeLanguage(ofFile: url.path)
+    case "makefile", "gnumakefile": "makefile"
+    case "dockerfile", "containerfile": "dockerfile"
+    default: codeLanguage(ofFile: url.path)
     }
-
-    guard let language, CodeHighlighter.knows(language) else { return nil }
-    return language
   }
 
   /// Shows `url`, and follows it on disk. A file already showing stays as it is.
