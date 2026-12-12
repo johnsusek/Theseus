@@ -13,8 +13,8 @@ struct MenuOverlayView: View {
   let held: HeldModifiers
   let run: (NSMenuItem) -> Void
 
-  static let columnWidth: CGFloat = 280
-  static let titleInset: CGFloat = 6 + 66 + 6
+  static let columnWidth: CGFloat = 340
+  static let titleInset: CGFloat = 6 + 80 + 6
 
   var body: some View {
     ViewThatFits(in: .vertical) {
@@ -33,7 +33,7 @@ struct MenuOverlayView: View {
           ForEach(columns[column]) { section in
             VStack(alignment: .leading, spacing: 3) {
               Text(section.title)
-                .font(.headline)
+                .font(.system(size: 17, weight: .bold))
                 .padding(.leading, Self.titleInset)
                 .padding(.bottom, 4)
 
@@ -42,7 +42,7 @@ struct MenuOverlayView: View {
                   MenuEntryRow(entry: entry, isMatch: !held.flags.isEmpty && entry.modifiers == held.flags) { run(item) }
                 } else {
                   Text(entry.title)
-                    .font(.subheadline)
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .padding(.leading, Self.titleInset)
                     .padding(.top, 6)
@@ -54,7 +54,7 @@ struct MenuOverlayView: View {
         .frame(width: Self.columnWidth, alignment: .leading)
       }
     }
-    .font(.callout)
+    .font(.system(size: 15))
     .padding(18)
   }
 
@@ -95,10 +95,10 @@ private struct MenuEntryRow: View {
           Text(entry.key)
             .fontWeight(.semibold)
             .foregroundStyle(isMatch ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-            .frame(minWidth: 14)
+            .frame(minWidth: 17)
         }
         .lineLimit(1)
-        .frame(width: 66, alignment: .trailing)
+        .frame(width: 80, alignment: .trailing)
         Text(entry.title)
           .fontWeight(isMatch ? .semibold : nil)
           .lineLimit(1)
