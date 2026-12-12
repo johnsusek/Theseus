@@ -73,10 +73,12 @@ final class ProjectSplitController: NSSplitViewController {
   }
 
   func show(_ state: ProjectWindowState) {
+    self.state.setParked(true)
     container.removeFromParent()
     filteredByUncommitted = false
     self.state = state
     hold(container)
+    state.setParked(false)
     projects.current = state.project
   }
 

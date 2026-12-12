@@ -34,6 +34,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   let actions = FileActions()
   var onSelect: (URL) -> Void = { _ in }
   private(set) var listings: [String: [FileNode]] = [:]
+  private var watchedPaths: Set<String> = []
   private var watchers: [String: Task<Void, Never>] = [:]
   /// Files git has changes to and the folders holding them.
   private var changed: [String: FileChange] = [:]
@@ -49,6 +50,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private var ignored: Set<String> = []
   private var ignoreRefresh: Task<Void, Never>?
   private var isActive = false
+  private var isParked = false
   /// True while the tree reloads rows or selects a file the Viewer shows, so the selection doesn't show it again.
   private var isReloading = false
   /// A folder or file to select once it lists, and whether to start renaming it.
@@ -151,6 +153,25 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     watch(rootPath)
   }
 
+  func setParked(_ parked: Bool) {
+    guard parked != isParked else { return }
+
+    isParked = parked
+
+    if parked {
+      for watcher in watchers.values { watcher.cancel() }
+
+      watchers.removeAll()
+      ignoreRefresh?.cancel()
+      search?.cancel()
+      return
+    }
+
+    for path in watchedPaths { watch(path) }
+
+    if !query.isEmpty { find(query) }
+  }
+
   // MARK: Listing
 
   func node(at row: Int) -> FileNode? { outline.item(atRow: row) as? FileNode }
@@ -160,10 +181,13 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
   /// Lists `path` now and again on every change to it, until the folder goes away.
   private func watch(_ path: String) {
-    guard watchers[path] == nil else { return }
+    watchedPaths.insert(path)
+    guard !isParked, watchers[path] == nil else { return }
 
     let folder = URL(filePath: path, directoryHint: .isDirectory)
     watchers[path] = Task { [weak self] in
+      guard !Task.isCancelled else { return }
+
       for await _ in FolderWatcher.changes(in: folder) {
         let entries = await Task.detached { DirectoryEntry.enumerate(directory: folder, order: ListingOrder(), showsHiddenFiles: true) }.value
         guard !Task.isCancelled, let self else { return }
@@ -174,6 +198,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   }
 
   private func apply(_ entries: [DirectoryEntry], to path: String) {
+    let selection = selectedNodes
     let old = Dictionary((listings[path] ?? []).map { ($0.path, $0) }) { first, _ in first }
     let fresh = entries.filter { !skippedFileNames.contains($0.url.lastPathComponent) }.map { entry in
       let node = old[entry.url.standardizedFileURL.path] ?? FileNode(entry)
@@ -183,6 +208,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     let kept = Set(fresh.map(\.path))
 
     for gone in old.keys where !kept.contains(gone) { forget(gone) }
+
+    for child in fresh where !child.isFolder && watchedPaths.contains(child.path) { forget(child.path) }
 
     // The first listing of a folder appears at once; later changes to an open folder animate.
     let isFirst = listings[path] == nil
@@ -199,13 +226,14 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       outline.reloadItem(item, reloadChildren: true)
     }
 
-    isReloading = false
     let remembered = expanded
 
     for child in fresh where child.isFolder && remembered.contains(child.path) && !outline.isItemExpanded(child) { outline.expandItem(child) }
 
     if isFiltered { expandShown(in: path) }
 
+    restoreSelection(selection)
+    isReloading = false
     selectPending(in: fresh)
     continueReveal()
     scheduleIgnoreRefresh()
@@ -213,7 +241,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
   /// Stops following a folder that went away, and everything listed under it.
   private func forget(_ path: String) {
-    for listed in Array(listings.keys) where listed == path || listed.hasPrefix(path + "/") {
+    for listed in watchedPaths where listed == path || listed.hasPrefix(path + "/") {
+      watchedPaths.remove(listed)
       watchers.removeValue(forKey: listed)?.cancel()
       listings[listed] = nil
     }
@@ -288,6 +317,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
       ignored = found
       refreshCells()
+
+      if !query.isEmpty { find(query) }
     }
   }
 
@@ -311,6 +342,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       matches = nil
       return reloadFiltered()
     }
+    guard !isParked else { return }
 
     search = Task { [weak self, root, ignored] in
       try? await Task.sleep(for: .milliseconds(150))
@@ -326,6 +358,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
   /// Reloads the rows, opening every shown folder while filtered and going back to the remembered folders once the filter is off.
   private func reloadFiltered() {
+    let selection = selectedNodes
     isReloading = true
     outline.reloadData()
 
@@ -336,7 +369,15 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       expandRemembered(in: rootPath, remembered: expanded)
     }
 
+    restoreSelection(selection)
     isReloading = false
+  }
+
+  private func restoreSelection(_ nodes: [FileNode]) {
+    let rows = IndexSet(nodes.map(outline.row(forItem:)).filter { $0 >= 0 })
+    guard rows != outline.selectedRowIndexes else { return }
+
+    outline.selectRowIndexes(rows, byExtendingSelection: false)
   }
 
   private func expandRemembered(in path: String, remembered: Set<String>) {

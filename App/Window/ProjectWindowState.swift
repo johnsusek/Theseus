@@ -20,4 +20,10 @@ final class ProjectWindowState {
     let files = FileSidebar(root: project, viewSettings: viewSettings, git: uncommitted)
     container = SidebarContainer(sessions: SessionSidebar(), files: files, triggers: TriggerSidebar(), servers: ServerSidebar(servers: servers), commands: SessionListCommands(sidebar: viewSettings))
   }
+
+  func setParked(_ parked: Bool) {
+    container.files.setParked(parked)
+
+    if parked { uncommitted.stop() } else { uncommitted.start() }
+  }
 }
