@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 
 /// The Artifacts window's source list: a search field over the artifacts found in the projects, or a line saying there are none.
-final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate, NSMenuDelegate {
+final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate {
   private final class RowNode: NSObject {
     let artifact: LocalArtifact
     init(_ artifact: LocalArtifact) { self.artifact = artifact }
@@ -23,7 +23,6 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
   override func loadView() {
     let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("row"))
-    let menu = NSMenu()
     let root = NSView()
 
     outline.addTableColumn(column)
@@ -33,8 +32,6 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     outline.dataSource = self
     outline.delegate = self
     outline.setAccessibilityLabel(String(localized: .artifactsTitle))
-    menu.delegate = self
-    outline.menu = menu
     scroll.documentView = outline
     scroll.drawsBackground = false
     scroll.hasVerticalScroller = true
@@ -152,19 +149,6 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
     selectedId = artifact.folder.path
     onSelect(artifact)
-  }
-
-  // MARK: Context menu
-
-  /// Acts on the clicked row without changing the selection; the window's commands read the artifact from the item.
-  func menuNeedsUpdate(_ menu: NSMenu) {
-    menu.removeAllItems()
-
-    guard let artifact = (outline.item(atRow: outline.clickedRow) as? RowNode)?.artifact else { return }
-
-    for (title, action) in [(LocalizedStringResource.viewerItemCopyAddress, #selector(ArtifactsWindowController.copyItemAddress(_:))), (.viewerItemOpenInBrowser, #selector(ArtifactsWindowController.openItemInBrowser(_:)))] {
-      menu.addItem(withTitle: String(localized: title), action: action, keyEquivalent: "").representedObject = artifact
-    }
   }
 }
 

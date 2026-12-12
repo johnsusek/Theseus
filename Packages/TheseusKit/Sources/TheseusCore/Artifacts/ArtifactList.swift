@@ -3,7 +3,7 @@ import Foundation
 /// Folders the search does not enter: dependencies and build output.
 private let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods", "vendor", "dist"]
 
-/// The artifacts in `roots` and up to `depth` levels below them, found by their `artifact.json`, sorted by name. Hidden folders and
+/// The artifacts in `roots` and up to `depth` levels below them, found by their `artifact.webmanifest`, sorted by name. Hidden folders and
 /// dependency and build folders are not searched. A manifest that does not decode is logged and left out.
 public func findArtifacts(in roots: [URL], depth: Int = 3) -> [LocalArtifact] {
   var found: [String: LocalArtifact] = [:]
@@ -16,7 +16,7 @@ public func findArtifacts(in roots: [URL], depth: Int = 3) -> [LocalArtifact] {
     do {
       found[folder.path] = try LocalArtifact.read(folder)
     } catch {
-      log.error("Unreadable artifact.json in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      log.error("Unreadable artifact.webmanifest in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
   }
 

@@ -1,38 +1,37 @@
+import CryptoKit
 import Foundation
 
-/// A folder on disk served on its own localhost port. Its `artifact.json` names it and holds the port, so the address stays the same
-/// across launches and in Safari.
+/// A folder on disk shown in the app at `artifact://<id>/`. Its `artifact.webmanifest`, a W3C web app manifest, names it.
 public struct LocalArtifact: Codable, Equatable, Sendable {
   public struct Manifest: Codable, Equatable, Sendable {
     public var name: String
-    public var port: Int
   }
+
+  public static let scheme = "artifact"
 
   public var folder: URL
   public var manifest: Manifest
 
-  public var url: URL { URL(string: "http://localhost:\(manifest.port)/")! }
+  /// A hash of the folder's path, so each artifact is its own origin and keeps its address across launches.
+  public var id: String { Self.id(for: folder) }
+  public var url: URL { URL(string: "\(Self.scheme)://\(id)/")! }
 
-  public static func manifestFile(in folder: URL) -> URL { folder.appending(path: "artifact.json") }
+  public static func id(for folder: URL) -> String { SHA256.hash(data: Data(folder.standardizedFileURL.path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() }
+
+  public static func manifestFile(in folder: URL) -> URL { folder.appending(path: "artifact.webmanifest") }
 
   public static func read(_ folder: URL) throws -> LocalArtifact {
     let data = try Data(contentsOf: manifestFile(in: folder))
     return LocalArtifact(folder: folder, manifest: try JSONDecoder().decode(Manifest.self, from: data))
   }
 
-  /// Reads the folder's manifest, or writes one named after the folder with a port no other artifact uses.
-  public static func adopt(_ folder: URL, taken: Set<Int>) throws -> LocalArtifact {
+  /// Reads the folder's manifest, or writes one named after the folder.
+  public static func adopt(_ folder: URL) throws -> LocalArtifact {
     if FileManager.default.fileExists(atPath: manifestFile(in: folder).path) { return try read(folder) }
 
     guard FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path) else { throw ToolFailure("\(folder.path) has no index.html.") }
 
-    var port = PreviewServers.freePort()
-
-    while let found = port, taken.contains(found) { port = PreviewServers.freePort() }
-
-    guard let port else { throw ToolFailure("No free port for \(folder.path).") }
-
-    let artifact = LocalArtifact(folder: folder, manifest: Manifest(name: folder.lastPathComponent, port: port))
+    let artifact = LocalArtifact(folder: folder, manifest: Manifest(name: folder.lastPathComponent))
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     try encoder.encode(artifact.manifest).write(to: manifestFile(in: folder), options: .atomic)

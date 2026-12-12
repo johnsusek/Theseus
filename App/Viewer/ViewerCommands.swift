@@ -258,8 +258,11 @@ extension Viewer: NSMenuItemValidation {
       return selected?.kind == .page
     case #selector(saveViewerFile(_:)):
       return canSaveViewerFile
-    case #selector(copyItemAddress(_:)), #selector(openItemInBrowser(_:)):
+    case #selector(copyItemAddress(_:)):
       return target(menuItem)?.kind == .page && (isOnScreen || menuItem.representedObject != nil)
+    case #selector(openItemInBrowser(_:)):
+      // An artifact's address only resolves inside the app.
+      return target(menuItem).map { $0.kind == .page && URL(string: $0.address)?.scheme != LocalArtifact.scheme } == true && (isOnScreen || menuItem.representedObject != nil)
     case #selector(showItemInConversation(_:)):
       return target(menuItem)?.turn != nil
     default:

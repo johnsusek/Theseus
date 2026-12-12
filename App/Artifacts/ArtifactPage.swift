@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 import WebKit
 
-/// The Artifacts window's page: the picked artifact served on its localhost port, or why it could not be served.
+/// The Artifacts window's page: the picked artifact, or why it could not be opened.
 final class ArtifactPage: NSViewController, WKUIDelegate {
   let webView: WKWebView
   private(set) var shown: LocalArtifact?
@@ -12,6 +12,7 @@ final class ArtifactPage: NSViewController, WKUIDelegate {
     let configuration = WKWebViewConfiguration()
 
     configuration.applicationNameForUserAgent = LivePage.safariName
+    configuration.setURLSchemeHandler(ArtifactSchemeHandler.shared, forURLScheme: LocalArtifact.scheme)
     webView = WKWebView(frame: .zero, configuration: configuration)
     super.init(nibName: nil, bundle: nil)
     webView.uiDelegate = self

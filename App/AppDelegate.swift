@@ -63,7 +63,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     previewServers.onFailure = { [unowned self] server in announce(server) }
     previewServers.stopLeftovers()
-    localArtifacts.startAll()
     triggers.start()
     menuOverlay.start()
 

@@ -91,6 +91,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     let configuration = WKWebViewConfiguration()
 
     configuration.applicationNameForUserAgent = safariName
+    configuration.setURLSchemeHandler(ArtifactSchemeHandler.shared, forURLScheme: LocalArtifact.scheme)
     configuration.userContentController.addUserScript(WKUserScript(source: captureScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
     configuration.userContentController.addUserScript(WKUserScript(source: contentScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
     return configuration
