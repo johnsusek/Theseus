@@ -49,7 +49,7 @@ struct PlanMeterTests {
     // Image points start at the bottom left, while bitmap rows run from the top.
     let alpha = { (horizontal: Double, vertical: Double) in rep.colorAt(x: Int(horizontal * scale), y: Int((side - vertical) * scale))?.alphaComponent ?? -1 }
     let center = side / 2
-    let ring = center - 2 - 3.5 / 2
+    let ring = center - 4 - 3.0 / 2
 
     #expect(abs(alpha(center + 3, center) - 0.5) < 0.05)
     #expect(alpha(center + ring * cos(-54 * .pi / 180), center + ring * sin(-54 * .pi / 180)) > 0.8)
