@@ -18,15 +18,10 @@ enum SnapshotBuilder {
 
   static func value(_ kind: EfficiencyTile.Kind, _ day: DayStats) -> Double? {
     switch kind {
-    case .cacheHits:
-      let total = day.inputTokens + day.cacheReadTokens + day.cacheWriteTokens
-      return total == 0 ? nil : Double(day.cacheReadTokens) / Double(total)
-    case .toolFailures:
-      return day.toolResults == 0 ? nil : Double(day.toolErrors) / Double(day.toolResults)
-    case .permissionPrompts:
-      return Double(day.permissionPrompts)
-    case .medianTurn:
-      return median(day.turnSeconds)
+    case .cacheHits: ReportBuilder.value(.cacheHits, day)
+    case .toolFailures: ReportBuilder.value(.toolFailures, day)
+    case .permissionPrompts: ReportBuilder.value(.permissionPrompts, day)
+    case .medianTurn: ReportBuilder.value(.medianTurn, day)
     }
   }
 

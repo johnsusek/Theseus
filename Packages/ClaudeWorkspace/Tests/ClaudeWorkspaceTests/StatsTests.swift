@@ -28,10 +28,8 @@ import Testing
 
   @Test func countsTokensOncePerReply() {
     let data = lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:01Z", id: "msg_1"), reply("2026-12-01T10:00:02Z", id: "msg_1"), reply("2026-12-01T10:00:03Z", id: "msg_2", model: "<synthetic>")])
-    let day = TranscriptStats.days(in: data, isAgent: false, calendar: calendar)["2026-12-01"]
-    #expect(day?.inputTokens == 10)
-    #expect(day?.cacheReadTokens == 80)
-    #expect(day?.cacheWriteTokens == 10)
+    let day = TranscriptStats.fold(data, isAgent: false, calendar: calendar).days["2026-12-01"]
+    #expect(day?.tokens == ["claude-opus-5-5": DayStats.Tokens(replies: 1, input: 10, output: 0, cacheRead: 80, cacheWrite: 10, thinking: 0)])
   }
 
   @Test func turnTimeSkipsAnswersAndCapsGaps() {
@@ -50,7 +48,7 @@ import Testing
       prompt("2026-12-01T13:00:00Z"),
       reply("2026-12-01T13:00:30Z", id: "msg_4")
     ])
-    let day = TranscriptStats.days(in: data, isAgent: false, calendar: calendar)["2026-12-01"]
+    let day = TranscriptStats.fold(data, isAgent: false, calendar: calendar).days["2026-12-01"]
     #expect(day?.turnSeconds == [10 + 10 + 10 + 1800, 30])
     #expect(day?.permissionPrompts == 1)
     #expect(day?.askedCommands == ["git push": 1])
@@ -58,7 +56,7 @@ import Testing
 
   @Test func turnCrossingMidnightCountsForItsFirstDay() {
     let data = lines([prompt("2026-12-01T23:59:00Z"), reply("2026-12-02T00:01:00Z", id: "msg_1")])
-    let days = TranscriptStats.days(in: data, isAgent: false, calendar: calendar)
+    let days = TranscriptStats.fold(data, isAgent: false, calendar: calendar).days
     #expect(days["2026-12-01"]?.turnSeconds == [120])
     #expect(days["2026-12-02"]?.turnSeconds ?? [] == [])
   }
@@ -66,7 +64,7 @@ import Testing
   @Test func agentFilesCountToolsButNotTurns() {
     let read: [String: Any] = ["type": "tool_use", "id": "toolu_2", "name": "Read", "input": ["file_path": "/tmp/a"]]
     let data = lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:05Z", id: "msg_1", content: [read]), result("2026-12-01T10:00:06Z", toolUseId: "toolu_2", isError: true), result("2026-12-01T10:00:07Z", toolUseId: "toolu_3")])
-    let day = TranscriptStats.days(in: data, isAgent: true, calendar: calendar)["2026-12-01"]
+    let day = TranscriptStats.fold(data, isAgent: true, calendar: calendar).days["2026-12-01"]
     #expect(day?.turnSeconds == [])
     #expect(day?.toolResults == 2)
     #expect(day?.toolErrors == 1)
@@ -110,5 +108,10 @@ import Testing
     _ = await StatsCollector(folder: folder).snapshot()
     print("probe: first \(first)s, cached \(Date.now.timeIntervalSince(again))s")
     print(String(data: try JSONEncoder().encode(snapshot), encoding: .utf8)!)
+    let report = await StatsCollector(folder: folder).report()
+
+    for row in report.rows { print("probe: \(row.stat) \(row.values.sorted { $0.key.days < $1.key.days }.map(\.value))") }
+
+    for breakdown in report.breakdowns[.week] ?? [] { print("probe: \(breakdown.kind) \(breakdown.rows.prefix(5).map { "\($0.name)=\($0.values)" })") }
   }
 }

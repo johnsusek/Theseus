@@ -6,13 +6,16 @@ import os
 private let log = Logger(subsystem: "net.johnsolo.Theseus", category: "stats")
 
 /// Keeps per-day counters for every transcript under the CLI's projects folder, refolding a file only when its size or modification
-/// date changed, and builds the widgets' snapshot from them. Each transcript's counters are saved in `folder/files`, so a relaunch
-/// rescans nothing that has not changed, and a transcript deleted since still counts.
+/// date changed, and builds the widgets' snapshot and the Stats window's report from them. Each transcript's counters are saved in
+/// `folder/files`, so a relaunch rescans nothing that has not changed, and a transcript deleted since still counts. The agent and the
+/// app each run one over the same folder; a record the other process already wrote is used instead of refolding.
 public actor StatsCollector {
   private struct FileRecord: Codable {
     var path: String
     var size: Int
     var modified: Date
+    /// The project's path, after the worktree rule; empty when the transcript records no working directory.
+    var project: String
     var days: [String: DayStats]
   }
 
@@ -25,11 +28,10 @@ public actor StatsCollector {
     self.projectsDirectory = projectsDirectory
   }
 
-  /// Refolds the transcripts changed since the last call, among those modified in the window the snapshot reads, and builds the snapshot.
+  /// Refolds the transcripts changed since the last call and builds the widgets' snapshot.
   public func snapshot(now: Date = .now, calendar: Calendar = .current) -> StatsSnapshot {
+    update(now: now, calendar: calendar, progress: nil)
     let keys = SnapshotBuilder.dayKeys(14, endingAt: now, calendar: calendar)
-    let since = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -14, to: now) ?? now)
-    update(modifiedSince: since, calendar: calendar)
     var merged: [String: DayStats] = [:]
 
     for record in records.values {
@@ -41,27 +43,63 @@ public actor StatsCollector {
     return StatsSnapshot(writtenAt: now, efficiency: SnapshotBuilder.efficiency(merged, today: now, calendar: calendar))
   }
 
-  private func update(modifiedSince since: Date, calendar: Calendar) {
+  /// Refolds the transcripts changed since the last call and builds the Stats window's report. `progress` hears files done of files to refold.
+  public func report(now: Date = .now, calendar: Calendar = .current, progress: (@Sendable (Int, Int) -> Void)? = nil) -> StatsReport {
+    update(now: now, calendar: calendar, progress: progress)
+    let keys = Set(SnapshotBuilder.dayKeys(ReportBuilder.historyDays, endingAt: now, calendar: calendar))
+    var projects: [String: [String: DayStats]] = [:]
+
+    for record in records.values {
+      for (key, day) in record.days where keys.contains(key) { projects[record.project, default: [:]][key, default: DayStats()].add(day) }
+    }
+
+    return ReportBuilder.report(projects, today: now, calendar: calendar)
+  }
+
+  /// Refolds the transcripts modified in the report's 84 days whose size or modification date changed.
+  private func update(now: Date, calendar: Calendar, progress: (@Sendable (Int, Int) -> Void)?) {
     let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+    let since = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -ReportBuilder.historyDays, to: now) ?? now)
     guard let walk = FileManager.default.enumerator(at: projectsDirectory, includingPropertiesForKeys: keys) else {
       log.error("Stats: cannot read \(self.projectsDirectory.path, privacy: .public)")
       return
     }
 
+    var stale: [(file: URL, size: Int, modified: Date)] = []
+
     for case let file as URL in walk where file.pathExtension == "jsonl" {
       guard let values = try? file.resourceValues(forKeys: Set(keys)), let modified = values.contentModificationDate, let size = values.fileSize, modified >= since else { continue }
 
-      let path = file.path
-      if let record = records[path], record.size == size, record.modified == modified { continue }
+      if let record = records[file.path], record.size == size, record.modified == modified { continue }
+
+      stale.append((file, size, modified))
+    }
+
+    for (index, entry) in stale.enumerated() {
+      progress?(index, stale.count)
+      let path = entry.file.path
+
+      // The other process may have folded this change already.
+      if let saved = try? JSONDecoder().decode(FileRecord.self, from: Data(contentsOf: recordFile(path))), saved.size == entry.size, saved.modified == entry.modified {
+        records[path] = saved
+        continue
+      }
 
       do {
-        let record = FileRecord(path: path, size: size, modified: modified, days: try TranscriptStats.days(in: file, calendar: calendar))
+        let fold = try TranscriptStats.fold(entry.file, calendar: calendar)
+        let project = fold.workingDirectory.map { directory in
+          let url = URL(filePath: directory, directoryHint: .isDirectory)
+          return (Workspace.worktree(of: url)?.project ?? url).standardizedFileURL.path
+        }
+        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", days: fold.days)
         records[path] = record
         try save(record)
       } catch {
         log.error("Stats: \(path, privacy: .public) not counted: \(error.localizedDescription, privacy: .public)")
       }
     }
+
+    progress?(stale.count, stale.count)
   }
 
   private func recordFile(_ path: String) -> URL {

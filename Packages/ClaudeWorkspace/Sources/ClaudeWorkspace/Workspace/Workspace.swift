@@ -640,7 +640,7 @@ public final class Workspace {
   private static let scratchName = /scratch-\d{4}-\d{2}-\d{2}-[0-9a-f]{6}/
 
   /// Splits `<project>/.claude/worktrees/<name>[/...]` into the project and the worktree name.
-  private static func worktree(of directory: URL) -> (project: URL, name: String)? {
+  nonisolated static func worktree(of directory: URL) -> (project: URL, name: String)? {
     let components = directory.standardizedFileURL.pathComponents
     guard let index = components.firstIndex(of: ".claude"), index + 2 < components.count, components[index + 1] == "worktrees" else { return nil }
     return (URL(filePath: NSString.path(withComponents: Array(components[..<index])), directoryHint: .isDirectory), components[index + 2])
