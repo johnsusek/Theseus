@@ -68,10 +68,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   var conversationTitle: String { session?.rowTitle ?? String(localized: .conversationNew) }
 
   /// A blank conversation when `session` is nil, which starts its process at once; otherwise that session's conversation.
-  init(app: AppDelegate, host: ProjectWindowController, project: URL, session existing: Session?) {
+  init(app: AppDelegate, host: ProjectWindowController, session existing: Session?) {
     self.app = app
     self.host = host
-    self.project = project
+    project = host.project
     super.init()
 
     content.prompt.textView.placeholder = String(localized: .conversationPlaceholderNew)
@@ -167,8 +167,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
         self.session = session
         SessionPanels.adopt(session: session.id)
-
-        if isShown { host.followFiles() }
 
         if display.isShown { app.workspace.retainHistory(session) } else { releaseHistory(session) }
 

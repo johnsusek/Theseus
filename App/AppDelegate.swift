@@ -26,7 +26,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private lazy var historyMenus = HistoryMenuDelegate(app: self)
-  private lazy var moveMenus = MoveToWindowMenu(app: self)
   private(set) lazy var settings = SettingsWindowController(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
@@ -37,8 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// Set while folders opened from Finder or the Dock wait for the first scan, so a launch they started does not also open Scratch.
   private var isOpeningFolders = false
   private var isSaveScheduled = false
-  /// Every project of every window.
-  var openProjects: [URL] { windows.flatMap { $0.projects.all.map(\.project) } }
+  /// The projects shown in a window.
+  var openProjects: [URL] { windows.map(\.project) }
 
   /// A headless check passes a workspace that runs a stand-in CLI and keeps its records elsewhere.
   init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"))) {
@@ -51,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, historyMenus: historyMenus, moveMenus: moveMenus, sessionMenus: sessionMenus, serverMenus: serverMenus)
+    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, historyMenus: historyMenus, sessionMenus: sessionMenus, serverMenus: serverMenus)
   }
 
   /// Launch opens only the project windows that were open at quit.
@@ -212,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   // MARK: Projects
 
-  /// Opens a blank conversation in `folder`, in the window the placement rule picks. Scratch opens a window of its own.
+  /// Opens a blank conversation in `folder`, in the project's front window when it has one. Scratch opens a window of its own.
   func openConversation(in folder: URL) {
     let project = folder.standardizedFileURL
 
@@ -221,8 +220,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    if let host = host(for: project) {
-      host.newConversation(in: project)
+    if let host = window(for: project) {
+      host.newConversation(nil)
       host.window?.makeKeyAndOrderFront(nil)
     } else {
       openWindow(for: project)
@@ -237,42 +236,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let host = ProjectWindowController(app: self, project: project.standardizedFileURL)
 
     windows.append(host)
-    host.show(ConversationController(app: self, host: host, project: host.project, session: session))
+    host.show(ConversationController(app: self, host: host, session: session))
     host.open()
     return host
   }
 
-  /// A window of `project` that is not on screen yet and has no conversation, for conversations moving to it. Scratch's row moved
-  /// this way keeps a sidebar, since it can bring several conversations.
-  func newWindow(for project: URL, isLoneScratch: Bool = false) -> ProjectWindowController {
-    let host = ProjectWindowController(app: self, project: project.standardizedFileURL, isLoneScratch: isLoneScratch)
-    windows.append(host)
-    return host
-  }
-
-  /// The project windows front to back, the ones not on screen last.
-  private var orderedWindows: [ProjectWindowController] {
-    let ordered = NSApp.orderedWindows.compactMap { window in windows.first { $0.window === window } }
-    return ordered + windows.filter { host in !ordered.contains { $0 === host } }
-  }
-
-  /// The window the placement rule puts `project` in, which may not hold it yet, or nil for a new window.
-  private func host(for project: URL, preferred: ProjectWindowController? = nil) -> ProjectWindowController? {
-    let ordered = orderedWindows
-    let snapshot = ordered.map { PlacedWindow(projects: $0.projects.all.map(\.project.path), shown: $0.project.path, collects: $0.collects, isLoneScratch: $0.isLoneScratch) }
-
-    switch placement(of: project.standardizedFileURL.path, in: snapshot, preferred: ordered.firstIndex { $0 === preferred }) {
-    case .select(let index), .add(let index): return ordered[index]
-    case .newWindow: return nil
-    }
-  }
-
-  /// The frontmost window showing the project, else the frontmost holding it. Lone Scratch windows are left out.
+  /// The frontmost window showing the project.
   func window(for project: URL) -> ProjectWindowController? {
     let path = project.standardizedFileURL.path
-    let ordered = orderedWindows.filter { !$0.isLoneScratch }
+    let shown = windows.filter { $0.project.path == path }
 
-    return ordered.first { $0.project.path == path } ?? ordered.first { $0.projects.holding(project) != nil }
+    return NSApp.orderedWindows.lazy.compactMap { window in shown.first { $0.window === window } }.first ?? shown.first
   }
 
   /// Continues the turns that quitting cut off, with the prompt and origin the desktop app sends, so the transcript shows it as a notice.
@@ -327,21 +301,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     isRestoring = true
     // The windows count as open before the scan, so opening a folder from Finder meanwhile finds its window instead of making another.
     let restoring = saved.reversed().compactMap { entry -> (ProjectWindowController, SavedWindow)? in
-      let kept = entry.projects.map { (url: URL(filePath: $0.path, directoryHint: .isDirectory).standardizedFileURL, session: $0.session) }.filter { project in
-        var isFolder: ObjCBool = false
-        // Scratch's folder appears with its first session started here.
-        return project.url == workspace.scratchDirectory || FileManager.default.fileExists(atPath: project.url.path, isDirectory: &isFolder) && isFolder.boolValue
-      }
-      guard let first = kept.first else { return nil }
+      let project = URL(filePath: entry.project, directoryHint: .isDirectory).standardizedFileURL
+      var isFolder: ObjCBool = false
+      // Scratch's folder appears with its first session started here.
+      guard project == workspace.scratchDirectory || FileManager.default.fileExists(atPath: project.path, isDirectory: &isFolder) && isFolder.boolValue else { return nil }
 
-      let host = ProjectWindowController(app: self, project: first.url, isLoneScratch: entry.isLoneScratch && kept.count == 1)
-
-      for project in kept { host.hold(project.url).restoreSession = project.session }
-
-      host.sidebar.collapsedProjects = Set(entry.collapsed)
-      host.projects.filters.messageAge = entry.messageAge
-      host.projects.filters.changedFilesOnly = entry.changedFilesOnly
-
+      let host = ProjectWindowController(app: self, project: project)
       windows.append(host)
       return (host, entry)
     }
@@ -364,9 +329,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
       var placed: [NSPoint] = []
 
-      // Only the shown project gets a conversation, since a blank one starts a process.
       for (host, entry) in restoring where windows.contains(where: { $0 === host }) {
-        host.showProject(host.projects.holding(URL(filePath: entry.shown, directoryHint: .isDirectory)) ?? host.projects.shown)
+        var session = entry.session.flatMap(workspace.session)
+
+        if let restored = session, conversation(for: restored) != nil { session = nil }
+
+        if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
+
         var frame = entry.frame
 
         // A window saved on top of another steps down and right, so neither hides the other.
@@ -383,8 +352,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  /// Brings the session's conversation forward where it is open, or shows it where the placement rule puts its project, `preferred`
-  /// when that holds it. A scratch session with no collecting window to go to gets a window of its own.
+  /// Brings the session's conversation forward where it is open, or shows it in `preferred`, the project's front window, or a new window.
+  /// A scratch session always gets a window of its own.
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
     if let open = conversation(for: session) {
       open.host.show(open)
@@ -394,12 +363,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     let project = ((session.agentRoot ?? session).project?.path ?? session.workingDirectory).standardizedFileURL
 
-    guard let host = host(for: project, preferred: preferred) else {
+    guard session.project?.isScratch != true, let host = preferred?.project == project ? preferred : window(for: project) else {
       openWindow(for: project, session: session)
       return
     }
 
-    host.show(ConversationController(app: self, host: host, project: project, session: session))
+    host.show(ConversationController(app: self, host: host, session: session))
     host.window?.makeKeyAndOrderFront(nil)
   }
 
@@ -413,11 +382,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    if open.host.isLoneScratch { return showConversation(session) }
+    if open.host.isScratch { return showConversation(session) }
 
     let old = open.host
-    let host = newWindow(for: open.project, isLoneScratch: open.project.path == workspace.scratchDirectory.path)
+    let host = ProjectWindowController(app: self, project: old.project)
 
+    windows.append(host)
     old.remove(open)
     host.show(open)
     host.open()
@@ -446,12 +416,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     openConversation(in: URL(filePath: path, directoryHint: .isDirectory))
   }
 
-  /// File > New Scratch Conversation: a conversation in a new folder of its own, in the Scratch row of the window in front when that
-  /// window collects, else in a window of its own.
+  /// File > New Scratch Conversation: a conversation in a new folder of its own, in a window of its own.
   @objc func newScratchConversation(_ sender: Any?) {
-    guard let host = NSApp.mainWindow?.windowController as? ProjectWindowController, host.collects else { return openConversation(in: workspace.scratchDirectory) }
-
-    host.newConversation(in: workspace.scratchDirectory)
+    openConversation(in: workspace.scratchDirectory)
   }
 
   @objc func openProject(_ sender: Any?) {
@@ -485,13 +452,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     showProject(at: url)
   }
 
-  /// Shows the project in the window the placement rule picks, `preferred` when it holds the project, and brings that window forward.
+  /// Brings `preferred` forward when it shows the project, else the project's front window, or opens one.
   @discardableResult
   func showProject(at url: URL, preferring preferred: ProjectWindowController? = nil) -> ProjectWindowController {
     let project = url.standardizedFileURL
-    guard let host = host(for: project, preferred: preferred) else { return openWindow(for: project) }
-
-    if host.project.path != project.path { host.showProject(host.hold(project)) }
+    guard let host = preferred?.project == project ? preferred : window(for: project) else { return openWindow(for: project) }
 
     host.window?.makeKeyAndOrderFront(nil)
     return host
@@ -546,10 +511,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     let project = response.notification.request.content.userInfo["project"] as? String
 
     await MainActor.run {
-      if let project, window(for: URL(filePath: project, directoryHint: .isDirectory)) != nil {
+      if let project, let host = window(for: URL(filePath: project, directoryHint: .isDirectory)) {
         NSApp.activate()
-        showProject(at: URL(filePath: project, directoryHint: .isDirectory))
-        return
+        return host.window?.makeKeyAndOrderFront(nil) ?? ()
       }
 
       guard let id, let session = workspace.session(id) else { return }

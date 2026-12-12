@@ -198,28 +198,4 @@ struct SidebarModelTests {
 
     #expect(try JSONDecoder().decode(SidebarStyle.self, from: data) == style)
   }
-
-  @Test func projectLayoutsKeepEveryProjectWithoutAQuery() {
-    let other = URL(filePath: "/tmp/other", directoryHint: .isDirectory)
-    let listed = projectLayouts([(project.path, sessions([("a", 5)])), (other, [])], style: SidebarStyle(), now: now, calendar: calendar)
-
-    #expect(listed.map(\.project.lastPathComponent) == ["app", "other"])
-    #expect(listed[1].layout.sections.isEmpty)
-  }
-
-  @Test func projectLayoutsLeaveOutProjectsWithNoMatch() {
-    let other = URL(filePath: "/tmp/other", directoryHint: .isDirectory)
-    let listed = projectLayouts([(project.path, sessions([("Fix login", 5)])), (other, sessions([("Write docs", 5)]))], style: SidebarStyle(), query: "login", now: now, calendar: calendar)
-
-    #expect(listed.map(\.project.lastPathComponent) == ["app"])
-  }
-
-  @Test func projectLayoutsKeepProjectsWithNothingRecent() {
-    let other = URL(filePath: "/tmp/other", directoryHint: .isDirectory)
-    let old = now.addingTimeInterval(-5 * 3600)
-    let listed = projectLayouts([(project.path, sessions([("a", 5)])), (other, sessions([("b", 5)]))], style: SidebarStyle(messageAge: 1), now: now, calendar: calendar) { _ in old }
-
-    #expect(listed.count == 2)
-    #expect(listed.allSatisfy { $0.layout.sections.isEmpty })
-  }
 }

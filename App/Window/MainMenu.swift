@@ -27,14 +27,13 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, moveMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let history = NSMenu(title: String(localized: .menuHistory))
   let session = NSMenu(title: String(localized: .menuConversation))
   let servers = NSMenu(title: String(localized: .menuProjectServers))
   let window = NSMenu(title: String(localized: .menuWindow))
-  let move = NSMenu(title: String(localized: .menuWindowMoveToWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
 
@@ -42,7 +41,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
   history.delegate = historyMenus
   session.delegate = sessionMenus
   servers.delegate = serverMenus
-  move.delegate = moveMenus
 
   main.items = [
     menu(.menuApp, [
@@ -67,7 +65,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
       item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
       .separator(),
       item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
-      item(.menuFileAddProjectToWindow, #selector(ProjectWindowController.addProjectToWindow(_:)), "o", [.command, .option]),
       submenu(recent),
       .separator(),
       item(.menuFileSave, #selector(Viewer.saveViewerFile(_:)), "s"),
@@ -80,8 +77,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
       item(.filesDuplicate, #selector(FileSidebar.duplicateFiles(_:))),
       item(.filesMoveToTrash, #selector(FileSidebar.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
-      item(.menuFileClose, #selector(AppDelegate.closeTabOrWindow(_:)), "w"),
-      item(.menuFileCloseProject, #selector(ProjectWindowController.closeProject(_:)), "w", [.command, .shift])
+      item(.menuFileClose, #selector(AppDelegate.closeTabOrWindow(_:)), "w")
     ]),
     menu(.menuEdit, [
       item(.menuEditUndo, Selector(("undo:")), "z"),
@@ -190,8 +186,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     submenu(history),
     menu(.menuProject, [
       item(.menuProjectSwitch, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),
-      item(.menuProjectShowNext, #selector(ProjectWindowController.showNextProject(_:)), "\t", [.control]),
-      item(.menuProjectShowPrevious, #selector(ProjectWindowController.showPreviousProject(_:)), "\t", [.control, .shift]),
       .separator(),
       submenu(servers),
       .separator(),
@@ -243,7 +237,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
   window.items = [
     item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
     item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
-    submenu(move),
     .separator(),
     item(.menuWindowArtifacts, #selector(AppDelegate.showArtifacts(_:)), "a", [.command, .shift]),
     item(.menuWindowStats, #selector(AppDelegate.showStats(_:))),

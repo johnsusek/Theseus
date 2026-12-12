@@ -46,7 +46,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     self.servers = servers
     self.split = split
     self.host = host
-    toolbar = NSToolbar(identifier: host.isLoneScratch ? "ScratchWindowToolbar" : "ProjectWindowToolbar")
+    toolbar = NSToolbar(identifier: host.isScratch ? "ScratchWindowToolbar" : "ProjectWindowToolbar")
     super.init()
     backMenu.delegate = self
     forwardMenu.delegate = self
@@ -55,7 +55,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
 
-    if !host.isLoneScratch {
+    if !host.isScratch {
       toolbarShown = toolbar.observe(\.isVisible, options: [.initial, .new]) { [weak window] toolbar, _ in
         MainActor.assumeIsolated { window?.titleVisibility = toolbar.isVisible ? .hidden : .visible }
       }
@@ -92,10 +92,10 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
   // MARK: Toolbar
 
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { host.isLoneScratch ? Self.scratchItems : Self.defaultItems }
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { host.isScratch ? Self.scratchItems : Self.defaultItems }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    if host.isLoneScratch { return Self.scratchItems + [.search, .space] }
+    if host.isScratch { return Self.scratchItems + [.search, .space] }
 
     return Self.defaultItems + [.newConversation, .projectPicker, .sessionPicker, .sidebarOrder, .sidebarFilter, .space]
   }

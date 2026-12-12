@@ -1178,17 +1178,6 @@
         }
       }
     },
-    "menu.file.addProjectToWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Project to Window…"
-          }
-        }
-      }
-    },
     "menu.file.close": {
       "extractionState": "manual",
       "localizations": {
@@ -1196,17 +1185,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close"
-          }
-        }
-      }
-    },
-    "menu.file.closeProject": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close Project"
           }
         }
       }
@@ -2168,28 +2146,6 @@
         }
       }
     },
-    "menu.project.showNext": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Next Project"
-          }
-        }
-      }
-    },
-    "menu.project.showPrevious": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Previous Project"
-          }
-        }
-      }
-    },
     "menu.view.showSidebar": {
       "extractionState": "manual",
       "localizations": {
@@ -2476,17 +2432,6 @@
         }
       }
     },
-    "menu.window.moveToWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move to Window"
-          }
-        }
-      }
-    },
     "menu.window.zoom": {
       "extractionState": "manual",
       "localizations": {
@@ -2703,17 +2648,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekly · %(model)@"
-          }
-        }
-      }
-    },
-    "project.moveToNewWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move to New Window"
           }
         }
       }

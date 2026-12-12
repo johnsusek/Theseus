@@ -49,7 +49,7 @@ func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> 
   }
 }
 
-/// Sort, grouping, filter and row commands for one session list: a project window's sidebar, whose filter is the window's and the rest
+/// Sort, grouping, filter and row commands for one session list: a project window's sidebar, whose filter is its own and the rest
 /// shared by every window, or the sessions popover, which has its own. They apply while a project window is in front.
 @MainActor
 final class SessionListCommands: NSObject, NSMenuItemValidation {
@@ -68,15 +68,15 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
   }
 
   /// A window's sidebar: the shared style with the window's message age.
-  convenience init(sidebar filters: WindowFilters) {
+  convenience init(sidebar viewSettings: ProjectViewSettings) {
     self.init(get: {
       var style = SidebarSettings.shared.style
-      style.messageAge = filters.messageAge
+      style.messageAge = viewSettings.messageAge
       return style
     }, set: { style in
       var shared = style
       shared.messageAge = nil
-      filters.messageAge = style.messageAge
+      viewSettings.messageAge = style.messageAge
 
       if shared != SidebarSettings.shared.style { SidebarSettings.shared.style = shared }
     })
@@ -231,7 +231,7 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     // When this archived the conversation on screen, the sidebar no longer lists it, so like Mail the window moves to the
     // session below it, or above it when it was last, or goes back. A Scratch window keeps its one conversation.
-    guard !isLoneScratch, let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
+    guard !isScratch, let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
     guard let next else { return leave() }
 
     app.showConversation(next, in: self)
@@ -354,7 +354,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       let sessions = commandSessions(menuItem)
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuConversationUnarchive) : String(localized: .menuConversationArchive)
       return !sessions.isEmpty
-    case #selector(renameSession(_:)): return !isLoneScratch && commandSessions(menuItem).count == 1
+    case #selector(renameSession(_:)): return !isScratch && commandSessions(menuItem).count == 1
     case #selector(revealSessionFolder(_:)):
       menuItem.isHidden = !areScratch(commandSessions(menuItem))
       return !menuItem.isHidden
@@ -364,16 +364,12 @@ extension ProjectWindowController: NSMenuItemValidation {
       return canMoveToFolder(sessions) && window?.attachedSheet == nil
     case #selector(suggestArchiving(_:)):
       menuItem.isHidden = !GeneralSettings.shared.usesClaudeHelpers
-      return !isLoneScratch && window?.attachedSheet == nil
+      return !isScratch && window?.attachedSheet == nil
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
     case #selector(showNextUnread(_:)): return nextUnread != nil
-    case #selector(switchSession(_:)): return !isLoneScratch
-    case #selector(showNextProject(_:)), #selector(showPreviousProject(_:)): return projects.all.count > 1
-    case #selector(closeProject(_:)): return !isLoneScratch
-    case #selector(moveToNewWindow(_:)): return !isLoneScratch
-    case #selector(addProjectToWindow(_:)): return !isLoneScratch && window?.attachedSheet == nil
+    case #selector(switchSession(_:)): return !isScratch
     default: break
     }
 
