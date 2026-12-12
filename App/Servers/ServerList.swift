@@ -37,7 +37,7 @@ struct ServerListRow: Equatable, Identifiable {
   }
 }
 
-/// The toolbar's servers popover, as wide as its longest name: every launch.json configuration with how it is going, a button that
+/// The toolbar's servers popover, as wide as its longest name, and the sidebar's servers list: every launch.json configuration with how it is going, a button that
 /// opens a running server's page in the Viewer, one that opens its log in the bottom panel and one that starts or stops it. Return or a double-click opens a running server's page.
 final class ServerListController: ListController, NSMenuItemValidation {
   private unowned let servers: WindowServers
@@ -55,10 +55,10 @@ final class ServerListController: ListController, NSMenuItemValidation {
 
   private var menuRows: [ServerListRow] { rows.filter { menuIds.contains($0.id) } }
 
-  init(servers: WindowServers, onShowLog: @escaping (String) -> Void) {
+  init(servers: WindowServers, inPopover: Bool = true, onShowLog: @escaping (String) -> Void) {
     self.servers = servers
     self.onShowLog = onShowLog
-    super.init(rowHeight: 26, visibleRows: 12, label: String(localized: .toolbarServers), width: 200)
+    super.init(rowHeight: 26, visibleRows: 12, label: String(localized: .toolbarServers), width: 200, inPopover: inPopover)
     tableView.onReturn = { [unowned self] in openPages(selectedIds) }
     tableView.target = self
     tableView.doubleAction = #selector(openClickedPage(_:))

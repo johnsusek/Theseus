@@ -227,15 +227,38 @@ extension ProjectWindowController: NSMenuItemValidation {
       return true
     }
     let next = listed[index...].first(where: remaining) ?? listed[..<index].last(where: remaining)
+    let archiving = sessions.contains { !$0.isArchived }
+    let targets = sessions.filter { $0.isArchived != archiving }
 
     toggleFlag(sender, \.isArchived, failure: String(localized: .sidebarArchiveFailed), set: app.workspace.setArchived)
 
     // When this archived the conversation on screen, the sidebar no longer lists it, so like Mail the window moves to the
     // session below it, or above it when it was last, or goes back.
-    guard let shown, sessions.contains(where: { $0 === shown }), shown.isArchived, !SidebarSettings.shared.style.showsArchived else { return }
+    let movesOff = shown.map { shown in sessions.contains { $0 === shown } && shown.isArchived && !SidebarSettings.shared.style.showsArchived } ?? false
+    registerArchiveUndo(targets.filter { $0.isArchived == archiving }, archiving: archiving, returnTo: movesOff ? shown : nil)
+
+    guard movesOff else { return }
     guard let next else { return leave() }
 
     app.showConversation(next, in: self)
+  }
+
+  /// Undo flips the sessions back and, when archiving moved the window off the conversation on screen, shows it again; that
+  /// flip registers the redo.
+  private func registerArchiveUndo(_ changed: [Session], archiving: Bool, returnTo shown: Session?) {
+    guard !changed.isEmpty, let undo = window?.undoManager else { return }
+
+    undo.registerUndo(withTarget: self) { host in
+      let item = NSMenuItem()
+      item.representedObject = changed
+      host.toggleArchived(item)
+
+      if let shown { host.app.showConversation(shown, in: host) }
+    }
+    // While undoing or redoing, the stack carries the original name over, so Redo reads "Redo Archive".
+    guard !undo.isUndoing, !undo.isRedoing else { return }
+
+    undo.setActionName(String(localized: archiving ? .menuConversationArchive : .menuConversationUnarchive))
   }
 
   /// Conversation > Rename… and the sidebar's context menu: edits the title in the session's sidebar row, showing the sessions list first.

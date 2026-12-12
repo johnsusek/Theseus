@@ -101,6 +101,7 @@ final class MeterListController: NSViewController {
         let bar = MeterBar()
         bar.fraction = fraction
         bar.color = row.level.color
+        bar.marker = row.projected
         bar.setAccessibilityLabel(row.title)
         bar.setAccessibilityValue(row.value)
         column.addArrangedSubview(bar)
@@ -151,24 +152,33 @@ final class MeterListController: NSViewController {
   @objc private func runAction() { action?.run() }
 }
 
-/// A thin capsule filled from the leading edge to `fraction` in `color`, over a faint track.
+/// A thin capsule filled from the leading edge to `fraction` in `color`, over a faint track, with an optional dot at `marker`.
 final class MeterBar: NSView {
+  private static let dot = 7.0
   var fraction = 0.0
   var color = NSColor.controlAccentColor
+  var marker: Double?
 
-  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 5) }
+  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: marker == nil ? 5 : Self.dot) }
 
   override func draw(_ dirtyRect: NSRect) {
-    let radius = bounds.height / 2
+    let track = NSRect(x: 0, y: bounds.midY - 2.5, width: bounds.width, height: 5)
+    let radius = track.height / 2
     NSColor.quaternaryLabelColor.setFill()
-    NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+    NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius).fill()
 
-    guard fraction > 0 else { return }
+    if fraction > 0 {
+      var filled = track
+      filled.size.width = max(track.height, track.width * min(fraction, 1))
+      color.setFill()
+      NSBezierPath(roundedRect: filled, xRadius: radius, yRadius: radius).fill()
+    }
 
-    var filled = bounds
-    filled.size.width = max(bounds.height, bounds.width * min(fraction, 1))
-    color.setFill()
-    NSBezierPath(roundedRect: filled, xRadius: radius, yRadius: radius).fill()
+    guard let marker else { return }
+
+    let x = min(max(bounds.width * marker, Self.dot / 2), bounds.width - Self.dot / 2)
+    NSColor.secondaryLabelColor.setFill()
+    NSBezierPath(ovalIn: NSRect(x: x - Self.dot / 2, y: bounds.midY - Self.dot / 2, width: Self.dot, height: Self.dot)).fill()
   }
 }
 

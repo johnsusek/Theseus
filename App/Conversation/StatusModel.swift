@@ -25,7 +25,9 @@ package struct MeterRow: Equatable {
   package var fraction: Double?
   package var detail: String?
   package var level = Level.normal
-  /// Where the limit is headed at the rate used so far, under the bar.
+  /// Where the limit is headed at the rate used so far, as a dot on the bar.
+  package var projected: Double?
+  /// When the limit runs out before its reset at the rate used so far, under the bar.
   package var pace: String?
 }
 
@@ -97,7 +99,9 @@ package struct PlanMeter {
       let detail = resets.map { date in
         Calendar.current.isDate(date, inSameDayAs: now) ? String(localized: .Components.planUsageResetsAt(time: date.formatted(date: .omitted, time: .shortened))) : String(localized: .Components.planUsageResets(time: date.formatted(.dateTime.weekday(.abbreviated).hour().minute())))
       }
-      return MeterRow(title: Self.title(limit), value: String(localized: .Components.planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity), pace: resets.flatMap { Self.pace(limit, resets: $0, now: now) })
+      let projection = resets.flatMap { Self.projection(limit, resets: $0, now: now) }
+      let pace = projection?.runsOut == nil ? nil : resets.flatMap { Self.pace(limit, resets: $0, now: now) }
+      return MeterRow(title: Self.title(limit), value: String(localized: .Components.planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity), projected: projection.map { Double($0.percent) / 100 }, pace: pace)
     }
   }
 

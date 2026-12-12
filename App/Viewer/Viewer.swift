@@ -66,7 +66,10 @@ final class Viewer: NSObject {
       tabs.group.select(first.id)
     }
 
+    // A closed Viewer can outlive its window while the conversation's process keeps running, so it stops following the window's servers.
     keepCurrent(self) { viewer in
+      guard !viewer.isClosed else { return }
+
       _ = viewer.servers
       viewer.refreshHome()
     }

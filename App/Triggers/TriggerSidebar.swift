@@ -33,6 +33,7 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.outlineTableColumn = column
     outline.headerView = nil
     outline.style = .sourceList
+    outline.backgroundColor = .clear
     outline.rowSizeStyle = .default
     outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     outline.dataSource = self

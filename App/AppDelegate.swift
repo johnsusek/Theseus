@@ -23,7 +23,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var search = Search(app: self)
   private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
   private(set) var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
-  var conversations: [ConversationController] { windows.flatMap(\.conversations) }
+  /// The quick conversation's window, kept for the app's life once made, so it comes back as it was left.
+  private var quick: ProjectWindowController?
+  var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private lazy var historyMenus = HistoryMenuDelegate(app: self)
@@ -175,6 +177,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillTerminate(_ notification: Notification) {
     for window in windows { window.closeTerminals() }
+
+    quick?.closeTerminals()
   }
 
   /// Saves the open project windows, front to back, for the next launch to open again. It saves on every change rather than at quit,
@@ -334,11 +338,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     let project = ((session.agentRoot ?? session).project?.path ?? session.workingDirectory).standardizedFileURL
 
-    guard let host = preferred?.project == project ? preferred : window(for: project) else {
+    guard let host = preferred?.has(project) == true ? preferred : window(for: project) else {
       openWindow(for: project, session: session)
       return
     }
 
+    host.switchProject(to: project)
     host.show(ConversationController(app: self, host: host, session: session))
     host.window?.makeKeyAndOrderFront(nil)
   }
@@ -373,6 +378,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// A project window closed, and its conversations with it.
   func closed(_ host: ProjectWindowController) {
     windows.removeAll { $0 === host }
+  }
+
+  /// File > Quick Conversation: the floating Scratch window, made with a blank conversation the first time.
+  @objc func showQuickConversation(_ sender: Any?) {
+    if let quick {
+      quick.window?.makeKeyAndOrderFront(nil)
+      quick.window?.makeFirstResponder(quick.current?.focusView)
+      return
+    }
+
+    let host = ProjectWindowController(app: self, project: workspace.scratchDirectory, isQuick: true)
+    quick = host
+    host.show(ConversationController(app: self, host: host, session: nil))
+    host.open()
   }
 
   /// File > New Conversation with no project window in front: the last project, or the Open panel.

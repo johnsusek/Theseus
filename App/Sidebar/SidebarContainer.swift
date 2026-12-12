@@ -40,52 +40,60 @@ final class ProjectViewSettings {
 
 /// Which list a project window's sidebar shows.
 enum SidebarKind: Int, CaseIterable {
-  case sessions, files, triggers, search
+  case sessions, files, triggers, servers, search
 
   var symbol: String {
     switch self {
     case .sessions: "bubble.left.and.bubble.right"
     case .files: "folder"
     case .triggers: "bolt"
+    case .servers: "server.rack"
     case .search: "magnifyingglass"
     }
   }
 
-  /// The magnifying glass has no filled form, so it stays as it is and only takes the accent color.
-  var selectedSymbol: String { self == .search ? symbol : symbol + ".fill" }
+  var hasFilterBar: Bool { self != .servers && self != .search }
+
+  /// The magnifying glass and the rack have no filled form, so they stay as they are and only take the accent color.
+  var selectedSymbol: String { self == .search || self == .servers ? symbol : symbol + ".fill" }
 
   var title: String {
     switch self {
     case .sessions: String(localized: .Components.sidebarSessions)
     case .files: String(localized: .sidebarFiles)
     case .triggers: String(localized: .sidebarTriggers)
+    case .servers: String(localized: .sidebarServers)
     case .search: String(localized: .sidebarSearch)
     }
   }
 }
 
-/// A project window's left sidebar: borderless icon buttons for sessions, files, triggers or search results, as Xcode picks its navigators, over the chosen
-/// list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Search list
-/// has no filter bar, since the toolbar's search field is its query.
+/// A project window's list column, beside the projects column: borderless icon buttons for sessions, files, triggers, servers or search results, as Xcode picks its
+/// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Servers and
+/// Search lists have no filter bar: launch.json holds a handful of servers, and the toolbar's search field is Search's query.
 final class SidebarContainer: NSViewController {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
   let files: FileSidebar
   let triggers: TriggerSidebar
+  let servers: ServerSidebar
   let search = SearchSidebar()
   let commands: SessionListCommands
   private(set) var kind = SidebarKind(rawValue: UserDefaults.standard.integer(forKey: SidebarContainer.kindKey)) ?? .sessions
   private let picker = NSStackView()
+  /// How many files have uncommitted changes, over the files button's folder.
+  private let filesBadge = PickerBadge()
   private let filterBar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
   /// Where the lists go: down to the filter bar, or to the bottom edge while the bar is hidden.
   private let lists = NSLayoutGuide()
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, commands: SessionListCommands) {
+  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, servers: ServerSidebar, commands: SessionListCommands) {
     self.sessions = sessions
     self.files = files
     self.triggers = triggers
+    self.servers = servers
     self.commands = commands
     super.init(nibName: nil, bundle: nil)
   }
@@ -110,6 +118,8 @@ final class SidebarContainer: NSViewController {
       button.widthAnchor.constraint(equalToConstant: 34).isActive = true
       button.heightAnchor.constraint(equalToConstant: 20).isActive = true
       picker.addArrangedSubview(button)
+
+      if kind == .files { badge(button) }
     }
 
     filterBar.translatesAutoresizingMaskIntoConstraints = false
@@ -118,14 +128,14 @@ final class SidebarContainer: NSViewController {
       case .sessions: sessions.query = query
       case .files: files.query = query
       case .triggers: triggers.query = query
-      case .search: break
+      case .servers, .search: break
       }
     }
     view.addSubview(picker)
     view.addSubview(filterBar)
     view.addLayoutGuide(lists)
 
-    for child in [sessions, files, triggers, search].compactMap(\.self) as [NSViewController] { place(child) }
+    for child in [sessions, files, triggers, servers, search].compactMap(\.self) as [NSViewController] { place(child) }
 
     NSLayoutConstraint.activate([
       picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -140,6 +150,18 @@ final class SidebarContainer: NSViewController {
     showKind()
     keepCurrent(self) { $0.followFilterBar() }
     keepCurrent(self) { $0.showSuggestArchiving() }
+    keepCurrent(self) { $0.filesBadge.count = $0.files.git.paths.count }
+  }
+
+  /// Hangs the badge off the folder's top right corner, overlapping it a little. The folder is centered in the button.
+  private func badge(_ button: NSButton) {
+    let folder = NSImage(systemSymbolName: SidebarKind.files.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(Self.symbolConfig)?.size ?? .zero
+    filesBadge.translatesAutoresizingMaskIntoConstraints = false
+    button.addSubview(filesBadge)
+    NSLayoutConstraint.activate([
+      filesBadge.leadingAnchor.constraint(equalTo: button.centerXAnchor, constant: folder.width / 2 - 8),
+      filesBadge.bottomAnchor.constraint(equalTo: button.centerYAnchor, constant: 9.5 - folder.height / 2)
+    ])
   }
 
   private func place(_ child: NSViewController) {
@@ -172,31 +194,36 @@ final class SidebarContainer: NSViewController {
     self.kind = kind
     UserDefaults.standard.set(kind.rawValue, forKey: Self.kindKey)
     showKind()
+
     switch kind {
     case .sessions: view.window?.makeFirstResponder((sessions.view as? NSScrollView)?.documentView)
     case .files: view.window?.makeFirstResponder(files.outline)
     case .triggers: view.window?.makeFirstResponder(triggers.outline)
+    case .servers: view.window?.makeFirstResponder(servers.list.tableView)
     case .search: search.focus()
     }
   }
 
-  private func showKind() {
-    let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+  private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
 
+  private func showKind() {
     for case let button as NSButton in picker.arrangedSubviews {
       guard let buttonKind = SidebarKind(rawValue: button.tag) else { continue }
 
       let selected = buttonKind == kind
       button.state = selected ? .on : .off
-      button.image = NSImage(systemSymbolName: selected ? buttonKind.selectedSymbol : buttonKind.symbol, accessibilityDescription: buttonKind.title)?.withSymbolConfiguration(symbolConfig)
+      button.image = NSImage(systemSymbolName: selected ? buttonKind.selectedSymbol : buttonKind.symbol, accessibilityDescription: buttonKind.title)?.withSymbolConfiguration(Self.symbolConfig)
       button.contentTintColor = selected ? .controlAccentColor : .secondaryLabelColor
     }
+
+    filesBadge.selected = kind == .files
 
     sessions.view.isHidden = kind != .sessions
     files.view.isHidden = kind != .files
     triggers.view.isHidden = kind != .triggers
+    servers.view.isHidden = kind != .servers
     search.view.isHidden = kind != .search
-    showFilterBar(kind != .search && SidebarSettings.shared.showsFilterBar)
+    showFilterBar(kind.hasFilterBar && SidebarSettings.shared.showsFilterBar)
 
     switch kind {
     case .sessions:
@@ -214,6 +241,7 @@ final class SidebarContainer: NSViewController {
     case .triggers:
       filterBar.setNew(title: String(localized: .triggerNew), action: #selector(ProjectWindowController.newTrigger(_:)), target: nil)
       filterBar.show(query: triggers.query, sortMenu: nil) { nil }
+    case .servers: servers.seeFailures()
     case .search: break
     }
 
@@ -230,7 +258,7 @@ final class SidebarContainer: NSViewController {
   /// Hiding the bar also clears every query, so no hidden search narrows a list.
   private func followFilterBar() {
     let shows = SidebarSettings.shared.showsFilterBar
-    showFilterBar(shows && kind != .search)
+    showFilterBar(shows && kind.hasFilterBar)
 
     guard !shows, !(sessions.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty) else { return }
 

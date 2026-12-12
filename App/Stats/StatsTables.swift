@@ -40,7 +40,7 @@ enum StatsTables {
       let resets = limit.resetsAt.flatMap { try? Date($0, strategy: .iso8601) }
       let length: TimeInterval? = limit.group == "session" ? 5 * 3600 : limit.group == "weekly" ? 7 * 86400 : nil
       let elapsed = resets.flatMap { date in length.map { min(max(($0 - date.timeIntervalSince(now)) / $0, 0), 1) } }
-      let cells = [row.value, resets?.formatted(.dateTime.weekday(.abbreviated).hour().minute()) ?? "", elapsed?.formatted(.percent.precision(.fractionLength(0))) ?? "", row.pace ?? ""]
+      let cells = [row.value, resets?.formatted(.dateTime.weekday(.abbreviated).hour().minute()) ?? "", elapsed?.formatted(.percent.precision(.fractionLength(0))) ?? "", resets.flatMap { PlanMeter.pace(limit, resets: $0, now: now) } ?? ""]
       return StatsLine(id: "pace.\(index)", name: row.title, cells: cells)
     }
 

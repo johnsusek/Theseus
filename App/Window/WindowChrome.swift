@@ -15,18 +15,18 @@ extension NSToolbarItem.Identifier {
   static let nextUnread = NSToolbarItem.Identifier("nextUnread")
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let sidebarFilter = NSToolbarItem.Identifier("sidebarFilter")
-  static let transcriptLevel = NSToolbarItem.Identifier("transcriptLevel")
   static let search = NSToolbarItem.Identifier("search")
+  static let listTrackingSeparator = NSToolbarItem.Identifier("listTrackingSeparator")
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
-/// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
-/// edge, stands in for the window title, which shows only while the toolbar is hidden, with Back and Forward before it. The sidebar's section holds the system sidebar toggle, so the sidebar runs full
+/// items in step and saves the order Customize Toolbar leaves. Back, Forward and the Session breadcrumb sit over the conversation,
+/// past the list's separator, in place of the window title, which AppKit would put over the list; the other breadcrumbs can join from Customize Toolbar. The sidebar's section holds the system sidebar toggle, so the sidebar runs full
 /// height; New Conversation and the sidebar's sort and filter menus live in its bottom
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .search, .uncommitted, .servers, .transcriptLevel, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .nextUnread, .listTrackingSeparator, .sessionBack, .sessionForward, .sessionPicker, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private let toolbar: NSToolbar
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -37,7 +37,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private unowned let host: ProjectWindowController
   private let backMenu = NSMenu()
   private let forwardMenu = NSMenu()
-  private var toolbarShown: NSKeyValueObservation?
   private lazy var search = SearchPopover(identifier: .search, host: host)
 
   init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, host: ProjectWindowController) {
@@ -52,13 +51,10 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     toolbar.autosavesConfiguration = true
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
+    window.titleVisibility = .hidden
 
-    toolbarShown = toolbar.observe(\.isVisible, options: [.initial, .new]) { [weak window] toolbar, _ in
-      MainActor.assumeIsolated { window?.titleVisibility = toolbar.isVisible ? .hidden : .visible }
-    }
-
-    split.sidebarItem.allowsFullHeightLayout = true
-    split.sidebarItem.automaticallyAdjustsSafeAreaInsets = false
+    split.projectsItem.allowsFullHeightLayout = true
+    split.listItem.automaticallyAdjustsSafeAreaInsets = false
     split.contentItem.automaticallyAdjustsSafeAreaInsets = false
   }
 
@@ -76,8 +72,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     toolbar.isVisible = true
 
     if !toolbar.items.contains(where: { $0.itemIdentifier == .search }) {
-      let after = toolbar.items.firstIndex { $0.itemIdentifier == .titleBreadcrumb }
-      toolbar.insertItem(withItemIdentifier: .search, at: after.map { $0 + 1 } ?? toolbar.items.count)
+      toolbar.insertItem(withItemIdentifier: .search, at: toolbar.items.count)
     }
 
     search.focus()
@@ -91,7 +86,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    Self.defaultItems + [.newConversation, .projectPicker, .sessionPicker, .sidebarOrder, .sidebarFilter, .space]
+    Self.defaultItems + [.titleBreadcrumb, .newConversation, .uncommitted, .servers, .projectPicker, .sidebarOrder, .sidebarFilter, .space]
   }
 
   private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
@@ -125,6 +120,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       return item
     }
 
+    if itemIdentifier == .listTrackingSeparator { return NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: split.splitView, dividerIndex: 1) }
+
     if itemIdentifier == .viewerTrackingSeparator {
       let item = NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: split.slot.viewerSplit.splitView, dividerIndex: 0)
 
@@ -150,8 +147,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     if itemIdentifier == .uncommitted { return uncommittedItem() }
 
     if itemIdentifier == .nextUnread { return nextUnreadItem() }
-
-    if itemIdentifier == .transcriptLevel { return transcriptLevelItem() }
 
     if itemIdentifier == .sidebarOrder || itemIdentifier == .sidebarFilter {
       let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
@@ -187,27 +182,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.toolTip = title
     item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
     item.action = action
-    return item
-  }
-
-  /// View > Transcript's levels as a pull-down.
-  private func transcriptLevelItem() -> NSToolbarItem {
-    let title = String(localized: .menuViewTranscript)
-    let item = NSMenuToolbarItem(itemIdentifier: .transcriptLevel)
-    let levels: [(LocalizedStringResource, TranscriptLevel)] = [(.menuViewTranscriptNormal, .normal), (.menuViewTranscriptVerbose, .verbose), (.menuViewTranscriptEverything, .everything)]
-    item.label = title
-    item.toolTip = title
-    item.image = NSImage(systemSymbolName: "text.line.3.summary", accessibilityDescription: title)
-    item.showsIndicator = false
-    item.menu = NSMenu(title: title)
-    // A pull-down hides its menu's first item as the title, so a blank one goes first to keep Normal showing.
-    item.menu.addItem(NSMenuItem())
-
-    for (name, level) in levels {
-      let entry = item.menu.addItem(withTitle: String(localized: name), action: #selector(ProjectSplitController.showTranscriptLevel(_:)), keyEquivalent: "")
-      entry.tag = level.rawValue
-    }
-
     return item
   }
 
@@ -253,6 +227,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.label = title
     item.toolTip = title
     item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)
+    item.isNavigational = true
     item.target = host
     item.action = #selector(ProjectWindowController.showNextUnread(_:))
     keepCurrent(item) { [weak host] item in

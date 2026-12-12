@@ -117,7 +117,29 @@ extension ConversationController {
       return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .favorites:
       return favoriteItems() + [.separator()] + favoriteEditItems()
+    case .transcript:
+      guard let id = session?.id else { return [] }
+
+      let picked = TranscriptLevels.shared.level(of: id)
+      let levels: [(LocalizedStringResource, TranscriptLevel)] = [(.menuViewTranscriptNormal, .normal), (.menuViewTranscriptVerbose, .verbose), (.menuViewTranscriptEverything, .everything)]
+      let items = levels.map { name, level in
+        let item = pickItem(String(localized: name), #selector(pickTranscriptLevel(_:)), "\(level.rawValue)")
+        item.state = level == content.transcript.level ? .on : .off
+        return item
+      }
+      let reset = pickItem(String(localized: .promptTranscriptDefault), #selector(pickTranscriptLevel(_:)), nil)
+
+      if picked == nil { reset.action = nil }
+
+      return items + [.separator(), reset]
     }
+  }
+
+  /// The prompt row's transcript level, for this conversation alone. Use Default goes back to the project's level.
+  @objc func pickTranscriptLevel(_ sender: NSMenuItem) {
+    guard let id = session?.id else { return }
+
+    TranscriptLevels.shared.set((sender.representedObject as? String).flatMap(Int.init).flatMap(TranscriptLevel.init), for: id)
   }
 
   /// An item that picks `value` in this conversation, whichever window is key when it is chosen.

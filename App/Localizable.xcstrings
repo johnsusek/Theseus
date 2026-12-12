@@ -4401,17 +4401,6 @@
         }
       }
     },
-    "window.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(project)@ – %(conversation)@"
-          }
-        }
-      }
-    },
     "viewer.home.servers": {
       "extractionState": "manual",
       "localizations": {
@@ -5233,6 +5222,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apps"
+          }
+        }
+      }
+    },
+    "menu.file.quickConversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick Conversation"
+          }
+        }
+      }
+    },
+    "menu.view.hideList": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide List"
+          }
+        }
+      }
+    },
+    "menu.view.showList": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show List"
+          }
+        }
+      }
+    },
+    "sidebar.servers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servers"
+          }
+        }
+      }
+    },
+    "prompt.transcriptDefault": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Default"
           }
         }
       }

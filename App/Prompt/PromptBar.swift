@@ -24,6 +24,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuConversationModel)
   private let effort = PromptBar.pullDown(.effort, label: .menuConversationEffort)
+  private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript)
   /// Shows only while fast mode is on, which the Model pull-down turns on and off.
   private let fast = NSImageView()
   /// The items each pull-down lists after its title item.
@@ -37,6 +38,11 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   /// Nil hides the pickers and the bolt: another app has the session open.
   var picks: PromptPicks? {
     didSet { if picks != oldValue { showPicks() } }
+  }
+
+  /// Whether this conversation has a transcript level of its own, which tints the Transcript pull-down.
+  var picksTranscript = false {
+    didSet { transcript.contentTintColor = picksTranscript ? .controlAccentColor : .secondaryLabelColor }
   }
 
   /// Hidden until the session has reported its context.
@@ -91,13 +97,18 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
       button.contentTintColor = .secondaryLabelColor
     }
 
-    for popUp in [mode, model, effort] { popUp.menu?.delegate = self }
+    for popUp in [mode, model, effort, transcript] { popUp.menu?.delegate = self }
+
+    transcript.itemArray.first?.image = NSImage(systemSymbolName: "text.line.3.summary", accessibilityDescription: String(localized: .menuViewTranscript))?.withSymbolConfiguration(small)
+    (transcript.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
+    transcript.imagePosition = .imageOnly
+    transcript.contentTintColor = .secondaryLabelColor
 
     // The model's name gives way first when the field is narrow.
     model.setContentCompressionResistancePriority(.init(1), for: .horizontal)
 
     let leading = NSStackView(views: [attach, model, effort, fast, mode])
-    let trailing = NSStackView(views: [meter, usage, send])
+    let trailing = NSStackView(views: [transcript, meter, usage, send])
 
     leading.spacing = 6
     trailing.spacing = 8
@@ -145,7 +156,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
-    guard let popUp = [mode, model, effort].first(where: { $0.menu === menu }), let kind = SessionMenu(rawValue: popUp.tag), let title = menu.items.first else { return }
+    guard let popUp = [mode, model, effort, transcript].first(where: { $0.menu === menu }), let kind = SessionMenu(rawValue: popUp.tag), let title = menu.items.first else { return }
 
     menu.items = [title] + menuItems(kind)
   }
@@ -165,11 +176,11 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
   private func showPicks() {
     let picks = picks ?? PromptPicks()
-    let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : .labelColor
+    let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : .secondaryLabelColor
 
     title(mode, picks.mode, color: color)
-    title(model, picks.model, color: .labelColor)
-    title(effort, picks.effort, color: .labelColor)
+    title(model, picks.model, color: .secondaryLabelColor)
+    title(effort, picks.effort, color: .secondaryLabelColor)
     fast.isHidden = !picks.isFast
 
     for control in [mode, model, effort] { control.isEnabled = picks.canPick }

@@ -25,13 +25,18 @@ final class SearchRun {
   var scope = Scope(rawValue: UserDefaults.standard.integer(forKey: SearchRun.scopeKey)) ?? .project {
     didSet { UserDefaults.standard.set(scope.rawValue, forKey: Self.scopeKey) }
   }
-  @ObservationIgnored private unowned let host: ProjectWindowController
+  /// Weak because the sidebar and popover can outlive the window controller while a window closes.
+  @ObservationIgnored private weak var host: ProjectWindowController?
   @ObservationIgnored private var searching: Task<Void, Never>?
+  @ObservationIgnored private unowned let search: Search
+  var project: String
+  var progress: SearchProgress { search.progress }
 
-  init(host: ProjectWindowController) { self.host = host }
-
-  var project: String { host.project.path }
-  var progress: SearchProgress { host.app.search.progress }
+  init(host: ProjectWindowController) {
+    self.host = host
+    search = host.app.search
+    project = host.project.path
+  }
 
   /// Runs `typed` a moment after the last keystroke through Spotlight, for transcripts, artifacts and triggers.
   func search(_ typed: String) {
@@ -82,7 +87,7 @@ final class SearchRun {
 
       if words.count > 1, case .turn = target, let text = try? await SearchSpotlight.texts(of: [target])[target], text.range(of: phrase, options: [.caseInsensitive, .diacriticInsensitive]) != nil { query = phrase }
 
-      host.app.search.open(target, query: query, from: host)
+      search.open(target, query: query, from: host)
     }
   }
 

@@ -5,7 +5,7 @@ import TheseusRenderer
 
 /// The Conversation menu's submenus, whose items come from the conversation in front.
 enum SessionMenu: Int {
-  case model = 1, effort, mode, favorites
+  case model = 1, effort, mode, favorites, transcript
 }
 
 /// Fills the Conversation menu's Favorites, Model, Effort and Permission Mode submenus when the menu opens, and disables the ones with nothing to offer.
@@ -60,7 +60,8 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     ]),
     menu(.menuFile, [
       item(.menuFileNewConversation, #selector(AppDelegate.newConversation(_:)), "n"),
-      item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .shift]),
+      item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .option]),
+      item(.menuFileQuickConversation, #selector(AppDelegate.showQuickConversation(_:)), "n", [.command, .shift]),
       item(.filesNewFile, #selector(FileSidebar.newFile(_:))),
       item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
       .separator(),
@@ -129,11 +130,13 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     ]),
     menu(.menuView, [
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "1", [.control]),
+      item(.menuViewShowList, #selector(ProjectSplitController.toggleList(_:))),
       .separator(),
       item(.Components.sidebarSessions, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.rawValue),
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.rawValue),
       item(.sidebarTriggers, #selector(ProjectSplitController.showSidebarKind(_:)), "3", tag: SidebarKind.triggers.rawValue),
-      item(.sidebarSearch, #selector(ProjectSplitController.showSidebarKind(_:)), "4", tag: SidebarKind.search.rawValue),
+      item(.sidebarServers, #selector(ProjectSplitController.showSidebarKind(_:)), "4", tag: SidebarKind.servers.rawValue),
+      item(.sidebarSearch, #selector(ProjectSplitController.showSidebarKind(_:)), "5", tag: SidebarKind.search.rawValue),
       .separator(),
       menu(.menuViewSortBy, sidebarMenuItems(.order, nil)),
       menu(.menuViewGroupBy, sidebarMenuItems(.grouping, nil)),

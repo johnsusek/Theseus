@@ -89,6 +89,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.outlineTableColumn = column
     outline.headerView = nil
     outline.style = .sourceList
+    outline.backgroundColor = .clear
     outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     outline.allowsMultipleSelection = true
     outline.allowsEmptySelection = true

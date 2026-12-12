@@ -25,13 +25,16 @@ class ListController: NSViewController, NSTableViewDataSource, NSTableViewDelega
 
   var selectedIds: [String] { tableView.selectedRowIndexes.filter { $0 < ids.count }.map { ids[$0] } }
   private let visibleRows: Int
+  /// A popover's list sizes itself and takes the keyboard when it appears. A sidebar's list is sized by the sidebar and leaves the keyboard where it is.
+  let inPopover: Bool
   /// The popover's width.
   var width: CGFloat {
     didSet { if width != oldValue { fitHeight() } }
   }
 
-  init(rowHeight: CGFloat, visibleRows: Int, label: String, width: CGFloat = 420) {
+  init(rowHeight: CGFloat, visibleRows: Int, label: String, width: CGFloat = 420, inPopover: Bool = true) {
     self.visibleRows = visibleRows
+    self.inPopover = inPopover
     self.width = width
     super.init(nibName: nil, bundle: nil)
     let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("row"))
@@ -78,6 +81,8 @@ class ListController: NSViewController, NSTableViewDataSource, NSTableViewDelega
 
   /// A popover follows its content's preferred size. An inset table pads its rows above and below, by the same amount.
   private func fitHeight() {
+    guard inPopover else { return }
+
     let padding = ids.isEmpty ? 10 : tableView.rect(ofRow: 0).minY
     preferredContentSize = NSSize(width: width, height: tableView.rowHeight * CGFloat(min(max(ids.count, 1), visibleRows)) + padding * 2)
   }
@@ -85,7 +90,8 @@ class ListController: NSViewController, NSTableViewDataSource, NSTableViewDelega
   /// The table takes the keyboard when the list opens, so the arrow keys work at once.
   override func viewDidAppear() {
     super.viewDidAppear()
-    view.window?.makeFirstResponder(tableView)
+
+    if inPopover { view.window?.makeFirstResponder(tableView) }
   }
 
   /// Gives the table its context menu, whose commands then act on `menuIds`.

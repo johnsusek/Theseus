@@ -108,11 +108,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.prompt.bar.meter.target = self
     content.prompt.bar.meter.action = #selector(showContext(_:))
     content.prompt.bar.usage.action = #selector(ProjectWindowController.showPlanUsage(_:))
-    keepCurrent(self) { controller in controller.content.prompt.bar.plan = controller.host.planMeter }
+    keepCurrent(self) { controller in
+      guard !controller.isClosed else { return }
+
+      controller.content.prompt.bar.plan = controller.host.planMeter
+    }
 
     wirePicks()
     keepCurrent(self) { controller in
-      let level = ProjectViewSettings.of(controller.project).transcriptLevel
+      let picked = controller.session.flatMap { TranscriptLevels.shared.level(of: $0.id) }
+      let level = picked ?? ProjectViewSettings.of(controller.project).transcriptLevel
+      controller.content.prompt.bar.picksTranscript = picked != nil
 
       if controller.content.transcript.level != level { controller.content.transcript.level = level }
     }

@@ -49,7 +49,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     get { textView.string }
     set {
       textView.string = newValue
-      textView.undoManager?.removeAllActions()
+      clearTypingUndo()
       textView.didChangeText()
     }
   }
@@ -60,9 +60,17 @@ final class PromptField: NSView, NSTextViewDelegate {
     let prefix = NSRange(text.startIndex..<text.index(text.startIndex, offsetBy: min(length, text.count)), in: text)
     let caret = max(textView.selectedRange().location - prefix.length, 0)
     textView.textStorage?.replaceCharacters(in: prefix, with: "")
-    textView.undoManager?.removeAllActions()
+    clearTypingUndo()
     textView.setSelectedRange(NSRange(location: caret, length: 0))
     textView.didChangeText()
+  }
+
+  /// The prompt shares the window's undo stack, so only its own edits go; window commands like Archive stay undoable.
+  private func clearTypingUndo() {
+    guard let undo = textView.undoManager, let storage = textView.textStorage else { return }
+
+    undo.removeAllActions(withTarget: storage)
+    undo.removeAllActions(withTarget: textView)
   }
 
   private static let font = NSFont.systemFont(ofSize: 14)

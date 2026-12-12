@@ -78,6 +78,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.outlineTableColumn = column
     outline.headerView = nil
     outline.style = .sourceList
+    outline.backgroundColor = .clear
     // Its effective style follows the sidebar size in System Settings; the delegate sets each row's height.
     outline.rowSizeStyle = .default
     outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
