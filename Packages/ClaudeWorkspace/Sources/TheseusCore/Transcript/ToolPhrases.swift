@@ -12,13 +12,15 @@ public struct ToolPhrase: Equatable, Sendable {
   public let one: String
   /// Several calls in a summary. `%d` takes the count.
   public let many: String
+  let showsRawInput: Bool
 
-  public init(_ past: String, _ present: String, _ failed: String, _ one: String, _ many: String) {
+  public init(_ past: String, _ present: String, _ failed: String, _ one: String, _ many: String, showsRawInput: Bool = false) {
     self.past = past
     self.present = present
     self.failed = failed
     self.one = one
     self.many = many
+    self.showsRawInput = showsRawInput
   }
 }
 
@@ -164,7 +166,7 @@ private let screenDragPhrase = ToolPhrase("Dragged", "Dragging", "Could not drag
 private let screenZoomPhrase = ToolPhrase("Zoomed in", "Zooming in", "Could not zoom in", "zoomed in", "zoomed in")
 private let screenWaitPhrase = ToolPhrase("Waited", "Waiting", "Could not wait", "waited", "waited")
 private let screenCapturePhrase = ToolPhrase("Captured screen", "Capturing screen", "Could not capture screen", "captured screen", "captured screen")
-private let usedComputerPhrase = ToolPhrase("Used your computer", "Using your computer", "Could not use your computer", "used your computer", "used your computer %d times")
+private let usedComputerPhrase = ToolPhrase("Used your computer", "Using your computer", "Could not use your computer", "used your computer", "used your computer %d times", showsRawInput: true)
 
 private let screenActions: [String: ToolPhrase] = [
   "screenshot": screenCapturePhrase,
@@ -202,7 +204,7 @@ private let computerPhrases: [String: ToolPhrase] = Dictionary(uniqueKeysWithVal
   computer + "app_list_windows": ToolPhrase("Listed windows", "Listing windows", "Could not list windows", "listed windows", "listed windows"),
   computer + "app_ax_find": ToolPhrase("Found in window", "Finding in window", "Could not find in window", "found in window", "found in window"),
   computer + "app_focus": ToolPhrase("Moved keyboard focus", "Moving keyboard focus", "Could not move keyboard focus", "moved keyboard focus", "moved keyboard focus"),
-  computer + "app_menu": ToolPhrase("Used menu bar", "Using menu bar", "Could not use menu bar", "used the menu bar", "used the menu bar %d times"),
+  computer + "app_menu": ToolPhrase("Used menu bar", "Using menu bar", "Could not use menu bar", "used the menu bar", "used the menu bar %d times", showsRawInput: true),
   computer + "app_release": ToolPhrase("Released app control", "Releasing app control", "Could not release app control", "released app control", "released app control"),
   computer + "app_bring_to_current_space": ToolPhrase("Moved app to this space", "Moving app to this space", "Could not move app to this space", "moved an app to this space", "moved %d apps to this space"),
   computer + "open_application": ToolPhrase("Opened app", "Opening app", "Could not open app", "opened an app", "opened %d apps"),
@@ -288,7 +290,7 @@ public func toolPhrase(for name: String) -> ToolPhrase {
   if let phrase = toolPhrases[name] ?? browserTool(name).flatMap({ browserPhrases[$0] }) { return phrase }
 
   let display = toolDisplayName(name)
-  return ToolPhrase("Used \(display)", "Using \(display)", "Could not use \(display)", "used \(display)", "used \(display) %d times")
+  return ToolPhrase("Used \(display)", "Using \(display)", "Could not use \(display)", "used \(display)", "used \(display) %d times", showsRawInput: true)
 }
 
 /// The names a call's phrases are looked up by: its own, a `computer` call's with its action, or one per action of a batch.

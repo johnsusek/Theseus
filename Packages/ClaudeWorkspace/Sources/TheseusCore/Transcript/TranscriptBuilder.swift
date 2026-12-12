@@ -1065,8 +1065,7 @@ public struct TranscriptBuilder {
       let shown = bounded("$ " + command)
       blocks.append(.command(shown.text))
       blocks += shown.trailer
-    } else if toolPhrase(for: name).past.hasPrefix("Used ") {
-      // A tool without a phrase of its own says nothing about its input in the row, so the detail shows it.
+    } else if toolPhrase(for: name).showsRawInput {
       let json = readableJSON(input)
 
       if !json.isEmpty {

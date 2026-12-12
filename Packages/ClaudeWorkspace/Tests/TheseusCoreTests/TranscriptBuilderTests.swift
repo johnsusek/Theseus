@@ -306,6 +306,32 @@ struct TranscriptBuilderTests {
     #expect(details[2].first == .command("$ npm run dev"))
   }
 
+  @Test(arguments: [
+    ("CustomTool", true),
+    ("mcp__computer-use__computer", true),
+    ("mcp__computer-use__app_menu", true),
+    ("Read", false)
+  ])
+  func rawInputUsesTheToolPhraseSetting(_ name: String, _ showsRawInput: Bool) throws {
+    let transcript = try transcript([prompt("Go"), call("tool", name, ["marker": "argument"]), returned("tool", "Done")])
+    var builder = makeBuilder()
+    builder.toggle("group/tool")
+    builder.toggle("tool")
+
+    let details = builder.elements(for: TranscriptInput(transcript: transcript)).flatMap { element -> [DetailBlock] in
+      guard case .detail(let blocks) = element.kind else { return [] }
+
+      return blocks
+    }
+
+    #expect(details.contains(.output("Done", language: "output")))
+    #expect(details.contains { block in
+      guard case .output(let text, "json") = block else { return false }
+
+      return text.contains("argument")
+    } == showsRawInput)
+  }
+
   @Test func forkShowsOnlyItsDirective() throws {
     let shown = shapes(try transcript([prompt("<fork-boilerplate>\nYou are a fork.\n</fork-boilerplate>\n\nYour directive: Fix the footer"), said("Done."), finished()]))
 
