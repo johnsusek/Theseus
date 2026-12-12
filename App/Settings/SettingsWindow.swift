@@ -7,7 +7,6 @@ final class GeneralSettings {
   static let shared = GeneralSettings()
   private static let promptSuggestionsKey = "PromptSuggestions"
   private static let allowsBypassPermissionsKey = "AllowsBypassPermissions"
-  private static let usesClaudeHelpersKey = "UsesClaudeHelpers"
   private static let usageThresholdColorsKey = "UsageThresholdColors"
   private static let showsMenuOverlayKey = "ShowsMenuOverlay"
 
@@ -19,11 +18,6 @@ final class GeneralSettings {
   /// Adds Bypass Permissions to the mode menu. Applies from a conversation's next start or resume.
   var allowsBypassPermissions = UserDefaults.standard.bool(forKey: allowsBypassPermissionsKey) {
     didSet { UserDefaults.standard.set(allowsBypassPermissions, forKey: Self.allowsBypassPermissionsKey) }
-  }
-
-  /// Adds the sidebar's Topics grouping and Suggest Archiving, which ask Haiku about the project's sessions.
-  var usesClaudeHelpers = UserDefaults.standard.object(forKey: usesClaudeHelpersKey) as? Bool ?? true {
-    didSet { UserDefaults.standard.set(usesClaudeHelpers, forKey: Self.usesClaudeHelpersKey) }
   }
 
   /// Colors the plan usage gauge orange and red as limits near their end. The gauge's context menu changes it.

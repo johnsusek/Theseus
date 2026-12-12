@@ -50,21 +50,6 @@ struct SidebarModelTests {
     #expect(layout(roots, style) == ["Last Hour: hour", "Last 2 Hours: two", "Last 4 Hours: four", "Last 8 Hours: eight", "Yesterday: yesterday", "Previous 7 Days: week", "Older: old"])
   }
 
-  @Test func groupsByTopicInListOrderWithUnsortedLast() {
-    let style = SidebarStyle(grouping: .topics)
-    let roots = sessions([("login", 5), ("docs", 10), ("new", 15), ("logout", 20)])
-    var asked: [String] = []
-    let topics = { (sessions: [Session]) -> [String: String] in
-      asked = sessions.map(\.id)
-      return ["login": "Auth", "logout": "Auth", "docs": "README"]
-    }
-    let titles = { (layout: SidebarLayout) in layout.sections.map { section in "\(section.title ?? "-"): " + section.sessions.map(\.id).joined(separator: " ") } }
-
-    #expect(titles(sidebarLayout(roots, style: style, now: now, topics: topics)) == ["Auth: login logout", "README: docs", "Unsorted: new"])
-    #expect(asked == ["login", "docs", "new", "logout"])
-    #expect(titles(sidebarLayout(roots, style: style, now: now, topics: nil)) == ["-: login docs new logout"])
-  }
-
   @Test func groupsByStatusWithUnreadApartFromIdle() {
     var style = SidebarStyle()
     style.grouping = .status
@@ -197,15 +182,6 @@ struct SidebarModelTests {
 
     #expect(shown.sections.map { $0.sessions.map(\.id) } == [["Fix login", "Ship it"]])
     #expect(shown.children[ObjectIdentifier(rows[2])]?.map(\.id) == ["login helper"])
-  }
-
-  @Test func queryMatchesTopicNamesUnderTopics() {
-    let rows = sessions([("Fix login", 5), ("Session tokens", 10), ("Write docs", 15)])
-    let topics = { (_: [Session]) -> [String: String] in ["Fix login": "Auth", "Session tokens": "Auth", "Write docs": "README"] }
-    let shown = { (style: SidebarStyle) in sidebarLayout(rows, style: style, query: "auth", now: now, calendar: calendar, topics: topics).sections.map { "\($0.title ?? "-"): " + $0.sessions.map(\.id).joined(separator: ", ") } }
-
-    #expect(shown(SidebarStyle(grouping: .topics)) == ["Auth: Fix login, Session tokens"])
-    #expect(shown(SidebarStyle()).isEmpty)
   }
 
   @Test func queryIgnoresMessageAge() {

@@ -149,7 +149,6 @@ final class SidebarContainer: NSViewController {
     ])
     showKind()
     keepCurrent(self) { $0.followFilterBar() }
-    keepCurrent(self) { $0.showSuggestArchiving() }
     keepCurrent(self) { $0.filesBadge.count = $0.files.git.paths.count }
   }
 
@@ -244,15 +243,6 @@ final class SidebarContainer: NSViewController {
     case .servers: servers.seeFailures()
     case .search: break
     }
-
-    showSuggestArchiving()
-  }
-
-  /// The sessions list's bar has Suggest Archiving while the Claude helpers are on.
-  private func showSuggestArchiving() {
-    guard kind == .sessions, GeneralSettings.shared.usesClaudeHelpers else { return filterBar.showAccessory(nil) }
-
-    filterBar.showAccessory((.suggestArchiving, String(localized: .sidebarSuggestArchiving), #selector(ProjectWindowController.suggestArchiving(_:))))
   }
 
   /// Hiding the bar also clears every query, so no hidden search narrows a list.

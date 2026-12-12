@@ -441,28 +441,6 @@
         }
       }
     },
-    "sidebar.grouping.topics": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Topics"
-          }
-        }
-      }
-    },
-    "sidebar.section.unsorted": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unsorted"
-          }
-        }
-      }
-    },
     "viewer.editor.diskChange": {
       "extractionState": "manual",
       "localizations": {

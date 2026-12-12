@@ -14,13 +14,6 @@ struct GeneralPane: View {
       }
 
       Section {
-        Toggle(String(localized: .settingsClaudeHelpers), isOn: $settings.usesClaudeHelpers)
-      } footer: {
-        Text(.settingsClaudeHelpersFooter)
-          .foregroundStyle(.secondary)
-      }
-
-      Section {
         Toggle(String(localized: .settingsMenuOverlay), isOn: $settings.showsMenuOverlay)
       }
 

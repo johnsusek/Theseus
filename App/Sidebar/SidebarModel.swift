@@ -30,14 +30,13 @@ package enum SidebarStatus: Int, CaseIterable, Codable {
 /// How a conversation window's sidebar lists and draws sessions. Pinned sessions always come first, and subsessions always nest under their parent, oldest first.
 package struct SidebarStyle: Codable, Equatable {
   package enum Grouping: Int, CaseIterable, Codable {
-    case none, date, status, topics
+    case none, date, status
 
     package var title: String {
       switch self {
       case .none: String(localized: .Components.sidebarGroupingNone)
       case .date: String(localized: .Components.sidebarGroupingDate)
       case .status: String(localized: .Components.sidebarGroupingStatus)
-      case .topics: String(localized: .Components.sidebarGroupingTopics)
       }
     }
   }
@@ -171,15 +170,12 @@ package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) ->
 /// The sessions a sidebar lists: any with a transcript or a turn, archived ones only when the style asks, and every waiting or running one.
 /// With a message age or a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its
 /// eligible ancestors in the list. Pinned sessions and the subsessions of a session within the message age skip it, and a `query`
-/// searches every session regardless of it. `topics` gives Topics its session topics by id; without it Topics groups as None. Under
-/// Topics a `query` also matches topic names, listing every session in a matching topic.
+/// searches every session regardless of it.
 @MainActor
-package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current, topics: (([Session]) -> [String: String])? = nil) -> SidebarLayout {
+package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
   let cutoff = query.isEmpty ? style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) } : nil
-  let grouping = topics == nil && style.grouping == .topics ? .none : style.grouping
-  let searchedTopics = grouping == .topics && !query.isEmpty ? topics?(roots.filter { listsSession($0, archived: style.showsArchived) }) ?? [:] : [:]
 
   func includes(_ session: Session, underRecent: Bool) -> Bool {
     let status = SidebarStatus(session)
@@ -189,7 +185,7 @@ package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: Strin
     let id = ObjectIdentifier(session)
     let recent = underRecent || session.isPinned || cutoff.map { start in session.lastMessageAt.map { $0 >= start } ?? false } ?? true
     let shown = session.children.filter { includes($0, underRecent: recent) }.sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
-    let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true || searchedTopics[session.id]?.localizedStandardContains(query) == true
+    let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true
     let matches = recent && found
 
     if !matches {
@@ -210,7 +206,7 @@ package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: Strin
   let rest = shown.filter { !$0.isPinned }
   var sections = [SidebarSection(title: String(localized: .Components.sidebarSectionPinned), sessions: pinned)]
 
-  switch grouping {
+  switch style.grouping {
   case .none:
     sections.append(SidebarSection(title: pinned.isEmpty ? nil : String(localized: .Components.sidebarSessions), sessions: rest))
   case .date:
@@ -226,23 +222,6 @@ package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: Strin
     for status in SidebarStatus.allCases {
       sections.append(SidebarSection(title: status.title, sessions: rest.filter { groups[ObjectIdentifier($0)] == status }))
     }
-  case .topics:
-    // A topic named as a fixed section would share its header, so its sessions stay unsorted.
-    let fixed = [String(localized: .Components.sidebarSectionPinned), String(localized: .Components.sidebarSectionUnsorted)]
-    let known = (query.isEmpty ? topics?(rest) ?? [:] : searchedTopics).filter { !fixed.contains($0.value) }
-    var names: [String] = []
-
-    for session in rest {
-      guard let name = known[session.id], !names.contains(name) else { continue }
-
-      names.append(name)
-    }
-
-    for name in names {
-      sections.append(SidebarSection(title: name, sessions: rest.filter { known[$0.id] == name }))
-    }
-
-    sections.append(SidebarSection(title: String(localized: .Components.sidebarSectionUnsorted), sessions: rest.filter { known[$0.id] == nil }))
   }
 
   return SidebarLayout(sections: sections.filter { !$0.sessions.isEmpty }, children: children)

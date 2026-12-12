@@ -122,7 +122,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     guard renaming == nil else { return }
 
-    let layout = sidebarLayout(roots, style: style, query: query, now: .now, topics: GeneralSettings.shared.usesClaudeHelpers ? { SidebarTopics.shared.topics(for: $0) } : nil)
+    let layout = sidebarLayout(roots, style: style, query: query, now: .now)
     var nested = layout.children
 
     for section in layout.sections {
