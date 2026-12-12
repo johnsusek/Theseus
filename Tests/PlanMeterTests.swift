@@ -38,18 +38,22 @@ struct PlanMeterTests {
   @MainActor @Test func gaugeDrawsPieAndFullerWeeklyRing() throws {
     let half = #"{"kind": "weekly_scoped", "group": "weekly", "percent": 50, "severity": "normal", "scope": {"model": {"display_name": "Fable"}}}"#
     let meter = PlanMeter(try usage([fiveHour, weekly, half]), model: "claude-fable-5-2")
+    let side = 28.0
     let scale = 4.0
-    let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 72, pixelsHigh: 72, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    let pixels = Int(side * scale)
+    let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    planGauge(meter, label: "", colored: true).draw(in: NSRect(x: 0, y: 0, width: 72, height: 72))
+    planGauge(meter, side: side, label: "", colored: true).draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
     NSGraphicsContext.restoreGraphicsState()
-    // Image points measured from the bottom left; the bitmap's rows run from the top.
-    let alpha = { (x: Double, y: Double) in rep.colorAt(x: Int(x * scale), y: Int((18 - y) * scale))?.alphaComponent ?? -1 }
+    // Image points start at the bottom left, while bitmap rows run from the top.
+    let alpha = { (horizontal: Double, vertical: Double) in rep.colorAt(x: Int(horizontal * scale), y: Int((side - vertical) * scale))?.alphaComponent ?? -1 }
+    let center = side / 2
+    let ring = center - 2 - 3.5 / 2
 
-    #expect(abs(alpha(12, 9) - 0.5) < 0.05)
-    #expect(alpha(9 + 6.75 * cos(-54 * .pi / 180), 9 + 6.75 * sin(-54 * .pi / 180)) > 0.8)
-    #expect(alpha(9 - 6.75, 9) < 0.8)
+    #expect(abs(alpha(center + 3, center) - 0.5) < 0.05)
+    #expect(alpha(center + ring * cos(-54 * .pi / 180), center + ring * sin(-54 * .pi / 180)) > 0.8)
+    #expect(alpha(center - ring, center) < 0.8)
   }
 
   /// Weekly at 29% three and a half days in ends near 58%; the 5-hour limit at 76% two hours in runs out before its reset.

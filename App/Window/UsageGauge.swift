@@ -3,8 +3,7 @@ import ClaudeEngine
 
 /// A ring over a faint track, filled clockwise from the top to `fraction`. Drawn when shown, so the colors follow the appearance.
 @MainActor
-func usageRing(_ fraction: Double, color: NSColor, label: String) -> NSImage {
-  let side = PromptCircleButton.diameter
+func usageRing(_ fraction: Double, side: CGFloat, color: NSColor, label: String) -> NSImage {
   let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
     let width = 3.5
     let circle = rect.insetBy(dx: 2 + width / 2, dy: 2 + width / 2)
@@ -32,8 +31,7 @@ func usageRing(_ fraction: Double, color: NSColor, label: String) -> NSImage {
 /// color; a red disc once a limit is used up. In a session whose model has a weekly limit of its own, such as Weekly Fable, the ring
 /// shows whichever weekly limit is fuller. With threshold colors off, every limit takes the normal color. Drawn when shown, so the colors follow the appearance.
 @MainActor
-func planGauge(_ meter: PlanMeter, label: String, colored: Bool) -> NSImage {
-  let side = PromptCircleButton.diameter
+func planGauge(_ meter: PlanMeter, side: CGFloat, label: String, colored: Bool) -> NSImage {
   let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
     if meter.isFull {
       (colored ? NSColor.systemRed : MeterRow.Level.normal.color).setFill()

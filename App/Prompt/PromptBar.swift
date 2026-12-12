@@ -45,7 +45,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
       let tooltip = context.tooltip()
       meter.isHidden = context.max == 0
-      meter.image = usageRing(context.fraction, color: .secondaryLabelColor, label: tooltip)
+      meter.image = usageRing(context.fraction, side: PromptCircleButton.diameter, color: .secondaryLabelColor, label: tooltip)
       meter.toolTip = tooltip
       meter.setAccessibilityValue(tooltip)
     }
@@ -59,7 +59,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private func showPlan() {
     let label = plan.summary ?? String(localized: .promptPlanUsage)
     usage.isHidden = plan.limits.isEmpty
-    usage.image = planGauge(plan, label: label, colored: GeneralSettings.shared.usageThresholdColors)
+    usage.image = planGauge(plan, side: PromptCircleButton.diameter, label: label, colored: GeneralSettings.shared.usageThresholdColors)
     usage.toolTip = label
       usage.setAccessibilityValue(label)
   }
