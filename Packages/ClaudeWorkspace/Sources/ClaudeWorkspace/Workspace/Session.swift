@@ -59,12 +59,24 @@ public final class Session: Identifiable {
     didSet {
       transcriptRevision &+= 1
 
+      if transcriptLastMessageAt != transcript.lastMessageAt { transcriptLastMessageAt = transcript.lastMessageAt }
+
       for child in children where child.historyLoad != nil {
         if let agent = child.agent { child.transcript = transcript.agentTranscript(agent.toolUseId) ?? Transcript() }
       }
     }
   }
   @ObservationIgnored public private(set) var transcriptRevision = 0
+  var summarizedLastMessageAt: Date?
+  private var transcriptLastMessageAt: Date?
+
+  /// The newest dated prompt or reply in the transcript, including queued human prompts.
+  public var lastMessageAt: Date? {
+    guard let transcriptLastMessageAt else { return summarizedLastMessageAt }
+
+    return max(transcriptLastMessageAt, summarizedLastMessageAt ?? transcriptLastMessageAt)
+  }
+
   /// The directory the CLI ran in: the project, or one of its worktrees.
   public internal(set) var workingDirectory: URL
   /// The worktree name when the session ran in `<project>/.claude/worktrees/<name>`.

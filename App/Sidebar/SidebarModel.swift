@@ -153,7 +153,7 @@ func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Sessio
 /// searches every session regardless of it. `topics` gives Topics its session topics by id; without it Topics groups as None. Under
 /// Topics a `query` also matches topic names, listing every session in a matching topic.
 @MainActor
-func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current, messageDate: (Session) -> Date? = { SidebarMessageDates.shared.date(for: $0) }, topics: (([Session]) -> [String: String])? = nil) -> SidebarLayout {
+func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current, topics: (([Session]) -> [String: String])? = nil) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
   let cutoff = query.isEmpty ? style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) } : nil
@@ -166,7 +166,7 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
     guard listsSession(session, archived: style.showsArchived) || status == .waiting || status == .working else { return false }
 
     let id = ObjectIdentifier(session)
-    let recent = underRecent || session.isPinned || cutoff.map { start in messageDate(session).map { $0 >= start } ?? false } ?? true
+    let recent = underRecent || session.isPinned || cutoff.map { start in session.lastMessageAt.map { $0 >= start } ?? false } ?? true
     let shown = session.children.filter { includes($0, underRecent: recent) }.sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
     let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true || searchedTopics[session.id]?.localizedStandardContains(query) == true
     let matches = recent && found

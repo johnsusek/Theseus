@@ -108,6 +108,7 @@ public final class Workspace {
     session.updatedAt = summary.updatedAt
     session.customTitle = summary.customTitle
     session.lastPrompt = summary.lastPrompt
+    session.summarizedLastMessageAt = summary.lastMessageAt
     session.closing = summary.closing
     session.desktop = desktopMarks[summary.id]
     sessionsById[summary.id] = session
@@ -372,6 +373,7 @@ public final class Workspace {
       session.unloadedHistory = (session.firstPrompt, session.lastTurnStatus, session.lastTurnStartedAt)
     }
 
+    session.summarizedLastMessageAt = session.lastMessageAt
     session.transcript = Transcript()
 
     if session.agent != nil, let parent = session.parent { await releaseHiddenHistory(parent) }

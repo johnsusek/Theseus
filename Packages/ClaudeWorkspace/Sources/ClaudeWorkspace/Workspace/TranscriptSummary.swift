@@ -1,7 +1,7 @@
 import ClaudeEngine
 import Foundation
 
-/// What the session list needs from one `<session id>.jsonl`, or a subagent's `agent-<id>.jsonl`, read from its first message line and its last 64 KB.
+/// What the session list needs from one `<session id>.jsonl`, or a subagent's `agent-<id>.jsonl`, read from its first message line and its tail.
 struct TranscriptSummary: Sendable {
   let id: String
   let file: URL
@@ -11,6 +11,7 @@ struct TranscriptSummary: Sendable {
   let updatedAt: Date
   let customTitle: String?
   let lastPrompt: String?
+  let lastMessageAt: Date?
   /// The newest `wrap_up` recap in the tail, else the newest reply.
   let closing: String?
 
@@ -48,15 +49,42 @@ struct TranscriptSummary: Sendable {
     defer { try? handle.close() }
 
     guard let head = try firstLine(in: handle, where: { $0.cwd != nil }), let cwd = head.cwd else { return nil }
-    let size = try handle.seekToEnd()
-    try handle.seek(toOffset: size > UInt64(chunkSize) ? size - UInt64(chunkSize) : 0)
-    let lines = (try handle.readToEnd() ?? Data()).split(separator: UInt8(ascii: "\n")).reversed().compactMap { line in (try? JSONDecoder().decode(TailLine.self, from: Data(line))).map { (data: Data(line), line: $0) } }
+    var offset = try handle.seekToEnd()
+    var length = UInt64(chunkSize)
+    var partial = Data()
+    let decoder = JSONDecoder()
+
+    func readLines() throws -> [Data] {
+      let count = min(offset, length)
+      offset -= count
+      try handle.seek(toOffset: offset)
+      var chunk = try handle.read(upToCount: Int(count)) ?? Data()
+      chunk.append(partial)
+      let lines = chunk.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
+
+      if offset == 0 { return Array(lines.reversed()) }
+
+      partial = lines.first ?? Data()
+      return Array(lines.dropFirst().reversed())
+    }
+
+    let first = try readLines()
+    let lines = first.compactMap { data in (try? decoder.decode(TailLine.self, from: data)).map { (data: data, line: $0) } }
+    let visibleTypes: Set = ["user", "assistant", "attachment"]
+    var lastMessageAt = lines.lazy.filter { visibleTypes.contains($0.line.type ?? "") && ($0.line.isSidechain != true || $0.line.type == "attachment") }.compactMap { date(of: $0.data) }.first
+
+    // A subagent file contains sidechain messages. Its displayed transcript comes from the parent's Agent call.
+    while !isAgent, lastMessageAt == nil, offset > 0 {
+      length = min(length * 2, offset)
+      lastMessageAt = try readLines().lazy.compactMap { date(of: $0) }.first
+    }
+
     let tail = lines.map(\.line)
     // The closing comes from the last turn only, so a turn stopped before any reply does not show the previous turn's answer.
     // A prompt opens a turn as `TranscriptHistory` reads it: a line with `turnPosition`, or with `origin` where no line has one.
     let marksTurns = tail.contains { $0.turnPosition != nil }
     let lastTurn = isAgent ? lines[...] : lines.prefix { $0.line.type != "user" || $0.line.isSidechain == true || (marksTurns ? $0.line.turnPosition : $0.line.origin) == nil }
-    let replies = lastTurn.lazy.filter { $0.line.type == "assistant" && ($0.line.isSidechain ?? false) == isAgent }.compactMap { try? JSONDecoder().decode(AssistantMessage.self, from: $0.data).message.content }
+    let replies = lastTurn.lazy.filter { $0.line.type == "assistant" && ($0.line.isSidechain ?? false) == isAgent }.compactMap { try? decoder.decode(AssistantMessage.self, from: $0.data).message.content }
 
     return TranscriptSummary(
       id: url.deletingPathExtension().lastPathComponent,
@@ -69,8 +97,15 @@ struct TranscriptSummary: Sendable {
       customTitle: tail.first { $0.type == "custom-title" }?.customTitle ?? sidecarTitle(of: url),
       // A process that quit before its first reply wrote no `last-prompt` line, and only the first prompt names the session.
       lastPrompt: isAgent ? head.message?.content : tail.first { $0.type == "last-prompt" }?.lastPrompt ?? head.message?.content,
+      lastMessageAt: lastMessageAt,
       closing: closing(of: replies)
     )
+  }
+
+  private static func date(of data: Data) -> Date? {
+    guard let raw = try? JSONValue(parsing: data), isVisibleTranscriptMessage(raw), let timestamp = raw["timestamp"]?.string else { return nil }
+
+    return (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(timestamp)) ?? (try? Date.ISO8601FormatStyle().parse(timestamp))
   }
 
   /// The newest `wrap_up` recap, Theseus's or the desktop app's, else the newest reply text. `contents` runs newest first.

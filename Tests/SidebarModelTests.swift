@@ -1,3 +1,4 @@
+import ClaudeEngine
 @testable import ClaudeWorkspace
 import Foundation
 import Testing
@@ -93,13 +94,9 @@ struct SidebarModelTests {
     for age in SidebarStyle.messageAges {
       let start = now.addingTimeInterval(-Double(age) * 3600)
       let style = SidebarStyle(messageAge: age)
-      let shown = sidebarLayout(roots, style: style, now: now) { session in
-        switch session.id {
-        case "at-cutoff": start
-        case "too-old": start.addingTimeInterval(-1)
-        default: nil
-        }
-      }
+      roots[0].summarizedLastMessageAt = start
+      roots[1].summarizedLastMessageAt = start.addingTimeInterval(-1)
+      let shown = sidebarLayout(roots, style: style, now: now)
 
       #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["at-cutoff"])
     }
@@ -114,9 +111,11 @@ struct SidebarModelTests {
     let style = SidebarStyle(grouping: .status, messageAge: 4)
     let recent = now.addingTimeInterval(-3600)
     let old = now.addingTimeInterval(-5 * 3600)
-    let shown = sidebarLayout([rows[0], rows[3]], style: style, now: now) { [recent, old] session in
-      session.id == "child" || session.id == "recent-idle" ? recent : old
-    }
+    for row in rows { row.summarizedLastMessageAt = old }
+
+    rows[1].summarizedLastMessageAt = recent
+    rows[2].summarizedLastMessageAt = recent
+    let shown = sidebarLayout([rows[0], rows[3]], style: style, now: now)
 
     #expect(shown.sections.map(\.title) == ["Pinned", "Working"])
     #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["old-pinned", "parent"])
@@ -129,13 +128,11 @@ struct SidebarModelTests {
     rows[3].children = [rows[4]]
     let recent = now.addingTimeInterval(-3600)
     let old = now.addingTimeInterval(-5 * 3600)
-    let shown = sidebarLayout([rows[0], rows[3]], style: SidebarStyle(messageAge: 4), now: now) { [recent, old] session in
-      switch session.id {
-      case "recent": recent
-      case "undated": nil
-      default: old
-      }
-    }
+    rows[0].summarizedLastMessageAt = recent
+
+    for row in rows.dropFirst(2) { row.summarizedLastMessageAt = old }
+
+    let shown = sidebarLayout([rows[0], rows[3]], style: SidebarStyle(messageAge: 4), now: now)
 
     #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["recent"])
     #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["old", "undated"])
@@ -145,7 +142,7 @@ struct SidebarModelTests {
     let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).jsonl")
     defer { try? FileManager.default.removeItem(at: file) }
     let transcript = [
-      #"{"type":"user","timestamp":"2026-11-27T13:00:00Z","message":{"content":"A prompt"}}"#,
+      #"{"type":"user","timestamp":"2026-11-27T13:00:00Z","cwd":"/tmp/app","message":{"content":"A prompt"}}"#,
       #"{"type":"assistant","timestamp":"2026-11-27T14:00:00Z","message":{"content":[{"type":"text","text":"A reply"}]}}"#,
       #"{"type":"assistant","timestamp":"2026-11-27T15:00:00Z","message":{"content":[{"type":"tool_use"}]}}"#,
       #"{"type":"user","timestamp":"2026-11-27T16:00:00Z","message":{"content":[{"type":"tool_result"}]}}"#,
@@ -154,7 +151,22 @@ struct SidebarModelTests {
     ].joined(separator: "\n")
     try Data(transcript.utf8).write(to: file)
 
-    #expect(try sidebarLastMessage(in: file) == Date.ISO8601FormatStyle().parse("2026-11-27T14:00:00Z"))
+    #expect(try TranscriptSummary.read(file)?.lastMessageAt == Date.ISO8601FormatStyle().parse("2026-11-27T14:00:00Z"))
+  }
+
+  @Test func queuedHumanMessageUpdatesRecencyInMemory() throws {
+    let session = try #require(sessions([("running", 60)]).first)
+    let sent = now.addingTimeInterval(-5 * 60)
+    let timestamp = sent.formatted(.iso8601)
+    let running: JSONValue = ["type": "attachment", "timestamp": .string(timestamp), "attachment": ["type": "queued_command", "humanTurn": true]]
+    let metadata: JSONValue = ["type": "attachment", "timestamp": .string(now.formatted(.iso8601)), "attachment": ["type": "queued_command", "humanTurn": false]]
+
+    session.summarizedLastMessageAt = now.addingTimeInterval(-2 * 3600)
+    session.transcript.apply(try Message.decode(running, from: running.encoded()))
+    session.transcript.apply(try Message.decode(metadata, from: metadata.encoded()))
+
+    #expect(session.lastMessageAt == sent)
+    #expect(layout([session], SidebarStyle(messageAge: 1)) == ["-: running"])
   }
 
   @Test func sortsByTitle() {
@@ -188,8 +200,10 @@ struct SidebarModelTests {
     let style = SidebarStyle(messageAge: 1)
     let old = now.addingTimeInterval(-5 * 3600)
 
-    #expect(sidebarLayout(rows, style: style, now: now) { _ in old }.sections.isEmpty)
-    #expect(sidebarLayout(rows, style: style, query: "login", now: now) { _ in old }.sections.flatMap(\.sessions).map(\.id) == ["Fix login"])
+    for row in rows { row.summarizedLastMessageAt = old }
+
+    #expect(sidebarLayout(rows, style: style, now: now).sections.isEmpty)
+    #expect(sidebarLayout(rows, style: style, query: "login", now: now).sections.flatMap(\.sessions).map(\.id) == ["Fix login"])
   }
 
   @Test func stylesRoundTripThroughJSON() throws {

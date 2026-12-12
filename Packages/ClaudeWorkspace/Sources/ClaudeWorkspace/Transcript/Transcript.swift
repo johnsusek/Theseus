@@ -209,6 +209,7 @@ public struct Transcript: Sendable {
 
   public private(set) var messages: [Message] = []
   public private(set) var turns: [Turn] = []
+  private(set) var lastMessageAt: Date?
   /// Every tool call in the session, subagents' included.
   public private(set) var toolCalls: [ToolCall] = []
   /// Agents, background Bash commands, monitors and workflows.
@@ -294,6 +295,8 @@ public struct Transcript: Sendable {
       }
 
       messages.append(message)
+
+      if let timestamp = message.timestamp, isVisibleTranscriptMessage(message.raw) { lastMessageAt = timestamp }
 
       if turnIsOpen {
         turns[turns.count - 1].messageRange = turns[turns.count - 1].messageRange.lowerBound..<messages.count
