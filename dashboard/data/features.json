@@ -8,7 +8,7 @@
     {"id": "file-edits-shell-commands-tests-and-git", "group": "Setup and execution", "name": "File edits, shell commands, tests, and Git", "support": "full", "desktop": "Yes", "scope": null},
     {"id": "built-in-web-tools-and-subagents", "group": "Setup and execution", "name": "Built-in web tools and subagents", "support": "full", "desktop": "Yes", "scope": null},
     {"id": "local-folder-sessions", "group": "Setup and execution", "name": "Local folder sessions", "support": "full", "desktop": "Yes", "scope": null},
-    {"id": "session-without-choosing-a-project-folder", "group": "Setup and execution", "name": "Session without choosing a project folder", "support": "full", "desktop": "No folder", "scope": null, "notes": ["Each scratch conversation gets its own folder and can move into a project later."], "reviewed": "7fd0a310ba881e51652dd6887910740a724f70c0"},
+    {"id": "session-without-choosing-a-project-folder", "group": "Setup and execution", "name": "Session without choosing a project folder", "support": "none", "desktop": "No folder", "scope": null, "notes": ["Sessions run in the desktop app's scratch folders list under a Scratch project."], "reviewed": "7fd0a310ba881e51652dd6887910740a724f70c0"},
     {"id": "parallel-local-sessions", "group": "Setup and execution", "name": "Parallel local sessions", "support": "full", "desktop": "Yes", "scope": null},
     {"id": "follow-sessions-active-in-another-local-app", "group": "Setup and execution", "name": "Follow sessions active in another local app", "support": "full", "desktop": "CLI handoff", "scope": null},
     {"id": "open-an-existing-git-worktree", "group": "Setup and execution", "name": "Open an existing Git worktree", "support": "full", "desktop": "Yes", "scope": null},
