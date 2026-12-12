@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import TheseusCore
 
 /// Puts up an error as a sheet on `window`, bringing the window forward, or logs it when there is no window to show it on.
 @MainActor

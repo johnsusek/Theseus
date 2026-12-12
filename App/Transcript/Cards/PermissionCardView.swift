@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// What a card keeps while the text view rebuilds its view, which it does whenever the card scrolls far out of sight.
 @MainActor

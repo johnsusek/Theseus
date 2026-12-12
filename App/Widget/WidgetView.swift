@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 import WebKit
 
 /// A widget the model drew with `show_widget`: its HTML or SVG in a page that gives it the desktop app's widget host,

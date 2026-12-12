@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 private extension NSToolbarItem.Identifier {
   static let artifactsReload = NSToolbarItem.Identifier("artifactsReload")

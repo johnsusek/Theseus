@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// A project window's toolbar search field and the quick picker under it: one line per result, at most ten, then Show All Results.
 /// Up and Down move through the rows while the field keeps the keyboard, Return opens the selected one, Command-Return opens the

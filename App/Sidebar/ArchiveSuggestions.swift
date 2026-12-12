@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import SwiftUI
+import TheseusCore
 
 /// Sessions Haiku thinks are done with, each with its reason, for the Suggest Archiving sheet.
 @MainActor @Observable

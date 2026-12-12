@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 import WebKit
 
 /// Mouse and key input for a tab's page. The events go straight to the web view, which works in a window that is hidden or not key

@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import TheseusCore
 
 /// A history row's answers, which its buttons send through the responder chain to the conversation.
 @MainActor @objc protocol RowRequestActions {

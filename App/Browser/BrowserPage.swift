@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import TheseusCore
 import WebKit
 
 /// Reading a tab's page: requests to the page script, code run in the page, and pictures of it.

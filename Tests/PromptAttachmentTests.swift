@@ -1,6 +1,7 @@
 import AppKit
-import Testing
 import ClaudeEngine
+import Testing
+import TheseusCore
 
 struct PromptAttachmentTests {
   @Test func filesSendAsPathsRelativeToTheProject() {

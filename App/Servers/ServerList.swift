@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// One launch.json configuration as the servers popover shows it.
 struct ServerListRow: Equatable, Identifiable {

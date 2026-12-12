@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 extension NSToolbarItem.Identifier {
   static let newConversation = NSToolbarItem.Identifier("newConversation")

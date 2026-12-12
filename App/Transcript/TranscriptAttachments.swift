@@ -2,6 +2,7 @@ import AppKit
 import CryptoKit
 import ImageIO
 import Quartz
+import TheseusCore
 import UniformTypeIdentifiers
 
 /// A view in the transcript whose colors follow whether its window is main.

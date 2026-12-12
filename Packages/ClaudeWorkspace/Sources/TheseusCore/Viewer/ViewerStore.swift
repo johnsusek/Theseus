@@ -1,0 +1,81 @@
+import Foundation
+
+/// What a conversation's Viewer keeps across launches: what the user opened, and the open tabs apart from the
+/// pinned ones, which every Viewer in the project shares.
+public struct ViewerState: Codable, Equatable {
+  public var opened: [ViewerEntry] = []
+  /// The open tabs in order, the start page's by its id alone.
+  public var tabs: [ViewerEntry] = []
+  public var selection: String?
+
+  public init(opened: [ViewerEntry] = [], tabs: [ViewerEntry] = [], selection: String? = nil) {
+    self.opened = opened
+    self.tabs = tabs
+    self.selection = selection
+  }
+}
+
+/// Each conversation's Viewer state, by session id, and each project's pinned tabs, by its path, in files beside the workspace's records.
+@MainActor
+public final class ViewerStore {
+  /// Posted when a project's pinned tabs change, for its Viewers to show them.
+  public static let pinsChanged = Notification.Name("ViewerPinsChanged")
+  /// Posted when a conversation's tabs change, for the start pages that list other conversations' tabs.
+  public static let tabsChanged = Notification.Name("ViewerTabsChanged")
+  private let file: URL
+  private let pinsFile: URL
+  private var states: [String: ViewerState] = [:]
+  private var pins: [String: [ViewerEntry]] = [:]
+
+  public init(directory: URL) {
+    file = directory.appending(path: "viewer-tabs.json")
+    pinsFile = directory.appending(path: "viewer-pins.json")
+    states = read(file) ?? [:]
+    pins = read(pinsFile) ?? [:]
+  }
+
+  /// A project's pinned tabs in order.
+  public func pinned(in project: URL) -> [ViewerEntry] { pins[project.path] ?? [] }
+
+  public func setPinned(_ entries: [ViewerEntry], in project: URL) {
+    guard entries != pinned(in: project) else { return }
+
+    pins[project.path] = entries.isEmpty ? nil : entries
+    write(pins, to: pinsFile)
+    NotificationCenter.default.post(name: Self.pinsChanged, object: self)
+  }
+
+  private func read<Value: Decodable>(_ url: URL) -> Value? {
+    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+
+    do {
+      return try JSONDecoder().decode(Value.self, from: Data(contentsOf: url))
+    } catch {
+      log.error("Could not read the Viewer's tabs at \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
+  public subscript(session: String) -> ViewerState? {
+    get { states[session] }
+    set {
+      guard newValue != states[session] else { return }
+
+      states[session] = newValue
+      write(states, to: file)
+      NotificationCenter.default.post(name: Self.tabsChanged, object: self)
+    }
+  }
+
+  private func write(_ value: some Encodable, to url: URL) {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+
+    do {
+      try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try encoder.encode(value).write(to: url, options: .atomic)
+    } catch {
+      log.error("Could not save the Viewer's tabs to \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+  }
+}

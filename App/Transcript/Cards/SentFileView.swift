@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// A file SendUserFile attached, drawn like a file in the Finder: its icon, name, kind and size. It drags out as the file itself,
 /// a double-click opens it, and its menu has the transcript's file commands and Copy.

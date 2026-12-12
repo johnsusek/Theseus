@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import Triggers
 
 /// An approved trigger, by its file's path, for Shortcuts and Spotlight.
 struct TriggerEntity: AppEntity {

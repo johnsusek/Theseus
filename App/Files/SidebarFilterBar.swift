@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// A filter bar's filter: a pull-down menu of filters, or one button that turns a single filter on and off.
 enum SidebarFilter {

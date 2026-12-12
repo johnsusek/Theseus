@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import TheseusCore
 
 /// Fills the History menu below its commands: the projects last active, the newest conversations of every project, and a submenu for
 /// each earlier day of the last week. A search field above the commands narrows the rows to the conversations matching it.

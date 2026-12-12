@@ -1,5 +1,6 @@
 import AppKit
 import Quartz
+import TheseusCore
 
 /// A Quick Look view belongs to one file in one window. Once closed, it cannot accept another item.
 final class ViewerQuickLookView: NSView {

@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import TheseusCore
 
 /// A project window's bottom panel: the servers of the conversation's project that have run and the window's terminals as rows, the
 /// one whose output shows, and whether the panel is on screen. Hiding it stops nothing, and it hides when its last row goes.

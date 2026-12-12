@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import TheseusCore
 
 /// A conversation's favorites: the menu items that pick, save and edit them.
 extension ConversationController {

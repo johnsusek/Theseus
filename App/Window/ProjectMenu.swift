@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// A project's status strip: its marks, one per slot, in an image `slots` slots wide, so every item of one menu has the same width
 /// and the names line up. Nil when no item of the menu has a mark.

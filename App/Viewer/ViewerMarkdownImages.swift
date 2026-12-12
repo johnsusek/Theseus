@@ -1,5 +1,6 @@
 import AppKit
 import MarkdownEngine
+import TheseusCore
 
 final class ViewerMarkdownImages: @unchecked Sendable {
   struct Provider: EmbeddedImageProvider {

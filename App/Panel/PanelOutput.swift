@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// The selected row's output: a server's last lines, selectable and following new output while scrolled to the end, or a terminal.
 final class PanelOutput: NSView {

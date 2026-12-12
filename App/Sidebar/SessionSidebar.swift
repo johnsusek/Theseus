@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 import QuartzCore
+import TheseusCore
 
 /// A sidebar section's header row. One object per title, so the outline view sees the same item across reloads.
 private final class SidebarHeader {

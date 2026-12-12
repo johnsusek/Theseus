@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TheseusCore
 
 @MainActor
 @Suite struct WidgetGuideTests {

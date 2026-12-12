@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import TheseusCore
 
 /// A sheet listing the favorites: drag to reorder, Delete to remove. Changes save as they are made.
 @MainActor

@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// The projects column: one row per project the window holds, in the window's order, the one on screen selected, over a + button
 /// that opens a folder. A click or an arrow key shows the picked project; a row's context menu acts on its project.

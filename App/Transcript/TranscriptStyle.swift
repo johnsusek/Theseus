@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import TheseusCore
 
 extension NSAttributedString.Key {
   /// A `DecorationValue`, on a paragraph the layout draws something behind.

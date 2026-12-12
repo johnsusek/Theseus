@@ -2,6 +2,7 @@ import AppKit
 import StatsSnapshot
 import SwiftUI
 import Testing
+import TheseusCore
 
 /// Renders each widget view at each size it supports, light and dark, from the sample snapshot into `build/widget-shots`, with a
 /// numbered contact sheet. The system's own vibrant and accented looks only show on a real desktop.

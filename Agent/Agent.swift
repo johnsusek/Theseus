@@ -1,7 +1,8 @@
 import Foundation
 import IOKit.pwr_mgt
-import UserNotifications
 import os
+import Triggers
+import UserNotifications
 
 let log = Logger(subsystem: "net.johnsolo.Theseus", category: "agent")
 

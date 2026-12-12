@@ -1,5 +1,6 @@
 import AppKit
 import FolderKit
+import Triggers
 
 /// The trigger row's menu commands. Each menu item carries the trigger file's path.
 extension ProjectWindowController {

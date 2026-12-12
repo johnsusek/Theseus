@@ -1,5 +1,6 @@
 import AppKit
 import TabKit
+import TheseusCore
 import WebKit
 
 /// The Viewer's view in the window's right panel: the selected page or file, or the start page. Its

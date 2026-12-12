@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 struct MarkdownStyle: Hashable {
   var font = NSFont.systemFont(ofSize: 15)

@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import TheseusCore
 
 /// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
 struct MeterRow: Equatable {
@@ -121,81 +122,4 @@ struct PlanMeter {
 
     return limit.group == "weekly" ? String(localized: .planUsageWeeklyAll) : limit.kind
   }
-}
-
-/// What the running turn is doing: waiting on a permission request, else retrying a failed request until a reply streams, else the CLI's own summary unless it quotes
-/// the running command, else the running tool call, else the agents it waits for, else "Thinking". A session whose reply has ended stays busy while its background agents run.
-func activityLine(summary: String?, isWaiting: Bool, isStreaming: Bool = false, transcript: Transcript) -> String {
-  if isWaiting { return String(localized: .activityWaitingForApproval) }
-
-  if !isStreaming, let last = transcript.messages.last, last.raw["subtype"]?.string == "api_retry", let attempt = last.raw["attempt"]?.int, let limit = last.raw["max_retries"]?.int {
-    return String(localized: .activityRetrying(attempt: attempt, limit: limit))
-  }
-
-  let running = transcript.turns.last?.toolCallIds.reversed().lazy.compactMap { transcript.toolCall($0) }.first { $0.status == .running }
-
-  // The CLI's summary sometimes quotes the running command verbatim; the call's own line reads better then.
-  let quoted = String((running?.input["command"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(20))
-
-  if let summary, !summary.isEmpty, quoted.count < 8 || !summary.contains(quoted) { return summary }
-
-  if let running { return toolActivity(running.name, input: running.input) }
-
-  let agents = transcript.tasks.count { $0.kind == .agent && $0.status.isActive }
-
-  if agents > 0 { return agents == 1 ? String(localized: .activityWaitingForAgent) : String(localized: .activityWaitingForAgents(count: agents)) }
-
-  return String(localized: .activityThinking)
-}
-
-/// The name a model goes by in the row. The CLI's default entry is "Default (recommended)", so it takes the name of the model it resolves to.
-func modelName(_ model: InitializeInfo.Model?, id: String?, among models: [InitializeInfo.Model]) -> String {
-  guard let model else { return id ?? String(localized: .modelUnknown) }
-
-  guard model.value == "default" else { return model.displayName }
-
-  return models.first { $0.value != "default" && $0.resolvedModel == model.resolvedModel }?.displayName ?? model.displayName
-}
-
-func effortName(_ level: String) -> String {
-  level == "xhigh" ? String(localized: .effortExtraHigh) : level.capitalized
-}
-
-func modeName(_ mode: PermissionMode) -> String {
-  switch mode {
-  case .default: String(localized: .modeAsk)
-  case .acceptEdits: String(localized: .modeAcceptEdits)
-  case .plan: String(localized: .modePlan)
-  case .auto: String(localized: .modeAuto)
-  case .bypassPermissions: String(localized: .modeBypassPermissions)
-  case .dontAsk: String(localized: .modeDontAsk)
-  default: mode.rawValue
-  }
-}
-
-/// "18.2k tokens", or the bare count under a thousand.
-func tokenCount(_ tokens: Int, locale: Locale) -> String {
-  String(localized: .statusTokens(count: shortCount(tokens, locale: locale)))
-}
-
-/// "999", "54.8k", "200k", "1M": a count to at most one decimal.
-func shortCount(_ count: Int, locale: Locale) -> String {
-  let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1)).locale(locale)
-
-  if count < 1000 { return "\(count)" }
-
-  if count < 1_000_000 { return (Double(count) / 1000).formatted(style) + "k" }
-
-  return (Double(count) / 1_000_000).formatted(style) + "M"
-}
-
-/// How long an agent has run: "48s", "2m 04s", "1h 02m".
-func elapsedText(_ seconds: Int) -> String {
-  let minutes = seconds / 60
-
-  if minutes == 0 { return "\(seconds)s" }
-
-  if minutes < 60 { return "\(minutes)m " + String(format: "%02ds", seconds % 60) }
-
-  return "\(minutes / 60)h " + String(format: "%02dm", minutes % 60)
 }

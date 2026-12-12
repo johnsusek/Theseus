@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import TheseusCore
 
 /// The projects popover: every project with its folder icon and unread count, a check on the window's own, its rows acting like a
 /// menu's items. The filter field keeps the keyboard: arrows move the

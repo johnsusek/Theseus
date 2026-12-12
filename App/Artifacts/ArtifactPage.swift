@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 import WebKit
 
 /// The Artifacts window's page: the picked artifact served on its localhost port, or why it could not be served.

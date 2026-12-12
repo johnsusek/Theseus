@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import TheseusCore
 
 /// A project's sidebar filters and transcript level, shared by its windows and remembered across launches.
 @MainActor @Observable

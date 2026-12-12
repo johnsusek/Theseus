@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import TheseusCore
 
 /// Turns one element into the attributed text the transcript holds for it.
 @MainActor
@@ -121,7 +122,7 @@ struct TranscriptRenderer {
       return detail(blocks, inset: inset)
     case .shell(let command, let output):
       var lines = output.isEmpty ? ["No output"] : output.components(separatedBy: "\n")
-      let language = output.isEmpty ? nil : CodeHighlighter.language(ofOutput: output)
+      let language = output.isEmpty ? nil : codeLanguage(ofOutput: output)
 
       if lines.count > 16 { lines = lines.prefix(16) + ["\u{2026} \((lines.count - 16).formatted()) more lines"] }
 
@@ -504,7 +505,7 @@ struct TranscriptRenderer {
       case .output(let text, let language):
         added = codeLines(text.components(separatedBy: "\n"), language: language, inset: inset, color: .labelColor)
       case .diff(let lines, let file):
-        added = diffLines(lines, language: file.flatMap(CodeHighlighter.language(ofFile:)), inset: inset)
+        added = diffLines(lines, language: file.flatMap(codeLanguage(ofFile:)), inset: inset)
 
         // The file's name heads its patch, with the patch's usual gap under it.
         if let file, !added.isEmpty {
@@ -609,14 +610,6 @@ struct TranscriptRenderer {
     }
   }
 }
-
-/// Starts the toggle id of a row whose click shows its file in the Viewer, before the file's path.
-let openFilePrefix = "open-file:"
-let openAgentPrefix = "open-agent:"
-/// A link to the session a prompt @-mentions, by its title.
-let sessionLinkScheme = "theseus-session"
-/// The scheme of a link that toggles the element id after it, as a reply's `<details>` summary does.
-let toggleScheme = "theseus-toggle"
 
 /// The room between a row's verb and what it acted on, past the space between them.
 private let targetGap: CGFloat = 3

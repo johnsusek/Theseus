@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import TheseusCore
 
 @MainActor
 struct CodeHighlighterTests {
@@ -21,18 +22,18 @@ struct CodeHighlighterTests {
   }
 
   @Test func filesAreKnownByExtensionOrAlias() {
-    #expect(CodeHighlighter.language(ofFile: "/tmp/a.py") == "py")
-    #expect(CodeHighlighter.language(ofFile: "Theseus.h") == "objectivec")
-    #expect(CodeHighlighter.language(ofFile: "Makefile") == nil)
+    #expect(codeLanguage(ofFile: "/tmp/a.py") == "py")
+    #expect(codeLanguage(ofFile: "Theseus.h") == "objectivec")
+    #expect(codeLanguage(ofFile: "Makefile") == nil)
     #expect(colored("def run():\n  pass", "py").attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor != .labelColor)
   }
 
   @Test func outputsReadAsJSONDiffXMLOrOutput() {
-    #expect(CodeHighlighter.language(ofOutput: "  {\"a\": [1, 2]}\n") == "json")
-    #expect(CodeHighlighter.language(ofOutput: "[1/3] Compiling [debug]") == "output")
-    #expect(CodeHighlighter.language(ofOutput: "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b") == "diff")
-    #expect(CodeHighlighter.language(ofOutput: "<?xml version=\"1.0\"?><plist/>") == "xml")
-    #expect(CodeHighlighter.language(ofOutput: "\n") == nil)
+    #expect(codeLanguage(ofOutput: "  {\"a\": [1, 2]}\n") == "json")
+    #expect(codeLanguage(ofOutput: "[1/3] Compiling [debug]") == "output")
+    #expect(codeLanguage(ofOutput: "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b") == "diff")
+    #expect(codeLanguage(ofOutput: "<?xml version=\"1.0\"?><plist/>") == "xml")
+    #expect(codeLanguage(ofOutput: "\n") == nil)
   }
 
   @Test func codeIsColoredAndPlainTextKeepsItsColor() {

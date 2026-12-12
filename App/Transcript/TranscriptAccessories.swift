@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// A small borderless symbol button for the transcript's code blocks and turn footers.
 @MainActor

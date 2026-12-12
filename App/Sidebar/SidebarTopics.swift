@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import Observation
+import TheseusCore
 
 /// Topic names for the sidebar's Topics grouping, which Haiku picks and this keeps on disk by session id.
 @MainActor @Observable

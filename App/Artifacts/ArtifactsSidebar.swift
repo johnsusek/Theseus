@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// The Artifacts window's source list: a search field over the artifacts found in the projects, or a line saying there are none.
 final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate, NSMenuDelegate {

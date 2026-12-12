@@ -1,6 +1,7 @@
+import ClaudeEngine
 import Foundation
 import Testing
-import ClaudeEngine
+import TheseusCore
 
 struct StatusModelTests {
   let english = Locale(identifier: "en_US")

@@ -1,72 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "activity.retrying": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API error, retrying (%(attempt)lld of %(limit)lld)"
-          }
-        }
-      }
-    },
-    "activity.thinking": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thinking"
-          }
-        }
-      }
-    },
-    "activity.waitingForAgent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for an agent"
-          }
-        }
-      }
-    },
-    "activity.waitingForAgents": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for %(count)lld agents"
-          }
-        }
-      }
-    },
-    "activity.waitingForApproval": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for approval"
-          }
-        }
-      }
-    },
-    "agent.thinking": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thinking"
-          }
-        }
-      }
-    },
     "agents.stop": {
       "extractionState": "manual",
       "localizations": {
@@ -705,28 +639,6 @@
         }
       }
     },
-    "date.minutesAgo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(minutes)lld min ago"
-          }
-        }
-      }
-    },
-    "date.now": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Now"
-          }
-        }
-      }
-    },
     "date.today": {
       "extractionState": "manual",
       "localizations": {
@@ -745,17 +657,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yesterday"
-          }
-        }
-      }
-    },
-    "effort.extraHigh": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extra High"
           }
         }
       }
@@ -859,17 +760,6 @@
         }
       }
     },
-    "files.added": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Added"
-          }
-        }
-      }
-    },
     "files.changedOnly": {
       "extractionState": "manual",
       "localizations": {
@@ -881,17 +771,6 @@
         }
       }
     },
-    "files.deleted": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deleted"
-          }
-        }
-      }
-    },
     "files.duplicate": {
       "extractionState": "manual",
       "localizations": {
@@ -899,17 +778,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duplicate"
-          }
-        }
-      }
-    },
-    "files.edited": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edited"
           }
         }
       }
@@ -965,17 +833,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename"
-          }
-        }
-      }
-    },
-    "files.renamed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Renamed"
           }
         }
       }
@@ -1537,17 +1394,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Back"
-          }
-        }
-      }
-    },
-    "menu.history.earlierToday": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Earlier Today"
           }
         }
       }
@@ -2674,39 +2520,6 @@
         }
       }
     },
-    "mode.acceptEdits": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accept Edits"
-          }
-        }
-      }
-    },
-    "mode.ask": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask"
-          }
-        }
-      }
-    },
-    "mode.auto": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto"
-          }
-        }
-      }
-    },
     "mode.bypass": {
       "extractionState": "manual",
       "localizations": {
@@ -2714,50 +2527,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bypass"
-          }
-        }
-      }
-    },
-    "mode.bypassPermissions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bypass Permissions"
-          }
-        }
-      }
-    },
-    "mode.dontAsk": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Don't Ask"
-          }
-        }
-      }
-    },
-    "mode.plan": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan"
-          }
-        }
-      }
-    },
-    "model.unknown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unknown Model"
           }
         }
       }
@@ -2824,358 +2593,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Running"
-          }
-        }
-      }
-    },
-    "permission.allow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow"
-          }
-        }
-      }
-    },
-    "permission.bash.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run this command?"
-          }
-        }
-      }
-    },
-    "permission.deny": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deny"
-          }
-        }
-      }
-    },
-    "permission.edit.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit %(file)@?"
-          }
-        }
-      }
-    },
-    "permission.mode.another": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "another mode"
-          }
-        }
-      }
-    },
-    "permission.mode.switch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch"
-          }
-        }
-      }
-    },
-    "permission.mode.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch to %(mode)@?"
-          }
-        }
-      }
-    },
-    "permission.plan.approve": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Approve"
-          }
-        }
-      }
-    },
-    "permission.plan.keepPlanning": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep Planning"
-          }
-        }
-      }
-    },
-    "permission.plan.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Approve this plan?"
-          }
-        }
-      }
-    },
-    "permission.rule.allCommands": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "all commands"
-          }
-        }
-      }
-    },
-    "permission.rule.allEdits": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "all edits"
-          }
-        }
-      }
-    },
-    "permission.rule.editsIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "edits in %(folder)@"
-          }
-        }
-      }
-    },
-    "permission.rule.fetching": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "fetching %(domain)@"
-          }
-        }
-      }
-    },
-    "permission.rule.fetchingPages": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "fetching pages"
-          }
-        }
-      }
-    },
-    "permission.rule.reading": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "reading %(folder)@"
-          }
-        }
-      }
-    },
-    "permission.rule.readingFiles": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "reading files"
-          }
-        }
-      }
-    },
-    "permission.suggestion.access": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "access to %(folders)@"
-          }
-        }
-      }
-    },
-    "permission.suggestion.allEdits": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow all edits this session"
-          }
-        }
-      }
-    },
-    "permission.suggestion.allow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "allow"
-          }
-        }
-      }
-    },
-    "permission.suggestion.askBefore": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ask before"
-          }
-        }
-      }
-    },
-    "permission.suggestion.cliArg": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(verb)@ %(what)@"
-          }
-        }
-      }
-    },
-    "permission.suggestion.deny": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "deny"
-          }
-        }
-      }
-    },
-    "permission.suggestion.everyProject": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Always %(verb)@ %(what)@ in every project"
-          }
-        }
-      }
-    },
-    "permission.suggestion.other": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save the suggested permission change"
-          }
-        }
-      }
-    },
-    "permission.suggestion.project": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Always %(verb)@ %(what)@ in %(project)@"
-          }
-        }
-      }
-    },
-    "permission.suggestion.session": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(verb)@ %(what)@ this session"
-          }
-        }
-      }
-    },
-    "permission.suggestion.skipPrompts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skip permission prompts this session"
-          }
-        }
-      }
-    },
-    "permission.suggestion.switchMode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch to %(mode)@ mode"
-          }
-        }
-      }
-    },
-    "permission.tool.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow %(tool)@?"
-          }
-        }
-      }
-    },
-    "permission.write.create": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create %(file)@?"
-          }
-        }
-      }
-    },
-    "permission.write.replace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Replace %(file)@?"
           }
         }
       }
@@ -3330,17 +2747,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open…"
-          }
-        }
-      }
-    },
-    "project.scratch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scratch"
           }
         }
       }
@@ -3840,39 +3246,6 @@
         }
       }
     },
-    "server.result.exit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exit %(code)lld after %(time)@"
-          }
-        }
-      }
-    },
-    "server.result.quit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quit after %(time)@"
-          }
-        }
-      }
-    },
-    "server.result.running": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Running for %(time)@"
-          }
-        }
-      }
-    },
     "server.runningCount": {
       "extractionState": "manual",
       "localizations": {
@@ -3928,39 +3301,6 @@
         }
       }
     },
-    "server.status.quit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(server)@ quit"
-          }
-        }
-      }
-    },
-    "server.status.quitMany": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(count)lld servers quit"
-          }
-        }
-      }
-    },
-    "server.status.starting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starting %(servers)@…"
-          }
-        }
-      }
-    },
     "server.stop": {
       "extractionState": "manual",
       "localizations": {
@@ -3990,61 +3330,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stopped"
-          }
-        }
-      }
-    },
-    "session.askingQuestion": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asking a question"
-          }
-        }
-      }
-    },
-    "session.exitCode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exited with code %(code)lld"
-          }
-        }
-      }
-    },
-    "session.lastTurnFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The last turn failed"
-          }
-        }
-      }
-    },
-    "session.runCommand": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Run “%(command)@”?"
-          }
-        }
-      }
-    },
-    "session.waitingElsewhere": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting elsewhere"
           }
         }
       }
@@ -4555,17 +3840,6 @@
         }
       }
     },
-    "status.needsInput": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Needs Input"
-          }
-        }
-      }
-    },
     "status.running": {
       "extractionState": "manual",
       "localizations": {
@@ -4573,39 +3847,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Running"
-          }
-        }
-      }
-    },
-    "status.stopped": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stopped"
-          }
-        }
-      }
-    },
-    "status.tokens": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(count)@ tokens"
-          }
-        }
-      }
-    },
-    "status.unread": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unread"
           }
         }
       }
@@ -4973,28 +4214,6 @@
         }
       }
     },
-    "transcript.modeSwitched": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switched to %(mode)@"
-          }
-        }
-      }
-    },
-    "transcript.modelDeclined": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The model declined this request"
-          }
-        }
-      }
-    },
     "transcript.runInTerminal": {
       "extractionState": "manual",
       "localizations": {
@@ -5057,17 +4276,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show or Hide “%(sentence)@”"
-          }
-        }
-      }
-    },
-    "transcript.writesLost": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The disk is full, so this session's transcript is missing recent messages"
           }
         }
       }
@@ -5266,105 +4474,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "new-trigger.md"
-          }
-        }
-      }
-    },
-    "trigger.outcome.blocked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Blocked"
-          }
-        }
-      }
-    },
-    "trigger.outcome.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failed"
-          }
-        }
-      }
-    },
-    "trigger.outcome.running": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Running"
-          }
-        }
-      }
-    },
-    "trigger.outcome.skipped": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skipped"
-          }
-        }
-      }
-    },
-    "trigger.outcome.succeeded": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done"
-          }
-        }
-      }
-    },
-    "trigger.problem.badValue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bad %(key)@: %(value)@"
-          }
-        }
-      }
-    },
-    "trigger.problem.missingKey": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Missing %(key)@"
-          }
-        }
-      }
-    },
-    "trigger.problem.noFrontmatter": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No frontmatter"
-          }
-        }
-      }
-    },
-    "trigger.problem.unreadable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Can't read the file"
           }
         }
       }
@@ -5600,39 +4709,6 @@
         }
       }
     },
-    "viewer.editor.changedOnDisk": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The file changed on disk. Your unsaved edits are still in Viewer."
-          }
-        }
-      }
-    },
-    "viewer.editor.readOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This file is read-only."
-          }
-        }
-      }
-    },
-    "viewer.editor.unsupported": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only UTF-8 text files can be edited."
-          }
-        }
-      }
-    },
     "viewer.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -5706,17 +4782,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Attached"
-          }
-        }
-      }
-    },
-    "viewer.home.attachedImage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attached Image"
           }
         }
       }

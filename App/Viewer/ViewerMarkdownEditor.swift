@@ -2,6 +2,7 @@ import AppKit
 import MarkdownEngine
 import MarkdownEngineCodeBlocks
 import SwiftUI
+import TheseusCore
 
 /// Edits Markdown with live styling. The engine is a SwiftUI view, so the text lives in a model its hosting view watches.
 final class ViewerMarkdownEditor: NSView, ViewerEditorView {

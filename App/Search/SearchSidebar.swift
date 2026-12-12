@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// The sidebar's Search list: every result of the toolbar field's query, a conversation's matching turns under it with their snippets,
 /// in this project or all projects. Option-clicking a disclosure triangle opens or closes every conversation.

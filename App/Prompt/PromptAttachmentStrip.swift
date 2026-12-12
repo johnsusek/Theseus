@@ -1,5 +1,6 @@
 import AppKit
 import QuickLookThumbnailing
+import TheseusCore
 
 /// The draft's attachments as a row of tiles across the top of the prompt, each with a button that removes it.
 final class PromptAttachmentStrip: NSView {

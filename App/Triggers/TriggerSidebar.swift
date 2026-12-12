@@ -1,4 +1,5 @@
 import AppKit
+import Triggers
 
 /// A project window's triggers list: each trigger file with its state and its latest runs under it, or a line saying there are none.
 /// A click on a trigger shows its file; a click on a run opens the run's session.

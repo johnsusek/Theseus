@@ -1,6 +1,7 @@
 import AppKit
 import FolderKit
 import Quartz
+import TheseusCore
 
 /// The start page: the project's servers, what the transcript showed and linked to, the tabs open in the project's other
 /// conversations, and the images its tools returned and its prompts attached, as icons with one line under them in a section each,

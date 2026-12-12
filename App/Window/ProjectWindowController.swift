@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import TheseusCore
 import WebKit
 
 /// A project window: the session sidebar, one conversation beside it, and that conversation's Viewer at the right. Picking a session

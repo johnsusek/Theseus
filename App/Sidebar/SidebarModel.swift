@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeWorkspace
 import Observation
+import TheseusCore
 
 enum SidebarStatus: Int, CaseIterable, Codable {
   case waiting, working, unread, idle

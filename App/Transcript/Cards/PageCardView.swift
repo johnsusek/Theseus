@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// A page `preview_start` opened: the picture of it its call returned, over its site, with a button that shows the page in the Viewer.
 final class PageCardView: NSView, CardContent {

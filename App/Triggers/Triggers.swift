@@ -1,6 +1,8 @@
 import AppKit
 import Observation
 import ServiceManagement
+import TheseusCore
+import Triggers
 
 /// A trigger file as a project's sidebar lists it.
 struct TriggerItem: Equatable {
@@ -141,15 +143,4 @@ final class Triggers {
 
 extension TriggerItem.State {
   var canRun: Bool { self == .approved || self == .paused }
-}
-
-extension TriggerFile.Problem: LocalizedError {
-  var errorDescription: String? {
-    switch self {
-    case .noFrontmatter: String(localized: .triggerProblemNoFrontmatter)
-    case .unreadable: String(localized: .triggerProblemUnreadable)
-    case .missingKey(let key): String(localized: .triggerProblemMissingKey(key: key))
-    case .badValue(let key, let value): String(localized: .triggerProblemBadValue(key: key, value: value))
-    }
-  }
 }

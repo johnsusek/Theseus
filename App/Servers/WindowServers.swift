@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import TheseusCore
 
 /// A project window's dev servers, for the project of the conversation on screen. The Servers menu, the toolbar's servers popover and
 /// the bottom panel act through it; swapping conversations swaps the project and stops nothing.

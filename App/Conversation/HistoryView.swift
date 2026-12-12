@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import TheseusCore
 
 /// Return opens the selected session, or opens or closes the selected day. Esc leaves the history.
 /// Rows run edge to edge with the chevron near the left edge, and sessions line up with their day instead of indenting under it.

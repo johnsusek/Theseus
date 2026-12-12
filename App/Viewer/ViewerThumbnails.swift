@@ -1,5 +1,6 @@
 import AppKit
 import QuickLookThumbnailing
+import TheseusCore
 
 /// The pictures of a Viewer's items: a page's latest snapshot, or the picture its `preview_start` call returned until the page has
 /// loaded here; a file's Quick Look thumbnail.

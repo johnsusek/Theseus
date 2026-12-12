@@ -2,6 +2,7 @@ import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
 import Observation
+import TheseusCore
 
 /// One conversation, shown in its project's window beside the sidebar while it is the window's current one.
 final class ConversationController: NSObject, NSMenuItemValidation, RowRequestActions {

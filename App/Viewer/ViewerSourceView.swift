@@ -1,5 +1,6 @@
 import AppKit
 import Highlighter
+import TheseusCore
 
 /// AppKit owns the selection, input and undo history. Syntax colors only change text attributes.
 final class ViewerSourceView: NSScrollView, NSTextViewDelegate {

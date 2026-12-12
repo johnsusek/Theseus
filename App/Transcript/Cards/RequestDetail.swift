@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeEngine
+import TheseusCore
 
 /// A request in full, in the popover on its row: the transcript's permission card for a permission or a plan, a form for questions.
 /// None of its controls answers on Esc, which only closes the popover.

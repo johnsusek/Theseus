@@ -1,4 +1,5 @@
 import AppKit
+import Triggers
 
 /// A trigger's sidebar row. One object per file, so the outline sees the same item across reloads.
 final class TriggerRow {

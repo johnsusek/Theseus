@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// Where a Viewer's view sits. Shown, it fills the right panel of the conversation's window while that conversation is on screen;
 /// otherwise it is in a window kept off screen, so pages always have a size.

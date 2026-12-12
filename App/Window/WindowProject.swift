@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import TheseusCore
 
 /// A project as one window holds it: its sidebar lists, filters and git watch. A window keeps one per project it holds, so a project
 /// that is not on screen keeps its list, selection, scroll position and filter text.

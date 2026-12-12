@@ -87,7 +87,13 @@ scripts/install.sh
 xcodebuild -project Theseus.xcodeproj -scheme Theseus -destination 'platform=macOS' test
 ```
 
-The `TheseusTests` target compiles the transcript, Markdown, sidebar and project menu models straight into the test bundle, so the tests run without launching the app or a CLI.
+The `TheseusTests` target covers the AppKit side: the transcript renderer, Markdown, the Viewer and the sidebar model. It runs without launching the app or a CLI.
+
+Logic that needs no UI framework lives in the `TheseusCore` and `Triggers` targets of `Packages/ClaudeWorkspace`, and its tests run without Xcode:
+
+```bash
+swift test --package-path Packages/ClaudeWorkspace --filter "TheseusCoreTests|TriggersTests"
+```
 
 ## License
 

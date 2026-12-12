@@ -1,0 +1,129 @@
+import Foundation
+
+/// The files Theseus and its agent share in `~/Library/Application Support/Theseus/Triggers`: the registry Theseus writes, each
+/// trigger's run log the agent writes, and the requests either side drops for a run.
+public struct TriggerStore: Sendable {
+  public let folder: URL
+
+  public static let standard = TriggerStore(folder: URL.applicationSupportDirectory.appending(path: "Theseus/Triggers", directoryHint: .isDirectory))
+
+  public var registryFile: URL { folder.appending(path: "registry.json") }
+  public var requestsFolder: URL { folder.appending(path: "requests", directoryHint: .isDirectory) }
+  public var runsFolder: URL { folder.appending(path: "runs", directoryHint: .isDirectory) }
+
+  /// A trigger's run log, named by a hash of its file's path.
+  public func runsFile(_ path: String) -> URL { runsFolder.appending(path: TriggerFile.hash(Data(path.utf8)).prefix(16) + ".json") }
+
+  public func readRegistry() -> TriggerRegistry { read(registryFile) ?? TriggerRegistry() }
+
+  public func writeRegistry(_ registry: TriggerRegistry) throws { try write(registry, to: registryFile) }
+
+  public func readRuns(_ path: String) -> [TriggerRun] { read(runsFile(path)) ?? [] }
+
+  public func writeRuns(_ runs: [TriggerRun], for path: String) throws { try write(runs, to: runsFile(path)) }
+
+  /// Asks the agent to run the trigger at `path` now.
+  public func requestRun(_ path: String) throws {
+    try write(TriggerRequest(path: path), to: requestsFolder.appending(path: UUID().uuidString + ".json"))
+  }
+
+  /// Takes every waiting request, oldest first, removing each file.
+  public func takeRequests() -> [TriggerRequest] {
+    let files = (try? FileManager.default.contentsOfDirectory(at: requestsFolder, includingPropertiesForKeys: [.creationDateKey])) ?? []
+    let dated = files.filter { $0.pathExtension == "json" }.map { ($0, (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast) }
+
+    return dated.sorted { $0.1 < $1.1 }.compactMap { file, _ in
+      let request: TriggerRequest? = read(file)
+      try? FileManager.default.removeItem(at: file)
+      return request
+    }
+  }
+
+  private func read<Value: Decodable>(_ url: URL) -> Value? {
+    guard let data = try? Data(contentsOf: url) else { return nil }
+
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    return try? decoder.decode(Value.self, from: data)
+  }
+
+  private func write(_ value: some Encodable, to url: URL) throws {
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .iso8601
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+    try encoder.encode(value).write(to: url, options: .atomic)
+  }
+
+  public init(folder: URL) {
+    self.folder = folder
+  }
+}
+
+/// What Theseus has approved: each trigger file with the hash it had when approved, the ones paused, and the switch that pauses all.
+public struct TriggerRegistry: Codable, Equatable, Sendable {
+  public struct Entry: Codable, Equatable, Sendable {
+    public var hash: String
+    public var approvedAt: Date
+    public var paused = false
+
+    public init(hash: String, approvedAt: Date, paused: Bool = false) {
+      self.hash = hash
+      self.approvedAt = approvedAt
+      self.paused = paused
+    }
+  }
+
+  public var pausedAll = false
+  /// Approved triggers by file path.
+  public var triggers: [String: Entry] = [:]
+
+  public init(pausedAll: Bool = false, triggers: [String: Entry] = [:]) {
+    self.pausedAll = pausedAll
+    self.triggers = triggers
+  }
+}
+
+public struct TriggerRequest: Codable, Equatable, Sendable {
+  public var path: String
+
+  public init(path: String) {
+    self.path = path
+  }
+}
+
+/// One run of a trigger, newest last in its log.
+public struct TriggerRun: Codable, Equatable, Sendable {
+  public enum Outcome: String, Codable, Sendable {
+    case running, succeeded, skipped, failed, blocked
+  }
+
+  public enum Cause: String, Codable, Sendable {
+    case schedule, file, request
+  }
+
+  public var id = UUID()
+  public var cause: Cause
+  /// The schedule time a scheduled run covers.
+  public var scheduledFor: Date?
+  public var started: Date
+  public var ended: Date?
+  public var outcome: Outcome
+  public var session: String?
+  /// The model's last reply, the gate's output when it skipped, or what went wrong.
+  public var summary: String?
+
+  /// Runs a log keeps; older ones drop off.
+  public static let kept = 50
+
+  public init(id: UUID = UUID(), cause: Cause, scheduledFor: Date? = nil, started: Date, ended: Date? = nil, outcome: Outcome, session: String? = nil, summary: String? = nil) {
+    self.id = id
+    self.cause = cause
+    self.scheduledFor = scheduledFor
+    self.started = started
+    self.ended = ended
+    self.outcome = outcome
+    self.session = session
+    self.summary = summary
+  }
+}

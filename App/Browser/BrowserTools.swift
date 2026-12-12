@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import TheseusCore
 import UniformTypeIdentifiers
 
 /// The tools that drive the Viewer's pages, served under the names the Claude desktop app gives its own browser's, which the model

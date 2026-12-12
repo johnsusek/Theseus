@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// The prompt, in a glass container: a text view that grows from one line to eight, over the row of the conversation's picks and
 /// its Send or Stop button.

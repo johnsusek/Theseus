@@ -1,0 +1,122 @@
+import CryptoKit
+import Foundation
+
+/// A trigger file: Markdown whose frontmatter names the event and how the run goes, and whose body is the run's prompt.
+public struct TriggerFile: Equatable, Sendable {
+  public enum Event: Equatable, Sendable {
+    case schedule(Schedule)
+    /// Changes inside a file or folder.
+    case file(URL)
+    /// Only Run Now and Shortcuts start it.
+    case manual
+  }
+
+  public enum Problem: Error, Equatable, Sendable {
+    case noFrontmatter
+    case unreadable
+    case missingKey(String)
+    case badValue(key: String, value: String)
+  }
+
+  /// The file's absolute path, which identifies the trigger everywhere.
+  public var path: String
+  public var name: String
+  public var event: Event
+  public var model: String?
+  public var effort: String?
+  public var permissionMode: String
+  public var allow: [String]
+  public var gate: String?
+  public var notify: Bool
+  public var prompt: String
+  /// The project the run works in, the folder holding `.claude/triggers`.
+  public var project: URL { URL(filePath: path).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent() }
+
+  public static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
+
+  public static func read(_ url: URL) throws -> (file: TriggerFile, hash: String) {
+    let data = try Data(contentsOf: url)
+    return (try parse(String(decoding: data, as: UTF8.self), path: url.path), hash(data))
+  }
+
+  /// A new trigger file's text: a daily schedule with every key filled in, and an empty prompt.
+  public static let template = """
+    ---
+    name: New trigger
+    on: schedule
+    every: day
+    at: "09:00"
+    model: opus
+    effort: medium
+    permission-mode: dontAsk
+    allow:
+    notify: false
+    ---
+
+
+    """
+
+  /// The trigger folders of a project.
+  public static func folder(in project: URL) -> URL { project.appending(path: ".claude/triggers", directoryHint: .isDirectory) }
+
+  public static func files(in project: URL) -> [URL] {
+    let urls = (try? FileManager.default.contentsOfDirectory(at: folder(in: project), includingPropertiesForKeys: nil)) ?? []
+    return urls.filter { $0.pathExtension == "md" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+  }
+
+  public static func parse(_ text: String, path: String) throws -> TriggerFile {
+    let lines = text.components(separatedBy: "\n")
+
+    guard lines.first?.trimmingCharacters(in: .whitespaces) == "---", let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" }) else { throw Problem.noFrontmatter }
+
+    var keys: [String: String] = [:]
+
+    for line in lines[1..<end] {
+      guard let colon = line.firstIndex(of: ":"), !line.hasPrefix("#") else { continue }
+
+      let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+      keys[line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()] = value.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    }
+
+    let project = URL(filePath: path).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let event: Event
+
+    switch keys["on"] {
+    case "schedule": event = .schedule(try Schedule(keys))
+    case "file":
+      guard let value = keys["path"], !value.isEmpty else { throw Problem.missingKey("path") }
+
+      let expanded = (value as NSString).expandingTildeInPath
+      event = .file(expanded.hasPrefix("/") ? URL(filePath: expanded) : project.appending(path: expanded))
+    case "manual": event = .manual
+    case nil: throw Problem.missingKey("on")
+    case let other?: throw Problem.badValue(key: "on", value: other)
+    }
+
+    let modes = ["acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan"]
+    let mode = keys["permission-mode"] ?? "dontAsk"
+
+    guard modes.contains(mode) else { throw Problem.badValue(key: "permission-mode", value: mode) }
+
+    let notify = keys["notify"] ?? "false"
+
+    guard ["true", "false"].contains(notify) else { throw Problem.badValue(key: "notify", value: notify) }
+
+    let fallbackName = URL(filePath: path).deletingPathExtension().lastPathComponent
+    let allow = (keys["allow"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    let body = lines[(end + 1)...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+
+    return TriggerFile(path: path, name: keys["name"].flatMap { $0.isEmpty ? nil : $0 } ?? fallbackName, event: event, model: keys["model"], effort: keys["effort"], permissionMode: mode, allow: allow, gate: keys["gate"], notify: notify == "true", prompt: body)
+  }
+}
+
+extension TriggerFile.Problem: LocalizedError {
+  public var errorDescription: String? {
+    switch self {
+    case .noFrontmatter: String(localized: .triggerProblemNoFrontmatter)
+    case .unreadable: String(localized: .triggerProblemUnreadable)
+    case .missingKey(let key): String(localized: .triggerProblemMissingKey(key: key))
+    case .badValue(let key, let value): String(localized: .triggerProblemBadValue(key: key, value: value))
+    }
+  }
+}

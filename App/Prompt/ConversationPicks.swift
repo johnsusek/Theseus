@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import TheseusCore
 
 /// What the prompt's row shows of a conversation's picks, and the menus its pull-downs open.
 extension ConversationController {

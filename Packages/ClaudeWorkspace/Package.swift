@@ -3,19 +3,29 @@ import PackageDescription
 
 let package = Package(
   name: "ClaudeWorkspace",
+  defaultLocalization: "en",
   platforms: [.macOS(.v26)],
   products: [
     .library(name: "ClaudeWorkspace", targets: ["ClaudeWorkspace"]),
+    .library(name: "TheseusCore", targets: ["TheseusCore"]),
+    .library(name: "Triggers", targets: ["Triggers"]),
     .library(name: "StatsSnapshot", targets: ["StatsSnapshot"])
   ],
   dependencies: [
-    .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.11.0")
+    .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.11.0"),
+    .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2")
   ],
   targets: [
     .target(name: "ClaudeWorkspace", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), "StatsSnapshot"]),
+    // Theseus's logic that needs no UI framework, so it builds and tests without the app.
+    .target(name: "TheseusCore", dependencies: ["ClaudeWorkspace", .product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess")], resources: [.process("Localizable.xcstrings")]),
+    // Trigger files and schedules, shared by the app and the agent.
+    .target(name: "Triggers", resources: [.process("Localizable.xcstrings")]),
     // What the desktop widgets draw; Foundation only, so the widget extension links nothing else.
     .target(name: "StatsSnapshot"),
-    .testTarget(name: "ClaudeWorkspaceTests", dependencies: ["ClaudeWorkspace"], resources: [.copy("Fixtures")])
+    .testTarget(name: "ClaudeWorkspaceTests", dependencies: ["ClaudeWorkspace"], resources: [.copy("Fixtures")]),
+    .testTarget(name: "TheseusCoreTests", dependencies: ["TheseusCore"]),
+    .testTarget(name: "TriggersTests", dependencies: ["Triggers"])
   ],
   swiftLanguageModes: [.v6]
 )

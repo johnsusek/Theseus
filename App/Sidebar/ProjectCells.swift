@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// A project's row in the projects popover and the projects column: the folder icon, the name, and the project's status strip at the
 /// trailing edge. The popover adds a check on the window's own project; a second line under the name says what the project's most

@@ -1,6 +1,7 @@
+@testable import ClaudeWorkspace
 import Foundation
 import Testing
-@testable import ClaudeWorkspace
+import TheseusCore
 
 @MainActor
 struct SidebarModelTests {

@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// Holds the conversation and the Viewer, and the bottom panel under both, between the sidebars.
 final class ConversationSlot: NSViewController, NSSplitViewDelegate {

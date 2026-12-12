@@ -1,7 +1,8 @@
 import AppKit
-import CoreSpotlight
 import ClaudeWorkspace
+import CoreSpotlight
 import Sparkle
+import TheseusCore
 import UserNotifications
 
 @MainActor

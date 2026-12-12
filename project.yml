@@ -87,6 +87,10 @@ targets:
       - package: ClaudeEngine
         product: ClaudeEngine
       - package: ClaudeWorkspace
+      - package: ClaudeWorkspace
+        product: TheseusCore
+      - package: ClaudeWorkspace
+        product: Triggers
       - package: Subprocess
         product: Subprocess
       - package: SwiftTerm
@@ -135,10 +139,11 @@ targets:
         excludes:
           - "*.plist"
           - "*.entitlements"
-      - path: App/Triggers/Core
       - path: App/Localizable.xcstrings
     dependencies:
       - package: ClaudeWorkspace
+      - package: ClaudeWorkspace
+        product: Triggers
       - package: ClaudeWorkspace
         product: StatsSnapshot
     # It writes the widgets' snapshot into the group container the widget extension reads.
@@ -192,63 +197,30 @@ targets:
     platform: macOS
     sources:
       - path: Tests
-      - path: App/Triggers/Core
-      - path: App/Artifacts/ArtifactList.swift
-      - path: App/LocalArtifacts/ArtifactRoutes.swift
-      - path: App/LocalArtifacts/LocalArtifact.swift
-      - path: App/Browser/BrowserAddress.swift
+      # The transcript helpers the package tests use too.
+      - path: Packages/ClaudeWorkspace/Tests/TheseusCoreTests/Support.swift
       - path: App/Browser/BrowserKeys.swift
-      - path: App/Prompt/Favorites.swift
-      - path: App/Prompt/Shortcodes.swift
-      - path: App/FilePaths.swift
-      - path: App/Files/FileMarks.swift
-      - path: App/Files/TreeWatcher.swift
-      - path: App/Search/SearchChanges.swift
-      - path: App/Search/SearchResults.swift
-      - path: App/Search/SearchText.swift
       - path: App/Localizable.xcstrings
-      - path: App/Log.swift
-      - path: App/Panel/PanelRows.swift
       - path: App/Transcript/Markdown.swift
-      - path: App/NavigationHistory.swift
       - path: App/Transcript/CodeHighlighter.swift
       - path: App/Highlight
         buildPhase: resources
-      - path: App/Transcript/Cards/PermissionPrompt.swift
-      - path: App/Prompt/AttachedPaths.swift
       - path: App/Prompt/PromptAttachment.swift
-      - path: App/Sidebar/HistoryList.swift
-      - path: App/Sidebar/ProjectList.swift
-      - path: App/Servers/LoggedProcess.swift
-      - path: App/Servers/PreviewServers.swift
-      - path: App/Servers/ServerActivity.swift
-      - path: App/Sidebar/SessionStatus.swift
-      - path: App/Sidebar/SidebarMessageDates.swift
       - path: App/Sidebar/SidebarModel.swift
       - path: App/Conversation/StatusModel.swift
       - path: App/Window/UsageGauge.swift
-      - path: App/Window/ProjectPlacement.swift
       - path: App/Window/ListChanges.swift
-      - path: App/Transcript/StorageDiff.swift
-      - path: App/Transcript/ToolPhrases.swift
-      - path: App/Transcript/SentFiles.swift
-      - path: App/Transcript/TranscriptElement.swift
       - path: App/Transcript/TranscriptRenderer.swift
       - path: App/Transcript/TranscriptSettings.swift
       - path: App/Transcript/TranscriptStyle.swift
-      - path: App/Transcript/ToolFailure.swift
-      - path: App/Viewer/ViewerCooling.swift
-      - path: App/Viewer/ViewerFileDraft.swift
       - path: App/Viewer/ViewerDiffMarks.swift
       - path: App/Viewer/ViewerFileView.swift
-      - path: App/Viewer/ViewerItems.swift
       - path: App/Viewer/ViewerMarkdownEditor.swift
       - path: App/Viewer/ViewerMarkdownImages.swift
       - path: App/Viewer/ViewerPlaceholder.swift
       - path: App/Viewer/ViewerQuickLookView.swift
       - path: App/Viewer/ViewerSourceView.swift
       - path: App/Viewer/ViewerTabs.swift
-      - path: App/Widget/WidgetGuide.swift
       - path: DesktopWidgets
         excludes:
           - "*.plist"
@@ -258,6 +230,10 @@ targets:
       - package: ClaudeEngine
         product: ClaudeEngine
       - package: ClaudeWorkspace
+      - package: ClaudeWorkspace
+        product: TheseusCore
+      - package: ClaudeWorkspace
+        product: Triggers
       - package: ClaudeWorkspace
         product: StatsSnapshot
       - sdk: WidgetKit.framework

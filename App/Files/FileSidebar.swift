@@ -2,6 +2,7 @@ import AppKit
 import FolderKit
 import Quartz
 import Subprocess
+import TheseusCore
 
 /// One item in the file tree. Nodes keep their identity across relistings, so expansion and selection survive a change on disk.
 @MainActor

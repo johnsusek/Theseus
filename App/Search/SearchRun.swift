@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import TheseusCore
 
 /// A project window's search: the toolbar field's text, the Search list's scope and the results. The popover and the Search list both
 /// read it, so a query runs once whichever of them shows.

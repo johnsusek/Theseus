@@ -1,6 +1,8 @@
 import AppKit
 import ClaudeWorkspace
 import CoreSpotlight
+import TheseusCore
+import Triggers
 
 /// Search across projects: runs the indexer whenever the sessions change and opens what a result points at.
 @MainActor

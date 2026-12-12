@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 
 /// The bottom panel: its rows on the left, each with its own controls, and the selected row's output on the right.
 final class PanelView: NSView {

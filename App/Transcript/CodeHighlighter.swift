@@ -1,5 +1,6 @@
 import AppKit
 import JavaScriptCore
+import TheseusCore
 
 /// Colors code with highlight.js, run in JavaScriptCore, in Atom One colors that follow light and dark mode.
 @MainActor
@@ -29,31 +30,6 @@ enum CodeHighlighter {
   private static var colors: [String: NSColor?] = [:]
   private static var cache: [Key: [Run]] = [:]
   private static var cachedBytes = 0
-
-  /// File extensions highlight.js does not take as language names or aliases.
-  nonisolated private static let extensions = ["h": "objectivec", "m": "objectivec", "command": "bash", "entitlements": "xml", "htm": "xml"]
-
-  /// The name highlight.js may know a file's language by: its extension, or the language that extension stands for.
-  nonisolated static func language(ofFile path: String) -> String? {
-    let ext = URL(filePath: path).pathExtension.lowercased()
-    return ext.isEmpty ? nil : extensions[ext] ?? ext
-  }
-
-  /// The language an output reads as: JSON that parses, a unified diff, an XML document, or else the output grammar's errors, warnings and paths.
-  nonisolated static func language(ofOutput text: String) -> String? {
-    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let first = trimmed.first, let last = trimmed.last else { return nil }
-
-    if (first == "{" && last == "}") || (first == "[" && last == "]"), (try? JSONSerialization.jsonObject(with: Data(trimmed.utf8))) != nil { return "json" }
-
-    if trimmed.hasPrefix("diff --git ") || trimmed.contains("\ndiff --git ") || (trimmed.contains("\n+++ ") && trimmed.contains("\n@@ -")) { return "diff" }
-
-    let start = trimmed.prefix(9).lowercased()
-
-    if ["<?xml", "<!doctype", "<html", "<svg", "<plist"].contains(where: start.hasPrefix) { return "xml" }
-
-    return "output"
-  }
 
   /// `lines` as text in `font`, colored as `language`, which highlight.js reads as a name or an alias. Without a language it knows, the lines are plain.
   static func lines(_ lines: [String], language: String?, font: NSFont, color: NSColor) -> [NSMutableAttributedString] {
