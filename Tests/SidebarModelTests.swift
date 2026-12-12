@@ -88,6 +88,18 @@ struct SidebarModelTests {
     #expect(layout(roots, style) == ["-: a b"])
   }
 
+  @Test func archivedActiveSessionsStillShow() {
+    let roots = sessions([("waiting", 5), ("working", 10), ("idle", 15)])
+    roots.forEach { $0.isArchived = true }
+    roots[0].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: nil)
+    roots[1].owner = SessionOwner(pid: 2, status: "busy", entrypoint: nil)
+    roots[2].turnEndedAt = now
+    let style = SidebarStyle(grouping: .status)
+
+    #expect(layout(roots, style) == ["Waiting: waiting", "Working: working"])
+    #expect(SidebarStatus(roots[2]) == .idle)
+  }
+
   @Test func messageAgeIncludesTheCutoffAndIgnoresTranscriptModificationTime() {
     let roots = sessions([("at-cutoff", 9000), ("too-old", 1), ("no-message", 2)])
 

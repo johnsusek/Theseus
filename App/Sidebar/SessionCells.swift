@@ -86,7 +86,14 @@ final class RowStatusMark: NSView {
 /// while running, blue while unread.
 extension StatusMark {
   var symbol: String { self == .failed ? "xmark.circle.fill" : "circle.fill" }
-  var color: NSColor { [NSColor.systemOrange, .systemRed, .systemGray, .systemBlue][rawValue] }
+  var color: NSColor {
+    switch self {
+    case .waiting: .systemOrange
+    case .failed: .systemRed
+    case .running: .systemGray
+    case .unread: .systemBlue
+    }
+  }
 }
 
 /// The Name column: a session's status mark or a group's symbol, then the title.

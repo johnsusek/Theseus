@@ -117,7 +117,7 @@ extension ProjectWindowController {
     guard let window, window.attachedSheet == nil else { return }
 
     let roots = app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []
-    let candidates = roots.filter { listsSession($0, archived: false) && !$0.isPinned && [.idle, .unread].contains(SidebarStatus($0)) }
+    let candidates = roots.filter { listsSession($0, archived: false) && !$0.isPinned && $0.activityState == .idle }
     let model = ArchiveSuggestions()
     let sheet = NSHostingController(rootView: ArchiveSuggestionsView(model: model, archive: { _ in }, close: {}))
     let load = Task { [weak self, weak sheet] in

@@ -602,7 +602,9 @@ private final class SidebarCell: NSTableCellView {
 
   /// What the session is doing, else its closing text on one line without Markdown.
   private static func previewText(_ session: Session) -> String {
-    if !session.activityText.isEmpty { return session.activityText }
+    let activity = session.activityText
+
+    if !activity.isEmpty { return activity }
 
     guard let closing = session.closing else { return "" }
 

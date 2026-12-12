@@ -51,7 +51,20 @@ struct SessionStatusTests {
     let all = sessions([("a", 10), ("b", 20)])
     all[1].transcript = try transcript([prompt("Go"), said("No"), ["type": "result", "subtype": "error_during_execution", "is_error": true, "num_turns": 1, "duration_ms": 10, "duration_api_ms": 4]])
 
+    #expect(all.map(\.activityState) == [.idle, .idle])
     #expect(all.map(\.rowStatus) == [.closed, .failed])
+  }
+
+  @Test func ownedSessionActivityFollowsTheOwner() {
+    let all = sessions([("waiting", 5), ("working", 10), ("idle", 15)])
+    all[0].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: "cli")
+    all[1].owner = SessionOwner(pid: 2, status: "busy", entrypoint: "cli")
+    all[2].owner = SessionOwner(pid: 3, status: "idle", entrypoint: "claude-desktop")
+
+    #expect(all.map(\.activityState) == [.waiting, .working, .idle])
+    #expect(all.map(\.rowStatus) == [.waiting, .running, .finished])
+    #expect(!all[0].activityText.isEmpty)
+    #expect(all[2].activityText.isEmpty)
   }
 
   @Test func rowTitleIsTheFirstLine() {

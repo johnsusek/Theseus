@@ -5,7 +5,14 @@ import Foundation
 public enum StatusMark: Int, CaseIterable {
   case waiting, failed, running, unread
 
-  public var title: String { [String(localized: .statusNeedsInput), String(localized: .statusFailed), String(localized: .statusRunning), String(localized: .statusUnread)][rawValue] }
+  public var title: String {
+    switch self {
+    case .waiting: String(localized: .statusNeedsInput)
+    case .failed: String(localized: .statusFailed)
+    case .running: String(localized: .statusRunning)
+    case .unread: String(localized: .statusUnread)
+    }
+  }
 
   /// The mark a session shows, nil when it is finished and read, or closed.
   @MainActor

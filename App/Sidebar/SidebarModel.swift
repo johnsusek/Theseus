@@ -6,14 +6,23 @@ import TheseusCore
 enum SidebarStatus: Int, CaseIterable, Codable {
   case waiting, working, unread, idle
 
-  var title: String { [String(localized: .sidebarStatusWaiting), String(localized: .sidebarStatusWorking), String(localized: .sidebarUnread), String(localized: .sidebarStatusIdle)][rawValue] }
+  var title: String {
+    switch self {
+    case .waiting: String(localized: .sidebarStatusWaiting)
+    case .working: String(localized: .sidebarStatusWorking)
+    case .unread: String(localized: .sidebarUnread)
+    case .idle: String(localized: .sidebarStatusIdle)
+    }
+  }
 
   @MainActor
   init(_ session: Session) {
     switch session.activityState {
     case .waiting: self = .waiting
     case .working: self = .working
-    case .idle: self = !session.isArchived && ranksUnread(session) ? .unread : .idle
+    case .idle:
+      let unread = !session.isArchived && (session.isUnread || SidebarSettings.shared.readInView.contains(session.id))
+      self = unread ? .unread : .idle
     }
   }
 }
@@ -23,13 +32,27 @@ struct SidebarStyle: Codable, Equatable {
   enum Grouping: Int, CaseIterable, Codable {
     case none, date, status, topics
 
-    var title: String { [String(localized: .sidebarGroupingNone), String(localized: .sidebarGroupingDate), String(localized: .sidebarGroupingStatus), String(localized: .sidebarGroupingTopics)][rawValue] }
+    var title: String {
+      switch self {
+      case .none: String(localized: .sidebarGroupingNone)
+      case .date: String(localized: .sidebarGroupingDate)
+      case .status: String(localized: .sidebarGroupingStatus)
+      case .topics: String(localized: .sidebarGroupingTopics)
+      }
+    }
   }
 
   enum Order: Int, CaseIterable, Codable {
     case attention, lastActive, created, title
 
-    var title: String { [String(localized: .sidebarOrderAttention), String(localized: .sidebarOrderLastActive), String(localized: .sidebarOrderCreated), String(localized: .sidebarOrderTitle)][rawValue] }
+    var title: String {
+      switch self {
+      case .attention: String(localized: .sidebarOrderAttention)
+      case .lastActive: String(localized: .sidebarOrderLastActive)
+      case .created: String(localized: .sidebarOrderCreated)
+      case .title: String(localized: .sidebarOrderTitle)
+      }
+    }
   }
 
   /// The message ages the menus list, in hours; Custom… takes any other.
@@ -126,10 +149,6 @@ struct SidebarLayout {
   let sections: [SidebarSection]
   let children: [ObjectIdentifier: [Session]]
 }
-
-/// Whether a session is unread or still has its unread rank.
-@MainActor
-private func ranksUnread(_ session: Session) -> Bool { session.isUnread || SidebarSettings.shared.readInView.contains(session.id) }
 
 /// Attention orders sessions by status (waiting, running, unread, idle), each newest first.
 @MainActor

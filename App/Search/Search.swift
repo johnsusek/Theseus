@@ -27,7 +27,7 @@ final class Search {
     Task { [indexer] in await indexer.setUp { Task { @MainActor [weak self] in self?.schedule() } } }
 
     keepCurrent(self) { search in
-      for session in search.app.workspace.projects.flatMap(\.sessions) { _ = (session.updatedAt, SidebarStatus(session), session.title) }
+      for session in search.app.workspace.projects.flatMap(\.sessions) { _ = (session.updatedAt, session.activityState, session.title) }
 
       _ = search.app.triggers.revision
 
@@ -74,7 +74,7 @@ final class Search {
 
     return app.workspace.projects.flatMap { project in
       project.sessions.compactMap { session in
-        guard session.agent == nil, let file = session.transcriptFile, ![.working, .waiting].contains(SidebarStatus(session)) else { return nil }
+        guard session.agent == nil, let file = session.transcriptFile, session.activityState == .idle else { return nil }
 
         return SearchSource(id: session.id, file: file, project: project.path, projectName: project.name, title: session.rowTitle, updatedAt: session.updatedAt, agents: agents(of: session))
       }
