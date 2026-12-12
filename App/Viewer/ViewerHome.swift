@@ -107,7 +107,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   func show(_ content: ViewerHomeContent, thumbnails: ViewerThumbnails) {
     self.thumbnails = thumbnails
-    guard content != self.content || thumbnails.version != version else { return }
+    guard version < 0 || content != self.content else { return refreshThumbnails() }
 
     // A reload drops the selection, so the icons selected go by what they show and are selected again where they land.
     let selected = Set(collection.selectionIndexPaths.filter { sections.indices.contains($0.section) && sections[$0.section].entries.indices.contains($0.item) }.map { key(of: entry(at: $0)) })
@@ -136,6 +136,18 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     collection.selectionIndexPaths = kept
 
     if kept.count != selected.count { panelControl.refresh() }
+  }
+
+  func refreshThumbnails() {
+    guard let thumbnails, thumbnails.version != version else { return }
+
+    version = thumbnails.version
+
+    for index in collection.indexPathsForVisibleItems() {
+      guard let cell = collection.item(at: index) as? ViewerIconItem else { continue }
+
+      configure(cell, at: index)
+    }
   }
 
   /// What tells an entry apart from the others across reloads.

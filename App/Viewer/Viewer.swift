@@ -10,10 +10,10 @@ import WebKit
 @MainActor
 final class Viewer: NSObject {
   var tabs = ViewerTabs()
-  /// What the transcript showed, which the start page lists, and what the user opened.
-  private(set) var kept: [ViewerItem] = []
-  /// The images the transcript's tools returned and its prompts attached, which the start page lists too.
-  private(set) var images: [ViewerImage] = []
+  private var keptItems: [ViewerItem] = []
+  private var keptNeedsUpdate = true
+  private var images: [ViewerImage] = []
+  private var imagesNeedUpdate = true
   /// The pages loaded now, which Claude's browser tools call tabs.
   private(set) var pages: [LivePage] = []
   let thumbnails = ViewerThumbnails()
@@ -25,7 +25,7 @@ final class Viewer: NSObject {
   unowned let conversation: ConversationController
   private let store: ViewerStore
   private var sessionId: String?
-  private var messageCount = -1
+  private var followedRevision: Int?
   /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the conversation first loads.
   private var sentCalls: Set<String>?
   private var opened: [ViewerEntry] = []
@@ -55,7 +55,7 @@ final class Viewer: NSObject {
     self.store = store
     super.init()
     viewController.viewer = self
-    thumbnails.onChange = { [unowned self] in refresh() }
+    thumbnails.onChange = { [unowned self] in viewController.refreshHomeThumbnails() }
     fileActions.window = { [unowned self] in viewController.view.window }
     fileActions.selection = { [unowned self] in selected.flatMap { $0.kind == .file ? [URL(filePath: $0.address)] : nil } ?? [] }
     fileActions.quickLook = { [unowned self] urls in urls.first.map(viewController.quickLook) }
@@ -82,7 +82,24 @@ final class Viewer: NSObject {
   }
 
   /// What the start page lists.
-  var home: ViewerHomeContent { ViewerHomeContent(kept: kept, servers: servers, elsewhere: elsewhere, images: images) }
+  var home: ViewerHomeContent {
+    if imagesNeedUpdate, let session = conversation.session, session.id == sessionId {
+      images = ViewerItems.images(in: session.transcript)
+      imagesNeedUpdate = false
+    }
+
+    return ViewerHomeContent(kept: kept, servers: servers, elsewhere: elsewhere, images: images)
+  }
+
+  /// What the transcript showed and what the user opened, resolved when the start page or an item needs it.
+  private var kept: [ViewerItem] {
+    if keptNeedsUpdate, let session = conversation.session, session.id == sessionId {
+      keptItems = ViewerItems.kept(in: session.transcript, opened: opened, folder: folder)
+      keptNeedsUpdate = false
+    }
+
+    return keptItems
+  }
 
   /// The servers of the project the window shows, in launch.json's order, then running servers whose configuration was renamed or
   /// removed.
@@ -113,7 +130,7 @@ final class Viewer: NSObject {
 
   /// Shows what the start page lists now, while it is selected.
   @objc private func refreshHome() {
-    if tabs.isHomeSelected { viewController.refresh() }
+    if isOnScreen, tabs.isHomeSelected { viewController.refreshHome() }
   }
 
   @objc private func sidebarListChanged(_ notification: Notification) {
@@ -205,16 +222,22 @@ final class Viewer: NSObject {
 
   /// Takes the conversation's state whenever it changes. A turn's end frees the pages its tools used.
   func follow(_ session: Session, isBusy: Bool) {
-    if session.id != sessionId { adopt(session.id) }
+    let changedSession = session.id != sessionId
+    let needsUpdate = changedSession || session.transcriptRevision != followedRevision
+
+    if needsUpdate {
+      followedRevision = session.transcriptRevision
+      keptNeedsUpdate = true
+      imagesNeedUpdate = true
+    }
+
+    if changedSession { adopt(session.id) }
 
     if !isBusy { finishDriving() }
 
-    guard session.transcript.messages.count != messageCount else { return }
+    guard needsUpdate else { return }
 
-    messageCount = session.transcript.messages.count
-    kept = ViewerItems.kept(in: session.transcript, opened: opened, folder: folder)
-    images = ViewerItems.images(in: session.transcript)
-    update()
+    if changedSession || tabs.group.items.contains(where: { $0.id != ViewerTabs.homeId && places[$0.id] == nil }) { update() }
 
     let sends = session.transcript.toolCalls.filter { $0.name == ViewerItems.sendFileToolName && $0.status == .completed }
     let fresh = sentCalls.map { seen in sends.filter { !seen.contains($0.id) } } ?? []
@@ -225,6 +248,8 @@ final class Viewer: NSObject {
         if case .viewer(let target) = file.showing { show(target) }
       }
     }
+
+    refreshHome()
   }
 
   func finishDriving() {
@@ -234,7 +259,7 @@ final class Viewer: NSObject {
     coolSpares()
   }
 
-  func suspend() { messageCount = -1 }
+  func suspend() { followedRevision = nil }
 
   /// Brings back the session's saved tabs. What was opened before the session had an id, or under a session that started over, comes
   /// along.
@@ -245,7 +270,6 @@ final class Viewer: NSObject {
 
     sessionId = id
     opened = (state?.opened ?? []) + opened.filter { entry in state?.opened.contains { $0.id == entry.id } != true }
-    messageCount = -1
     sentCalls = nil
 
     if let state, [[], [ViewerTabs.homeId]].contains(tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
@@ -309,8 +333,8 @@ final class Viewer: NSObject {
       return
     }
 
-    // A tab from another conversation stays where it was once it is open here.
-    if item.origin == .elsewhere { places[id] = item.entry }
+    // Files and tabs from other conversations keep their place when they open here.
+    if item.kind == .file || item.origin == .elsewhere { places[id] = item.entry }
 
     if tabs.contains(id) { tabs.group.select(id) } else { tabs.open(tabItem(id)) }
 
@@ -470,7 +494,7 @@ final class Viewer: NSObject {
   }
 
   private func matchingDraft(in drafts: [URL], for id: String) -> URL? {
-    guard let url = fileURL(for: id) else { return nil }
+    guard !drafts.isEmpty, let url = fileURL(for: id) else { return nil }
 
     return drafts.first { $0.path == url.path || $0.standardizedFileURL == url.standardizedFileURL }
   }
@@ -535,7 +559,7 @@ final class Viewer: NSObject {
     guard !kept.contains(where: { $0.id == entry.id }) else { return }
 
     opened.append(entry)
-    kept.append(ViewerItem(id: entry.id, kind: ViewerItems.kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title))
+    keptItems.append(ViewerItem(id: entry.id, kind: ViewerItems.kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title))
   }
 
   private func keep(_ page: LivePage) {
@@ -553,7 +577,7 @@ final class Viewer: NSObject {
     if let old = kept.first(where: { $0.kind == .file && item($0.id)?.address == source.path })?.id, dirtyFileDraftURL(for: old) == nil {
       viewController.closeFileDraft(at: source)
       places[entry.id] = entry
-      ViewerItems.rename(old, to: entry, opened: &opened, kept: &kept)
+      ViewerItems.rename(old, to: entry, opened: &opened, kept: &keptItems)
 
       if tabs.contains(old) { tabs.rename(old, to: tabItem(entry.id)) }
     }

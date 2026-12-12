@@ -165,6 +165,16 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     refreshToolbar()
   }
 
+  func refreshHome() {
+    guard isViewLoaded, let viewer else { return }
+
+    content.home.show(viewer.home, thumbnails: viewer.thumbnails)
+  }
+
+  func refreshHomeThumbnails() {
+    if viewer?.isOnScreen == true, isViewLoaded, !content.home.isHidden { content.home.refreshThumbnails() }
+  }
+
   private func selectedMenuItems() -> [NSMenuItem] {
     (viewer.flatMap { viewer in viewer.selectedId.map(viewer.menuItems) } ?? []).filter { $0.action != #selector(FileActions.quickLookFiles(_:)) }
   }
