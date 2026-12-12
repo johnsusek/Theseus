@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parents[2] / "Packages/ClaudeWorkspace/Sources/ClaudeWorkspace/Transcript/EnglishMarkers.swift"
+SOURCE = Path(__file__).resolve().parents[2] / "Packages/TheseusKit/Sources/ClaudeWorkspace/Transcript/EnglishMarkers.swift"
 BUNDLES = {"Claude Code": "cli", "The desktop app": "desktop"}
 REGEX = re.compile(r"of: /((?:\\.|[^/\\\n])+)/\)")
 STRING = re.compile(r"\"((?:\\.|[^\"\\\n])*)\"")

@@ -18,8 +18,8 @@ packages:
   ClaudeEngine:
     url: https://github.com/johnsusek/ClaudeEngine
     exactVersion: 0.11.0
-  ClaudeWorkspace:
-    path: Packages/ClaudeWorkspace
+  TheseusKit:
+    path: Packages/TheseusKit
   Subprocess:
     url: https://github.com/swiftlang/swift-subprocess.git
     from: 1.0.2
@@ -89,12 +89,13 @@ targets:
       - target: TheseusWidgets
       - package: ClaudeEngine
         product: ClaudeEngine
-      - package: ClaudeWorkspace
-      - package: ClaudeWorkspace
+      - package: TheseusKit
+        product: ClaudeWorkspace
+      - package: TheseusKit
         product: TheseusCore
-      - package: ClaudeWorkspace
+      - package: TheseusKit
         product: TheseusRenderer
-      - package: ClaudeWorkspace
+      - package: TheseusKit
         product: Triggers
       - package: Subprocess
         product: Subprocess
@@ -149,10 +150,11 @@ targets:
           - "*.entitlements"
       - path: App/Localizable.xcstrings
     dependencies:
-      - package: ClaudeWorkspace
-      - package: ClaudeWorkspace
+      - package: TheseusKit
+        product: ClaudeWorkspace
+      - package: TheseusKit
         product: Triggers
-      - package: ClaudeWorkspace
+      - package: TheseusKit
         product: StatsSnapshot
     # It writes the widgets' snapshot into the group container the widget extension reads.
     entitlements:
@@ -177,7 +179,7 @@ targets:
           - "*.entitlements"
       - path: App/Localizable.xcstrings
     dependencies:
-      - package: ClaudeWorkspace
+      - package: TheseusKit
         product: StatsSnapshot
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
@@ -206,7 +208,7 @@ targets:
     sources:
       - path: Tests
       # The transcript helpers the package tests use too.
-      - path: Packages/ClaudeWorkspace/Tests/TheseusCoreTests/Support.swift
+      - path: Packages/TheseusKit/Tests/TheseusCoreTests/Support.swift
       - path: App/Browser/BrowserKeys.swift
       - path: App/Localizable.xcstrings
       - path: App/Prompt/PromptAttachment.swift
@@ -229,14 +231,15 @@ targets:
     dependencies:
       - package: ClaudeEngine
         product: ClaudeEngine
-      - package: ClaudeWorkspace
-      - package: ClaudeWorkspace
+      - package: TheseusKit
+        product: ClaudeWorkspace
+      - package: TheseusKit
         product: TheseusCore
-      - package: ClaudeWorkspace
+      - package: TheseusKit
         product: TheseusRenderer
-      - package: ClaudeWorkspace
+      - package: TheseusKit
         product: Triggers
-      - package: ClaudeWorkspace
+      - package: TheseusKit
         product: StatsSnapshot
       - sdk: WidgetKit.framework
       - package: Subprocess

@@ -7,4 +7,4 @@ dashboard/dist/
 dashboard/node_modules/
 __pycache__/
 .build/
-Packages/ClaudeWorkspace/Package.resolved
+Packages/TheseusKit/Package.resolved

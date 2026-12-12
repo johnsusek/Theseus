@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Rebuilds Packages/ClaudeWorkspace/Sources/TheseusRenderer/Highlight from highlight.js's npm release: every grammar in one script, plus the themes the transcript and the markdown preview use.
+# Rebuilds Packages/TheseusKit/Sources/TheseusRenderer/Highlight from highlight.js's npm release: every grammar in one script, plus the themes the transcript and the markdown preview use.
 set -euo pipefail
 
 root="${0:A:h:h}"
@@ -8,7 +8,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 curl -fsSL "https://registry.npmjs.org/@highlightjs/cdn-assets/-/cdn-assets-$version.tgz" | tar xz -C "$work"
-out="$root/Packages/ClaudeWorkspace/Sources/TheseusRenderer/Highlight"
+out="$root/Packages/TheseusKit/Sources/TheseusRenderer/Highlight"
 mkdir -p "$out"
 cat "$work/package/highlight.min.js" "$work/package/languages/"*.min.js >"$out/highlight.min.js"
 
