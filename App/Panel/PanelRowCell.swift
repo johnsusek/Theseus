@@ -95,12 +95,12 @@ final class PanelRowView: NSTableRowView {
     didSet { update() }
   }
 
+  private lazy var hoverArea = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
+
   override func updateTrackingAreas() {
     super.updateTrackingAreas()
 
-    for area in trackingAreas { removeTrackingArea(area) }
-
-    addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    if !trackingAreas.contains(hoverArea) { addTrackingArea(hoverArea) }
   }
 
   override func mouseEntered(with event: NSEvent) { isHovered = true }
