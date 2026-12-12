@@ -144,21 +144,6 @@ struct SearchResultsTests {
     #expect(SearchResults.snippet("Create hunt.txt in the project", title: "Recipes", words: ["zz"]).text == "")
     #expect(SearchResults.snippet("rehunting", title: "Recipes", words: ["hunt"]).text == "")
   }
-
-  @Test func filesMatchEveryWordInTheirName() throws {
-    let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
-    defer { try? FileManager.default.removeItem(at: base) }
-
-    for path in ["App/SearchIndexer.swift", "App/Search.md", "build/SearchIndexer.o"] {
-      let file = base.appending(path: path)
-      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try Data().write(to: file)
-    }
-
-    let found = SearchResults.files("search index", root: base, skipped: [], ignored: [base.appending(path: "build").path])
-
-    #expect(found.map(\.lastPathComponent) == ["SearchIndexer.swift"])
-  }
 }
 
 struct SearchChangesTests {

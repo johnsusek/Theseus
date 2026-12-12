@@ -104,7 +104,7 @@ final class Search {
 
   // MARK: Opening
 
-  /// Opens a result: a turn in its conversation, with `query` in the Find bar; a conversation; a file in its project's Viewer; an artifact in the
+  /// Opens a result: a turn in its conversation, with `query` in the Find bar; a conversation; an artifact in the
   /// Artifacts window; a trigger in its project's Triggers list. `window` is where the search ran, which a result of its project opens in.
   func open(_ target: SearchTarget, query: String?, from window: ProjectWindowController?) {
     switch target {
@@ -117,10 +117,6 @@ final class Search {
       guard let session = app.workspace.session(id) else { return NSSound.beep() }
 
       app.showConversation(session, in: window)
-    case .file(let path):
-      guard let project = app.workspace.projects.map(\.path).filter({ path.hasPrefix($0.standardizedFileURL.path + "/") }).max(by: { $0.path.count < $1.path.count }) else { return NSSound.beep() }
-
-      app.showProject(at: project, preferring: window).current?.showInViewer(.file(URL(filePath: path)))
     case .artifact(let folder):
       ArtifactsWindowController.shared.showArtifact(at: folder)
     case .trigger(let file):

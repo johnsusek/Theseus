@@ -1,12 +1,11 @@
 import Foundation
 
-/// What an index item or a file name match points at, as its identifier spells it.
+/// What an index item points at, as its identifier spells it.
 public enum SearchTarget: Hashable, Sendable {
   case turn(session: String, turn: Int, part: Int)
   case conversation(session: String)
   case artifact(folder: String)
   case trigger(file: String)
-  case file(path: String)
 
   public init?(identifier: String) {
     let pieces = identifier.split(separator: "/", maxSplits: 1).map(String.init)
@@ -31,7 +30,6 @@ public enum SearchTarget: Hashable, Sendable {
     case .conversation(let session): "conversation/\(session)"
     case .artifact(let folder): "artifact/\(folder)"
     case .trigger(let file): "trigger/\(file)"
-    case .file(let path): "file/\(path)"
     }
   }
 }
@@ -105,11 +103,10 @@ public enum SearchResults {
     }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
     let order: (SearchGroup) -> Int = { group in
       switch group.target {
-      case .file: 0
-      case .artifact: 1
-      case .trigger: 2
-      case .conversation: 3
-      case .turn: 4
+      case .artifact: 0
+      case .trigger: 1
+      case .conversation: 2
+      case .turn: 3
       }
     }
     let shown = names.filter { name in
@@ -182,20 +179,5 @@ public enum SearchResults {
     if !before.isLetter && !before.isNumber { return true }
 
     return before.isLowercase && at.isUppercase
-  }
-
-  /// Files, not folders, under `root` whose name holds every typed word, leaving out `skipped` names and `ignored` paths, up to `limit` of them.
-  public static func files(_ typed: String, root: URL, skipped: Set<String>, ignored: Set<String>, limit: Int = 20) -> [URL] {
-    let words = self.words(typed)
-    var found: [URL] = []
-    guard !words.isEmpty else { return found }
-
-    walkNames(root: root, skipped: skipped, ignored: ignored) { url, _ in
-      if words.allSatisfy({ url.lastPathComponent.localizedStandardContains($0) }), (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true { found.append(url) }
-
-      return found.count < limit
-    }
-
-    return found
   }
 }

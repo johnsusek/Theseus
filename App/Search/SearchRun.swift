@@ -33,8 +33,7 @@ final class SearchRun {
   var project: String { host.project.path }
   var progress: SearchProgress { host.app.search.progress }
 
-  /// Runs `typed` a moment after the last keystroke: Spotlight for transcripts, artifacts and triggers, and a walk of each open window's
-  /// files for names.
+  /// Runs `typed` a moment after the last keystroke through Spotlight, for transcripts, artifacts and triggers.
   func search(_ typed: String) {
     guard typed != self.typed else { return }
 
@@ -51,8 +50,6 @@ final class SearchRun {
     isSearching = true
 
     let project = project
-    var roots = Set<URL>()
-    let walks = host.app.windows.compactMap { window in window.files.map { (root: $0.root, project: window.project) } }.filter { roots.insert($0.root).inserted }
 
     searching = Task { [weak self] in
       try? await Task.sleep(for: .milliseconds(150))
@@ -66,14 +63,6 @@ final class SearchRun {
         return
       } catch {
         log.error("Search failed: \(error.localizedDescription, privacy: .public)")
-      }
-
-      let skipped = FileSidebar.skippedNames
-
-      for walk in walks {
-        let ignored = await gitIgnoredPaths(root: walk.root)
-        let found = await Task.detached(priority: .userInitiated) { SearchResults.files(typed, root: walk.root, skipped: skipped, ignored: ignored) }.value
-        hits += found.map { SearchHit(target: .file(path: $0.path), project: walk.project.path, title: $0.lastPathComponent, date: nil) }
       }
 
       guard !Task.isCancelled, let self else { return }
@@ -97,12 +86,10 @@ final class SearchRun {
     }
   }
 
-  /// The right-edge text of a result: a file's path in its project or the date, after the project's name when it is another project.
+  /// The right-edge text of a result: the date, after the project's name when it is another project.
   func detail(of group: SearchGroup) -> String {
     let other = group.project == project ? nil : projectName(group.project)
     var detail = group.date?.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
-
-    if case .file(let path) = group.target { detail = String(path.dropFirst(group.project.count + 1)) }
 
     return [other, detail].compactMap { $0 }.joined(separator: " \u{B7} ")
   }
@@ -118,12 +105,11 @@ final class SearchRun {
     return shown
   }
 
-  /// A result's kind icon: the file's own icon for a file.
+  /// A result's kind icon.
   static func icon(of target: SearchTarget) -> NSImage? {
     switch target {
     case .turn: NSImage(systemSymbolName: "bubble.left", accessibilityDescription: nil)
     case .conversation: NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: nil)
-    case .file(let path): NSWorkspace.shared.icon(forFile: path)
     case .artifact: NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: nil)
     case .trigger: NSImage(systemSymbolName: "bolt", accessibilityDescription: nil)
     }

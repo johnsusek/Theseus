@@ -107,6 +107,22 @@ public func matchingPaths(_ query: String, root: URL, skipped: Set<String>, igno
   return found
 }
 
+/// The files under `root` whose name contains `query`, as one flat list: names starting with it first, then shorter names, then shorter paths. Skipped
+/// names and `ignored` paths are left out, and the walk stops at `limit` files.
+public func matchingFiles(_ query: String, root: URL, skipped: Set<String>, ignored: Set<String>, limit: Int = 500) -> [URL] {
+  var found: [URL] = []
+
+  walkNames(root: root, skipped: skipped, ignored: ignored) { url, _ in
+    guard url.lastPathComponent.localizedStandardContains(query), (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true else { return true }
+
+    found.append(url)
+    return found.count < limit
+  }
+
+  let rank = { (url: URL) in (url.lastPathComponent.lowercased().hasPrefix(query.lowercased()) ? 0 : 1, url.lastPathComponent.count, url.path.count) }
+  return found.sorted { rank($0) < rank($1) }
+}
+
 /// A line of a project's `.ignore` file, which search tools such as ripgrep read over `.gitignore` and git leaves alone, so `!notes/`
 /// keeps a git-ignored folder searchable.
 public struct IgnoreRule {

@@ -12,6 +12,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   weak var toolbar: ViewerToolbar?
   /// Placed by the toolbar of the window that holds the view.
   let strip = TabStrip()
+  private let fileSearch = AddressFileSearch()
   private let content = ViewerContent()
   private let column = NSStackView()
   private let finder = NSTextFinder()
@@ -45,6 +46,10 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     strip.editsSelectedTab = true
     strip.fieldPlaceholder = String(localized: .viewerAddress)
     strip.onAction = { [unowned self] action in viewer?.handle(action) }
+    fileSearch.attach(to: strip, root: { [unowned self] in viewer?.folder ?? URL(filePath: NSHomeDirectory()) }) { [unowned self] url in
+      viewer?.show(.file(url))
+      focusContent()
+    }
     strip.showsNewTab = false
     strip.titleFont = .systemFont(ofSize: NSFont.systemFontSize)
     strip.centersTabs = true
