@@ -32,8 +32,6 @@ public struct ProjectEntry: Equatable {
   public let waiting: Int
   /// Sessions with replies not yet read.
   public let unread: Int
-  /// What its most urgent marked session is doing, empty when no session has a mark.
-  public let activity: String
   /// When its newest session was last active, `distantPast` for a project with none.
   public let lastActive: Date
   /// Whether a window shows it.
@@ -59,11 +57,9 @@ public func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> Pro
   let folder = URL(filePath: path, directoryHint: .isDirectory)
   let sessions = project?.sessions ?? []
   let status = projectMarks(sessions)
-  let marked = sessions.filter { !$0.isArchived }.compactMap { session in StatusMark(session).map { (mark: $0, session: session) } }
   // A blank conversation the app opened is not activity in the project.
   let active = sessions.filter { $0.live == nil || $0.lastTurnStartedAt != nil }
-  let urgent = marked.min { ($0.mark.rawValue, $1.session.lastActive) < ($1.mark.rawValue, $0.session.lastActive) }
-  return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, activity: urgent?.session.activityText ?? "", lastActive: active.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
+  return ProjectEntry(path: folder, name: folder.lastPathComponent, marks: status.marks, waiting: status.waiting, unread: sessions.count { !$0.isArchived && $0.isUnread }, lastActive: active.map(\.lastActive).max() ?? .distantPast, isOpen: isOpen)
 }
 
 /// The projects popover's rows: every project with sessions or in a window, whose folder `exists` (a project in a window always
