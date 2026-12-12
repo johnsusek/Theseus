@@ -241,3 +241,21 @@ func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", 
   return SidebarLayout(sections: sections.filter { !$0.sessions.isEmpty }, children: children)
 }
 
+/// A project's conversations as a nested sidebar lists them under its row.
+struct ProjectLayout {
+  let project: URL
+  let layout: SidebarLayout
+}
+
+/// Lays out each project's `roots` as `sidebarLayout` does, in the order given. While `query` holds text, a project with no match is
+/// left out; otherwise every project lists, with or without conversations.
+@MainActor
+func projectLayouts(_ projects: [(project: URL, roots: [Session])], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current, messageDate: (Session) -> Date? = { SidebarMessageDates.shared.date(for: $0) }, topics: (([Session]) -> [String: String])? = nil) -> [ProjectLayout] {
+  projects.compactMap { project in
+    let layout = sidebarLayout(project.roots, style: style, query: query, now: now, calendar: calendar, messageDate: messageDate, topics: topics)
+
+    guard query.isEmpty || !layout.sections.isEmpty else { return nil }
+
+    return ProjectLayout(project: project.project, layout: layout)
+  }
+}
