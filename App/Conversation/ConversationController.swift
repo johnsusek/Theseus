@@ -11,7 +11,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// The window the conversation belongs to, which can change when it moves to a new window.
   unowned var host: ProjectWindowController
   let content = ConversationView()
-  private(set) var session: Session?
+  var session: Session? { display.session }
   private var starting: Task<Session, any Error>?
   private var startFailed = false
   /// The last send, so prompts reach the CLI in the order they were typed.
@@ -43,6 +43,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?
   @Observable fileprivate final class Display {
+    var session: Session?
     var isShown = false
     var isLoadingHistory = false
   }
@@ -149,7 +150,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private func start() {
     if let session { discard(session) }
 
-    session = nil
+    display.session = nil
     SessionPanels.clearUnsaved()
     loggedIssues = 0
     generation += 1
@@ -165,7 +166,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         let session = try await starting.value
         guard !isClosed, self.generation == generation else { return }
 
-        self.session = session
+        display.session = session
         SessionPanels.adopt(session: session.id)
 
         if display.isShown { app.workspace.retainHistory(session) } else { releaseHistory(session) }
@@ -190,7 +191,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// Shows a conversation that already exists. Its history loads read-only, and the first send resumes it,
   /// unless its process is still running, as it is for a conversation whose window was closed.
   private func attach(_ session: Session) {
-    self.session = session
+    display.session = session
     content.transcript.canFork = session.agent == nil
     hasSent = true
     starting = Task { session }
@@ -288,6 +289,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     keepCurrent(self) { [generation] controller in
+      guard controller.generation == generation else { return }
+
+      controller.refreshContext()
+    }
+
+    keepCurrent(self) { [generation] controller in
       guard !controller.isClosed, controller.generation == generation, controller.display.isShown else { return }
 
       _ = controller.session?.live?.streaming
@@ -310,26 +317,18 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
-  /// Pushes the session's state into the window. Runs again whenever something it read changes.
-  /// A conversation opened from its history has no process until its first send.
+  /// Updates the transcript and prompt after a change to the visible session.
   func refresh() {
     guard !isClosed, display.isShown, !display.isLoadingHistory, let session else { return }
 
     let live = session.live
     let owner = session.owner
     let requests = live?.pendingPermissions ?? []
+    let busy = isBusy
     let isWaiting = !requests.isEmpty || live?.state == .requiresAction || owner?.status == "waiting"
 
     markReadIfShown()
-
-    viewer.follow(session, isBusy: isBusy)
-
-    if isShown {
-      host.servers.show(folder, for: self)
-      host.shownModel.show(live?.model)
-      host.retitle()
-      host.sidebar.current = session
-    }
+    viewer.follow(session, isBusy: busy)
 
     restorableSessionId = session.transcriptFile != nil || !session.transcript.turns.isEmpty ? session.id : nil
 
@@ -337,6 +336,34 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       let echoed = Set(session.transcript.messages.compactMap(\.uuid))
       sent.removeAll { echoed.contains($0.uuid) }
     }
+
+    refreshPrompt(session, requests: requests, isBusy: busy)
+
+    let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
+    let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
+    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all)
+    busySince = busy ? busySince ?? .now : nil
+
+    if let busySince {
+      let turn = session.transcript.turns.last.flatMap { $0.status == .running ? $0 : nil }
+      let text = requests.first.map(RequestKind.init) == .question ? String(localized: .conversationWaitingForAnswer) : activityLine(summary: live?.activity, isWaiting: isWaiting, isStreaming: live?.streamingSnapshot.blocks.isEmpty == false, transcript: session.transcript)
+      input.activity = Activity(text: text, since: turn?.startedAt ?? busySince)
+    }
+
+    content.transcript.show(input, requests: requests, projectName: projectTitle(project, scratch: app.workspace.scratchDirectory))
+    renderedTranscriptRevision = session.transcriptRevision
+    showFoundTurn()
+
+    guard let live else { return }
+
+    for issue in live.issues.dropFirst(loggedIssues) { log.error("\(issue)") }
+
+    loggedIssues = live.issues.count
+  }
+
+  private func refreshPrompt(_ session: Session, requests: [PermissionRequest], isBusy: Bool) {
+    let live = session.live
+    let owner = session.owner
 
     // Stop is only for this app's own process. A subagent's prompt only shows what it runs with.
     content.prompt.isBusy = isBusy && owner == nil && session.agent == nil
@@ -360,35 +387,20 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     if let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
 
     showPicks()
+  }
 
-    let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
-    let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
-    var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all)
-    busySince = isBusy ? busySince ?? .now : nil
+  private func refreshContext() {
+    guard !isClosed, display.isShown, !display.isLoadingHistory else { return }
 
-    if let busySince {
-      let turn = session.transcript.turns.last.flatMap { $0.status == .running ? $0 : nil }
-      let text = requests.first.map(RequestKind.init) == .question ? String(localized: .conversationWaitingForAnswer) : activityLine(summary: live?.activity, isWaiting: isWaiting, isStreaming: live?.streamingSnapshot.blocks.isEmpty == false, transcript: session.transcript)
-      input.activity = Activity(text: text, since: turn?.startedAt ?? busySince)
-    }
-
-    content.transcript.show(input, requests: requests, projectName: projectTitle(project, scratch: app.workspace.scratchDirectory))
-    renderedTranscriptRevision = session.transcriptRevision
-    showFoundTurn()
-
-    let context = ContextMeter(used: live?.contextUsage?.totalTokens ?? 0, max: live?.contextUsage?.maxTokens ?? 0)
+    let usage = session?.live?.contextUsage
+    let context = ContextMeter(used: usage?.totalTokens ?? 0, max: usage?.maxTokens ?? 0)
+    let compactEnabled = canCompact
     content.prompt.bar.context = context
 
     if let list = contextPopover.popover?.contentViewController as? MeterListController {
-      list.rows = context.rows(live?.contextUsage?.categories ?? [])
-      list.isActionEnabled = canCompact
+      list.rows = context.rows(usage?.categories ?? [])
+      list.isActionEnabled = compactEnabled
     }
-
-    guard let live else { return }
-
-    for issue in live.issues.dropFirst(loggedIssues) { log.error("\(issue)") }
-
-    loggedIssues = live.issues.count
   }
 
   /// Sends the draft, waiting for the process if it is still starting and resuming the session if its process has exited.
@@ -562,7 +574,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     contextPopover.open(list) { popover in
-      refresh()
+      refreshContext()
       popover.show(relativeTo: ring.bounds, of: ring, preferredEdge: .minY)
     }
   }

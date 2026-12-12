@@ -18,6 +18,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var conversationsWithDrafts: [ConversationController] = []
   /// The conversation on screen, which can trail `current` while a removal picks the next one.
   private weak var shown: ConversationController?
+  private var chromeGeneration = 0
   private var inputMonitor: Any?
   var conversations: [ConversationController] { history.unique + conversationsWithDrafts }
   var current: ConversationController? { history.current }
@@ -48,7 +49,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     return picker
   }()
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
-  let shownModel = ShownModel()
+  private let shownModel = ShownModel()
   private var sidebarTicker: Timer?
 
   private var frameName: String { "Project \(project.path)" }
@@ -92,7 +93,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
     keepCurrent(self) { $0.refreshSidebar() }
-    keepCurrent(self) { $0.retitle() }
+    retitle()
     NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
     inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
       // Local monitors run on the main thread.
@@ -161,18 +162,28 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if !keepsFocus, let id = previous?.session?.id { SidebarSettings.shared.readInView.remove(id) }
 
     split.slot.show(conversation.content)
+    observeChrome(for: conversation)
     conversation.setShown(true)
     previous?.viewer.place()
     conversation.viewer.place()
-    servers.show(conversation.folder, for: conversation)
-    shownModel.show(conversation.session?.live?.model)
-    sidebar.current = conversation.session
-    retitle()
     app.saveWindows()
     conversation.windowActiveChanged()
     conversation.markReadIfShown()
 
     if !keepsFocus { window?.makeFirstResponder(conversation.focusView) }
+  }
+
+  private func observeChrome(for conversation: ConversationController) {
+    chromeGeneration += 1
+
+    keepCurrent(self) { [weak conversation, chromeGeneration] controller in
+      guard !controller.isClosed, controller.chromeGeneration == chromeGeneration, let conversation else { return }
+
+      controller.servers.show(conversation.folder, for: conversation)
+      controller.shownModel.show(conversation.session?.live?.model)
+      controller.sidebar.current = conversation.session
+      controller.retitle()
+    }
   }
 
   /// Takes `conversation` out of the window and its history.
@@ -471,7 +482,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// The breadcrumb names the project and the conversation on screen. The window title joins them for the Window menu and Mission
   /// Control. A Scratch window's title is its conversation's.
-  func retitle() {
+  private func retitle() {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let title = isScratch ? conversation : String(localized: .windowTitle(project: projectName, conversation: conversation))
 
