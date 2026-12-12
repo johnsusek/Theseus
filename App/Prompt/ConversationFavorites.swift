@@ -10,11 +10,12 @@ extension ConversationController {
   /// The place of the favorite the session already runs.
   private var appliedFavorite: Int? {
     let models = models
-    let modelId = pickedModel.map { $0.resolvedModel ?? $0.value }
-    return favorites.firstIndex { $0.isApplied(model: modelId, effort: pickedEffort, among: models) }
+    let applied = pickState.applied(to: session, among: models)
+    let modelID = applied.model.map { $0.resolvedModel ?? $0.value }
+    return favorites.firstIndex { $0.isApplied(model: modelID, effort: applied.settings.effort, among: models) }
   }
 
-  var canSaveFavorite: Bool { canPick && pickedModel != nil && appliedFavorite == nil }
+  var canSaveFavorite: Bool { canPick && appliedPicks.model != nil && appliedFavorite == nil }
 
   /// One item per favorite, picked by its tag, for Conversation > Favorites and the prompt's Model pull-down.
   func favoriteItems() -> [NSMenuItem] {
@@ -44,10 +45,12 @@ extension ConversationController {
 
   /// Saves the session's model and effort. The `default` entry names no model of its own, so the favorite keeps the model it resolves to.
   @objc func saveFavorite(_ sender: Any?) {
-    guard let info = pickedModel else { return }
+    let models = models
+    let applied = pickState.applied(to: session, among: models)
+    guard let info = applied.model else { return }
 
-    let model = shownModel ?? info
-    FavoriteStore.shared.add(model: model, effort: model.supportedEffortLevels?.isEmpty == false ? pickedEffort : nil)
+    let model = models.shown(for: info) ?? info
+    FavoriteStore.shared.add(model: model, effort: model.supportedEffortLevels?.isEmpty == false ? applied.settings.effort : nil)
   }
 
   @objc func editFavorites(_ sender: Any?) { app.settings.show(.favorites) }

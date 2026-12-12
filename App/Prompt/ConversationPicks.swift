@@ -9,19 +9,7 @@ extension ConversationController {
   var awaitsLaunch: Bool { session?.live?.isRunning != true }
   /// The models to pick from: the running process's, else the list the last one reported.
   var models: [InitializeInfo.Model] { session?.live?.initializeInfo?.models ?? InitializeInfo.Model.lastReported }
-  var pickedEffort: String? { awaitsLaunch ? session?.settings.effort : session?.live?.effort }
-  private var pickedFast: Bool { awaitsLaunch ? session?.settings.fastMode == true : session?.live?.fastMode == true }
-  private var pickedMode: PermissionMode? { awaitsLaunch ? session?.settings.permissionMode : session?.live?.permissionMode }
-  private var pickedModelID: String? { awaitsLaunch ? session?.settings.model : session?.live?.model }
-  private var displayedEffort: String? { held?.effort ?? pickedEffort }
-
-  /// The model in force, or the one the next launch asks for.
-  var pickedModel: InitializeInfo.Model? {
-    guard awaitsLaunch else { return session?.live?.modelInfo }
-
-    let modelID = pickedModelID
-    return models.first { $0.value == modelID }
-  }
+  var appliedPicks: ConversationPickState.Values { pickState.applied(to: session, among: models) }
 
   func wirePicks() {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
@@ -33,7 +21,8 @@ extension ConversationController {
     guard canPick else { return }
 
     let models = models
-    guard let (code, length) = Shortcode.prefix(of: content.prompt.draft, among: models, keeping: displayedEffort) else { return }
+    let effort = pickState.displayedEffort(pickState.applied(to: session, among: models).settings.effort)
+    guard let (code, length) = Shortcode.prefix(of: content.prompt.draft, among: models, keeping: effort) else { return }
 
     let model = modelName(models.first { $0.value == code.model }, id: code.model, among: models)
     pick(code.favorite, failure: String(localized: .shortcodeApplyFailed))
@@ -52,21 +41,17 @@ extension ConversationController {
     guard session.owner == nil else { return content.prompt.bar.picks = nil }
 
     let models = models
-    let displayedEffort = displayedEffort
-    let code = Shortcode.prefix(of: content.prompt.draft, among: models, keeping: displayedEffort)?.shortcode
-    let overrideID = code?.model ?? held?.model
-    let model = if let overrideID { models.first { $0.value == overrideID } } else { pickedModel }
-    let modelID = overrideID ?? pickedModelID
-    let effort = code == nil ? displayedEffort : code?.effort
-    let mode = held?.permissionMode ?? pickedMode
+    let applied = pickState.applied(to: session, among: models)
+    let (settings, model) = pickState.displayed(applied, among: models, draft: content.prompt.draft)
+    let mode = settings.permissionMode
 
     let levels = model?.supportedEffortLevels ?? []
     var picks = PromptPicks(isBypass: mode == .bypassPermissions, canPick: canPick)
 
     picks.mode = mode.map { $0 == .bypassPermissions ? String(localized: .modeBypass) : modeName($0) } ?? (awaitsLaunch ? nil : String(localized: .conversationUnknownMode))
-    picks.model = modelID.map { modelName(model, id: $0, among: models) }
-    picks.effort = levels.isEmpty ? nil : effort.map(effortName)
-    picks.isFast = held?.fastMode ?? pickedFast
+    picks.model = settings.model.map { modelName(model, id: $0, among: models) }
+    picks.effort = levels.isEmpty ? nil : settings.effort.map(effortName)
+    picks.isFast = settings.fastMode == true
     content.prompt.bar.picks = picks
   }
 
@@ -98,9 +83,6 @@ extension ConversationController {
     return header + menuItems(.model) + [.separator(), fast, .separator()] + favoriteEditItems()
   }
 
-  /// The entry the session's model shows as: for the CLI's `default`, the listed model it resolves to.
-  var shownModel: InitializeInfo.Model? { pickedModel.flatMap { models.shown(for: $0) } }
-
   /// The items of a session menu in the menu bar. `validateMenuItem` checks the current one.
   func menuItems(_ kind: SessionMenu) -> [NSMenuItem] {
     guard session != nil else { return [] }
@@ -123,11 +105,11 @@ extension ConversationController {
       other.submenu?.items = older.map(modelItem)
       return current + [.separator(), other]
     case .effort:
-      return (pickedModel?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
+      return (appliedPicks.model?.supportedEffortLevels ?? []).map { pickItem(effortName($0), #selector(pickEffort(_:)), $0) }
     case .mode:
       var modes: [PermissionMode] = [.default, .acceptEdits, .plan]
 
-      if pickedModel?.supportsAutoMode == true { modes.append(.auto) }
+      if appliedPicks.model?.supportsAutoMode == true { modes.append(.auto) }
 
       // The CLI refuses bypassPermissions in a session launched without the flag Settings adds.
       if GeneralSettings.shared.allowsBypassPermissions { modes.append(.bypassPermissions) }
@@ -166,8 +148,16 @@ extension ConversationController {
   }
 
   @objc func toggleFastMode(_ sender: Any?) {
-    let isOn = !pickedFast
+    let isOn = appliedPicks.settings.fastMode != true
     change(String(localized: .conversationFastModeFailed)) { $0.fastMode = isOn } with: { try await $0.setFastMode(isOn) }
+  }
+
+  func change(_ failure: String, remembers: Bool = true, _ edit: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
+    guard let session else { return }
+
+    pickState.change(in: session, workspace: app.workspace, remembers: remembers, edit, apply: apply, changed: showPicks) { error in
+      self.report(error, as: failure)
+    }
   }
 
   func validatePick(_ menuItem: NSMenuItem) -> Bool? {
@@ -178,18 +168,22 @@ extension ConversationController {
 
     switch menuItem.action {
     case #selector(pickModel(_:)):
-      menuItem.state = pick == shownModel?.value ? .on : .off
+      let models = models
+      let applied = pickState.applied(to: session, among: models)
+      menuItem.state = pick == applied.model.flatMap { models.shown(for: $0) }?.value ? .on : .off
       return canPick
     case #selector(pickEffort(_:)):
-      menuItem.state = pick == pickedEffort ? .on : .off
+      menuItem.state = pick == appliedPicks.settings.effort ? .on : .off
       return canPick
     case #selector(pickPermissionMode(_:)):
-      menuItem.state = pick == pickedMode?.rawValue ? .on : .off
+      menuItem.state = pick == appliedPicks.settings.permissionMode?.rawValue ? .on : .off
       return canPick
     case #selector(toggleFastMode(_:)):
       // A model without fast mode can still turn off the flag an earlier model set.
+      let applied = appliedPicks
+      let pickedFast = applied.settings.fastMode == true
       menuItem.state = pickedFast ? .on : .off
-      return canPick && (pickedFast || pickedModel?.supportsFastMode == true)
+      return canPick && (pickedFast || applied.model?.supportsFastMode == true)
     default:
       return nil
     }

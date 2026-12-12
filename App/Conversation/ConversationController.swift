@@ -28,13 +28,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var loggedIssues = 0
   private let contextPopover = ControlPopover()
   private(set) lazy var viewer = Viewer(conversation: self, store: app.viewerStore)
-  /// Picks made in this window and not yet taken or refused by the session, which the prompt's row shows ahead of the session's own,
-  /// so a control never snaps back in between.
-  private(set) var held: SessionSettings?
+  let pickState = ConversationPickState()
   /// What the last shortcode picked, added to the placeholder until the draft gets text.
   var shortcodeEcho: String?
-  /// Picks sent to the session and not yet answered.
-  private var applying = 0
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
   private var historyLoading: Task<Void, Never>?
   /// The turn a search result asked for, shown once the history is on screen.
@@ -412,7 +408,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private func send() {
     let draft = content.prompt.draft
     let attachments = content.prompt.attachments
-    let match = Shortcode.prefix(of: draft, among: models, keeping: pickedEffort)
+    let match = Shortcode.prefix(of: draft, among: models, keeping: appliedPicks.settings.effort)
     let code = match?.shortcode
     let text = String(draft.dropFirst(match?.length ?? 0)).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty || !attachments.isEmpty else { return }
@@ -674,49 +670,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     return awaitsLaunch ? sent.isEmpty : session.live?.initializeInfo != nil
   }
 
-  /// Applies a pick to the running process, or saves it for the next launch when none runs. One that succeeds is also what a new
-  /// conversation starts with, unless `remembers` is false. One that fails is reported, and the row goes back to what the session
-  /// still has once no pick is waiting.
-  func change(_ failure: String, remembers: Bool = true, _ edit: @escaping (inout SessionSettings) -> Void, with apply: @escaping (LiveSession) async throws -> Void) {
-    guard let session else { return }
-
-    var picked = held ?? SessionSettings()
-    edit(&picked)
-    held = picked
-    applying += 1
-    showPicks()
-
-    guard !awaitsLaunch, let live = session.live else {
-      do {
-        try app.workspace.changeSettings(of: session, edit)
-        if remembers { edit(&SessionSettings.lastChosen) }
-      } catch {
-        report(error, as: failure)
-      }
-
-      return endApplying()
-    }
-
-    Task {
-      do {
-        try await apply(live)
-        if remembers { edit(&SessionSettings.lastChosen) }
-      } catch {
-        report(error, as: failure)
-      }
-
-      endApplying()
-    }
-  }
-
-  /// The session took or refused a pick. The held picks go once nothing is waiting.
-  private func endApplying() {
-    applying -= 1
-    if applying == 0 { held = nil }
-
-    showPicks()
-  }
-
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     if let valid = validatePick(menuItem) { return valid }
 
@@ -851,12 +804,6 @@ extension InitializeInfo.Model {
 }
 
 extension SessionSettings {
-  /// What a new conversation starts with: the model, effort, permission mode and fast mode last picked in any conversation.
-  static var lastChosen: SessionSettings {
-    get { UserDefaults.standard.data(forKey: "LastSessionSettings").flatMap { try? JSONDecoder().decode(SessionSettings.self, from: $0) } ?? SessionSettings() }
-    set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "LastSessionSettings") }
-  }
-
   /// The picks of a transcript's last reply and last turn, as the CLI records them; any it leaves out come from `fallback`. The model
   /// is the listed entry its id resolves to, so it reads by name.
   init(transcript: Transcript, fallback: SessionSettings, models: [InitializeInfo.Model]) {
