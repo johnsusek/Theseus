@@ -28,10 +28,9 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMenus: HistoryMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
-  let history = NSMenu(title: String(localized: .menuHistory))
   let session = NSMenu(title: String(localized: .menuConversation))
   let servers = NSMenu(title: String(localized: .menuProjectServers))
   let window = NSMenu(title: String(localized: .menuWindow))
@@ -39,7 +38,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
   let main = NSMenu()
 
   recent.delegate = recentMenus
-  history.delegate = historyMenus
   session.delegate = sessionMenus
   servers.delegate = serverMenus
 
@@ -185,7 +183,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
       item(.viewerItemCopyAddress, #selector(Viewer.copyItemAddress(_:))),
       item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:)))
     ]),
-    submenu(history),
     menu(.menuProject, [
       item(.menuProjectSwitch, #selector(ProjectWindowController.switchProject(_:)), "0", [.control]),
       .separator(),
@@ -202,19 +199,15 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, historyMe
     submenu(help)
   ]
 
-  // The history's delegate lists projects and conversations below these, after a separator.
-  history.items = [
-    historyMenus.searchItem,
-    item(.menuHistoryShowAll, #selector(ConversationController.toggleHistory(_:)), "y"),
-    // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
-    item(.menuHistoryBack, #selector(ProjectWindowController.goBack(_:)), "["),
-    item(.menuHistoryForward, #selector(ProjectWindowController.goForward(_:)), "]")
-  ]
-
   session.items = [
     item(.menuConversationSwitch, #selector(ProjectWindowController.switchSession(_:)), "0", [.control, .shift]),
     item(.menuConversationNextUnread, #selector(ProjectWindowController.showNextUnread(_:)), "e"),
     item(.menuConversationFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
+    .separator(),
+    item(.menuConversationShowAllHistory, #selector(ConversationController.toggleHistory(_:)), "y"),
+    // goBack(_:) and goForward(_:) reach a focused web page before the window, so the shortcuts follow focus.
+    item(.menuConversationBack, #selector(ProjectWindowController.goBack(_:)), "["),
+    item(.menuConversationForward, #selector(ProjectWindowController.goForward(_:)), "]"),
     .separator(),
     item(.menuConversationAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
     item(.menuConversationDeny, #selector(ConversationController.denyRequest(_:)), "\u{1b}"),

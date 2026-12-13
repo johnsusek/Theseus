@@ -28,7 +28,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
-  private lazy var historyMenus = HistoryMenuDelegate(app: self)
   private(set) lazy var settings = SettingsWindowController(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
@@ -51,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, historyMenus: historyMenus, sessionMenus: sessionMenus, serverMenus: serverMenus)
+    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus)
   }
 
   /// Launch opens only the project windows that were open at quit.
@@ -427,7 +426,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     openConversation(in: url)
   }
 
-  /// Every project item in the History menu.
+  /// Every project item in Open Recent and the Dock menu.
   @objc func showProject(_ sender: NSMenuItem) {
     guard let url = sender.representedObject as? URL else { return }
 
@@ -446,8 +445,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   // MARK: Open Recent
 
-  /// The projects last active, as History lists them, which Open Recent and the Dock menu list too.
-  var recentProjects: [ProjectEntry] { historyListing(workspace.projects, open: openProjects, now: .now) { FileManager.default.fileExists(atPath: $0.path) }.projects }
+  var recentProjects: [ProjectEntry] { TheseusCore.recentProjects(workspace.projects, open: openProjects) { FileManager.default.fileExists(atPath: $0.path) } }
 
   func menuNeedsUpdate(_ menu: NSMenu) { menu.items = projectItems([recentProjects], current: nil, action: #selector(openRecentProject(_:)), target: self) }
 

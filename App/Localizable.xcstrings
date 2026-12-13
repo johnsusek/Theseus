@@ -1189,18 +1189,7 @@
         }
       }
     },
-    "menu.history": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "History"
-          }
-        }
-      }
-    },
-    "menu.history.back": {
+    "menu.conversation.back": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1211,7 +1200,7 @@
         }
       }
     },
-    "menu.history.forward": {
+    "menu.conversation.forward": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1222,40 +1211,7 @@
         }
       }
     },
-    "menu.history.none": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Conversations"
-          }
-        }
-      }
-    },
-    "menu.history.recentConversations": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recent Conversations"
-          }
-        }
-      }
-    },
-    "menu.history.recentProjects": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recent Projects"
-          }
-        }
-      }
-    },
-    "menu.history.showAll": {
+    "menu.conversation.showAllHistory": {
       "extractionState": "manual",
       "localizations": {
         "en": {

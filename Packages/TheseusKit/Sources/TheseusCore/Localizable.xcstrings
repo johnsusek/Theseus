@@ -177,17 +177,6 @@
         }
       }
     },
-    "menu.history.earlierToday": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Earlier Today"
-          }
-        }
-      }
-    },
     "mode.acceptEdits": {
       "extractionState": "manual",
       "localizations": {

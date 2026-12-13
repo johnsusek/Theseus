@@ -691,7 +691,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       menuItem.title = String(localized: isQuestion ? (isAllow ? .conversationMenuAnswer : .conversationMenuSkipQuestion) : (isAllow ? .menuConversationAllow : .menuConversationDeny))
       return content.transcript.oldestRequestKind != nil
     case #selector(toggleHistory(_:)):
-      menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuHistoryShowAll)
+      menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuConversationShowAllHistory)
       return true
     default:
       return true
