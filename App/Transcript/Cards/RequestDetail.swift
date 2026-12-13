@@ -133,14 +133,16 @@ final class QuestionForm: NSStackView {
 
       guard let description = option.description, !description.isEmpty else { continue }
 
+      // The description starts under the option's title, past the glyph.
+      let indent = button.cell?.titleRect(forBounds: NSRect(origin: .zero, size: button.fittingSize)).minX ?? 22
       let detail = NSTextField(wrappingLabelWithString: description)
       detail.textColor = .secondaryLabelColor
-      detail.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-      detail.preferredMaxLayoutWidth = width - 52
-      wrapping.append((detail, 20))
+      detail.font = .systemFont(ofSize: 12)
+      detail.preferredMaxLayoutWidth = width - 32 - indent
+      wrapping.append((detail, indent))
       options.addArrangedSubview(detail)
       options.setCustomSpacing(6, after: detail)
-      detail.leadingAnchor.constraint(equalTo: options.leadingAnchor, constant: 20).isActive = true
+      detail.leadingAnchor.constraint(equalTo: options.leadingAnchor, constant: indent).isActive = true
     }
 
     // Other takes an answer in the user's own words, as the CLI's own question form does. Typing in its field picks it.
