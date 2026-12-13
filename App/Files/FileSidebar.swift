@@ -46,8 +46,10 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   var query = "" {
     didSet { if query != oldValue { find(query) } }
   }
-  /// The git-ignored paths, which a name search leaves out.
+  /// The git-ignored paths, which a name search leaves out unless a `.ignore` rule brings them back.
   private var ignored: Set<String> = []
+  /// The rules of the project's `.ignore` file.
+  private var rules: [IgnoreRule] = []
   private var ignoreRefresh: Task<Void, Never>?
   private var isActive = false
   private var isParked = false
@@ -292,7 +294,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.scrollRowToVisible(row)
   }
 
-  /// Asks git which items it ignores, shortly after the last change, so a build that writes many files asks once.
+  /// Asks git which items it ignores and rereads `.ignore`, shortly after the last change, so a build that writes many files asks once.
   private func scheduleIgnoreRefresh() {
     ignoreRefresh?.cancel()
     ignoreRefresh = Task { [weak self, root] in
@@ -300,9 +302,11 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       guard !Task.isCancelled else { return }
 
       let found = await gitIgnoredPaths(root: root)
-      guard !Task.isCancelled, let self, found != ignored else { return }
+      let read = ignoreRules(root: root)
+      guard !Task.isCancelled, let self, found != ignored || read != rules else { return }
 
       ignored = found
+      rules = read
       refreshCells()
 
       if !query.isEmpty { find(query) }
@@ -394,7 +398,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   }
 
   private func show(_ node: FileNode, in cell: FileCell) {
-    let dimmed = node.entry.isHidden || node.name.hasPrefix(".") || isIgnored(node.path, in: ignored, root: rootPath)
+    let dimmed = node.entry.isHidden || node.name.hasPrefix(".") || isIgnored(node.path, isFolder: node.isFolder, in: ignored, rules: rules, root: rootPath)
     cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path])
   }
 

@@ -15,9 +15,26 @@ struct FileMarksTests {
     let ignored = ignoredPaths("build/\0.env\0App/cache.db\0", root: root)
 
     #expect(ignored == ["/Users/me/project/build", "/Users/me/project/.env", "/Users/me/project/App/cache.db"])
-    #expect(isIgnored("/Users/me/project/build/Debug/Theseus.app", in: ignored, root: "/Users/me/project"))
-    #expect(isIgnored("/Users/me/project/App/cache.db", in: ignored, root: "/Users/me/project"))
-    #expect(!isIgnored("/Users/me/project/App/Tree.swift", in: ignored, root: "/Users/me/project"))
+    #expect(isIgnored("/Users/me/project/build/Debug/Theseus.app", isFolder: true, in: ignored, rules: [], root: "/Users/me/project"))
+    #expect(isIgnored("/Users/me/project/App/cache.db", isFolder: false, in: ignored, rules: [], root: "/Users/me/project"))
+    #expect(!isIgnored("/Users/me/project/App/Tree.swift", isFolder: false, in: ignored, rules: [], root: "/Users/me/project"))
+  }
+
+  @Test func ignoreFileDecidesWhatIsDimmed() throws {
+    let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
+    defer { try? FileManager.default.removeItem(at: base) }
+
+    try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+    try "!notes/\n*.log\n".write(to: base.appending(path: ".ignore"), atomically: true, encoding: .utf8)
+    let rules = ignoreRules(root: base)
+    let ignored = Set(["notes", "build"].map { base.appending(path: $0).path })
+    let dimmed = { (path: String, isFolder: Bool) in isIgnored(base.appending(path: path).path, isFolder: isFolder, in: ignored, rules: rules, root: base.path) }
+
+    #expect(!dimmed("notes", true))
+    #expect(!dimmed("notes/brief.md", false))
+    #expect(dimmed("build/brief.o", false))
+    #expect(dimmed("App/run.log", false))
+    #expect(!dimmed("App/brief.swift", false))
   }
 
   @Test func uncommittedPathsTakeOffThePrefixAndSkipRenameOrigins() {

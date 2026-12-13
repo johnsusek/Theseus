@@ -20,14 +20,24 @@ public func gitIgnoredPaths(root: URL) async -> Set<String> {
   return ignoredPaths(result?.standardOutput ?? "", root: root)
 }
 
-/// Whether `path` or a folder above it, up to `root`, is in `ignored`.
-public func isIgnored(_ path: String, in ignored: Set<String>, root: String) -> Bool {
+/// Whether `path` itself is left out: the last `.ignore` rule that covers it decides, and without one, whether git ignores it.
+public func isExcluded(_ path: String, isFolder: Bool, ignored: Set<String>, rules: [IgnoreRule], root: String) -> Bool {
+  let relative = String(path.dropFirst(root.count + 1))
+  if let rule = rules.last(where: { $0.matches(relative, isFolder: isFolder) }) { return !rule.negated }
+
+  return ignored.contains(path)
+}
+
+/// Whether `path` or a folder above it, up to `root`, is left out.
+public func isIgnored(_ path: String, isFolder: Bool, in ignored: Set<String>, rules: [IgnoreRule], root: String) -> Bool {
   var path = path
+  var isFolder = isFolder
 
   while path.count > root.count {
-    if ignored.contains(path) { return true }
+    if isExcluded(path, isFolder: isFolder, ignored: ignored, rules: rules, root: root) { return true }
 
     path = (path as NSString).deletingLastPathComponent
+    isFolder = true
   }
 
   return false
@@ -35,7 +45,7 @@ public func isIgnored(_ path: String, in ignored: Set<String>, root: String) -> 
 
 /// A line of a project's `.ignore` file, which search tools such as ripgrep read over `.gitignore` and git leaves alone, so `!notes/`
 /// keeps a git-ignored folder searchable.
-public struct IgnoreRule {
+public struct IgnoreRule: Equatable {
   public let pattern: NSRegularExpression
   public let negated: Bool
   public let folderOnly: Bool

@@ -62,13 +62,8 @@ private func walkNames(root: URL, skipped: Set<String>, ignored: Set<String>, _ 
 
   for case let url as URL in walk {
     let path = url.standardizedFileURL.path
-    var excluded = ignored.contains(path)
-
-    if !rules.isEmpty {
-      let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-      let relative = String(path.dropFirst(base.count + 1))
-      if let rule = rules.last(where: { $0.matches(relative, isFolder: isFolder) }) { excluded = !rule.negated }
-    }
+    let isFolder = !rules.isEmpty && (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    let excluded = isExcluded(path, isFolder: isFolder, ignored: ignored, rules: rules, root: base)
 
     if skipped.contains(url.lastPathComponent) || excluded {
       walk.skipDescendants()
