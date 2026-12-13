@@ -162,7 +162,7 @@ final class Viewer: NSObject {
     let ids = pinned.map(\.id)
 
     for tab in tabs.group.items where tab.isPinned && !ids.contains(tab.id) {
-      if dirtyFileDraftURL(for: tab.id) != nil {
+      if viewController.fileView.dirtyDraftURL(at: item(tab.id)?.fileURL) != nil {
         tabs.group.setPinned(false, for: tab.id)
       } else {
         tabs.discard(tab.id)
@@ -372,7 +372,7 @@ final class Viewer: NSObject {
     var next = tabs
     mutate(&next)
     let removing = tabs.group.items.map(\.id).filter { !next.contains($0) }
-    let drafts = dirtyFileDraftURLs(for: removing)
+    let drafts = viewController.fileView.dirtyDraftURLs(at: removing.lazy.compactMap { self.item($0)?.fileURL })
     guard !drafts.isEmpty else {
       applyTabs(next)
       return nil
@@ -408,7 +408,7 @@ final class Viewer: NSObject {
   }
 
   private func releaseTabContents(_ id: String) {
-    if let url = dirtyFileDraftURL(for: id) ?? fileURL(for: id) { viewController.closeFileDraft(at: url) }
+    if let url = item(id)?.fileURL { viewController.fileView.closeDraft(at: url) }
 
     closePages(of: id)
   }
@@ -421,8 +421,8 @@ final class Viewer: NSObject {
     }
 
     guard id == selectedId else { return }
-    guard item(id)?.kind == .file else { return present(id) }
-    guard let draft = dirtyFileDraftURL(for: id) else { return viewController.reloadFile() }
+    guard let url = item(id)?.fileURL else { return present(id) }
+    guard let draft = viewController.fileView.dirtyDraftURL(at: url) else { return viewController.reloadFile() }
 
     Task { [weak self] in
       guard let self, await viewController.confirmReloadingFile(draft, in: conversation.window), !isClosed, id == selectedId else { return }
@@ -468,38 +468,18 @@ final class Viewer: NSObject {
 
   // MARK: File drafts
 
-  var hasUnsavedFileDrafts: Bool { !viewController.dirtyFileDraftURLs.isEmpty }
+  var hasUnsavedFileDrafts: Bool { viewController.fileView.hasDirtyDrafts }
 
   func confirmClosingFileDrafts(in window: NSWindow?) async -> Bool {
-    await viewController.confirmClosingFileDrafts(viewController.dirtyFileDraftURLs, in: window)
-  }
-
-  private func fileURL(for id: String) -> URL? {
-    guard let item = item(id), item.kind == .file else { return nil }
-
-    return URL(filePath: item.address)
-  }
-
-  func dirtyFileDraftURL(for id: String) -> URL? {
-    matchingDraft(in: viewController.dirtyFileDraftURLs, for: id)
-  }
-
-  private func dirtyFileDraftURLs(for ids: [String]) -> [URL] {
-    let drafts = viewController.dirtyFileDraftURLs
-    return ids.compactMap { matchingDraft(in: drafts, for: $0) }
-  }
-
-  private func matchingDraft(in drafts: [URL], for id: String) -> URL? {
-    guard !drafts.isEmpty, let url = fileURL(for: id) else { return nil }
-
-    return drafts.first { $0.path == url.path || $0.standardizedFileURL == url.standardizedFileURL }
+    await viewController.confirmClosingFileDrafts(in: window)
   }
 
   func updateFileDraftIndicators() {
-    let drafts = viewController.dirtyFileDraftURLs
+    let file = viewController.fileView
+    let hasDrafts = file.hasDirtyDrafts
 
     for tab in tabs.group.items {
-      let edited = matchingDraft(in: drafts, for: tab.id) != nil
+      let edited = hasDrafts && file.dirtyDraftURL(at: item(tab.id)?.fileURL) != nil
 
       if tab.isEdited != edited { tabs.group.setEdited(edited, for: tab.id) }
     }
@@ -562,8 +542,8 @@ final class Viewer: NSObject {
     let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
 
     // A path under /private gets a different id once its file is gone, so the old item is found by the path it showed.
-    if let old = kept.first(where: { $0.kind == .file && item($0.id)?.address == source.path })?.id, dirtyFileDraftURL(for: old) == nil {
-      viewController.closeFileDraft(at: source)
+    if let old = kept.first(where: { $0.kind == .file && item($0.id)?.address == source.path })?.id, viewController.fileView.dirtyDraftURL(at: source) == nil {
+      viewController.fileView.closeDraft(at: source)
       itemHistory.rename(old, to: entry)
 
       if tabs.contains(old) { tabs.rename(old, to: tabItem(entry.id)) }

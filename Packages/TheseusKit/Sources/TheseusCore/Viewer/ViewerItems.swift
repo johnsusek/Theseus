@@ -55,6 +55,8 @@ public struct ViewerItem: Equatable, Identifiable {
 
   public var isFromClaude: Bool { origin.isFromClaude }
 
+  public var fileURL: URL? { kind == .file ? URL(filePath: address) : nil }
+
   public var entry: ViewerEntry { ViewerEntry(id: id, address: address, title: title) }
 
   /// A page's site, or a file page's name.

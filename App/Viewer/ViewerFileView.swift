@@ -43,10 +43,25 @@ package final class ViewerFileView: NSView {
   private var diffing: Task<Void, Never>?
   private var isMissing = false
 
-  private var editor: Editor? { url.flatMap { editors[$0.path] } }
+  private var editor: Editor? { url.flatMap { editors[editorKey(for: $0)] } }
   package var focusView: NSView { (shown as? any ViewerEditorView)?.editingText ?? shown ?? self }
   package var isEditing: Bool { editor != nil }
+  package var hasDirtyDrafts: Bool { editors.values.contains { $0.draft.isDirty } }
   package var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }
+
+  private func editorKey(for url: URL) -> String { url.standardizedFileURL.path }
+
+  package func dirtyDraftURL(at url: URL?) -> URL? {
+    guard let url, let editor = editors[editorKey(for: url)], editor.draft.isDirty else { return nil }
+
+    return editor.draft.url
+  }
+
+  package func dirtyDraftURLs(at urls: some Sequence<URL>) -> [URL] {
+    guard hasDirtyDrafts else { return [] }
+
+    return urls.compactMap { dirtyDraftURL(at: $0) }
+  }
 
   private func sourceView() -> ViewerSourceView {
     let source = ViewerSourceView()
@@ -87,7 +102,7 @@ package final class ViewerFileView: NSView {
   package func reload(discardingDraft: Bool = false) {
     guard let url else { return }
 
-    if discardingDraft { editors.removeValue(forKey: url.path) }
+    if discardingDraft { editors.removeValue(forKey: editorKey(for: url)) }
 
     load(keepingScroll: true)
     watchFile()
@@ -124,12 +139,12 @@ package final class ViewerFileView: NSView {
         onDraftChange()
       }
     }
-    editors[url.path] = editor
+    editors[editorKey(for: url)] = editor
     display(view)
   }
 
   package func saveDraft(at url: URL) throws {
-    guard let editor = editors[url.path], editor.draft.isDirty else { return }
+    guard let editor = editors[editorKey(for: url)], editor.draft.isDirty else { return }
 
     do {
       try editor.draft.save()
@@ -148,13 +163,14 @@ package final class ViewerFileView: NSView {
     if editor === self.editor { watchFile() }
 
     updateConflict()
-    onChange(url)
+    onChange(editor.draft.url)
     onDraftChange()
   }
 
   package func closeDraft(at url: URL) {
-    editors.removeValue(forKey: url.path)
-    guard self.url?.path == url.path else { return }
+    let key = editorKey(for: url)
+    editors.removeValue(forKey: key)
+    guard self.url.map(editorKey(for:)) == key else { return }
 
     self.url = nil
     stop()
@@ -207,9 +223,9 @@ package final class ViewerFileView: NSView {
 
         editor.hasConflict = false
 
-        if !editor.draft.isDirty, !editor.draft.isWritable { editors.removeValue(forKey: url.path) }
+        if !editor.draft.isDirty, !editor.draft.isWritable { editors.removeValue(forKey: editorKey(for: url)) }
       } catch {
-        if editor.draft.isDirty { editor.hasConflict = true } else { editors.removeValue(forKey: url.path) }
+        if editor.draft.isDirty { editor.hasConflict = true } else { editors.removeValue(forKey: editorKey(for: url)) }
       }
     }
 

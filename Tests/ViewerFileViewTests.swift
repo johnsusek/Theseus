@@ -42,6 +42,31 @@ struct ViewerFileViewTests {
     }
   }
 
+  @Test func equivalentPathsShareTheDraftAndEditor() throws {
+    try withViewer { view, folder in
+      let file = folder.appending(path: "notes")
+      let nested = folder.appending(path: "nested")
+      try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: false)
+      let alternate = URL(filePath: nested.path + "/../notes")
+      try Data("original".utf8).write(to: file)
+      view.show(file)
+      let editor = try #require(view.focusView as? NSTextView)
+      editor.insertText("local", replacementRange: NSRange(location: 0, length: 8))
+
+      #expect(view.hasDirtyDrafts)
+      #expect(view.dirtyDraftURL(at: alternate) == file)
+      #expect(view.dirtyDraftURLs(at: [alternate, nested]) == [file])
+      view.show(alternate)
+      #expect(view.focusView === editor)
+
+      try view.saveDraft(at: alternate)
+      #expect(try String(contentsOf: file, encoding: .utf8) == "local")
+      #expect(!view.hasDirtyDrafts)
+      view.closeDraft(at: file)
+      #expect(!view.isEditing)
+    }
+  }
+
   @Test func showsReadOnlyTextAndUsesQuickLookForBinaryFiles() throws {
     try withViewer { view, folder in
       let text = folder.appending(path: "read-only.txt")

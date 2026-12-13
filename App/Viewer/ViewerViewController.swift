@@ -1,6 +1,7 @@
 import AppKit
 import TabKit
 import TheseusCore
+import TheseusUI
 import WebKit
 
 /// The Viewer's view in the window's right panel: the selected page or file, or the start page. Its
@@ -14,6 +15,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   let strip = TabStrip()
   private let fileSearch = AddressFileSearch()
   private let content = ViewerContent()
+  var fileView: ViewerFileView { content.file }
   private let column = NSStackView()
   private let finder = NSTextFinder()
   /// The web view `finder` searches. The finder does not retain its client, so it is cleared before the page goes.
@@ -178,7 +180,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   private func showing(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerContent.Showing {
     guard let selected else { return .home(viewer.home, viewer.thumbnails) }
 
-    if selected.kind == .file { return .file(URL(filePath: selected.address)) }
+    if let url = selected.fileURL { return .file(url) }
 
     if let page = viewer.shownPage { return .page(page) }
 
@@ -197,14 +199,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
   // MARK: File editing
 
-  var dirtyFileDraftURLs: [URL] { content.file.dirtyDraftURLs }
-
-  func saveFileDraft(at url: URL) throws { try content.file.saveDraft(at: url) }
-
-  func closeFileDraft(at url: URL) { content.file.closeDraft(at: url) }
-
   /// Saving updates the drafts. Discarding leaves them in place until the caller closes the tabs or their window.
-  func confirmClosingFileDrafts(_ urls: [URL], in window: NSWindow?) async -> Bool {
+  func confirmClosingFileDrafts(_ files: [URL]? = nil, in window: NSWindow?) async -> Bool {
+    let urls = files ?? fileView.dirtyDraftURLs
     guard let first = urls.first else { return true }
 
     let alert = NSAlert()
@@ -213,10 +210,15 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     alert.addButton(withTitle: String(localized: .commonCancel))
     alert.addButton(withTitle: String(localized: .viewerDiscardChanges)).hasDestructiveAction = true
 
+    // The draft can sit in a conversation or tab that is not on screen, where the alert alone does not say which edit it means.
+    let isShown = viewer.map { $0.isOnScreen && $0.selected?.fileURL == first && NSApp.isActive && $0.conversation.window?.isVisible == true } ?? false
+
+    if !isShown { alert.addButton(withTitle: String(localized: .viewerReviewChanges)) }
+
     switch await draftResponse(to: alert, in: window) {
     case .alertFirstButtonReturn:
       do {
-        for url in urls { try saveFileDraft(at: url) }
+        for url in urls { try fileView.saveDraft(at: url) }
       } catch {
         showError(error, as: String(localized: .viewerSaveFileFailed), on: window)
         return false
@@ -225,6 +227,15 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       return true
     case .alertThirdButtonReturn:
       return true
+    case NSApplication.ModalResponse(NSApplication.ModalResponse.alertThirdButtonReturn.rawValue + 1):
+      guard let viewer else { return false }
+
+      let conversation = viewer.conversation
+      conversation.host.show(conversation)
+      conversation.window?.makeKeyAndOrderFront(nil)
+      NSApp.activate()
+      viewer.show(.file(first))
+      return false
     default:
       return false
     }

@@ -122,14 +122,14 @@ extension Viewer: NSMenuItemValidation {
   }
 
   private var canSaveViewerFile: Bool {
-    isOnScreen && selectedId.flatMap(dirtyFileDraftURL(for:)) != nil
+    isOnScreen && viewController.fileView.dirtyDraftURL(at: selected?.fileURL) != nil
   }
 
   @objc func saveViewerFile(_ sender: Any?) {
-    guard isOnScreen, let selectedId, let draft = dirtyFileDraftURL(for: selectedId) else { return }
+    guard isOnScreen, let draft = viewController.fileView.dirtyDraftURL(at: selected?.fileURL) else { return }
 
     do {
-      try viewController.saveFileDraft(at: draft)
+      try viewController.fileView.saveDraft(at: draft)
     } catch {
       showError(error, as: String(localized: .viewerSaveFileFailed), on: conversation.window)
     }
