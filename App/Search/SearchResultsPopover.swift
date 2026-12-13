@@ -21,6 +21,8 @@ final class SearchResultsPopover<Table: NSTableView> {
 
     let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width, height: 100))
     scroll.documentView = table
+    // The column keeps its default 100 points until sized to the table, which truncates every row.
+    table.sizeLastColumnToFit()
     scroll.hasVerticalScroller = true
     scroll.drawsBackground = false
 
