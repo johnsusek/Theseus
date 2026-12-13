@@ -117,7 +117,7 @@ final class Viewer: NSObject {
 
       return ViewerServer(name: server.name, address: server.url.absoluteString, isRunning: true)
     }
-    let orphans = servers.latest.filter { server in server.isRunning && !configured.contains { $0.name == server.name } }
+    let orphans = servers.latest.filter { server in server.isRunning && !server.isTask && !configured.contains { $0.name == server.name } }
 
     return configured + orphans.map { ViewerServer(name: $0.name, address: $0.url.absoluteString, isRunning: true) }
   }

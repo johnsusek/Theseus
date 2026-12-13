@@ -217,4 +217,55 @@ import TheseusCore
     #expect(await groupEnds(group))
     #expect(!FileManager.default.fileExists(atPath: record.path))
   }
+  private func tasksProject(_ tasksFile: String) throws -> URL {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "PreviewServerTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder.appending(path: ".vscode"), withIntermediateDirectories: true)
+    try Data(tasksFile.utf8).write(to: PreviewServers.tasksFile(in: folder))
+    return folder
+  }
+
+  @Test func readsVSCodeTasks() throws {
+    let folder = try tasksProject("""
+      {
+        // VS Code takes comments too.
+        "version": "2.0.0",
+        "tasks": [
+          {"label": "build", "type": "shell", "command": "make", "args": ["all", "a b", {"value": "it's", "quoting": "strong"}], "options": {"cwd": "app", "env": {"MODE": "dev"}}},
+          {"label": "install", "type": "process", "command": "${workspaceFolder}/install.sh", "osx": {"args": ["--mac"]}},
+          {"type": "npm", "script": "lint", "path": "web"},
+          {"label": "all", "dependsOn": ["build", "install"]},
+        ]
+      }
+      """)
+    let tasks = try PreviewServers.tasks(in: folder)
+
+    #expect(tasks.map(\.name) == ["build", "install", "npm: lint"])
+    #expect(tasks.allSatisfy { $0.isTask })
+    #expect(tasks.map(\.command) == [["/bin/zsh", "-c", "make all 'a b' 'it'\\''s'"], ["${workspaceFolder}/install.sh", "--mac"], ["npm", "run", "lint"]])
+    #expect(tasks[0].env == ["MODE": "dev"])
+    #expect(tasks[0].directory(in: folder).path == folder.appending(path: "app").resolvingSymlinksInPath().path)
+    #expect(tasks[2].directory(in: folder).path == folder.appending(path: "web").resolvingSymlinksInPath().path)
+  }
+
+  @Test func aTaskThatExitsZeroIsDoneAndOneThatFailsIsNot() async throws {
+    let folder = try tasksProject("""
+      {"version": "2.0.0", "tasks": [
+        {"label": "ok", "type": "shell", "command": "echo done in ${workspaceFolder}"},
+        {"label": "bad", "type": "shell", "command": "exit 2"}
+      ]}
+      """)
+    let runner = PreviewServers(records: records())
+    let ok = try await runner.runTask("ok", in: folder)
+    #expect(ok.isTask && ok.isReady)
+
+    await runner.wait(for: ok, limit: .seconds(10))
+    #expect(!ok.isRunning && !ok.failed && ok.exitCode == 0)
+    #expect(ok.menuStatus(now: .now)?.hasPrefix("Done in") == true)
+    #expect(await runner.logText(ok, lines: 1, onlyErrors: false, search: nil) == "done in \(folder.standardizedFileURL.path)")
+
+    let bad = try await runner.runTask("bad", in: folder)
+    await runner.wait(for: bad, limit: .seconds(10))
+    #expect(bad.failed && bad.exitCode == 2)
+    await #expect(throws: ToolFailure.self) { try await runner.start("ok", in: folder) }
+  }
 }

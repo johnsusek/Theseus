@@ -46,7 +46,7 @@ final class BrowserToolbox {
     case .previewList:
       let project = conversation.folder
       let servers = app.previewServers
-      let lines = servers.servers.filter { $0.project == project.standardizedFileURL }.map { "\($0.id)  \($0.name)  \($0.url.absoluteString)  \($0.ending ?? "running")" }
+      let lines = servers.servers.filter { $0.project == project.standardizedFileURL && !$0.isTask }.map { "\($0.id)  \($0.name)  \($0.url.absoluteString)  \($0.ending ?? "running")" }
       let offered = (try? PreviewServers.configurations(in: project).map(\.name)) ?? []
 
       return HostToolResult((lines.isEmpty ? ["No servers started."] : ["serverId  name  address  state"] + lines).joined(separator: "\n") + "\nlaunch.json offers: \(offered.isEmpty ? "nothing" : offered.joined(separator: ", "))")

@@ -1,26 +1,38 @@
 import AppKit
 import TheseusCore
 
-/// One launch.json configuration as the servers popover shows it.
+/// One launch.json configuration or tasks.json task as the servers popover shows it.
 struct ServerListRow: Equatable, Identifiable {
-  enum State { case stopped, starting, running, failed }
+  enum State { case stopped, starting, running, failed, done }
 
   var name: String
   var address: String
   var state: State
-  /// How a failed server ended.
+  /// How a failed server ended, or how long a finished task took.
   var ending: String?
   /// Whether it has run, so the bottom panel has its log.
   var hasLog: Bool
+  var isTask = false
 
   var id: String { name }
   var isRunning: Bool { state == .running || state == .starting }
 
+  /// The status symbol, its spoken label and its color.
+  var mark: (symbol: String, label: String, color: NSColor) {
+    switch state {
+    case .running: ("circle.fill", String(localized: .statusRunning), .systemGreen)
+    case .starting: ("circle.dotted", String(localized: .serverStarting), .systemOrange)
+    case .failed: ("exclamationmark.triangle.fill", String(localized: .serverFailed), .systemRed)
+    case .stopped: ("circle", String(localized: .serverStopped), .tertiaryLabelColor)
+    case .done: ("checkmark.circle", String(localized: .serverDone), .secondaryLabelColor)
+    }
+  }
+
   @MainActor
-  /// A row for each configuration, then one for each running server whose configuration is gone.
+  /// A row for each configuration and task, then one for each running server whose configuration is gone.
   static func rows(_ servers: WindowServers) -> [ServerListRow] {
-    let configured = servers.offer.configurations.map { (name: $0.name, address: $0.address) }
-    let orphans = servers.latest.filter { server in !configured.contains { $0.name == server.name } }.map { (name: $0.name, address: $0.url.absoluteString) }
+    let configured = (servers.offer.configurations + servers.offer.tasks).map { (name: $0.name, address: $0.isTask ? "" : $0.address, isTask: $0.isTask) }
+    let orphans = servers.latest.filter { server in !configured.contains { $0.name == server.name } }.map { (name: $0.name, address: $0.isTask ? "" : $0.url.absoluteString, isTask: $0.isTask) }
 
     return (configured + orphans).map { entry in
       let server = servers.server(named: entry.name)
@@ -30,14 +42,16 @@ struct ServerListRow: Equatable, Identifiable {
 
       if server?.failed == true { state = .failed }
 
-      let address = server.flatMap { $0.isRunning ? $0.url.absoluteString : nil } ?? entry.address
+      if let server, server.isTask, !server.isRunning, !server.failed, server.exitCode == 0 { state = .done }
 
-      return ServerListRow(name: entry.name, address: address.replacing(/^[a-z]+:\/\//, with: ""), state: state, ending: server?.failed == true ? server?.menuStatus(now: .now) : nil, hasLog: server != nil)
+      let address = server.flatMap { $0.isRunning && !$0.isTask ? $0.url.absoluteString : nil } ?? entry.address
+
+      return ServerListRow(name: entry.name, address: address.replacing(/^[a-z]+:\/\//, with: ""), state: state, ending: state == .failed || state == .done ? server?.menuStatus(now: .now) : nil, hasLog: server != nil, isTask: entry.isTask)
     }
   }
 }
 
-/// The toolbar's servers popover, as wide as its longest name, and the sidebar's servers list: every launch.json configuration with how it is going, a button that
+/// The toolbar's servers popover, as wide as its longest name: every launch.json configuration and task with how it is going, a button that
 /// opens a running server's page in the Viewer, one that opens its log in the bottom panel and one that starts or stops it. Return or a double-click opens a running server's page.
 final class ServerListController: ListController, NSMenuItemValidation {
   private unowned let servers: WindowServers
@@ -55,10 +69,10 @@ final class ServerListController: ListController, NSMenuItemValidation {
 
   private var menuRows: [ServerListRow] { rows.filter { menuIds.contains($0.id) } }
 
-  init(servers: WindowServers, inPopover: Bool = true, onShowLog: @escaping (String) -> Void) {
+  init(servers: WindowServers, onShowLog: @escaping (String) -> Void) {
     self.servers = servers
     self.onShowLog = onShowLog
-    super.init(rowHeight: 26, visibleRows: 12, label: String(localized: .toolbarServers), width: 200, inPopover: inPopover)
+    super.init(rowHeight: 26, visibleRows: 12, label: String(localized: .toolbarServers), width: 200)
     tableView.onReturn = { [unowned self] in openPages(selectedIds) }
     tableView.target = self
     tableView.doubleAction = #selector(openClickedPage(_:))
@@ -121,7 +135,7 @@ final class ServerListController: ListController, NSMenuItemValidation {
 
   private func openPages(_ names: [String]) {
     for name in names {
-      guard let server = servers.server(named: name), server.isRunning else { continue }
+      guard let server = servers.server(named: name), server.isRunning, !server.isTask else { continue }
 
       servers.openPage(server)
     }
@@ -146,8 +160,9 @@ final class ServerListController: ListController, NSMenuItemValidation {
     case #selector(toggleServers(_:)):
       menuItem.title = String(localized: chosen.contains(where: \.isRunning) ? .serverStop : .serverStart)
       return !chosen.isEmpty
-    case #selector(restartServers(_:)), #selector(openMenuPages(_:)): return chosen.contains(where: \.isRunning)
-    case #selector(copyAddress(_:)): return chosen.count == 1
+    case #selector(restartServers(_:)): return chosen.contains(where: \.isRunning)
+    case #selector(openMenuPages(_:)): return chosen.contains { $0.isRunning && !$0.isTask }
+    case #selector(copyAddress(_:)): return chosen.count == 1 && !chosen[0].isTask
     case #selector(showLog(_:)): return chosen.count == 1 && chosen[0].hasLog
     default: return true
     }
@@ -235,20 +250,14 @@ final class ServerCellView: NSTableCellView {
   private func show() {
     guard let row else { return }
 
-    let marks: [ServerListRow.State: (symbol: String, label: String, color: NSColor)] = [
-      .running: ("circle.fill", String(localized: .statusRunning), .systemGreen),
-      .starting: ("circle.dotted", String(localized: .serverStarting), .systemOrange),
-      .failed: ("exclamationmark.triangle.fill", String(localized: .serverFailed), .systemRed),
-      .stopped: ("circle", String(localized: .serverStopped), .tertiaryLabelColor)
-    ]
-    let state = marks[row.state]!
+    let state = row.mark
     let small = NSImage.SymbolConfiguration(scale: row.state == .failed ? .medium : .small)
 
     mark.image = NSImage(systemSymbolName: state.symbol, accessibilityDescription: state.label)?.withSymbolConfiguration(small)
     mark.contentTintColor = state.color
     name.stringValue = row.name
     toolTip = row.ending
-    openButton.isHidden = row.state != .running
+    openButton.isHidden = row.state != .running || row.isTask
     logButton.isEnabled = row.hasLog
     runButton.image = NSImage(systemSymbolName: row.isRunning ? "stop.fill" : "play.fill", accessibilityDescription: String(localized: row.isRunning ? .serverStop : .serverStart))
     runButton.toolTip = String(localized: row.isRunning ? .serverStop : .serverStart)

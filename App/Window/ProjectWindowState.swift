@@ -25,6 +25,6 @@ final class ProjectWindowState {
 
     let git = UncommittedFiles(root: project)
     let files = FileSidebar(root: project, viewSettings: viewSettings, git: git)
-    container = SidebarContainer(sessions: SessionSidebar(), files: files, triggers: TriggerSidebar(), memories: MemorySidebar(project: project, projects: Workspace.configDirectory.appending(path: "projects")), servers: ServerSidebar(servers: servers), commands: commands)
+    container = SidebarContainer(sessions: SessionSidebar(), files: files, triggers: TriggerSidebar(), memories: MemorySidebar(project: project, projects: Workspace.configDirectory.appending(path: "projects")), artifacts: ArtifactsSidebar(project: project), servers: ServerSidebar(servers: servers), info: ProjectInfoSidebar(project: project), commands: commands)
   }
 }

@@ -472,10 +472,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
     let menu = NSMenu()
     menu.items = projectItems([recentProjects], current: nil, action: #selector(showProject(_:)), target: self)
-
-    if !menu.items.isEmpty { menu.addItem(.separator()) }
-
-    menu.addItem(withTitle: String(localized: .menuWindowArtifacts), action: #selector(showArtifacts(_:)), keyEquivalent: "").target = self
     return menu
   }
 

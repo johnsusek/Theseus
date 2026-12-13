@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import TheseusCore
 
-/// A project window's dev servers, for the project of the conversation on screen. The Servers menu, the toolbar's servers popover and
+/// A project window's dev servers and tasks, for the project of the conversation on screen. The Servers menu, the toolbar's servers popover and
 /// the bottom panel act through it; swapping conversations swaps the project and stops nothing.
 @MainActor
 @Observable
@@ -16,11 +16,11 @@ final class WindowServers: NSObject, NSMenuItemValidation {
 
   var offer: PreviewServers.Offer { project.flatMap { runner.offers[$0] } ?? .init() }
 
-  /// The project's latest server of each configuration, in launch.json's order, then running servers whose configuration was renamed or removed.
+  /// The project's latest server of each configuration, in launch.json's order, then of each task, then running servers whose configuration was renamed or removed.
   var latest: [PreviewServers.Server] {
     guard let project else { return [] }
 
-    let names = offer.configurations.map(\.name)
+    let names = (offer.configurations + offer.tasks).map(\.name)
     let orphans = runner.servers.filter { $0.project == project && $0.isRunning && !names.contains($0.name) }
     return names.compactMap { runner.server(named: $0, in: project) } + orphans
   }
@@ -51,18 +51,20 @@ final class WindowServers: NSObject, NSMenuItemValidation {
     Task { await start(name) }
   }
 
-  /// A server that starts opens its page in the Viewer, if its project still shows. A start that fails opens the bottom panel on the
-  /// server's log. Only a launch.json that changed under the click fails before there is a log, and that one is reported in a sheet.
+  /// A server that starts opens its page in the Viewer and a task its log in the bottom panel, if its project still shows. A start that
+  /// fails opens the bottom panel on the log. Only a file that changed under the click fails before there is a log, and that one is reported in a sheet.
   func start(_ name: String) async {
     guard let project else { return }
 
     // One still starting is this start's too: the runner joins it.
     let previous = runner.server(named: name, in: project).flatMap { $0.isRunning ? nil : $0 }
+    let isTask = offer.tasks.contains { $0.name == name }
 
     do {
-      let server = try await runner.start(name, in: project)
+      let server = try await isTask ? runner.runTask(name, in: project) : runner.start(name, in: project)
+      guard self.project == project else { return }
 
-      if self.project == project { openPage(server) }
+      if isTask { panel?.showLog(name) } else { openPage(server) }
     } catch {
       guard let server = runner.server(named: name, in: project), server !== previous else {
         return await report(String(localized: .serverStartFailed(server: name)), error.localizedDescription)
@@ -141,23 +143,31 @@ final class WindowServers: NSObject, NSMenuItemValidation {
     for server in latest { server.dismiss() }
   }
 
-  /// The menu bar's Servers menu: every configuration, checked while its server runs, the pages of the ones that run, Stop All and
-  /// the log command.
+  /// The menu bar's Servers menu: every configuration, checked while its server runs, then the tasks, the pages of the servers that
+  /// run, Stop All and the log command.
   func menuItems() -> [NSMenuItem] {
     if offer.problem != nil { return [item(String(localized: .serverProblemMenu), #selector(showLaunchFileProblem(_:)))] }
 
-    guard let project, !latest.isEmpty || !offer.configurations.isEmpty else { return [WindowServers.placeholder] }
+    let configured = offer.configurations + offer.tasks
+
+    guard let project, !latest.isEmpty || !configured.isEmpty else { return [WindowServers.placeholder] }
 
     var items: [NSMenuItem] = []
 
-    for (index, configuration) in offer.configurations.enumerated() {
+    for (index, configuration) in configured.enumerated() {
+      if configuration.isTask, index == offer.configurations.count {
+        if index > 0 { items.append(.separator()) }
+
+        items.append(.sectionHeader(title: String(localized: .serverTasks)))
+      }
+
       items += serverItems(configuration.name, runner.server(named: configuration.name, in: project), key: index < 9 ? "\(index + 1)" : "")
     }
 
     // Servers still running after their configuration was renamed or removed, so they can be stopped.
-    for server in latest where !offer.configurations.contains(where: { $0.name == server.name }) { items += serverItems(server.name, server, key: "") }
+    for server in latest where !configured.contains(where: { $0.name == server.name }) { items += serverItems(server.name, server, key: "") }
 
-    let running = latest.filter(\.isRunning)
+    let running = latest.filter { $0.isRunning && !$0.isTask }
 
     if !running.isEmpty { items.append(.separator()) }
 

@@ -13,7 +13,7 @@ final class Search {
   private var scheduled: Task<Void, Never>?
   /// The artifacts the next pass indexes; nil keeps what the last pass indexed.
   private var artifacts: [SearchNamed]?
-  /// The first pass looks for artifacts itself; later ones take what the Artifacts window finds.
+  /// Whether the next pass looks for artifacts: the first one, and the one after an Artifacts list sees them change.
   private var findsArtifacts = true
 
   init(app: AppDelegate) {
@@ -35,9 +35,8 @@ final class Search {
     }
   }
 
-  /// The Artifacts window found these, so the index follows them.
-  func found(_ artifacts: [LocalArtifact]) {
-    self.artifacts = named(artifacts)
+  func artifactsChanged() {
+    findsArtifacts = true
     schedule()
   }
 
@@ -104,8 +103,8 @@ final class Search {
 
   // MARK: Opening
 
-  /// Opens a result: a turn in its conversation, with `query` in the Find bar; a conversation; an artifact in the
-  /// Artifacts window; a trigger in its project's Triggers list. `window` is where the search ran, which a result of its project opens in.
+  /// Opens a result: a turn in its conversation, with `query` in the Find bar; a conversation; an artifact in its
+  /// project's Artifacts list; a trigger in its project's Triggers list. `window` is where the search ran, which a result of its project opens in.
   func open(_ target: SearchTarget, query: String?, from window: ProjectWindowController?) {
     switch target {
     case .turn(let id, let turn, _):
@@ -118,7 +117,12 @@ final class Search {
 
       app.showConversation(session, in: window)
     case .artifact(let folder):
-      ArtifactsWindowController.shared.showArtifact(at: folder)
+      let folder = URL(filePath: folder)
+      let project = app.workspace.projects.map(\.path.standardizedFileURL).filter { folder.path.hasPrefix($0.path) }.max { $0.path.count < $1.path.count }
+
+      guard let project else { return NSSound.beep() }
+
+      app.showProject(at: project, preferring: window).revealArtifact(folder)
     case .trigger(let file):
       let project = URL(filePath: file).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
       app.showProject(at: project, preferring: window).revealTrigger(file)

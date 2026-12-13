@@ -1,51 +1,61 @@
 import AppKit
 import TheseusCore
 
-/// The Artifacts window's source list: a search field over the artifacts found in the projects, or a line saying there are none.
-final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate {
-  private final class RowNode: NSObject {
-    let artifact: LocalArtifact
-    init(_ artifact: LocalArtifact) { self.artifact = artifact }
+/// An artifact's sidebar row; the outline takes objects as items.
+private final class ArtifactRow {
+  let artifact: LocalArtifact
+
+  init(_ artifact: LocalArtifact) { self.artifact = artifact }
+}
+
+/// A project window's artifacts list: the folders in the project with an `artifact.webmanifest`, narrowed by the filter text. It searches
+/// the project again whenever its files change while the list is on screen. Picking a row shows the artifact in the Viewer.
+final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate {
+  var onSelect: (LocalArtifact) -> Void = { _ in }
+  /// Runs when a later search finds other artifacts than the first one did.
+  var onChange: () -> Void = {}
+  /// Text from the filter field; only artifacts whose name or folder contains it list.
+  var query = "" {
+    didSet { if query != oldValue { relist() } }
+  }
+  let outline = NSOutlineView()
+  private let project: URL
+  private let empty = NSTextField(labelWithString: String(localized: .artifactsEmpty))
+  /// Nil until the first search ends.
+  private var all: [LocalArtifact]?
+  private var rows: [ArtifactRow] = []
+  /// The folder to select once the search finds it.
+  private var pending: String?
+  private var isReloading = false
+  private var watch: Task<Void, Never>?
+
+  init(project: URL) {
+    self.project = project
+    super.init(nibName: nil, bundle: nil)
   }
 
-  /// Runs after the user picks another row.
-  var onSelect: (LocalArtifact) -> Void = { _ in }
-  /// The picked artifact's folder path, kept while a search hides its row.
-  var selectedId: String?
-  var selectedRow: LocalArtifact? { all.first { $0.folder.path == selectedId } }
-  private var all: [LocalArtifact] = []
-  private var rows: [RowNode] = []
-  private var isReloading = false
-  private let outline = NSOutlineView()
-  private let search = NSSearchField()
-  private lazy var scroll = outline.sidebarScrollView()
-  private let empty = NSTextField(labelWithString: "")
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("ArtifactsSidebar is built in code") }
+
+  isolated deinit { watch?.cancel() }
 
   override func loadView() {
-    outline.configureSidebar(column: "row", for: self, label: String(localized: .artifactsTitle), resizesColumn: false)
-    let root = NSView()
-
-    search.placeholderString = String(localized: .artifactsSearchPlaceholder)
-    search.delegate = self
-    search.sendsSearchStringImmediately = true
-    search.target = self
-    search.action = #selector(filter(_:))
-
-    empty.stringValue = String(localized: .artifactsEmpty)
+    outline.configureSidebar(column: "artifact", for: self, label: String(localized: .sidebarArtifacts))
+    outline.backgroundColor = .clear
     empty.textColor = .secondaryLabelColor
     empty.alignment = .center
     empty.isHidden = true
 
-    for view in [search, scroll, empty] as [NSView] {
+    let scroll = outline.sidebarScrollView()
+    let root = NSView()
+
+    for view in [scroll, empty] as [NSView] {
       view.translatesAutoresizingMaskIntoConstraints = false
       root.addSubview(view)
     }
 
     NSLayoutConstraint.activate([
-      search.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor, constant: 8),
-      search.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
-      search.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
-      scroll.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 6),
+      scroll.topAnchor.constraint(equalTo: root.topAnchor),
       scroll.bottomAnchor.constraint(equalTo: root.bottomAnchor),
       scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
       scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -56,58 +66,60 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     view = root
   }
 
-  /// The list takes the keyboard when the window opens, so the arrow keys work at once.
-  override func viewDidAppear() {
-    super.viewDidAppear()
-    view.window?.makeFirstResponder(outline)
+  /// Searches the project now and again on every change to its files, while the list is on screen.
+  var isActive = false {
+    didSet {
+      guard isActive != oldValue else { return }
+
+      watch?.cancel()
+      watch = nil
+
+      guard isActive else { return }
+
+      watch = Task { [weak self, project] in
+        await self?.fetch()
+
+        for await _ in treeChanges(in: project) { await self?.fetch() }
+      }
+    }
   }
 
-  func show(_ found: [LocalArtifact]) {
-    all = found
+  private func fetch() async {
+    let found = await Task.detached { [project] in findArtifacts(in: [project]) }.value
+
     empty.isHidden = !found.isEmpty
-    scroll.isHidden = found.isEmpty
-    search.isEnabled = !found.isEmpty
-    rebuild()
+
+    guard found != all else { return }
+
+    if all != nil { onChange() }
+
+    all = found
+    relist()
   }
 
+  /// Selects the artifact in `folder`, now or once the search finds it.
   func select(_ folder: String) {
-    selectedId = folder
-
-    if isViewLoaded { rebuild() }
+    pending = folder
+    relist()
   }
 
-  /// Filters the rows by the search and selects the picked row again when it is still listed.
-  private func rebuild() {
-    isReloading = true
-    defer { isReloading = false }
+  private func relist() {
+    guard isViewLoaded else { return }
 
-    rows = artifacts(all, matching: search.stringValue).map(RowNode.init)
+    let selected = pending ?? (outline.item(atRow: outline.selectedRow) as? ArtifactRow)?.artifact.folder.path
+
+    rows = artifacts(all ?? [], matching: query).map(ArtifactRow.init)
+    isReloading = true
     outline.reloadData()
 
-    let index = rows.firstIndex { $0.artifact.folder.path == selectedId }
-
-    guard let index else { return outline.deselectAll(nil) }
-
-    outline.selectRowIndexes([index], byExtendingSelection: false)
-    outline.scrollRowToVisible(index)
-  }
-
-  @objc private func filter(_ sender: NSSearchField) { rebuild() }
-
-  /// Up and Down move the list's selection while the search field keeps the keyboard.
-  func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-    let step = [#selector(NSResponder.moveUp(_:)): -1, #selector(NSResponder.moveDown(_:)): 1][commandSelector]
-
-    guard let step else { return false }
-
-    let index = outline.selectedRow + step
-
-    if (0..<outline.numberOfRows).contains(index) {
+    if let index = rows.firstIndex(where: { $0.artifact.folder.path == selected }) {
       outline.selectRowIndexes([index], byExtendingSelection: false)
       outline.scrollRowToVisible(index)
+
+      pending = nil
     }
 
-    return true
+    isReloading = false
   }
 
   // MARK: Outline
@@ -120,27 +132,26 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { 40 }
 
-  func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? RowNode)?.artifact.manifest.name }
+  func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? ArtifactRow)?.artifact.manifest.name }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-    guard let artifact = (item as? RowNode)?.artifact else { return nil }
+    guard let artifact = (item as? ArtifactRow)?.artifact else { return nil }
 
     let identifier = NSUserInterfaceItemIdentifier("artifact")
     let cell = outlineView.makeView(withIdentifier: identifier, owner: nil) as? ArtifactCell ?? ArtifactCell(identifier)
 
-    cell.show(artifact)
+    cell.show(artifact, in: project)
     return cell
   }
 
   func outlineViewSelectionDidChange(_ notification: Notification) {
-    guard !isReloading, let artifact = (outline.item(atRow: outline.selectedRow) as? RowNode)?.artifact else { return }
+    guard !isReloading, let artifact = (outline.item(atRow: outline.selectedRow) as? ArtifactRow)?.artifact else { return }
 
-    selectedId = artifact.folder.path
     onSelect(artifact)
   }
 }
 
-/// A row: the name over the folder.
+/// A row: the name over the folder, relative to the project.
 private final class ArtifactCell: NSTableCellView {
   private let subtitle = NSTextField(labelWithString: "")
 
@@ -154,7 +165,7 @@ private final class ArtifactCell: NSTableCellView {
     title.lineBreakMode = .byTruncatingTail
     subtitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     subtitle.textColor = .secondaryLabelColor
-    subtitle.lineBreakMode = .byTruncatingTail
+    subtitle.lineBreakMode = .byTruncatingMiddle
     column.orientation = .vertical
     column.alignment = .leading
     column.spacing = 1
@@ -171,8 +182,12 @@ private final class ArtifactCell: NSTableCellView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ArtifactCell is built in code") }
 
-  func show(_ artifact: LocalArtifact) {
+  func show(_ artifact: LocalArtifact, in project: URL) {
+    let folder = artifact.folder.path
+    let relative = folder.hasPrefix(project.path + "/") ? String(folder.dropFirst(project.path.count + 1)) : (folder as NSString).abbreviatingWithTildeInPath
+
     textField?.stringValue = artifact.manifest.name
-    subtitle.stringValue = (artifact.folder.path as NSString).abbreviatingWithTildeInPath
+    subtitle.stringValue = folder == project.path ? "." : relative
+    toolTip = folder
   }
 }

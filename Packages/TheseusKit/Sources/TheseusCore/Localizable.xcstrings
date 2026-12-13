@@ -606,6 +606,17 @@
         }
       }
     },
+    "server.result.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done in %(time)@"
+          }
+        }
+      }
+    },
     "server.result.exit": {
       "extractionState": "manual",
       "localizations": {

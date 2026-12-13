@@ -23,13 +23,15 @@ public func uptimeText(since started: Date, now: Date) -> String {
 }
 
 extension PreviewServers.Server {
-  /// How the server reads under its name in a Servers menu: how long it has run, or how it failed. Nil once stopped.
+  /// How the server reads under its name in a Servers menu: how long it has run, how it failed, or how long a task took. Nil once stopped.
   public func menuStatus(now: Date) -> String? {
     if isRunning { return String(localized: .serverResultRunning(time: uptimeText(since: started, now: now))) }
 
-    guard failed, let ended else { return nil }
+    guard let ended, failed || isTask && exitCode == 0 else { return nil }
 
     let time = durationText(.seconds(ended.timeIntervalSince(started)))
+
+    if !failed { return String(localized: .serverResultDone(time: time)) }
 
     return String(localized: exitCode.map { .serverResultExit(code: Int($0), time: time) } ?? .serverResultQuit(time: time))
   }

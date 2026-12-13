@@ -136,6 +136,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.search.onFocusField = { [unowned self] in chrome?.focusSearch() }
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
+    container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
+    container.artifacts.onChange = { [unowned self] in app.search.artifactsChanged() }
     container.memories.session = { [unowned self] id in app.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in app.showConversation(session, in: self) }
   }
@@ -592,6 +594,22 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.showSidebar(.triggers)
     split.container?.triggers.select(path)
     current?.showInViewer(.file(URL(filePath: path)))
+  }
+
+  /// Lists the artifacts and shows the one in `folder` in the Viewer.
+  func revealArtifact(_ folder: URL) {
+    split.showSidebar(.artifacts)
+    split.container?.artifacts.select(folder.path)
+    showArtifact(folder)
+  }
+
+  /// Registers the artifact so its address resolves, then shows its page.
+  private func showArtifact(_ folder: URL) {
+    do {
+      current?.showInViewer(.page(try app.localArtifacts.open(folder).url.absoluteString))
+    } catch {
+      presentError(error)
+    }
   }
 
   /// Menu commands and buttons with no target reach the conversation on screen, whichever view has focus.
