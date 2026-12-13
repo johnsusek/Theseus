@@ -27,28 +27,15 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var builtQuery = ""
 
   override func loadView() {
-    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("trigger"))
-    column.resizingMask = .autoresizingMask
-    outline.addTableColumn(column)
-    outline.outlineTableColumn = column
-    outline.headerView = nil
-    outline.style = .sourceList
+    outline.configureSidebar(column: "trigger", for: self, label: String(localized: .sidebarTriggers))
     outline.backgroundColor = .clear
     outline.rowSizeStyle = .default
-    outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-    outline.dataSource = self
-    outline.delegate = self
     outline.target = self
     outline.action = #selector(clickRow(_:))
-    outline.setAccessibilityLabel(String(localized: .sidebarTriggers))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
 
-    let scroll = NSScrollView()
-    scroll.documentView = outline
-    scroll.drawsBackground = false
-    scroll.hasVerticalScroller = true
-    scroll.autohidesScrollers = true
+    let scroll = outline.sidebarScrollView()
     empty.textColor = .secondaryLabelColor
     empty.alignment = .center
     empty.isHidden = true

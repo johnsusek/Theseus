@@ -71,20 +71,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 
   override func loadView() {
-    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("session"))
-    column.resizingMask = .autoresizingMask
-    outline.addTableColumn(column)
-    outline.outlineTableColumn = column
-    outline.headerView = nil
-    outline.style = .sourceList
+    outline.configureSidebar(column: "session", for: self, label: String(localized: .Components.sidebarSessions))
     outline.backgroundColor = .clear
     // Its effective style follows the sidebar size in System Settings; the delegate sets each row's height.
     outline.rowSizeStyle = .default
-    outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     outline.allowsEmptySelection = true
     outline.allowsMultipleSelection = true
-    outline.dataSource = self
-    outline.delegate = self
     outline.target = self
     outline.action = #selector(clickRow(_:))
     outline.onReturn = { [unowned self] in openSelection() }
@@ -94,7 +86,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       onBlur()
       if outline.numberOfSelectedRows <= 1 { selectCurrent() }
     }
-    outline.setAccessibilityLabel(String(localized: .Components.sidebarSessions))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
 
@@ -104,11 +95,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       }
     }
 
-    let scroll = NSScrollView()
-    scroll.documentView = outline
-    scroll.drawsBackground = false
-    scroll.hasVerticalScroller = true
-    scroll.autohidesScrollers = true
+    let scroll = outline.sidebarScrollView()
     view = scroll
   }
 

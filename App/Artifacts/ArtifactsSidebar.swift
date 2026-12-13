@@ -18,24 +18,12 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
   private var isReloading = false
   private let outline = NSOutlineView()
   private let search = NSSearchField()
-  private let scroll = NSScrollView()
+  private lazy var scroll = outline.sidebarScrollView()
   private let empty = NSTextField(labelWithString: "")
 
   override func loadView() {
-    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("row"))
+    outline.configureSidebar(column: "row", for: self, label: String(localized: .artifactsTitle), resizesColumn: false)
     let root = NSView()
-
-    outline.addTableColumn(column)
-    outline.outlineTableColumn = column
-    outline.headerView = nil
-    outline.style = .sourceList
-    outline.dataSource = self
-    outline.delegate = self
-    outline.setAccessibilityLabel(String(localized: .artifactsTitle))
-    scroll.documentView = outline
-    scroll.drawsBackground = false
-    scroll.hasVerticalScroller = true
-    scroll.autohidesScrollers = true
 
     search.placeholderString = String(localized: .artifactsSearchPlaceholder)
     search.delegate = self

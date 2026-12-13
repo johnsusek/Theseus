@@ -44,27 +44,14 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   private var isTogglingAll = false
 
   override func loadView() {
-    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("result"))
-    column.resizingMask = .autoresizingMask
-    outline.addTableColumn(column)
-    outline.outlineTableColumn = column
-    outline.headerView = nil
-    outline.style = .sourceList
+    outline.configureSidebar(column: "result", for: self, label: String(localized: .sidebarSearch))
     outline.backgroundColor = .clear
     outline.rowSizeStyle = .default
-    outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-    outline.dataSource = self
-    outline.delegate = self
     outline.target = self
     outline.action = #selector(clickRow(_:))
     outline.onReturn = { [unowned self] in open(row: outline.selectedRow) }
-    outline.setAccessibilityLabel(String(localized: .sidebarSearch))
 
-    let scroll = NSScrollView()
-    scroll.documentView = outline
-    scroll.drawsBackground = false
-    scroll.hasVerticalScroller = true
-    scroll.autohidesScrollers = true
+    let scroll = outline.sidebarScrollView()
     scope.target = self
     scope.action = #selector(pickScope(_:))
     scope.controlSize = .small

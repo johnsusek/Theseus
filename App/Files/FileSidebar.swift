@@ -85,18 +85,10 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   }
 
   override func loadView() {
-    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("file"))
-    column.resizingMask = .autoresizingMask
-    outline.addTableColumn(column)
-    outline.outlineTableColumn = column
-    outline.headerView = nil
-    outline.style = .sourceList
+    outline.configureSidebar(column: "file", for: self, label: String(localized: .sidebarFiles))
     outline.backgroundColor = .clear
-    outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
     outline.allowsMultipleSelection = true
     outline.allowsEmptySelection = true
-    outline.dataSource = self
-    outline.delegate = self
     outline.target = self
     outline.doubleAction = #selector(openClicked(_:))
     outline.onReturn = { [unowned self] in
@@ -115,7 +107,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       return window.convertToScreen(outline.convert(outline.rect(ofRow: row), to: nil))
     }
     panelControl.onKey = { [unowned self] event in outline.keyDown(with: event) }
-    outline.setAccessibilityLabel(String(localized: .sidebarFiles))
     outline.menu = NSMenu()
     outline.menu?.delegate = self
     connectActions()
@@ -137,11 +128,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.setDraggingSourceOperationMask([.copy, .link, .generic], forLocal: false)
     outline.setDraggingSourceOperationMask(.every, forLocal: true)
 
-    let scroll = NSScrollView()
-    scroll.documentView = outline
-    scroll.drawsBackground = false
-    scroll.hasVerticalScroller = true
-    scroll.autohidesScrollers = true
+    let scroll = outline.sidebarScrollView()
     view = scroll
   }
 
