@@ -68,8 +68,10 @@ final class ProjectSplitController: NSSplitViewController {
   override func toggleSidebar(_ sender: Any?) {
     guard let sidebarItem else { return }
 
-    UserDefaults.standard.set(sidebarItem.isCollapsed, forKey: Self.showsSidebarKey)
-    sidebarItem.animator().isCollapsed = !sidebarItem.isCollapsed
+    let shows = sidebarItem.isCollapsed
+    UserDefaults.standard.set(shows, forKey: Self.showsSidebarKey)
+    sidebarItem.animator().isCollapsed = !shows
+    container?.setShown(shows)
   }
 
   func shows(_ kind: SidebarKind) -> Bool { isSidebarShown && container?.kind == kind }
@@ -78,14 +80,18 @@ final class ProjectSplitController: NSSplitViewController {
   func showSidebar(_ kind: SidebarKind) {
     guard let container else { return }
 
-    if !isSidebarShown { toggleSidebar(nil) }
-
     if kind == .sessions, filteredByUncommitted {
       viewSettings.changedFilesOnly = false
       filteredByUncommitted = false
     }
 
+    let opensSidebar = !isSidebarShown
     container.show(kind)
+
+    if opensSidebar {
+      toggleSidebar(nil)
+      container.focus()
+    }
   }
 
   /// View > Sessions, Files and Triggers.

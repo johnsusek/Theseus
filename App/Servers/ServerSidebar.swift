@@ -69,11 +69,12 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
       problem.centerXAnchor.constraint(equalTo: root.centerXAnchor)
     ])
     view = root
-    keepCurrent(self) { $0.refresh() }
   }
 
-  /// Showing the list shows every failure by its server, as opening the popover does.
-  func seeFailures() { servers.seeFailures() }
+  func activate(_ activation: SidebarActivation) {
+    keepCurrent(activation) { [weak self] _ in self?.refresh() }
+    servers.seeFailures()
+  }
 
   private func refresh() {
     let broken = servers.offer.problem != nil

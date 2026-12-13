@@ -10,7 +10,7 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   weak var commandTarget: AnyObject?
   /// Text from the filter field; only triggers whose name contains it list.
   var query = "" {
-    didSet { if query != oldValue { show(all, agentOn: agentOn) } }
+    didSet { if query != oldValue, isViewLoaded, !view.isHidden { show(all, agentOn: agentOn) } }
   }
   let outline = NSOutlineView()
   private let empty = NSTextField(labelWithString: String(localized: .triggersEmpty))
@@ -62,7 +62,6 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// Lists the `items` the filter text matches. The rows are rebuilt only when a trigger or the agent changes; otherwise the visible
   /// triggers refresh in place, so their next run times follow the clock.
   func show(_ items: [TriggerItem], agentOn: Bool) {
-    loadViewIfNeeded()
     all = items
     let listed = query.isEmpty ? items : items.filter { $0.name.localizedStandardContains(query) }
     empty.isHidden = !items.isEmpty
@@ -108,7 +107,7 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 
   /// Shows the visible triggers' current state in their cells.
-  private func refreshCells() {
+  func refreshCells() {
     for row in 0..<outline.numberOfRows {
       guard let trigger = outline.item(atRow: row) as? TriggerRow else { continue }
 

@@ -74,6 +74,14 @@ enum SidebarKind: Int, CaseIterable {
   }
 }
 
+/// Owns observations for as long as a sidebar list is shown.
+@MainActor
+final class SidebarActivation {
+  let kind: SidebarKind
+
+  init(_ kind: SidebarKind) { self.kind = kind }
+}
+
 /// A project window's sidebar: borderless icon buttons for sessions, files, triggers, memories, artifacts, servers, search results or project info, as Xcode picks its
 /// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Servers, Search and Info lists
 /// have no filter bar: launch.json's servers come in handfuls, the toolbar's search field is Search's query, and Info is a handful of facts.
@@ -89,6 +97,10 @@ final class SidebarContainer: NSViewController {
   let info: ProjectInfoSidebar
   let commands: SessionListCommands
   private(set) var kind = SidebarKind(rawValue: UserDefaults.standard.integer(forKey: SidebarContainer.kindKey)) ?? .sessions
+  var refreshTriggers: () -> Void = {}
+  private var isShown = false
+  private var activation: SidebarActivation?
+  var visibleKind: SidebarKind? { activation?.kind }
   private let picker = NSStackView()
   /// How many files have uncommitted changes, over the files button's folder.
   private let filesBadge = PickerBadge()
@@ -144,8 +156,6 @@ final class SidebarContainer: NSViewController {
     view.addSubview(filterBar)
     view.addLayoutGuide(lists)
 
-    for child in [sessions, files, triggers, memories, artifacts, servers, search, info].compactMap(\.self) as [NSViewController] { place(child) }
-
     NSLayoutConstraint.activate([
       picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
       picker.centerXAnchor.constraint(equalTo: view.centerXAnchor),
@@ -170,6 +180,19 @@ final class SidebarContainer: NSViewController {
       filesBadge.leadingAnchor.constraint(equalTo: button.centerXAnchor, constant: folder.width / 2 - 10),
       filesBadge.bottomAnchor.constraint(equalTo: button.centerYAnchor, constant: 7.5 - folder.height / 2)
     ])
+  }
+
+  private func list(for kind: SidebarKind) -> NSViewController {
+    switch kind {
+    case .sessions: sessions
+    case .files: files
+    case .triggers: triggers
+    case .memories: memories
+    case .artifacts: artifacts
+    case .servers: servers
+    case .search: search
+    case .info: info
+    }
   }
 
   private func place(_ child: NSViewController) {
@@ -197,11 +220,26 @@ final class SidebarContainer: NSViewController {
     show(picked)
   }
 
+  func setShown(_ shown: Bool) {
+    guard isShown != shown else { return }
+
+    loadViewIfNeeded()
+    isShown = shown
+    showKind()
+  }
+
   /// Shows `kind`'s list and moves the keyboard to it.
   func show(_ kind: SidebarKind) {
     self.kind = kind
     UserDefaults.standard.set(kind.rawValue, forKey: Self.kindKey)
+    guard isViewLoaded else { return }
+
     showKind()
+    focus()
+  }
+
+  func focus() {
+    guard let kind = visibleKind else { return }
 
     switch kind {
     case .sessions: view.window?.makeFirstResponder((sessions.view as? NSScrollView)?.documentView)
@@ -230,14 +268,25 @@ final class SidebarContainer: NSViewController {
 
     filesBadge.selected = kind == .files
 
-    sessions.view.isHidden = kind != .sessions
-    files.view.isHidden = kind != .files
-    triggers.view.isHidden = kind != .triggers
-    memories.view.isHidden = kind != .memories
-    artifacts.view.isHidden = kind != .artifacts
-    servers.view.isHidden = kind != .servers
-    search.view.isHidden = kind != .search
-    info.view.isHidden = kind != .info
+    let next = isShown ? kind : nil
+    guard visibleKind != next else { return }
+
+    if let previous = visibleKind {
+      activation = nil
+      list(for: previous).view.isHidden = true
+
+      if previous == .memories { memories.deactivate() }
+    }
+
+    guard let next else { return }
+
+    let child = list(for: next)
+
+    if child.parent == nil { place(child) }
+
+    child.view.isHidden = false
+    let activation = SidebarActivation(next)
+    self.activation = activation
     showFilterBar(kind.hasFilterBar && SidebarSettings.shared.showsFilterBar)
 
     switch kind {
@@ -254,17 +303,20 @@ final class SidebarContainer: NSViewController {
         (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files.viewSettings.changedFilesOnly)
       }
     case .triggers:
+      keepCurrent(activation) { [weak self] _ in self?.refreshTriggers() }
       filterBar.setNew(title: String(localized: .triggerNew), action: #selector(ProjectWindowController.newTrigger(_:)), target: nil)
       filterBar.show(query: triggers.query, sortMenu: nil) { nil }
     case .memories:
+      memories.activate()
       filterBar.hideNew()
       filterBar.show(query: memories.query, sortMenu: memories.sortMenu) { nil }
     case .artifacts:
+      artifacts.activate(activation)
       filterBar.hideNew()
       filterBar.show(query: artifacts.query, sortMenu: nil) { nil }
-    case .servers: servers.seeFailures()
+    case .servers: servers.activate(activation)
     case .info: info.refresh()
-    case .search: break
+    case .search: search.activate(activation)
     }
   }
 

@@ -92,13 +92,27 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
       empty.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16)
     ])
     view = root
+  }
 
+  func activate() {
+    guard watch == nil else { return }
+
+    refreshCells()
     watch = Task { [weak self, folder, projects] in
       for await _ in treeChanges(in: projects, matching: folder) {
+        guard !Task.isCancelled else { return }
+
         let memories = await Task.detached { Memory.all(in: folder) }.value
+        guard !Task.isCancelled else { return }
+
         self?.show(memories)
       }
     }
+  }
+
+  func deactivate() {
+    watch?.cancel()
+    watch = nil
   }
 
   /// Sort By and Group By, for the filter bar.

@@ -99,6 +99,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if let container = state.container {
       wireLists(container)
       chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
+      container.setShown(split.isSidebarShown)
     }
 
     // Esc in the prompt or the transcript, not in a card, a find bar or the Viewer, and not while the prompt is composing text.
@@ -139,6 +140,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       app.showConversation(session, in: self)
     }
     container.triggers.commandTarget = self
+    container.refreshTriggers = { [weak self, weak container] in
+      guard let self, let container else { return }
+
+      let triggers = app.triggers.items(in: app.files(in: project))
+      container.triggers.show(triggers, agentOn: app.triggers.agentStatus == .enabled)
+    }
     container.search.run = searchRun
     container.search.onFocusField = { [unowned self] in chrome?.focusSearch() }
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
@@ -563,12 +570,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if let container {
       // Ages, date groups and the message-age filter all move with the clock.
       if sidebarTicker == nil {
-        sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refreshSidebar() } }
+        sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+          MainActor.assumeIsolated {
+            self?.refreshSidebar()
+
+            if let container = self?.split.container, container.visibleKind == .triggers { container.triggers.refreshCells() }
+          }
+        }
       }
 
       container.sessions.show(roots, style: container.commands.style)
-      container.triggers.show(triggers, agentOn: app.triggers.agentStatus == .enabled)
-      container.memories.refreshCells()
+      if container.visibleKind == .memories { container.memories.refreshCells() }
     }
 
     if showsPicker { sessionPicker.show(roots, style: SidebarSettings.shared.shownPickerStyle) }
@@ -707,6 +719,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     isClosed = true
     sidebarTicker?.invalidate()
     sidebarTicker = nil
+    split.container?.setShown(false)
     closeTerminals()
 
     for conversation in conversations { conversation.close() }

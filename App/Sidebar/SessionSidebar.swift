@@ -97,6 +97,9 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     let scroll = outline.sidebarScrollView()
     view = scroll
+    outline.reloadData()
+    expand(rows)
+    selectCurrent()
   }
 
   /// Lists `roots` and their subsessions in `style`. The rows are rebuilt only when the list or the

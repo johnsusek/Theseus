@@ -21,14 +21,8 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     }
   }
 
-  var run: SearchRun? {
-    didSet {
-      guard let run else { return }
-
-      keepCurrent(self) { $0.follow(run) }
-      keepCurrent(self) { $0.showIndexing(run.progress) }
-    }
-  }
+  var run: SearchRun?
+  private var presented: (found: SearchRun.Found, scope: SearchRun.Scope, project: String)?
   /// Puts the keyboard in the toolbar's search field.
   var onFocusField: () -> Void = {}
   let outline = SearchOutlineView()
@@ -93,8 +87,14 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     view = root
   }
 
+  func activate(_ activation: SidebarActivation) {
+    guard let run else { return }
+
+    keepCurrent(activation) { [weak self] _ in self?.follow(run) }
+    keepCurrent(activation) { [weak self] _ in self?.showIndexing(run.progress) }
+  }
+
   private func showIndexing(_ progress: SearchProgress) {
-    loadViewIfNeeded()
     indexing.stringValue = progress.isIndexing ? String(localized: .searchIndexing(done: progress.done.formatted(), total: progress.total.formatted())) : ""
     indexingBar.isHidden = !progress.isIndexing
     indexingBar.maxValue = Double(max(progress.total, 1))
@@ -103,13 +103,16 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
   /// Lists the run's results in its scope; All Projects puts each project's under its name, in the order the results give.
   private func follow(_ run: SearchRun) {
-    loadViewIfNeeded()
-    scope.selectedSegment = run.scope.rawValue
-    let groups = run.found.groups
-    let listed = run.scope == .project ? groups.filter { $0.project == run.project } : groups
+    let state = (found: run.found, scope: run.scope, project: run.project)
+    guard presented?.found != state.found || presented?.scope != state.scope || presented?.project != state.project else { return }
+
+    presented = state
+    scope.selectedSegment = state.scope.rawValue
+    let groups = state.found.groups
+    let listed = state.scope == .project ? groups.filter { $0.project == state.project } : groups
     let results = { (groups: [SearchGroup]) in groups.map { group in Item(.result(group), children: group.turns.map { Item(.turn($0)) }) } }
 
-    if run.scope == .project {
+    if state.scope == .project {
       items = results(listed)
     } else {
       var projects: [String] = []
@@ -125,7 +128,7 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     fetching = nil
     outline.reloadData()
     outline.expandItem(nil, expandChildren: true)
-    empty.isHidden = !items.isEmpty || run.found.typed.isEmpty
+    empty.isHidden = !items.isEmpty || state.found.typed.isEmpty
   }
 
   /// Puts the keyboard in the list with a result selected, or in the toolbar's field while nothing is typed.

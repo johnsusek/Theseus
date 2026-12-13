@@ -29,11 +29,6 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
   init(discovery: ProjectFiles) {
     self.discovery = discovery
     super.init(nibName: nil, bundle: nil)
-
-    keepCurrent(self) { sidebar in
-      sidebar.all = sidebar.discovery.artifacts
-      sidebar.relist()
-    }
   }
 
   @available(*, unavailable)
@@ -64,6 +59,18 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
       empty.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16)
     ])
     view = root
+  }
+
+  func activate(_ activation: SidebarActivation) {
+    keepCurrent(activation) { [weak self] _ in
+      guard let self else { return }
+
+      let found = discovery.artifacts
+      guard all != found else { return }
+
+      all = found
+      relist()
+    }
   }
 
   /// Selects the artifact in `folder`, now or once the search finds it.
