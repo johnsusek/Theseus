@@ -3510,17 +3510,6 @@
         }
       }
     },
-    "toolbar.viewerNavigation": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back/Forward"
-          }
-        }
-      }
-    },
     "transcript.copied": {
       "extractionState": "manual",
       "localizations": {

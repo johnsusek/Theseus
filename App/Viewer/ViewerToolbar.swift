@@ -3,7 +3,6 @@ import TabKit
 
 extension NSToolbarItem.Identifier {
   static let viewerTrackingSeparator = NSToolbarItem.Identifier("viewerTrackingSeparator")
-  static let viewerNavigation = NSToolbarItem.Identifier("viewerNavigation")
   static let viewerBack = NSToolbarItem.Identifier("viewerBack")
   static let viewerForward = NSToolbarItem.Identifier("viewerForward")
   static let viewerTabs = NSToolbarItem.Identifier("viewerTabs")
@@ -48,8 +47,6 @@ final class ViewerToolbar: NSObject {
   private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
   /// Holds the strip of the Viewer the window holds.
   private let tabs = NSView()
-  private let back = ViewerToolbar.button(.viewerBack)
-  private let forward = ViewerToolbar.button(.viewerForward)
   /// The toolbar folds items of equal priority from its trailing end, so a crowded conversation column would fold the Viewer's items
   /// first. They outrank the conversation's, the breadcrumb included, since the Viewer's minimum width always holds them.
   private static let priority = NSToolbarItem.VisibilityPriority(rawValue: NSToolbarItem.VisibilityPriority.high.rawValue + 1)
@@ -69,13 +66,6 @@ final class ViewerToolbar: NSObject {
     let item: NSToolbarItem
 
     switch identifier {
-    case .viewerNavigation:
-      let group = NSToolbarItemGroup(itemIdentifier: identifier)
-      group.label = String(localized: .toolbarViewerNavigation)
-      group.subitems = forToolbar ? [back, forward] : [Self.button(.viewerBack), Self.button(.viewerForward)]
-      // apply() sets Back and Forward from the page; the group's own validation would enable them whenever the Viewer is reachable.
-      group.autovalidates = false
-      item = group
     case .viewerTabs:
       guard forToolbar else { return Self.button(.viewerTabs) }
 
@@ -83,7 +73,8 @@ final class ViewerToolbar: NSObject {
       item.label = String(localized: .viewerTabs)
       item.view = tabs
       item.isBordered = false
-    case .viewerNewTab:
+    // Back and Forward are separate items, not an NSToolbarItemGroup: Customize Toolbar crashes on a group that is hidden.
+    case .viewerBack, .viewerForward, .viewerNewTab:
       item = Self.button(identifier)
     default:
       return nil
@@ -124,9 +115,9 @@ final class ViewerToolbar: NSObject {
     case .tabs:
       break
     case .page(let canGoBack, let canGoForward):
-      back.isEnabled = canGoBack
-      forward.isEnabled = canGoForward
-      shown.insert(.viewerNavigation)
+      items[.viewerBack]?.isEnabled = canGoBack
+      items[.viewerForward]?.isEnabled = canGoForward
+      shown.formUnion([.viewerBack, .viewerForward])
     }
 
     separator?.isHidden = !isShown
