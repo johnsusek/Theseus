@@ -8,3 +8,4 @@ dashboard/node_modules/
 __pycache__/
 .build/
 Packages/TheseusKit/Package.resolved
+.swiftpm/
