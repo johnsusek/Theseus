@@ -8,6 +8,7 @@ final class StatsModel {
   private static let periodKey = "StatsPeriod"
 
   private(set) var report: StatsReport?
+  private(set) var quota: QuotaReport?
   /// Files folded of files to fold, while a scan runs with nothing on screen yet.
   private(set) var progress: (done: Int, total: Int)?
   private(set) var loadedAt: Date?
@@ -18,7 +19,6 @@ final class StatsModel {
     didSet { UserDefaults.standard.set(period.rawValue, forKey: Self.periodKey) }
   }
 
-  var breakdowns: [StatsBreakdown] { report?.breakdowns[period] ?? [] }
 
   func load() {
     guard loading == nil else { return }
@@ -30,6 +30,7 @@ final class StatsModel {
       let report = await collector.report { done, total in Task { @MainActor [weak self] in self?.showProgress(done, total) } }
       self.report = report
       progress = nil
+      quota = await collector.quota()
       loadedAt = .now
       loading = nil
     }

@@ -17,6 +17,12 @@ public actor StatsCollector {
     /// The project's path, after the worktree rule; empty when the transcript records no working directory.
     var project: String
     var days: [String: DayStats]
+    /// The conversation's id; a subagent's transcript takes its parent's.
+    var sessionId: String
+    /// A subagent's type from its `.meta.json`.
+    var agentType: String?
+    var buckets: [Int: [String: Bucket]]
+    var turns: [TurnCost]
     /// Where the fold stopped; a record without one refolds its whole transcript when that changes.
     var state: TranscriptStats.State?
   }
@@ -58,6 +64,13 @@ public actor StatsCollector {
     return ReportBuilder.report(projects, today: now, calendar: calendar)
   }
 
+  /// Refolds the transcripts changed since the last call and builds the quota pages from them and the usage history.
+  public func quota(history: URL = UsageHistory.file, now: Date = .now, calendar: Calendar = .current) -> QuotaReport {
+    update(now: now, calendar: calendar, progress: nil)
+    let sources = records.values.map { QuotaSource(project: $0.project, sessionId: $0.sessionId, agentType: $0.agentType, buckets: $0.buckets, turns: $0.turns) }
+    return QuotaBuilder.report(sources, lines: UsageHistory.read(history), now: now, calendar: calendar)
+  }
+
   /// Folds what changed in the transcripts modified in the report's 84 days whose size or modification date changed.
   private func update(now: Date, calendar: Calendar, progress: (@Sendable (Int, Int) -> Void)?) {
     let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
@@ -94,7 +107,10 @@ public actor StatsCollector {
           let url = URL(filePath: directory, directoryHint: .isDirectory)
           return (Workspace.worktree(of: url)?.project ?? url).standardizedFileURL.path
         }
-        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", days: fold.days, state: state)
+        let isAgent = entry.file.deletingLastPathComponent().lastPathComponent == "subagents"
+        let sessionId = isAgent ? entry.file.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent : entry.file.deletingPathExtension().lastPathComponent
+        let meta = isAgent ? try? JSONSerialization.jsonObject(with: Data(contentsOf: entry.file.deletingPathExtension().appendingPathExtension("meta.json"))) as? [String: Any] : nil
+        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", days: fold.days, sessionId: sessionId, agentType: meta?["agentType"] as? String, buckets: fold.buckets, turns: fold.turns, state: state)
         records[path] = record
         try save(record)
       } catch {

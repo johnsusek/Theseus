@@ -18,6 +18,15 @@ public enum UsageHistory {
 
   public static let file = URL.applicationSupportDirectory.appending(path: "Theseus/Stats/usage.jsonl")
 
+  /// Every line in the file, oldest first; an unreadable line is skipped and a missing file reads as none.
+  public static func read(_ file: URL = file) -> [Line] {
+    guard let data = try? Data(contentsOf: file) else { return [] }
+
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    return data.split(separator: UInt8(ascii: "\n")).compactMap { try? decoder.decode(Line.self, from: $0) }
+  }
+
   /// Appends a line for each limit whose percent or reset differs from its last line, and returns the lines written.
   @discardableResult
   public static func record(_ usage: PlanUsage, at date: Date = .now, in file: URL = file) throws -> [Line] {
@@ -29,15 +38,9 @@ public enum UsageHistory {
     flock(descriptor, LOCK_EX)
     defer { flock(descriptor, LOCK_UN) }
 
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
     var last: [String: Line] = [:]
 
-    for row in (try handle.readToEnd() ?? Data()).split(separator: UInt8(ascii: "\n")) {
-      guard let line = try? decoder.decode(Line.self, from: row) else { continue }
-
-      last[line.key] = line
-    }
+    for line in read(file) { last[line.key] = line }
 
     let changed = usage.limits.map { limit in
       let resets = limit.resetsAt.flatMap { try? Date($0, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon)) }

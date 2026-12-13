@@ -1,0 +1,306 @@
+import Foundation
+
+/// One transcript's slices and turns, with what files them.
+struct QuotaSource: Sendable {
+  var project: String
+  var sessionId: String
+  var agentType: String?
+  var buckets: [Int: [String: Bucket]]
+  var turns: [TurnCost]
+}
+
+/// Pure functions from the usage history and the transcripts' slices to the quota pages.
+enum QuotaBuilder {
+  static let historyDays = 28
+
+  /// One limit's readings in one window, oldest first.
+  struct Window {
+    var limit: LimitID
+    var resets: Date
+    var length: TimeInterval
+    var lines: [UsageHistory.Line]
+
+    var start: Date { resets.addingTimeInterval(-length) }
+    var final: Double { lines.last?.percent ?? 0 }
+  }
+
+  /// Every slice of every transcript merged, in time order, with running sums so any span adds up in two lookups.
+  struct Timeline {
+    var starts: [Int] = []
+    var weighted: [[ModelFamily: Double]] = [[:]]
+    var working: [[ModelFamily: Double]] = [[:]]
+
+    init(_ sources: [QuotaSource]) {
+      var merged: [Int: [String: Bucket]] = [:]
+
+      for source in sources {
+        for (start, models) in source.buckets {
+          for (model, bucket) in models { merged[start, default: [:]][model, default: Bucket()].add(bucket) }
+        }
+      }
+
+      for start in merged.keys.sorted() {
+        var weight = weighted.last ?? [:]
+        var seconds = working.last ?? [:]
+
+        for (model, bucket) in merged[start] ?? [:] {
+          let family = ModelFamily(model: model)
+          weight[family, default: 0] += bucket.tokens.weighted(model: model) / 1_000_000
+          seconds[family, default: 0] += bucket.workingSeconds
+        }
+
+        starts.append(start)
+        weighted.append(weight)
+        working.append(seconds)
+      }
+    }
+
+    private func index(_ date: Date) -> Int {
+      let target = Int(date.timeIntervalSince1970)
+      var low = 0
+      var high = starts.count
+
+      while low < high {
+        let middle = (low + high) / 2
+        if starts[middle] < target { low = middle + 1 } else { high = middle }
+      }
+
+      return low
+    }
+
+    private func span(_ sums: [[ModelFamily: Double]], from: Date, to: Date) -> [ModelFamily: Double] {
+      let first = sums[index(from)]
+      return sums[index(to)].reduce(into: [:]) { result, entry in
+        let value = entry.value - (first[entry.key] ?? 0)
+        if value > 0 { result[entry.key] = value }
+      }
+    }
+
+    /// Millions of price-weighted tokens in slices starting in `from..<to`.
+    func weighted(from: Date, to: Date) -> [ModelFamily: Double] { span(weighted, from: from, to: to) }
+
+    /// Working hours in slices starting in `from..<to`.
+    func hours(from: Date, to: Date) -> [ModelFamily: Double] { span(working, from: from, to: to).mapValues { $0 / 3600 } }
+  }
+
+  static func report(_ sources: [QuotaSource], lines: [UsageHistory.Line], now: Date, calendar: Calendar) -> QuotaReport {
+    let windows = group(lines)
+    let timeline = Timeline(sources)
+    let weekly = windows.filter { $0.limit == .weekly }
+    let fable = windows.filter { $0.limit.kind == "weekly_scoped" && ModelFamily(model: $0.limit.scope?.lowercased() ?? "") == .fable }
+    var intervals = self.intervals(weekly, timeline: timeline)
+    let rate = fit(intervals, fable: self.intervals(fable, timeline: timeline))
+
+    if !rate.coefficients.isEmpty {
+      for index in intervals.indices { intervals[index].predicted = intervals[index].weighted.reduce(0) { $0 + $1.value * (rate.coefficients[$1.key] ?? 0) } }
+    }
+
+    let burnLimits = [LimitID.weekly] + Set(windows.filter { $0.limit.kind == "weekly_scoped" }.map(\.limit)).sorted { ($0.scope ?? "") < ($1.scope ?? "") }
+    let sessions = windows.filter { $0.limit == .session }
+    let days = (0..<historyDays).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: calendar.startOfDay(for: now)) }
+    let daily = rate.isReady ? days.map { day in (day, points(sources, rate: rate, from: day, to: calendar.date(byAdding: .day, value: 1, to: day) ?? now)) } : []
+
+    return QuotaReport(
+      burn: burnLimits.map { limit in burn(windows.filter { $0.limit == limit }, limit: limit, now: now) },
+      perHour: perHour(weekly: weekly, fable: fable, intervals: intervals, timeline: timeline, rate: rate, now: now, calendar: calendar),
+      weeks: weekly.map { week in
+        let full = sessions.filter { $0.resets > week.start && $0.resets <= week.resets && $0.final >= 100 }.count
+        let lockedAt = week.lines.first { $0.percent >= 100 }?.at
+        return WeekWindow(resets: week.resets, finalPercent: week.final, isCurrent: week.resets > now, lockoutHours: lockedAt.map { max(min(now, week.resets).timeIntervalSince($0), 0) / 3600 } ?? 0, fullSessions: full)
+      },
+      sessions: sessions.filter { $0.resets > days[0] }.map { SessionWindow(start: $0.start, end: $0.resets, finalPercent: $0.final) },
+      rate: rate,
+      intervals: intervals,
+      dailyPoints: daily.map { DailyPoints(day: $0.0, points: $0.1.families) },
+      dailyWaste: daily.map { DailyWaste(day: $0.0, points: $0.1.waste) },
+      periods: Dictionary(uniqueKeysWithValues: StatsPeriod.allCases.map { period in
+        let start = calendar.date(byAdding: .day, value: 1 - period.days, to: calendar.startOfDay(for: now)) ?? now
+        return (period, self.period(sources, intervals: intervals, rate: rate, from: start, to: now))
+      }),
+      days: days
+    )
+  }
+
+  static func group(_ lines: [UsageHistory.Line]) -> [Window] {
+    var windows: [String: Window] = [:]
+
+    for line in lines.sorted(by: { $0.at < $1.at }) {
+      guard let resets = line.resetsAt else { continue }
+
+      let length: TimeInterval = line.kind == "session" ? 5 * 3600 : 7 * 86400
+      windows["\(line.key)@\(resets.timeIntervalSince1970)", default: Window(limit: LimitID(kind: line.kind, scope: line.scope), resets: resets, length: length, lines: [])].lines.append(line)
+    }
+
+    return windows.values.sorted { $0.resets < $1.resets }
+  }
+
+  static func intervals(_ windows: [Window], timeline: Timeline) -> [QuotaInterval] {
+    windows.flatMap { window in
+      zip(window.lines, window.lines.dropFirst()).map { previous, next in
+        QuotaInterval(start: previous.at, end: next.at, points: max(next.percent - previous.percent, 0), weighted: timeline.weighted(from: previous.at, to: next.at))
+      }
+    }
+  }
+
+  /// A non-negative least squares fit of points on weighted tokens, one coefficient per family, over intervals with local tokens.
+  static func fit(_ intervals: [QuotaInterval], fable: [QuotaInterval]) -> ExchangeRate {
+    let local = intervals.filter { !$0.isOffMac }
+    let families = ModelFamily.allCases.filter { family in local.contains { ($0.weighted[family] ?? 0) > 0 } }
+    let rows = local.map { interval in families.map { interval.weighted[$0] ?? 0 } }
+    let targets = local.map(\.points)
+    let coefficients = nonNegativeFit(rows, targets)
+    let residuals = zip(rows, targets).map { row, target in target - zip(row, coefficients).reduce(0) { $0 + $1.0 * $1.1 } }
+    // The fit has no intercept (no tokens, no points), so its R² is taken around zero rather than the mean.
+    let total = targets.reduce(0) { $0 + $1 * $1 }
+    let fableRows = fable.compactMap { interval in interval.weighted[.fable].map { ($0, interval.points) } }
+    let fableSquares = fableRows.reduce(0) { $0 + $1.0 * $1.0 }
+
+    return ExchangeRate(
+      coefficients: Dictionary(uniqueKeysWithValues: zip(families, coefficients).map { ($0, $1) }),
+      fableOwn: fableSquares > 0 ? fableRows.reduce(0) { $0 + $1.0 * $1.1 } / fableSquares : nil,
+      fit: total > 0 ? 1 - residuals.reduce(0) { $0 + $1 * $1 } / total : nil,
+      intervals: local.count
+    )
+  }
+
+  /// Coordinate descent with each coefficient clamped at zero; few columns and a few thousand rows converge well inside the passes.
+  static func nonNegativeFit(_ rows: [[Double]], _ targets: [Double]) -> [Double] {
+    let width = rows.first?.count ?? 0
+    var coefficients = [Double](repeating: 0, count: width)
+    var residual = targets
+    let norms = (0..<width).map { column in rows.reduce(0) { $0 + $1[column] * $1[column] } }
+
+    for _ in 0..<500 {
+      for column in 0..<width where norms[column] > 0 {
+        let gradient = zip(rows, residual).reduce(0) { $0 + $1.0[column] * $1.1 }
+        let step = max(0, coefficients[column] + gradient / norms[column]) - coefficients[column]
+
+        guard step != 0 else { continue }
+
+        for index in rows.indices { residual[index] -= step * rows[index][column] }
+
+        coefficients[column] += step
+      }
+    }
+
+    return coefficients
+  }
+
+  static func burn(_ windows: [Window], limit: LimitID, now: Date) -> BurnCurve {
+    let shown = windows.suffix(5).map { window in
+      BurnCurve.Window(resets: window.resets, points: [BurnCurve.Point(hours: 0, percent: 0)] + window.lines.map { BurnCurve.Point(hours: $0.at.timeIntervalSince(window.start) / 3600, percent: $0.percent) }, isCurrent: window.resets > now)
+    }
+
+    guard let current = windows.last, current.resets > now, let latest = current.lines.last else { return BurnCurve(limit: limit, windows: shown, projection: [], runsOut: nil) }
+
+    let elapsed = latest.at.timeIntervalSince(current.start) / 3600
+    let total = current.length / 3600
+    let pace = elapsed > 0 ? latest.percent / elapsed : 0
+    let full = pace > 0 ? elapsed + (100 - latest.percent) / pace : .infinity
+    let end = min(full, total)
+    let projection = [BurnCurve.Point(hours: elapsed, percent: latest.percent), BurnCurve.Point(hours: end, percent: min(latest.percent + pace * (end - elapsed), 100))]
+    return BurnCurve(limit: limit, windows: shown, projection: projection, runsOut: full < total ? current.start.addingTimeInterval(full * 3600) : nil)
+  }
+
+  static func perHour(weekly: [Window], fable: [Window], intervals: [QuotaInterval], timeline: Timeline, rate: ExchangeRate, now: Date, calendar: Calendar) -> [PerHourTile] {
+    let today = calendar.startOfDay(for: now)
+    let total = { (hours: [ModelFamily: Double]) in hours.values.reduce(0, +) }
+    var tiles = [PerHourTile(span: .today, family: nil, ownLimit: false, points: intervals.filter { $0.end >= today }.reduce(0) { $0 + $1.points }, hours: total(timeline.hours(from: today, to: now)))]
+
+    if let current = weekly.last, current.resets > now {
+      let hours = timeline.hours(from: current.start, to: now)
+      tiles.append(PerHourTile(span: .window, family: nil, ownLimit: false, points: current.final, hours: total(hours)))
+
+      if let own = fable.last, own.resets > now { tiles.append(PerHourTile(span: .window, family: .fable, ownLimit: true, points: own.final, hours: hours[.fable] ?? 0)) }
+
+      if rate.isReady {
+        let weighted = timeline.weighted(from: current.start, to: now)
+        tiles += ModelFamily.allCases.compactMap { family in
+          guard let spent = weighted[family], let coefficient = rate.coefficients[family] else { return nil }
+
+          return PerHourTile(span: .window, family: family, ownLimit: false, points: spent * coefficient, hours: hours[family] ?? 0)
+        }
+      }
+    }
+
+    if let last = weekly.last(where: { $0.resets <= now }) {
+      tiles.append(PerHourTile(span: .lastWindow, family: nil, ownLimit: false, points: last.final, hours: total(timeline.hours(from: last.start, to: last.resets))))
+    }
+
+    return tiles
+  }
+
+  /// Points from local tokens in `from..<to`, by family and by waste kind.
+  static func points(_ sources: [QuotaSource], rate: ExchangeRate, from: Date, to: Date) -> (families: [ModelFamily: Double], waste: [WasteKind: Double]) {
+    var families: [ModelFamily: Double] = [:]
+    var waste: [WasteKind: Double] = [:]
+    let range = Int(from.timeIntervalSince1970)..<Int(to.timeIntervalSince1970)
+
+    for source in sources {
+      for (start, models) in source.buckets where range.contains(start) {
+        for (model, bucket) in models {
+          let family = ModelFamily(model: model)
+          let price = (rate.coefficients[family] ?? 0) / 1_000_000
+          families[family, default: 0] += bucket.tokens.weighted(model: model) * price
+
+          for (kind, tokens) in bucket.waste { waste[kind, default: 0] += tokens.weighted(model: model) * price }
+        }
+      }
+    }
+
+    return (families, waste)
+  }
+
+  static func period(_ sources: [QuotaSource], intervals: [QuotaInterval], rate: ExchangeRate, from: Date, to: Date) -> QuotaPeriod {
+    let inside = intervals.filter { $0.end >= from && $0.end <= to }
+    let idle = inside.filter(\.isOffMac).reduce(0) { $0 + $1.points }
+    var period = QuotaPeriod(offMacIdle: idle, offMacExcess: nil, projects: [], conversations: [], models: [], agentTypes: [], skills: [], waste: [:], turns: [])
+
+    guard rate.isReady else { return period }
+
+    period.offMacExcess = inside.filter { !$0.isOffMac }.reduce(0) { $0 + max($1.points - ($1.predicted ?? 0), 0) }
+    var projects: [String: Double] = [:]
+    var conversations: [String: (project: String, points: Double)] = [:]
+    var models: [ModelFamily: Double] = [:]
+    var agentTypes: [String: Double] = [:]
+    var skills: [String: Double] = [:]
+    let range = Int(from.timeIntervalSince1970)..<Int(to.timeIntervalSince1970)
+    let price = { (model: String) in (rate.coefficients[ModelFamily(model: model)] ?? 0) / 1_000_000 }
+
+    for source in sources {
+      var spent = 0.0
+
+      for (start, buckets) in source.buckets where range.contains(start) {
+        for (model, bucket) in buckets {
+          let points = bucket.tokens.weighted(model: model) * price(model)
+          spent += points
+          models[ModelFamily(model: model), default: 0] += points
+
+          for (skill, tokens) in bucket.skills { skills[skill, default: 0] += tokens.weighted(model: model) * price(model) }
+
+          for (kind, tokens) in bucket.waste { period.waste[kind, default: 0] += tokens.weighted(model: model) * price(model) }
+        }
+      }
+
+      guard spent > 0 else { continue }
+
+      projects[source.project, default: 0] += spent
+      conversations[source.sessionId, default: (source.project, 0)].points += spent
+
+      if let type = source.agentType { agentTypes[type, default: 0] += spent }
+
+      period.turns += source.turns.filter { $0.start >= from && $0.start < to }.map { turn in
+        QuotaPeriod.Turn(start: turn.start, prompt: turn.prompt, sessionId: source.sessionId, project: source.project, points: turn.tokens.reduce(0) { $0 + $1.value.weighted(model: $1.key) * price($1.key) })
+      }
+    }
+
+    let sorted = { (shares: [QuotaPeriod.Share]) in shares.filter { $0.points > 0 }.sorted { $0.points == $1.points ? $0.name < $1.name : $0.points > $1.points } }
+    period.projects = sorted(projects.map { QuotaPeriod.Share(name: $0.key.isEmpty ? "" : URL(filePath: $0.key).lastPathComponent, detail: $0.key, points: $0.value) })
+    period.conversations = Array(sorted(conversations.map { QuotaPeriod.Share(name: $0.value.project, detail: $0.key, points: $0.value.points) }).prefix(20))
+    period.models = sorted(models.map { QuotaPeriod.Share(name: $0.key.rawValue, points: $0.value) })
+    period.agentTypes = sorted(agentTypes.map { QuotaPeriod.Share(name: $0.key, points: $0.value) })
+    period.skills = sorted(skills.map { QuotaPeriod.Share(name: $0.key, points: $0.value) })
+    period.turns = Array(period.turns.sorted { $0.points > $1.points }.prefix(20))
+    return period
+  }
+}

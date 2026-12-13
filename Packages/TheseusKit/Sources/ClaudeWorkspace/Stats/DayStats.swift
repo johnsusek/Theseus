@@ -37,12 +37,6 @@ struct DayStats: Codable, Sendable, Equatable {
   var turnSeconds: [Double] = []
   /// The longest turn with no gap skipped or capped.
   var longestRunSeconds: Double = 0
-  var linesAdded = 0
-  var linesRemoved = 0
-  var files: Set<String> = []
-  var commits = 0
-  var pushes = 0
-  var pullRequests = 0
   var compactions = 0
   var apiErrors = 0
   var interruptions = 0
@@ -77,12 +71,6 @@ struct DayStats: Codable, Sendable, Equatable {
 
     turnSeconds += other.turnSeconds
     longestRunSeconds = max(longestRunSeconds, other.longestRunSeconds)
-    linesAdded += other.linesAdded
-    linesRemoved += other.linesRemoved
-    files.formUnion(other.files)
-    commits += other.commits
-    pushes += other.pushes
-    pullRequests += other.pullRequests
     compactions += other.compactions
     apiErrors += other.apiErrors
     interruptions += other.interruptions

@@ -21,15 +21,26 @@ struct StatsLine: Identifiable {
   var history: [Double?]?
   /// A fraction of the table's largest value, drawn as a bar.
   var bar: Double?
+  /// The conversation a double-click opens.
+  var session: String?
 
   var copyText: String { ([name] + cells).joined(separator: "\t") }
 }
 
 enum StatsTables {
-  static func all(_ report: StatsReport?, period: StatsPeriod, usage: PlanUsage?, now: Date = .now) -> [StatsTable] {
-    guard let report else { return [pace(usage, now: now)] }
+  /// An Activity page's tables.
+  static func activity(_ page: StatsPage, report: StatsReport, period: StatsPeriod) -> [StatsTable] {
+    let kinds: [StatsBreakdown.Kind] = switch page {
+    case .projects: [.projects, .apps]
+    case .models: [.models, .efforts]
+    case .tools: [.tools, .mcpServers, .skills, .agentTypes, .askedCommands]
+    case .hours: [.hours]
+    default: []
+    }
 
-    return [pace(usage, now: now)] + Stat.Group.allCases.map { stats(report, group: $0) } + (report.breakdowns[period] ?? []).filter { !$0.rows.isEmpty }.map(breakdown)
+    guard page != .summary else { return Stat.Group.allCases.map { stats(report, group: $0) } }
+
+    return (report.breakdowns[period] ?? []).filter { kinds.contains($0.kind) && !$0.rows.isEmpty }.map(breakdown)
   }
 
   static func pace(_ usage: PlanUsage?, now: Date) -> StatsTable {
@@ -92,7 +103,7 @@ enum StatsTables {
 
   private static func columns(_ kind: StatsBreakdown.Kind) -> [LocalizedStringResource] {
     switch kind {
-    case .projects: [.statsStatWorkingTime, .statsStatPrompts, .statsStatLinesAdded, .statsStatLinesRemoved, .statsStatCommits, .statsStatOutputTokens]
+    case .projects: [.statsStatWorkingTime, .statsStatPrompts, .statsStatOutputTokens]
     case .models: [.statsColumnReplies, .statsStatOutputTokens, .statsStatCacheHits]
     case .efforts: [.statsColumnReplies]
     case .tools: [.statsColumnCalls, .statsColumnFailures, .statsColumnAsked]
@@ -129,10 +140,6 @@ enum StatsTables {
 
   private static func label(_ stat: Stat) -> LocalizedStringResource {
     switch stat {
-    case .linesAdded: .statsStatLinesAdded
-    case .linesRemoved: .statsStatLinesRemoved
-    case .filesTouched: .statsStatFilesTouched
-    case .commits: .statsStatCommits
     case .workingTime: .statsStatWorkingTime
     case .prompts: .statsStatPrompts
     case .longestRun: .statsStatLongestRun
@@ -154,8 +161,6 @@ enum StatsTables {
     case .interruptions: .statsStatInterruptions
     case .rejections: .statsStatRejections
     case .questions: .statsStatQuestions
-    case .pushes: .statsStatPushes
-    case .pullRequests: .statsStatPullRequests
     case .webSearches: .statsStatWebSearches
     case .webFetches: .statsStatWebFetches
     case .fastShare: .statsStatFastShare

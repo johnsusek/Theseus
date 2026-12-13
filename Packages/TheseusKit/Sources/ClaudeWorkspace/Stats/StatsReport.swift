@@ -27,14 +27,14 @@ public enum Stat: String, CaseIterable, Sendable {
     case output, habits, efficiency, other
   }
 
-  case linesAdded, linesRemoved, filesTouched, commits, workingTime, prompts, longestRun, agents
+  case workingTime, prompts, longestRun, agents
   case activeDays, streak
   case cacheHits, toolFailures, permissionPrompts, medianTurn
-  case turns, sessions, outputTokens, thinkingShare, outputPerTurn, slowTurn, compactions, apiErrors, interruptions, rejections, questions, pushes, pullRequests, webSearches, webFetches, fastShare
+  case turns, sessions, outputTokens, thinkingShare, outputPerTurn, slowTurn, compactions, apiErrors, interruptions, rejections, questions, webSearches, webFetches, fastShare
 
   public var group: Group {
     switch self {
-    case .linesAdded, .linesRemoved, .filesTouched, .commits, .workingTime, .prompts, .longestRun, .agents: .output
+    case .workingTime, .prompts, .longestRun, .agents: .output
     case .activeDays, .streak: .habits
     case .cacheHits, .toolFailures, .permissionPrompts, .medianTurn: .efficiency
     default: .other
@@ -68,7 +68,7 @@ public struct StatsBreakdown: Sendable, Equatable, Identifiable {
     /// One format per value column.
     public var formats: [StatFormat] {
       switch self {
-      case .projects: [.duration, .count, .count, .count, .count, .count]
+      case .projects: [.duration, .count, .count]
       case .models: [.count, .count, .percent]
       case .tools: [.count, .count, .count]
       case .hours: [.duration]

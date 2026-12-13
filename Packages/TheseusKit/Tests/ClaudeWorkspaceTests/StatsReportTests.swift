@@ -60,19 +60,7 @@ import Testing
     #expect(day.longestRunSeconds == 60)
   }
 
-  @Test func linesFromEditsBashEditsAndCreatedFiles() {
-    let day = fold([
-      prompt("2026-12-01T10:00:00Z"),
-      result("2026-12-01T10:00:01Z", id: "a", extra: ["toolUseResult": ["filePath": "/p/a", "structuredPatch": [["lines": [" x", "-y", "+z", "+w"]]]]]),
-      result("2026-12-01T10:00:02Z", id: "b", extra: ["toolUseResult": ["type": "create", "filePath": "/p/b", "content": "one\ntwo\n", "structuredPatch": []]]),
-      result("2026-12-01T10:00:03Z", id: "c", extra: ["toolUseResult": ["bashEditDiff": ["files": [["filePath": "/p/c", "hunks": [["lines": ["-q"]]]]]]]])
-    ])
-    #expect(day.linesAdded == 4)
-    #expect(day.linesRemoved == 2)
-    #expect(day.files == ["/p/a", "/p/b", "/p/c"])
-  }
-
-  @Test func gitCommandsCountOnlyWhenTheyWork() {
+  @Test func bashFailuresCountPerTool() {
     let day = fold([
       prompt("2026-12-01T10:00:00Z"),
       use("2026-12-01T10:00:01Z", id: "c1", name: "Bash", input: ["command": "git add x && git commit -m 'x' && git push"]),
@@ -82,9 +70,6 @@ import Testing
       use("2026-12-01T10:00:05Z", id: "c3", name: "Bash", input: ["command": "gh pr create --fill"]),
       result("2026-12-01T10:00:06Z", id: "c3")
     ])
-    #expect(day.commits == 1)
-    #expect(day.pushes == 1)
-    #expect(day.pullRequests == 1)
     #expect(day.tools["Bash"] == DayStats.ToolCounts(calls: 3, failures: 1, asked: 0))
   }
 
@@ -139,7 +124,6 @@ import Testing
     var day = DayStats()
     day.turns = 2
     day.prompts = 1
-    day.commits = 3
     day.workingSeconds = 100
     day.hours[9] = 100
     day.turnSeconds = [40, 60]
@@ -147,11 +131,11 @@ import Testing
     day.tokens = ["claude-opus-5-5": DayStats.Tokens(replies: 2, output: 10), "claude-opus-4-1": DayStats.Tokens(replies: 1, output: 5)]
     var other = DayStats()
     other.turns = 1
-    other.commits = 1
+    other.prompts = 1
     let report = ReportBuilder.report(["/p/one": [keys[83]: day, keys[80]: day], "/p/two": [keys[70]: other]], today: today, calendar: calendar)
-    let commits = report.rows.first { $0.stat == .commits }
-    #expect(commits?.values == [.today: 3, .week: 6, .month: 7])
-    #expect(commits?.daily.count == 84)
+    let prompts = report.rows.first { $0.stat == .prompts }
+    #expect(prompts?.values == [.today: 1, .week: 2, .month: 3])
+    #expect(prompts?.daily.count == 84)
     #expect(report.rows.first { $0.stat == .activeDays }?.values[.week] == 2)
     #expect(report.rows.first { $0.stat == .streak }?.values == [.today: 1])
     #expect(report.rows.first { $0.stat == .medianTurn }?.values[.today] == 50)

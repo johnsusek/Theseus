@@ -7,6 +7,8 @@ enum TranscriptStats {
 
   struct Fold: Sendable {
     var days: [String: DayStats] = [:]
+    var buckets: [Int: [String: Bucket]] = [:]
+    var turns: [TurnCost] = []
     /// The first working directory a row records, which files the transcript under its project.
     var workingDirectory: String?
   }
@@ -15,6 +17,7 @@ enum TranscriptStats {
     var day: String
     var seconds: Double = 0
     var broken = false
+    var cost: TurnCost
   }
 
   struct Call: Codable, Sendable {
@@ -36,18 +39,29 @@ enum TranscriptStats {
     var previous: Date?
     var firstDay: String?
     var entrypoint: String?
+    var buckets: [Int: [String: Bucket]] = [:]
+    var turns: [TurnCost] = []
+    /// What the waste rules need from the replies and results before the next reply.
+    var lastReply: Date?
+    var lastModel: String?
+    var compactedSinceReply = false
+    var failureRun = 0
+    var inFailedBuild = false
+    /// The skill the current turn called last.
+    var skill: String?
 
     init(isAgent: Bool) { self.isAgent = isAgent }
 
     /// The counters with the open turn closed and the session counted.
     var fold: Fold {
       var days = days
+      var turns = turns
 
-      if let turn { TranscriptStats.close(turn, into: &days) }
+      if let turn { TranscriptStats.close(turn, into: &days, turns: &turns) }
 
       if !isAgent, let firstDay { days[firstDay, default: DayStats()].sessions[entrypoint ?? "", default: 0] += 1 }
 
-      return Fold(days: days, workingDirectory: workingDirectory)
+      return Fold(days: days, buckets: buckets, turns: turns, workingDirectory: workingDirectory)
     }
   }
 
@@ -68,8 +82,10 @@ enum TranscriptStats {
 
   static func fold(_ data: Data, isAgent: Bool, calendar: Calendar) -> Fold { fold(data, into: State(isAgent: isAgent), calendar: calendar).fold }
 
-  private static func close(_ open: OpenTurn, into days: inout [String: DayStats]) {
+  private static func close(_ open: OpenTurn, into days: inout [String: DayStats], turns: inout [TurnCost]) {
     days[open.day, default: DayStats()].turnSeconds.append(open.seconds)
+
+    if !open.cost.tokens.isEmpty { turns.append(open.cost) }
 
     if !open.broken { days[open.day, default: DayStats()].longestRunSeconds = max(days[open.day]?.longestRunSeconds ?? 0, open.seconds) }
   }
@@ -89,7 +105,14 @@ enum TranscriptStats {
     func closeTurn() {
       guard let open = fold.turn else { return }
 
-      close(open, into: &fold.days)
+      // Taken out first so neither copies, since the two borrows of `fold` would overlap.
+      var days = fold.days
+      var turns = fold.turns
+      fold.days = [:]
+      fold.turns = []
+      close(open, into: &days, turns: &turns)
+      fold.days = days
+      fold.turns = turns
       fold.turn = nil
     }
 
@@ -109,12 +132,36 @@ enum TranscriptStats {
 
       if fold.entrypoint == nil { fold.entrypoint = row["entrypoint"] as? String }
 
-      if type == "system", row["subtype"] as? String == "compact_boundary" { count { $0.compactions += 1 } }
+      if type == "system", row["subtype"] as? String == "compact_boundary" {
+        count { $0.compactions += 1 }
+        fold.compactedSinceReply = true
+      }
 
       if type == "assistant", row["isApiErrorMessage"] as? Bool == true { count { $0.apiErrors += 1 } }
 
       if type == "assistant", let id = message?["id"] as? String, let model = message?["model"] as? String, model != "<synthetic>", fold.countedMessages.insert(id).inserted, let usage = message?["usage"] as? [String: Any] {
         let speed = usage["speed"] as? String
+        let creation = usage["cache_creation"] as? [String: Any]
+        let written = usage["cache_creation_input_tokens"] as? Int ?? 0
+        let longWrite = creation?["ephemeral_1h_input_tokens"] as? Int ?? 0
+        let tokens = TokenCounts(
+          input: usage["input_tokens"] as? Int ?? 0,
+          output: usage["output_tokens"] as? Int ?? 0,
+          cacheRead: usage["cache_read_input_tokens"] as? Int ?? 0,
+          write5m: creation?["ephemeral_5m_input_tokens"] as? Int ?? max(written - longWrite, 0),
+          write1h: longWrite
+        )
+        var bucket = Bucket(tokens: tokens, replies: 1)
+
+        if let waste = waste(tokens, model: model, at: date, state: fold) { bucket.waste[waste.kind] = waste.tokens }
+
+        if let skill = fold.skill { bucket.skills[skill] = tokens }
+
+        fold.buckets[Bucket.start(date), default: [:]][model, default: Bucket()].add(bucket)
+        fold.turn?.cost.tokens[model, default: TokenCounts()].add(tokens)
+        fold.lastReply = date
+        fold.lastModel = model
+        fold.compactedSinceReply = false
         count { day in
           day.tokens[model, default: DayStats.Tokens()].add(DayStats.Tokens(
             replies: 1,
@@ -139,6 +186,8 @@ enum TranscriptStats {
 
           let input = block["input"] as? [String: Any]
           fold.calls[id] = Call(name: name, command: input?["command"] as? String)
+
+          if name == "Skill" { fold.skill = input?["skill"] as? String ?? "" }
           count { day in
             day.tools[name, default: DayStats.ToolCounts()].calls += 1
 
@@ -166,6 +215,9 @@ enum TranscriptStats {
         for result in results {
           let call = (result["tool_use_id"] as? String).flatMap { fold.calls[$0] }
           let failed = result["is_error"] as? Bool == true
+          fold.failureRun = failed ? fold.failureRun + 1 : 0
+
+          if call?.name == "Bash", call?.command?.contains(buildPattern) == true { fold.inFailedBuild = failed }
 
           count { day in
             day.toolResults += 1
@@ -173,18 +225,8 @@ enum TranscriptStats {
             if failed { day.toolErrors += 1 }
 
             if let call, failed { day.tools[call.name, default: DayStats.ToolCounts()].failures += 1 }
-
-            if let call, !failed, call.name == "Bash", let command = call.command {
-              if command.contains(commitPattern) { day.commits += 1 }
-
-              if command.contains(pushPattern) { day.pushes += 1 }
-
-              if command.contains(pullRequestPattern) { day.pullRequests += 1 }
-            }
           }
         }
-
-        if let toolResult { count { countLines(toolResult, into: &$0) } }
 
         // A call made before the session was resumed sits in another file, so its command is unknown here.
         let call = (results.first?["tool_use_id"] as? String).flatMap { fold.calls[$0] }
@@ -212,7 +254,12 @@ enum TranscriptStats {
 
       if isTurnLine, Transcript.opensTurn(type: type, hasTurnPosition: row["turnPosition"] != nil, origin: (row["origin"] as? [String: Any])?["kind"] as? String, marksTurns: marksTurns) {
         closeTurn()
-        fold.turn = OpenTurn(day: day)
+        let text = (message?["content"] as? String) ?? content.first { $0["type"] as? String == "text" }?["text"] as? String
+        let prompt = type == "user" ? text?.split(separator: "\n").first.map { String($0.prefix(200)) } : nil
+        fold.turn = OpenTurn(day: day, cost: TurnCost(start: date, prompt: prompt))
+        fold.failureRun = 0
+        fold.inFailedBuild = false
+        fold.skill = nil
         fold.previous = date
         count { day in
           day.turns += 1
@@ -234,6 +281,7 @@ enum TranscriptStats {
           let start = DayStats.key(last, calendar: calendar)
           fold.days[start, default: DayStats()].workingSeconds += seconds
           fold.days[start, default: DayStats()].hours[calendar.component(.hour, from: last)] += seconds
+          fold.buckets[Bucket.start(last), default: [:]][fold.lastModel ?? "", default: Bucket()].workingSeconds += seconds
         }
       }
 
@@ -243,30 +291,23 @@ enum TranscriptStats {
     return fold
   }
 
-  // `git`, its global options (`-C dir`, `-c key=value`, `--no-pager`), then the subcommand, unless the command is a dry run.
-  nonisolated(unsafe) static let commitPattern = /\bgit(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+commit\b(?![^|;&]*--dry-run)/
-  nonisolated(unsafe) static let pushPattern = /\bgit(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+push\b(?![^|;&]*(?:--dry-run|\s-n\b))/
-  nonisolated(unsafe) static let pullRequestPattern = /\bgh\s+pr\s+create\b/
+  nonisolated(unsafe) static let buildPattern = /xcodebuild|swift\s+(?:test|build)|npm\s+(?:run\s+)?(?:test|build)|install\.sh|pytest|\btsc\b/
 
-  /// Lines from an edit's patch, a Bash edit's hunks, or a created file's content.
-  static func countLines(_ result: [String: Any], into day: inout DayStats) {
-    let patch = (result["structuredPatch"] as? [[String: Any]] ?? []).flatMap { $0["lines"] as? [String] ?? [] }
-    let hunks = (result["bashEditDiff"] as? [String: Any])?["files"] as? [[String: Any]] ?? []
-    var lines = patch + hunks.flatMap { ($0["hunks"] as? [[String: Any]] ?? []).flatMap { $0["lines"] as? [String] ?? [] } }
+  /// The waste class of a reply, from the state the rows before it left, and the tokens that class counts.
+  static func waste(_ tokens: TokenCounts, model: String, at date: Date, state: State) -> (kind: WasteKind, tokens: TokenCounts)? {
+    let context = tokens.context
 
-    if result["type"] as? String == "create", patch.isEmpty, let text = result["content"] as? String, !text.isEmpty {
-      lines = createdFileLines(text)
+    if let last = state.lastReply, context > 30_000, tokens.cacheRead * 2 < context, !state.compactedSinceReply, state.lastModel == model, date.timeIntervalSince(last) > 3600 {
+      return (.coldResume, TokenCounts(input: tokens.input, write5m: tokens.write5m, write1h: tokens.write1h))
     }
 
-    let delta = LineDelta(lines: lines)
-    day.linesAdded += delta.added
-    day.linesRemoved += delta.removed
+    if state.failureRun >= 3 { return (.retryLoop, tokens) }
 
-    if !lines.isEmpty, let path = result["filePath"] as? String { day.files.insert(path) }
+    if state.inFailedBuild { return (.failedBuild, tokens) }
 
-    for file in hunks {
-      if let path = file["filePath"] as? String { day.files.insert(path) }
-    }
+    if context > 200_000 { return (.largeContext, tokens.inputSide) }
+
+    return nil
   }
 
   /// A Bash command's first two words, after any leading `cd ... &&`.

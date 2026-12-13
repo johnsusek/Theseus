@@ -70,37 +70,13 @@ import Testing
     #expect(day?.toolErrors == 1)
   }
 
-  @Test func countsCreatedCRLFLinesLikeTheTranscript() throws {
-    let content = "first\r\n\r\nlast\r\n"
-    let result: [String: Any] = ["type": "create", "structuredPatch": [], "filePath": "/tmp/example", "content": content]
-    let delta = try #require(LineDelta(output: ["type": "create", "structuredPatch": [], "content": .string(content)]))
-    var day = DayStats()
-
-    TranscriptStats.countLines(result, into: &day)
-
-    #expect(day.linesAdded == 3)
-    #expect(day.linesAdded == delta.added)
-    #expect(day.linesRemoved == delta.removed)
-    #expect(day.files == ["/tmp/example"])
-  }
-
   @Test func commandKeyDropsLeadingCd() {
     #expect(TranscriptStats.commandKey("cd ~/Code/x && npm run build --watch") == "npm run")
     #expect(TranscriptStats.commandKey("  ls") == "ls")
   }
 
-  @Test func gitPatternsMatchTheSubcommandOnly() {
-    for command in ["git commit -m x", "cd ~/Code/x && git -C app commit -am x", "git --no-pager -c user.name=me commit"] { #expect(command.contains(TranscriptStats.commitPattern), "\(command)") }
-
-    for command in ["git log --grep commit", "git commit --dry-run", "git show HEAD | grep commit", "legit commit"] { #expect(!command.contains(TranscriptStats.commitPattern), "\(command)") }
-
-    for command in ["git push", "git push -u origin main", "git -C app push --tags"] { #expect(command.contains(TranscriptStats.pushPattern), "\(command)") }
-
-    for command in ["git stash push -m wip", "git push --dry-run", "git push -n origin main"] { #expect(!command.contains(TranscriptStats.pushPattern), "\(command)") }
-  }
-
   @Test func resumedFoldMatchesWholeFold() throws {
-    let call = ["type": "tool_use", "id": "toolu_1", "name": "Bash", "input": ["command": "git push"]] as [String: Any]
+    let call = ["type": "tool_use", "id": "toolu_1", "name": "Bash", "input": ["command": "ls"]] as [String: Any]
     let first = lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:05Z", id: "msg_1", content: [call])])
     let second = lines([result("2026-12-01T10:00:20Z", toolUseId: "toolu_1"), reply("2026-12-01T10:00:30Z", id: "msg_1"), reply("2026-12-01T10:00:40Z", id: "msg_2")])
     let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).jsonl")
@@ -115,7 +91,7 @@ import Testing
     let resumed = try TranscriptStats.fold(file, from: saved, calendar: calendar)
     let whole = TranscriptStats.fold(first + second, isAgent: false, calendar: calendar)
     #expect(resumed.fold.days == whole.days)
-    #expect(resumed.fold.days["2026-12-01"]?.pushes == 1)
+    #expect(resumed.fold.days["2026-12-01"]?.tools["Bash"]?.calls == 1)
     #expect(resumed.calls.isEmpty)
   }
 

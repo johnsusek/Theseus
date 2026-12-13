@@ -9,13 +9,13 @@ final class StatsWindowController: NSWindowController, NSWindowDelegate {
   private init() {
     guard let app = NSApp.delegate as? AppDelegate else { fatalError("Stats needs the app delegate") }
 
-    let hosting = NSHostingController(rootView: StatsView(model: model, workspace: app.workspace))
+    let hosting = NSHostingController(rootView: StatsView(model: model, workspace: app.workspace) { app.showConversation($0) })
     hosting.sceneBridgingOptions = [.toolbars]
     let window = NSWindow(contentViewController: hosting)
 
     window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
     window.title = String(localized: .statsTitle)
-    window.setContentSize(NSSize(width: 860, height: 760))
+    window.setContentSize(NSSize(width: 1000, height: 780))
     window.toolbarStyle = .unified
     window.isReleasedWhenClosed = false
     window.setFrameAutosaveName("Stats")

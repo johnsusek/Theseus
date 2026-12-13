@@ -48,10 +48,6 @@ enum ReportBuilder {
     let tokens = day.totalTokens
 
     switch stat {
-    case .linesAdded: return Double(day.linesAdded)
-    case .linesRemoved: return Double(day.linesRemoved)
-    case .filesTouched: return Double(day.files.count)
-    case .commits: return Double(day.commits)
     case .workingTime: return day.workingSeconds
     case .prompts: return Double(day.prompts)
     case .longestRun: return day.turnSeconds.isEmpty ? nil : day.longestRunSeconds
@@ -73,8 +69,6 @@ enum ReportBuilder {
     case .interruptions: return Double(day.interruptions)
     case .rejections: return Double(day.rejections)
     case .questions: return Double(day.tools["AskUserQuestion"]?.calls ?? 0)
-    case .pushes: return Double(day.pushes)
-    case .pullRequests: return Double(day.pullRequests)
     case .webSearches: return Double(day.tools["WebSearch"]?.calls ?? 0)
     case .webFetches: return Double(day.tools["WebFetch"]?.calls ?? 0)
     case .fastShare: return ratio(day.fastReplies, day.timedReplies)
@@ -122,7 +116,7 @@ enum ReportBuilder {
     }
 
     let projectRows = projects.filter { $0.value.turns > 0 || $0.value.totalTokens.replies > 0 }.map { path, day in
-      StatsBreakdown.Row(name: path.isEmpty ? "" : URL(filePath: path).lastPathComponent, detail: path, values: [day.workingSeconds, Double(day.prompts), Double(day.linesAdded), Double(day.linesRemoved), Double(day.commits), Double(day.totalTokens.output)])
+      StatsBreakdown.Row(name: path.isEmpty ? "" : URL(filePath: path).lastPathComponent, detail: path, values: [day.workingSeconds, Double(day.prompts), Double(day.totalTokens.output)])
     }
     let modelRows = models.map { name, tokens in
       StatsBreakdown.Row(name: name, values: [Double(tokens.replies), Double(tokens.output), ratio(tokens.cacheRead, tokens.input + tokens.cacheRead + tokens.cacheWrite)])
