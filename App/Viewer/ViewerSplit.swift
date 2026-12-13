@@ -4,7 +4,7 @@ import TheseusRenderer
 /// The conversation with the Viewer's panel at its right, above the bottom panel. The Viewer opens wide enough for a transcript-width
 /// column and its margins, and the window grows and shrinks with it so the conversation keeps its width; a window too narrow for both
 /// hides the Viewer and brings it back as it widens. Narrowing the window takes from a conversation wider than its transcript's column
-/// before the Viewer.
+/// before the Viewer. Stacked, the Viewer sits above the conversation at half the height and the window keeps its size.
 final class ViewerSplit: NSSplitViewController {
   /// Holds the conversation on screen.
   let holder = NSView()
@@ -19,6 +19,15 @@ final class ViewerSplit: NSSplitViewController {
   private var isPlacing = false
   /// The Viewer's width after the last resize, which a narrowing window gives back while the conversation has room to spare.
   private var lastViewerWidth = 0.0
+  /// The Viewer above the conversation instead of at its right.
+  var isStacked = false {
+    didSet {
+      guard isStacked != oldValue else { return }
+
+      panel.toolbar.isStacked = isStacked
+      arrange()
+    }
+  }
 
   init() {
     conversation.view = holder
@@ -27,14 +36,13 @@ final class ViewerSplit: NSSplitViewController {
     super.init(nibName: nil, bundle: nil)
     // A wider window widens the Viewer before the conversation.
     conversationItem.holdingPriority = .defaultLow + 5
-    conversationItem.minimumThickness = 420
     conversationItem.canCollapseFromWindowResize = false
-    viewerItem.minimumThickness = 320
     viewerItem.canCollapse = true
     viewerItem.canCollapseFromWindowResize = true
     viewerItem.isCollapsed = true
     addSplitViewItem(conversationItem)
     addSplitViewItem(viewerItem)
+    fitThickness()
   }
 
   @available(*, unavailable)
@@ -48,7 +56,46 @@ final class ViewerSplit: NSSplitViewController {
 
     hasAppeared = true
 
-    if !viewerItem.isCollapsed { place(conversationWidth: splitView.bounds.width - preferredWidth - splitView.dividerThickness) }
+    guard !viewerItem.isCollapsed else { return }
+
+    if isStacked { return placeStacked() }
+
+    place(conversationWidth: splitView.bounds.width - preferredWidth - splitView.dividerThickness)
+  }
+
+  private func fitThickness() {
+    conversationItem.minimumThickness = isStacked ? 200 : 420
+    viewerItem.minimumThickness = isStacked ? 160 : 320
+  }
+
+  /// Puts the items in the order and direction `isStacked` asks for, keeping the Viewer open or closed. Switching to stacked gives
+  /// back the width the Viewer took from the window, and switching back takes it again.
+  private func arrange() {
+    let isOpen = !viewerItem.isCollapsed
+    let frame = view.window?.frame
+    let viewerWidth = panel.view.frame.width + splitView.dividerThickness
+
+    removeSplitViewItem(conversationItem)
+    removeSplitViewItem(viewerItem)
+    splitView.isVertical = !isStacked
+    fitThickness()
+    addSplitViewItem(isStacked ? viewerItem : conversationItem)
+    addSplitViewItem(isStacked ? conversationItem : viewerItem)
+    viewerItem.isCollapsed = !isOpen
+    guard isOpen else { return }
+
+    if let frame { resize(from: frame, by: isStacked ? -viewerWidth : preferredWidth + splitView.dividerThickness) }
+
+    splitView.layoutSubtreeIfNeeded()
+
+    if isStacked { return placeStacked() }
+
+    place(conversationWidth: splitView.bounds.width - preferredWidth - splitView.dividerThickness)
+  }
+
+  /// Splits the height evenly between the Viewer and the conversation.
+  private func placeStacked() {
+    splitView.setPosition((splitView.bounds.height - splitView.dividerThickness) / 2, ofDividerAt: 0)
   }
 
   /// Moves the divider so the conversation is `conversationWidth` wide, short of squeezing the Viewer under its minimum.
@@ -75,6 +122,11 @@ final class ViewerSplit: NSSplitViewController {
 
     viewerItem.isCollapsed = false
 
+    if isStacked {
+      splitView.layoutSubtreeIfNeeded()
+      return placeStacked()
+    }
+
     if let frame { resize(from: frame, by: preferredWidth + splitView.dividerThickness) }
 
     splitView.layoutSubtreeIfNeeded()
@@ -95,7 +147,7 @@ final class ViewerSplit: NSSplitViewController {
 
     viewerItem.isCollapsed = true
 
-    if let frame { resize(from: frame, by: -width) }
+    if let frame, !isStacked { resize(from: frame, by: -width) }
   }
 
   /// Sets the window to `frame` widened by `delta` to its right, or narrowed for a negative one, within its screen's visible frame and
@@ -115,7 +167,7 @@ final class ViewerSplit: NSSplitViewController {
 
     if panel.toolbar.isShown == viewerItem.isCollapsed { panel.toolbar.isShown = !viewerItem.isCollapsed }
 
-    if !isPlacing, !viewerItem.isCollapsed, view.window?.inLiveResize == true { keepViewerWhileNarrowing() }
+    if !isPlacing, !isStacked, !viewerItem.isCollapsed, view.window?.inLiveResize == true { keepViewerWhileNarrowing() }
 
     lastViewerWidth = panel.view.frame.width
   }

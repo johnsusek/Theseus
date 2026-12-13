@@ -9,6 +9,7 @@ import WebKit
 /// until the window closes. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
+  private static let stacksViewerKey = "StacksViewer"
   var project: URL { projectState.project }
   unowned let app: AppDelegate
   let isQuick: Bool
@@ -22,6 +23,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var conversations: [ConversationController] { projectState.conversations }
   var current: ConversationController? { projectState.history.current }
   var sidebar: SessionSidebar? { split.container?.sessions }
+  /// The Viewer above the conversation instead of at its right.
+  var stacksViewer: Bool {
+    get { split.slot.viewerSplit.isStacked }
+    set { split.slot.viewerSplit.isStacked = newValue }
+  }
   var files: FileSidebar? { split.container?.files }
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
   var listedSessions: [Session] {
@@ -85,6 +91,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     // A content view controller sizes the window to its view, so the view starts at the window's size.
     split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
     window.contentViewController = split
+    stacksViewer = UserDefaults.standard.bool(forKey: Self.stacksViewerKey)
     window.delegate = self
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
@@ -634,7 +641,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// What a relaunch needs to open the window again as it is now.
-  var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero) }
+  var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero, stacksViewer: stacksViewer) }
+
+  /// View > Viewer Above Conversation. New windows take the last choice.
+  @objc func toggleViewerStacking(_ sender: Any?) {
+    stacksViewer.toggle()
+    UserDefaults.standard.set(stacksViewer, forKey: Self.stacksViewerKey)
+    app.saveWindows()
+  }
 
   func windowDidMove(_ notification: Notification) {
     window?.saveFrame(usingName: frameName)

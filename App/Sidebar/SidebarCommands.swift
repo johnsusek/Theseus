@@ -321,6 +321,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     switch menuItem.action {
     case #selector(toggleBottomPanel(_:)): menuItem.title = String(localized: panel.isShown ? .menuViewHideBottomPanel : .menuViewShowBottomPanel)
     case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
+    case #selector(toggleViewerStacking(_:)): menuItem.state = stacksViewer ? .on : .off
     case #selector(openInNewWindow(_:)):
       let sessions = commandSessions(menuItem)
       menuItem.title = String(localized: sessions.count > 1 ? .menuConversationOpenInNewWindows : .menuConversationOpenInNewWindow)

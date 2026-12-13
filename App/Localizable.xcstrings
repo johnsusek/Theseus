@@ -5149,6 +5149,17 @@
         }
       }
     },
+    "menu.view.viewerAboveConversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viewer Above Conversation"
+          }
+        }
+      }
+    },
     "projectInfo.branch": {
       "extractionState": "manual",
       "localizations": {
