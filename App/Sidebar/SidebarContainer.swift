@@ -138,7 +138,7 @@ final class SidebarContainer: NSViewController {
     for child in [sessions, files, triggers, servers, search].compactMap(\.self) as [NSViewController] { place(child) }
 
     NSLayoutConstraint.activate([
-      picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
       picker.centerXAnchor.constraint(equalTo: view.centerXAnchor),
       lists.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
       lists.leadingAnchor.constraint(equalTo: view.leadingAnchor),
