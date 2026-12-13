@@ -24,6 +24,7 @@ final class Viewer: NSObject {
   unowned let conversation: ConversationController
   private let store: ViewerStore
   private var sessionId: String?
+  private var pendingVisibility: Bool?
   private var followedRevision: Int?
   /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the conversation first loads.
   private var sentCalls: Set<String>?
@@ -32,6 +33,24 @@ final class Viewer: NSObject {
   /// The view has a window: the conversation's, or the off-screen one.
   var isPlaced = false
   private(set) var isClosed = false
+
+  /// Whether the Viewer shows, kept for its session across launches. Setting it places the Viewer.
+  var wantsShown: Bool {
+    get {
+      guard let id = conversation.session?.id else { return pendingVisibility ?? false }
+
+      return store[id]?.isShown ?? false
+    }
+    set {
+      if let id = conversation.session?.id {
+        store.setShown(newValue, for: id)
+      } else {
+        pendingVisibility = newValue
+      }
+
+      place()
+    }
+  }
 
   /// The line a file link asked for, scrolled to once its file shows.
   var revealing: (id: String, line: Int)?
@@ -197,6 +216,15 @@ final class Viewer: NSObject {
 
   // MARK: Session
 
+  func resetPendingVisibility() { pendingVisibility = nil }
+
+  func savePendingVisibility(for id: String) {
+    guard let pendingVisibility else { return }
+
+    store.setShown(pendingVisibility, for: id)
+    resetPendingVisibility()
+  }
+
   /// Takes the conversation's state whenever it changes. A turn's end frees the pages its tools used.
   func follow(_ session: Session, isBusy: Bool) {
     let changedSession = session.id != sessionId
@@ -245,7 +273,7 @@ final class Viewer: NSObject {
     itemHistory.restoreOpened(state?.opened ?? [])
     sentCalls = nil
 
-    if let state, [[], [ViewerTabs.homeId]].contains(tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
+    if let state, !state.tabs.isEmpty || state.selection != nil, [[], [ViewerTabs.homeId]].contains(tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
       var group = TabGroup()
 
       for entry in state.tabs where entry.id != ViewerTabs.homeId { itemHistory.setPlace(entry) }
@@ -278,7 +306,7 @@ final class Viewer: NSObject {
 
     guard let sessionId else { return }
 
-    store[sessionId] = ViewerState(opened: itemHistory.opened, tabs: open.filter { !$0.isPinned }.map(entry), selection: tabs.selection)
+    store[sessionId] = ViewerState(opened: itemHistory.opened, tabs: open.filter { !$0.isPinned }.map(entry), selection: tabs.selection, isShown: store[sessionId]?.isShown)
   }
 
   /// A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
@@ -722,7 +750,11 @@ final class Viewer: NSObject {
     livePages.removeAll(beforeRemoving: viewController.remove)
     viewController.stop()
 
-    if discarding, let sessionId { store[sessionId] = nil }
+    if discarding {
+      if let sessionId { store[sessionId] = nil }
+
+      if let id = conversation.session?.id, id != sessionId { store[id] = nil }
+    }
 
     shelf?.close()
   }

@@ -1,17 +1,18 @@
 import Foundation
 
-/// What a conversation's Viewer keeps across launches: what the user opened, and the open tabs apart from the
-/// pinned ones, which every Viewer in the project shares.
+/// What a conversation's Viewer keeps across launches: its visibility, what the user opened, and its unpinned tabs.
 public struct ViewerState: Codable, Equatable {
   public var opened: [ViewerEntry] = []
   /// The open tabs in order, the start page's by its id alone.
   public var tabs: [ViewerEntry] = []
   public var selection: String?
+  public var isShown: Bool?
 
-  public init(opened: [ViewerEntry] = [], tabs: [ViewerEntry] = [], selection: String? = nil) {
+  public init(opened: [ViewerEntry] = [], tabs: [ViewerEntry] = [], selection: String? = nil, isShown: Bool? = nil) {
     self.opened = opened
     self.tabs = tabs
     self.selection = selection
+    self.isShown = isShown
   }
 }
 
@@ -65,6 +66,15 @@ public final class ViewerStore {
       write(states, to: file)
       NotificationCenter.default.post(name: Self.tabsChanged, object: self)
     }
+  }
+
+  public func setShown(_ shown: Bool, for session: String) {
+    var state = states[session] ?? ViewerState()
+    guard shown != (state.isShown ?? false) else { return }
+
+    state.isShown = shown
+    states[session] = state
+    write(states, to: file)
   }
 
   private func write(_ value: some Encodable, to url: URL) {

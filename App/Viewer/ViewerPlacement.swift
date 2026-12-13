@@ -1,17 +1,8 @@
 import AppKit
-import TheseusCore
 
 /// Where a Viewer's view sits. Shown, it fills the right panel of the conversation's window while that conversation is on screen;
 /// otherwise it is in a window kept off screen, so pages always have a size.
 extension Viewer {
-  /// Whether the Viewer shows, kept for its session across launches. Setting it places the Viewer.
-  var wantsShown: Bool {
-    get { SessionPanels.showsViewer(session: conversation.session?.id) }
-    set {
-      SessionPanels.setShowsViewer(newValue, session: conversation.session?.id)
-      place()
-    }
-  }
   /// On screen in the conversation window's panel.
   var isOnScreen: Bool { !isClosed && isPlaced && wantsShown && conversation.isShown }
   /// The view for the window's right panel, while the Viewer is shown attached.
