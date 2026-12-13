@@ -4,10 +4,9 @@ import TheseusCore
 import TheseusUI
 import WebKit
 
-/// A project window: the projects column, the session list, one conversation beside it, and that conversation's Viewer at the right.
+/// A project window: the session list, one conversation beside it, and that conversation's Viewer at the right.
 /// Picking a session in the list swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers,
-/// until the window closes. Switching project parks the project's conversations, history and list in the window, still running, and
-/// switching back brings them back as they were. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
+/// until the window closes. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var project: URL { projectState.project }
@@ -16,14 +15,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   let servers: WindowServers
   private let split: ProjectSplitController
   private var projectState: ProjectWindowState { split.state }
-  private var projectStates: [String: ProjectWindowState]
   /// The conversation on screen, which can trail `current` while a removal picks the next one.
   private weak var shown: ConversationController?
   private var chromeGeneration = 0
   private var inputMonitor: Any?
-  var conversations: [ConversationController] {
-    projectState.conversations + projectStates.values.filter { $0 !== projectState }.flatMap(\.conversations)
-  }
+  var conversations: [ConversationController] { projectState.conversations }
   var current: ConversationController? { projectState.history.current }
   var sidebar: SessionSidebar? { split.container?.sessions }
   var files: FileSidebar? { split.container?.files }
@@ -77,9 +73,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
     let state = ProjectWindowState(project: project, servers: servers, hasSidebar: !isQuick)
-    let projects = isQuick ? nil : ProjectsPanel(app: app, current: project)
-    split = ProjectSplitController(projects: projects, state: state, servers: servers, runner: app.previewServers)
-    projectStates = [project.path: state]
+    split = ProjectSplitController(state: state, servers: servers, runner: app.previewServers)
     let quickWindow = isQuick ? QuickWindow() : nil
     let window = quickWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     super.init(window: window)
@@ -94,7 +88,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.delegate = self
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
-    split.projects?.onPick = { [unowned self] picked in switchProject(to: picked) }
 
     if let container = state.container {
       wireLists(container)
@@ -145,36 +138,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
   }
 
-  /// Whether the window shows `url` or has it parked.
-  func has(_ url: URL) -> Bool { projectStates[url.path] != nil }
-
-  /// The projects column's pick: parks the project on screen and brings back `url` as the window left it, or with a blank
-  /// conversation the first time.
-  func switchProject(to url: URL) {
-    let url = url.standardizedFileURL
-    guard url.path != project.path else { return }
-
-    let state: ProjectWindowState
-
-    if let existing = projectStates[url.path] {
-      state = existing
-    } else {
-      state = ProjectWindowState(project: url, servers: servers, hasSidebar: !isQuick)
-      projectStates[url.path] = state
-
-      if let container = state.container { wireLists(container) }
-    }
-
-    split.show(state)
-    if !isQuick { searchRun.project = url.path }
-    refreshSidebar()
-    UserDefaults.standard.set(url.path, forKey: "LastProject")
-
-    guard let current else { return newConversation(nil) }
-
-    present(current)
-  }
-
   /// Puts the window on screen where the project's window last was. A second window of the project, or one whose place another window
   /// holds, steps down and right from the front window, back to the screen's top left when that would leave the screen.
   func open() {
@@ -213,8 +176,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// Shows `conversation` as the newest entry in the window's history, adding it to the window when it is new here.
   /// A conversation dropped from the forward history stays open while it has unsaved Viewer edits.
   func show(_ conversation: ConversationController) {
-    if conversation.project.path != project.path { switchProject(to: conversation.project) }
-
     let before = projectState.history.unique
     projectState.drafts.removeAll { $0 === conversation }
     projectState.history.visit(conversation)
@@ -270,10 +231,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func remove(_ conversation: ConversationController) {
     let wasCurrent = conversation === current
 
-    for state in projectStates.values {
-      state.drafts.removeAll { $0 === conversation }
-      state.history.remove(conversation)
-    }
+    projectState.drafts.removeAll { $0 === conversation }
+    projectState.history.remove(conversation)
 
     guard wasCurrent else { return }
 
@@ -549,7 +508,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     case .bottomPanel: panel.isShown
     case .files: split.shows(.files)
     case .changedFiles: split.shows(.files) && split.viewSettings.changedFilesOnly
-    case .sidebar: split.isListShown
+    case .sidebar: split.isSidebarShown
     }
   }
 
@@ -560,9 +519,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     switch pane {
     case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
-    case .files: shown ? split.showSidebar(.files) : split.toggleList(nil)
-    case .changedFiles: shown ? split.showUncommitted(nil) : split.toggleList(nil)
-    case .sidebar: split.toggleList(nil)
+    case .files: shown ? split.showSidebar(.files) : split.toggleSidebar(nil)
+    case .changedFiles: shown ? split.showUncommitted(nil) : split.toggleSidebar(nil)
+    case .sidebar: split.toggleSidebar(nil)
     }
   }
 
@@ -703,10 +662,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     for conversation in conversations { conversation.close() }
 
     app.closed(self)
-    projectState.setParked(true)
     projectState.history = NavigationHistory()
     projectState.drafts.removeAll()
-    projectStates.removeAll()
 
     if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
 

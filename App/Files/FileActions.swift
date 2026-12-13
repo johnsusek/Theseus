@@ -38,8 +38,6 @@ final class FileActions: NSObject, NSMenuItemValidation {
   /// An item landed at a URL after a rename, a new file or folder, or an undo. A moved item comes with where it was; a new item has nil
   /// and its name should be edited next.
   var onPlace: (URL, URL?) -> Void = { _, _ in }
-  /// Items went to the Trash.
-  var onRemove: ([URL]) -> Void = { _ in }
 
   /// The context menu's items for `urls`, only the commands in `kept` when given.
   func menuItems(for urls: [URL], keeping kept: Set<Selector>? = nil) -> [NSMenuItem] {
@@ -188,7 +186,6 @@ final class FileActions: NSObject, NSMenuItemValidation {
     }
 
     FileOperations.didRemove(trashed.map(\.from))
-    onRemove(trashed.map(\.from))
 
     if let (_, error) = failed.first { showError(error, .moveToTrash, names: failed.map(\.0.lastPathComponent)) }
 

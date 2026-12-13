@@ -70,7 +70,7 @@ enum SidebarKind: Int, CaseIterable {
   }
 }
 
-/// A project window's list column, beside the projects column: borderless icon buttons for sessions, files, triggers, memories, servers or search results, as Xcode picks its
+/// A project window's sidebar: borderless icon buttons for sessions, files, triggers, memories, servers or search results, as Xcode picks its
 /// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Memories, Servers and
 /// Search lists have no filter bar: memories and launch.json's servers come in handfuls, and the toolbar's search field is Search's query.
 final class SidebarContainer: NSViewController {

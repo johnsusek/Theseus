@@ -337,12 +337,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     let project = ((session.agentRoot ?? session).project?.path ?? session.workingDirectory).standardizedFileURL
 
-    guard let host = preferred?.has(project) == true ? preferred : window(for: project) else {
+    guard let host = preferred?.project == project ? preferred : window(for: project) else {
       openWindow(for: project, session: session)
       return
     }
 
-    host.switchProject(to: project)
     host.show(ConversationController(app: self, host: host, session: session))
     host.window?.makeKeyAndOrderFront(nil)
   }

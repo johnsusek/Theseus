@@ -7,20 +7,10 @@ import Subprocess
 @MainActor @Observable
 public final class UncommittedFiles {
   public private(set) var paths: [String: FileChange] = [:]
-  private let root: URL
   @ObservationIgnored private var watch: Task<Void, Never>?
 
   public init(root: URL) {
-    self.root = root
-    start()
-  }
-
-  public func start() {
-    guard watch == nil else { return }
-
-    watch = Task { [weak self, root] in
-      guard !Task.isCancelled else { return }
-
+    watch = Task { [weak self] in
       let git = ["-C", root.path]
       let found = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["rev-parse", "--show-toplevel", "--show-prefix"]), output: .string(limit: 1 << 16), error: .discarded)
       let lines = (found?.standardOutput ?? "").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -43,11 +33,6 @@ public final class UncommittedFiles {
         if paths != self.paths { self.paths = paths }
       }
     }
-  }
-
-  public func stop() {
-    watch?.cancel()
-    watch = nil
   }
 
   isolated deinit { watch?.cancel() }

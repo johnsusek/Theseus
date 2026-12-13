@@ -477,14 +477,6 @@ public final class Workspace {
     return live
   }
 
-  /// Drops `sessions` whose transcripts went elsewhere, such as to the Trash. Their records stay, so a `reload` after the transcripts
-  /// come back finds them as they were.
-  public func remove(_ sessions: [Session]) {
-    for session in sessions { sessionsById[session.id] = nil }
-
-    rebuild()
-  }
-
   private func forget(_ session: Session) throws {
     sessionsById[session.id] = nil
     rebuild()

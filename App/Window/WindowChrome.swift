@@ -16,17 +16,16 @@ extension NSToolbarItem.Identifier {
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let sidebarFilter = NSToolbarItem.Identifier("sidebarFilter")
   static let search = NSToolbarItem.Identifier("search")
-  static let listTrackingSeparator = NSToolbarItem.Identifier("listTrackingSeparator")
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
-/// items in step and saves the order Customize Toolbar leaves. Back, Forward and the Session breadcrumb sit over the conversation,
-/// past the list's separator, in place of the window title, which AppKit would put over the list; the other breadcrumbs can join from Customize Toolbar. The sidebar's section holds the system sidebar toggle, so the sidebar runs full
+/// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
+/// edge, stands in for the hidden window title, with Back and Forward before it; the Project and Session breadcrumbs can join from Customize Toolbar. The sidebar's section holds the system sidebar toggle, so the sidebar runs full
 /// height; New Conversation and the sidebar's sort and filter menus live in its bottom
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .nextUnread, .listTrackingSeparator, .sessionBack, .sessionForward, .sessionPicker, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerNavigation, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private let toolbar: NSToolbar
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -43,7 +42,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     self.servers = servers
     self.split = split
     self.host = host
-    toolbar = NSToolbar(identifier: "ProjectWindowToolbar")
+    toolbar = NSToolbar(identifier: "ProjectToolbar")
     super.init()
     backMenu.delegate = self
     forwardMenu.delegate = self
@@ -83,7 +82,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    Self.defaultItems + [.titleBreadcrumb, .newConversation, .uncommitted, .servers, .projectPicker, .sidebarOrder, .sidebarFilter, .space]
+    Self.defaultItems + [.newConversation, .uncommitted, .servers, .projectPicker, .sessionPicker, .sidebarOrder, .sidebarFilter, .space]
   }
 
   private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
@@ -116,8 +115,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.action = isBack ? #selector(ProjectWindowController.goBack(_:)) : #selector(ProjectWindowController.goForward(_:))
       return item
     }
-
-    if itemIdentifier == .listTrackingSeparator { return NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: split.splitView, dividerIndex: 1) }
 
     if itemIdentifier == .viewerTrackingSeparator {
       let item = NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: split.slot.viewerSplit.splitView, dividerIndex: 0)

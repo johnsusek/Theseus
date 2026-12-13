@@ -276,17 +276,6 @@
         }
       }
     },
-    "sidebar.order.name": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name"
-          }
-        }
-      }
-    },
     "sidebar.order.title": {
       "extractionState": "manual",
       "localizations": {

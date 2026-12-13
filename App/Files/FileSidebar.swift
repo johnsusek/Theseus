@@ -52,7 +52,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private var rules: [IgnoreRule] = []
   private var ignoreRefresh: Task<Void, Never>?
   private var isActive = false
-  private var isParked = false
   /// True while the tree reloads rows or selects a file the Viewer shows, so the selection doesn't show it again.
   private var isReloading = false
   /// A folder or file to select once it lists, and whether to start renaming it.
@@ -142,25 +141,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     watch(rootPath)
   }
 
-  func setParked(_ parked: Bool) {
-    guard parked != isParked else { return }
-
-    isParked = parked
-
-    if parked {
-      for watcher in watchers.values { watcher.cancel() }
-
-      watchers.removeAll()
-      ignoreRefresh?.cancel()
-      search?.cancel()
-      return
-    }
-
-    for path in watchedPaths { watch(path) }
-
-    if !query.isEmpty { find(query) }
-  }
-
   // MARK: Listing
 
   func node(at row: Int) -> FileNode? { outline.item(atRow: row) as? FileNode }
@@ -171,7 +151,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   /// Lists `path` now and again on every change to it, until the folder goes away.
   private func watch(_ path: String) {
     watchedPaths.insert(path)
-    guard !isParked, watchers[path] == nil else { return }
+    guard watchers[path] == nil else { return }
 
     let folder = URL(filePath: path, directoryHint: .isDirectory)
     watchers[path] = Task { [weak self] in
@@ -333,7 +313,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       matches = nil
       return reloadFiltered()
     }
-    guard !isParked else { return }
 
     search = Task { [weak self, root, ignored] in
       try? await Task.sleep(for: .milliseconds(150))

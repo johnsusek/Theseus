@@ -1442,50 +1442,6 @@
         }
       }
     },
-    "project.new": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Project…"
-          }
-        }
-      }
-    },
-    "project.pin": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pin"
-          }
-        }
-      }
-    },
-    "project.remove": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove Project"
-          }
-        }
-      }
-    },
-    "project.unpin": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unpin"
-          }
-        }
-      }
-    },
     "settings.promptSuggestions": {
       "extractionState": "manual",
       "localizations": {
@@ -5090,28 +5046,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quick Conversation"
-          }
-        }
-      }
-    },
-    "menu.view.hideList": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide List"
-          }
-        }
-      }
-    },
-    "menu.view.showList": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show List"
           }
         }
       }

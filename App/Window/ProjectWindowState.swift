@@ -2,7 +2,7 @@ import AppKit
 import ClaudeWorkspace
 import TheseusCore
 
-/// What a project keeps open in one window, whether on screen or parked.
+/// What a project keeps open in its window.
 @MainActor
 final class ProjectWindowState {
   let project: URL
@@ -26,13 +26,5 @@ final class ProjectWindowState {
     let git = UncommittedFiles(root: project)
     let files = FileSidebar(root: project, viewSettings: viewSettings, git: git)
     container = SidebarContainer(sessions: SessionSidebar(), files: files, triggers: TriggerSidebar(), memories: MemorySidebar(project: project, projects: Workspace.configDirectory.appending(path: "projects")), servers: ServerSidebar(servers: servers), commands: commands)
-  }
-
-  func setParked(_ parked: Bool) {
-    guard let files = container?.files else { return }
-
-    files.setParked(parked)
-
-    if parked { files.git.stop() } else { files.git.start() }
   }
 }
