@@ -136,6 +136,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.search.onFocusField = { [unowned self] in chrome?.focusSearch() }
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
+    container.memories.session = { [unowned self] id in app.workspace.session(id) }
+    container.memories.onOpenSession = { [unowned self] session in app.showConversation(session, in: self) }
   }
 
   /// Puts the window on screen where the project's window last was. A second window of the project, or one whose place another window
@@ -558,6 +560,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
       container.sessions.show(roots, style: container.commands.style)
       container.triggers.show(triggers, agentOn: app.triggers.agentStatus == .enabled)
+      container.memories.refreshCells()
     }
 
     if showsPicker { sessionPicker.show(roots, style: SidebarSettings.shared.shownPickerStyle) }

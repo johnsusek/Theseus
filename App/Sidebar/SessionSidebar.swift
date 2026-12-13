@@ -4,7 +4,7 @@ import TheseusCore
 import TheseusUI
 
 /// A sidebar section's header row. One object per title, so the outline view sees the same item across reloads.
-private final class SidebarHeader {
+final class SidebarHeader {
   let title: String
 
   init(_ title: String) { self.title = title }

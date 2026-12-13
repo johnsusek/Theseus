@@ -53,7 +53,7 @@ enum SidebarKind: Int, CaseIterable {
     }
   }
 
-  var hasFilterBar: Bool { self != .memories && self != .servers && self != .search }
+  var hasFilterBar: Bool { self != .servers && self != .search }
 
   /// The magnifying glass and the rack have no filled form, so they stay as they are and only take the accent color.
   var selectedSymbol: String { self == .search || self == .servers ? symbol : symbol + ".fill" }
@@ -71,8 +71,8 @@ enum SidebarKind: Int, CaseIterable {
 }
 
 /// A project window's sidebar: borderless icon buttons for sessions, files, triggers, memories, servers or search results, as Xcode picks its
-/// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Memories, Servers and
-/// Search lists have no filter bar: memories and launch.json's servers come in handfuls, and the toolbar's search field is Search's query.
+/// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Servers and Search lists
+/// have no filter bar: launch.json's servers come in handfuls, and the toolbar's search field is Search's query.
 final class SidebarContainer: NSViewController {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
@@ -127,7 +127,8 @@ final class SidebarContainer: NSViewController {
       case .sessions: sessions.query = query
       case .files: files.query = query
       case .triggers: triggers.query = query
-      case .memories, .servers, .search: break
+      case .memories: memories.query = query
+      case .servers, .search: break
       }
     }
     view.addSubview(picker)
@@ -242,8 +243,11 @@ final class SidebarContainer: NSViewController {
     case .triggers:
       filterBar.setNew(title: String(localized: .triggerNew), action: #selector(ProjectWindowController.newTrigger(_:)), target: nil)
       filterBar.show(query: triggers.query, sortMenu: nil) { nil }
+    case .memories:
+      filterBar.hideNew()
+      filterBar.show(query: memories.query, sortMenu: memories.sortMenu) { nil }
     case .servers: servers.seeFailures()
-    case .memories, .search: break
+    case .search: break
     }
   }
 
@@ -252,12 +256,13 @@ final class SidebarContainer: NSViewController {
     let shows = SidebarSettings.shared.showsFilterBar
     showFilterBar(shows && kind.hasFilterBar)
 
-    guard !shows, !(sessions.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty) else { return }
+    guard !shows, !(sessions.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty && memories.query.isEmpty) else { return }
 
     filterBar.field.stringValue = ""
     sessions.query = ""
     files.query = ""
     triggers.query = ""
+    memories.query = ""
   }
 
   /// The sessions filter menu, by message age, and whether it is on. Read inside `keepCurrent`, so a caller follows the setting.

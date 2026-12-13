@@ -6,6 +6,12 @@ struct Memory: Equatable {
   let name: String
   let summary: String
   let type: String
+  let modified: Date
+  /// The conversation that wrote the memory, by session id.
+  let origin: String?
+
+  /// The types in the order Group By Type lists them; any other type groups as the last.
+  static let types = ["user", "feedback", "project", "reference"]
 
   var symbol: String {
     switch type {
@@ -14,6 +20,16 @@ struct Memory: Equatable {
     case "project": "folder"
     case "reference": "link"
     default: "doc.text"
+    }
+  }
+
+  var typeTitle: String {
+    switch type {
+    case "user": String(localized: .memoriesTypeUser)
+    case "feedback": String(localized: .memoriesTypeFeedback)
+    case "project": String(localized: .memoriesTypeProject)
+    case "reference": String(localized: .memoriesTypeReference)
+    default: String(localized: .memoriesTypeOther)
     }
   }
 
@@ -41,10 +57,15 @@ struct Memory: Equatable {
 
         guard parts.count == 2 else { continue }
 
-        fields[parts[0].trimmingCharacters(in: .whitespaces)] = parts[1].trimmingCharacters(in: .whitespaces)
+        var value = parts[1].trimmingCharacters(in: .whitespaces)
+
+        if value.count > 1, value.hasPrefix("\""), value.hasSuffix("\"") { value = String(value.dropFirst().dropLast()).replacingOccurrences(of: "\\\"", with: "\"") }
+
+        fields[parts[0].trimmingCharacters(in: .whitespaces)] = value
       }
     }
 
-    return Memory(url: url, name: fields["name"] ?? url.deletingPathExtension().lastPathComponent, summary: fields["description"] ?? "", type: fields["type"] ?? "")
+    let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+    return Memory(url: url, name: fields["name"] ?? url.deletingPathExtension().lastPathComponent, summary: fields["description"] ?? "", type: fields["type"] ?? "", modified: modified, origin: fields["originSessionId"])
   }
 }

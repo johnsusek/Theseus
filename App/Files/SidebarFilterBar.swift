@@ -79,11 +79,15 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
 
   /// Points the + button at what the list on screen makes new.
   func setNew(title: String, action: Selector, target: AnyObject?) {
+    newButton?.isHidden = false
     newButton?.toolTip = title
     newButton?.setAccessibilityLabel(title)
     newButton?.action = action
     newButton?.target = target
   }
+
+  /// For a list that makes nothing new.
+  func hideNew() { newButton?.isHidden = true }
 
   /// Shows `query`, the sort menu (hidden for nil) and the filter `filterState` gives (hidden for nil). `filterState` is read inside `keepCurrent`,
   /// so the symbol follows every filter it reads.
