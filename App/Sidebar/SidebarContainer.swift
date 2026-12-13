@@ -173,7 +173,10 @@ final class SidebarContainer: NSViewController {
     ])
     showKind()
     keepCurrent(self) { $0.followFilterBar() }
-    keepCurrent(self) { $0.filesBadge.count = $0.files.git.paths.count }
+    keepCurrent(self) {
+      $0.filesBadge.count = $0.files.git.paths.count
+      $0.showKind()
+    }
   }
 
   /// Hangs the badge off the folder's top right corner, overlapping it a little. The folder is centered in the button.
@@ -183,8 +186,23 @@ final class SidebarContainer: NSViewController {
     button.addSubview(filesBadge)
     NSLayoutConstraint.activate([
       filesBadge.leadingAnchor.constraint(equalTo: button.centerXAnchor, constant: folder.width / 2 - 10),
-      filesBadge.bottomAnchor.constraint(equalTo: button.centerYAnchor, constant: 7.5 - folder.height / 2)
+      filesBadge.bottomAnchor.constraint(equalTo: button.centerYAnchor, constant: 8.5 - folder.height / 2)
     ])
+  }
+
+  /// Clears the folder under the badge, so the sidebar shows through it whatever is behind the window. Matches the frame `badge(_:)` sets.
+  private func knockOutBadge(_ folder: NSImage) -> NSImage {
+    guard filesBadge.count > 0 else { return folder }
+
+    let width = filesBadge.intrinsicContentSize.width
+    let image = NSImage(size: folder.size, flipped: false) { rect in
+      folder.draw(in: rect)
+      NSGraphicsContext.current?.compositingOperation = .destinationOut
+      NSBezierPath(roundedRect: NSRect(x: rect.width - 10, y: rect.height - 8.5, width: width, height: 14), xRadius: 7, yRadius: 7).fill()
+      return true
+    }
+    image.accessibilityDescription = folder.accessibilityDescription
+    return image
   }
 
   private func list(for kind: SidebarKind) -> NSViewController {
@@ -268,7 +286,8 @@ final class SidebarContainer: NSViewController {
       button.setAccessibilityValue(selected)
       let color: NSColor = selected ? .controlAccentColor : .secondaryLabelColor
       // The accessory bar bezel ignores contentTintColor, so the color goes in the symbol.
-      button.image = NSImage(systemSymbolName: selected ? buttonKind.selectedSymbol : buttonKind.symbol, accessibilityDescription: buttonKind.title)?.withSymbolConfiguration(Self.symbolConfig.applying(.init(paletteColors: [color])))
+      let image = NSImage(systemSymbolName: selected ? buttonKind.selectedSymbol : buttonKind.symbol, accessibilityDescription: buttonKind.title)?.withSymbolConfiguration(Self.symbolConfig.applying(.init(paletteColors: [color])))
+      button.image = buttonKind == .files ? image.map(knockOutBadge) : image
     }
 
     filesBadge.selected = kind == .files
@@ -297,15 +316,14 @@ final class SidebarContainer: NSViewController {
     switch kind {
     case .sessions:
       filterBar.setNew(title: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)), target: nil)
-      filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in
-        let state = filterState()
-        return (.menu(state.menu), state.isOn)
-      }
+      filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in filterState() }
     case .files:
       files.activate()
       filterBar.setNew(title: String(localized: .filesNewFile), action: #selector(FileSidebar.newFile(_:)), target: files)
       filterBar.show(query: files.query, sortMenu: nil) { [unowned self] in
-        (.toggle(String(localized: .filesChangedOnly), #selector(ProjectSplitController.toggleChangedFiles(_:))), files.viewSettings.changedFilesOnly)
+        let menu = NSMenu(title: String(localized: .sidebarFilter))
+        menu.addItem(withTitle: String(localized: .filesChangedOnly), action: #selector(ProjectSplitController.toggleChangedFiles(_:)), keyEquivalent: "")
+        return (menu, files.viewSettings.changedFilesOnly)
       }
     case .triggers:
       keepCurrent(activation) { [weak self] _ in self?.refreshTriggers() }
