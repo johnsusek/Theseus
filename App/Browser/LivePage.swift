@@ -76,13 +76,26 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     webView.menuItems = { [weak self] in self.map { $0.viewer.menuItems(for: $0) } ?? [] }
     webView.onFind = { [weak self] sender in self?.viewer.viewController.performTextFinderAction(sender) }
 
-    let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self.map { $0.viewer.livePages.pageChanged($0) } } }
+    let metadataChanged: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+
+        viewer.livePages.pageMetadataChanged(self)
+      }
+    }
+    let navigationChanged: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in
+      MainActor.assumeIsolated {
+        guard let self, viewer.shownPage === self else { return }
+
+        viewer.viewController.refreshNavigation()
+      }
+    }
     // An address that changes with nothing loading is a move within the document, which starts no load.
     let moved: @Sendable (WKWebView, Any) -> Void = { [weak self] webView, _ in MainActor.assumeIsolated { if !webView.isLoading { self?.signal(.start, false) } } }
 
     observations = [
-      webView.observe(\.title, changeHandler: changed), webView.observe(\.url, changeHandler: changed), webView.observe(\.url, changeHandler: moved),
-      webView.observe(\.isLoading, changeHandler: changed), webView.observe(\.canGoBack, changeHandler: changed), webView.observe(\.canGoForward, changeHandler: changed)
+      webView.observe(\.title, changeHandler: metadataChanged), webView.observe(\.url, changeHandler: metadataChanged), webView.observe(\.url, changeHandler: moved),
+      webView.observe(\.canGoBack, changeHandler: navigationChanged), webView.observe(\.canGoForward, changeHandler: navigationChanged)
     ]
   }
 

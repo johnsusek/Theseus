@@ -14,7 +14,7 @@ extension NSToolbarItem.Identifier {
 /// for a page, its tabs and New Tab. The address is the selected tab's field.
 @MainActor
 final class ViewerToolbar: NSObject {
-  enum Content {
+  enum Content: Equatable {
     /// The tabs alone, for a file or the start page.
     case tabs
     case page(canGoBack: Bool, canGoForward: Bool)
@@ -39,7 +39,7 @@ final class ViewerToolbar: NSObject {
       ])
     }
   }
-  var content = Content.tabs { didSet { apply() } }
+  var content = Content.tabs { didSet { if content != oldValue { apply() } } }
   /// The Viewer is on screen in the window. Its items hide while it is not.
   var isShown = false { didSet { apply() } }
   /// A tab other than the selected one has unsaved edits.

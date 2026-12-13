@@ -68,25 +68,26 @@ final class ViewerLivePages {
   }
 
   func load(_ url: URL, in page: LivePage) {
-    if page.isBlank, let id = ViewerItems.pageId(url) { move(page, to: id, address: url.absoluteString) }
+    let moved = page.isBlank && ViewerItems.pageId(url).map { move(page, to: $0, address: url.absoluteString) } == true
 
     page.load(url, readAccess: viewer.folder)
-    viewer.refresh()
+
+    if moved { viewer.refresh() }
   }
 
-  private func move(_ page: LivePage, to id: String, address: String) {
-    guard id != page.itemId else { return }
+  private func move(_ page: LivePage, to id: String, address: String) -> Bool {
+    guard id != page.itemId else { return false }
 
     let previous = page.itemId
     page.itemId = id
     viewer.pageMoved(page, from: previous, address: address)
+    return true
   }
 
-  func pageChanged(_ page: LivePage) {
-    guard pages.contains(page) else { return }
+  func pageMetadataChanged(_ page: LivePage) {
+    guard pages.contains(page), viewer.remember(page) else { return }
 
-    viewer.remember(page)
-    viewer.refresh()
+    viewer.refreshPageMetadata(for: page.itemId)
   }
 
   func pageLoaded(_ page: LivePage, isFailure: Bool) {
@@ -96,12 +97,13 @@ final class ViewerLivePages {
       return viewer.closeTab(page.itemId)
     }
 
-    move(page, to: page.url.flatMap(ViewerItems.pageId) ?? page.blankItemId, address: page.url?.absoluteString ?? "")
+    let moved = move(page, to: page.url.flatMap(ViewerItems.pageId) ?? page.blankItemId, address: page.url?.absoluteString ?? "")
+    var metadataChanged = false
 
     if !isFailure {
-      viewer.remember(page)
-
-      if page.opensForUser { viewer.keep(page) }
+      let remembered = viewer.remember(page)
+      let kept = page.opensForUser && viewer.keep(page)
+      metadataChanged = remembered || kept
 
       Task { [viewer] in
         try? await Task.sleep(for: .milliseconds(600))
@@ -112,7 +114,12 @@ final class ViewerLivePages {
     }
 
     page.opensForUser = false
-    viewer.refresh()
+
+    if moved {
+      viewer.refresh()
+    } else if metadataChanged {
+      viewer.refreshPageMetadata(for: page.itemId)
+    }
   }
 
   func finishDriving() {

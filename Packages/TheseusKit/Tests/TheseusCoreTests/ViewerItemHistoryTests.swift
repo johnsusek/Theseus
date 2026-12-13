@@ -32,6 +32,37 @@ import TheseusCore
     #expect(history.kept(in: nil, folder: folder).isEmpty)
   }
 
+  @Test func rememberReportsAddressAndTitleChangesOnlyOnce() {
+    var history = ViewerItemHistory()
+    let titled = ViewerEntry(id: first.id, address: first.address, title: next.title)
+
+    let kept = history.keep(first, in: nil, folder: folder)
+    let keptAgain = history.keep(first, in: nil, folder: folder)
+    #expect(kept)
+    #expect(!keptAgain)
+
+    for entry in [first, titled, next] {
+      let changed = history.remember(entry)
+      let repeated = history.remember(entry)
+      #expect(changed)
+      #expect(!repeated)
+    }
+
+    #expect(history.opened == [next])
+  }
+
+  @Test func rememberUpdatesOpenedEvenWhenThePlaceMatches() {
+    var history = ViewerItemHistory()
+    history.keep(first, in: nil, folder: folder)
+    history.setPlace(next)
+
+    let changed = history.remember(next)
+    let repeated = history.remember(next)
+    #expect(changed)
+    #expect(history.opened == [next])
+    #expect(!repeated)
+  }
+
   @Test func restoredEntriesPrecedeItemsOpenedBeforeTheSessionLoaded() throws {
     var history = ViewerItemHistory()
     let file = ViewerEntry(id: "file:/work/app/notes.md", address: "/work/app/notes.md")
