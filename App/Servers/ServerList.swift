@@ -200,8 +200,6 @@ final class ServerCellView: NSTableCellView {
     openButton.action = #selector(open)
 
     for button in [openButton, logButton, runButton] {
-      button.isBordered = false
-      button.bezelStyle = .accessoryBarAction
       button.target = self
     }
 

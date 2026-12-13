@@ -107,13 +107,8 @@ final class SidebarContainer: NSViewController {
     picker.translatesAutoresizingMaskIntoConstraints = false
 
     for kind in SidebarKind.allCases {
-      let button = NSButton(title: "", target: self, action: #selector(pick(_:)))
-      button.isBordered = false
-      button.setButtonType(.toggle)
-      button.imagePosition = .imageOnly
+      let button = SymbolButton(symbol: kind.symbol, label: kind.title, target: self, action: #selector(pick(_:)))
       button.tag = kind.rawValue
-      button.toolTip = kind.title
-      button.setAccessibilityLabel(kind.title)
       // A fixed frame per button, so each takes clicks across the same rect whatever its symbol's size.
       button.widthAnchor.constraint(equalToConstant: 34).isActive = true
       button.heightAnchor.constraint(equalToConstant: 20).isActive = true
@@ -158,8 +153,8 @@ final class SidebarContainer: NSViewController {
     filesBadge.translatesAutoresizingMaskIntoConstraints = false
     button.addSubview(filesBadge)
     NSLayoutConstraint.activate([
-      filesBadge.leadingAnchor.constraint(equalTo: button.centerXAnchor, constant: folder.width / 2 - 8),
-      filesBadge.bottomAnchor.constraint(equalTo: button.centerYAnchor, constant: 9.5 - folder.height / 2)
+      filesBadge.leadingAnchor.constraint(equalTo: button.centerXAnchor, constant: folder.width / 2 - 10),
+      filesBadge.bottomAnchor.constraint(equalTo: button.centerYAnchor, constant: 7.5 - folder.height / 2)
     ])
   }
 
@@ -210,9 +205,10 @@ final class SidebarContainer: NSViewController {
       guard let buttonKind = SidebarKind(rawValue: button.tag) else { continue }
 
       let selected = buttonKind == kind
-      button.state = selected ? .on : .off
-      button.image = NSImage(systemSymbolName: selected ? buttonKind.selectedSymbol : buttonKind.symbol, accessibilityDescription: buttonKind.title)?.withSymbolConfiguration(Self.symbolConfig)
-      button.contentTintColor = selected ? .controlAccentColor : .secondaryLabelColor
+      button.setAccessibilityValue(selected)
+      let color: NSColor = selected ? .controlAccentColor : .secondaryLabelColor
+      // The accessory bar bezel ignores contentTintColor, so the color goes in the symbol.
+      button.image = NSImage(systemSymbolName: selected ? buttonKind.selectedSymbol : buttonKind.symbol, accessibilityDescription: buttonKind.title)?.withSymbolConfiguration(Self.symbolConfig.applying(.init(paletteColors: [color])))
     }
 
     filesBadge.selected = kind == .files

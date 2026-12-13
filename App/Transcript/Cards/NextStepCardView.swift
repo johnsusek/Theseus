@@ -40,7 +40,6 @@ final class NextStepCardView: NSView, CardContent {
     ask?.font = NSFont.systemFont(ofSize: 13)
     ask?.isSelectable = true
     closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: .cardClose))?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 11, weight: .medium))
-    closeButton.isBordered = false
     closeButton.contentTintColor = .secondaryLabelColor
     closeButton.target = self
     closeButton.action = #selector(closed)

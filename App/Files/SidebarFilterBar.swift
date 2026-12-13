@@ -39,7 +39,7 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     let sortTitle = String(localized: .sidebarSortAndGroup)
     sortButton.toolTip = sortTitle
 
-    for button in [filterButton, filterToggle, sortButton] {
+    for button in [filterButton, sortButton] {
       button.isBordered = false
       button.imagePosition = .imageOnly
     }
@@ -62,6 +62,7 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     let newButton = TabStopButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: title) ?? NSImage(), target: target, action: action)
     self.newButton = newButton
     newButton.bezelStyle = .circular
+    newButton.showsBorderOnlyWhileMouseInside = false
     newButton.controlSize = .large
     newButton.toolTip = title
     newButton.translatesAutoresizingMaskIntoConstraints = false
@@ -118,8 +119,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     case .toggle(let title, let action):
       filterButton.isHidden = true
       filterToggle.isHidden = false
-      filterToggle.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular).applying(.preferringMonochrome()))
-      filterToggle.contentTintColor = color
+      // The accessory bar bezel ignores contentTintColor, so the color goes in the symbol.
+      filterToggle.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular).applying(.init(paletteColors: [color])))
       filterToggle.toolTip = title
       filterToggle.action = action
       filterToggle.setAccessibilityValue(state.isOn)
