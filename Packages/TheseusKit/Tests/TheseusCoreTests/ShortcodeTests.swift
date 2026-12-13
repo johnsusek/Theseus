@@ -51,12 +51,6 @@ struct ShortcodeTests {
     #expect(modelName(model, id: id, among: models) == "Default (recommended)")
   }
 
-  @Test func familyNamesDropTheVersion() {
-    #expect(models[1].familyName == "Opus")
-    #expect(models[0].familyName == "Default (recommended)")
-    #expect(FavoritesTests.model("opus", "Opus", efforts: nil).familyName == "Opus")
-  }
-
   @Test func everyCurrentModelGetsALetterAndACodePerEffort() {
     #expect(codes.filter { $0.model == "opus" }.map(\.code) == ["o", "ol", "om", "oh", "oe", "omax"])
     #expect(codes.filter { $0.model == "fable" }.map(\.code) == ["f", "fl", "fm", "fh", "fe", "fmax"])

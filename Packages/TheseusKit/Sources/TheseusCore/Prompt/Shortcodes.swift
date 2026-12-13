@@ -1,16 +1,5 @@
 import ClaudeEngine
 import ClaudeWorkspace
-import Foundation
-
-extension InitializeInfo.Model {
-  /// The name without its version: "Opus" for "Opus 5.5". A current model goes by it where it stands for its family.
-  public var familyName: String {
-    let words = displayName.split(separator: " ")
-    guard words.count > 1, words.last?.first?.isNumber == true else { return displayName }
-
-    return words.dropLast().joined(separator: " ")
-  }
-}
 
 /// A code typed before a colon at the start of a draft, which picks a model for that send, and an effort unless it is the model's
 /// letter alone: `o`, `oh`, `omax`.
