@@ -227,31 +227,6 @@ public struct Transcript: Sendable {
 
   public func task(_ id: String) -> ClaudeTask? { tasks.first { $0.id == id } }
 
-  /// The main thread as Markdown: prompts, replies, and one line per tool call.
-  /// Prompts appear only when the session ran with `replayUserMessages`.
-  public func markdown() -> String {
-    var sections: [String] = []
-
-    for message in messages {
-      switch message.kind {
-      case .user(let user) where message.raw["isReplay"]?.bool == true:
-        sections.append("## User\n\n" + user.content.text)
-      case .assistant(let assistant):
-        for block in assistant.message.content {
-          switch block {
-          case .text(let text): sections.append("## Claude\n\n" + text)
-          case .toolUse(_, let name, let input): sections.append("> \(name): \(input["description"]?.string ?? input["command"]?.string ?? input["file_path"]?.string ?? "")")
-          default: break
-          }
-        }
-      default:
-        break
-      }
-    }
-
-    return sections.joined(separator: "\n\n") + "\n"
-  }
-
   /// Closes the open turn without a result, as a process that exits mid-turn leaves it. Its status becomes `ended`.
   public mutating func endTurn() {
     if turnIsOpen { turns[turns.count - 1].isEnded = true }

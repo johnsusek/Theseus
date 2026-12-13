@@ -257,19 +257,3 @@ struct TurnTests {
     #expect(transcript.turns.map(\.status) == [.ended])
   }
 }
-
-struct ExportTests {
-  @Test func markdownHasPromptsRepliesAndTools() throws {
-    var transcript = Transcript()
-    let frames: [JSONValue] = [
-      ["type": "user", "isReplay": true, "message": ["role": "user", "content": "List files"], "parent_tool_use_id": nil],
-      ["type": "assistant", "message": ["id": "m", "model": "x", "content": [["type": "text", "text": "Listing."], ["type": "tool_use", "id": "t1", "name": "Bash", "input": ["command": "ls"]]]], "parent_tool_use_id": nil],
-      ["type": "user", "message": ["content": [["type": "tool_result", "tool_use_id": "t1", "content": "a.txt"]]], "parent_tool_use_id": nil],
-      ["type": "assistant", "message": ["id": "m2", "model": "x", "content": [["type": "text", "text": "One file: a.txt"]]], "parent_tool_use_id": nil]
-    ]
-
-    for frame in frames { transcript.apply(try Message.decode(frame, from: try frame.encoded())) }
-
-    #expect(transcript.markdown() == "## User\n\nList files\n\n## Claude\n\nListing.\n\n> Bash: ls\n\n## Claude\n\nOne file: a.txt\n")
-  }
-}

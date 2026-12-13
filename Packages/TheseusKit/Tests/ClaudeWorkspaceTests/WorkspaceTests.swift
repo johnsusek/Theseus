@@ -611,7 +611,7 @@ struct WorkspaceTests {
     try await until { session.transcript.turns.first?.status == .completed }
     #expect(session.transcriptRevision > partialRevision)
     #expect(live.streaming.blocks.isEmpty)
-    #expect(session.transcript.markdown().contains("partial"))
+    #expect(session.transcript.turns.first?.items.contains { $0.content == .text("partial") } == true)
 
     await live.close()
   }

@@ -1,14 +1,16 @@
 import Foundation
 
 extension String {
+  // A notification that lands mid-turn has no origin, so its tags are dropped here too.
+  var withoutPromptNotices: String { replacing(/<(system-reminder|task-notification|local-command-caveat)>[\s\S]*?<\/\1>/, with: "") }
+
   /// The desktop app wraps pasted text in `<pasted_content id="...">` and repeats the id on the closing tag.
   public var withoutPasteTags: String { replacing(/<\/?pasted[_-]content(?:\s[^>]*)?>\n?/, with: "") }
 
   /// A prompt without what the desktop app does not show of it: notes for Claude, paste tags, a fork's instructions around its
   /// directive, and context sent ahead of it, which closes with its nonce.
   public var unwrappedPrompt: String {
-    // A notification that lands mid-turn has no origin, so its tags are dropped here too.
-    var prompt = replacing(/<(system-reminder|task-notification|local-command-caveat)>[\s\S]*?<\/\1>/, with: "").withoutPasteTags
+    var prompt = withoutPromptNotices.withoutPasteTags
 
     if let fork = prompt.firstMatch(of: /^\s*<fork-boilerplate>[\s\S]*?<\/fork-boilerplate>\s*(\S[\s\S]*)/) { prompt = String(fork.1.trimmingPrefix("Your directive: ")) }
 
