@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeEngine
 import SwiftUI
 
 /// Settings from the Settings window, kept in UserDefaults.
@@ -31,6 +32,17 @@ final class GeneralSettings {
   /// Holding Command or Control alone for a second shows the menu commands over the window.
   var showsMenuOverlay = UserDefaults.standard.object(forKey: showsMenuOverlayKey) as? Bool ?? true {
     didSet { UserDefaults.standard.set(showsMenuOverlay, forKey: Self.showsMenuOverlayKey) }
+  }
+
+  /// Every launch turns on the task tools, leaves thinking text out as the desktop app does, and offers Bypass when Settings allows it.
+  /// A conversation saved in Bypass after Settings stopped allowing it starts in Ask instead, since the CLI would refuse the mode.
+  static func configureLaunch(_ options: inout SessionOptions) {
+    options.enableTaskTools = true
+    options.thinkingDisplay = .omitted
+
+    if shared.allowsBypassPermissions { return options.extraArguments.append("--allow-dangerously-skip-permissions") }
+
+    if options.permissionMode == .bypassPermissions { options.permissionMode = .default }
   }
 }
 

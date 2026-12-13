@@ -16,10 +16,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var starting: Task<Session, any Error>?
   private var startFailed = false
   /// The last send, so prompts reach the CLI in the order they were typed.
-  private var sending: Task<Void, Never>?
-  private var hasSent = false
+  var sending: Task<Void, Never>?
+  var hasSent = false
   /// Prompts sent and not yet echoed back by the CLI.
-  private var sent: [SentPrompt] = []
+  var sent: [SentPrompt] = []
   private var isClosed = false
   /// Counts the sessions this conversation has started, so only the newest one's observation keeps running.
   private var generation = 0
@@ -161,7 +161,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     generation += 1
     let starting = Task { [workspace = app.workspace, project] in
       try await ensureTrusted()
-      return try await workspace.start(in: project, settings: .lastChosen, configure: configureLaunch)
+      return try await workspace.start(in: project, settings: .lastChosen, configure: GeneralSettings.configureLaunch)
     }
     self.starting = starting
     startFailed = false
@@ -186,8 +186,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
+  /// A process that exited before its first prompt left nothing to resume, so it starts over like a failed start.
+  func prepareSessionForSend() -> Task<Session, any Error>? {
+    if startFailed || (!hasSent && session?.live?.isRunning == false) { start() }
+
+    return starting
+  }
+
   /// Theseus makes the Scratch folder itself, so only project folders ask.
-  private func ensureTrusted() async throws {
+  func ensureTrusted() async throws {
     guard project.standardizedFileURL != app.workspace.scratchDirectory else { return }
 
     try await ProjectTrust.ensure(project, in: window)
@@ -408,104 +415,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
-  /// Sends the draft, waiting for the process if it is still starting and resuming the session if its process has exited.
-  /// The CLI queues a prompt sent mid-turn.
-  /// A reply typed while Claude waits on a question answers it in the user's own words, rather than queueing behind it.
-  private func send() {
-    let draft = content.prompt.draft
-    let attachments = content.prompt.attachments
-    let match = Shortcode.prefix(of: draft, among: models, keeping: appliedPicks.settings.effort)
-    let code = match?.shortcode
-    let text = String(draft.dropFirst(match?.length ?? 0)).trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty || !attachments.isEmpty else { return }
-
-    content.prompt.draft = ""
-    content.prompt.attachments = []
-
-    if attachments.isEmpty, let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
-      let questions = question.questions
-      let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: ownWordsPrefix + text)
-      if let code { pick(code.favorite, failure: String(localized: .shortcodeApplyFailed)) }
-
-      content.transcript.followBottom()
-      return live.respond(to: question, with: decision)
-    }
-
-    send(text, attachments: attachments, applying: code)
-  }
-
-  /// A shortcode from the start of the draft applies before the text goes out. If it fails, nothing is sent and the draft gets its code back.
-  private func send(_ text: String, attachments: [PromptAttachment] = [], applying code: Shortcode? = nil) {
-    let prompt = SentPrompt(uuid: UUID().uuidString.lowercased(), text: text, attachments: attachments)
-    sent.append(prompt)
-    content.transcript.followBottom()
-    refresh()
-
-    // A process that exited before its first prompt left nothing to resume, so it starts over like a failed start.
-    if startFailed || (!hasSent && session?.live?.isRunning == false) { start() }
-
-    sending = Task { [previous = sending, starting] in
-      await previous?.value
-
-      do {
-        // A failed start has already put up its own alert.
-        guard let session = try? await starting?.value else { return restore(prompt) }
-
-        if session.live?.isRunning != true { try await ensureTrusted() }
-
-        let live = try await app.workspace.open(session, configure: configureLaunch)
-
-        if let code {
-          do {
-            try await live.apply(code.favorite)
-            SessionSettings.lastChosen.model = code.model
-            SessionSettings.lastChosen.effort = code.effort
-          } catch {
-            restore(prompt, prefix: code.code + ": ")
-            return report(error, as: String(localized: .shortcodeApplyFailed))
-          }
-        }
-
-        // Recorded ahead of the send, so the echo finds its files.
-        app.attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid)
-        try await live.send(PromptAttachment.blocks(text: text, attachments: attachments, base: folder), uuid: prompt.uuid)
-        hasSent = true
-      } catch {
-        restore(prompt)
-        guard !(error is ProjectTrust.Declined) else { return }
-
-        report(error, as: String(localized: .conversationSendFailed))
-      }
-    }
-  }
-
-  /// Takes the prompts queued behind the running turn back into the draft, once each is out of the CLI's queue. One the turn has
-  /// already taken in stays where it is.
-  private func editQueued() {
-    guard let live = session?.live else { return }
-
-    let queued = sent
-    Task { [sending] in
-      await sending?.value
-
-      do {
-        for prompt in queued where try await live.cancelQueued(prompt.uuid) { restore(prompt) }
-      } catch {
-        report(error, as: String(localized: .conversationEditQueuedFailed))
-      }
-    }
-  }
-
-  /// Puts a prompt that was not sent back in the field, after anything typed since, and forgets the paths it was to go out with.
-  private func restore(_ prompt: SentPrompt, prefix: String = "") {
-    let draft = content.prompt.draft
-    sent.removeAll { $0 == prompt }
-    app.attachedPaths.record([], for: prompt.uuid)
-    content.prompt.draft = draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text
-    content.prompt.attachments = prompt.attachments + content.prompt.attachments
-    refresh()
-  }
-
   private func discard(_ session: Session) {
     Task {
       do {
@@ -526,7 +435,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     Task {
       do {
-        let forked = try await app.workspace.fork(session, at: messageId, configure: configureLaunch)
+        let forked = try await app.workspace.fork(session, at: messageId, configure: GeneralSettings.configureLaunch)
         if let draft { Drafts.set(draft, for: forked.id) }
 
         // The window may have closed during the fork, which leaves `host` unusable.
@@ -800,43 +709,4 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       discard(session)
     }
   }
-}
-
-extension InitializeInfo.Model {
-  /// The models the last process reported, so a conversation with none running still offers them.
-  @MainActor static var lastReported = UserDefaults.standard.data(forKey: "LastModels").flatMap { try? JSONDecoder().decode([Self].self, from: $0) } ?? [] {
-    didSet { UserDefaults.standard.set(try? JSONEncoder().encode(lastReported), forKey: "LastModels") }
-  }
-}
-
-extension SessionSettings {
-  /// The picks of a transcript's last reply and last turn, as the CLI records them; any it leaves out come from `fallback`. The model
-  /// is the listed entry its id resolves to, so it reads by name.
-  init(transcript: Transcript, fallback: SessionSettings, models: [InitializeInfo.Model]) {
-    self = fallback
-    permissionMode = transcript.turns.last?.permissionMode ?? fallback.permissionMode
-    let reply = transcript.messages.last { message in
-      guard case .assistant(let reply) = message.kind else { return false }
-
-      return reply.parentToolUseId == nil && reply.message.model != "<synthetic>"
-    }
-    guard let reply, case .assistant(let body) = reply.kind else { return }
-
-    let id = reply.raw["requestedModel"]?.string ?? body.message.model
-    model = models.model(restoring: id)?.value ?? id
-    effort = reply.raw["effort"]?.string ?? fallback.effort
-    fastMode = reply.raw["message"]?["usage"]?["speed"]?.string.map { $0 == "fast" } ?? fallback.fastMode
-  }
-}
-
-/// Every launch turns on the task tools, leaves thinking text out as the desktop app does, and offers Bypass when Settings allows it.
-/// A conversation saved in Bypass after Settings stopped allowing it starts in Ask instead, since the CLI would refuse the mode.
-@MainActor
-func configureLaunch(_ options: inout SessionOptions) {
-  options.enableTaskTools = true
-  options.thinkingDisplay = .omitted
-
-  if GeneralSettings.shared.allowsBypassPermissions { return options.extraArguments.append("--allow-dangerously-skip-permissions") }
-
-  if options.permissionMode == .bypassPermissions { options.permissionMode = .default }
 }

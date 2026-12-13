@@ -1,23 +1,6 @@
 import ClaudeEngine
 import Foundation
 
-/// What was picked for a session. A nil field leaves the CLI's default in force.
-public struct SessionSettings: Codable, Sendable, Hashable {
-  /// A `value` from `InitializeInfo.models`, such as `opus`.
-  public var model: String?
-  /// low, medium, high, xhigh or max.
-  public var effort: String?
-  public var permissionMode: PermissionMode?
-  public var fastMode: Bool?
-
-  public init(model: String? = nil, effort: String? = nil, permissionMode: PermissionMode? = nil, fastMode: Bool? = nil) {
-    self.model = model
-    self.effort = effort
-    self.permissionMode = permissionMode
-    self.fastMode = fastMode
-  }
-}
-
 /// Another process that has a session open, such as `claude` in a terminal or the Claude app, from the CLI's `sessions/<pid>.json`.
 public struct SessionOwner: Sendable, Equatable {
   public var pid: Int32

@@ -187,7 +187,7 @@ enum HostTools {
         }
 
         let settings = SessionSettings(model: model?.value ?? caller.model, effort: effort, permissionMode: caller.permissionMode, fastMode: caller.fastMode && model?.supportsFastMode == true)
-        let child = try await app.workspace.start(in: session.workingDirectory, parent: session, settings: settings, configure: configureLaunch)
+        let child = try await app.workspace.start(in: session.workingDirectory, parent: session, settings: settings, configure: GeneralSettings.configureLaunch)
         let title = call.arguments["title"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if let title, !title.isEmpty { try app.workspace.rename(child, to: title) }

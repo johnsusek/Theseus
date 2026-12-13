@@ -85,11 +85,3 @@ public final class ConversationPickState {
     if applying == 0 { held = nil }
   }
 }
-
-extension SessionSettings {
-  /// What a new conversation starts with: the model, effort, permission mode and fast mode last picked in any conversation.
-  @MainActor public static var lastChosen: SessionSettings {
-    get { UserDefaults.standard.data(forKey: "LastSessionSettings").flatMap { try? JSONDecoder().decode(SessionSettings.self, from: $0) } ?? SessionSettings() }
-    set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "LastSessionSettings") }
-  }
-}

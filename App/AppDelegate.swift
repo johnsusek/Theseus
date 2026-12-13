@@ -246,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       for session in ids.compactMap(workspace.session) {
         Task {
           do {
-            let live = try await workspace.open(session, configure: configureLaunch)
+            let live = try await workspace.open(session, configure: GeneralSettings.configureLaunch)
             try await live.send("The app was quit while you were working. Please continue from where you left off.", initiator: .quitAutoResume)
           } catch {
             log.error("Could not resume \(session.id): \(error.localizedDescription)")
