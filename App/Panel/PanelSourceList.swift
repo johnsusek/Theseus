@@ -1,7 +1,7 @@
 import AppKit
 import TheseusCore
 
-/// The bottom panel's rows as a list: servers, then terminals, then a row that opens a new terminal. Picking a row shows its output;
+/// The bottom panel's rows as a list, servers then terminals, over a bar with a + button that opens a new terminal. Picking a row shows its output;
 /// a click or Return on a terminal's row also gives its shell the keyboard, so the arrow keys can pass over terminals.
 final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
   let table = ListTableView()
@@ -30,6 +30,10 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
     table.rowHeight = 24
     table.backgroundColor = .clear
     table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
+    // Autoresizing keeps any gap between the column and the table, and the column cannot shrink with a table narrower than its minimum, so it is refitted after each resize.
+    Task { [weak self] in
+      for await _ in NotificationCenter.default.notifications(named: NSView.frameDidChangeNotification, object: self?.table) { self?.table.sizeLastColumnToFit() }
+    }
     table.dataSource = self
     table.delegate = self
     table.target = self
@@ -44,11 +48,17 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
     scroll.autohidesScrollers = true
     scroll.translatesAutoresizingMaskIntoConstraints = false
     addSubview(scroll)
+
+    let add = panelButton("plus", String(localized: .menuProjectNewTerminal), target: nil, action: #selector(ProjectWindowController.newTerminal(_:)))
+    add.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(add)
     NSLayoutConstraint.activate([
       scroll.topAnchor.constraint(equalTo: topAnchor),
-      scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+      scroll.bottomAnchor.constraint(equalTo: add.topAnchor, constant: -2),
       scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-      scroll.trailingAnchor.constraint(equalTo: trailingAnchor)
+      scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
+      add.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+      add.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4)
     ])
   }
 
@@ -75,11 +85,9 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
 
   // MARK: Table
 
-  func numberOfRows(in tableView: NSTableView) -> Int { shown.count + 1 }
+  func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
 
   func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-    guard shown.indices.contains(row) else { return tableView.makeView(withIdentifier: PanelAddCell.identifier, owner: nil) ?? PanelAddCell() }
-
     let identifier = NSUserInterfaceItemIdentifier("source")
     let cell = tableView.makeView(withIdentifier: identifier, owner: nil) as? PanelRowCell ?? PanelRowCell()
     let id = shown[row].id
@@ -96,9 +104,7 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
 
   func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { PanelRowView() }
 
-  func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { shown.indices.contains(row) }
-
-  func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? { shown.indices.contains(row) ? shown[row].name : nil }
+  func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? { shown[row].name }
 
   /// A click below the last row empties the table's selection, which the model does not allow, so its row is selected again.
   func tableViewSelectionDidChange(_ notification: Notification) {

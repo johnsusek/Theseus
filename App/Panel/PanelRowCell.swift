@@ -64,27 +64,6 @@ final class PanelRowCell: NSTableCellView {
   @objc private func click() { onButton() }
 }
 
-/// The row after the last one, which opens a new terminal.
-final class PanelAddCell: NSTableCellView {
-  static let identifier = NSUserInterfaceItemIdentifier("add")
-
-  init() {
-    super.init(frame: .zero)
-    identifier = Self.identifier
-
-    let add = panelButton("plus", String(localized: .menuProjectNewTerminal), target: nil, action: #selector(ProjectWindowController.newTerminal(_:)))
-    add.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(add)
-    NSLayoutConstraint.activate([
-      add.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      add.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("PanelAddCell is built in code") }
-}
-
 /// A row that shows its cell's button while it is selected or under the pointer.
 final class PanelRowView: NSTableRowView {
   private var isHovered = false {
