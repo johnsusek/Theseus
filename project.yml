@@ -173,6 +173,8 @@ targets:
         product: Triggers
       - package: TheseusKit
         product: StatsSnapshot
+      - package: ClaudeEngine
+        product: ClaudeEngine
     # It writes the widgets' snapshot into the group container the widget extension reads.
     entitlements:
       path: Agent/TheseusAgent.entitlements

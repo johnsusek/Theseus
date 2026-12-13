@@ -1,5 +1,6 @@
 import ClaudeEngine
 import Foundation
+import os
 
 /// Every project and session the CLI has on disk, plus what only this app knows about them:
 /// subsession links, titles set here, the archived and pinned flags and each session's settings, kept in `records.json`.
@@ -462,7 +463,17 @@ public final class Workspace {
   }
 
   private func makeLive(_ options: SessionOptions, _ session: Session) -> LiveSession {
-    let live = LiveSession(options: options, session: session, hostServers: hostServers(session), onPlanUsage: { [weak self] in self?.planUsage = $0 }) { [weak self] session in
+    let live = LiveSession(options: options, session: session, hostServers: hostServers(session), onPlanUsage: { [weak self] usage in
+      self?.planUsage = usage
+
+      Task.detached {
+        do {
+          try UsageHistory.record(usage)
+        } catch {
+          Logger(subsystem: "net.johnsolo.Theseus", category: "stats").error("Usage history not written: \(error.localizedDescription, privacy: .public)")
+        }
+      }
+    }) { [weak self] session in
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
       guard let self, sessionsById[session.id] != nil else { return }
 
