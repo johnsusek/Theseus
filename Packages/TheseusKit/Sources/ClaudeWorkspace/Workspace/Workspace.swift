@@ -162,18 +162,29 @@ public final class Workspace {
 
   /// Starts a new session holding `source`'s conversation up to and including the message `messageId`, with that history read.
   public func fork(_ source: Session, at messageId: String, configure: (inout SessionOptions) -> Void = { _ in }) async throws -> Session {
-    guard let file = source.transcriptFile else { throw EngineError.forkPointMissing(messageId: messageId) }
+    guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: messageId) }
 
     let history = try await Self.history(of: file, through: messageId)
     let session = try await start(in: source.workingDirectory, settings: source.settings) {
       configure(&$0)
-      $0.resume = source.id
+      $0.resume = file.deletingPathExtension().lastPathComponent
       $0.forkSession = true
       $0.resumeSessionAt = messageId
     }
+    session.forkedFrom = source
     session.transcript = history
     session.live?.seedTasks()
     return session
+  }
+
+  /// The transcript a fork of `session` reads. A session started here learns its file only from a later scan, and a fork that has
+  /// not sent its first prompt has none, so its history is read from the session it forked from.
+  private func transcriptFile(of session: Session) async -> URL? {
+    if let file = session.transcriptFile { return file }
+    if let file = await Self.summaries(of: [session.id], in: projectsDirectory).first?.file { return file }
+    guard let source = session.forkedFrom else { return nil }
+
+    return await transcriptFile(of: source)
   }
 
   /// Closes the session's process. A session that never ran a turn has nothing on disk, so it also leaves the workspace and `records.json`.

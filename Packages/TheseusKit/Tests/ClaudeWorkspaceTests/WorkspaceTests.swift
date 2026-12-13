@@ -473,6 +473,33 @@ struct WorkspaceTests {
     await live.close()
   }
 
+  @Test func forksASessionStartedHereAndAForkThatHasNotSent() async throws {
+    defer { try? FileManager.default.removeItem(at: root) }
+    let repo = root.appending(path: "repo")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: projectsDirectory, withIntermediateDirectories: true)
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let source = try await workspace.start(in: repo)
+    // The CLI has written the transcript, which no scan has found yet.
+    try writeTranscript(source.id, folder: "-repo", lines: [
+      ["type": "user", "uuid": "p1", "cwd": .string(repo.path), "turnPosition": ["turnIndex": 1], "turnOrigin": "human", "message": ["role": "user", "content": "First"]],
+      ["type": "assistant", "uuid": "a1", "message": ["id": "m1", "model": "claude-test", "role": "assistant", "content": [["type": "text", "text": "One"]]]],
+      ["type": "user", "uuid": "p2", "turnPosition": ["turnIndex": 2], "turnOrigin": "human", "message": ["role": "user", "content": "Second"]],
+      ["type": "assistant", "uuid": "a2", "message": ["id": "m2", "model": "claude-test", "role": "assistant", "content": [["type": "text", "text": "Two"]]]]
+    ], age: 0)
+    #expect(source.transcriptFile == nil)
+
+    let fork = try await workspace.fork(source, at: "a2")
+    #expect(fork.transcript.turns.compactMap(\.prompt?.text) == ["First", "Second"])
+
+    // The fork writes no transcript of its own before its first prompt, so a fork of it reads its source's.
+    let edit = try await workspace.fork(fork, at: "a1")
+    #expect(edit.transcript.turns.compactMap(\.prompt?.text) == ["First"])
+
+    for session in [source, fork, edit] { await session.live?.close() }
+  }
+
   @Test func initiatedPromptLeavesLastPrompt() async throws {
     defer { try? FileManager.default.removeItem(at: root) }
     let repo = root.appending(path: "repo")

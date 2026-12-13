@@ -77,6 +77,8 @@ public final class Session: Identifiable {
   public internal(set) var isArchived = false
   /// Kept at the top of a session list.
   public internal(set) var isPinned = false
+  /// The session this one forked from, whose transcript holds this one's history until this one's first prompt writes its own.
+  @ObservationIgnored weak var forkedFrom: Session?
   /// The model, effort, permission mode and fast mode picked through `LiveSession`, and the mode the CLI itself moved to.
   public internal(set) var settings = SessionSettings()
   /// The session that started this one as a subsession.
