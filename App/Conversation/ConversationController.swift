@@ -296,7 +296,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       if controller.display.isShown {
         controller.refresh()
       } else if controller.session?.live?.state == .idle {
-        controller.viewer.finishDriving()
+        controller.viewer.livePages.finishDriving()
       }
     }
 

@@ -12,9 +12,7 @@ import WebKit
 final class Viewer: NSObject {
   var tabs = ViewerTabs()
   private var itemHistory = ViewerItemHistory()
-  private let livePages = ViewerPages<LivePage>()
-  /// The pages loaded now, which Claude's browser tools call tabs.
-  var pages: [LivePage] { livePages.loaded }
+  private(set) lazy var livePages = ViewerLivePages(viewer: self)
   let thumbnails = ViewerThumbnails()
   /// The file browser's commands, for the file showing.
   let fileActions = FileActions()
@@ -28,8 +26,6 @@ final class Viewer: NSObject {
   private var followedRevision: Int?
   /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the conversation first loads.
   private var sentCalls: Set<String>?
-  /// Tabs brought back from the saved state that have not loaded yet. One whose server no longer answers closes instead.
-  private var restoredTabs: Set<String> = []
   /// The view has a window: the conversation's, or the off-screen one.
   var isPlaced = false
   private(set) var isClosed = false
@@ -237,7 +233,7 @@ final class Viewer: NSObject {
 
     if changedSession { adopt(session.id) }
 
-    if !isBusy { finishDriving() }
+    if !isBusy { livePages.finishDriving() }
 
     guard needsUpdate else { return }
 
@@ -254,10 +250,6 @@ final class Viewer: NSObject {
     }
 
     refreshHome()
-  }
-
-  func finishDriving() {
-    if livePages.finishDriving() { coolSpares() }
   }
 
   func suspend() { followedRevision = nil }
@@ -278,7 +270,7 @@ final class Viewer: NSObject {
 
       for entry in state.tabs where entry.id != ViewerTabs.homeId { itemHistory.setPlace(entry) }
 
-      restoredTabs = Set(state.tabs.map(\.id))
+      livePages.restoreTabs(state.tabs.map(\.id))
 
       for entry in state.tabs {
         let item = entry.id == ViewerTabs.homeId ? ViewerTabs.homeItem : tabItem(entry.id)
@@ -339,13 +331,13 @@ final class Viewer: NSObject {
 
     if tabs.contains(id) { tabs.group.select(id) } else { tabs.open(tabItem(id)) }
 
-    if item.kind == .page { livePages.use(livePages.mostRecent(for: id) ?? revive(item)) }
+    if item.kind == .page { livePages.activate(item) }
 
     let file = item.kind == .file ? URL(filePath: item.address) : URL(string: item.address).flatMap { $0.isFileURL ? $0 : nil }
 
     if let file, conversation.isShown { conversation.host.files?.reveal(file) }
 
-    coolSpares()
+    livePages.coolSpares()
     refresh()
   }
 
@@ -410,7 +402,7 @@ final class Viewer: NSObject {
   private func releaseTabContents(_ id: String) {
     if let url = item(id)?.fileURL { viewController.fileView.closeDraft(at: url) }
 
-    closePages(of: id)
+    livePages.close(for: id)
   }
 
   /// Reloads a tab's live page, or its file when that shows. A cold page loads when shown, and a file is read again when shown.
@@ -440,7 +432,7 @@ final class Viewer: NSObject {
 
   func closeTab(_ id: String) {
     guard tabs.contains(id) else {
-      closePages(of: id)
+      livePages.close(for: id)
       return update()
     }
 
@@ -460,10 +452,6 @@ final class Viewer: NSObject {
     show()
     refresh()
     viewController.focusAddress()
-  }
-
-  private func closePages(of id: String) {
-    livePages.removeAll(for: id, beforeRemoving: viewController.remove)
   }
 
   // MARK: File drafts
@@ -518,11 +506,11 @@ final class Viewer: NSObject {
   /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it. The page it
   /// lands on is kept.
   private func open(_ url: URL, reloads: Bool) {
-    let page = page(showing: url, isUsers: true)
+    let page = livePages.page(showing: url, isUsers: true)
 
     if reloads || page.url != url {
       page.opensForUser = true
-      load(url, in: page)
+      livePages.load(url, in: page)
     } else {
       keep(page)
     }
@@ -530,7 +518,7 @@ final class Viewer: NSObject {
     bring(page)
   }
 
-  private func keep(_ page: LivePage) {
+  func keep(_ page: LivePage) {
     guard let url = page.url, ViewerItems.pageId(url) == page.itemId else { return }
 
     itemHistory.keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title), in: currentTranscript, folder: folder)
@@ -554,34 +542,18 @@ final class Viewer: NSObject {
 
   // MARK: Live pages
 
-  private func makePage(itemId: String?, isUsers: Bool, configuration: WKWebViewConfiguration? = nil) -> LivePage {
-    livePages.open({ id in
-      let page = LivePage(id: id, viewer: self, itemId: itemId, configuration: configuration)
-      page.isUsers = isUsers
+  /// A page needs a window to have a size, also while nobody looks.
+  func prepareToShowPage() {
+    guard !isPlaced else { return }
 
-      // A page needs a window to have a size, also while nobody looks.
-      if !isPlaced {
-        isPlaced = true
-        place()
-      }
-
-      return page
-    }, attach: viewController.add)
-  }
-
-  /// Loads a cold tab's page again where it last was.
-  private func revive(_ item: ViewerItem) -> LivePage {
-    let page = makePage(itemId: item.id, isUsers: item.origin == .opened)
-
-    if let url = URL(string: item.address) { page.load(url, readAccess: folder) }
-
-    return page
+    isPlaced = true
+    place()
   }
 
   /// A new blank page in a selected tab. `configuration` comes from WebKit when a page opens a window.
   @discardableResult
   func openPage(isUsers: Bool, configuration: WKWebViewConfiguration? = nil) -> LivePage {
-    let page = makePage(itemId: nil, isUsers: isUsers, configuration: configuration)
+    let page = livePages.open(itemId: nil, isUsers: isUsers, configuration: configuration)
 
     bring(page)
     return page
@@ -596,29 +568,6 @@ final class Viewer: NSObject {
     present(page.itemId)
   }
 
-  /// The page a tool names by its tab id, or the one showing.
-  func page(_ id: String?) throws -> LivePage {
-    guard let id else {
-      guard let shownPage else { throw ToolFailure("No tab is in front; navigate or tabs_create opens one, and tabs_context lists the others.") }
-      return shownPage
-    }
-
-    guard let page = livePages.page(withId: id) else { throw ToolFailure("No tab has id \(id); tabs_context lists them.") }
-
-    return page
-  }
-
-  /// The page to load `url` in: the live page of its site, a new page under the site's item, the blank page showing, or a new page.
-  func page(showing url: URL, isUsers: Bool) -> LivePage {
-    if let id = ViewerItems.pageId(url) {
-      if let page = livePages.mostRecent(for: id) { return page }
-
-      if item(id) != nil { return makePage(itemId: id, isUsers: isUsers) }
-    }
-
-    return shownPage.flatMap { $0.isBlank ? $0 : nil } ?? makePage(itemId: nil, isUsers: isUsers)
-  }
-
   /// A tool is using the page, which keeps it live until the turn ends. A page in the background marks its tab.
   func drive(_ page: LivePage) {
     livePages.drive(page)
@@ -629,96 +578,25 @@ final class Viewer: NSObject {
     refresh()
   }
 
-  /// Loads an address or a file path in a page.
-  func load(_ address: String, in page: LivePage) throws {
-    guard let url = BrowserAddress.url(from: address, in: folder) else { throw ToolFailure("\(address) is not an address.") }
-
-    load(url, in: page)
-  }
-
-  private func load(_ url: URL, in page: LivePage) {
-    // A blank page takes its place under the site it is loading at once.
-    if page.isBlank, let id = ViewerItems.pageId(url) { move(page, to: id, address: url.absoluteString) }
-
-    page.load(url, readAccess: folder)
-    refresh()
-  }
-
-  /// Moves a page to another site's item, and its tab with it.
-  private func move(_ page: LivePage, to id: String, address: String) {
-    guard id != page.itemId else { return }
-
-    let old = page.itemId
-
-    page.itemId = id
+  /// Moves a page's tab after it navigates to another site's item.
+  func pageMoved(_ page: LivePage, from old: String, address: String) {
+    let id = page.itemId
 
     if item(id) == nil { itemHistory.setPlace(ViewerEntry(id: id, address: address, title: page.title)) }
 
     if tabs.contains(old) { tabs.rename(old, to: tabItem(id)) }
   }
 
-  /// A live page's title, address or loading changed.
-  func pageChanged(_ page: LivePage) {
-    guard livePages.contains(page) else { return }
-
-    remember(page)
-    refresh()
-  }
-
-  /// A live page finished a load, which says which site it is on from here. A page the user asked for is kept, and the item gets a
-  /// new picture once the page has drawn.
-  func pageLoaded(_ page: LivePage, isFailure: Bool) {
-    guard livePages.contains(page) else { return }
-
-    if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, tabs.contains(page.itemId) { return closeTab(page.itemId) }
-
-    move(page, to: page.url.flatMap(ViewerItems.pageId) ?? page.blankItemId, address: page.url?.absoluteString ?? "")
-
-    if !isFailure {
-      remember(page)
-
-      if page.opensForUser { keep(page) }
-
-      Task {
-        try? await Task.sleep(for: .milliseconds(600))
-        guard livePages.contains(page), !page.webView.isLoading, let image = await page.snapshot() else { return }
-
-        thumbnails.setSnapshot(image, for: page.itemId)
-      }
-    }
-
-    page.opensForUser = false
-    refresh()
-  }
-
   /// Keeps where a page is under its item, for when the page has gone cold, and with what the user opened.
-  private func remember(_ page: LivePage) {
+  func remember(_ page: LivePage) {
     guard !page.showsFailure, let url = page.url, ViewerItems.pageId(url) == page.itemId else { return }
 
     itemHistory.remember(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
   }
 
-  /// Lets go of the least recently used pages beyond the few that stay live.
-  private func coolSpares() {
-    for page in livePages.coolingCandidates(shown: shownPage) { cool(page) }
-  }
+  func keepsItem(_ id: String) -> Bool { kept.contains { $0.id == id } }
 
-  /// Lets go of a live page and keeps its tab, with a last picture of a page the start page lists. A blank page's tab goes with it.
-  private func cool(_ page: LivePage) {
-    guard livePages.remove(page) else { return }
-
-    let isLast = livePages.mostRecent(for: page.itemId) == nil
-    let takesPicture = !page.isBlank && !page.showsFailure && kept.contains { $0.id == page.itemId } && isLast
-
-    if page.isBlank, isLast { tabs.discard(page.itemId) }
-
-    Task {
-      if takesPicture, let image = await page.snapshot() { thumbnails.setSnapshot(image, for: page.itemId) }
-
-      viewController.remove(page)
-      refresh()
-    }
-  }
+  func discardBlankTab(_ id: String) { tabs.discard(id) }
 
   /// Closes a live page's tab, as a tool or the page itself asks.
   func close(_ page: LivePage) { closeTab(page.itemId) }
@@ -727,7 +605,7 @@ final class Viewer: NSObject {
   func close(discarding: Bool) {
     isClosed = true
 
-    livePages.removeAll(beforeRemoving: viewController.remove)
+    livePages.close()
     viewController.stop()
 
     if discarding {
@@ -739,5 +617,3 @@ final class Viewer: NSObject {
     shelf?.close()
   }
 }
-
-extension LivePage: ViewerPage {}

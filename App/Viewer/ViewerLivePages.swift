@@ -1,0 +1,147 @@
+import TheseusCore
+import WebKit
+
+/// Creates, loads, cools and closes the live WebKit pages behind a Viewer's tabs.
+@MainActor
+final class ViewerLivePages {
+  private unowned let viewer: Viewer
+  private let pages = ViewerPages<LivePage>()
+  /// Tabs restored from disk get one chance to load before an unreachable server closes them.
+  private var restoredTabs: Set<String> = []
+
+  init(viewer: Viewer) { self.viewer = viewer }
+
+  var loaded: [LivePage] { pages.loaded }
+
+  func mostRecent(for id: String) -> LivePage? { pages.mostRecent(for: id) }
+  func use(_ page: LivePage) { pages.use(page) }
+  func drive(_ page: LivePage) { pages.drive(page) }
+  func restoreTabs(_ ids: [String]) { restoredTabs = Set(ids) }
+
+  func open(itemId: String?, isUsers: Bool, configuration: WKWebViewConfiguration? = nil) -> LivePage {
+    pages.open({ id in
+      let page = LivePage(id: id, viewer: viewer, itemId: itemId, configuration: configuration)
+      page.isUsers = isUsers
+      viewer.prepareToShowPage()
+      return page
+    }, attach: viewer.viewController.add)
+  }
+
+  /// Makes the chosen tab's page the most recent, loading it again if it has gone cold.
+  func activate(_ item: ViewerItem) {
+    if let page = pages.mostRecent(for: item.id) { return pages.use(page) }
+
+    let page = open(itemId: item.id, isUsers: item.origin == .opened)
+
+    if let url = URL(string: item.address) { page.load(url, readAccess: viewer.folder) }
+
+    pages.use(page)
+  }
+
+  /// The page a tool names by its tab id, or the one showing.
+  func page(_ id: String?) throws -> LivePage {
+    guard let id else {
+      guard let page = viewer.shownPage else { throw ToolFailure("No tab is in front; navigate or tabs_create opens one, and tabs_context lists the others.") }
+
+      return page
+    }
+    guard let page = pages.page(withId: id) else { throw ToolFailure("No tab has id \(id); tabs_context lists them.") }
+
+    return page
+  }
+
+  /// Reuses a site's live page, or loads its item, the blank page showing, or a new page.
+  func page(showing url: URL, isUsers: Bool) -> LivePage {
+    if let id = ViewerItems.pageId(url) {
+      if let page = pages.mostRecent(for: id) { return page }
+
+      if viewer.item(id) != nil { return open(itemId: id, isUsers: isUsers) }
+    }
+
+    return viewer.shownPage.flatMap { $0.isBlank ? $0 : nil } ?? open(itemId: nil, isUsers: isUsers)
+  }
+
+  func load(_ address: String, in page: LivePage) throws {
+    guard let url = BrowserAddress.url(from: address, in: viewer.folder) else { throw ToolFailure("\(address) is not an address.") }
+
+    load(url, in: page)
+  }
+
+  func load(_ url: URL, in page: LivePage) {
+    if page.isBlank, let id = ViewerItems.pageId(url) { move(page, to: id, address: url.absoluteString) }
+
+    page.load(url, readAccess: viewer.folder)
+    viewer.refresh()
+  }
+
+  private func move(_ page: LivePage, to id: String, address: String) {
+    guard id != page.itemId else { return }
+
+    let previous = page.itemId
+    page.itemId = id
+    viewer.pageMoved(page, from: previous, address: address)
+  }
+
+  func pageChanged(_ page: LivePage) {
+    guard pages.contains(page) else { return }
+
+    viewer.remember(page)
+    viewer.refresh()
+  }
+
+  func pageLoaded(_ page: LivePage, isFailure: Bool) {
+    guard pages.contains(page) else { return }
+
+    if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, viewer.tabs.contains(page.itemId) {
+      return viewer.closeTab(page.itemId)
+    }
+
+    move(page, to: page.url.flatMap(ViewerItems.pageId) ?? page.blankItemId, address: page.url?.absoluteString ?? "")
+
+    if !isFailure {
+      viewer.remember(page)
+
+      if page.opensForUser { viewer.keep(page) }
+
+      Task { [viewer] in
+        try? await Task.sleep(for: .milliseconds(600))
+        guard pages.contains(page), !page.webView.isLoading, let image = await page.snapshot() else { return }
+
+        viewer.thumbnails.setSnapshot(image, for: page.itemId)
+      }
+    }
+
+    page.opensForUser = false
+    viewer.refresh()
+  }
+
+  func finishDriving() {
+    if pages.finishDriving() { coolSpares() }
+  }
+
+  func coolSpares() {
+    for page in pages.coolingCandidates(shown: viewer.shownPage) { cool(page) }
+  }
+
+  private func cool(_ page: LivePage) {
+    guard pages.remove(page) else { return }
+
+    let isLast = pages.mostRecent(for: page.itemId) == nil
+    let takesPicture = !page.isBlank && !page.showsFailure && viewer.keepsItem(page.itemId) && isLast
+
+    if page.isBlank, isLast { viewer.discardBlankTab(page.itemId) }
+
+    Task { [viewer] in
+      if takesPicture, let image = await page.snapshot() { viewer.thumbnails.setSnapshot(image, for: page.itemId) }
+
+      viewer.viewController.remove(page)
+      viewer.refresh()
+    }
+  }
+
+  func close(for id: String? = nil) {
+    pages.removeAll(for: id, beforeRemoving: viewer.viewController.remove)
+  }
+}
+
+extension LivePage: ViewerPage {}

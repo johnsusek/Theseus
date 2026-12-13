@@ -23,7 +23,7 @@ final class BrowserToolbox {
     let tabId = input["tabId"]?.string ?? input["tabId"]?.int.map(String.init)
 
     func drivenPage() throws -> LivePage {
-      let tab = try viewer.page(tabId)
+      let tab = try viewer.livePages.page(tabId)
 
       viewer.drive(tab)
       return tab
@@ -60,7 +60,7 @@ final class BrowserToolbox {
     case .browserBatch:
       return try await batch(input["actions"]?.array ?? [])
     case .tabsContext:
-      let lines = viewer.pages.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" }
+      let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" }
       return HostToolResult("The Viewer is \(viewer.isOnScreen ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case .tabsCreate:
       let tab = viewer.openPage(isUsers: false)
@@ -71,16 +71,16 @@ final class BrowserToolbox {
 
       return HostToolResult("Opened tab \(tab.id). " + (try await load(address, in: tab, viewer: viewer)))
     case .tabsSelect:
-      viewer.bring(try viewer.page(tabId))
+      viewer.bring(try viewer.livePages.page(tabId))
       viewer.show()
       return "Tab \(tabId ?? "") is in front."
     case .tabsClose:
-      viewer.close(try viewer.page(tabId))
+      viewer.close(try viewer.livePages.page(tabId))
       return "Closed tab \(tabId ?? "")."
     case .navigate:
       // The Viewer comes on screen with its first tab; after that the user decides whether it shows.
-      let isFirst = viewer.pages.isEmpty
-      let tab = isFirst ? viewer.openPage(isUsers: false) : try viewer.page(tabId)
+      let isFirst = viewer.livePages.loaded.isEmpty
+      let tab = isFirst ? viewer.openPage(isUsers: false) : try viewer.livePages.page(tabId)
 
       if isFirst { viewer.show() }
 
@@ -162,7 +162,7 @@ final class BrowserToolbox {
       guard tab.webView.canGoForward else { throw ToolFailure("The tab has no page to go forward to.") }
       tab.webView.goForward()
     default:
-      try viewer.load(address, in: tab)
+      try viewer.livePages.load(address, in: tab)
     }
 
     try await tab.loaded()
@@ -308,7 +308,7 @@ final class BrowserToolbox {
     guard let target = BrowserAddress.url(from: address, in: project) else { throw ToolFailure("\(address) is not an address.") }
 
     let viewer = conversation.viewer
-    let tab = viewer.page(showing: target, isUsers: false)
+    let tab = viewer.livePages.page(showing: target, isUsers: false)
 
     viewer.bring(tab)
     viewer.show()

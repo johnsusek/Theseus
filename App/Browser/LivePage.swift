@@ -76,7 +76,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     webView.menuItems = { [weak self] in self.map { $0.viewer.menuItems(for: $0) } ?? [] }
     webView.onFind = { [weak self] sender in self?.viewer.viewController.performTextFinderAction(sender) }
 
-    let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self.map { $0.viewer.pageChanged($0) } } }
+    let changed: @Sendable (WKWebView, Any) -> Void = { [weak self] _, _ in MainActor.assumeIsolated { self.map { $0.viewer.livePages.pageChanged($0) } } }
     // An address that changes with nothing loading is a move within the document, which starts no load.
     let moved: @Sendable (WKWebView, Any) -> Void = { [weak self] webView, _ in MainActor.assumeIsolated { if !webView.isLoading { self?.signal(.start, false) } } }
 
@@ -198,7 +198,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   /// A finished load says which site the page is on. The page that reports a failed load does not count as one.
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-    viewer.pageLoaded(self, isFailure: navigation === failurePage)
+    viewer.livePages.pageLoaded(self, isFailure: navigation === failurePage)
     ended()
   }
 
