@@ -1,7 +1,6 @@
 import AppKit
 import FolderKit
 import Quartz
-import Subprocess
 import TheseusCore
 import TheseusUI
 

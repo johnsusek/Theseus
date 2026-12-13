@@ -21,9 +21,6 @@ packages:
     exactVersion: 0.11.0
   TheseusKit:
     path: Packages/TheseusKit
-  Subprocess:
-    url: https://github.com/swiftlang/swift-subprocess.git
-    from: 1.0.2
   SwiftTerm:
     url: https://github.com/migueldeicaza/SwiftTerm.git
     exactVersion: 1.99.4
