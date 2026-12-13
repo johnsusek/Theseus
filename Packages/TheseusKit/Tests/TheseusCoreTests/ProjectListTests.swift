@@ -85,4 +85,11 @@ struct ProjectListTests {
     #expect(entries(projects, query: "ALPHAB").map(\.name) == ["alphabet"])
     #expect(entries(projects, query: "zzz").isEmpty)
   }
+
+  @Test func filtersByLastActiveButKeepsOpenProjects() throws {
+    let projects = [try project("new", ["read"], hoursAgo: 1), try project("old", ["read"], hoursAgo: 30), try project("shown", ["read"], hoursAgo: 50)]
+    let listed = projectEntries(projects, open: [folder("shown")], query: "", since: now.addingTimeInterval(-24 * 3600)) { _ in true }
+
+    #expect(listed.map(\.name) == ["new", "shown"])
+  }
 }

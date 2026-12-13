@@ -93,8 +93,31 @@ package func sidebarMetrics(_ size: NSTableView.RowSizeStyle) -> (textPoints: Do
   }
 }
 
+/// How the projects column orders and groups projects, and which it lists by last activity.
+package struct ProjectListStyle: Codable, Equatable {
+  package enum Order: Int, CaseIterable, Codable {
+    case attention, lastActive, name
+
+    package var title: String {
+      switch self {
+      case .attention: String(localized: .Components.sidebarOrderAttention)
+      case .lastActive: String(localized: .Components.sidebarOrderLastActive)
+      case .name: String(localized: .Components.sidebarOrderName)
+      }
+    }
+  }
+
+  /// The ages the filter menu lists, in hours.
+  package static let ages = [24, 24 * 7, 24 * 30]
+
+  package var order = Order.attention
+  package var grouping = SidebarStyle.Grouping.none
+  /// Hours since a project's last activity, nil for any time.
+  package var age: Int?
+}
+
 /// The list styles, kept in UserDefaults: the session sidebar's, which every window draws apart from its filters, the sessions
-/// popover's own sort, grouping and filters, and the projects popover's.
+/// popover's own sort, grouping and filters, and the projects column's.
 @MainActor @Observable
 package final class SidebarSettings {
   package static let shared = SidebarSettings()
@@ -104,6 +127,13 @@ package final class SidebarSettings {
   }
   package var pickerStyle: SidebarStyle {
     didSet { storeSetting(pickerStyle, "SessionPickerStyle") }
+  }
+  package var projectsStyle: ProjectListStyle {
+    didSet { storeSetting(projectsStyle, "ProjectListStyle") }
+  }
+  /// The paths of the projects pinned to the top of the projects column.
+  package var pinnedProjects = UserDefaults.standard.stringArray(forKey: "PinnedProjects") ?? [] {
+    didSet { UserDefaults.standard.set(pinnedProjects, forKey: "PinnedProjects") }
   }
   package var showsFilterBar = UserDefaults.standard.object(forKey: "ShowsSidebarFilterBar") as? Bool ?? true {
     didSet { UserDefaults.standard.set(showsFilterBar, forKey: "ShowsSidebarFilterBar") }
@@ -123,6 +153,7 @@ package final class SidebarSettings {
   private init() {
     style = storedSetting("SidebarStyle") ?? SidebarStyle()
     pickerStyle = storedSetting("SessionPickerStyle") ?? SidebarStyle()
+    projectsStyle = storedSetting("ProjectListStyle") ?? ProjectListStyle()
   }
 }
 

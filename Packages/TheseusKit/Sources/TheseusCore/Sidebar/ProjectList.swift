@@ -67,14 +67,16 @@ public func projectEntry(_ path: String, project: Project?, isOpen: Bool) -> Pro
 }
 
 /// The projects popover's rows: every project with sessions or in a window, whose folder `exists` (a project in a window always
-/// lists), narrowed to names containing `query`. Projects order by their first mark, needs input first, then the newest.
+/// lists), narrowed to names containing `query` and, apart from open ones, to those active since `since`. Projects order by their first mark, needs input first, then the newest.
 @MainActor
-public func projectEntries(_ projects: [Project], open: [URL], query: String, exists: (URL) -> Bool) -> [ProjectEntry] {
+public func projectEntries(_ projects: [Project], open: [URL], query: String, since: Date? = nil, exists: (URL) -> Bool) -> [ProjectEntry] {
   let byPath = Dictionary(projects.map { ($0.path.standardizedFileURL.path, $0) }) { first, _ in first }
   let openPaths = Set(open.map(\.standardizedFileURL.path))
   let paths = Set(byPath.keys).union(openPaths)
   let entries = paths.map { projectEntry($0, project: byPath[$0], isOpen: openPaths.contains($0)) }.filter { entry in
     guard entry.isOpen || exists(entry.path) else { return false }
+
+    if let since, !entry.isOpen, entry.lastActive < since { return false }
 
     return query.isEmpty || entry.name.localizedStandardContains(query)
   }
