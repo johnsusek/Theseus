@@ -4,7 +4,7 @@ import Foundation
 /// it first appeared. A row is selected whenever there is one.
 public struct PanelRows: Equatable {
   public enum Source: Hashable {
-    case server(String)
+    case job(PreviewServers.JobID)
     case terminal(Int)
   }
 
@@ -14,8 +14,8 @@ public struct PanelRows: Equatable {
     /// False once a server has quit or a terminal's shell has exited.
     public var isRunning = true
 
-    public var isServer: Bool {
-      if case .server = id { return true }
+    public var isJob: Bool {
+      if case .job = id { return true }
 
       return false
     }
@@ -27,12 +27,12 @@ public struct PanelRows: Equatable {
     }
   }
 
-  public struct Server: Equatable {
-    public var name: String
+  public struct Job: Equatable {
+    public var id: PreviewServers.JobID
     public var isRunning: Bool
 
-    public init(name: String, isRunning: Bool) {
-      self.name = name
+    public init(id: PreviewServers.JobID, isRunning: Bool) {
+      self.id = id
       self.isRunning = isRunning
     }
   }
@@ -52,20 +52,20 @@ public struct PanelRows: Equatable {
 
   /// Takes the project's servers as they are now. Ones already listed keep their place, new ones follow the last server, and ones no
   /// longer offered go.
-  public mutating func showServers(_ servers: [Server]) {
+  public mutating func showJobs(_ jobs: [Job]) {
     var rows: [Row] = []
 
-    for row in list where row.isServer {
-      guard let server = servers.first(where: { .server($0.name) == row.id }) else { continue }
+    for row in list where row.isJob {
+      guard let job = jobs.first(where: { .job($0.id) == row.id }) else { continue }
 
-      rows.append(Row(id: row.id, name: row.name, isRunning: server.isRunning))
+      rows.append(Row(id: row.id, name: row.name, isRunning: job.isRunning))
     }
 
-    for server in servers where !rows.contains(where: { $0.id == .server(server.name) }) {
-      rows.append(Row(id: .server(server.name), name: server.name, isRunning: server.isRunning))
+    for job in jobs where !rows.contains(where: { $0.id == .job(job.id) }) {
+      rows.append(Row(id: .job(job.id), name: job.id.name, isRunning: job.isRunning))
     }
 
-    replace(with: rows + list.filter { !$0.isServer })
+    replace(with: rows + list.filter { !$0.isJob })
   }
 
   /// Adds a terminal after every other row and selects it.

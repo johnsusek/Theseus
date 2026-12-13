@@ -16,14 +16,50 @@ final class WindowServers: NSObject, NSMenuItemValidation {
 
   var offer: PreviewServers.Offer { project.flatMap { runner.offers[$0] } ?? .init() }
 
-  /// The project's latest server of each configuration, in launch.json's order, then of each task, then running servers whose configuration was renamed or removed.
-  var latest: [PreviewServers.Server] {
+  @MainActor
+  struct Entry {
+    let id: PreviewServers.JobID
+    let run: PreviewServers.Run?
+    let configured: Bool
+    let configuredAddress: String?
+
+    var name: String { id.name }
+    var isRunning: Bool { run?.isRunning == true }
+    var address: String? { isRunning ? run?.url?.absoluteString : configuredAddress }
+  }
+
+  /// Launch configurations, tasks, then jobs still running after their configuration was removed.
+  var entries: [Entry] {
     guard let project else { return [] }
 
-    let names = (offer.configurations + offer.tasks).map(\.name)
-    let orphans = runner.servers.filter { $0.project == project && $0.isRunning && !names.contains($0.name) }
-    return names.compactMap { runner.server(named: $0, in: project) } + orphans
+    let runs = runner.runs.filter { $0.project == project }
+    let latest = Dictionary(runs.map { ($0.job, $0) }, uniquingKeysWith: { _, recent in recent })
+    let offer = offer
+    var seen: Set<PreviewServers.JobID> = []
+    var entries: [Entry] = []
+
+    for configuration in offer.configurations {
+      let id = PreviewServers.JobID.server(configuration.name)
+      guard seen.insert(id).inserted else { continue }
+
+      entries.append(Entry(id: id, run: latest[id], configured: true, configuredAddress: configuration.address))
+    }
+
+    for task in offer.tasks {
+      let id = PreviewServers.JobID.task(task.name)
+      guard seen.insert(id).inserted else { continue }
+
+      entries.append(Entry(id: id, run: latest[id], configured: true, configuredAddress: nil))
+    }
+
+    for run in runs where run.isRunning && seen.insert(run.job).inserted {
+      entries.append(Entry(id: run.job, run: run, configured: false, configuredAddress: nil))
+    }
+
+    return entries
   }
+
+  var latest: [PreviewServers.Run] { entries.compactMap(\.run) }
 
   var activity: ServerActivity { ServerActivity(servers: latest) }
 
@@ -39,48 +75,50 @@ final class WindowServers: NSObject, NSMenuItemValidation {
     runner.watch(key)
   }
 
-  /// The project's latest server of the configuration `name`.
-  func server(named name: String) -> PreviewServers.Server? { project.flatMap { runner.server(named: name, in: $0) } }
+  func run(_ job: PreviewServers.JobID) -> PreviewServers.Run? { project.flatMap { runner.run(job, in: $0) } }
 
   // MARK: Running
 
-  /// Stops the server, or starts it once it is not running.
-  func toggle(_ name: String) {
-    if let server = server(named: name), server.isRunning { return runner.stop(server) }
+  func toggle(_ job: PreviewServers.JobID) {
+    if let run = run(job), run.isRunning { return runner.stop(run) }
 
-    Task { await start(name) }
+    Task { await start(job) }
   }
 
-  /// A server that starts opens its page in the Viewer and a task its log in the bottom panel, if its project still shows. A start that
-  /// fails opens the bottom panel on the log. Only a file that changed under the click fails before there is a log, and that one is reported in a sheet.
-  func start(_ name: String) async {
+  /// A server opens its page and a task opens its log. A start failure opens the log or, if no run was created, a sheet.
+  func start(_ job: PreviewServers.JobID) async {
     guard let project else { return }
 
-    // One still starting is this start's too: the runner joins it.
-    let previous = runner.server(named: name, in: project).flatMap { $0.isRunning ? nil : $0 }
-    let isTask = offer.tasks.contains { $0.name == name }
+    // A start already in progress is shared.
+    let previous = runner.run(job, in: project).flatMap { $0.isRunning ? nil : $0 }
 
     do {
-      let server = try await isTask ? runner.runTask(name, in: project) : runner.start(name, in: project)
-      guard self.project == project else { return }
+      let run: PreviewServers.Run
 
-      if isTask { panel?.showLog(name) } else { openPage(server) }
-    } catch {
-      guard let server = runner.server(named: name, in: project), server !== previous else {
-        return await report(String(localized: .serverStartFailed(server: name)), error.localizedDescription)
+      switch job {
+      case .server(let name): run = try await runner.start(name, in: project)
+      case .task(let name): run = try await runner.runTask(name, in: project)
       }
 
-      if server.startFailure != nil, self.project == project { panel?.showLog(name) }
+      guard self.project == project else { return }
+
+      if job.isTask { panel?.showLog(job) } else { openPage(run) }
+    } catch {
+      guard self.project == project else { return }
+      guard let run = runner.run(job, in: project), run !== previous else {
+        return await report(String(localized: .serverStartFailed(server: job.name)), error.localizedDescription)
+      }
+
+      if run.startFailure != nil { panel?.showLog(job) }
     }
   }
 
-  /// Stops the server and starts it again once its process is gone.
-  func restart(_ server: PreviewServers.Server) async {
-    runner.stop(server)
-    await runner.wait(for: server, limit: .seconds(10))
-    guard project == server.project else { return }
+  func restart(_ run: PreviewServers.Run) async {
+    runner.stop(run)
+    await runner.wait(for: run, limit: .seconds(10))
+    guard project == run.project else { return }
 
-    await start(server.name)
+    await start(run.job)
   }
 
   private func report(_ title: String, _ text: String) async {
@@ -93,33 +131,35 @@ final class WindowServers: NSObject, NSMenuItemValidation {
   }
 
   /// Opens a running server's page in the shown conversation's Viewer, where that server already shows or as a new page.
-  func openPage(_ server: PreviewServers.Server) { conversation?.showInViewer(.page(server.url.absoluteString)) }
+  func openPage(_ run: PreviewServers.Run) {
+    if let url = run.url { conversation?.showInViewer(.page(url.absoluteString)) }
+  }
 
   // MARK: Commands
 
-  private func configuration(_ sender: NSMenuItem) -> String? { sender.representedObject as? String }
+  private func job(_ sender: NSMenuItem) -> PreviewServers.JobID? { sender.representedObject as? PreviewServers.JobID }
 
-  private func server(_ sender: NSMenuItem) -> PreviewServers.Server? { configuration(sender).flatMap { server(named: $0) } }
+  private func run(_ sender: NSMenuItem) -> PreviewServers.Run? { job(sender).flatMap { run($0) } }
 
   /// An idle server's menu item. A menu left open can be stale, so one that runs by now stays as it is.
   @objc func startServer(_ sender: NSMenuItem) {
-    guard let name = configuration(sender), server(sender)?.isRunning != true else { return }
+    guard let job = job(sender), run(sender)?.isRunning != true else { return }
 
-    Task { await start(name) }
+    Task { await start(job) }
   }
 
   @objc func stopServer(_ sender: NSMenuItem) {
-    if let server = server(sender) { runner.stop(server) }
+    if let server = run(sender) { runner.stop(server) }
   }
 
   @objc func restartServer(_ sender: NSMenuItem) {
-    guard let server = server(sender) else { return }
+    guard let server = run(sender) else { return }
 
     Task { await restart(server) }
   }
 
   @objc func openServerPage(_ sender: NSMenuItem) {
-    if let server = server(sender) { openPage(server) }
+    if let server = run(sender) { openPage(server) }
   }
 
   @objc func stopAllServers(_ sender: Any?) {
@@ -148,32 +188,31 @@ final class WindowServers: NSObject, NSMenuItemValidation {
   func menuItems() -> [NSMenuItem] {
     if offer.problem != nil { return [item(String(localized: .serverProblemMenu), #selector(showLaunchFileProblem(_:)))] }
 
-    let configured = offer.configurations + offer.tasks
-
-    guard let project, !latest.isEmpty || !configured.isEmpty else { return [WindowServers.placeholder] }
+    let entries = entries
+    guard !entries.isEmpty else { return [WindowServers.placeholder] }
 
     var items: [NSMenuItem] = []
+    var hasTaskHeader = false
 
-    for (index, configuration) in configured.enumerated() {
-      if configuration.isTask, index == offer.configurations.count {
+    for (index, entry) in entries.enumerated() {
+      if entry.id.isTask, entry.configured, !hasTaskHeader {
         if index > 0 { items.append(.separator()) }
 
         items.append(.sectionHeader(title: String(localized: .serverTasks)))
+        hasTaskHeader = true
       }
 
-      items += serverItems(configuration.name, runner.server(named: configuration.name, in: project), key: index < 9 ? "\(index + 1)" : "")
+      let key = entry.configured && index < 9 ? "\(index + 1)" : ""
+      items += serverItems(entry, key: key)
     }
 
-    // Servers still running after their configuration was renamed or removed, so they can be stopped.
-    for server in latest where !configured.contains(where: { $0.name == server.name }) { items += serverItems(server.name, server, key: "") }
+    let pages = entries.compactMap { entry -> NSMenuItem? in
+      guard entry.isRunning, let address = entry.address else { return nil }
 
-    let running = latest.filter { $0.isRunning && !$0.isTask }
-
-    if !running.isEmpty { items.append(.separator()) }
-
-    for server in running {
-      items.append(item(String(localized: .serverOpenPage(address: server.url.absoluteString.replacing(/^[a-z]+:\/\//, with: ""))), #selector(openServerPage(_:)), server.name))
+      return item(String(localized: .serverOpenPage(address: address.replacing(/^[a-z]+:\/\//, with: ""))), #selector(openServerPage(_:)), entry.id)
     }
+
+    if !pages.isEmpty { items += [.separator()] + pages }
 
     let log = item(String(localized: .serverShowLog), #selector(BottomPanel.showServerLog(_:)))
     log.target = panel
@@ -188,13 +227,13 @@ final class WindowServers: NSObject, NSMenuItemValidation {
 
   /// A running server is checked and says how long it has run under its name, a failed one how it ended. The Option alternate
   /// restarts a running server.
-  private func serverItems(_ name: String, _ server: PreviewServers.Server?, key: String) -> [NSMenuItem] {
-    let isRunning = server?.isRunning == true
-    let main = item(name, isRunning ? #selector(stopServer(_:)) : #selector(startServer(_:)), name, key: key)
+  private func serverItems(_ entry: Entry, key: String) -> [NSMenuItem] {
+    let isRunning = entry.isRunning
+    let main = item(entry.name, isRunning ? #selector(stopServer(_:)) : #selector(startServer(_:)), entry.id, key: key)
     main.state = isRunning ? .on : .off
-    main.subtitle = server?.menuStatus(now: .now)
+    main.subtitle = entry.run?.menuStatus(now: .now)
 
-    if server?.failed == true {
+    if entry.run?.failed == true {
       main.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: String(localized: .serverFailed))?.withSymbolConfiguration(.init(paletteColors: [.systemRed]))
 
       // macOS 27 hides menu item images unless asked to show them.
@@ -203,17 +242,17 @@ final class WindowServers: NSObject, NSMenuItemValidation {
 
     guard isRunning else { return [main] }
 
-    let alternate = item(String(localized: .serverRestartNamed(server: name)), #selector(restartServer(_:)), name, key: key)
+    let alternate = item(String(localized: .serverRestartNamed(server: entry.name)), #selector(restartServer(_:)), entry.id, key: key)
     alternate.keyEquivalentModifierMask.insert(.option)
     alternate.isAlternate = true
     return [main, alternate]
   }
 
-  private func item(_ title: String, _ action: Selector, _ name: String? = nil, key: String = "") -> NSMenuItem {
+  private func item(_ title: String, _ action: Selector, _ job: PreviewServers.JobID? = nil, key: String = "") -> NSMenuItem {
     let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
     item.keyEquivalentModifierMask = key.isEmpty ? [] : [.control, .command]
     item.target = self
-    item.representedObject = name
+    item.representedObject = job
     return item
   }
 }

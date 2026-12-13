@@ -128,7 +128,7 @@ final class PanelSourceList: NSView, NSTableViewDataSource, NSTableViewDelegate,
     menuRow = row?.id
     menu.removeAllItems()
 
-    if let row, row.isServer {
+    if let row, row.isJob {
       let run = menu.addItem(withTitle: String(localized: row.isRunning ? .serverStop : .serverStart), action: #selector(toggleServer(_:)), keyEquivalent: "")
 
       run.target = self

@@ -484,7 +484,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 /// conversation or its project's window forward.
 extension AppDelegate: UNUserNotificationCenterDelegate {
   /// Posts a notification for a server that quit on its own, unless a window showing that project is in front.
-  private func announce(_ server: PreviewServers.Server) {
+  private func announce(_ server: PreviewServers.Run) {
     let isWatched = NSApp.isActive && windows.contains { $0.window?.isMainWindow == true && $0.servers.project == server.project }
     guard !isWatched else { return }
 

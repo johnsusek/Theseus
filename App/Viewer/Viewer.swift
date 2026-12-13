@@ -108,18 +108,12 @@ final class Viewer: NSObject {
     return session.transcript
   }
 
-  /// The servers of the project the window shows, in launch.json's order, then running servers whose configuration was renamed or
-  /// removed.
   var servers: [ViewerServer] {
-    let servers = conversation.host.servers
-    let configured = servers.offer.configurations.map { configuration in
-      guard let server = servers.server(named: configuration.name), server.isRunning else { return ViewerServer(name: configuration.name, address: configuration.address, isRunning: false) }
+    conversation.host.servers.entries.compactMap { entry in
+      guard let address = entry.address else { return nil }
 
-      return ViewerServer(name: server.name, address: server.url.absoluteString, isRunning: true)
+      return ViewerServer(name: entry.name, address: address, isRunning: entry.isRunning)
     }
-    let orphans = servers.latest.filter { server in server.isRunning && !server.isTask && !configured.contains { $0.name == server.name } }
-
-    return configured + orphans.map { ViewerServer(name: $0.name, address: $0.url.absoluteString, isRunning: true) }
   }
 
   /// The tabs open in the other conversations the window's sidebar lists that are not open here, the most recently active conversation's first.

@@ -87,7 +87,7 @@ import TheseusCore
       }
     }
 
-    let broken = try #require(runner.server(named: "broken", in: folder))
+    let broken = try #require(runner.run(.server("broken"), in: folder))
     #expect(broken.failed && broken.needsAttention && broken.exitCode == 3)
     #expect(broken.menuStatus(now: .now)?.hasPrefix("Exit 3 after") == true)
     #expect(await runner.logText(broken, lines: 3, onlyErrors: false, search: nil) == "boom\n\n# broken exited (3) before http://localhost:48211 answered.")
@@ -133,7 +133,7 @@ import TheseusCore
 
     await #expect(throws: ToolFailure.self) { try await runner.start("taken", in: folder) }
 
-    let taken = try #require(runner.server(named: "taken", in: folder))
+    let taken = try #require(runner.run(.server("taken"), in: folder))
     #expect(taken.failed && !taken.isRunning && taken.processId == nil)
     #expect(taken.startFailure?.contains("already answers") == true)
     #expect(await runner.logText(taken, lines: 1, onlyErrors: false, search: nil).contains("already answers"))
@@ -240,7 +240,6 @@ import TheseusCore
     let tasks = try PreviewServers.tasks(in: folder)
 
     #expect(tasks.map(\.name) == ["build", "install", "npm: lint"])
-    #expect(tasks.allSatisfy { $0.isTask })
     #expect(tasks.map(\.command) == [["/bin/zsh", "-c", "make all 'a b' 'it'\\''s'"], ["${workspaceFolder}/install.sh", "--mac"], ["npm", "run", "lint"]])
     #expect(tasks[0].env == ["MODE": "dev"])
     #expect(tasks[0].directory(in: folder).path == folder.appending(path: "app").resolvingSymlinksInPath().path)
@@ -256,7 +255,7 @@ import TheseusCore
       """)
     let runner = PreviewServers(records: records())
     let ok = try await runner.runTask("ok", in: folder)
-    #expect(ok.isTask && ok.isReady)
+    #expect(ok.job == .task("ok") && ok.url == nil && ok.isReady)
 
     await runner.wait(for: ok, limit: .seconds(10))
     #expect(!ok.isRunning && !ok.failed && ok.exitCode == 0)
@@ -267,5 +266,32 @@ import TheseusCore
     await runner.wait(for: bad, limit: .seconds(10))
     #expect(bad.failed && bad.exitCode == 2)
     await #expect(throws: ToolFailure.self) { try await runner.start("ok", in: folder) }
+  }
+
+  @Test func serverAndTaskWithSameNameCanStartConcurrently() async throws {
+    let port = try #require(PreviewServers.freePort())
+    let folder = try project("""
+      {"configurations": [{"name": "build", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "\(port)"], "port": \(port)}]}
+      """)
+    try FileManager.default.createDirectory(at: folder.appending(path: ".vscode"), withIntermediateDirectories: true)
+    try Data(#"{"tasks": [{"label": "build", "type": "shell", "command": "echo task-output"}]}"#.utf8).write(to: PreviewServers.tasksFile(in: folder))
+    let runner = PreviewServers(records: records())
+    defer { runner.stopAll(in: folder) }
+
+    async let serverStart = runner.start("build", in: folder)
+    async let taskStart = runner.runTask("build", in: folder)
+    let (server, task) = try await (serverStart, taskStart)
+
+    #expect(runner.run(.server("build"), in: folder) === server)
+    #expect(runner.run(.task("build"), in: folder) === task)
+    #expect(server.url?.port == port && task.url == nil)
+    #expect(server.id != task.id && server.log != task.log)
+    #expect(throws: ToolFailure.self) { try runner.server(task.id, in: folder) }
+    await runner.wait(for: task, limit: .seconds(10))
+    #expect(task.succeeded && server.isRunning)
+    #expect(await runner.logText(task, lines: 1, onlyErrors: false, search: nil) == "task-output")
+
+    runner.stop(server)
+    await runner.wait(for: server, limit: .seconds(10))
   }
 }

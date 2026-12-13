@@ -22,12 +22,12 @@ public func uptimeText(since started: Date, now: Date) -> String {
   return uptime < 10 ? "\(uptime)s" : durationText(.seconds(uptime))
 }
 
-extension PreviewServers.Server {
+extension PreviewServers.Run {
   /// How the server reads under its name in a Servers menu: how long it has run, how it failed, or how long a task took. Nil once stopped.
   public func menuStatus(now: Date) -> String? {
     if isRunning { return String(localized: .serverResultRunning(time: uptimeText(since: started, now: now))) }
 
-    guard let ended, failed || isTask && exitCode == 0 else { return nil }
+    guard let ended, failed || succeeded else { return nil }
 
     let time = durationText(.seconds(ended.timeIntervalSince(started)))
 
@@ -40,7 +40,7 @@ extension PreviewServers.Server {
 /// A project's servers as the window counts them: how many run, the failures nobody has seen, and one line of status.
 @MainActor
 public struct ServerActivity {
-  public var servers: [PreviewServers.Server]
+  public var servers: [PreviewServers.Run]
 
   public var runningCount: Int { servers.count(where: \.isRunning) }
   public var needsAttention: Bool { servers.contains(where: \.needsAttention) }
@@ -58,7 +58,7 @@ public struct ServerActivity {
     return failed.first.map { String(localized: .serverStatusQuit(server: $0.name)) }
   }
 
-  public init(servers: [PreviewServers.Server]) {
+  public init(servers: [PreviewServers.Run]) {
     self.servers = servers
   }
 }

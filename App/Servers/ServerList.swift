@@ -5,16 +5,16 @@ import TheseusCore
 struct ServerListRow: Equatable, Identifiable {
   enum State { case stopped, starting, running, failed, done }
 
-  var name: String
-  var address: String
+  var job: PreviewServers.JobID
+  var address: String?
   var state: State
   /// How a failed server ended, or how long a finished task took.
   var ending: String?
   /// Whether it has run, so the bottom panel has its log.
   var hasLog: Bool
-  var isTask = false
-
-  var id: String { name }
+  var name: String { job.name }
+  var isTask: Bool { job.isTask }
+  var id: String { (isTask ? "task/" : "server/") + name }
   var isRunning: Bool { state == .running || state == .starting }
 
   /// The status symbol, its spoken label and its color.
@@ -29,25 +29,20 @@ struct ServerListRow: Equatable, Identifiable {
   }
 
   @MainActor
-  /// A row for each configuration and task, then one for each running server whose configuration is gone.
-  static func rows(_ servers: WindowServers) -> [ServerListRow] {
-    let configured = (servers.offer.configurations + servers.offer.tasks).map { (name: $0.name, address: $0.isTask ? "" : $0.address, isTask: $0.isTask) }
-    let orphans = servers.latest.filter { server in !configured.contains { $0.name == server.name } }.map { (name: $0.name, address: $0.isTask ? "" : $0.url.absoluteString, isTask: $0.isTask) }
+  init(_ entry: WindowServers.Entry) {
+    let run = entry.run
+    job = entry.id
+    address = entry.address?.replacing(/^[a-z]+:\/\//, with: "")
+    hasLog = run != nil
+    state = .stopped
 
-    return (configured + orphans).map { entry in
-      let server = servers.server(named: entry.name)
-      var state = State.stopped
-
-      if let server, server.isRunning { state = server.isReady ? .running : .starting }
-
-      if server?.failed == true { state = .failed }
-
-      if let server, server.isTask, !server.isRunning, !server.failed, server.exitCode == 0 { state = .done }
-
-      let address = server.flatMap { $0.isRunning && !$0.isTask ? $0.url.absoluteString : nil } ?? entry.address
-
-      return ServerListRow(name: entry.name, address: address.replacing(/^[a-z]+:\/\//, with: ""), state: state, ending: state == .failed || state == .done ? server?.menuStatus(now: .now) : nil, hasLog: server != nil, isTask: entry.isTask)
+    if let run {
+      if run.isRunning { state = run.isReady ? .running : .starting }
+      if run.failed { state = .failed }
+      if run.succeeded { state = .done }
     }
+
+    ending = state == .failed || state == .done ? run?.menuStatus(now: .now) : nil
   }
 }
 
@@ -55,7 +50,7 @@ struct ServerListRow: Equatable, Identifiable {
 /// opens a running server's page in the Viewer, one that opens its log in the bottom panel and one that starts or stops it. Return or a double-click opens a running server's page.
 final class ServerListController: ListController, NSMenuItemValidation {
   private unowned let servers: WindowServers
-  private let onShowLog: (String) -> Void
+  private let onShowLog: (PreviewServers.JobID) -> Void
 
   var rows: [ServerListRow] = [] {
     didSet {
@@ -69,7 +64,7 @@ final class ServerListController: ListController, NSMenuItemValidation {
 
   private var menuRows: [ServerListRow] { rows.filter { menuIds.contains($0.id) } }
 
-  init(servers: WindowServers, onShowLog: @escaping (String) -> Void) {
+  init(servers: WindowServers, onShowLog: @escaping (PreviewServers.JobID) -> Void) {
     self.servers = servers
     self.onShowLog = onShowLog
     super.init(rowHeight: 26, visibleRows: 12, label: String(localized: .toolbarServers), width: 200)
@@ -97,9 +92,9 @@ final class ServerListController: ListController, NSMenuItemValidation {
 
     cell.identifier = identifier
     cell.row = rows[row]
-    cell.onShowLog = { [unowned self] name in onShowLog(name) }
-    cell.onOpen = { [unowned self] name in openPages([name]) }
-    cell.onToggle = { [unowned self] name in servers.toggle(name) }
+    cell.onShowLog = { [unowned self] job in onShowLog(job) }
+    cell.onOpen = { [unowned self] job in openPage(job) }
+    cell.onToggle = { [unowned self] job in servers.toggle(job) }
     return cell
   }
 
@@ -116,12 +111,12 @@ final class ServerListController: ListController, NSMenuItemValidation {
   @objc private func toggleServers(_ sender: Any?) {
     let stop = menuRows.contains(where: \.isRunning)
 
-    for row in menuRows where row.isRunning == stop { servers.toggle(row.name) }
+    for row in menuRows where row.isRunning == stop { servers.toggle(row.job) }
   }
 
   @objc private func restartServers(_ sender: Any?) {
     for row in menuRows where row.isRunning {
-      guard let server = servers.server(named: row.name) else { continue }
+      guard let server = servers.run(row.job) else { continue }
 
       Task { await servers.restart(server) }
     }
@@ -130,26 +125,26 @@ final class ServerListController: ListController, NSMenuItemValidation {
   @objc private func openMenuPages(_ sender: Any?) { openPages(menuIds) }
 
   @objc private func openClickedPage(_ sender: Any?) {
-    if tableView.clickedRow >= 0 { openPages([rows[tableView.clickedRow].id]) }
+    if tableView.clickedRow >= 0 { openPage(rows[tableView.clickedRow].job) }
   }
 
-  private func openPages(_ names: [String]) {
-    for name in names {
-      guard let server = servers.server(named: name), server.isRunning, !server.isTask else { continue }
+  private func openPages(_ ids: [String]) {
+    for row in rows where ids.contains(row.id) { openPage(row.job) }
+  }
 
-      servers.openPage(server)
-    }
+  private func openPage(_ job: PreviewServers.JobID) {
+    if let run = servers.run(job), run.isRunning { servers.openPage(run) }
   }
 
   @objc private func copyAddress(_ sender: Any?) {
-    guard let row = menuRows.first else { return }
+    guard let address = menuRows.first?.address else { return }
 
     NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(row.address, forType: .string)
+    NSPasteboard.general.setString(address, forType: .string)
   }
 
   @objc private func showLog(_ sender: Any?) {
-    if let row = menuRows.first { onShowLog(row.name) }
+    if let row = menuRows.first { onShowLog(row.job) }
   }
 
   /// Start reads Stop when any server the menu is for runs.
@@ -193,9 +188,9 @@ final class ServerCellView: NSTableCellView {
     }
   }
 
-  var onShowLog: (String) -> Void = { _ in }
-  var onOpen: (String) -> Void = { _ in }
-  var onToggle: (String) -> Void = { _ in }
+  var onShowLog: (PreviewServers.JobID) -> Void = { _ in }
+  var onOpen: (PreviewServers.JobID) -> Void = { _ in }
+  var onToggle: (PreviewServers.JobID) -> Void = { _ in }
 
   private let mark = NSImageView()
   private let name = NSTextField(labelWithString: "")
@@ -264,15 +259,15 @@ final class ServerCellView: NSTableCellView {
   }
 
   @objc private func showLog() {
-    if let row { onShowLog(row.name) }
+    if let row { onShowLog(row.job) }
   }
 
   @objc private func open() {
-    if let row { onOpen(row.name) }
+    if let row { onOpen(row.job) }
   }
 
   @objc private func toggle() {
-    if let row { onToggle(row.name) }
+    if let row { onToggle(row.job) }
   }
 }
 

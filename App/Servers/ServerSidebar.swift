@@ -1,7 +1,7 @@
 import AppKit
 import TheseusCore
 
-/// A server's or task's sidebar row. One object per name, so the outline sees the same item across reloads.
+/// A server's or task's sidebar row. One object per job, so the outline sees the same item across reloads.
 private final class ServerItem {
   var row: ServerListRow
 
@@ -21,7 +21,7 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   /// Headers and server rows, or only rows when there are no tasks.
   private var top: [AnyObject] = []
   private var nested: [ObjectIdentifier: [ServerItem]] = [:]
-  private var items: [String: ServerItem] = [:]
+  private var items: [PreviewServers.JobID: ServerItem] = [:]
   private var shown: [ServerListRow] = []
 
   init(servers: WindowServers) {
@@ -77,7 +77,7 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
   private func refresh() {
     let broken = servers.offer.problem != nil
-    let rows = broken ? [] : ServerListRow.rows(servers)
+    let rows = broken ? [] : servers.entries.map(ServerListRow.init)
 
     problem.isHidden = !broken
     empty.isHidden = broken || !rows.isEmpty
@@ -86,18 +86,18 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
     shown = rows
 
-    let selected = selectedItem?.row.name
-    var fresh: [String: ServerItem] = [:]
+    let selected = selectedItem?.row.job
+    var fresh: [PreviewServers.JobID: ServerItem] = [:]
 
     for row in rows {
-      let item = items[row.name] ?? ServerItem(row)
+      let item = items[row.job] ?? ServerItem(row)
       item.row = row
-      fresh[row.name] = item
+      fresh[row.job] = item
     }
 
     items = fresh
 
-    let all = rows.compactMap { fresh[$0.name] }
+    let all = rows.compactMap { fresh[$0.job] }
     let tasks = all.filter(\.row.isTask)
 
     if tasks.isEmpty {
@@ -130,14 +130,14 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
   /// Opens a running server's page, shows a running task's log, and starts anything that is not running.
   private func activate(_ row: ServerListRow) {
-    guard row.isRunning else { return servers.toggle(row.name) }
+    guard row.isRunning else { return servers.toggle(row.job) }
 
     if row.isTask { return showLog(row) }
 
-    if let server = servers.server(named: row.name) { servers.openPage(server) }
+    if let server = servers.run(row.job) { servers.openPage(server) }
   }
 
-  private func showLog(_ row: ServerListRow) { servers.panel?.showLog(row.name) }
+  private func showLog(_ row: ServerListRow) { servers.panel?.showLog(row.job) }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
@@ -165,24 +165,24 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   }
 
   @objc private func toggle() {
-    if let row = targetItem?.row { servers.toggle(row.name) }
+    if let row = targetItem?.row { servers.toggle(row.job) }
   }
 
   @objc private func restart() {
-    guard let row = targetItem?.row, let server = servers.server(named: row.name) else { return }
+    guard let row = targetItem?.row, let server = servers.run(row.job) else { return }
 
     Task { await servers.restart(server) }
   }
 
   @objc private func openPage() {
-    if let row = targetItem?.row, let server = servers.server(named: row.name) { servers.openPage(server) }
+    if let row = targetItem?.row, let server = servers.run(row.job) { servers.openPage(server) }
   }
 
   @objc private func copyAddress() {
-    guard let row = targetItem?.row else { return }
+    guard let address = targetItem?.row.address else { return }
 
     NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(row.address, forType: .string)
+    NSPasteboard.general.setString(address, forType: .string)
   }
 
   @objc private func showClickedLog() {
@@ -279,6 +279,6 @@ private final class ServerSidebarCell: NSTableCellView {
     imageView?.image = NSImage(systemSymbolName: mark.symbol, accessibilityDescription: mark.label)?.withSymbolConfiguration(.init(scale: .small))
     imageView?.contentTintColor = mark.color
     textField?.stringValue = row.name
-    toolTip = row.ending ?? (row.address.isEmpty ? nil : row.address)
+    toolTip = row.ending ?? row.address
   }
 }

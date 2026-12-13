@@ -219,15 +219,15 @@ extension Viewer: NSMenuItemValidation {
   func openServer(_ name: String) {
     let servers = conversation.host.servers
 
-    if let server = servers.server(named: name), server.isRunning { return servers.openPage(server) }
+    if let server = servers.run(.server(name)), server.isRunning { return servers.openPage(server) }
 
-    Task { await servers.start(name) }
+    Task { await servers.start(.server(name)) }
   }
 
   /// A server's menu on the start page: Open Page, Stop and Restart while it runs, Start while it does not, and Show Log once it has run.
   func serverMenuItems(_ name: String) -> [NSMenuItem] {
     let servers = conversation.host.servers
-    let server = servers.server(named: name)
+    let server = servers.run(.server(name))
     var entries: [(LocalizedStringResource, Selector, AnyObject)] = [(.serverStart, #selector(WindowServers.startServer(_:)), servers)]
 
     if server?.isRunning == true {
@@ -240,13 +240,13 @@ extension Viewer: NSMenuItemValidation {
       let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
 
       entry.target = target
-      entry.representedObject = name
+      entry.representedObject = PreviewServers.JobID.server(name)
       return entry
     }
   }
 
   @objc func showLogOfServer(_ sender: NSMenuItem) {
-    if let name = sender.representedObject as? String { conversation.host.servers.panel?.showLog(name) }
+    if let job = sender.representedObject as? PreviewServers.JobID { conversation.host.servers.panel?.showLog(job) }
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

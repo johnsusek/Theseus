@@ -2,20 +2,20 @@ import Testing
 import TheseusCore
 
 @Suite struct PanelRowsTests {
-  private func server(_ name: String, isRunning: Bool = true) -> PanelRows.Server { PanelRows.Server(name: name, isRunning: isRunning) }
+  private func server(_ name: String, isRunning: Bool = true) -> PanelRows.Job { PanelRows.Job(id: .server(name), isRunning: isRunning) }
 
   @Test func serversComeBeforeTerminalsInTheOrderTheyFirstAppeared() {
     var rows = PanelRows()
     let shell = rows.addTerminal(named: "Terminal")
 
-    rows.showServers([server("api")])
-    rows.showServers([server("web"), server("api")])
+    rows.showJobs([server("api")])
+    rows.showJobs([server("web"), server("api")])
 
     let tests = rows.addTerminal(named: "npm test")
 
-    #expect(rows.list.map(\.id) == [.server("api"), .server("web"), shell, tests])
+    #expect(rows.list.map(\.id) == [.job(.server("api")), .job(.server("web")), shell, tests])
     #expect(rows.list.map(\.name) == ["api", "web", "Terminal", "npm test"])
-    #expect(rows.list.map(\.isServer) == [true, true, false, false])
+    #expect(rows.list.map(\.isJob) == [true, true, false, false])
   }
 
   @Test func theFirstRowIsSelectedAndANewTerminalTakesTheSelection() {
@@ -23,26 +23,26 @@ import TheseusCore
 
     #expect(rows.selected == nil)
 
-    rows.showServers([server("web"), server("api")])
-    #expect(rows.selectedId == .server("web"))
+    rows.showJobs([server("web"), server("api")])
+    #expect(rows.selectedId == .job(.server("web")))
 
     let shell = rows.addTerminal(named: "Terminal")
     #expect(rows.selectedId == shell)
 
-    rows.showServers([server("web"), server("api"), server("docs")])
+    rows.showJobs([server("web"), server("api"), server("docs")])
     #expect(rows.selectedId == shell)
   }
 
   @Test func aServerThatQuitsKeepsItsRowAndItsPlace() {
     var rows = PanelRows()
 
-    rows.showServers([server("web"), server("api")])
-    rows.select(.server("api"))
-    rows.showServers([server("api", isRunning: false), server("web")])
+    rows.showJobs([server("web"), server("api")])
+    rows.select(.job(.server("api")))
+    rows.showJobs([server("api", isRunning: false), server("web")])
 
-    #expect(rows.list.map(\.id) == [.server("web"), .server("api")])
+    #expect(rows.list.map(\.id) == [.job(.server("web")), .job(.server("api"))])
     #expect(rows.list.map(\.isRunning) == [true, false])
-    #expect(rows.selectedId == .server("api"))
+    #expect(rows.selectedId == .job(.server("api")))
   }
 
   @Test func aTerminalWhoseShellExitsStaysUntilItIsClosed() {
@@ -61,7 +61,7 @@ import TheseusCore
   @Test func closingTheSelectedRowSelectsTheOneThatTookItsPlaceElseTheLast() {
     var rows = PanelRows()
 
-    rows.showServers([server("web")])
+    rows.showJobs([server("web")])
 
     let first = rows.addTerminal(named: "one")
     let second = rows.addTerminal(named: "two")
@@ -75,7 +75,7 @@ import TheseusCore
     #expect(rows.selectedId == first)
 
     rows.close(first)
-    #expect(rows.selectedId == .server("web"))
+    #expect(rows.selectedId == .job(.server("web")))
   }
 
   @Test func closingAnotherRowLeavesTheSelection() {
@@ -92,17 +92,17 @@ import TheseusCore
   @Test func anotherProjectsServersReplaceTheRowsAndTerminalsStay() {
     var rows = PanelRows()
 
-    rows.showServers([server("web"), server("api")])
+    rows.showJobs([server("web"), server("api")])
 
     let shell = rows.addTerminal(named: "Terminal")
 
-    rows.select(.server("api"))
-    rows.showServers([server("docs")])
-    #expect(rows.list.map(\.id) == [.server("docs"), shell])
+    rows.select(.job(.server("api")))
+    rows.showJobs([server("docs")])
+    #expect(rows.list.map(\.id) == [.job(.server("docs")), shell])
     #expect(rows.selectedId == shell)
 
-    rows.select(.server("docs"))
-    rows.showServers([])
+    rows.select(.job(.server("docs")))
+    rows.showJobs([])
     #expect(rows.list.map(\.id) == [shell])
     #expect(rows.selectedId == shell)
   }
@@ -120,7 +120,7 @@ import TheseusCore
     var rows = PanelRows()
     let shell = rows.addTerminal(named: "Terminal")
 
-    rows.select(.server("web"))
+    rows.select(.job(.server("web")))
     rows.end(.terminal(99))
 
     #expect(rows.selectedId == shell)
@@ -132,5 +132,16 @@ import TheseusCore
     #expect(PanelRows.commandTitle(String(repeating: "x", count: 80))?.count == 60)
     #expect(PanelRows.commandTitle(nil) == nil)
     #expect(PanelRows.commandTitle("   \n") == nil)
+  }
+
+  @Test func sameNamedServerAndTaskKeepSeparateRows() {
+    var rows = PanelRows()
+    rows.showJobs([server("build"), PanelRows.Job(id: .task("build"), isRunning: true)])
+    rows.select(.job(.task("build")))
+    rows.showJobs([server("build"), PanelRows.Job(id: .task("build"), isRunning: false)])
+
+    #expect(rows.list.map(\.id) == [.job(.server("build")), .job(.task("build"))])
+    #expect(rows.selectedId == .job(.task("build")))
+    #expect(rows.selected?.isRunning == false)
   }
 }

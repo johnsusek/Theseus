@@ -9,30 +9,28 @@ import TheseusCore
 final class BottomPanel: NSObject, NSMenuItemValidation {
   private(set) var rows = PanelRows()
   private(set) var isShown = false
-  /// Whether a server's output shows only the lines that look like errors.
+  /// Whether a job's output shows only the lines that look like errors.
   var onlyErrors = false
   @ObservationIgnored private var terminals: [PanelRows.Source: EmbeddedTerminal] = [:]
-  @ObservationIgnored private var listed: [PanelRows.Server] = []
+  @ObservationIgnored private var listed: [PanelRows.Job] = []
   @ObservationIgnored private let servers: WindowServers
-  @ObservationIgnored private let runner: PreviewServers
 
   var selectedTerminal: EmbeddedTerminal? { rows.selectedId.flatMap { terminals[$0] } }
-  var selectedServer: PreviewServers.Server? { rows.selectedId.flatMap { server($0) } }
+  var selectedServer: PreviewServers.Run? { rows.selectedId.flatMap { server($0) } }
 
-  init(servers: WindowServers, runner: PreviewServers) {
+  init(servers: WindowServers) {
     self.servers = servers
-    self.runner = runner
     super.init()
     keepCurrent(self) { $0.followServers() }
   }
 
   /// The project's latest server of each configuration is a row from its first start on.
   private func followServers() {
-    let latest = servers.latest.map { PanelRows.Server(name: $0.name, isRunning: $0.isRunning) }
+    let latest = servers.latest.map { PanelRows.Job(id: $0.job, isRunning: $0.isRunning) }
     guard latest != listed else { return }
 
     listed = latest
-    rows.showServers(latest)
+    rows.showJobs(latest)
 
     if rows.list.isEmpty { isShown = false }
   }
@@ -59,39 +57,35 @@ final class BottomPanel: NSObject, NSMenuItemValidation {
   @objc func showServerLog(_ sender: Any?) {
     guard let server = selectedServer ?? servers.latest.max(by: { $0.started < $1.started }) else { return }
 
-    showLog(server.name)
+    showLog(server.job)
   }
 
-  /// Shows the panel on the output of the server `name`, which has run.
-  func showLog(_ name: String) {
+  /// Shows the panel on the output of the job, which has run.
+  func showLog(_ job: PreviewServers.JobID) {
     followServers()
     isShown = true
-    select(.server(name))
+    select(.job(job))
   }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { !servers.latest.isEmpty }
 
-  /// Showing a server's output counts as seeing how it ended.
+  /// Showing a job's output counts as seeing how it ended.
   private func seeSelectedServer() {
     if isShown { selectedServer?.dismiss() }
   }
 
   // MARK: Servers
 
-  /// The project's latest server of the row's name, so a row follows its server through a restart.
-  func server(_ id: PanelRows.Source) -> PreviewServers.Server? {
-    guard case .server(let name) = id, let project = servers.project else { return nil }
+  /// The project's latest run of the row's job, so a row follows its server through a restart.
+  func server(_ id: PanelRows.Source) -> PreviewServers.Run? {
+    guard case .job(let job) = id else { return nil }
 
-    return runner.server(named: name, in: project)
+    return servers.run(job)
   }
 
   /// Stop, or Start once the server is not running.
   func toggleServer(_ id: PanelRows.Source) {
-    guard let server = server(id) else { return }
-
-    if server.isRunning { return runner.stop(server) }
-
-    Task { await servers.start(server.name) }
+    if let run = server(id) { servers.toggle(run.job) }
   }
 
   func openLogFile(_ id: PanelRows.Source) {

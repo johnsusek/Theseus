@@ -46,7 +46,11 @@ final class BrowserToolbox {
     case .previewList:
       let project = conversation.folder
       let servers = app.previewServers
-      let lines = servers.servers.filter { $0.project == project.standardizedFileURL && !$0.isTask }.map { "\($0.id)  \($0.name)  \($0.url.absoluteString)  \($0.ending ?? "running")" }
+      let lines = servers.runs.compactMap { run -> String? in
+        guard run.project == project.standardizedFileURL, let url = run.url else { return nil }
+
+        return "\(run.id)  \(run.name)  \(url.absoluteString)  \(run.ending ?? "running")"
+      }
       let offered = (try? PreviewServers.configurations(in: project).map(\.name)) ?? []
 
       return HostToolResult((lines.isEmpty ? ["No servers started."] : ["serverId  name  address  state"] + lines).joined(separator: "\n") + "\nlaunch.json offers: \(offered.isEmpty ? "nothing" : offered.joined(separator: ", "))")
@@ -297,8 +301,10 @@ final class BrowserToolbox {
         try await self.approvePreview(name, command: command, directory: directory, environment: environment, in: conversation)
       }
 
+      guard let url = server.url else { throw ToolFailure("\(configuration) has no preview address.") }
+
       started = "\(configuration) is running as \(server.id). "
-      address = server.url.absoluteString
+      address = url.absoluteString
     } else {
       address = try input.text("url")
     }
