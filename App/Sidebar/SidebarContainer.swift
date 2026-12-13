@@ -128,13 +128,17 @@ final class SidebarContainer: NSViewController {
   override func loadView() {
     view = NSView()
     picker.spacing = 0
+    picker.distribution = .fillEqually
     picker.translatesAutoresizingMaskIntoConstraints = false
 
     for kind in SidebarKind.allCases {
       let button = SymbolButton(symbol: kind.symbol, label: kind.title, target: self, action: #selector(pick(_:)))
       button.tag = kind.rawValue
-      // A fixed frame per button, so each takes clicks across the same rect whatever its symbol's size.
-      button.widthAnchor.constraint(equalToConstant: 34).isActive = true
+      // Equal frames, so each takes clicks across the same rect whatever its symbol's size. They narrow to fit a narrow sidebar.
+      let width = button.widthAnchor.constraint(equalToConstant: 34)
+      width.priority = .defaultHigh
+      width.isActive = true
+      button.widthAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
       button.heightAnchor.constraint(equalToConstant: 20).isActive = true
       picker.addArrangedSubview(button)
 
@@ -159,6 +163,7 @@ final class SidebarContainer: NSViewController {
     NSLayoutConstraint.activate([
       picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
       picker.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      picker.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 8),
       lists.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
       lists.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       lists.trailingAnchor.constraint(equalTo: view.trailingAnchor),
