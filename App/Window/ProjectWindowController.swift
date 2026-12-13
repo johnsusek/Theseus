@@ -142,6 +142,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.search.run = searchRun
     container.search.onFocusField = { [unowned self] in chrome?.focusSearch() }
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
+    container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
   }
 
   /// Whether the window shows `url` or has it parked.

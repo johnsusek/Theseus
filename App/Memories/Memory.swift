@@ -1,0 +1,50 @@
+import Foundation
+
+/// One file of a project's Claude memory, with the name, description and type from its frontmatter.
+struct Memory: Equatable {
+  let url: URL
+  let name: String
+  let summary: String
+  let type: String
+
+  var symbol: String {
+    switch type {
+    case "user": "person"
+    case "feedback": "bubble.left"
+    case "project": "folder"
+    case "reference": "link"
+    default: "doc.text"
+    }
+  }
+
+  /// The CLI keeps a project's memory beside its transcripts, in a folder named for the project's path with every other character a dash.
+  static func folder(of project: URL, in projects: URL) -> URL {
+    let slug = String(project.standardizedFileURL.path.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+    return projects.appending(path: "\(slug)/memory", directoryHint: .isDirectory)
+  }
+
+  /// The memories in `folder` by name, leaving out the MEMORY.md index.
+  static func all(in folder: URL) -> [Memory] {
+    let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+    return files.filter { $0.pathExtension == "md" && $0.lastPathComponent != "MEMORY.md" }.map(read).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+  }
+
+  private static func read(_ url: URL) -> Memory {
+    var fields: [String: String] = [:]
+    let lines = ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n", omittingEmptySubsequences: false)
+
+    if lines.first == "---" {
+      for line in lines.dropFirst() {
+        if line == "---" { break }
+
+        let parts = line.split(separator: ":", maxSplits: 1)
+
+        guard parts.count == 2 else { continue }
+
+        fields[parts[0].trimmingCharacters(in: .whitespaces)] = parts[1].trimmingCharacters(in: .whitespaces)
+      }
+    }
+
+    return Memory(url: url, name: fields["name"] ?? url.deletingPathExtension().lastPathComponent, summary: fields["description"] ?? "", type: fields["type"] ?? "")
+  }
+}

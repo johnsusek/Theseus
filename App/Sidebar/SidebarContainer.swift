@@ -40,19 +40,20 @@ final class ProjectViewSettings {
 
 /// Which list a project window's sidebar shows.
 enum SidebarKind: Int, CaseIterable {
-  case sessions, files, triggers, servers, search
+  case sessions, files, triggers, memories, servers, search
 
   var symbol: String {
     switch self {
     case .sessions: "bubble.left.and.bubble.right"
     case .files: "folder"
     case .triggers: "bolt"
+    case .memories: "brain"
     case .servers: "server.rack"
     case .search: "magnifyingglass"
     }
   }
 
-  var hasFilterBar: Bool { self != .servers && self != .search }
+  var hasFilterBar: Bool { self != .memories && self != .servers && self != .search }
 
   /// The magnifying glass and the rack have no filled form, so they stay as they are and only take the accent color.
   var selectedSymbol: String { self == .search || self == .servers ? symbol : symbol + ".fill" }
@@ -62,20 +63,22 @@ enum SidebarKind: Int, CaseIterable {
     case .sessions: String(localized: .Components.sidebarSessions)
     case .files: String(localized: .sidebarFiles)
     case .triggers: String(localized: .sidebarTriggers)
+    case .memories: String(localized: .sidebarMemories)
     case .servers: String(localized: .sidebarServers)
     case .search: String(localized: .sidebarSearch)
     }
   }
 }
 
-/// A project window's list column, beside the projects column: borderless icon buttons for sessions, files, triggers, servers or search results, as Xcode picks its
-/// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Servers and
-/// Search lists have no filter bar: launch.json holds a handful of servers, and the toolbar's search field is Search's query.
+/// A project window's list column, beside the projects column: borderless icon buttons for sessions, files, triggers, memories, servers or search results, as Xcode picks its
+/// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Memories, Servers and
+/// Search lists have no filter bar: memories and launch.json's servers come in handfuls, and the toolbar's search field is Search's query.
 final class SidebarContainer: NSViewController {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
   let files: FileSidebar
   let triggers: TriggerSidebar
+  let memories: MemorySidebar
   let servers: ServerSidebar
   let search = SearchSidebar()
   let commands: SessionListCommands
@@ -89,10 +92,11 @@ final class SidebarContainer: NSViewController {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, servers: ServerSidebar, commands: SessionListCommands) {
+  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, servers: ServerSidebar, commands: SessionListCommands) {
     self.sessions = sessions
     self.files = files
     self.triggers = triggers
+    self.memories = memories
     self.servers = servers
     self.commands = commands
     super.init(nibName: nil, bundle: nil)
@@ -123,14 +127,14 @@ final class SidebarContainer: NSViewController {
       case .sessions: sessions.query = query
       case .files: files.query = query
       case .triggers: triggers.query = query
-      case .servers, .search: break
+      case .memories, .servers, .search: break
       }
     }
     view.addSubview(picker)
     view.addSubview(filterBar)
     view.addLayoutGuide(lists)
 
-    for child in [sessions, files, triggers, servers, search].compactMap(\.self) as [NSViewController] { place(child) }
+    for child in [sessions, files, triggers, memories, servers, search].compactMap(\.self) as [NSViewController] { place(child) }
 
     NSLayoutConstraint.activate([
       picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
@@ -193,6 +197,7 @@ final class SidebarContainer: NSViewController {
     case .sessions: view.window?.makeFirstResponder((sessions.view as? NSScrollView)?.documentView)
     case .files: view.window?.makeFirstResponder(files.outline)
     case .triggers: view.window?.makeFirstResponder(triggers.outline)
+    case .memories: view.window?.makeFirstResponder(memories.outline)
     case .servers: view.window?.makeFirstResponder(servers.list.tableView)
     case .search: search.focus()
     }
@@ -216,6 +221,7 @@ final class SidebarContainer: NSViewController {
     sessions.view.isHidden = kind != .sessions
     files.view.isHidden = kind != .files
     triggers.view.isHidden = kind != .triggers
+    memories.view.isHidden = kind != .memories
     servers.view.isHidden = kind != .servers
     search.view.isHidden = kind != .search
     showFilterBar(kind.hasFilterBar && SidebarSettings.shared.showsFilterBar)
@@ -237,7 +243,7 @@ final class SidebarContainer: NSViewController {
       filterBar.setNew(title: String(localized: .triggerNew), action: #selector(ProjectWindowController.newTrigger(_:)), target: nil)
       filterBar.show(query: triggers.query, sortMenu: nil) { nil }
     case .servers: servers.seeFailures()
-    case .search: break
+    case .memories, .search: break
     }
   }
 

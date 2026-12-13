@@ -5138,6 +5138,28 @@
         }
       }
     },
+    "sidebar.memories": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memories"
+          }
+        }
+      }
+    },
+    "memories.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Memories"
+          }
+        }
+      }
+    }
   },
   "version": "1.0"
 }
