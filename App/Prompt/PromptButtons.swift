@@ -29,10 +29,11 @@ final class PromptCircleButton: NSButton {
     didSet { needsDisplay = true }
   }
 
+  private lazy var hoverArea = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self)
+
   override func updateTrackingAreas() {
     super.updateTrackingAreas()
-    trackingAreas.forEach(removeTrackingArea)
-    addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+    if !trackingAreas.contains(hoverArea) { addTrackingArea(hoverArea) }
   }
 
   override func mouseEntered(with event: NSEvent) { isHovered = true }
@@ -69,10 +70,11 @@ final class PromptCirclePullDown: NSPopUpButton {
 
   override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
 
+  private lazy var hoverArea = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self)
+
   override func updateTrackingAreas() {
     super.updateTrackingAreas()
-    trackingAreas.forEach(removeTrackingArea)
-    addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+    if !trackingAreas.contains(hoverArea) { addTrackingArea(hoverArea) }
   }
 
   override func mouseEntered(with event: NSEvent) { isHovered = true }
