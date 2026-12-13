@@ -75,6 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     previewServers.onFailure = { [unowned self] server in announce(server) }
     previewServers.stopLeftovers()
+    // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
+    workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session) }
     triggers.start()
 
     keepCurrent(self) { app in
@@ -270,21 +272,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Task {
       await firstScan.value
 
-      for session in ids.compactMap(workspace.session) {
-        Task {
-          do {
-            let live = try await workspace.open(session, configure: GeneralSettings.configureLaunch)
-            try await live.send("The app was quit while you were working. Please continue from where you left off.", initiator: .quitAutoResume)
-          } catch {
-            log.error("Could not resume \(session.id): \(error.localizedDescription)")
-            let content = UNMutableNotificationContent()
-            content.title = String(localized: .notificationResumeFailed)
-            content.subtitle = session.title ?? session.lastPrompt ?? ""
-            content.body = error.localizedDescription
-            content.userInfo = ["session": session.id]
-            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
-          }
-        }
+      for session in ids.compactMap(workspace.session) { resumeCutOffTurn(session) }
+    }
+  }
+
+  private func resumeCutOffTurn(_ session: Session) {
+    Task {
+      do {
+        let live = try await workspace.open(session, configure: GeneralSettings.configureLaunch)
+        try await live.send("The app was quit while you were working. Please continue from where you left off.", initiator: .quitAutoResume)
+      } catch {
+        log.error("Could not resume \(session.id): \(error.localizedDescription)")
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: .notificationResumeFailed)
+        content.subtitle = session.title ?? session.lastPrompt ?? ""
+        content.body = error.localizedDescription
+        content.userInfo = ["session": session.id]
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
       }
     }
   }

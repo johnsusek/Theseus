@@ -7,6 +7,8 @@ import Foundation
 public func followOwners(_ workspace: Workspace) async {
   let (changes, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
   var exits: [Int32: any DispatchSourceProcess] = [:]
+  // The first read finds what is already running, such as the CLIs a crashed launch left behind.
+  continuation.yield()
 
   await withDiscardingTaskGroup { group in
     for directory in [workspace.sessionsDirectory, workspace.projectsDirectory] {
