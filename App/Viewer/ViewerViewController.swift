@@ -188,16 +188,20 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     return .cold(selected)
   }
 
-  private func toolbarContent(_ selected: ViewerItem?, in viewer: Viewer) -> ViewerToolbar.Content {
-    guard selected?.kind == .page || viewer.canGoBack || viewer.canGoForward else { return .tabs }
+  func refreshNavigation() {
+    guard let viewer, let toolbar, toolbar.controller === self else { return }
 
-    return .page(canGoBack: viewer.canGoBack, canGoForward: viewer.canGoForward)
+    let canGoBack = viewer.canGoBack
+    let canGoForward = viewer.canGoForward
+    let showsNavigation = canGoBack || canGoForward || viewer.selectedId.map(ViewerItems.kind(of:)) == .page
+
+    toolbar.content = showsNavigation ? .page(canGoBack: canGoBack, canGoForward: canGoForward) : .tabs
   }
 
   private func refreshToolbar() {
     guard let viewer, let toolbar, toolbar.controller === self else { return }
 
-    toolbar.content = toolbarContent(viewer.selected, in: viewer)
+    refreshNavigation()
     toolbar.hasNextUnsaved = viewer.nextUnsavedTab != nil
   }
 

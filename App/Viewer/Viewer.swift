@@ -176,19 +176,33 @@ final class Viewer: NSObject {
 
   /// Brings the tabs' titles, the saved state and the view in line.
   func refresh() {
-    for tab in tabs.group.items where tab.id != ViewerTabs.homeId {
-      guard let item = item(tab.id) else { continue }
-
-      if tab.title != title(of: item) { tabs.group.setTitle(title(of: item), for: tab.id) }
-
-      if tab.toolTip != item.address { tabs.group.setToolTip(item.address, for: tab.id) }
-
-      if tab.fieldText != item.address { tabs.group.setFieldText(item.address, for: tab.id) }
-    }
+    for tab in tabs.group.items where tab.id != ViewerTabs.homeId { updateTab(tab) }
 
     updateFileDraftIndicators()
     save()
     viewController.refresh()
+  }
+
+  func refreshPageMetadata(for id: String) {
+    if let tab = tabs.group.items.first(where: { $0.id == id }) {
+      updateTab(tab)
+      viewController.strip.group = tabs.group
+    }
+
+    save()
+    refreshHome()
+  }
+
+  private func updateTab(_ tab: TabItem) {
+    guard let item = item(tab.id) else { return }
+
+    let title = title(of: item)
+
+    if tab.title != title { tabs.group.setTitle(title, for: tab.id) }
+
+    if tab.toolTip != item.address { tabs.group.setToolTip(item.address, for: tab.id) }
+
+    if tab.fieldText != item.address { tabs.group.setFieldText(item.address, for: tab.id) }
   }
 
   /// A tab's or the start page's item: one the conversation keeps, where its tab last was, or that place alone.
@@ -526,10 +540,11 @@ final class Viewer: NSObject {
     bring(page)
   }
 
-  func keep(_ page: LivePage) {
-    guard let url = page.url, ViewerItems.pageId(url) == page.itemId else { return }
+  @discardableResult
+  func keep(_ page: LivePage) -> Bool {
+    guard let url = page.url, ViewerItems.pageId(url) == page.itemId else { return false }
 
-    itemHistory.keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title), in: currentTranscript, folder: folder)
+    return itemHistory.keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title), in: currentTranscript, folder: folder)
   }
 
   /// Shows a file the start page renamed under its new name. What the user opened and the file's tab go there with it; what the
@@ -596,10 +611,10 @@ final class Viewer: NSObject {
   }
 
   /// Keeps where a page is under its item, for when the page has gone cold, and with what the user opened.
-  func remember(_ page: LivePage) {
-    guard !page.showsFailure, let url = page.url, ViewerItems.pageId(url) == page.itemId else { return }
+  func remember(_ page: LivePage) -> Bool {
+    guard !page.showsFailure, let url = page.url, ViewerItems.pageId(url) == page.itemId else { return false }
 
-    itemHistory.remember(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
+    return itemHistory.remember(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
   }
 
   func keepsItem(_ id: String) -> Bool { kept.contains { $0.id == id } }

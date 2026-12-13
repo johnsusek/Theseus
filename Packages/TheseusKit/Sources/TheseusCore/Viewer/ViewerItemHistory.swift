@@ -60,11 +60,13 @@ public struct ViewerItemHistory {
     return item
   }
 
-  public mutating func keep(_ entry: ViewerEntry, in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) {
-    guard !kept(in: transcript(), folder: folder()).contains(where: { $0.id == entry.id }) else { return }
+  @discardableResult
+  public mutating func keep(_ entry: ViewerEntry, in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) -> Bool {
+    guard !kept(in: transcript(), folder: folder()).contains(where: { $0.id == entry.id }) else { return false }
 
     opened.append(entry)
     keptItems.append(ViewerItem(id: entry.id, kind: ViewerItems.kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title))
+    return true
   }
 
   public mutating func rename(_ id: String, to entry: ViewerEntry) {
@@ -72,9 +74,15 @@ public struct ViewerItemHistory {
     ViewerItems.rename(id, to: entry, opened: &opened, kept: &keptItems)
   }
 
-  public mutating func remember(_ entry: ViewerEntry) {
+  @discardableResult
+  public mutating func remember(_ entry: ViewerEntry) -> Bool {
+    let index = opened.firstIndex(where: { $0.id == entry.id })
+    guard places[entry.id] != entry || index.map({ opened[$0] != entry }) == true else { return false }
+
     setPlace(entry)
 
-    if let index = opened.firstIndex(where: { $0.id == entry.id }) { opened[index] = entry }
+    if let index { opened[index] = entry }
+
+    return true
   }
 }
