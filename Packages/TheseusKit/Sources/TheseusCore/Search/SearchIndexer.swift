@@ -109,9 +109,7 @@ public actor SearchIndexer {
   private let index = CSSearchableIndex(name: "Theseus")
   private let cursorURL: URL
   private var cursor: Cursor?
-  private var pending: (sources: [SearchSource], triggers: [SearchNamed])?
-  /// The artifacts last given, which a pass indexes again once Spotlight lost them.
-  private var artifacts: [SearchNamed]?
+  private var pending: (sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?)?
   private var isRunning = false
   public let progress: SearchProgress
 
@@ -129,12 +127,9 @@ public actor SearchIndexer {
     delegate.onReindex = onReindex
   }
 
-  /// Brings the index up to date with `sources` and `triggers`, and with `artifacts`, where nil keeps the last ones given. A call
-  /// during a pass waits for it.
-  public func update(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]) async {
-    if let artifacts { self.artifacts = artifacts }
-
-    pending = (sources, triggers)
+  /// Brings the index up to date. Nil leaves a discovery result alone while its first scan is pending.
+  public func update(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?) async {
+    pending = (sources, artifacts, triggers)
     guard !isRunning else { return }
 
     isRunning = true
@@ -144,7 +139,7 @@ public actor SearchIndexer {
       pending = nil
 
       do {
-        try await pass(next.sources, triggers: next.triggers)
+        try await pass(next.sources, artifacts: next.artifacts, triggers: next.triggers)
       } catch {
         log.error("Search stopped indexing: \(error.localizedDescription, privacy: .public)")
       }
@@ -215,7 +210,7 @@ public actor SearchIndexer {
 
   /// Spotlight's reset and forget requests change the cursor while a pass waits on Spotlight, so the pass reads the cursor again after
   /// each wait and saves only its own changes to it.
-  private func pass(_ sources: [SearchSource], triggers: [SearchNamed]) async throws {
+  private func pass(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?) async throws {
     // A state that cannot be read ends the pass. Only one that reads as another generation, as a new or emptied index's does, starts over.
     let state = String(decoding: try await spotlight("reading the index's state") { [index] in try await index.fetchLastClientState() }, as: UTF8.self)
     var generation = loadCursor().generation
@@ -248,7 +243,7 @@ public actor SearchIndexer {
       guard keep(generation, { $0.artifacts = built }) else { return }
     }
 
-    if let built = try await replace(triggers, kind: "triggers", built: loadCursor().triggers, generation: generation) {
+    if let triggers, let built = try await replace(triggers, kind: "triggers", built: loadCursor().triggers, generation: generation) {
       guard keep(generation, { $0.triggers = built }) else { return }
     }
 
@@ -330,7 +325,7 @@ public actor SearchIndexer {
   /// Replaces the artifact or trigger items when what they are built from is not `built`, and returns what they are built from now.
   /// Nil when nothing changed or the items could not be indexed.
   private func replace(_ named: [SearchNamed], kind: String, built: Built, generation: String) async throws -> Built? {
-    let signature = named.map { "\($0.target.identifier)\u{1}\($0.title)\u{1}\($0.text)" }.joined(separator: "\u{2}")
+    let signature = named.map { "\($0.target.identifier)\u{1}\($0.project.path)\u{1}\($0.title)\u{1}\($0.text)" }.joined(separator: "\u{2}")
     guard signature != built.signature else { return nil }
 
     let items = named.map(\.item)

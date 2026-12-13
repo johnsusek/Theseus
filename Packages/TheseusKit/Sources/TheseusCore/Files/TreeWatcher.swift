@@ -4,8 +4,14 @@ import Foundation
 /// Yields once when live and again after any change anywhere under `directory`, `.git` included, so a commit or a stage counts. A
 /// burst collapses into one pending change; ending the iteration releases the stream.
 public func treeChanges(in directory: URL, matching subtree: URL? = nil) -> AsyncStream<Void> {
+  treeChanges(in: directory, matching: subtree, filter: nil)
+}
+
+typealias TreeEventFilter = @Sendable (_ relativePath: Substring, _ flags: FSEventStreamEventFlags) -> Bool
+
+func treeChanges(in directory: URL, matching subtree: URL?, filter: TreeEventFilter?) -> AsyncStream<Void> {
   AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
-    let watch = TreeWatch(directory: directory, subtree: subtree, continuation: continuation)
+    let watch = TreeWatch(directory: directory, subtree: subtree, filter: filter, continuation: continuation)
     continuation.onTermination = { _ in watch.queue.async { watch.stop() } }
     watch.queue.async { watch.start() }
   }
@@ -16,14 +22,16 @@ private final class TreeWatch: @unchecked Sendable {
   let queue = DispatchQueue(label: "Theseus.TreeWatch", qos: .utility)
   private let directory: URL
   private let scope: URL?
+  private let filter: TreeEventFilter?
   private var subtree: String?
   private let continuation: AsyncStream<Void>.Continuation
   private var stream: FSEventStreamRef?
   private var isStopped = false
 
-  init(directory: URL, subtree: URL?, continuation: AsyncStream<Void>.Continuation) {
+  init(directory: URL, subtree: URL?, filter: TreeEventFilter?, continuation: AsyncStream<Void>.Continuation) {
     self.directory = directory
     scope = subtree?.standardizedFileURL
+    self.filter = filter
     self.continuation = continuation
   }
 
@@ -32,7 +40,7 @@ private final class TreeWatch: @unchecked Sendable {
 
     defer { continuation.yield() }
     var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
-    let callback: FSEventStreamCallback = { _, info, count, paths, _, _ in
+    let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
       guard let info else { return }
 
       let watch = Unmanaged<TreeWatch>.fromOpaque(info).takeUnretainedValue()
@@ -41,7 +49,14 @@ private final class TreeWatch: @unchecked Sendable {
         let paths = paths.assumingMemoryBound(to: UnsafePointer<CChar>.self)
         guard (0..<count).contains(where: { index in
           let path = String(cString: paths[index])
-          return path == subtree || path.hasPrefix(subtree + "/") || path == "/" || subtree.hasPrefix(path + "/")
+          let event = flags[index]
+          let prefix = subtree == "/" ? "/" : subtree + "/"
+
+          if event & FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs) != 0 { return true }
+          if path == subtree { return watch.filter?("", event) ?? true }
+          if path.hasPrefix(prefix) { return watch.filter?(path.dropFirst(prefix.count), event) ?? true }
+
+          return path == "/" || subtree.hasPrefix(path + "/")
         }) else { return }
       }
 

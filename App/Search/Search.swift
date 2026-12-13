@@ -2,7 +2,6 @@ import AppKit
 import ClaudeWorkspace
 import CoreSpotlight
 import TheseusCore
-import Triggers
 
 /// Search across projects: runs the indexer whenever the sessions change and opens what a result points at.
 @MainActor
@@ -11,10 +10,8 @@ final class Search {
   private let indexer: SearchIndexer
   private unowned let app: AppDelegate
   private var scheduled: Task<Void, Never>?
-  /// The artifacts the next pass indexes; nil keeps what the last pass indexed.
   private var artifacts: [SearchNamed]?
-  /// Whether the next pass looks for artifacts: the first one, and the one after an Artifacts list sees them change.
-  private var findsArtifacts = true
+  private var triggers: [SearchNamed]?
 
   init(app: AppDelegate) {
     self.app = app
@@ -29,14 +26,39 @@ final class Search {
     keepCurrent(self) { search in
       for session in search.app.workspace.projects.flatMap(\.sessions) { _ = (session.updatedAt, session.activityState, session.title) }
 
-      _ = search.app.triggers.revision
-
       search.schedule()
     }
+
+    keepCurrent(self) { search in search.updateProjectFiles() }
   }
 
-  func artifactsChanged() {
-    findsArtifacts = true
+  private func updateProjectFiles() {
+    let projects = app.workspace.projects.map { app.files(in: $0.path) }.sorted {
+      ($0.project.path.count, $0.project.path) > ($1.project.path.count, $1.project.path)
+    }
+    let artifacts = projects.compactMap { project in project.artifacts.map { (project.project, $0) } }
+    let triggers = projects.compactMap { project in project.triggers.map { (project.project, $0) } }
+
+    if artifacts.count == projects.count {
+      var seen: Set<String> = []
+      self.artifacts = artifacts.flatMap { project, found in
+        found.compactMap { artifact in
+          let folder = artifact.folder.path
+          guard seen.insert(folder).inserted else { return nil }
+
+          return SearchNamed(target: .artifact(folder: folder), project: project, title: artifact.manifest.name, text: folder)
+        }
+      }
+    }
+
+    if triggers.count == projects.count {
+      self.triggers = triggers.flatMap { project, found in
+        found.map { trigger in
+          SearchNamed(target: .trigger(file: trigger.path), project: project, title: trigger.name, text: trigger.file?.prompt ?? "")
+        }
+      }
+    }
+
     schedule()
   }
 
@@ -48,18 +70,7 @@ final class Search {
       guard let self else { return }
 
       scheduled = nil
-      let projects = app.workspace.projects.map(\.path)
-      let sources = sources()
-
-      if findsArtifacts {
-        findsArtifacts = false
-        artifacts = named(await Task.detached { findArtifacts(in: projects) }.value)
-      }
-
-      let triggers = await Task.detached { Self.triggers(in: projects) }.value
-      let artifacts = artifacts
-      self.artifacts = nil
-      await indexer.update(sources, artifacts: artifacts, triggers: triggers)
+      await indexer.update(sources(), artifacts: artifacts, triggers: triggers)
     }
   }
 
@@ -76,27 +87,6 @@ final class Search {
         guard session.agent == nil, let file = session.transcriptFile, session.activityState == .idle else { return nil }
 
         return SearchSource(id: session.id, file: file, project: project.path, projectName: project.name, title: session.rowTitle, updatedAt: session.updatedAt, agents: agents(of: session))
-      }
-    }
-  }
-
-  /// Each artifact under the project that holds it.
-  private func named(_ artifacts: [LocalArtifact]) -> [SearchNamed] {
-    let projects = app.workspace.projects.map(\.path.standardizedFileURL)
-
-    return artifacts.map { artifact in
-      let folder = artifact.folder.standardizedFileURL
-      let project = projects.filter { folder.path.hasPrefix($0.path) }.max { $0.path.count < $1.path.count } ?? folder
-      return SearchNamed(target: .artifact(folder: folder.path), project: project, title: artifact.manifest.name, text: folder.path)
-    }
-  }
-
-  /// Each project's trigger files by name and prompt; one that does not read is listed by its file name, as the Triggers list does.
-  private nonisolated static func triggers(in projects: [URL]) -> [SearchNamed] {
-    projects.flatMap { project in
-      TriggerFile.files(in: project).map { url in
-        let file = try? TriggerFile.read(url).file
-        return SearchNamed(target: .trigger(file: url.path), project: project, title: file?.name ?? url.deletingPathExtension().lastPathComponent, text: file?.prompt ?? "")
       }
     }
   }
@@ -118,7 +108,7 @@ final class Search {
       app.showConversation(session, in: window)
     case .artifact(let folder):
       let folder = URL(filePath: folder)
-      let project = app.workspace.projects.map(\.path.standardizedFileURL).filter { folder.path.hasPrefix($0.path) }.max { $0.path.count < $1.path.count }
+      let project = app.workspace.projects.map(\.path.standardizedFileURL).filter { folder.path == $0.path || folder.path.hasPrefix($0.path == "/" ? "/" : $0.path + "/") }.max { $0.path.count < $1.path.count }
 
       guard let project else { return NSSound.beep() }
 

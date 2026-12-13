@@ -1,3 +1,4 @@
+import CoreServices
 import Foundation
 
 /// Folders the search does not enter: dependencies and build output.
@@ -32,7 +33,29 @@ public func findArtifacts(in roots: [URL], depth: Int = 3) -> [LocalArtifact] {
     }
   }
 
-  return found.values.sorted { $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending }
+  return found.values.sorted { left, right in
+    let order = left.manifest.name.localizedStandardCompare(right.manifest.name)
+    return order == .orderedSame ? left.folder.path < right.folder.path : order == .orderedAscending
+  }
+}
+
+/// Yields when a manifest changes or a directory that could contain one moves in or out.
+public func artifactChanges(in project: URL, depth: Int = 3) -> AsyncStream<Void> {
+  treeChanges(in: project, matching: project) { path, flags in
+    affectsArtifactDiscovery(path, flags: flags, depth: depth)
+  }
+}
+
+func affectsArtifactDiscovery(_ path: Substring, flags: FSEventStreamEventFlags, depth: Int) -> Bool {
+  let components = path.split(separator: "/")
+  let isManifest = components.last?.caseInsensitiveCompare(LocalArtifact.manifestFilename) == .orderedSame
+  let folders = isManifest ? components.dropLast() : components[...]
+  guard folders.count <= depth, folders.allSatisfy({ !$0.hasPrefix(".") && !skippedFolders.contains(String($0)) }) else { return false }
+
+  if isManifest { return true }
+
+  let changes = kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved | kFSEventStreamEventFlagItemRenamed
+  return flags & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir) != 0 && flags & FSEventStreamEventFlags(changes) != 0
 }
 
 /// The artifacts whose name or folder contains `query`.

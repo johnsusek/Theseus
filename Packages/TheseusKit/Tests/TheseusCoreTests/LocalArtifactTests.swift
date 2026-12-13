@@ -1,6 +1,7 @@
+import CoreServices
 import Foundation
 import Testing
-import TheseusCore
+@testable import TheseusCore
 
 @MainActor
 @Suite struct LocalArtifactTests {
@@ -72,6 +73,19 @@ import TheseusCore
     #expect(artifact.url.absoluteString == "artifact://\(artifact.id)/")
     #expect(artifact.id == LocalArtifact.id(for: URL(filePath: folder.path + "/")))
     #expect(artifact.id != LocalArtifact.id(for: folder.appending(path: "other")))
+  }
+
+  @Test func discoveryIgnoresUnrelatedChanges() {
+    let fileEdit = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsFile | kFSEventStreamEventFlagItemModified)
+    let directoryMove = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir | kFSEventStreamEventFlagItemRenamed)
+
+    #expect(affectsArtifactDiscovery("artifact.webmanifest", flags: fileEdit, depth: 3))
+    #expect(affectsArtifactDiscovery("a/b/c/artifact.webmanifest", flags: fileEdit, depth: 3))
+    #expect(affectsArtifactDiscovery("a/b/c", flags: directoryMove, depth: 3))
+    #expect(!affectsArtifactDiscovery("a/b/c/d/artifact.webmanifest", flags: fileEdit, depth: 3))
+    #expect(!affectsArtifactDiscovery(".claude/triggers/report.md", flags: fileEdit, depth: 3))
+    #expect(!affectsArtifactDiscovery("node_modules/a", flags: directoryMove, depth: 3))
+    #expect(!affectsArtifactDiscovery("a/index.html", flags: fileEdit, depth: 3))
   }
 
   @Test func findsManifestsBelowRootsButNotInHiddenOrDependencyFolders() throws {

@@ -27,10 +27,9 @@ final class Triggers {
   let store: TriggerStore
   private(set) var registry: TriggerRegistry
   private(set) var agentStatus = SMAppService.Status.notRegistered
-  /// Bumped whenever a trigger folder, the registry or a run log changes on disk.
-  private(set) var revision = 0
-  @ObservationIgnored private var watched: Set<String> = []
-  @ObservationIgnored private var cache: [String: (revision: Int, items: [TriggerItem])] = [:]
+  /// Bumped when the registry or a run log changes on disk.
+  private var revision = 0
+  @ObservationIgnored private var cache: [String: (revision: Int, definitions: [ProjectTrigger], items: [TriggerItem])] = [:]
   @ObservationIgnored private let agent = SMAppService.agent(plistName: "net.johnsolo.Theseus.agent.plist")
 
   init(store: TriggerStore = .standard) {
@@ -60,36 +59,29 @@ final class Triggers {
     revision += 1
   }
 
-  /// The trigger files in `project`, which starts following its trigger folder.
-  func items(in project: URL) -> [TriggerItem] {
-    let key = project.standardizedFileURL.path
+  func items(in project: ProjectFiles) -> [TriggerItem] {
+    guard let definitions = project.triggers else { return [] }
 
-    if !watched.contains(key) {
-      watched.insert(key)
-      Task { [weak self] in
-        for await _ in treeChanges(in: project, matching: TriggerFile.folder(in: project)) { self?.revision += 1 }
-      }
-    }
+    let key = project.project.path
+    let revision = revision
 
-    if let cached = cache[key], cached.revision == revision { return cached.items }
+    if let cached = cache[key], cached.revision == revision, cached.definitions == definitions { return cached.items }
 
-    let items = TriggerFile.files(in: project).map(item)
-    cache[key] = (revision, items)
+    let items = definitions.map(item)
+    cache[key] = (revision, definitions, items)
     return items
   }
 
-  private func item(_ url: URL) -> TriggerItem {
-    let path = url.path
+  private func item(_ definition: ProjectTrigger) -> TriggerItem {
+    let path = definition.path
     let runs = Array(store.readRuns(path).reversed())
     let entry = registry.triggers[path]
-    let read: (file: TriggerFile, hash: String)
+    let read: ProjectTrigger.Contents
 
-    do {
-      read = try TriggerFile.read(url)
-    } catch let problem as TriggerFile.Problem {
-      return TriggerItem(path: path, name: url.deletingPathExtension().lastPathComponent, state: .problem(problem), runs: runs)
-    } catch {
-      return TriggerItem(path: path, name: url.deletingPathExtension().lastPathComponent, state: .problem(.unreadable), runs: runs)
+    switch definition.contents {
+    case .success(let contents): read = contents
+    case .failure(let problem):
+      return TriggerItem(path: path, name: definition.name, state: .problem(problem), runs: runs)
     }
 
     let state: TriggerItem.State

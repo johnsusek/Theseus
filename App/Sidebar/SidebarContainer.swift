@@ -235,7 +235,6 @@ final class SidebarContainer: NSViewController {
     triggers.view.isHidden = kind != .triggers
     memories.view.isHidden = kind != .memories
     artifacts.view.isHidden = kind != .artifacts
-    artifacts.isActive = kind == .artifacts
     servers.view.isHidden = kind != .servers
     search.view.isHidden = kind != .search
     info.view.isHidden = kind != .info

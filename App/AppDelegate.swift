@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var viewerStore = ViewerStore(directory: workspace.recordsURL.deletingLastPathComponent())
   let localArtifacts = LocalArtifacts()
   let triggers = Triggers()
+  private var projectFiles: [String: ProjectFiles] = [:]
   private let menuOverlay = MenuOverlay()
   #if DEBUG
   /// Stopped in Debug, so a dev copy in /Applications never offers to replace itself with a release.
@@ -49,6 +50,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
   }
 
+  func files(in project: URL) -> ProjectFiles {
+    let project = project.standardizedFileURL
+
+    if let found = projectFiles[project.path] { return found }
+
+    let files = ProjectFiles(project: project)
+    projectFiles[project.path] = files
+    return files
+  }
+
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
     NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus)
@@ -65,6 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     previewServers.onFailure = { [unowned self] server in announce(server) }
     previewServers.stopLeftovers()
     triggers.start()
+
+    keepCurrent(self) { app in
+      let paths = app.workspace.projects.map(\.path) + app.openProjects
+      let live = Set(paths.map { $0.standardizedFileURL.path })
+      app.projectFiles = app.projectFiles.filter { live.contains($0.key) }
+    }
     menuOverlay.start()
 
     // The Dock badge counts the sessions that need input.

@@ -8,6 +8,7 @@ public struct LocalArtifact: Codable, Equatable, Sendable {
   }
 
   public static let scheme = "artifact"
+  static let manifestFilename = "artifact.webmanifest"
 
   public var folder: URL
   public var manifest: Manifest
@@ -18,7 +19,7 @@ public struct LocalArtifact: Codable, Equatable, Sendable {
 
   public static func id(for folder: URL) -> String { SHA256.hash(data: Data(folder.standardizedFileURL.path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() }
 
-  public static func manifestFile(in folder: URL) -> URL { folder.appending(path: "artifact.webmanifest") }
+  public static func manifestFile(in folder: URL) -> URL { folder.appending(path: manifestFilename) }
 
   public static func read(_ folder: URL) throws -> LocalArtifact {
     let data = try Data(contentsOf: manifestFile(in: folder))

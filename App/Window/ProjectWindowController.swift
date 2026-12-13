@@ -33,7 +33,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var listedSessions: [Session] {
     if let sidebar { return sidebar.listedSessions }
 
-    let roots = conversationRoots(excluding: app.triggers.items(in: project))
+    let roots = conversationRoots(excluding: app.triggers.items(in: app.files(in: project)))
     let layout = sidebarLayout(roots, style: projectState.commands.style, now: .now)
 
     func flatten(_ sessions: [Session]) -> [Session] {
@@ -78,7 +78,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     self.isQuick = isQuick
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
-    let state = ProjectWindowState(project: project, servers: servers, hasSidebar: !isQuick)
+    let state = ProjectWindowState(project: project, servers: servers, discovery: isQuick ? nil : app.files(in: project))
     split = ProjectSplitController(state: state, servers: servers, runner: app.previewServers)
     let quickWindow = isQuick ? QuickWindow() : nil
     let window = quickWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -144,7 +144,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
-    container.artifacts.onChange = { [unowned self] in app.search.artifactsChanged() }
     container.memories.session = { [unowned self] id in app.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in app.showConversation(session, in: self) }
   }
@@ -558,7 +557,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let showsPicker = populatingPicker || sessionPopover.popover?.isShown == true
     guard container != nil || showsPicker else { return }
 
-    let triggers = app.triggers.items(in: project)
+    let triggers = app.triggers.items(in: app.files(in: project))
     let roots = conversationRoots(excluding: triggers)
 
     if let container {
