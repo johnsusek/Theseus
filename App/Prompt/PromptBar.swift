@@ -18,13 +18,13 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   let attach = PromptCircleButton(restFill: 0)
   let send = PromptCircleButton(restFill: 0.1)
   /// How full the context is. A click opens its popover.
-  let meter = SymbolButton()
+  let meter = PromptCircleButton(restFill: 0)
   /// The plan limits drawn by `planGauge`. A click opens their popover.
-  let usage = SymbolButton()
+  let usage = PromptCircleButton(restFill: 0)
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuConversationModel)
   private let effort = PromptBar.pullDown(.effort, label: .menuConversationEffort)
-  private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript)
+  private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript, popUp: PromptCirclePullDown(frame: .zero, pullsDown: true))
   /// Shows only while fast mode is on, which the Model pull-down turns on and off.
   private let fast = NSImageView()
   /// The items each pull-down lists after its title item.
@@ -68,7 +68,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     usage.isHidden = plan.limits.isEmpty
     usage.image = planGauge(plan, side: PromptCircleButton.diameter, label: label, colored: GeneralSettings.shared.usageThresholdColors)
     usage.toolTip = label
-      usage.setAccessibilityValue(label)
+    usage.setAccessibilityValue(label)
   }
 
   init() {
@@ -90,12 +90,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     usage.menu?.addItem(withTitle: String(localized: .promptThresholdColors), action: #selector(toggleThresholdColors), keyEquivalent: "").target = self
     NotificationCenter.default.addObserver(self, selector: #selector(thresholdColorsChanged), name: .usageThresholdColorsChanged, object: nil)
 
-    for button in [meter, usage] {
-      button.isBordered = false
-      button.controlSize = .small
-      button.imagePosition = .imageOnly
-      button.contentTintColor = .secondaryLabelColor
-    }
+    for button in [meter, usage] { button.contentTintColor = .secondaryLabelColor }
 
     for popUp in [mode, model, effort, transcript] { popUp.menu?.delegate = self }
 
@@ -134,8 +129,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   required init?(coder: NSCoder) { fatalError("PromptBar is built in code") }
 
   /// A borderless pull-down whose title is its menu's first item.
-  private static func pullDown(_ kind: SessionMenu, label: LocalizedStringResource) -> NSPopUpButton {
-    let popUp = NSPopUpButton(frame: .zero, pullsDown: true)
+  private static func pullDown(_ kind: SessionMenu, label: LocalizedStringResource, popUp: NSPopUpButton = NSPopUpButton(frame: .zero, pullsDown: true)) -> NSPopUpButton {
     popUp.isBordered = false
     popUp.tag = kind.rawValue
     popUp.addItem(withTitle: "")

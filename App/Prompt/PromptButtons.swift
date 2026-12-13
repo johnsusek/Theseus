@@ -58,3 +58,33 @@ final class PromptCircleButton: NSButton {
     super.draw(dirtyRect)
   }
 }
+
+/// A symbol-only pull-down for the prompt's row whose circle shows on hover, matching `PromptCircleButton`.
+final class PromptCirclePullDown: NSPopUpButton {
+  private var isHovered = false {
+    didSet { if isHovered != oldValue { needsDisplay = true } }
+  }
+
+  override var intrinsicContentSize: NSSize { NSSize(width: PromptCircleButton.diameter, height: PromptCircleButton.diameter) }
+
+  override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    trackingAreas.forEach(removeTrackingArea)
+    addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+  }
+
+  override func mouseEntered(with event: NSEvent) { isHovered = true }
+
+  override func mouseExited(with event: NSEvent) { isHovered = false }
+
+  override func draw(_ dirtyRect: NSRect) {
+    if isHovered && isEnabled {
+      NSColor.labelColor.withAlphaComponent(0.18).setFill()
+      NSBezierPath(ovalIn: bounds).fill()
+    }
+
+    super.draw(dirtyRect)
+  }
+}

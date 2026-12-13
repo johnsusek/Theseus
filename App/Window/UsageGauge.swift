@@ -5,7 +5,7 @@ import ClaudeEngine
 @MainActor
 package func usageRing(_ fraction: Double, side: CGFloat, color: NSColor, label: String) -> NSImage {
   let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
-    let width = 3.0
+    let width = 2.0
     let circle = rect.insetBy(dx: 4 + width / 2, dy: 4 + width / 2)
     let track = NSBezierPath(ovalIn: circle)
     track.lineWidth = width
@@ -44,7 +44,7 @@ package func planGauge(_ meter: PlanMeter, side: CGFloat, label: String, colored
       return true
     }
 
-    let width = 3.0
+    let width = 2.0
     let radius = side / 2 - 4 - width / 2
 
     if let fullest {
