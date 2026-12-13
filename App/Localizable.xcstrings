@@ -3444,6 +3444,39 @@
         }
       }
     },
+    "toolbar.statusSessions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent Conversations"
+          }
+        }
+      }
+    },
+    "toolbar.statusSessions.count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(count)lld Active Conversations"
+          }
+        }
+      }
+    },
+    "toolbar.statusSessions.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Recent Conversations"
+          }
+        }
+      }
+    },
     "toolbar.switchProject": {
       "extractionState": "manual",
       "localizations": {

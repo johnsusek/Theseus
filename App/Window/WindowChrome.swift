@@ -16,6 +16,7 @@ extension NSToolbarItem.Identifier {
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let sidebarFilter = NSToolbarItem.Identifier("sidebarFilter")
   static let search = NSToolbarItem.Identifier("search")
+  static let statusSessions = NSToolbarItem.Identifier("statusSessions")
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
@@ -25,7 +26,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .space, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .statusSessions, .space, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private let toolbar: NSToolbar
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -37,6 +38,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private let backMenu = NSMenu()
   private let forwardMenu = NSMenu()
   private lazy var search = SearchPopover(identifier: .search, host: host)
+  private lazy var statusSessions = StatusSessionsItem(identifier: .statusSessions, host: host)
 
   init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, host: ProjectWindowController) {
     self.servers = servers
@@ -141,6 +143,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     if itemIdentifier == .uncommitted { return uncommittedItem() }
 
     if itemIdentifier == .nextUnread { return nextUnreadItem() }
+
+    if itemIdentifier == .statusSessions { return flag ? statusSessions.item : StatusSessionsItem(identifier: itemIdentifier, host: host).item }
 
     if itemIdentifier == .sidebarOrder || itemIdentifier == .sidebarFilter {
       let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
