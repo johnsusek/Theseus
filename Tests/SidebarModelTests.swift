@@ -120,6 +120,18 @@ struct SidebarModelTests {
     #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["recent-idle", "child"])
   }
 
+  @Test func messageAgeShowsANewSubsessionBeforeItsFirstMessage() {
+    let rows = sessions([("old-parent", 5), ("new-child", 1)])
+    rows[0].children = [rows[1]]
+    rows[0].summarizedLastMessageAt = now.addingTimeInterval(-5 * 3600)
+    rows[1].createdAt = now.addingTimeInterval(-60)
+
+    let shown = sidebarLayout([rows[0]], style: SidebarStyle(messageAge: 4), now: now)
+
+    #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["old-parent"])
+    #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["new-child"])
+  }
+
   @Test func messageAgeShowsEverySubsessionOfARecentSession() {
     let rows = sessions([("recent", 5), ("undated", 10), ("old", 15), ("old-parent", 20), ("old-child", 25)])
     rows[0].children = [rows[1], rows[2]]
