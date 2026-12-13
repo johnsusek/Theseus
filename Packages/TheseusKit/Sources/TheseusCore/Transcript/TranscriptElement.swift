@@ -99,11 +99,10 @@ public struct ShellRun: Equatable {
     guard let match = prompt.firstMatch(of: /^(?:<bash-input>([\s\S]*?)<\/bash-input>)?(?:<bash-stdout>([\s\S]*?)<\/bash-stdout>)?(?:<bash-stderr>([\s\S]*?)<\/bash-stderr>)?(?:<bash-exit-code>(\d+)<\/bash-exit-code>)?/) else { return nil }
 
     let entities = [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")]
-    command = match.1.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+    let decode = { (text: String) in entities.reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }.trimmingCharacters(in: .whitespacesAndNewlines) }
+    command = match.1.map { decode(String($0)) }
     let failed = match.4.flatMap { Int($0) }.flatMap { $0 == 0 ? nil : "Exit code \($0)" }
-    output = ([match.2, match.3].compactMap { $0 }.map { stream in
-      entities.reduce(String(stream).unwrappingOutput) { $0.replacingOccurrences(of: $1.0, with: $1.1) }.trimmingCharacters(in: .whitespacesAndNewlines)
-    } + [failed].compactMap { $0 }).filter { !$0.isEmpty }.joined(separator: "\n")
+    output = ([match.2, match.3].compactMap { $0 }.map { decode(String($0).unwrappingOutput) } + [failed].compactMap { $0 }).filter { !$0.isEmpty }.joined(separator: "\n")
   }
 }
 

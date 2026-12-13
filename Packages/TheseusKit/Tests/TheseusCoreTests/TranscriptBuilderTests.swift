@@ -838,14 +838,14 @@ struct TranscriptBuilderTests {
   }
 
   @Test func commandRunFromACodeBlockShowsItsOutputUnderTheBlock() throws {
-    let reply = "Run this:\n\n```bash\nlook.sh 1\n```\n\nThen tell me."
-    let ran = prompt("<bash-input>look.sh 1</bash-input><bash-stdout>shot 1 -&gt; bloom</bash-stdout><bash-stderr></bash-stderr>", at: "10:05:00")
+    let reply = "Run this:\n\n```bash\nlook.sh 1 && date\n```\n\nThen tell me."
+    let ran = prompt("<bash-input>look.sh 1 &amp;&amp; date</bash-input><bash-stdout>shot 1 -&gt; bloom</bash-stdout><bash-stderr></bash-stderr>", at: "10:05:00")
     let other = prompt("<bash-input>date</bash-input><bash-stdout>Tue</bash-stdout><bash-stderr></bash-stderr>", at: "10:06:00")
 
     let shown = shapes(try transcript([prompt("Go"), said(reply), finished(), ran, finished(), other]))
 
     #expect(shown == [
-      "prompt(Go)", "reply(Run this:\n\n```bash\nlook.sh 1\n```)", "shell(shot 1 -> bloom)", "reply(Then tell me.)", "footer(1m 52s)", "shell(date | Tue)"
+      "prompt(Go)", "reply(Run this:\n\n```bash\nlook.sh 1 && date\n```)", "shell(shot 1 -> bloom)", "reply(Then tell me.)", "footer(1m 52s)", "shell(date | Tue)"
     ])
   }
 
