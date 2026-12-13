@@ -204,6 +204,13 @@ final class TranscriptTextView: NSTextView {
     return line.attributedString.attributes(at: index, effectiveRange: nil)
   }
 
+  /// Where the text and its inset end. The frame reaches further when the text is shorter than the clip, which it always fills.
+  var textMaxY: CGFloat {
+    guard let layout = textLayoutManager else { return frame.maxY }
+
+    return min(frame.maxY, frame.minY + textContainerOrigin.y + layout.usageBoundsForTextContainer.maxY + textContainerInset.height)
+  }
+
   /// The character offset where the paragraph at `point` starts.
   func paragraphOffset(at point: NSPoint) -> Int? {
     guard let content = textContentStorage, let hit = fragment(at: point) else { return nil }
@@ -221,6 +228,23 @@ final class TranscriptScrollView: NSScrollView {
 
       textView.setSelectedRange(NSRange(location: textView.selectedRange().location, length: 0))
     }
+  }
+}
+
+/// A document shorter than the clip rests against the bottom, as in Messages, rather than hanging from the top.
+/// While the transcript follows the bottom, a document that grows leaves the clip where it is, short of the new bottom,
+/// until the transcript glides there and the new lines slide up into view.
+final class TranscriptClipView: NSClipView {
+  var holdsPlace = true
+
+  override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
+    var rect = super.constrainBoundsRect(proposedBounds)
+    guard let textView = documentView as? TranscriptTextView else { return rect }
+
+    let bottom = textView.textMaxY + contentInsets.bottom - rect.height
+    let top = min(-contentInsets.top, bottom, holdsPlace ? bounds.minY : .infinity)
+    rect.origin.y = min(max(proposedBounds.minY, top), bottom)
+    return rect
   }
 }
 

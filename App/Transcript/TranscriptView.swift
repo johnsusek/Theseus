@@ -68,6 +68,7 @@ final class TranscriptView: NSView {
   var oldestRequestKind: RequestKind? { requests.first.map(RequestKind.init) }
 
   private let scrollView = TranscriptScrollView()
+  private let clipView = TranscriptClipView()
   private let layoutDelegate = TranscriptLayoutDelegate()
   private var builder = TranscriptBuilder()
   private var renderer = TranscriptRenderer()
@@ -80,7 +81,10 @@ final class TranscriptView: NSView {
   private var text = TranscriptText()
   private var fontSize = TranscriptSettings.shared.size
   /// The view follows new text while it sits at the bottom; scrolling up lets go.
-  private var isPinned = true
+  private var isPinned = true {
+    didSet { clipView.holdsPlace = isPinned }
+  }
+
   private var isScrollingToBottom = false
   /// Eases the pinned view down to new text instead of jumping.
   private var glide: CADisplayLink?
@@ -119,7 +123,7 @@ final class TranscriptView: NSView {
   }
 
   private var isActive: Bool { layoutDelegate.state.isActive }
-  private var isAtBottom: Bool { scrollView.contentView.bounds.maxY >= textView.frame.maxY + scrollView.contentInsets.bottom - 4 }
+  private var isAtBottom: Bool { scrollView.contentView.bounds.maxY >= textView.textMaxY + scrollView.contentInsets.bottom - 4 }
 
   init() {
     super.init(frame: .zero)
@@ -194,6 +198,7 @@ final class TranscriptView: NSView {
 
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size) }
 
+    scrollView.contentView = clipView
     scrollView.documentView = textView
     scrollView.drawsBackground = false
     scrollView.hasVerticalScroller = true
@@ -380,6 +385,7 @@ final class TranscriptView: NSView {
     }
 
     let (start, elements) = (streamingOnly ? builder.streamingElements(for: input) : nil) ?? (0, builder.elements(for: input))
+    let wasEmpty = storage.length == 0
     var written: [NSRange] = []
 
     content.performEditingTransaction {
@@ -396,8 +402,11 @@ final class TranscriptView: NSView {
     // The prompt can move or go; the next pointer move puts the buttons back.
     hoverPrompt(nil)
 
+    // A conversation just shown starts at its bottom; only text added to one already shown glides in.
     if keepsPosition {
       isPinned = isAtBottom
+    } else if isPinned, wasEmpty {
+      scrollToBottom()
     } else if isPinned {
       follow()
     }
@@ -708,8 +717,8 @@ final class TranscriptView: NSView {
     return frame.isNull ? nil : frame.offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
   }
 
-  /// The clip's origin with the last line at the bottom.
-  private var bottomOrigin: CGFloat { max(textView.frame.maxY + scrollView.contentInsets.bottom - scrollView.contentView.bounds.height, -scrollView.contentInsets.top) }
+  /// The clip's origin with the last line at the bottom, which is above the document's top when the document is short.
+  private var bottomOrigin: CGFloat { textView.textMaxY + scrollView.contentInsets.bottom - scrollView.contentView.bounds.height }
 
   private func scrollToBottom() {
     guard abs(scrollView.contentView.bounds.minY - bottomOrigin) > 0.5 else { return }
@@ -778,7 +787,7 @@ final class TranscriptView: NSView {
   }
 
   /// Seconds for the glide to cover about two thirds of the way left.
-  private static let glidePace = 0.08
+  private static let glidePace = 0.12
 
   /// A resize keeps the pin; any other move of the clip is a scroll, which sets it.
   /// While gliding the view is short of the bottom on purpose, so only a move up lets go.
