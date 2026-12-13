@@ -44,8 +44,17 @@ private struct TasksFile: Decodable {
   var tasks: [Entry]?
 }
 
+public struct VSCodeTask: Equatable {
+  public let name: String
+  public let command: [String]
+  public let cwd: String?
+  public let env: [String: String]?
+
+  public func directory(in project: URL) -> URL { PreviewServers.commandDirectory(cwd, in: project) }
+}
+
 extension PreviewServers {
-  public static func tasks(in project: URL) throws -> [Configuration] {
+  public static func tasks(in project: URL) throws -> [VSCodeTask] {
     let file = tasksFile(in: project)
     let entries: [TasksFile.Entry]
 
@@ -71,7 +80,7 @@ extension PreviewServers {
 
       guard let line, let name = entry.label ?? entry.script.map({ "npm: \($0)" }) else { return nil }
 
-      return Configuration(name: name, runtimeExecutable: line[0], runtimeArgs: Array(line.dropFirst()), cwd: options?.cwd ?? entry.path, env: options?.env, isTask: true)
+      return VSCodeTask(name: name, command: line, cwd: options?.cwd ?? entry.path, env: options?.env)
     }
   }
 

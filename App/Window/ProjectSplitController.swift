@@ -19,9 +19,9 @@ final class ProjectSplitController: NSSplitViewController {
   /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it goes back to sessions.
   private var filteredByUncommitted = false
 
-  init(state: ProjectWindowState, servers: WindowServers, runner: PreviewServers) {
+  init(state: ProjectWindowState, servers: WindowServers) {
     self.state = state
-    slot = ConversationSlot(servers: servers, runner: runner)
+    slot = ConversationSlot(servers: servers)
     sidebarItem = state.container.map { NSSplitViewItem(sidebarWithViewController: $0) }
     super.init(nibName: nil, bundle: nil)
     let content = NSSplitViewItem(viewController: slot)

@@ -45,12 +45,20 @@ final class PanelRowCell: NSTableCellView {
   func show(_ row: PanelRows.Row) {
     var state = String(localized: .panelStateRunning)
 
-    if !row.isRunning { state = String(localized: row.isServer ? .panelStateQuit : .panelStateExited) }
+    if !row.isRunning { state = String(localized: row.isJob ? .panelStateQuit : .panelStateExited) }
 
-    let title = String(localized: row.isServer ? (row.isRunning ? .serverStop : .serverStart) : .terminalClose)
-    let symbol = row.isServer ? (row.isRunning ? "stop.fill" : "play.fill") : "xmark"
+    let title = String(localized: row.isJob ? (row.isRunning ? .serverStop : .serverStart) : .terminalClose)
+    let symbol = row.isJob ? (row.isRunning ? "stop.fill" : "play.fill") : "xmark"
 
-    icon.image = NSImage(systemSymbolName: row.isServer ? "server.rack" : "terminal", accessibilityDescription: nil)
+    let iconName: String
+
+    switch row.id {
+    case .job(.task): iconName = "hammer"
+    case .job(.server): iconName = "server.rack"
+    case .terminal: iconName = "terminal"
+    }
+
+    icon.image = NSImage(systemSymbolName: iconName, accessibilityDescription: nil)
     icon.alphaValue = row.isRunning ? 1 : 0.5
     name.stringValue = row.name
     name.alphaValue = icon.alphaValue

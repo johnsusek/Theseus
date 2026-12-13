@@ -79,7 +79,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
     let state = ProjectWindowState(project: project, servers: servers, discovery: isQuick ? nil : app.files(in: project))
-    split = ProjectSplitController(state: state, servers: servers, runner: app.previewServers)
+    split = ProjectSplitController(state: state, servers: servers)
     let quickWindow = isQuick ? QuickWindow() : nil
     let window = quickWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     super.init(window: window)
@@ -417,16 +417,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     if servers.offer.problem != nil { return servers.showLaunchFileProblem(nil) }
 
-    let list = ServerListController(servers: servers) { [unowned self] name in
+    let list = ServerListController(servers: servers) { [unowned self] job in
       serversPopover.popover?.close()
-      panel.showLog(name)
+      panel.showLog(job)
     }
 
     serversPopover.open(list) { popover in
       keepCurrent(list) { [weak servers] list in
         guard let servers else { return }
 
-        list.rows = ServerListRow.rows(servers)
+        list.rows = servers.entries.map(ServerListRow.init)
       }
       servers.seeFailures()
       popover.show(relativeTo: item)
