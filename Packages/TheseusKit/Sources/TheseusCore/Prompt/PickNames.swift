@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 
 /// The name a model goes by in the row. The CLI's default entry is "Default (recommended)", so it takes the name of the model it resolves to.
@@ -7,7 +8,7 @@ public func modelName(_ model: InitializeInfo.Model?, id: String?, among models:
 
   guard model.value == "default" else { return model.displayName }
 
-  return models.first { $0.value != "default" && $0.resolvedModel == model.resolvedModel }?.displayName ?? model.displayName
+  return models.alias(resolving: model.resolvedModel)?.displayName ?? model.displayName
 }
 
 public func effortName(_ level: String) -> String {

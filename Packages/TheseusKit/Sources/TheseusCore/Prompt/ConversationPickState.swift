@@ -19,7 +19,7 @@ public final class ConversationPickState {
     }
 
     let settings = session?.settings ?? SessionSettings()
-    return (settings, models.first { $0.value == settings.model })
+    return (settings, models.model(value: settings.model))
   }
 
   public func displayedEffort(_ applied: String?) -> String? { held?.effort ?? applied }
@@ -38,7 +38,7 @@ public final class ConversationPickState {
     guard let modelID = code?.model ?? held?.model else { return (settings, applied.model) }
 
     settings.model = modelID
-    return (settings, models.first { $0.value == modelID })
+    return (settings, models.model(value: modelID))
   }
 
   /// Applies a pick to the live process or saves it for launch. Successful picks become defaults when requested.

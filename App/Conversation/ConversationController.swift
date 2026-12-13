@@ -823,7 +823,7 @@ extension SessionSettings {
     guard let reply, case .assistant(let body) = reply.kind else { return }
 
     let id = reply.raw["requestedModel"]?.string ?? body.message.model
-    model = (models.first { $0.value == id } ?? models.first { $0.value != "default" && $0.resolvedModel == id })?.value ?? id
+    model = models.model(restoring: id)?.value ?? id
     effort = reply.raw["effort"]?.string ?? fallback.effort
     fastMode = reply.raw["message"]?["usage"]?["speed"]?.string.map { $0 == "fast" } ?? fallback.fastMode
   }

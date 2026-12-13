@@ -40,10 +40,7 @@ public final class LiveSession {
   public var isRunning: Bool { exit == nil }
 
   /// The entry of `initializeInfo.models` in force: the one picked through `setModel` when it resolves to `model`, else the first that does.
-  public var modelInfo: InitializeInfo.Model? {
-    let matches = (initializeInfo?.models ?? []).filter { ($0.resolvedModel ?? $0.value) == model }
-    return matches.first { $0.value == session?.settings.model } ?? matches.first
-  }
+  public var modelInfo: InitializeInfo.Model? { initializeInfo?.models.model(applied: model, preferredValue: session?.settings.model) }
 
   @ObservationIgnored private var answers: [String: CheckedContinuation<PermissionDecision, Never>] = [:]
   @ObservationIgnored private var eventLoop: Task<Void, Never>?

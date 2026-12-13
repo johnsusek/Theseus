@@ -24,7 +24,7 @@ extension ConversationController {
     let effort = pickState.displayedEffort(pickState.applied(to: session, among: models).settings.effort)
     guard let (code, length) = Shortcode.prefix(of: content.prompt.draft, among: models, keeping: effort) else { return }
 
-    let model = modelName(models.first { $0.value == code.model }, id: code.model, among: models)
+    let model = modelName(models.model(value: code.model), id: code.model, among: models)
     pick(code.favorite, failure: String(localized: .shortcodeApplyFailed))
     shortcodeEcho = code.effort.map { "\(model) \(effortName($0))" } ?? model
     content.prompt.consumePrefix(length)
@@ -67,7 +67,7 @@ extension ConversationController {
     }.first
     let modelId = replied ?? call?.input["model"]?.string ?? root?.live?.model ?? root?.settings.model
     let effort = call?.input["effort"]?.string ?? root?.live?.effort ?? root?.settings.effort
-    let model = modelId.flatMap { id in models.first { $0.value == id || $0.resolvedModel == id } }
+    let model = modelId.flatMap { models.model(matching: $0) }
 
     return PromptPicks(model: modelId.map { modelName(model, id: $0, among: models) }, effort: effort.map(effortName))
   }

@@ -1,20 +1,6 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
-
-extension [InitializeInfo.Model] {
-  /// The models picked by family, such as `opus`, each following its family's latest version. The CLI's `default` entry is one of
-  /// them under another name, so it is not listed.
-  public var current: [InitializeInfo.Model] { filter { $0.value != "default" && $0.resolvedModel != nil && $0.resolvedModel != $0.value } }
-  /// The versions picked by their own id, such as `claude-opus-4-8`.
-  public var older: [InitializeInfo.Model] { filter { $0.value != "default" && ($0.resolvedModel ?? $0.value) == $0.value } }
-
-  /// The entry a pick shows as: for `default`, the listed model it resolves to, or nil when it resolves to none.
-  public func shown(for model: InitializeInfo.Model) -> InitializeInfo.Model? {
-    guard model.value == "default" else { return model }
-
-    return first { $0.value != "default" && ($0.resolvedModel ?? $0.value) == model.resolvedModel }
-  }
-}
 
 extension InitializeInfo.Model {
   /// The name without its version: "Opus" for "Opus 5.5". A current model goes by it where it stands for its family.
@@ -67,7 +53,7 @@ public struct Shortcode: Hashable {
     let rest = draft[draft.index(after: colon)...]
     guard rest.first?.isWhitespace == true, var shortcode = all(for: models).first(where: { $0.code == code }) else { return nil }
 
-    if shortcode.effort == nil, let effort, models.first(where: { $0.value == shortcode.model })?.supportedEffortLevels?.contains(effort) == true {
+    if shortcode.effort == nil, let effort, models.model(value: shortcode.model)?.supportedEffortLevels?.contains(effort) == true {
       shortcode.effort = effort
     }
 

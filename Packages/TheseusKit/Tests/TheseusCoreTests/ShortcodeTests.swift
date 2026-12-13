@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 import Testing
 import TheseusCore
@@ -26,6 +27,28 @@ struct ShortcodeTests {
     #expect(models.shown(for: models[0])?.value == "opus")
     #expect(models.shown(for: models[5])?.value == "claude-opus-4-8")
     #expect(models.shown(for: FavoritesTests.model("default", "Default (recommended)", efforts: nil, resolved: "claude-next-1")) == nil)
+  }
+
+  @Test func modelLookupsKeepTheirOwnPrecedence() {
+    let id = "claude-opus-5-5"
+    let exact = FavoritesTests.model(id, "Opus 5.5 Exact", efforts: nil)
+    let catalog = models + [exact]
+
+    #expect(catalog.model(value: id) == exact)
+    #expect(catalog.model(matching: id)?.value == "default")
+    #expect(catalog.model(restoring: id) == exact)
+    #expect(models.model(restoring: id)?.value == "opus")
+    #expect(catalog.model(applied: id, preferredValue: "sonnet")?.value == "default")
+    #expect(catalog.model(applied: id, preferredValue: "opus")?.value == "opus")
+    #expect(catalog.model(applied: id, preferredValue: id) == exact)
+  }
+
+  @Test func defaultMenuAndRowKeepTheirOwnFallbacks() {
+    let id = "claude-haiku-4-5-20251001"
+    let model = FavoritesTests.model("default", "Default (recommended)", efforts: nil, resolved: id)
+
+    #expect(models.shown(for: model)?.value == id)
+    #expect(modelName(model, id: id, among: models) == "Default (recommended)")
   }
 
   @Test func familyNamesDropTheVersion() {

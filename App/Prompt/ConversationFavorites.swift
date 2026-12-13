@@ -11,7 +11,7 @@ extension ConversationController {
   private var appliedFavorite: Int? {
     let models = models
     let applied = pickState.applied(to: session, among: models)
-    let modelID = applied.model.map { $0.resolvedModel ?? $0.value }
+    let modelID = applied.model?.resolvedID
     return favorites.firstIndex { $0.isApplied(model: modelID, effort: applied.settings.effort, among: models) }
   }
 

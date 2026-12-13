@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 import Observation
 
@@ -15,7 +16,7 @@ public struct Favorite: Codable, Hashable {
 
   public func title(among models: [InitializeInfo.Model]) -> String {
     // A model the CLI no longer lists has only its alias, such as `fable`.
-    let name = models.first { $0.value == model }?.displayName ?? model.capitalized
+    let name = models.model(value: model)?.displayName ?? model.capitalized
     guard let effort else { return name }
 
     return name + " " + effortName(effort)
@@ -23,14 +24,14 @@ public struct Favorite: Codable, Hashable {
 
   /// Whether a session running the resolved `model` id at `effort` already runs this favorite.
   public func isApplied(model id: String?, effort level: String?, among models: [InitializeInfo.Model]) -> Bool {
-    guard let info = models.first(where: { $0.value == model }) else { return false }
+    guard let info = models.model(value: model) else { return false }
 
-    return (info.resolvedModel ?? info.value) == id && effort == level
+    return info.resolvedID == id && effort == level
   }
 
   /// Why the session cannot apply this favorite, or nil when it can.
   public func problem(among models: [InitializeInfo.Model]) -> Problem? {
-    guard let info = models.first(where: { $0.value == model }) else { return .missingModel }
+    guard let info = models.model(value: model) else { return .missingModel }
     guard let effort else { return nil }
 
     return info.supportedEffortLevels?.contains(effort) == true ? nil : .missingEffort
