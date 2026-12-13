@@ -19,10 +19,11 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
     item.label = title
     item.paletteLabel = title
     item.showsIndicator = false
-    // The menu always holds an item, since a pull-down with an empty menu does not open.
-    item.menu = NSMenu()
-    item.menu.delegate = self
-    menuNeedsUpdate(item.menu)
+    // The menu always lists an item, since a pull-down with nothing under its title item does not open.
+    let menu = NSMenu()
+    menu.delegate = self
+    menuNeedsUpdate(menu)
+    item.menu = menu
     keepCurrent(self) { $0.showCount() }
   }
 
@@ -53,18 +54,19 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
     item.toolTip = marks.isEmpty ? item.label : summary
   }
 
-  /// Built as the menu opens, so sessions leave the recent window without a timer.
+  /// Built as the menu opens, so sessions leave the recent window without a timer. Like a pull-down button, the toolbar item
+  /// takes the first item as its title and leaves it out of the menu, so a blank one leads.
   func menuNeedsUpdate(_ menu: NSMenu) {
     let groups = groups
 
     guard !groups.isEmpty else {
       let empty = NSMenuItem(title: String(localized: .toolbarStatusSessionsEmpty), action: nil, keyEquivalent: "")
       empty.isEnabled = false
-      menu.items = [empty]
+      menu.items = [NSMenuItem(), empty]
       return
     }
 
-    menu.items = groups.flatMap { group in
+    menu.items = [NSMenuItem()] + groups.flatMap { group in
       [NSMenuItem.sectionHeader(title: group.name)] + group.sessions.map { session, mark in
         let item = NSMenuItem(title: session.rowTitle, action: #selector(showSession(_:)), keyEquivalent: "")
         item.target = self
