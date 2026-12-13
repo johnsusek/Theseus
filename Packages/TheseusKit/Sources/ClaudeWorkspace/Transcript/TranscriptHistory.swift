@@ -99,7 +99,7 @@ extension Transcript {
     if let queued = line["attachment"], line["type"]?.string == "attachment", queued["type"]?.string == "queued_command" {
       let isNotice = queued["commandMode"]?.string == "task-notification"
       let isHandback = queued["origin"]?["handback"]?.bool == true
-      guard parentToolUseId == nil, queued["humanTurn"]?.bool == true || isNotice || isHandback, let prompt = queued["prompt"] else { return nil }
+      guard parentToolUseId == nil, isQueuedHumanPrompt(queued) || isNotice || isHandback, let prompt = queued["prompt"] else { return nil }
 
       let frame: JSONValue = ["type": "user", "message": ["role": "user", "content": prompt], "uuid": line["uuid"] ?? .null, "timestamp": line["timestamp"] ?? .null, "parent_tool_use_id": .null, "isReplay": true, "turnOrigin": isNotice ? "task_notification" : isHandback ? "peer" : "human", "origin": queued["origin"] ?? .null]
       return HistoryEntry(message: try Message.decode(frame, from: try frame.encoded()))

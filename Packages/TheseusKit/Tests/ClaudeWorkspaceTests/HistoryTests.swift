@@ -212,13 +212,15 @@ struct HistoryTests {
       assistant("m1", ["type": "text", "text": "Which one?"]),
       ["type": "attachment", "uuid": "q1", "attachment": ["type": "queued_command", "prompt": "Make it violet", "humanTurn": true, "commandMode": "prompt"]],
       ["type": "attachment", "uuid": "q2", "attachment": ["type": "queued_command", "prompt": "<task-notification>done</task-notification>", "commandMode": "task-notification"]],
+      ["type": "attachment", "uuid": "q3", "attachment": ["type": "queued_command", "prompt": [["type": "text", "text": "Brighter"]], "commandMode": "prompt"]],
+      ["type": "attachment", "uuid": "q4", "attachment": ["type": "queued_command", "prompt": "Bolder", "commandMode": "prompt", "origin": ["kind": "human"]]],
       assistant("m2", ["type": "text", "text": "Violet it is."])
     ], to: file)
 
     let transcript = try Transcript(contentsOf: file)
 
     #expect(transcript.turns.count == 1)
-    #expect(transcript.turns[0].items.map(\.content) == [.text("Which one?"), .prompt([.text("Make it violet")], origin: "human"), .prompt([.text("<task-notification>done</task-notification>")], origin: "task_notification"), .text("Violet it is.")])
+    #expect(transcript.turns[0].items.map(\.content) == [.text("Which one?"), .prompt([.text("Make it violet")], origin: "human"), .prompt([.text("<task-notification>done</task-notification>")], origin: "task_notification"), .prompt([.text("Brighter")], origin: "human"), .prompt([.text("Bolder")], origin: "human"), .text("Violet it is.")])
   }
 
   /// A subagent that hands back while a turn runs leaves only a queued attachment, which becomes a prompt item carrying the report.
