@@ -2080,6 +2080,17 @@
         }
       }
     },
+    "menu.viewer.nextUnsaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Unsaved Document"
+          }
+        }
+      }
+    },
     "menu.viewer.openLocation": {
       "extractionState": "manual",
       "localizations": {

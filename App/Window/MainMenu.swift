@@ -177,6 +177,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       // Shift-Command-] and Shift-Command-[, which type } and {.
       item(.menuViewerShowNextTab, #selector(Viewer.showNextViewerTab(_:)), "}"),
       item(.menuViewerShowPreviousTab, #selector(Viewer.showPreviousViewerTab(_:)), "{"),
+      item(.menuViewerNextUnsaved, #selector(Viewer.showNextUnsavedViewerTab(_:))),
       .separator(),
       item(.menuViewerBack, #selector(Viewer.viewerBack(_:))),
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:))),

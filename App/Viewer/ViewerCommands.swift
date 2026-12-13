@@ -57,6 +57,21 @@ extension Viewer: NSMenuItemValidation {
 
   @objc func showPreviousViewerTab(_ sender: Any?) { step(-1) }
 
+  /// The first tab with unsaved edits after the selection, wrapping. The selected tab counts only while the Viewer is hidden.
+  var nextUnsavedTab: String? {
+    let items = tabs.group.items
+    let start = items.firstIndex { $0.id == tabs.selection }.map { $0 + 1 } ?? 0
+
+    return (items[start...] + items[..<start]).first { $0.isEdited && ($0.id != tabs.selection || !isOnScreen) }?.id
+  }
+
+  @objc func showNextUnsavedViewerTab(_ sender: Any?) {
+    guard let id = nextUnsavedTab else { return }
+
+    show()
+    present(id)
+  }
+
   /// The page showing can go back, or its tab took the start page's place.
   var canGoBack: Bool { shownPage?.webView.canGoBack == true || selectedId.map(tabs.fromHome.contains) == true }
 
@@ -245,6 +260,8 @@ extension Viewer: NSMenuItemValidation {
       return !tabs.closed.isEmpty
     case #selector(showNextViewerTab(_:)), #selector(showPreviousViewerTab(_:)):
       return isOnScreen && tabs.group.items.count > 1
+    case #selector(showNextUnsavedViewerTab(_:)):
+      return nextUnsavedTab != nil
     case #selector(viewerBack(_:)):
       return canGoBack
     case #selector(viewerForward(_:)):

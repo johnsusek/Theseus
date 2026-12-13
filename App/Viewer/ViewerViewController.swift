@@ -66,6 +66,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
       viewer.updateFileDraftIndicators()
       strip.group = viewer.tabs.group
+      refreshToolbar()
     }
     content.file.onOpenLink = { [unowned self] target, source, external in
       openFileLink(target, from: source, external: external)
@@ -194,7 +195,10 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   }
 
   private func refreshToolbar() {
-    if let viewer, let toolbar, toolbar.controller === self { toolbar.content = toolbarContent(viewer.selected, in: viewer) }
+    guard let viewer, let toolbar, toolbar.controller === self else { return }
+
+    toolbar.content = toolbarContent(viewer.selected, in: viewer)
+    toolbar.hasNextUnsaved = viewer.nextUnsavedTab != nil
   }
 
   // MARK: File editing

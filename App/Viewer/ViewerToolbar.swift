@@ -7,6 +7,7 @@ extension NSToolbarItem.Identifier {
   static let viewerForward = NSToolbarItem.Identifier("viewerForward")
   static let viewerTabs = NSToolbarItem.Identifier("viewerTabs")
   static let viewerNewTab = NSToolbarItem.Identifier("viewerNewTab")
+  static let viewerNextUnsaved = NSToolbarItem.Identifier("viewerNextUnsaved")
 }
 
 /// The Viewer's items in a project window's toolbar, over the Viewer: back and forward
@@ -41,6 +42,8 @@ final class ViewerToolbar: NSObject {
   var content = Content.tabs { didSet { apply() } }
   /// The Viewer is on screen in the window. Its items hide while it is not.
   var isShown = false { didSet { apply() } }
+  /// A tab other than the selected one has unsaved edits.
+  var hasNextUnsaved = false { didSet { apply() } }
   /// The project window's separator that starts the items over the Viewer, hidden with them.
   var separator: NSToolbarItem? { didSet { apply() } }
   /// The Viewer's items in the window's toolbar.
@@ -74,7 +77,7 @@ final class ViewerToolbar: NSObject {
       item.view = tabs
       item.isBordered = false
     // Back and Forward are separate items, not an NSToolbarItemGroup: Customize Toolbar crashes on a group that is hidden.
-    case .viewerBack, .viewerForward, .viewerNewTab:
+    case .viewerBack, .viewerForward, .viewerNewTab, .viewerNextUnsaved:
       item = Self.button(identifier)
     default:
       return nil
@@ -95,6 +98,7 @@ final class ViewerToolbar: NSObject {
     case .viewerBack: (String(localized: .menuViewerBack), "chevron.left", #selector(Viewer.viewerBack(_:)))
     case .viewerForward: (String(localized: .menuViewerForward), "chevron.right", #selector(Viewer.viewerForward(_:)))
     case .viewerNewTab: (String(localized: .menuViewerNewTab), "plus", #selector(Viewer.newViewerTab(_:)))
+    case .viewerNextUnsaved: (String(localized: .menuViewerNextUnsaved), "pencil.circle", #selector(Viewer.showNextUnsavedViewerTab(_:)))
     default: (String(localized: .viewerTabs), "square.on.square", #selector(Viewer.newViewerTab(_:)))
     }
     let item = NSToolbarItem(itemIdentifier: identifier)
@@ -109,7 +113,9 @@ final class ViewerToolbar: NSObject {
 
   /// Shows the tabs and what the selection can do.
   private func apply() {
-    var shown: Set<NSToolbarItem.Identifier> = [.viewerTabs, .viewerNewTab]
+    var shown: Set<NSToolbarItem.Identifier> = [.viewerTabs, .viewerNewTab, .viewerNextUnsaved]
+
+    items[.viewerNextUnsaved]?.isEnabled = hasNextUnsaved
 
     switch content {
     case .tabs:
