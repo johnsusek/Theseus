@@ -849,6 +849,15 @@ struct TranscriptBuilderTests {
     ])
   }
 
+  @Test func commandRunMidTurnShowsAsItsOutput() throws {
+    let transcript = try transcript([
+      prompt("Go"), said("Working."),
+      prompt("<bash-input>date</bash-input><bash-stdout>Tue</bash-stdout><bash-stderr></bash-stderr>", at: "10:02:00")
+    ])
+
+    #expect(shapes(transcript, isLive: true) == ["prompt(Go)", "reply(Working.)", "shell(date | Tue)"])
+  }
+
   @Test func sentCommandRunShowsAsItsOutputUntilEchoed() throws {
     let transcript = try transcript([prompt("Go"), said("Done."), finished()])
     var builder = makeBuilder()

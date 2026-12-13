@@ -106,6 +106,8 @@ extension TranscriptBuilder {
 
     var prompt = prompt.unwrappedPrompt
 
+    if let run = ShellRun(prompt: prompt) { return .shell(command: run.command, output: run.output) }
+
     if let output = commandOutput(prompt) {
       guard !output.isEmpty else { return nil }
 
