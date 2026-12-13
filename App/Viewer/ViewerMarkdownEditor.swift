@@ -44,11 +44,17 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       }
     }
 
-    /// Hands a link to the host, but leaves wiki links and a plain `#anchor` to the engine, which scrolls to it.
+    /// Hands a link to the host, but leaves a plain `#anchor` to the engine, which scrolls to it. A `[[name]]` link is `name.md` beside
+    /// this file, as memory files link each other.
     private func follow(_ activation: MarkdownLinkActivation) -> Bool {
       let external = activation.modifierFlags.contains(.command)
 
-      if activation.kind == .wikiLink || (activation.destination.hasPrefix("#") && !external) { return false }
+      if activation.kind == .wikiLink {
+        onLink(SiblingWikiLinks.file(activation.destination, beside: documentId).absoluteString, external)
+        return true
+      }
+
+      if activation.destination.hasPrefix("#") && !external { return false }
 
       var destination = activation.destination
 
@@ -65,6 +71,7 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       configuration.textInsets.horizontal = max(margin, (width - TranscriptStyle.columnWidth) / 2)
       configuration.textInsets.vertical = margin
       configuration.services.images = ViewerMarkdownImages.Provider(images: images, revision: document.imageRevision)
+      configuration.services.wikiLinks = SiblingWikiLinks(document: documentId)
       return configuration
     }
   }
@@ -156,4 +163,16 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   }
 
   func reload(_ text: String) { document.text = text }
+}
+
+/// Makes a `[[name]]` link clickable when `name.md` sits beside the document. Only styling asks it, so the file's text never changes.
+private struct SiblingWikiLinks: WikiLinkResolver {
+  let document: String
+
+  static func file(_ name: String, beside document: String) -> URL { URL(filePath: document).deletingLastPathComponent().appending(path: name + ".md") }
+
+  func resolve(displayName: String, range: NSRange) -> WikiLinkResolution? {
+    let exists = FileManager.default.fileExists(atPath: Self.file(displayName, beside: document).path)
+    return WikiLinkResolution(id: displayName, exists: exists)
+  }
 }
