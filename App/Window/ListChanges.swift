@@ -47,16 +47,18 @@ extension NSOutlineView {
 
     let kept = Set(old.map(ObjectIdentifier.init))
 
+    // An open row is visited even when its own children stay, since a change further down still has to reach the outline.
     for item in new where kept.contains(ObjectIdentifier(item)) {
-      let before = oldChildren(item)
-      let after = newChildren(item)
-      guard !before.elementsEqual(after, by: ===) else { continue }
-
       if isItemExpanded(item) {
-        applyChildren(of: item, from: before, to: after, oldChildren: oldChildren, newChildren: newChildren, closed: &closed)
-      } else {
+        applyChildren(of: item, from: oldChildren(item), to: newChildren(item), oldChildren: oldChildren, newChildren: newChildren, closed: &closed)
+      } else if subtreeChanged(item, oldChildren: oldChildren, newChildren: newChildren) {
         closed.append(item)
       }
     }
+  }
+
+  private func subtreeChanged(_ item: AnyObject, oldChildren: (AnyObject?) -> [AnyObject], newChildren: (AnyObject?) -> [AnyObject]) -> Bool {
+    let after = newChildren(item)
+    return !oldChildren(item).elementsEqual(after, by: ===) || after.contains { subtreeChanged($0, oldChildren: oldChildren, newChildren: newChildren) }
   }
 }

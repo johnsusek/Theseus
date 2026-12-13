@@ -94,4 +94,55 @@ struct ListChangesTests {
       #expect(view?.alphaValue == 1)
     }
   }
+
+  /// Rows that move between open folders, and a folder that empties and fills again while open, end up where the model puts them.
+  @Test func outlineFollowsFoldersThatTradeAndRefillRows() {
+    let tree = Tree()
+    let outline = NSOutlineView(frame: NSRect(x: 0, y: 0, width: 200, height: 400))
+    let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name"))
+    outline.addTableColumn(column)
+    outline.outlineTableColumn = column
+    outline.dataSource = tree
+    outline.delegate = tree
+    let window = NSWindow(contentRect: NSRect(x: -6000, y: -6000, width: 200, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = outline
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+
+    let nodes = Dictionary(uniqueKeysWithValues: ["today", "older", "moving", "first", "second", "agent"].map { ($0, Tree.Node($0)) })
+    tree.roots = [nodes["today"]!, nodes["older"]!]
+    outline.reloadData()
+
+    // Each state names every folder's children; the outline should list them depth first with every folder open.
+    let states: [[String: [String]]] = [
+      ["today": ["first"], "older": ["moving", "second"], "moving": ["agent"]],
+      ["today": ["moving", "first"], "older": ["second"], "moving": ["agent"]],
+      ["today": ["first"], "older": ["second", "moving"], "moving": ["agent"]],
+      ["today": ["first"], "older": ["second", "moving"]],
+      ["today": ["first"], "older": ["second", "moving"], "moving": ["agent"]],
+      ["today": [], "older": ["second", "moving", "first"], "moving": ["agent"]],
+      ["today": ["first"], "older": ["second", "moving"], "moving": ["agent"]],
+    ]
+
+    func expandAll(_ items: [Tree.Node]) {
+      for item in items where tree.children[ObjectIdentifier(item)] != nil {
+        outline.expandItem(item)
+        expandAll(tree.children[ObjectIdentifier(item)]!)
+      }
+    }
+
+    func listed(_ items: [Tree.Node]) -> [String] { items.flatMap { [$0.name] + listed(tree.children[ObjectIdentifier($0)] ?? []) } }
+
+    for state in states {
+      let before = tree.children
+      let after = state.filter { !$0.value.isEmpty }.reduce(into: [ObjectIdentifier: [Tree.Node]]()) { $0[ObjectIdentifier(nodes[$1.key]!)] = $1.value.map { nodes[$0]! } }
+      let oldChildren = { (item: AnyObject?) -> [AnyObject] in (item as? Tree.Node).map { before[ObjectIdentifier($0)] ?? [] } ?? tree.roots }
+      let newChildren = { (item: AnyObject?) -> [AnyObject] in (item as? Tree.Node).map { tree.children[ObjectIdentifier($0)] ?? [] } ?? tree.roots }
+      outline.animateChildren(of: nil, oldChildren: oldChildren, newChildren: newChildren) { tree.children = after }
+      expandAll(tree.roots)
+      RunLoop.main.run(until: .now + 0.4)
+
+      #expect((0..<outline.numberOfRows).compactMap { (outline.item(atRow: $0) as? Tree.Node)?.name } == listed(tree.roots))
+    }
+  }
 }
