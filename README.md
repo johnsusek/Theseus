@@ -89,10 +89,10 @@ xcodebuild -project Theseus.xcodeproj -scheme TheseusTests -destination 'platfor
 
 The `TheseusTests` target covers the AppKit side: the transcript renderer, Markdown, the Viewer and the sidebar model. It runs without launching the app or a CLI.
 
-Logic that needs no UI framework lives in the `TheseusCore` and `Triggers` targets of `Packages/TheseusKit`, and its tests run without Xcode:
+SwiftPM runs all the package tests, including `ClaudeWorkspaceTests`.
 
 ```bash
-swift test --package-path Packages/TheseusKit --filter "TheseusCoreTests|TriggersTests"
+swift test --package-path Packages/TheseusKit
 ```
 
 ## License
