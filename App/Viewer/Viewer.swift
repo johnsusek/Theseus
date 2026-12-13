@@ -76,12 +76,7 @@ final class Viewer: NSObject {
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(sidebarListChanged), name: SessionSidebar.listChanged, object: nil)
     syncPins()
-
-    // A project with pinned tabs opens on the first of them instead of the start page.
-    if let first = store.pinned(in: conversation.project).first {
-      tabs.group.close(ViewerTabs.homeId)
-      tabs.group.select(first.id)
-    }
+    openOnPinned()
 
     // A closed Viewer can outlive its window while the conversation's process keeps running, so it stops following the window's servers.
     keepCurrent(self) { viewer in
@@ -298,7 +293,17 @@ final class Viewer: NSObject {
       if tabs.group.items.isEmpty { tabs.openHome() }
     }
 
+    // Every conversation saves the start page it opened with, which would come back beside the pins.
+    openOnPinned()
     save()
+  }
+
+  /// A project with pinned tabs opens on the first of them instead of a start page that is the only other tab.
+  private func openOnPinned() {
+    guard tabs.group.items.filter({ !$0.isPinned }).map(\.id) == [ViewerTabs.homeId], let first = store.pinned(in: conversation.project).first else { return }
+
+    tabs.group.close(ViewerTabs.homeId)
+    tabs.group.select(first.id)
   }
 
   /// Saves the pinned tabs for the project's Viewers, and the session's other tabs with what was opened. A blank page's tab is not kept.
