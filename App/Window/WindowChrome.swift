@@ -224,7 +224,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.label = title
     item.toolTip = title
     item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)
-    item.isNavigational = true
     item.target = host
     item.action = #selector(ProjectWindowController.showNextUnread(_:))
     keepCurrent(item) { [weak host] item in
