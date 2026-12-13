@@ -1,0 +1,6 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {"label": "install", "type": "process", "command": "${workspaceFolder}/scripts/install.sh"}
+  ]
+}
