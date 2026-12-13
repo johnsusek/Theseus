@@ -33,7 +33,7 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
     let recent = Date.now.addingTimeInterval(-15 * 60)
     let rank = { (mark: StatusMark?) in mark?.rawValue ?? StatusMark.allCases.count }
     let groups: [Group] = host.app.workspace.projects.compactMap { project in
-      let sessions = project.sessions.filter { !$0.isArchived && $0.agentRoot == nil }.compactMap { session -> (session: Session, mark: StatusMark?)? in
+      let sessions = project.sessions.filter { !$0.isArchived && $0.agent == nil }.compactMap { session -> (session: Session, mark: StatusMark?)? in
         let mark = StatusMark(session)
         // A blank conversation the app opened is not activity.
         let isRecent = session.lastActive > recent && (session.live == nil || session.lastTurnStartedAt != nil)
@@ -48,7 +48,7 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
   }
 
   private func showCount() {
-    let marks = host.app.workspace.projects.flatMap(\.sessions).filter { !$0.isArchived && $0.agentRoot == nil }.compactMap(StatusMark.init)
+    let marks = host.app.workspace.projects.flatMap(\.sessions).filter { !$0.isArchived && $0.agent == nil }.compactMap(StatusMark.init)
     let summary = String(localized: .toolbarStatusSessionsCount(count: marks.count))
     item.image = badgedImage(marks.count, color: marks.min { $0.rawValue < $1.rawValue }?.color, label: summary)
     item.toolTip = marks.isEmpty ? item.label : summary
