@@ -4170,6 +4170,17 @@
         }
       }
     },
+    "viewer.reviewChanges": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review Changes"
+          }
+        }
+      }
+    },
     "viewer.saveAllFiles": {
       "extractionState": "manual",
       "localizations": {
