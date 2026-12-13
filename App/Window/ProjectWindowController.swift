@@ -26,7 +26,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// The Viewer above the conversation instead of at its right.
   var stacksViewer: Bool {
     get { split.slot.viewerSplit.isStacked }
-    set { split.slot.viewerSplit.isStacked = newValue }
+    set {
+      split.slot.viewerSplit.isStacked = newValue
+      chrome?.showViewerLayout()
+    }
   }
   var files: FileSidebar? { split.container?.files }
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
@@ -116,10 +119,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if !isQuick { keepCurrent(self) { $0.refreshSidebar() } }
     retitle()
     NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
-    inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
+    inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel, .flagsChanged]) { [weak self] event in
       // Local monitors run on the main thread.
       nonisolated(unsafe) let incoming = event
-      let handled = MainActor.assumeIsolated { self?.navigate(incoming) ?? false }
+      let handled = MainActor.assumeIsolated {
+        guard incoming.type != .flagsChanged else {
+          self?.chrome?.showViewerLayout()
+          return false
+        }
+
+        return self?.navigate(incoming) ?? false
+      }
       return handled ? nil : event
     }
   }
@@ -645,10 +655,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     app.saveWindows()
     current?.windowActiveChanged()
     current?.markReadIfShown()
+    chrome?.showViewerLayout()
   }
 
   func windowDidResignMain(_ notification: Notification) {
     current?.windowActiveChanged()
+    chrome?.showViewerLayout()
   }
 
   /// What a relaunch needs to open the window again as it is now.
