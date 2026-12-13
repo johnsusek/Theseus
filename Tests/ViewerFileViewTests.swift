@@ -67,6 +67,39 @@ struct ViewerFileViewTests {
     }
   }
 
+  @Test func pinnedFilesShareTheirDraftAcrossViews() throws {
+    try withViewer { first, folder in
+      let file = folder.appending(path: "notes")
+      try Data("original".utf8).write(to: file)
+      let shared = ViewerSharedEditors()
+      let second = ViewerFileView()
+      defer { second.stop() }
+
+      for view in [first, second] {
+        view.shared = shared
+        view.isShared = { _ in true }
+      }
+
+      first.show(file)
+      let editor = try #require(first.focusView as? NSTextView)
+      editor.insertText("local", replacementRange: NSRange(location: 0, length: 8))
+      second.show(file)
+
+      #expect(second.focusView === editor)
+      #expect(second.dirtyDraftURL(at: file) == file)
+      #expect(first.dirtyDraftURLs.isEmpty)
+      #expect(shared.dirtyDraftURLs == [file])
+
+      first.unshare(file)
+      #expect(first.dirtyDraftURLs == [file])
+      #expect(second.dirtyDraftURL(at: file) == nil)
+
+      first.isShared = { _ in false }
+      first.share(file)
+      #expect(shared.dirtyDraftURLs == [file])
+    }
+  }
+
   @Test func showsReadOnlyTextAndUsesQuickLookForBinaryFiles() throws {
     try withViewer { view, folder in
       let text = folder.appending(path: "read-only.txt")

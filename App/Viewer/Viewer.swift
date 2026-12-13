@@ -70,6 +70,8 @@ final class Viewer: NSObject {
     // A new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }
     conversation.connectSidebar(to: fileActions)
+    viewController.fileView.shared = conversation.app.sharedEditors(for: conversation.project)
+    viewController.fileView.isShared = { [unowned self] url in store.pinned(in: conversation.project).contains { $0.id == ViewerItems.fileId(url) } }
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(sidebarListChanged), name: SessionSidebar.listChanged, object: nil)
@@ -168,6 +170,8 @@ final class Viewer: NSObject {
 
     for (index, entry) in pinned.enumerated() {
       itemHistory.setPlace(entry)
+
+      if let url = item(entry.id)?.fileURL { viewController.fileView.share(url) }
 
       if !tabs.contains(entry.id) { tabs.group.open(tabItem(entry.id, pinned: true), selecting: false) }
 
@@ -392,9 +396,19 @@ final class Viewer: NSObject {
 
   private func applyTabs(_ next: ViewerTabs) {
     let removed = tabs.group.items.map(\.id).filter { !next.contains($0) }
+    let wasPinned = Set(tabs.group.items.filter(\.isPinned).map(\.id))
+    let isPinned = Set(next.group.items.filter(\.isPinned).map(\.id))
     tabs = next
 
     for id in removed { releaseTabContents(id) }
+
+    for id in isPinned.subtracting(wasPinned) {
+      if let url = item(id)?.fileURL { viewController.fileView.share(url) }
+    }
+
+    for id in wasPinned.subtracting(isPinned) where next.contains(id) {
+      if let url = item(id)?.fileURL { viewController.fileView.unshare(url) }
+    }
 
     update()
   }
@@ -456,7 +470,7 @@ final class Viewer: NSObject {
 
   // MARK: File drafts
 
-  var hasUnsavedFileDrafts: Bool { viewController.fileView.hasDirtyDrafts }
+  var hasUnsavedFileDrafts: Bool { !viewController.fileView.dirtyDraftURLs.isEmpty }
 
   func confirmClosingFileDrafts(in window: NSWindow?) async -> Bool {
     await viewController.confirmClosingFileDrafts(in: window)

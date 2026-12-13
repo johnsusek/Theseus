@@ -638,7 +638,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
 
     guard !isConfirmingClose else { return false }
-    guard conversations.contains(where: { $0.viewer.hasUnsavedFileDrafts }) else { return true }
+    guard conversations.contains(where: { $0.viewer.hasUnsavedFileDrafts }) || !closingSharedDrafts(isQuitting: false).isEmpty else { return true }
 
     isConfirmingClose = true
     Task {
@@ -648,9 +648,25 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
         guard await conversation.viewer.confirmClosingFileDrafts(in: sender) else { return }
       }
 
+      guard await confirmClosingSharedDrafts(in: sender, isQuitting: false) else { return }
+
       sender.close()
     }
     return false
+  }
+
+  /// The pinned files' unsaved edits, which close with the project's last window.
+  private func closingSharedDrafts(isQuitting: Bool) -> [URL] {
+    guard isQuitting || !app.windows.contains(where: { $0 !== self && $0.project == project }) else { return [] }
+
+    return app.sharedEditors(for: project).dirtyDraftURLs
+  }
+
+  func confirmClosingSharedDrafts(in window: NSWindow?, isQuitting: Bool) async -> Bool {
+    let drafts = closingSharedDrafts(isQuitting: isQuitting)
+    guard !drafts.isEmpty, let viewer = current?.viewer else { return true }
+
+    return await viewer.viewController.confirmClosingFileDrafts(drafts, in: window)
   }
 
   /// Every conversation closes with the window. One that has run a turn keeps its process; one that never sent a prompt is discarded.

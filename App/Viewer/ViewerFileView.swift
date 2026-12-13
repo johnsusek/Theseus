@@ -12,20 +12,35 @@ extension ViewerSourceView: ViewerEditorView {
   var editingText: NSTextView? { textView }
 }
 
-/// Shows the selected file and keeps each open editor's draft, selection and undo history.
+/// One file's draft and the editor that shows it.
+@MainActor package final class ViewerFileEditor {
+  let draft: ViewerFileDraft
+  let view: any ViewerEditorView
+  var hasConflict = false
+
+  init(draft: ViewerFileDraft, view: any ViewerEditorView) {
+    self.draft = draft
+    self.view = view
+  }
+}
+
+/// The editors of a project's pinned files. Every Viewer of the project shows the same editor, so its unsaved text, selection and undo
+/// history follow the file from conversation to conversation.
+@MainActor package final class ViewerSharedEditors {
+  static let changed = Notification.Name("ViewerSharedEditorsChanged")
+  var editors: [String: ViewerFileEditor] = [:]
+
+  package var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }
+
+  package init() {}
+
+  func post() { NotificationCenter.default.post(name: Self.changed, object: self) }
+}
+
+/// Shows the selected file and keeps each open editor's draft, selection and undo history. A pinned file's editor lives in the
+/// project's shared editors instead of this view's own.
 package final class ViewerFileView: NSView {
   private static let markdownExtensions: Set = ["md", "markdown", "mdown", "mkd"]
-
-  private final class Editor {
-    let draft: ViewerFileDraft
-    let view: any ViewerEditorView
-    var hasConflict = false
-
-    init(draft: ViewerFileDraft, view: any ViewerEditorView) {
-      self.draft = draft
-      self.view = view
-    }
-  }
 
   private var url: URL?
   package var onChange: (URL) -> Void = { _ in }
@@ -34,7 +49,17 @@ package final class ViewerFileView: NSView {
   package var menuItems: () -> [NSMenuItem] = { [] }
   private let quickLook = ViewerQuickLookView()
   private lazy var readOnlySource = sourceView()
-  private var editors: [String: Editor] = [:]
+  private var editors: [String: ViewerFileEditor] = [:]
+  /// Set once by the Viewer, before any file shows.
+  package var shared = ViewerSharedEditors() {
+    didSet {
+      NotificationCenter.default.removeObserver(self, name: ViewerSharedEditors.changed, object: nil)
+      NotificationCenter.default.addObserver(self, selector: #selector(sharedChanged), name: ViewerSharedEditors.changed, object: shared)
+    }
+  }
+  /// Whether a file's editor belongs in the shared editors.
+  package var isShared: (URL) -> Bool = { _ in false }
+  private var keyWatch: NSObjectProtocol?
   private var shown: NSView?
   private let placeholder = ViewerPlaceholder()
   private lazy var conflict = conflictLabel()
@@ -43,18 +68,63 @@ package final class ViewerFileView: NSView {
   private var diffing: Task<Void, Never>?
   private var isMissing = false
 
-  private var editor: Editor? { url.flatMap { editors[editorKey(for: $0)] } }
+  private var editor: ViewerFileEditor? { url.flatMap(editor(at:)) }
   package var focusView: NSView { (shown as? any ViewerEditorView)?.editingText ?? shown ?? self }
   package var isEditing: Bool { editor != nil }
-  package var hasDirtyDrafts: Bool { editors.values.contains { $0.draft.isDirty } }
+  /// Unsaved edits in this view's own or the shared editors, which its tabs mark.
+  package var hasDirtyDrafts: Bool { (Array(editors.values) + shared.editors.values).contains { $0.draft.isDirty } }
+  /// Unsaved edits only this view holds, which its conversation asks about before closing. The shared ones outlive it.
   package var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }
 
   private func editorKey(for url: URL) -> String { url.standardizedFileURL.path }
 
+  private func editor(at url: URL) -> ViewerFileEditor? {
+    let key = editorKey(for: url)
+
+    return editors[key] ?? shared.editors[key]
+  }
+
+  private func removeEditor(at url: URL) {
+    let key = editorKey(for: url)
+
+    if editors.removeValue(forKey: key) == nil, shared.editors.removeValue(forKey: key) != nil { shared.post() }
+  }
+
   package func dirtyDraftURL(at url: URL?) -> URL? {
-    guard let url, let editor = editors[editorKey(for: url)], editor.draft.isDirty else { return nil }
+    guard let url, let editor = editor(at: url), editor.draft.isDirty else { return nil }
 
     return editor.draft.url
+  }
+
+  /// A file that was pinned takes this view's editor into the shared ones, unless another conversation's is there already.
+  package func share(_ url: URL) {
+    let key = editorKey(for: url)
+    guard shared.editors[key] == nil, let editor = editors.removeValue(forKey: key) else { return }
+
+    shared.editors[key] = editor
+    shared.post()
+  }
+
+  /// A file this view unpinned takes the shared editor back as its own, so its unsaved edits stay with the tab.
+  package func unshare(_ url: URL) {
+    let key = editorKey(for: url)
+    guard let editor = shared.editors.removeValue(forKey: key) else { return }
+
+    editors[key] = editor
+    shared.post()
+  }
+
+  @objc private func sharedChanged() {
+    updateConflict()
+    onDraftChange()
+  }
+
+  /// A dirty state change goes to every view that shows a shared editor.
+  private func draftChanged(_ editor: ViewerFileEditor) {
+    if shared.editors.values.contains(where: { $0 === editor }) { return shared.post() }
+
+    updateConflict()
+    onDraftChange()
   }
 
   package func dirtyDraftURLs(at urls: some Sequence<URL>) -> [URL] {
@@ -90,7 +160,8 @@ package final class ViewerFileView: NSView {
 
   /// Shows `url`, and follows it on disk. A file already showing stays as it is.
   package func show(_ url: URL) {
-    guard url != self.url || isMissing != !FileManager.default.fileExists(atPath: url.path) else { return }
+    let lostEditor = shown.map { $0.superview !== self } ?? false
+    guard url != self.url || isMissing != !FileManager.default.fileExists(atPath: url.path) || lostEditor else { return }
 
     reloading?.cancel()
     self.url = url
@@ -102,7 +173,7 @@ package final class ViewerFileView: NSView {
   package func reload(discardingDraft: Bool = false) {
     guard let url else { return }
 
-    if discardingDraft { editors.removeValue(forKey: editorKey(for: url)) }
+    if discardingDraft { removeEditor(at: url) }
 
     load(keepingScroll: true)
     watchFile()
@@ -126,32 +197,32 @@ package final class ViewerFileView: NSView {
       view = source
     }
 
-    let editor = Editor(draft: draft, view: view)
+    let editor = ViewerFileEditor(draft: draft, view: view)
 
-    view.onEdit = { [weak self, weak editor] text in
-      guard let self, let editor else { return }
+    // A shared editor outlives the view that made it, so its edits report to whichever view shows it.
+    view.onEdit = { [weak editor, weak view] text in
+      guard let editor, let files = view?.superview as? ViewerFileView else { return }
 
       let wasDirty = editor.draft.isDirty
       editor.draft.text = text
 
-      if editor.draft.isDirty != wasDirty {
-        updateConflict()
-        onDraftChange()
-      }
+      if editor.draft.isDirty != wasDirty { files.draftChanged(editor) }
     }
-    editors[editorKey(for: url)] = editor
+
+    if isShared(url) { shared.editors[editorKey(for: url)] = editor } else { editors[editorKey(for: url)] = editor }
+
     display(view)
   }
 
   package func saveDraft(at url: URL) throws {
-    guard let editor = editors[editorKey(for: url)], editor.draft.isDirty else { return }
+    guard let editor = editor(at: url), editor.draft.isDirty else { return }
 
     do {
       try editor.draft.save()
     } catch {
       if (error as? ViewerFileDraft.Failure) == .changedOnDisk {
         editor.hasConflict = true
-        updateConflict()
+        draftChanged(editor)
       }
 
       throw error
@@ -162,19 +233,19 @@ package final class ViewerFileView: NSView {
 
     if editor === self.editor { watchFile() }
 
-    updateConflict()
     onChange(editor.draft.url)
-    onDraftChange()
+    draftChanged(editor)
   }
 
   package func closeDraft(at url: URL) {
-    let key = editorKey(for: url)
-    editors.removeValue(forKey: key)
-    guard self.url.map(editorKey(for:)) == key else { return }
+    removeEditor(at: url)
+    guard self.url.map(editorKey(for:)) == editorKey(for: url) else { return }
 
     self.url = nil
     stop()
-    shown?.removeFromSuperview()
+
+    if shown?.superview === self { shown?.removeFromSuperview() }
+
     shown = nil
   }
 
@@ -223,9 +294,9 @@ package final class ViewerFileView: NSView {
 
         editor.hasConflict = false
 
-        if !editor.draft.isDirty, !editor.draft.isWritable { editors.removeValue(forKey: editorKey(for: url)) }
+        if !editor.draft.isDirty, !editor.draft.isWritable { removeEditor(at: url) }
       } catch {
-        if editor.draft.isDirty { editor.hasConflict = true } else { editors.removeValue(forKey: editorKey(for: url)) }
+        if editor.draft.isDirty { editor.hasConflict = true } else { removeEditor(at: url) }
       }
     }
 
@@ -273,11 +344,13 @@ package final class ViewerFileView: NSView {
   private func display(_ view: NSView) {
     if let source = view as? ViewerSourceView, let url { markChanges(in: source, of: url) }
 
-    guard shown !== view else { return }
+    guard shown !== view || view.superview !== self else { return }
 
     if shown === quickLook { quickLook.clear() }
 
-    shown?.removeFromSuperview()
+    // A shared editor another view took is no longer this view's to remove.
+    if shown !== view, shown?.superview === self { shown?.removeFromSuperview() }
+
     shown = view
     addSubview(view, positioned: .below, relativeTo: conflict)
     needsLayout = true
@@ -305,6 +378,27 @@ package final class ViewerFileView: NSView {
 
     let margin = shown === quickLook ? 16.0 : 0
     shown.frame = NSRect(x: margin, y: margin, width: max(area.width - margin * 2, 0), height: max(area.height - margin * 2, 0))
+  }
+
+  /// A window that comes forward takes back the shared editor it shows from another window of the project.
+  package override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+
+    if let keyWatch { NotificationCenter.default.removeObserver(keyWatch) }
+
+    keyWatch = nil
+    guard let window else { return }
+
+    keyWatch = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.reclaim() }
+    }
+  }
+
+  private func reclaim() {
+    guard let shown, shown.superview !== self, !isHiddenOrHasHiddenAncestor else { return }
+
+    display(shown)
+    updateConflict()
   }
 
   package func stop() {
