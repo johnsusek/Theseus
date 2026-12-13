@@ -165,12 +165,14 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
   }
 }
 
-/// Finder's icon for `folder`, custom icons included, read once per folder.
+/// Finder's icon for `folder`, custom icons included, read once per folder. A project path can be a symlink, such as `/tmp` for
+/// `/private/tmp`, so the icon comes from the real folder rather than showing the alias arrow.
 @MainActor
 func folderIcon(_ folder: URL) -> NSImage {
   if let icon = folderIcons[folder.path] { return icon }
 
-  let icon = NSWorkspace.shared.icon(forFile: folder.path)
+  let real = (try? folder.resourceValues(forKeys: [.canonicalPathKey]))?.canonicalPath ?? folder.path
+  let icon = NSWorkspace.shared.icon(forFile: real)
   folderIcons[folder.path] = icon
   return icon
 }
