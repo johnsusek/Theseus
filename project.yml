@@ -87,8 +87,6 @@ targets:
     platform: macOS
     sources:
       - path: App
-      # The agent reads its strings from the enclosing app bundle.
-      - path: Agent/Agent.xcstrings
       # The trigger agent's launchd plist, which SMAppService registers from the bundle.
       - path: Agent/net.johnsolo.Theseus.agent.plist
         buildPhase:
@@ -96,12 +94,31 @@ targets:
             destination: wrapper
             subpath: Contents/Library/LaunchAgents
     # The generated symbols resolve the table in the bundle that links TheseusUI.
-    postCompileScripts: &componentResources
-      - name: Copy Components localization
+    postCompileScripts:
+      - &componentResources
+        name: Copy Components localization
         inputFiles:
           - $(CONFIGURATION_TEMP_DIR)/TheseusUI.build/en.lproj/Components.strings
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/en.lproj/Components.strings
+        script: |
+          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+      - &widgetResources
+        name: Copy Widgets localization
+        inputFiles:
+          - $(CONFIGURATION_TEMP_DIR)/WidgetViews.build/en.lproj/Widgets.strings
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/en.lproj/Widgets.strings
+        script: |
+          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+      # The agent runs inside the app bundle and resolves its table there.
+      - name: Copy Agent localization
+        inputFiles:
+          - $(CONFIGURATION_TEMP_DIR)/TheseusAgent.build/en.lproj/Agent.strings
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/en.lproj/Agent.strings
         script: |
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
           cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
@@ -204,6 +221,9 @@ targets:
           - "*.plist"
           - "*.entitlements"
           - Views
+          - Widgets.xcstrings
+    postCompileScripts:
+      - *widgetResources
     dependencies:
       - target: WidgetViews
       - package: TheseusKit
@@ -236,8 +256,9 @@ targets:
       - path: Tests
       # The transcript helpers the package tests use too.
       - path: Packages/TheseusKit/Tests/TheseusCoreTests/Support.swift
-      - path: DesktopWidgets/Widgets.xcstrings
-    postCompileScripts: *componentResources
+    postCompileScripts:
+      - *componentResources
+      - *widgetResources
     dependencies:
       - target: TheseusUI
       - target: WidgetViews

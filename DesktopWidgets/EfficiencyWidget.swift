@@ -10,14 +10,14 @@ struct EfficiencyWidget: Widget {
         if let section = entry.snapshot?.efficiency {
           EfficiencyEntryView(section: section)
         } else {
-          Label(String(localized: .Widgets.widgetUnavailable), systemImage: "chart.bar.xaxis").font(.callout).foregroundStyle(.secondary)
+          Label(String(localized: EfficiencyWidgetStrings.unavailable), systemImage: "chart.bar.xaxis").font(.callout).foregroundStyle(.secondary)
         }
       }
       .containerBackground(.fill.tertiary, for: .widget)
       .widgetURL(URL(string: "theseus://stats"))
     }
-    .configurationDisplayName(LocalizedStringResource.Widgets.widgetEfficiencyTitle)
-    .description(LocalizedStringResource.Widgets.widgetEfficiencyDescription)
+    .configurationDisplayName(EfficiencyWidgetStrings.title)
+    .description(EfficiencyWidgetStrings.description)
     .supportedFamilies([.systemMedium, .systemLarge])
   }
 }
