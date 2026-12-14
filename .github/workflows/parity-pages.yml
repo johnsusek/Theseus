@@ -3,7 +3,18 @@ name: Parity dashboard
 on:
   push:
     branches: [main]
+    paths: &dashboard-inputs
+      - '.github/workflows/parity-pages.yml'
+      - 'dashboard/**'
+      - 'scripts/parity-dashboard'
+      - 'scripts/parity_dashboard/**'
+      - 'scripts/official_scan/report.py'
+      - 'Tests/Fixtures/official-classification.json'
+      - 'Tests/Fixtures/official-snapshot.json'
+      - 'docs/parity.svg'
+      - 'App/AppIcon.icon/Assets/labyrinth.svg'
   pull_request:
+    paths: *dashboard-inputs
   workflow_dispatch:
 
 permissions:
