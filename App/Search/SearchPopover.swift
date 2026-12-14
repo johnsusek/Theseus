@@ -99,7 +99,7 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
   private func showPopover() {
     guard !popover.isShown, !host.showsSearchList, item.searchField.window != nil else { return }
 
-    popover.show(relativeTo: item.searchField.bounds, of: item.searchField, preferredEdge: .minY)
+    popover.show(relativeTo: item.searchField.bounds, of: item.searchField, preferredEdge: item.searchField.isFlipped ? .maxY : .minY)
   }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {

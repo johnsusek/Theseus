@@ -422,7 +422,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
         list.note = GeneralSettings.shared.promptSuggestions && meter.isNearLimit ? String(localized: .planUsageSuggestionsPaused) : nil
       }
 
-      popover.show(relativeTo: gauge.bounds, of: gauge, preferredEdge: .minY)
+      popover.show(relativeTo: gauge.bounds, of: gauge, preferredEdge: gauge.isFlipped ? .maxY : .minY)
       Task { await current?.session?.live?.readPlanUsage() }
     }
   }
