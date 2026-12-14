@@ -129,10 +129,10 @@ final class DecoratedFragment: NSTextLayoutFragment {
     context.addPath(CGPath(roundedRect: clip, cornerWidth: radius, cornerHeight: radius, transform: nil))
     context.clip()
 
-    if let tint = tints[fill].map({ appearance.isActive ? $0 : .secondaryLabelColor }) {
-      context.setFillColor(tint.withAlphaComponent(0.16).cgColor)
+    if let tint = tints[fill] {
+      context.setFillColor(appearance.isActive ? tint.withAlphaComponent(0.16).cgColor : NSColor.quaternarySystemFill.cgColor)
       context.fill(slice)
-      context.setFillColor(tint.cgColor)
+      context.setFillColor(appearance.isActive ? tint.cgColor : NSColor.secondaryLabelColor.cgColor)
       context.fill(CGRect(x: slice.minX, y: slice.minY, width: 3, height: slice.height))
     } else {
       context.setFillColor(NSColor.tertiarySystemFill.cgColor)

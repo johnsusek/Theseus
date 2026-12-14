@@ -140,11 +140,9 @@ final class PermissionCardView: NSView, CardContent, ActiveAppearing {
   /// An orange wash and border, gray in an inactive window.
   override func draw(_ dirtyRect: NSRect) {
     let outline = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
-    let tint = isActive ? NSColor.systemOrange : NSColor.secondaryLabelColor
-
-    tint.withAlphaComponent(0.06).setFill()
+    (isActive ? NSColor.systemOrange.withAlphaComponent(0.06) : .quaternarySystemFill).setFill()
     outline.fill()
-    tint.withAlphaComponent(0.5).setStroke()
+    (isActive ? NSColor.systemOrange.withAlphaComponent(0.5) : .separatorColor).setStroke()
     outline.stroke()
   }
 
