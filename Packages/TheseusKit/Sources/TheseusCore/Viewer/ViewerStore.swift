@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a conversation's Viewer keeps across launches: its visibility, what the user opened, and its tabs.
-public struct ViewerState: Codable, Equatable {
+public struct ViewerState: Codable, Equatable, Sendable {
   public var opened: [ViewerEntry] = []
   /// The open tabs in order, the start page's by its id alone.
   public var tabs: [ViewerEntry] = []
@@ -26,6 +26,9 @@ public final class ViewerStore {
   public static let tabsChanged = Notification.Name("ViewerTabsChanged")
   private let file: URL
   private var states: [String: ViewerState] = [:]
+  private var scheduledWrite: Task<Void, Never>?
+  private var diskWrite: Task<Void, Never>?
+  private var revision = 0
 
   public init(directory: URL) {
     file = directory.appending(path: "viewer-tabs.json")
@@ -49,7 +52,7 @@ public final class ViewerStore {
       guard newValue != states[session] else { return }
 
       states[session] = newValue
-      write(states, to: file)
+      scheduleWrite()
       NotificationCenter.default.post(name: Self.tabsChanged, object: self)
     }
   }
@@ -60,10 +63,52 @@ public final class ViewerStore {
 
     state.isShown = shown
     states[session] = state
-    write(states, to: file)
+    scheduleWrite()
   }
 
-  private func write(_ value: some Encodable, to url: URL) {
+  private func scheduleWrite() {
+    revision += 1
+    guard scheduledWrite == nil else { return }
+
+    scheduledWrite = Task { [weak self] in
+      do {
+        try await Task.sleep(for: .milliseconds(350))
+      } catch {
+        return
+      }
+
+      guard !Task.isCancelled, let self else { return }
+
+      scheduledWrite = nil
+      writeSnapshot()
+    }
+  }
+
+  /// Writes the latest state and waits for any earlier write before quitting.
+  public func flush() async {
+    while true {
+      let revision = revision
+
+      if let scheduledWrite {
+        scheduledWrite.cancel()
+        self.scheduledWrite = nil
+        writeSnapshot()
+      }
+
+      await diskWrite?.value
+      if revision == self.revision { return }
+    }
+  }
+
+  private func writeSnapshot() {
+    let previous = diskWrite
+    diskWrite = Task.detached(priority: .utility) { [states, file] in
+      await previous?.value
+      Self.write(states, to: file)
+    }
+  }
+
+  private nonisolated static func write(_ value: [String: ViewerState], to url: URL) {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
 
