@@ -57,9 +57,6 @@ enum SidebarKind: Int, CaseIterable {
 
   var hasFilterBar: Bool { self != .servers && self != .search && self != .info }
 
-  /// The magnifying glass and the rack have no filled form, so they stay as they are and only take the accent color.
-  var selectedSymbol: String { self == .search || self == .servers ? symbol : symbol + ".fill" }
-
   var title: String {
     switch self {
     case .sessions: String(localized: SidebarSection.sessionsTitle)
@@ -82,7 +79,7 @@ final class SidebarActivation {
   init(_ kind: SidebarKind) { self.kind = kind }
 }
 
-/// A project window's sidebar: borderless icon buttons for sessions, files, triggers, memories, artifacts, servers, search results or project info, as Xcode picks its
+/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, artifacts, servers, search results or project info, as Xcode picks its
 /// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Servers, Search and Info lists
 /// have no filter bar: launch.json's servers come in handfuls, the toolbar's search field is Search's query, and Info is read top to bottom, with type-select for its longer lists.
 final class SidebarContainer: NSViewController {
@@ -102,9 +99,7 @@ final class SidebarContainer: NSViewController {
   private var isShown = false
   private var activation: SidebarActivation?
   var visibleKind: SidebarKind? { activation?.kind }
-  private let picker = NSStackView()
-  /// How many files have uncommitted changes, over the files button's folder.
-  private let filesBadge = PickerBadge()
+  private let picker = NSSegmentedControl()
   private let filterBar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)))
   /// Where the lists go: down to the filter bar, or to the bottom edge while the bar is hidden.
   private let lists = NSLayoutGuide()
@@ -128,23 +123,21 @@ final class SidebarContainer: NSViewController {
 
   override func loadView() {
     view = NSView()
-    picker.spacing = 0
-    picker.distribution = .fillEqually
+    picker.trackingMode = .selectOne
+    picker.controlSize = .small
+    picker.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
+    picker.segmentDistribution = .fillEqually
+
+    if #available(macOS 27, *) { picker.role = .tabs }
+
+    picker.segmentCount = SidebarKind.allCases.count
+    picker.target = self
+    picker.action = #selector(pick(_:))
     picker.translatesAutoresizingMaskIntoConstraints = false
 
     for kind in SidebarKind.allCases {
-      let button = SymbolButton(symbol: kind.symbol, label: kind.title, target: self, action: #selector(pick(_:)))
-      button.tag = kind.rawValue
-      button.toolTip = withShortcut(kind.title, #selector(ProjectSplitController.showSidebarKind(_:)), tag: kind.rawValue)
-      // Equal frames, so each takes clicks across the same rect whatever its symbol's size. They narrow to fit a narrow sidebar.
-      let width = button.widthAnchor.constraint(equalToConstant: 34)
-      width.priority = .defaultHigh
-      width.isActive = true
-      button.widthAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
-      button.heightAnchor.constraint(equalToConstant: 20).isActive = true
-      picker.addArrangedSubview(button)
-
-      if kind == .files { badge(button) }
+      picker.setImage(NSImage(systemSymbolName: kind.symbol, accessibilityDescription: kind.title), forSegment: kind.rawValue)
+      picker.setToolTip(withShortcut(kind.title, #selector(ProjectSplitController.showSidebarKind(_:)), tag: kind.rawValue), forSegment: kind.rawValue)
     }
 
     filterBar.translatesAutoresizingMaskIntoConstraints = false
@@ -164,8 +157,8 @@ final class SidebarContainer: NSViewController {
 
     NSLayoutConstraint.activate([
       picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
-      picker.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-      picker.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 8),
+      picker.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
+      picker.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
       lists.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
       lists.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       lists.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -175,36 +168,6 @@ final class SidebarContainer: NSViewController {
     ])
     showKind()
     keepCurrent(self) { $0.followFilterBar() }
-    keepCurrent(self) {
-      $0.filesBadge.count = $0.files.git.paths.count
-      $0.showKind()
-    }
-  }
-
-  /// Hangs the badge off the folder's top right corner, overlapping it a little. The folder is centered in the button.
-  private func badge(_ button: NSButton) {
-    let folder = NSImage(systemSymbolName: SidebarKind.files.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(Self.symbolConfig)?.size ?? .zero
-    filesBadge.translatesAutoresizingMaskIntoConstraints = false
-    button.addSubview(filesBadge)
-    NSLayoutConstraint.activate([
-      filesBadge.leadingAnchor.constraint(equalTo: button.centerXAnchor, constant: folder.width / 2 - 10),
-      filesBadge.bottomAnchor.constraint(equalTo: button.centerYAnchor, constant: 8.5 - folder.height / 2)
-    ])
-  }
-
-  /// Clears the folder under the badge, so the sidebar shows through it whatever is behind the window. Matches the frame `badge(_:)` sets.
-  private func knockOutBadge(_ folder: NSImage) -> NSImage {
-    guard filesBadge.count > 0 else { return folder }
-
-    let width = filesBadge.intrinsicContentSize.width
-    let image = NSImage(size: folder.size, flipped: false) { rect in
-      folder.draw(in: rect)
-      NSGraphicsContext.current?.compositingOperation = .destinationOut
-      NSBezierPath(roundedRect: NSRect(x: rect.width - 10, y: rect.height - 8.5, width: width, height: 14), xRadius: 7, yRadius: 7).fill()
-      return true
-    }
-    image.accessibilityDescription = folder.accessibilityDescription
-    return image
   }
 
   private func list(for kind: SidebarKind) -> NSViewController {
@@ -239,8 +202,8 @@ final class SidebarContainer: NSViewController {
     (shows ? listsAboveBar : listsToEdge).isActive = true
   }
 
-  @objc private func pick(_ sender: NSButton) {
-    guard let picked = SidebarKind(rawValue: sender.tag) else { return }
+  @objc private func pick(_ sender: NSSegmentedControl) {
+    guard let picked = SidebarKind(rawValue: sender.selectedSegment) else { return }
 
     show(picked)
   }
@@ -278,22 +241,8 @@ final class SidebarContainer: NSViewController {
     }
   }
 
-  private static let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
-
   private func showKind() {
-    for case let button as NSButton in picker.arrangedSubviews {
-      guard let buttonKind = SidebarKind(rawValue: button.tag) else { continue }
-
-      let selected = buttonKind == kind
-      button.setAccessibilityValue(selected)
-      let color: NSColor = selected ? .controlAccentColor : .secondaryLabelColor
-      // The accessory bar bezel ignores contentTintColor, so the color goes in the symbol.
-      let image = NSImage(systemSymbolName: selected ? buttonKind.selectedSymbol : buttonKind.symbol, accessibilityDescription: buttonKind.title)?.withSymbolConfiguration(Self.symbolConfig.applying(.init(paletteColors: [color])))
-      button.image = buttonKind == .files ? image.map(knockOutBadge) : image
-    }
-
-    filesBadge.selected = kind == .files
-
+    picker.selectedSegment = kind.rawValue
     let next = isShown ? kind : nil
     guard visibleKind != next else { return }
 
