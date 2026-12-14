@@ -5,15 +5,15 @@ public struct ViewerState: Codable, Equatable, Sendable {
   public var opened: [ViewerEntry] = []
   /// The open tabs in order, the start page's by its id alone.
   public var tabs: [ViewerEntry] = []
-  /// The ids of the pinned tabs among them.
-  public var pinned: [String] = []
+  /// Local addresses and titles for project tabs that differ from where they were pinned.
+  public var places: [ViewerEntry]?
   public var selection: String?
   public var isShown: Bool?
 
-  public init(opened: [ViewerEntry] = [], tabs: [ViewerEntry] = [], pinned: [String] = [], selection: String? = nil, isShown: Bool? = nil) {
+  public init(opened: [ViewerEntry] = [], tabs: [ViewerEntry] = [], places: [ViewerEntry]? = nil, selection: String? = nil, isShown: Bool? = nil) {
     self.opened = opened
     self.tabs = tabs
-    self.pinned = pinned
+    self.places = places
     self.selection = selection
     self.isShown = isShown
   }
@@ -46,7 +46,27 @@ public final class ViewerStore {
   /// A project's pinned tabs in order, each where it was when pinned, for a Viewer that has not opened it yet.
   public func pinned(in project: URL) -> [ViewerEntry] { pins[project.path] ?? [] }
 
-  public func setPinned(_ entries: [ViewerEntry], in project: URL) {
+  public func pin(_ entry: ViewerEntry, in project: URL) {
+    let entries = pinned(in: project)
+    guard !entry.address.isEmpty, !entries.contains(where: { $0.id == entry.id }) else { return }
+
+    setPinned(entries + [entry], in: project)
+  }
+
+  public func unpin(_ id: String, in project: URL) {
+    setPinned(pinned(in: project).filter { $0.id != id }, in: project)
+  }
+
+  public func movePin(_ id: String, to destination: Int, in project: URL) {
+    var entries = pinned(in: project)
+    guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+
+    let entry = entries.remove(at: index)
+    entries.insert(entry, at: min(max(0, destination), entries.count))
+    setPinned(entries, in: project)
+  }
+
+  private func setPinned(_ entries: [ViewerEntry], in project: URL) {
     guard entries != pinned(in: project) else { return }
 
     pins[project.path] = entries.isEmpty ? nil : entries

@@ -76,7 +76,7 @@ final class ViewerLivePages {
   }
 
   private func move(_ page: LivePage, to id: String, address: String) -> Bool {
-    guard id != page.itemId else { return false }
+    guard id != page.itemId, !viewer.isPinned(page.itemId) else { return false }
 
     let previous = page.itemId
     page.itemId = id
@@ -93,7 +93,7 @@ final class ViewerLivePages {
   func pageLoaded(_ page: LivePage, isFailure: Bool) {
     guard pages.contains(page) else { return }
 
-    if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, viewer.tabs.contains(page.itemId) {
+    if restoredTabs.remove(page.itemId) != nil, isFailure, page.cannotConnect, viewer.tabs.contains(page.itemId), !viewer.isPinned(page.itemId) {
       return viewer.closeTab(page.itemId)
     }
 

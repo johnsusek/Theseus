@@ -268,15 +268,15 @@ final class Viewer: NSObject {
     itemHistory.restoreOpened(state?.opened ?? [])
     sentCalls = nil
 
-    if let state, !state.tabs.isEmpty || state.selection != nil, [[], [ViewerTabs.homeId]].contains(tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
+    if let state, !state.tabs.isEmpty || state.places != nil || state.selection != nil, [[], [ViewerTabs.homeId]].contains(tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
       var group = TabGroup()
 
-      for entry in state.tabs where entry.id != ViewerTabs.homeId { itemHistory.setPlace(entry) }
+      for entry in state.tabs + (state.places ?? []) where entry.id != ViewerTabs.homeId { itemHistory.setPlace(entry) }
 
       livePages.restoreTabs(state.tabs.map(\.id))
 
       for entry in state.tabs {
-        let item = entry.id == ViewerTabs.homeId ? ViewerTabs.homeItem : tabItem(entry.id, pinned: state.pinned.contains(entry.id))
+        let item = entry.id == ViewerTabs.homeId ? ViewerTabs.homeItem : tabItem(entry.id)
 
         group.open(item, selecting: false)
       }
@@ -302,24 +302,28 @@ final class Viewer: NSObject {
     tabs.group.select(first.id)
   }
 
-  /// Saves which tabs the project pins, keeping each one's address from when it was pinned, and the session's tabs with what was
-  /// opened. A blank page's tab is not kept.
+  /// Saves the conversation's tabs and any local addresses for the project's pins.
   private func save() {
-    let open = tabs.group.items.filter { $0.id == ViewerTabs.homeId || item($0.id)?.address.isEmpty == false }
-    let entries = open.map { self.item($0.id)?.entry ?? ViewerEntry(id: $0.id, address: "") }
-    let projectPins = store.pinned(in: conversation.project)
-    let pinnedIds = open.filter(\.isPinned).map(\.id)
-
-    if pinnedIds != projectPins.map(\.id) {
-      let pins = entries.filter { pinnedIds.contains($0.id) }.map { entry in projectPins.first { $0.id == entry.id } ?? entry }
-
-      store.setPinned(pins, in: conversation.project)
-    }
-
     guard let sessionId else { return }
 
-    store[sessionId] = ViewerState(opened: itemHistory.opened, tabs: entries, pinned: pinnedIds, selection: tabs.selection, isShown: store[sessionId]?.isShown)
+    let pins = store.pinned(in: conversation.project)
+    let entries = tabs.group.items.compactMap { tab -> ViewerEntry? in
+      if tab.id == ViewerTabs.homeId { return ViewerEntry(id: tab.id, address: "") }
+
+      guard !pins.contains(where: { $0.id == tab.id }), let entry = item(tab.id)?.entry, !entry.address.isEmpty else { return nil }
+
+      return entry
+    }
+    let places = pins.compactMap { pin -> ViewerEntry? in
+      guard let place = itemHistory.place(for: pin.id), !place.address.isEmpty, place != pin else { return nil }
+
+      return place
+    }
+
+    store[sessionId] = ViewerState(opened: itemHistory.opened, tabs: entries, places: places.isEmpty ? nil : places, selection: tabs.selection, isShown: store[sessionId]?.isShown)
   }
+
+  func isPinned(_ id: String) -> Bool { store.pinned(in: conversation.project).contains { $0.id == id } }
 
   /// A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
   func update() {
@@ -388,19 +392,42 @@ final class Viewer: NSObject {
     // Closing the start page as the last tab would only open it again, so it closes the Viewer.
     if case .close(ViewerTabs.homeId) = action, tabs.group.items.map(\.id) == [ViewerTabs.homeId] { return hide() }
 
-    change { $0.apply(action) }
+    let project = conversation.project
+
+    switch action {
+    case .togglePin(let id):
+      if isPinned(id) {
+        tabs.group.setPinned(false, for: id)
+        tabs.group.move(id, to: store.pinned(in: project).count - 1)
+        store.unpin(id, in: project)
+        update()
+      } else if let entry = item(id)?.entry {
+        store.pin(entry, in: project)
+      }
+    case .move(let id, let destination):
+      if isPinned(id) {
+        store.movePin(id, to: destination, in: project)
+      } else {
+        let index = max(store.pinned(in: project).count, destination)
+        change { $0.apply(.move(id, to: index)) }
+      }
+    case .close(let id):
+      change(unpinning: id) { $0.apply(action) }
+    default:
+      change { $0.apply(action) }
+    }
   }
 
   /// Changes the tabs, first asking about unsaved files in the tabs the change closes. When it asks, it returns the task that resolves
   /// to whether the change went ahead.
   @discardableResult
-  func change(_ mutate: @escaping (inout ViewerTabs) -> Void) -> Task<Bool, Never>? {
+  func change(unpinning pin: String? = nil, _ mutate: @escaping (inout ViewerTabs) -> Void) -> Task<Bool, Never>? {
     var next = tabs
     mutate(&next)
     let removing = tabs.group.items.map(\.id).filter { !next.contains($0) }
     let drafts = viewController.fileView.dirtyDraftURLs(at: removing.lazy.compactMap { self.item($0)?.fileURL })
     guard !drafts.isEmpty else {
-      applyTabs(next)
+      applyTabs(next, unpinning: pin)
       return nil
     }
 
@@ -419,16 +446,18 @@ final class Viewer: NSObject {
         for id in confirmed { updated.close(id) }
       }
 
-      applyTabs(updated)
+      applyTabs(updated, unpinning: pin)
       return true
     }
   }
 
-  private func applyTabs(_ next: ViewerTabs) {
+  private func applyTabs(_ next: ViewerTabs, unpinning pin: String?) {
     let removed = tabs.group.items.map(\.id).filter { !next.contains($0) }
     tabs = next
 
     for id in removed { releaseTabContents(id) }
+
+    if let pin, removed.contains(pin) { store.unpin(pin, in: conversation.project) }
 
     update()
   }
@@ -554,7 +583,7 @@ final class Viewer: NSObject {
 
   @discardableResult
   func keep(_ page: LivePage) -> Bool {
-    guard let url = page.url, ViewerItems.pageId(url) == page.itemId else { return false }
+    guard let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || isPinned(page.itemId) else { return false }
 
     return itemHistory.keep(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title), in: currentTranscript, folder: folder)
   }
@@ -567,6 +596,13 @@ final class Viewer: NSObject {
     // A path under /private gets a different id once its file is gone, so the old item is found by the path it showed.
     if let old = kept.first(where: { $0.kind == .file && item($0.id)?.address == source.path })?.id, viewController.fileView.dirtyDraftURL(at: source) == nil {
       viewController.fileView.closeDraft(at: source)
+
+      if isPinned(old) {
+        itemHistory.remember(ViewerEntry(id: old, address: entry.address))
+        present(old)
+        return show()
+      }
+
       itemHistory.rename(old, to: entry)
 
       if tabs.contains(old) { tabs.rename(old, to: tabItem(entry.id)) }
@@ -624,14 +660,16 @@ final class Viewer: NSObject {
 
   /// Keeps where a page is under its item, for when the page has gone cold, and with what the user opened.
   func remember(_ page: LivePage) -> Bool {
-    guard !page.showsFailure, let url = page.url, ViewerItems.pageId(url) == page.itemId else { return false }
+    guard !page.showsFailure, let url = page.url, let id = ViewerItems.pageId(url), id == page.itemId || isPinned(page.itemId) else { return false }
 
     return itemHistory.remember(ViewerEntry(id: page.itemId, address: url.absoluteString, title: page.title))
   }
 
   func keepsItem(_ id: String) -> Bool { kept.contains { $0.id == id } }
 
-  func discardBlankTab(_ id: String) { tabs.discard(id) }
+  func discardBlankTab(_ id: String) {
+    if !isPinned(id) { tabs.discard(id) }
+  }
 
   /// Closes a live page's tab, as a tool or the page itself asks.
   func close(_ page: LivePage) { closeTab(page.itemId) }

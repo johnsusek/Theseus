@@ -12,14 +12,22 @@ struct ViewerStoreTests {
     let pin = ViewerEntry(id: "docs", address: "https://example.com")
     let tab = ViewerEntry(id: pin.id, address: "https://example.com/help")
     let store = ViewerStore(directory: folder)
-    store.setPinned([pin], in: project)
-    store["session"] = ViewerState(tabs: [tab], selection: tab.id)
-    #expect(store.pinned(in: project) == [pin])
+    let other = ViewerEntry(id: "other", address: "https://example.org")
+    store.pin(pin, in: project)
+    store.pin(other, in: project)
+    store.pin(tab, in: project)
+    store.movePin(other.id, to: 0, in: project)
+    store["session"] = ViewerState(places: [tab], selection: tab.id)
+    #expect(store.pinned(in: project) == [other, pin])
     await store.flush()
 
     let reloaded = ViewerStore(directory: folder)
-    #expect(reloaded.pinned(in: project) == [pin])
-    #expect(reloaded["session"]?.tabs == [tab])
+    #expect(reloaded.pinned(in: project) == [other, pin])
+    #expect(reloaded["session"]?.places == [tab])
+    reloaded.unpin(pin.id, in: project)
+    #expect(reloaded.pinned(in: project) == [other])
+    #expect(reloaded["session"]?.places == [tab])
+    await reloaded.flush()
   }
 
   @Test func persistsVisibilityWithoutReplacingTabs() async throws {
