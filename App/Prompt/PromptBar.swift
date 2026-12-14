@@ -11,11 +11,13 @@ struct PromptPicks: Equatable {
   var canPick = false
 }
 
-/// The row under the prompt's draft: Attach, Model, Effort, the fast mode bolt and Permissions at the leading edge; the context
+/// The row under the prompt's draft: Attach, Worktree, Model, Effort, the fast mode bolt and Permissions at the leading edge; the context
 /// ring, the plan usage gauge and Send or Stop at the trailing edge.
 final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   static let height = 32.0
   let attach = PromptCircleButton()
+  /// Starts a new conversation in a git worktree of its own. Tinted while on.
+  let worktree = PromptCircleButton()
   let send = PromptCircleButton(filled: true)
   /// How full the context is. A click opens its popover.
   let meter = PromptCircleButton()
@@ -43,6 +45,15 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   /// Whether this conversation has a transcript level of its own, which tints the Transcript pull-down.
   var picksTranscript = false {
     didSet { transcript.contentTintColor = picksTranscript ? .controlAccentColor : .secondaryLabelColor }
+  }
+
+  /// Nil hides the worktree toggle: only a new conversation in a git repository can start in a worktree.
+  var usesWorktree: Bool? {
+    didSet {
+      worktree.isHidden = usesWorktree == nil
+      worktree.contentTintColor = usesWorktree == true ? .controlAccentColor : .secondaryLabelColor
+      worktree.setAccessibilityValue(usesWorktree == true)
+    }
   }
 
   /// Hidden until the session has reported its context.
@@ -78,6 +89,10 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     attach.image = NSImage(systemSymbolName: "paperclip", accessibilityDescription: String(localized: .promptAttach))?.withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
     attach.contentTintColor = .labelColor
     attach.toolTip = String(localized: .promptAttach)
+    worktree.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: String(localized: .promptWorktree))?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
+    worktree.toolTip = String(localized: .promptWorktree)
+    worktree.setAccessibilityRole(.checkBox)
+    worktree.isHidden = true
     fast.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: String(localized: .menuConversationFastMode))?.withSymbolConfiguration(small)
     fast.contentTintColor = .controlAccentColor
     fast.toolTip = String(localized: .menuConversationFastMode)
@@ -102,7 +117,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     // The model's name gives way first when the field is narrow.
     model.setContentCompressionResistancePriority(.init(1), for: .horizontal)
 
-    let leading = NSStackView(views: [attach, model, effort, fast, mode])
+    let leading = NSStackView(views: [attach, worktree, model, effort, fast, mode])
     let trailing = NSStackView(views: [transcript, meter, usage, send])
 
     leading.spacing = 6

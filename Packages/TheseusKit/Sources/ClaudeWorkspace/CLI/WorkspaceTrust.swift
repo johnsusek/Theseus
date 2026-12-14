@@ -52,7 +52,7 @@ public enum WorkspaceTrust {
   private static func canonical(_ folder: URL) -> URL { folder.resolvingSymlinksInPath().standardizedFileURL }
 
   /// The nearest folder at or above `folder` holding `.git`, which is a folder in a repository and a file in a worktree.
-  static func gitRoot(of folder: URL) -> URL? {
+  public static func gitRoot(of folder: URL) -> URL? {
     var path = canonical(folder).path
 
     // Walks paths, not URLs: a directory URL at the root has the parent `/../`, so comparing URLs never ends.

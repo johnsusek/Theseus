@@ -2333,6 +2333,17 @@
         }
       }
     },
+    "prompt.worktree": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Worktree"
+          }
+        }
+      }
+    },
     "prompt.label": {
       "extractionState": "manual",
       "localizations": {

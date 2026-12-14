@@ -15,6 +15,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   var session: Session? { display.session }
   private var starting: Task<Session, any Error>?
   private var startFailed = false
+  /// The worktree a new conversation's process starts in, under `<repo>/.claude/worktrees/`.
+  private var worktree: String?
+  /// Only a project in a git repository can start a conversation in a worktree.
+  private lazy var canUseWorktree = project.standardizedFileURL != app.workspace.scratchDirectory && WorkspaceTrust.gitRoot(of: project) != nil
   /// The last send, so prompts reach the CLI in the order they were typed.
   var sending: Task<Void, Never>?
   var hasSent = false
@@ -103,6 +107,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
     content.transcript.onEditQueued = { [unowned self] in editQueued() }
+    content.prompt.bar.worktree.target = self
+    content.prompt.bar.worktree.action = #selector(toggleWorktree(_:))
     content.prompt.bar.meter.target = self
     content.prompt.bar.meter.action = #selector(showContext(_:))
     content.prompt.bar.usage.action = #selector(ProjectWindowController.showPlanUsage(_:))
@@ -159,9 +165,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     loggedIssues = 0
     generation += 1
-    let starting = Task { [workspace = app.workspace, project] in
+    let starting = Task { [workspace = app.workspace, project, worktree] in
       try await ensureTrusted()
-      return try await workspace.start(in: project, settings: .lastChosen, configure: GeneralSettings.configureLaunch)
+      return try await workspace.start(in: project, settings: .lastChosen) { options in
+        GeneralSettings.configureLaunch(&options)
+        options.worktree = worktree.map { .named($0) }
+      }
     }
     self.starting = starting
     startFailed = false
@@ -184,6 +193,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         report(error, as: String(localized: .conversationStartFailed))
       }
     }
+  }
+
+  /// The CLI makes the worktree as its process starts, so turning it on or off starts the blank conversation over.
+  @objc private func toggleWorktree(_ sender: Any?) {
+    guard isBlank, sent.isEmpty, let session else { return }
+
+    discard(session)
+    display.session = nil
+    worktree = worktree == nil ? "theseus-" + UUID().uuidString.prefix(8).lowercased() : nil
+    content.prompt.bar.usesWorktree = worktree != nil
+    start()
   }
 
   /// A process that exited before its first prompt left nothing to resume, so it starts over like a failed start.
@@ -383,6 +403,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.canReply = owner == nil
 
     let isBlank = owner == nil && session.transcript.turns.isEmpty && sent.isEmpty
+    content.prompt.bar.usesWorktree = isBlank && !hasSent && session.agent == nil && canUseWorktree ? worktree != nil : nil
 
     if let agent = session.agent {
       content.prompt.textView.placeholder = String(localized: .conversationPlaceholderAgent(type: agent.type ?? "general-purpose"))
@@ -415,10 +436,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
+  /// Also removes the worktree the blank session started in, with its branch.
   private func discard(_ session: Session) {
-    Task {
+    Task { [worktree, project] in
       do {
         try await app.workspace.close(session)
+        guard let worktree, let made = try await ClaudeWorktree.list(in: project).first(where: { $0.name == worktree }) else { return }
+
+        try await made.remove(from: project, deletingBranch: true)
       } catch {
         log.error("Could not discard a blank session: \(error.localizedDescription)")
       }
