@@ -14,7 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let localArtifacts = LocalArtifacts()
   let triggers = Triggers()
   private var projectFiles: [String: ProjectFiles] = [:]
-  private let menuOverlay = MenuOverlay()
   #if DEBUG
   /// Stopped in Debug, so a dev copy in /Applications never offers to replace itself with a release.
   let updater = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
@@ -84,7 +83,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let live = Set(paths.map { $0.standardizedFileURL.path })
       app.projectFiles = app.projectFiles.filter { live.contains($0.key) }
     }
-    menuOverlay.start()
 
     // The Dock badge counts the sessions that need input.
     keepCurrent(self) { app in

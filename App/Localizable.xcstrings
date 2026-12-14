@@ -3070,17 +3070,6 @@
         }
       }
     },
-    "settings.menuOverlay": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold ⌘ or ⌃ to show menu commands"
-          }
-        }
-      }
-    },
     "shortcode.applyFailed": {
       "extractionState": "manual",
       "localizations": {

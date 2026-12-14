@@ -9,7 +9,6 @@ final class GeneralSettings {
   private static let promptSuggestionsKey = "PromptSuggestions"
   private static let allowsBypassPermissionsKey = "AllowsBypassPermissions"
   private static let usageThresholdColorsKey = "UsageThresholdColors"
-  private static let showsMenuOverlayKey = "ShowsMenuOverlay"
 
   /// Each suggestion is one more model request, so it starts off. Applies from a conversation's next start or resume.
   var promptSuggestions = UserDefaults.standard.bool(forKey: promptSuggestionsKey) {
@@ -27,11 +26,6 @@ final class GeneralSettings {
       UserDefaults.standard.set(usageThresholdColors, forKey: Self.usageThresholdColorsKey)
       NotificationCenter.default.post(name: .usageThresholdColorsChanged, object: nil)
     }
-  }
-
-  /// Holding Command or Control alone for a second shows the menu commands over the window.
-  var showsMenuOverlay = UserDefaults.standard.object(forKey: showsMenuOverlayKey) as? Bool ?? true {
-    didSet { UserDefaults.standard.set(showsMenuOverlay, forKey: Self.showsMenuOverlayKey) }
   }
 
   /// Every launch turns on the task tools, leaves thinking text out as the desktop app does, and offers Bypass when Settings allows it.

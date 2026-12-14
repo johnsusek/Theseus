@@ -14,10 +14,6 @@ struct GeneralPane: View {
       }
 
       Section {
-        Toggle(String(localized: .settingsMenuOverlay), isOn: $settings.showsMenuOverlay)
-      }
-
-      Section {
         Toggle(String(localized: .settingsAllowBypassPermissions), isOn: $settings.allowsBypassPermissions)
       } footer: {
         Text(.settingsAllowBypassPermissionsFooter)
