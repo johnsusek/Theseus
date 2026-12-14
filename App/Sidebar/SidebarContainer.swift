@@ -84,7 +84,7 @@ final class SidebarActivation {
 
 /// A project window's sidebar: borderless icon buttons for sessions, files, triggers, memories, artifacts, servers, search results or project info, as Xcode picks its
 /// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Servers, Search and Info lists
-/// have no filter bar: launch.json's servers come in handfuls, the toolbar's search field is Search's query, and Info is a handful of facts.
+/// have no filter bar: launch.json's servers come in handfuls, the toolbar's search field is Search's query, and Info is read top to bottom, with type-select for its longer lists.
 final class SidebarContainer: NSViewController {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
@@ -273,7 +273,7 @@ final class SidebarContainer: NSViewController {
     case .artifacts: view.window?.makeFirstResponder(artifacts.outline)
     case .servers: view.window?.makeFirstResponder(servers.outline)
     case .search: search.focus()
-    case .info: break
+    case .info: view.window?.makeFirstResponder(info.outline)
     }
   }
 
@@ -339,7 +339,7 @@ final class SidebarContainer: NSViewController {
       filterBar.hideNew()
       filterBar.show(query: artifacts.query, sortMenu: nil) { nil }
     case .servers: servers.activate(activation)
-    case .info: info.refresh()
+    case .info: keepCurrent(activation) { [weak self] _ in self?.info.refresh() }
     case .search: search.activate(activation)
     }
   }

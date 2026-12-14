@@ -160,6 +160,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.search.onFocusField = { [unowned self] in chrome?.focusSearch() }
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
+    container.info.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
+    container.info.live = { [unowned self] in current?.session?.live ?? app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
     container.memories.session = { [unowned self] id in app.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in app.showConversation(session, in: self) }
@@ -207,6 +209,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     projectState.drafts.removeAll { $0 === conversation }
     projectState.history.visit(conversation)
     present(conversation)
+
+    if let container = split.container, container.visibleKind == .info { container.info.refresh() }
 
     for dropped in before where !projectState.history.entries.contains(where: { $0 === dropped }) {
       if dropped.viewer.hasUnsavedFileDrafts { projectState.drafts.append(dropped) } else { dropped.close() }
