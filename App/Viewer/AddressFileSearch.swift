@@ -73,7 +73,7 @@ final class AddressFileSearch: NSObject, NSTableViewDataSource, NSTableViewDeleg
     results.fit(rows: found.count)
     results.select(0)
 
-    if !popover.isShown { popover.show(relativeTo: field.bounds, of: field, preferredEdge: .minY) }
+    if !popover.isShown { popover.show(relativeTo: field.bounds, of: field, preferredEdge: field.isFlipped ? .maxY : .minY) }
   }
 
   private func handle(_ command: Selector) -> Bool {
