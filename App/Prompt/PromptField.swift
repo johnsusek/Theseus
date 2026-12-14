@@ -109,7 +109,8 @@ final class PromptField: NSView, NSTextViewDelegate {
     textView.autoresizingMask = [.width]
     textView.textContainer?.widthTracksTextView = true
     textView.onSubmit = { [unowned self] in if !isLocked { onSend() } }
-    textView.onAttach = { [unowned self] in if !isLocked { attachments += $0 } }
+    // A file already attached, such as a tile dragged from the strip back onto the draft, is not attached twice.
+    textView.onAttach = { [unowned self] new in if !isLocked { attachments += new.filter { item in item.url == nil || !attachments.contains { $0.url == item.url } } } }
     attachmentStrip.onRemove = { [unowned self] id in attachments.removeAll { $0.id == id } }
     attachmentStrip.isHidden = true
     textView.setAccessibilityLabel(String(localized: .promptLabel))
