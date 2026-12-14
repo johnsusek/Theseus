@@ -80,8 +80,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.target = self
     outline.action = #selector(clickRow(_:))
     outline.onReturn = { [unowned self] in openSelection() }
-    outline.onResign = { [unowned self] in
-      guard !outline.isFocused else { return }
+    outline.onResign = { [weak self] in
+      guard let self, !outline.isFocused else { return }
 
       onBlur()
       if outline.numberOfSelectedRows <= 1 { selectCurrent() }
