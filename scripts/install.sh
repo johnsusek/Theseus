@@ -6,9 +6,9 @@ root="${0:A:h:h}"
 derived="$root/build/DerivedData"
 app="$derived/Build/Products/Debug/Theseus.app"
 installed="/Applications/Theseus.app"
+widget="Contents/PlugIns/TheseusWidgets.appex"
 
 cd "$root"
-rm -rf "$app"
 xcodegen generate --quiet
 mkdir -p "$derived" build/Dev.xcworkspace
 # Local packages in the workspace take the place of the GitHub ones, so engine, FolderKit, TabKit and markdown engine edits build without a push.
@@ -31,6 +31,12 @@ fi
 
 rm -rf "$installed"
 ditto "$app" "$installed"
-# A second copy of the widget extension with the same id would also register, so only the installed one stays.
-rm -rf "$app"
+# Keep Xcode's cached bundle and remove its widget registration if Xcode added one.
+/usr/bin/pluginkit -a "$installed/$widget"
+registered_widgets="$(/usr/bin/pluginkit -mADvv -i net.johnsolo.Theseus.widgets)"
+
+if grep -Fq "Path = $app/$widget" <<<"$registered_widgets"; then
+  /usr/bin/pluginkit -r "$app/$widget"
+fi
+
 echo "installed $installed"
