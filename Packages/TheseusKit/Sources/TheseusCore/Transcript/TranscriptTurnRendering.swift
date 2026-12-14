@@ -121,7 +121,10 @@ extension TranscriptBuilder {
 
     guard !prompt.allSatisfy(\.isWhitespace) || !images.isEmpty else { return nil }
 
-    let symbols = ["scheduled": "clock", "peer": "arrow.left.arrow.right", "auto_continuation": "arrow.clockwise"]
+    // The prompt that resumes a turn cut off by quitting is boilerplate, so it shows as a status.
+    if origin == "auto_continuation" { return .notice(symbol: "arrow.clockwise", text: String(localized: .transcriptContinuing), source: prompt) }
+
+    let symbols = ["scheduled": "clock", "peer": "arrow.left.arrow.right"]
     guard let symbol = origin.flatMap({ symbols[$0] }) else {
       let sent = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
       let line = PromptAttachment.text("", paths: paths)

@@ -804,6 +804,17 @@
         }
       }
     },
+    "transcript.continuing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuing…"
+          }
+        }
+      }
+    },
     "transcript.modeSwitched": {
       "extractionState": "manual",
       "localizations": {

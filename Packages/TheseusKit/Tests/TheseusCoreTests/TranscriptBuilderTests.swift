@@ -760,7 +760,7 @@ struct TranscriptBuilderTests {
     #expect(shapes(transcript) == [
       "reply(Noted.)", "footer(2.4s)",
       "notice(clock, Nightly check \u{2026})", "reply(Fine.)", "footer(0.9s)",
-      "notice(arrow.clockwise, The app was quit while you were working. Please continue from where you left off.)", "reply(Resuming.)", "footer(0.5s)",
+      "notice(arrow.clockwise, Continuing\u{2026})", "reply(Resuming.)", "footer(0.5s)",
       "prompt(Typed by a person)"
     ])
   }
