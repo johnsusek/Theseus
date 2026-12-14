@@ -274,6 +274,12 @@ extension TranscriptBuilder {
       tips.append(target)
     }
 
+    // A result with no text, such as ToolSearch's tool references, leaves nothing to open. The text check keeps big results cheap.
+    if row.opens, call?.result?.text.allSatisfy(\.isWhitespace) == true, toolDetail(id: id, name: name, input: input, call: call).isEmpty {
+      row.opens = false
+      row.isExpanded = false
+    }
+
     // A polled task's state: "running", "completed".
     if name == "TaskOutput", let status = call?.result?.text.firstMatch(of: /<status>([^<]*)<\/status>/) { notes.append(status.1.replacingOccurrences(of: "_", with: " ")) }
 
