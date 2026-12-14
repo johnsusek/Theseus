@@ -2531,6 +2531,17 @@
         }
       }
     },
+    "quit.closing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closing"
+          }
+        }
+      }
+    },
     "request.skip": {
       "extractionState": "manual",
       "localizations": {
