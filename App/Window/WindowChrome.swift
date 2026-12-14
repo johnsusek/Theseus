@@ -84,6 +84,13 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
 
+  /// AppKit builds the sidebar button, so its tooltip gains the shortcut here.
+  func toolbarWillAddItem(_ notification: Notification) {
+    guard let item = notification.userInfo?["item"] as? NSToolbarItem, item.itemIdentifier == .toggleSidebar else { return }
+
+    item.toolTip = withShortcut(item.toolTip ?? item.label, #selector(NSSplitViewController.toggleSidebar(_:)))
+  }
+
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
     Self.defaultItems + [.newConversation, .uncommitted, .servers, .projectPicker, .sessionPicker, .sidebarOrder, .sidebarFilter, .space]
   }
@@ -110,7 +117,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       let title = String(localized: isBack ? .menuConversationBack : .menuConversationForward)
       let item = HistoryToolbarItem(itemIdentifier: itemIdentifier)
       item.label = title
-      item.toolTip = title
+      item.toolTip = withShortcut(title, isBack ? #selector(ProjectWindowController.goBack(_:)) : #selector(ProjectWindowController.goForward(_:)))
       item.image = NSImage(systemSymbolName: isBack ? "chevron.left" : "chevron.right", accessibilityDescription: title)
       item.showsIndicator = false
       item.menu = isBack ? backMenu : forwardMenu
@@ -178,7 +185,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     let item = NSToolbarItem(itemIdentifier: itemIdentifier)
     item.label = title
-    item.toolTip = title
+    item.toolTip = withShortcut(title, action)
     item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
     item.action = action
 
@@ -241,7 +248,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     let item = NSToolbarItem(itemIdentifier: .nextNeedingAttention)
     let title = String(localized: .menuConversationNextNeedingAttention)
     item.label = title
-    item.toolTip = title
+    item.toolTip = withShortcut(title, #selector(ProjectWindowController.showNextNeedingAttention(_:)))
     item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)
     item.target = host
     item.action = #selector(ProjectWindowController.showNextNeedingAttention(_:))

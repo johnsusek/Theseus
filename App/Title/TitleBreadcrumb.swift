@@ -37,9 +37,9 @@ final class TitleBreadcrumb: NSView {
 
   func show(project name: String, icon: NSImage, session title: String) {
     project.show(name, icon: icon)
-    project.toolTip = String(localized: .toolbarSwitchProject)
+    project.toolTip = withShortcut(String(localized: .toolbarSwitchProject), #selector(ProjectWindowController.switchProject(_:)))
     session.show(title, icon: nil)
-    session.toolTip = String(localized: .toolbarSwitchSession)
+    session.toolTip = withShortcut(String(localized: .toolbarSwitchSession), #selector(ProjectWindowController.switchSession(_:)))
   }
 
   override func viewDidMoveToWindow() {

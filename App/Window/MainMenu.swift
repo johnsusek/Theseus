@@ -338,3 +338,15 @@ func menuBarItem(sending action: Selector, tag: Int? = nil) -> NSMenuItem? {
   return nil
 }
 
+/// `text` followed by the menu bar shortcut for `action`, for a control's tooltip; just `text` when the command has none.
+@MainActor
+func withShortcut(_ text: String, _ action: Selector, tag: Int? = nil) -> String {
+  guard let item = menuBarItem(sending: action, tag: tag) else { return text }
+
+  let key = item.keyEquivalent
+  let modifiers = item.keyEquivalentModifierMask.union(key != key.lowercased() ? .shift : [])
+  let names: [String: String] = ["\r": "\u{21A9}", "\u{1b}": "\u{238B}", "\u{8}": "\u{232B}", "\u{7f}": "\u{232B}", "\t": "\u{21E5}", " ": "Space"]
+  let symbols: [(NSEvent.ModifierFlags, String)] = [(.control, "\u{2303}"), (.option, "\u{2325}"), (.shift, "\u{21E7}"), (.command, "\u{2318}")]
+  let shortcut = symbols.filter { modifiers.contains($0.0) }.map(\.1).joined() + (names[key] ?? key.uppercased())
+  return "\(text) (\(shortcut))"
+}

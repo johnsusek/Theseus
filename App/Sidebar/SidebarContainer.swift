@@ -134,6 +134,7 @@ final class SidebarContainer: NSViewController {
     for kind in SidebarKind.allCases {
       let button = SymbolButton(symbol: kind.symbol, label: kind.title, target: self, action: #selector(pick(_:)))
       button.tag = kind.rawValue
+      button.toolTip = withShortcut(kind.title, #selector(ProjectSplitController.showSidebarKind(_:)), tag: kind.rawValue)
       // Equal frames, so each takes clicks across the same rect whatever its symbol's size. They narrow to fit a narrow sidebar.
       let width = button.widthAnchor.constraint(equalToConstant: 34)
       width.priority = .defaultHigh

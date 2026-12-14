@@ -37,6 +37,7 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     let title = String(localized: .toolbarSearch)
     item.label = title
     item.paletteLabel = title
+    item.toolTip = withShortcut(title, #selector(ProjectWindowController.searchAllProjects(_:)))
     item.preferredWidthForSearchField = 220
     item.searchField.placeholderString = String(localized: .searchPlaceholder)
     item.searchField.sendsSearchStringImmediately = true

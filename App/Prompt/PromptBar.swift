@@ -193,7 +193,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     send.image = NSImage(systemSymbolName: stops ? "stop.fill" : "arrow.up", accessibilityDescription: label)?.withSymbolConfiguration(symbol)
     send.isEnabled = stops || canSend
     send.contentTintColor = send.isEnabled ? .labelColor : .tertiaryLabelColor
-    send.toolTip = label
+    send.toolTip = stops ? withShortcut(label, #selector(ConversationController.stopSession(_:))) : label
   }
 
   private func endPulse() {

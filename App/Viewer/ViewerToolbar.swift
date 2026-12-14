@@ -110,7 +110,7 @@ final class ViewerToolbar: NSObject {
     let item = NSToolbarItem(itemIdentifier: identifier)
     item.label = title
     item.paletteLabel = title
-    item.toolTip = title
+    item.toolTip = withShortcut(title, action)
     item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
     item.action = action
     item.autovalidates = false
