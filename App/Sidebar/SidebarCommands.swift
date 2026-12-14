@@ -166,25 +166,27 @@ extension ProjectWindowController: NSMenuItemValidation {
     for session in commandSessions(sender) { app.showConversationInNewWindow(session) }
   }
 
-  /// The first unread session after the one on screen in this window's sidebar, wrapping around, then the first in each other
-  /// project window's sidebar, front to back.
-  private var nextUnread: (Session, ProjectWindowController)? {
+  /// The first session waiting for input or unread after the one on screen in this window's sidebar, wrapping around, then the first
+  /// in each other project window's sidebar, front to back.
+  private var nextNeedingAttention: (Session, ProjectWindowController)? {
     let listed = listedSessions
     let start = listed.firstIndex { $0 === current?.session }.map { $0 + 1 } ?? 0
 
-    if let session = (listed[start...] + listed[..<start]).first(where: \.isUnread) { return (session, self) }
+    let needsAttention = { (session: Session) in session.activityState == .waiting || session.isUnread }
+
+    if let session = (listed[start...] + listed[..<start]).first(where: needsAttention) { return (session, self) }
 
     let others = NSApp.orderedWindows.compactMap { $0.windowController as? ProjectWindowController }.filter { $0 !== self }
 
     for host in others {
-      if let session = host.listedSessions.first(where: \.isUnread) { return (session, host) }
+      if let session = host.listedSessions.first(where: needsAttention) { return (session, host) }
     }
 
     return nil
   }
 
-  @objc func showNextUnread(_ sender: Any?) {
-    guard let (session, host) = nextUnread else { return }
+  @objc func showNextNeedingAttention(_ sender: Any?) {
+    guard let (session, host) = nextNeedingAttention else { return }
 
     app.showConversation(session, in: host)
   }
@@ -339,7 +341,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
-    case #selector(showNextUnread(_:)): return nextUnread != nil
+    case #selector(showNextNeedingAttention(_:)): return nextNeedingAttention != nil
     default: break
     }
 
@@ -352,10 +354,10 @@ extension ProjectWindowController: NSToolbarItemValidation {
     switch item.action {
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
-    case #selector(showNextUnread(_:)):
-      let hasUnread = nextUnread != nil
-      item.image = NSImage(systemSymbolName: hasUnread ? "tray.badge" : "tray", accessibilityDescription: item.label)
-      return hasUnread
+    case #selector(showNextNeedingAttention(_:)):
+      let hasNext = nextNeedingAttention != nil
+      item.image = NSImage(systemSymbolName: hasNext ? "tray.badge" : "tray", accessibilityDescription: item.label)
+      return hasNext
     default: return true
     }
   }

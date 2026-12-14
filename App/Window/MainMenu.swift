@@ -207,7 +207,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
 
   session.items = [
     item(.menuConversationSwitch, #selector(ProjectWindowController.switchSession(_:)), "0", [.control, .shift]),
-    item(.menuConversationNextUnread, #selector(ProjectWindowController.showNextUnread(_:)), "e"),
+    item(.menuConversationNextNeedingAttention, #selector(ProjectWindowController.showNextNeedingAttention(_:)), "e"),
     item(.menuConversationFocusPrompt, #selector(ConversationController.focusPrompt(_:)), "j"),
     .separator(),
     item(.menuConversationShowAllHistory, #selector(ConversationController.toggleHistory(_:)), "y"),

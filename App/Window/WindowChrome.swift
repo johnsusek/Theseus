@@ -12,7 +12,7 @@ extension NSToolbarItem.Identifier {
   static let sessionPicker = NSToolbarItem.Identifier("sessionPicker")
   static let sessionBack = NSToolbarItem.Identifier("sessionBack")
   static let sessionForward = NSToolbarItem.Identifier("sessionForward")
-  static let nextUnread = NSToolbarItem.Identifier("nextUnread")
+  static let nextNeedingAttention = NSToolbarItem.Identifier("nextNeedingAttention")
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let sidebarFilter = NSToolbarItem.Identifier("sidebarFilter")
   static let search = NSToolbarItem.Identifier("search")
@@ -26,7 +26,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextUnread, .statusSessions, .space, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNextUnsaved, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextNeedingAttention, .statusSessions, .space, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNextUnsaved, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private let toolbar: NSToolbar
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
@@ -143,7 +143,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .uncommitted { return uncommittedItem() }
 
-    if itemIdentifier == .nextUnread { return nextUnreadItem() }
+    if itemIdentifier == .nextNeedingAttention { return nextNeedingAttentionItem() }
 
     if itemIdentifier == .statusSessions { return flag ? statusSessions.item : StatusSessionsItem(identifier: itemIdentifier, host: host).item }
 
@@ -235,19 +235,20 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
-  /// Opens the next unread conversation. Validation sets its symbol, so it validates again whenever a session's read state changes.
-  private func nextUnreadItem() -> NSToolbarItem {
-    let item = NSToolbarItem(itemIdentifier: .nextUnread)
-    let title = String(localized: .menuConversationNextUnread)
+  /// Opens the next conversation waiting for input or unread. Validation sets its symbol, so it validates again whenever a session's
+  /// read or waiting state changes.
+  private func nextNeedingAttentionItem() -> NSToolbarItem {
+    let item = NSToolbarItem(itemIdentifier: .nextNeedingAttention)
+    let title = String(localized: .menuConversationNextNeedingAttention)
     item.label = title
     item.toolTip = title
     item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)
     item.target = host
-    item.action = #selector(ProjectWindowController.showNextUnread(_:))
+    item.action = #selector(ProjectWindowController.showNextNeedingAttention(_:))
     keepCurrent(item) { [weak host] item in
       guard let host else { return }
 
-      _ = host.app.workspace.projects.map { $0.sessions.map(\.isUnread) }
+      _ = host.app.workspace.projects.map { $0.sessions.map { ($0.isUnread, $0.activityState) } }
       item.validate()
     }
     return item
