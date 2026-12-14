@@ -8,18 +8,17 @@ private final class ServerItem {
   init(_ row: ServerListRow) { self.row = row }
 }
 
-/// The sidebar's servers list: a plain source list of the launch.json servers, then the tasks.json tasks under their own header, a line
-/// saying there are none, or a button that says why a file can't be read. A double-click or Return opens a running server's page and
+/// The sidebar's Run list: the launch.json servers and the tasks.json tasks under their own headers, a line saying there are
+/// none, or a button that says why a file can't be read. A double-click or Return opens a running server's page and
 /// starts anything else; the context menu has the rest.
 final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
   let outline = ReturnOutlineView()
   private unowned let servers: WindowServers
-  private let empty = NSTextField(labelWithString: String(localized: .serverNone))
+  private let empty = NSTextField(labelWithString: String(localized: .sidebarRunNone))
   private let problem = NSButton(title: String(localized: .serverProblemMenu), target: nil, action: nil)
   private let serversHeader = SidebarHeader(String(localized: .sidebarServers))
   private let tasksHeader = SidebarHeader(String(localized: .serverTasks))
-  /// Headers and server rows, or only rows when there are no tasks.
-  private var top: [AnyObject] = []
+  private lazy var top: [SidebarHeader] = [serversHeader, tasksHeader]
   private var nested: [ObjectIdentifier: [ServerItem]] = [:]
   private var items: [PreviewServers.JobID: ServerItem] = [:]
   private var shown: [ServerListRow] = []
@@ -37,7 +36,7 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     let menu = NSMenu()
     let scroll = outline.sidebarScrollView()
 
-    outline.configureSidebar(column: "server", for: self, label: String(localized: .sidebarServers))
+    outline.configureSidebar(column: "server", for: self, label: String(localized: .sidebarRun))
     outline.backgroundColor = .clear
     outline.target = self
     outline.doubleAction = #selector(activateClicked)
@@ -99,16 +98,8 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     items = fresh
 
     let all = rows.compactMap { fresh[$0.job] }
-    let tasks = all.filter(\.row.isTask)
 
-    if tasks.isEmpty {
-      top = all
-      nested = [:]
-    } else {
-      let others = all.filter { !$0.row.isTask }
-      top = (others.isEmpty ? [] : [serversHeader]) + [tasksHeader]
-      nested = [ObjectIdentifier(serversHeader): others, ObjectIdentifier(tasksHeader): tasks]
-    }
+    nested = [ObjectIdentifier(serversHeader): all.filter { !$0.row.isTask }, ObjectIdentifier(tasksHeader): all.filter(\.row.isTask)]
 
     outline.reloadData()
     outline.expandItem(nil, expandChildren: true)
@@ -193,7 +184,7 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   // MARK: Outline
 
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-    guard let item else { return top.count }
+    guard let item else { return shown.isEmpty ? 0 : top.count }
 
     return nested[ObjectIdentifier(item as AnyObject)]?.count ?? 0
   }

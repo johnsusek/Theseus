@@ -5083,6 +5083,28 @@
         }
       }
     },
+    "sidebar.run": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run"
+          }
+        }
+      }
+    },
+    "sidebar.runNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Servers or Tasks"
+          }
+        }
+      }
+    },
     "sidebar.servers": {
       "extractionState": "manual",
       "localizations": {

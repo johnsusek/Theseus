@@ -40,13 +40,13 @@ final class ProjectViewSettings {
 
 /// Which list a project window's sidebar shows.
 enum SidebarKind: Int, CaseIterable {
-  case sessions, files, servers, triggers, artifacts, search, memories, info
+  case sessions, files, run, triggers, artifacts, search, memories, info
 
   var symbol: String {
     switch self {
     case .sessions: "bubble.left.and.bubble.right"
     case .files: "folder"
-    case .servers: "server.rack"
+    case .run: "play"
     case .triggers: "bolt"
     case .artifacts: "fossil.shell"
     case .search: "magnifyingglass"
@@ -55,7 +55,7 @@ enum SidebarKind: Int, CaseIterable {
     }
   }
 
-  var hasFilterBar: Bool { self != .servers && self != .search && self != .info }
+  var hasFilterBar: Bool { self != .run && self != .search && self != .info }
 
   var title: String {
     switch self {
@@ -64,7 +64,7 @@ enum SidebarKind: Int, CaseIterable {
     case .triggers: String(localized: .sidebarTriggers)
     case .memories: String(localized: .sidebarMemories)
     case .artifacts: String(localized: .sidebarArtifacts)
-    case .servers: String(localized: .sidebarServers)
+    case .run: String(localized: .sidebarRun)
     case .search: String(localized: .sidebarSearch)
     case .info: String(localized: .sidebarInfo)
     }
@@ -79,9 +79,9 @@ final class SidebarActivation {
   init(_ kind: SidebarKind) { self.kind = kind }
 }
 
-/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, artifacts, servers, search results or project info, as Xcode picks its
-/// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Servers, Search and Info lists
-/// have no filter bar: launch.json's servers come in handfuls, the toolbar's search field is Search's query, and Info is read top to bottom, with type-select for its longer lists.
+/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, artifacts, servers and tasks, search results or project info, as Xcode picks its
+/// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Run, Search and Info lists
+/// have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, the toolbar's search field is Search's query, and Info is read top to bottom, with type-select for its longer lists.
 final class SidebarContainer: NSViewController {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
@@ -148,7 +148,7 @@ final class SidebarContainer: NSViewController {
       case .triggers: triggers.query = query
       case .memories: memories.query = query
       case .artifacts: artifacts.query = query
-      case .servers, .search, .info: break
+      case .run, .search, .info: break
       }
     }
     view.addSubview(picker)
@@ -178,7 +178,7 @@ final class SidebarContainer: NSViewController {
     case .triggers: triggers
     case .memories: memories
     case .artifacts: artifacts
-    case .servers: servers
+    case .run: servers
     case .search: search
     case .info: info
     }
@@ -236,7 +236,7 @@ final class SidebarContainer: NSViewController {
     case .triggers: view.window?.makeFirstResponder(triggers.outline)
     case .memories: view.window?.makeFirstResponder(memories.outline)
     case .artifacts: view.window?.makeFirstResponder(artifacts.outline)
-    case .servers: view.window?.makeFirstResponder(servers.outline)
+    case .run: view.window?.makeFirstResponder(servers.outline)
     case .search: search.focus()
     case .info: view.window?.makeFirstResponder(info.outline)
     }
@@ -293,7 +293,7 @@ final class SidebarContainer: NSViewController {
       artifacts.activate(activation)
       filterBar.hideNew()
       filterBar.show(query: artifacts.query, sortMenu: nil) { nil }
-    case .servers: servers.activate(activation)
+    case .run: servers.activate(activation)
     case .info: keepCurrent(activation) { [weak self] _ in self?.info.refresh() }
     case .search: search.activate(activation)
     }

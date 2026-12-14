@@ -142,7 +142,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.sidebarTriggers, #selector(ProjectSplitController.showSidebarKind(_:)), "3", tag: SidebarKind.triggers.rawValue),
       item(.sidebarMemories, #selector(ProjectSplitController.showSidebarKind(_:)), "4", tag: SidebarKind.memories.rawValue),
       item(.sidebarArtifacts, #selector(ProjectSplitController.showSidebarKind(_:)), "5", tag: SidebarKind.artifacts.rawValue),
-      item(.sidebarServers, #selector(ProjectSplitController.showSidebarKind(_:)), "6", tag: SidebarKind.servers.rawValue),
+      item(.sidebarRun, #selector(ProjectSplitController.showSidebarKind(_:)), "6", tag: SidebarKind.run.rawValue),
       item(.sidebarSearch, #selector(ProjectSplitController.showSidebarKind(_:)), "7", tag: SidebarKind.search.rawValue),
       item(.sidebarInfo, #selector(ProjectSplitController.showSidebarKind(_:)), "8", tag: SidebarKind.info.rawValue),
       .separator(),
