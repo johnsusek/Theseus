@@ -39,8 +39,21 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
   /// Nil hides the pickers and the bolt: another app has the session open.
   var picks: PromptPicks? {
-    didSet { if picks != oldValue { showPicks() } }
+    didSet {
+      guard picks != oldValue else { return }
+
+      if let was = oldValue?.model, let now = picks?.model, was != now { pulsing.insert(model) }
+
+      if let was = oldValue?.effort, let now = picks?.effort, was != now { pulsing.insert(effort) }
+
+      showPicks()
+      endPulse()
+    }
   }
+
+  /// Pull-downs whose title just changed, drawn in the accent color for a moment.
+  private var pulsing: Set<NSPopUpButton> = []
+  private var pulseEnd: Task<Void, Never>?
 
   /// Whether this conversation has a transcript level of its own, which tints the Transcript pull-down.
   var picksTranscript = false {
@@ -183,14 +196,35 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     send.toolTip = label
   }
 
+  private func endPulse() {
+    guard !pulsing.isEmpty else { return }
+
+    pulseEnd?.cancel()
+    pulseEnd = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(450))
+      guard let self, !Task.isCancelled else { return }
+
+      let fade = CATransition()
+      fade.duration = 0.35
+
+      for popUp in pulsing {
+        popUp.wantsLayer = true
+        popUp.layer?.add(fade, forKey: "pulse")
+      }
+
+      pulsing = []
+      showPicks()
+    }
+  }
+
   private func showPicks() {
     let picks = picks ?? PromptPicks()
     let label: NSColor = isBusy ? .tertiaryLabelColor : .secondaryLabelColor
     let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : label
 
     title(mode, picks.mode, color: color)
-    title(model, picks.model, color: label)
-    title(effort, picks.effort, color: label)
+    title(model, picks.model, color: pulsing.contains(model) ? .controlAccentColor : label)
+    title(effort, picks.effort, color: pulsing.contains(effort) ? .controlAccentColor : label)
     fast.isHidden = !picks.isFast
 
     for control in [mode, model, effort] { control.isEnabled = picks.canPick }

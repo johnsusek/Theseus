@@ -15,8 +15,8 @@ extension ConversationController {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
   }
 
-  /// A shortcode typed or pasted at the start of the draft applies at once and leaves the draft. The placeholder names
-  /// what it picked. One the session cannot take yet stays in the draft for its send to apply.
+  /// A shortcode typed or pasted at the start of the draft applies at once and leaves the draft. One the session cannot take yet
+  /// stays in the draft for its send to apply.
   func takeShortcode() {
     guard canPick else { return }
 
@@ -24,9 +24,7 @@ extension ConversationController {
     let effort = pickState.displayedEffort(pickState.applied(to: session, among: models).settings.effort)
     guard let (code, length) = Shortcode.prefix(of: content.prompt.draft, among: models, keeping: effort) else { return }
 
-    let model = modelName(models.model(value: code.model), id: code.model, among: models)
     pick(code.favorite, failure: String(localized: .shortcodeApplyFailed))
-    shortcodeEcho = code.effort.map { "\(model) \(effortName($0))" } ?? model
     content.prompt.consumePrefix(length)
     refresh()
   }

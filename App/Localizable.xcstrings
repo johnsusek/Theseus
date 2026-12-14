@@ -3004,17 +3004,6 @@
         }
       }
     },
-    "shortcode.applied": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(placeholder)@ for %(pick)@"
-          }
-        }
-      }
-    },
     "sidebar.archiveFailed": {
       "extractionState": "manual",
       "localizations": {

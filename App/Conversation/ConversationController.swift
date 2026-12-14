@@ -34,8 +34,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private let contextPopover = ControlPopover()
   private(set) lazy var viewer = Viewer(conversation: self, store: app.viewerStore)
   let pickState = ConversationPickState()
-  /// What the last shortcode picked, added to the placeholder until the draft gets text.
-  var shortcodeEcho: String?
   /// The Viewer waits for an existing conversation's history, whose calls place the pages the user opened.
   private var historyLoading: Task<Void, Never>?
   /// The turn a search result asked for, shown once the history is on screen.
@@ -79,11 +77,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in
       Drafts.set(text, for: draftId)
-
-      if shortcodeEcho != nil, !text.isEmpty {
-        shortcodeEcho = nil
-        refresh()
-      }
 
       takeShortcode()
       showPicks()
@@ -411,8 +404,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       content.prompt.textView.placeholder = String(localized: .conversationPlaceholderRunningElsewhere)
     } else {
       let asks = requests.contains { RequestKind($0) == .question }
-      let placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
-      content.prompt.textView.placeholder = shortcodeEcho.map { String(localized: .shortcodeApplied(placeholder: placeholder, pick: $0)) } ?? placeholder
+      content.prompt.textView.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
     }
 
     content.prompt.textView.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty ? live?.promptSuggestion : nil
