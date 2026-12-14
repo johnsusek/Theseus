@@ -4,14 +4,8 @@ import Foundation
 /// Follows a CLI transcript, keeping the main thread reduced through its last complete line.
 /// A replaced or truncated file starts a new checkpoint. A partial line is retried on the next write.
 public struct TranscriptHistoryReader: Sendable {
-  private struct SubagentMeta: Decodable, Equatable, Sendable {
-    let toolUseId: String?
-    let spawnDepth: Int?
-    let finished: Bool?
-  }
-
   private struct Agent: Sendable {
-    var meta: SubagentMeta
+    var meta: SubagentMetadata
     var cursor = HistoryCursor()
     var entries: [Transcript.HistoryEntry] = []
     var tail: [Transcript.HistoryEntry] = []
@@ -104,19 +98,7 @@ public struct TranscriptHistoryReader: Sendable {
     var fresh: [URL: Agent] = [:]
 
     for agentFile in files {
-      let metaFile = agentFile.deletingPathExtension().appendingPathExtension("meta.json")
-      let meta: SubagentMeta
-
-      do {
-        meta = try JSONDecoder().decode(SubagentMeta.self, from: Data(contentsOf: metaFile))
-      } catch CocoaError.fileReadNoSuchFile {
-        continue
-      } catch {
-        log.error("Subagent meta \(metaFile.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-        continue
-      }
-
-      guard let parent = meta.toolUseId else { continue }
+      guard let meta = SubagentMetadata.read(for: agentFile), let parent = meta.toolUseId else { continue }
 
       var agent = agents[agentFile].flatMap { $0.meta.toolUseId == parent ? $0 : nil } ?? Agent(meta: meta)
 
@@ -128,7 +110,7 @@ public struct TranscriptHistoryReader: Sendable {
         changed = true
       }
 
-      changed = changed || agent.meta != meta
+      changed = changed || agent.meta.spawnDepth != meta.spawnDepth || agent.meta.finished != meta.finished
       agent.meta = meta
       fresh[agentFile] = agent
     }

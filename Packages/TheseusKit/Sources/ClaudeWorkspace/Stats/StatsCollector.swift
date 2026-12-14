@@ -131,18 +131,7 @@ public actor StatsCollector {
 
       let isAgent = entry.file.deletingLastPathComponent().lastPathComponent == "subagents"
       let sessionId = isAgent ? entry.file.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent : entry.file.deletingPathExtension().lastPathComponent
-      var meta: [String: Any]?
-
-      if isAgent {
-        let metaFile = entry.file.deletingPathExtension().appendingPathExtension("meta.json")
-
-        do {
-          meta = try JSONSerialization.jsonObject(with: Data(contentsOf: metaFile)) as? [String: Any]
-        } catch CocoaError.fileReadNoSuchFile {
-        } catch {
-          log.error("Stats: \(metaFile.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-        }
-      }
+      let meta = isAgent ? SubagentMetadata.read(for: entry.file) : nil
 
       do {
         let state = try TranscriptStats.fold(entry.file, from: records[path]?.state, calendar: calendar)
@@ -150,7 +139,7 @@ public actor StatsCollector {
           let url = URL(filePath: directory, directoryHint: .isDirectory)
           return (Workspace.worktree(of: url)?.project ?? url).standardizedFileURL.path
         }
-        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", sessionId: sessionId, agentType: meta?["agentType"] as? String, state: state)
+        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", sessionId: sessionId, agentType: meta?.agentType, state: state)
         records[path] = record
         try save(record)
       } catch {
