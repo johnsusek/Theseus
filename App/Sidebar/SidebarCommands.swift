@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import Observation
 import TheseusCore
 import TheseusUI
 
@@ -52,11 +53,13 @@ func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> 
 
 /// Sort, grouping, filter and row commands for one session list: a project window's sidebar, whose filter is its own and the rest
 /// shared by every window, or the sessions popover, which has its own. They apply while a project window is in front.
-@MainActor
+@MainActor @Observable
 final class SessionListCommands: NSObject, NSMenuItemValidation {
   static let picker = SessionListCommands(get: { SidebarSettings.shared.pickerStyle }, set: { SidebarSettings.shared.pickerStyle = $0 })
   private let get: () -> SidebarStyle
   private let set: (SidebarStyle) -> Void
+
+  var query = ""
 
   var style: SidebarStyle {
     get { get() }

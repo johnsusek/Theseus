@@ -10,6 +10,7 @@ final class ProjectWindowState {
   let viewSettings: ProjectViewSettings
   let commands: SessionListCommands
   let container: SidebarContainer?
+  var sidebarKind: SidebarKind?
   var history = NavigationHistory<ConversationController>()
   /// Conversations that left the forward history with unsaved Viewer edits.
   var drafts: [ConversationController] = []

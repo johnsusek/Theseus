@@ -156,6 +156,15 @@ package struct SidebarSection {
 package struct SidebarLayout {
   package let sections: [SidebarSection]
   package let children: [ObjectIdentifier: [Session]]
+
+  /// Every listed session followed by its descendants, independent of which rows are expanded.
+  package var orderedSessions: [Session] {
+    func flatten(_ sessions: [Session]) -> [Session] {
+      sessions.flatMap { session in [session] + flatten(children[ObjectIdentifier(session)] ?? []) }
+    }
+
+    return flatten(sections.flatMap(\.sessions))
+  }
 }
 
 /// Attention orders sessions by status (waiting, running, unread, idle), each newest first.

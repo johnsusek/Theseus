@@ -34,16 +34,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var files: FileSidebar? { split.container?.files }
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
   var listedSessions: [Session] {
-    if let sidebar { return sidebar.listedSessions }
-
-    let roots = conversationRoots(excluding: app.triggers.items(in: app.files(in: project)))
-    let layout = sidebarLayout(roots, style: projectState.commands.style, now: .now)
-
-    func flatten(_ sessions: [Session]) -> [Session] {
-      sessions.flatMap { session in [session] + flatten(layout.children[ObjectIdentifier(session)] ?? []) }
-    }
-
-    return flatten(layout.sections.flatMap(\.sessions))
+    let commands = projectState.commands
+    return sidebarLayout(conversationRoots, style: commands.style, query: commands.query, now: .now).orderedSessions
   }
   var panel: BottomPanel { split.slot.panel }
   private var isClosed = false
@@ -116,7 +108,22 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
     sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
-    if !isQuick { keepCurrent(self) { $0.refreshSidebar() } }
+    if !isQuick {
+      keepCurrent(self) { $0.refreshSidebar() }
+      // Relative ages in visible lists and the Viewer's start page move with the clock.
+      sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self else { return }
+
+          self.refreshSidebar()
+          self.current?.viewer.refreshHome()
+
+          if let container = self.split.container, self.projectState.sidebarKind == .triggers { container.triggers.refreshCells() }
+
+          if self.sessionPopover.popover?.isShown == true { self.refreshSessionPicker() }
+        }
+      }
+    }
     retitle()
     NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
     inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel, .flagsChanged]) { [weak self] event in
@@ -138,6 +145,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   required init?(coder: NSCoder) { fatalError("ProjectWindowController is built in code") }
 
   private func wireLists(_ container: SidebarContainer) {
+    container.onVisibleKindChange = { [weak self] kind in self?.projectState.sidebarKind = kind }
     let sidebar = container.sessions
     sidebar.onOpen = { [unowned self] picked in app.showConversation(picked, in: self) }
     sidebar.onBlur = { [unowned app] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
@@ -470,14 +478,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     sessionPopover.open(sessionPicker) { popover in
       sessionPicker.prepare(current: current?.session)
-      if isQuick {
-        keepCurrent(popover) { [weak self] popover in
-          guard let self, sessionPopover.popover === popover else { return }
+      keepCurrent(popover) { [weak self] popover in
+        guard let self, sessionPopover.popover === popover else { return }
 
-          refreshSidebar(populatingPicker: true)
-        }
-      } else {
-        refreshSidebar(populatingPicker: true)
+        refreshSessionPicker()
       }
 
       present(popover, at: chrome?.crumbs.map(\.session))
@@ -567,38 +571,26 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if window?.title != conversation { window?.title = conversation }
   }
 
-  /// The sidebar lists the project's sessions as the sidebar style says, subsessions under their parent, and the sessions popover
-  /// lists them in its own style.
-  private func refreshSidebar(populatingPicker: Bool = false) {
-    guard !isClosed else { return }
+  private func refreshSidebar() {
+    guard !isClosed, let container = split.container else { return }
 
-    let container = split.container
-    let showsPicker = populatingPicker || sessionPopover.popover?.isShown == true
-    guard container != nil || showsPicker else { return }
-
-    let triggers = app.triggers.items(in: app.files(in: project))
-    let roots = conversationRoots(excluding: triggers)
-
-    if let container {
-      // Ages, date groups and the message-age filter all move with the clock.
-      if sidebarTicker == nil {
-        sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-          MainActor.assumeIsolated {
-            self?.refreshSidebar()
-
-            if let container = self?.split.container, container.visibleKind == .triggers { container.triggers.refreshCells() }
-          }
-        }
-      }
-
-      container.sessions.show(roots, style: container.commands.style)
-      if container.visibleKind == .memories { container.memories.refreshCells() }
+    switch projectState.sidebarKind {
+    case .sessions:
+      let style = container.commands.style
+      let query = container.commands.query
+      let layout = sidebarLayout(conversationRoots, style: style, query: query, now: .now)
+      container.sessions.show(layout, style: style, query: query)
+    case .memories: container.memories.refreshCells()
+    default: break
     }
-
-    if showsPicker { sessionPicker.show(roots, style: SidebarSettings.shared.shownPickerStyle) }
   }
 
-  private func conversationRoots(excluding triggers: [TriggerItem]) -> [Session] {
+  private func refreshSessionPicker() {
+    sessionPicker.show(conversationRoots, style: SidebarSettings.shared.shownPickerStyle)
+  }
+
+  private var conversationRoots: [Session] {
+    let triggers = app.triggers.items(in: app.files(in: project))
     let runSessions = Set(triggers.flatMap { $0.runs.compactMap(\.session) })
     let roots = app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []
     return roots.filter { !runSessions.contains($0.id) }

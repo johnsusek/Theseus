@@ -12,15 +12,12 @@ final class SidebarHeader {
 
 /// A conversation window's sidebar, with subsessions under their parent. A plain click or Return opens a single selection.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
-  /// Posted when the listed sessions change.
-  static let listChanged = Notification.Name("SessionSidebarListChanged")
   var onOpen: (Session) -> Void = { _ in }
   /// A title typed in a row; empty goes back to the CLI's own.
   var onRename: (Session, String) -> Void = { _, _ in }
   /// The session whose title is being edited in its row; the rows hold still until the edit ends.
   private var renaming: Session?
-  /// The style of the latest `show`, which a rename ending applies.
-  private var requestedStyle = SidebarStyle.standard
+  private var deferredLayout: (SidebarLayout, SidebarStyle, String)?
   /// The list lost keyboard focus, so rows it held in place may move.
   var onBlur: () -> Void = {}
   weak var commandTarget: AnyObject?
@@ -33,11 +30,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var style = SidebarStyle.standard
   /// The outline's effective row size style when the rows were last built.
   private var rowSize = NSTableView.RowSizeStyle.default
-  private var roots: [Session] = []
-  /// Text from the filter field; only sessions whose title or last prompt contains it list.
-  var query = "" {
-    didSet { if query != oldValue { show(roots, style: style) } }
-  }
   /// The top-level rows: section headers, or sessions when the list has no headers.
   private var rows: [AnyObject] = []
   /// The sessions under each header, and the subsessions under each session.
@@ -53,15 +45,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// Set before the view loads for a popover whose rows act like a menu's items.
   var isMenu = false
   private var pointer: PointerSelection?
-
-  /// The listed sessions in sidebar order, each followed by its subsessions, collapsed or not.
-  var listedSessions: [Session] {
-    func flatten(_ items: [AnyObject]) -> [Session] {
-      items.flatMap { item in ((item as? Session).map { [$0] } ?? []) + flatten(nested[ObjectIdentifier(item)] ?? []) }
-    }
-
-    return flatten(rows)
-  }
 
   private var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
 
@@ -102,16 +85,15 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     selectCurrent()
   }
 
-  /// Lists `roots` and their subsessions in `style`. The rows are rebuilt only when the list or the
-  /// style changes; otherwise the visible cells refresh in place. While the list has focus its selection stays where the arrows put it.
-  func show(_ roots: [Session], style: SidebarStyle) {
+  /// Rebuilds rows when the outline or style changes; otherwise it refreshes visible cells in place.
+  func show(_ layout: SidebarLayout, style: SidebarStyle, query: String) {
+    guard renaming == nil else {
+      deferredLayout = (layout, style, query)
+      return
+    }
+
+    deferredLayout = nil
     var rows: [AnyObject] = []
-    self.roots = roots
-    requestedStyle = style
-
-    guard renaming == nil else { return }
-
-    let layout = sidebarLayout(roots, style: style, query: query, now: .now)
     var nested = layout.children
 
     for section in layout.sections {
@@ -157,7 +139,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     expand(rows)
     isReloading = false
-    NotificationCenter.default.post(name: Self.listChanged, object: self)
 
     guard !selected.isEmpty else { return selectCurrent() }
 
@@ -262,7 +243,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     if let session, title != session.rowTitle { onRename(session, title) }
 
-    show(roots, style: requestedStyle)
+    if let (layout, style, query) = deferredLayout { show(layout, style: style, query: query) }
   }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {

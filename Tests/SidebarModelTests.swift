@@ -118,6 +118,7 @@ struct SidebarModelTests {
     #expect(shown.sections.map(\.title) == ["Pinned", "Working"])
     #expect(shown.sections.flatMap(\.sessions).map(\.id) == ["old-pinned", "parent"])
     #expect(shown.children[ObjectIdentifier(rows[0])]?.map(\.id) == ["recent-idle", "child"])
+    #expect(shown.orderedSessions.map(\.id) == ["old-pinned", "parent", "recent-idle", "child"])
   }
 
   @Test func messageAgeShowsANewSubsessionBeforeItsFirstMessage() {

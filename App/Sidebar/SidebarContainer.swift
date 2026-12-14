@@ -98,6 +98,7 @@ final class SidebarContainer: NSViewController {
   let commands: SessionListCommands
   private(set) var kind = SidebarKind(rawValue: UserDefaults.standard.integer(forKey: SidebarContainer.kindKey)) ?? .sessions
   var refreshTriggers: () -> Void = {}
+  var onVisibleKindChange: (SidebarKind?) -> Void = { _ in }
   private var isShown = false
   private var activation: SidebarActivation?
   var visibleKind: SidebarKind? { activation?.kind }
@@ -149,7 +150,7 @@ final class SidebarContainer: NSViewController {
     filterBar.translatesAutoresizingMaskIntoConstraints = false
     filterBar.onQuery = { [unowned self] query in
       switch kind {
-      case .sessions: sessions.query = query
+      case .sessions: commands.query = query
       case .files: files.query = query
       case .triggers: triggers.query = query
       case .memories: memories.query = query
@@ -296,6 +297,8 @@ final class SidebarContainer: NSViewController {
     let next = isShown ? kind : nil
     guard visibleKind != next else { return }
 
+    defer { onVisibleKindChange(next) }
+
     if let previous = visibleKind {
       activation = nil
       list(for: previous).view.isHidden = true
@@ -319,7 +322,7 @@ final class SidebarContainer: NSViewController {
     switch kind {
     case .sessions:
       filterBar.setNew(title: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)), target: nil)
-      filterBar.show(query: sessions.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in filterState() }
+      filterBar.show(query: commands.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in filterState() }
     case .files:
       files.activate()
       filterBar.setNew(title: String(localized: .filesNewFile), action: #selector(FileSidebar.newFile(_:)), target: files)
@@ -351,10 +354,10 @@ final class SidebarContainer: NSViewController {
     let shows = SidebarSettings.shared.showsFilterBar
     showFilterBar(shows && kind.hasFilterBar)
 
-    guard !shows, !(sessions.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty && memories.query.isEmpty && artifacts.query.isEmpty) else { return }
+    guard !shows, !(commands.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty && memories.query.isEmpty && artifacts.query.isEmpty) else { return }
 
     filterBar.field.stringValue = ""
-    sessions.query = ""
+    commands.query = ""
     files.query = ""
     triggers.query = ""
     memories.query = ""

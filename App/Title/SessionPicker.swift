@@ -10,6 +10,9 @@ final class SessionPicker: NSViewController {
   var onNew: () -> Void = {}
   var onDone: () -> Void = {}
   private lazy var bar = SidebarFilterBar(newTitle: String(localized: .conversationNew), action: #selector(newConversation(_:)), target: self)
+  private var roots: [Session] = []
+  private var style = SidebarStyle.standard
+  private var query = ""
   private let grip = PopoverHeightGrip(key: "SessionPickerHeight")
 
   override func loadView() {
@@ -36,9 +39,9 @@ final class SessionPicker: NSViewController {
     grip.onChange = { [unowned self] in fit() }
 
     bar.show(query: "", sortMenu: SidebarMenu.order.menu(.picker)) { (SidebarMenu.messageAge.menu(.picker), SidebarSettings.shared.pickerStyle.messageAge != nil) }
-    bar.onQuery = { [unowned self] query in
-      list.query = query
-      fit()
+    bar.onQuery = { [unowned self] text in
+      query = text
+      refreshList()
     }
     bar.onCommand = { [unowned self] command in
       switch command {
@@ -61,13 +64,19 @@ final class SessionPicker: NSViewController {
   func prepare(current: Session?) {
     loadViewIfNeeded()
     bar.field.stringValue = ""
-    list.query = ""
+    query = ""
     list.current = current
     list.selectCurrent()
   }
 
   func show(_ roots: [Session], style: SidebarStyle) {
-    list.show(roots, style: style)
+    self.roots = roots
+    self.style = style
+    refreshList()
+  }
+
+  private func refreshList() {
+    list.show(sidebarLayout(roots, style: style, query: query, now: .now), style: style, query: query)
     fit()
   }
 

@@ -10,7 +10,10 @@ import WebKit
 /// page has gone cold keeps its place and loads again when it is selected.
 @MainActor
 final class Viewer: NSObject {
+  @MainActor private final class HomeObservation {}
+
   var tabs = ViewerTabs()
+  private var homeObservation: HomeObservation?
   private var itemHistory = ViewerItemHistory()
   private(set) lazy var livePages = ViewerLivePages(viewer: self)
   let thumbnails = ViewerThumbnails()
@@ -72,17 +75,8 @@ final class Viewer: NSObject {
     conversation.connectSidebar(to: fileActions)
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
-    NotificationCenter.default.addObserver(self, selector: #selector(sidebarListChanged), name: SessionSidebar.listChanged, object: nil)
     syncPins()
     openOnPinned()
-
-    // A closed Viewer can outlive its window while the conversation's process keeps running, so it stops following the window's servers.
-    keepCurrent(self) { viewer in
-      guard !viewer.isClosed else { return }
-
-      _ = viewer.servers
-      viewer.refreshHome()
-    }
   }
 
   /// What the start page lists.
@@ -123,12 +117,8 @@ final class Viewer: NSObject {
   }
 
   /// Shows what the start page lists now, while it is selected.
-  @objc private func refreshHome() {
+  @objc func refreshHome() {
     if isOnScreen, tabs.isHomeSelected { viewController.refreshHome() }
-  }
-
-  @objc private func sidebarListChanged(_ notification: Notification) {
-    if notification.object as AnyObject? === conversation.host.sidebar { refreshHome() }
   }
 
   @objc private func pinsChanged() {
@@ -172,6 +162,14 @@ final class Viewer: NSObject {
     updateFileDraftIndicators()
     save()
     viewController.refresh()
+
+    if !isOnScreen || !tabs.isHomeSelected {
+      homeObservation = nil
+    } else if homeObservation == nil {
+      let observation = HomeObservation()
+      homeObservation = observation
+      keepCurrent(observation) { [weak self] _ in self?.refreshHome() }
+    }
   }
 
   func refreshPageMetadata(for id: String) {
@@ -677,6 +675,7 @@ final class Viewer: NSObject {
   /// The conversation is closing. A blank conversation that is discarded takes what was opened with it.
   func close(discarding: Bool) {
     isClosed = true
+    homeObservation = nil
     // Something can keep the Viewer alive past its unowned conversation, so a later sidebar or store post must not reach it.
     NotificationCenter.default.removeObserver(self)
 
