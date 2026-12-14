@@ -621,6 +621,8 @@ final class Viewer: NSObject {
   /// The conversation is closing. A blank conversation that is discarded takes what was opened with it.
   func close(discarding: Bool) {
     isClosed = true
+    // Something can keep the Viewer alive past its unowned conversation, so a later sidebar or store post must not reach it.
+    NotificationCenter.default.removeObserver(self)
 
     livePages.close()
     viewController.stop()
