@@ -13,15 +13,11 @@ public actor StatsCollector {
     var modified: Date
     /// The project's path, after the worktree rule; empty when the transcript records no working directory.
     var project: String
-    var days: [String: DayStats]
     /// The conversation's id; a subagent's transcript takes its parent's.
     var sessionId: String
     /// A subagent's type from its `.meta.json`.
     var agentType: String?
-    var buckets: [Int: [String: Bucket]]
-    var turns: [TurnCost]
-    /// Where the fold stopped; a record without one refolds its whole transcript when that changes.
-    var state: TranscriptStats.State?
+    var state: TranscriptStats.State
   }
 
   private let recordsFolder: URL
@@ -40,8 +36,10 @@ public actor StatsCollector {
     var merged: [String: DayStats] = [:]
 
     for record in records.values {
+      let days = record.state.reportDays
+
       for key in keys {
-        if let day = record.days[key] { merged[key, default: DayStats()].add(day) }
+        if let day = days[key] { merged[key, default: DayStats()].add(day) }
       }
     }
 
@@ -55,7 +53,7 @@ public actor StatsCollector {
     var projects: [String: [String: DayStats]] = [:]
 
     for record in records.values {
-      for (key, day) in record.days where keys.contains(key) { projects[record.project, default: [:]][key, default: DayStats()].add(day) }
+      for (key, day) in record.state.reportDays where keys.contains(key) { projects[record.project, default: [:]][key, default: DayStats()].add(day) }
     }
 
     return ReportBuilder.report(projects, today: now, calendar: calendar)
@@ -64,7 +62,7 @@ public actor StatsCollector {
   /// Refolds the transcripts changed since the last call and builds the quota pages from them and the usage history.
   public func quota(history: URL = UsageHistory.file, now: Date = .now, calendar: Calendar = .current) -> QuotaReport {
     update(now: now, calendar: calendar, progress: nil)
-    let sources = records.values.map { QuotaSource(project: $0.project, sessionId: $0.sessionId, agentType: $0.agentType, buckets: $0.buckets, turns: $0.turns) }
+    let sources = records.values.map { QuotaSource(project: $0.project, sessionId: $0.sessionId, agentType: $0.agentType, buckets: $0.state.buckets, turns: $0.state.reportTurns) }
     return QuotaBuilder.report(sources, lines: UsageHistory.read(history), now: now, calendar: calendar)
   }
 
@@ -134,12 +132,11 @@ public actor StatsCollector {
 
       do {
         let state = try TranscriptStats.fold(entry.file, from: records[path]?.state, calendar: calendar)
-        let fold = state.fold
-        let project = fold.workingDirectory.map { directory in
+        let project = state.workingDirectory.map { directory in
           let url = URL(filePath: directory, directoryHint: .isDirectory)
           return (Workspace.worktree(of: url)?.project ?? url).standardizedFileURL.path
         }
-        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", days: fold.days, sessionId: sessionId, agentType: meta?["agentType"] as? String, buckets: fold.buckets, turns: fold.turns, state: state)
+        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", sessionId: sessionId, agentType: meta?["agentType"] as? String, state: state)
         records[path] = record
         try save(record)
       } catch {
