@@ -242,91 +242,29 @@ struct SessionStrip: View {
   }
 }
 
-/// Points per day stacked by model, with a crosshair that reads each model's points on the hovered day.
+/// Points per day stacked by model.
 struct PointsChart: View {
   let days: [DailyPoints]
-  @State private var hovered: Date?
-
-  private var families: [ModelFamily] { ModelFamily.allCases.filter { family in days.contains { ($0.points[family] ?? 0) > 0 } } }
 
   var body: some View {
-    Chart {
-      ForEach(days) { day in
-        ForEach(families, id: \.self) { family in
-          BarMark(x: .value(String(localized: .statsAxisDay), day.day, unit: .day), y: .value(String(localized: .statsColumnShare), day.points[family] ?? 0))
-            .foregroundStyle(by: .value(String(localized: .statsBreakdownModels), String(localized: QuotaStyle.title(family))))
-        }
-      }
+    let families = ModelFamily.allCases.filter { family in days.contains { ($0.points[family] ?? 0) > 0 } }
+    let series = families.map { DailyQuotaChart.Series(title: String(localized: QuotaStyle.title($0)), color: QuotaStyle.color($0)) }
+    let totals = days.map { day in DailyQuotaChart.Day(date: day.day, points: families.map { day.points[$0] ?? 0 }) }
 
-      if let hovered, let day = days.first(where: { Calendar.current.isDate($0.day, inSameDayAs: hovered) }) {
-        RuleMark(x: .value(String(localized: .statsAxisDay), day.day, unit: .day))
-          .foregroundStyle(.clear)
-          .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-            DayReadout(day: day.day, rows: families.map { (String(localized: QuotaStyle.title($0)), QuotaStyle.color($0), day.points[$0] ?? 0) })
-          }
-      }
-    }
-    .chartForegroundStyleScale(domain: families.map { String(localized: QuotaStyle.title($0)) }, range: families.map(QuotaStyle.color))
-    .chartYAxis { AxisMarks { AxisGridLine(); AxisValueLabel(format: Decimal.FormatStyle.Percent.percent.scale(1)) } }
-    .chartXSelection(value: $hovered)
-    .chartLegend(position: .top, alignment: .leading)
-    .frame(height: 190)
+    DailyQuotaChart(days: totals, series: series, seriesTitle: String(localized: .statsBreakdownModels))
   }
 }
 
 /// Waste points per day stacked by kind.
 struct WasteChart: View {
   let days: [DailyWaste]
-  @State private var hovered: Date?
 
   var body: some View {
-    Chart {
-      ForEach(days) { day in
-        ForEach(WasteKind.allCases, id: \.self) { kind in
-          BarMark(x: .value(String(localized: .statsAxisDay), day.day, unit: .day), y: .value(String(localized: .statsColumnShare), day.points[kind] ?? 0))
-            .foregroundStyle(by: .value(String(localized: .statsPageWaste), String(localized: QuotaStyle.title(kind))))
-        }
-      }
+    let kinds = WasteKind.allCases
+    let series = kinds.map { DailyQuotaChart.Series(title: String(localized: QuotaStyle.title($0)), color: QuotaStyle.color($0)) }
+    let totals = days.map { day in DailyQuotaChart.Day(date: day.day, points: kinds.map { day.points[$0] ?? 0 }) }
 
-      if let hovered, let day = days.first(where: { Calendar.current.isDate($0.day, inSameDayAs: hovered) }) {
-        RuleMark(x: .value(String(localized: .statsAxisDay), day.day, unit: .day))
-          .foregroundStyle(.clear)
-          .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-            DayReadout(day: day.day, rows: WasteKind.allCases.map { (String(localized: QuotaStyle.title($0)), QuotaStyle.color($0), day.points[$0] ?? 0) })
-          }
-      }
-    }
-    .chartForegroundStyleScale(domain: WasteKind.allCases.map { String(localized: QuotaStyle.title($0)) }, range: WasteKind.allCases.map(QuotaStyle.color))
-    .chartYAxis { AxisMarks { AxisGridLine(); AxisValueLabel(format: Decimal.FormatStyle.Percent.percent.scale(1)) } }
-    .chartXSelection(value: $hovered)
-    .chartLegend(position: .top, alignment: .leading)
-    .frame(height: 190)
-  }
-}
-
-/// A hovered day's values, one line per series with its swatch.
-struct DayReadout: View {
-  let day: Date
-  let rows: [(String, Color, Double)]
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(day.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(.secondary)
-
-      ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-        HStack(spacing: 4) {
-          Circle().fill(row.1).frame(width: 6, height: 6)
-          Text(row.0)
-          Spacer(minLength: 8)
-          Text(StatsTables.points(row.2))
-        }
-      }
-    }
-    .font(.caption.monospacedDigit())
-    .frame(width: 170)
-    .padding(6)
-    .background(.background, in: RoundedRectangle(cornerRadius: 6))
-    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+    DailyQuotaChart(days: totals, series: series, seriesTitle: String(localized: .statsPageWaste))
   }
 }
 
