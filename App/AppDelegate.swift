@@ -26,7 +26,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
   /// The quick conversation's window, kept for the app's life once made, so it comes back as it was left.
   private var quick: ProjectWindowController?
-  private var sharedEditors: [String: ViewerSharedEditors] = [:]
   var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
@@ -192,15 +191,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Task {
       for conversation in conversations {
         guard await conversation.viewer.confirmClosingFileDrafts(in: nil) else {
-          sender.reply(toApplicationShouldTerminate: false)
-          return
-        }
-      }
-
-      var asked = Set<String>()
-
-      for host in windows + (quick.map { [$0] } ?? []) where asked.insert(host.project.path).inserted {
-        guard await host.confirmClosingSharedDrafts(in: nil, isQuitting: true) else {
           sender.reply(toApplicationShouldTerminate: false)
           return
         }
@@ -430,17 +420,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// A project window closed, and its conversations with it.
   func closed(_ host: ProjectWindowController) {
     windows.removeAll { $0 === host }
-
-    if !(windows + (quick.map { [$0] } ?? [])).contains(where: { $0.project == host.project }) { sharedEditors[host.project.path] = nil }
-  }
-
-  /// The editors of a project's pinned files, which all its Viewers share while any of its windows is open.
-  func sharedEditors(for project: URL) -> ViewerSharedEditors {
-    if let editors = sharedEditors[project.path] { return editors }
-
-    let editors = ViewerSharedEditors()
-    sharedEditors[project.path] = editors
-    return editors
   }
 
   /// File > Quick Conversation: the floating Scratch window, made with a blank conversation the first time.
