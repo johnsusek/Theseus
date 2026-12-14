@@ -23,7 +23,7 @@ extension FileSidebar: NSMenuItemValidation {
       guard let self else { return nil }
       guard let anchor = urls.last.flatMap({ node(forPath: $0.path) }) else { return root }
 
-      return anchor.isFolder && outline.isItemExpanded(anchor) ? anchor.url : anchor.url.deletingLastPathComponent()
+      return anchor.isFolder ? anchor.url : anchor.url.deletingLastPathComponent()
     }
     actions.onPlace = { [weak self] url, source in
       guard let self else { return }
