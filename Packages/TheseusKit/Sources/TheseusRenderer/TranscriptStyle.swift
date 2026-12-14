@@ -217,7 +217,7 @@ public enum TranscriptStyle {
     let aspect = pixels.width / pixels.height
     let natural = pixels.height / 2
     let step = TranscriptSettings.shared.imageSize
-    let height = step >= TranscriptSettings.imageSizes.upperBound ? width / aspect : min([120, 200, 320][min(step, 3) - 1], natural)
+    let height = step >= TranscriptSettings.imageSizes.upperBound ? width / aspect : min(TranscriptSettings.imageHeights[step - 1], natural)
     let fitted = min(height * aspect, width)
     return NSSize(width: fitted.rounded(), height: (fitted / aspect).rounded())
   }

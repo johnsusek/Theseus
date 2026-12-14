@@ -8,8 +8,10 @@ public final class TranscriptSettings {
   public static let defaultSize = 15.0
   private static let key = "TranscriptFontSize"
   private static let imageSizeKey = "TranscriptImageSize"
-  /// The steps View > Image Size moves through: 0 is thumbnails at a row's edge, the last is images as wide as the column.
-  public static let imageSizes = 0...4
+  /// The heights of View > Image Size's middle steps, each about 1.4 times the last.
+  static let imageHeights: [CGFloat] = [40, 56, 80, 112, 160, 224, 320, 448]
+  /// The steps View > Image Size moves through: 0 is thumbnails at a row's edge, then `imageHeights`, then images as wide as the column.
+  public static let imageSizes = 0...(imageHeights.count + 1)
   private static let sizes = 11.0...24.0
   /// A line's height as a multiple of the font size, as CSS's line-height.
   private static let lineHeight = 1.4
