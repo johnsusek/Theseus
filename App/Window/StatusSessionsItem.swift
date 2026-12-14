@@ -22,7 +22,7 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
     // The menu always lists an item, since a pull-down with nothing under its title item does not open.
     let menu = NSMenu()
     menu.delegate = self
-    menuNeedsUpdate(menu)
+    menu.items = emptyMenuItems()
     item.menu = menu
     keepCurrent(self) { $0.showCount() }
   }
@@ -48,10 +48,16 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
   }
 
   private func showCount() {
-    let marks = host.app.workspace.projects.flatMap(\.sessions).filter { !$0.isArchived && $0.agent == nil }.compactMap(StatusMark.init)
-    let summary = String(localized: .toolbarStatusSessionsCount(count: marks.count))
-    item.image = badgedImage(marks.count, color: marks.min { $0.rawValue < $1.rawValue }?.color, label: summary)
-    item.toolTip = marks.isEmpty ? item.label : summary
+    let badge = host.app.statusBadge.summary
+    let summary = String(localized: .toolbarStatusSessionsCount(count: badge.count))
+    item.image = badgedImage(badge.count, color: badge.highest?.color, label: summary)
+    item.toolTip = badge.count == 0 ? item.label : summary
+  }
+
+  private func emptyMenuItems() -> [NSMenuItem] {
+    let empty = NSMenuItem(title: String(localized: .toolbarStatusSessionsEmpty), action: nil, keyEquivalent: "")
+    empty.isEnabled = false
+    return [NSMenuItem(), empty]
   }
 
   /// Built as the menu opens, so sessions leave the recent window without a timer. Like a pull-down button, the toolbar item
@@ -60,9 +66,7 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
     let groups = groups
 
     guard !groups.isEmpty else {
-      let empty = NSMenuItem(title: String(localized: .toolbarStatusSessionsEmpty), action: nil, keyEquivalent: "")
-      empty.isEnabled = false
-      menu.items = [NSMenuItem(), empty]
+      menu.items = emptyMenuItems()
       return
     }
 
