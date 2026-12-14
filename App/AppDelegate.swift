@@ -163,12 +163,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. A session mid-turn is saved
-  /// for the next launch to resume, as the desktop app does.
+  /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. Quitting mid-turn asks first,
+  /// then saves those sessions for the next launch to resume, as the desktop app does.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     let running = workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning)
-    let working = running.filter { $0.state == .running }.compactMap(\.session?.id)
+    let busy = running.filter { $0.state == .running }.compactMap(\.session)
+    let working = busy.map(\.id)
     let engines = running.map(\.engine)
+
+    if let first = busy.first {
+      let alert = NSAlert()
+      alert.messageText = busy.count == 1 ? String(localized: .quitRunningOne) : String(localized: .quitRunningMany(count: busy.count))
+      alert.informativeText = String(localized: busy.count == 1 ? .quitRunningDetailOne : .quitRunningDetailMany)
+      alert.addButton(withTitle: String(localized: .quitConfirm))
+      alert.addButton(withTitle: String(localized: .commonCancel))
+      alert.addButton(withTitle: String(localized: .quitShowConversation))
+
+      switch alert.runModal() {
+      case .alertFirstButtonReturn: break
+      case .alertThirdButtonReturn:
+        showConversation(first)
+        return .terminateCancel
+      default: return .terminateCancel
+      }
+    }
 
     Task {
       for conversation in conversations {

@@ -1794,6 +1794,17 @@
         }
       }
     },
+    "menu.view.imageSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image Size"
+          }
+        }
+      }
+    },
     "menu.view.lastMessage": {
       "extractionState": "manual",
       "localizations": {
@@ -1944,17 +1955,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sort By"
-          }
-        }
-      }
-    },
-    "menu.project.switch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch Project…"
           }
         }
       }
@@ -2549,6 +2549,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "Closing"
+          }
+        }
+      }
+    },
+    "quit.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit"
+          }
+        }
+      }
+    },
+    "quit.running.detail.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They pick up where they left off the next time Theseus opens."
+          }
+        }
+      }
+    },
+    "quit.running.detail.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It picks up where it left off the next time Theseus opens."
+          }
+        }
+      }
+    },
+    "quit.running.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(count)lld conversations are still running."
+          }
+        }
+      }
+    },
+    "quit.running.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A conversation is still running."
+          }
+        }
+      }
+    },
+    "quit.showConversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Conversation"
           }
         }
       }
