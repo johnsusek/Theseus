@@ -180,6 +180,7 @@ extension Viewer: NSMenuItemValidation {
       let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
 
       entry.target = self
+      entry.showMenuBarShortcut()
       entries.append(entry)
     }
 

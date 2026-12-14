@@ -311,3 +311,30 @@ extension AppDelegate: NSMenuItemValidation {
     return true
   }
 }
+
+extension NSMenuItem {
+  /// Copies the menu bar's shortcut for the same command onto a context menu item, so the menu shows it as Finder's do.
+  @MainActor func showMenuBarShortcut() {
+    guard let action, let item = menuBarItem(sending: action, tag: tag) else { return }
+
+    keyEquivalent = item.keyEquivalent
+    keyEquivalentModifierMask = item.keyEquivalentModifierMask
+  }
+}
+
+/// The visible menu bar item with a shortcut that sends `action`, with `tag` for items that share one.
+@MainActor
+func menuBarItem(sending action: Selector, tag: Int? = nil) -> NSMenuItem? {
+  var menus = [NSApp.mainMenu].compactMap(\.self)
+
+  while let menu = menus.popLast() {
+    for item in menu.items {
+      if let submenu = item.submenu { menus.append(submenu) }
+
+      if item.action == action, tag == nil || item.tag == tag, !item.isHidden, !item.keyEquivalent.isEmpty { return item }
+    }
+  }
+
+  return nil
+}
+

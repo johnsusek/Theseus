@@ -335,6 +335,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
       item.target = commandTarget
       item.representedObject = selected
+      item.showMenuBarShortcut()
     }
 
     guard selected.contains(where: { $0.agent != nil }) else { return }
