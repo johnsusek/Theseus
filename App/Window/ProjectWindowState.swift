@@ -1,9 +1,10 @@
 import AppKit
 import ClaudeWorkspace
+import Observation
 import TheseusCore
 
 /// What a project keeps open in its window.
-@MainActor
+@MainActor @Observable
 final class ProjectWindowState {
   let project: URL
   let viewSettings: ProjectViewSettings

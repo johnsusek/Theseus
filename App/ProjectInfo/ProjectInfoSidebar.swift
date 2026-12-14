@@ -12,6 +12,8 @@ final class ProjectInfoSidebar: NSViewController, NSOutlineViewDataSource, NSOut
     var facts: ProjectFacts
     var session: SessionFacts?
     var failure: String?
+    var servers: [McpServerStatus] = []
+    var serverFailure: String?
   }
 
   var onSelect: (URL) -> Void = { _ in }
@@ -56,28 +58,57 @@ final class ProjectInfoSidebar: NSViewController, NSOutlineViewDataSource, NSOut
     let session = live().flatMap { $0.isRunning && $0.initializeInfo != nil ? $0 : nil }
     _ = session?.state
     reading?.cancel()
-    reading = Task {
-      while !Task.isCancelled, !view.isHiddenOrHasHiddenAncestor {
-        var listing = Listing(facts: await ProjectFacts.read(project, settings: settings.map(\.value)))
+    reading = Task { [weak self, project, settings] in
+      guard !Task.isCancelled else { return }
 
-        if let session {
-          do { listing.session = try await SessionFacts.read(session) } catch { listing.failure = error.localizedDescription }
+      var listing = Listing(facts: await ProjectFacts.read(project, settings: settings.map(\.value)))
+
+      guard !Task.isCancelled else { return }
+      guard let session else {
+        self?.show(listing)
+        return
+      }
+
+      async let servers = session.engine.mcpStatus()
+
+      do {
+        listing.session = try await SessionFacts.read(session)
+      } catch {
+        listing.failure = error.localizedDescription
+      }
+
+      do {
+        listing.servers = try await servers
+      } catch {
+        listing.serverFailure = error.localizedDescription
+      }
+
+      guard !Task.isCancelled else { return }
+
+      self?.show(listing)
+
+      while listing.servers.contains(where: { $0.status == "pending" }) {
+        do {
+          try await Task.sleep(for: .seconds(2))
+          listing.servers = try await session.engine.mcpStatus()
+        } catch {
+          guard !Task.isCancelled else { return }
+
+          listing.serverFailure = error.localizedDescription
+          self?.show(listing)
+          return
         }
 
         guard !Task.isCancelled else { return }
 
-        show(listing)
-        // A server still connecting is asked again until it settles.
-        guard listing.session?.servers.contains(where: { $0.status == "pending" }) == true else { return }
-
-        do {
-          try await Task.sleep(for: .seconds(2))
-        } catch {
-          return
-        }
+        self?.show(listing)
       }
     }
   }
+
+  func deactivate() { reading?.cancel() }
+
+  isolated deinit { reading?.cancel() }
 
   private func show(_ listing: Listing) {
     guard listing != shown else { return }
@@ -123,7 +154,7 @@ final class ProjectInfoSidebar: NSViewController, NSOutlineViewDataSource, NSOut
     guard let session = listing.session else { return listing.failure == nil ? sections + [InfoRow(String(localized: .projectInfoNoSession), isDimmed: true)] : sections }
 
     let instructions = session.instructions.map { InfoRow(shortPath($0), symbol: "doc.text", toolTip: $0, file: URL(filePath: $0), isPath: true) }
-    let servers = session.servers.map { server in
+    var servers = listing.servers.map { server in
       let (symbol, tint, status): (String, NSColor, String?) = switch server.status {
       case "connected": ("checkmark.circle.fill", .systemGreen, nil)
       case "needs-auth": ("exclamationmark.circle.fill", .systemOrange, String(localized: .projectInfoStatusNeedsAuth))
@@ -133,6 +164,8 @@ final class ProjectInfoSidebar: NSViewController, NSOutlineViewDataSource, NSOut
       }
       return InfoRow(server.name, trailing: status, symbol: symbol, tint: tint, toolTip: server.error)
     }
+    if let failure = listing.serverFailure { servers.append(InfoRow(failure, symbol: "exclamationmark.triangle.fill", tint: .systemYellow)) }
+
     let skills = session.skills.map { InfoRow($0.name, file: $0.path.map { URL(filePath: $0) }) }
     let commands = session.commands.map { InfoRow($0.name, toolTip: $0.description, file: definition("commands", $0.name)) }
     let agents = session.agents.map { InfoRow($0.name, toolTip: $0.description, file: definition("agents", $0.name)) }

@@ -50,7 +50,7 @@ struct ProjectFacts: Equatable {
   }
 }
 
-/// What the Info list asks a running session: the instruction files and skills in its context, its commands, subagents, MCP servers,
+/// What the Info list asks a running session: the instruction files and skills in its context, its commands, subagents,
 /// hooks and permission rules.
 struct SessionFacts: Equatable {
   struct Skill: Equatable {
@@ -63,7 +63,6 @@ struct SessionFacts: Equatable {
   var skills: [Skill]
   var commands: [SlashCommand]
   var agents: [InitializeInfo.Agent]
-  var servers: [McpServerStatus]
   var hooks: [HooksListing.Hook]
   var permissions: PermissionRules
 
@@ -72,7 +71,6 @@ struct SessionFacts: Equatable {
     let engine = live.engine
     // The engine's typed context usage leaves out the files and skills, so this reads the reply itself.
     async let context = engine.request("get_context_usage")
-    async let servers = engine.mcpStatus()
     async let hooks = engine.hooks()
     async let permissions = engine.permissionRules()
     let skills = (try await context["skills"]?["skillFrontmatter"]?.array ?? []).compactMap { skill in skill["name"]?.string.map { Skill(name: $0, path: skill["path"]?.string) } }
@@ -82,7 +80,6 @@ struct SessionFacts: Equatable {
       skills: skills,
       commands: await engine.commands.filter { !skillNames.contains($0.name) },
       agents: live.initializeInfo?.agents ?? [],
-      servers: try await servers,
       hooks: try await hooks.hooks,
       permissions: try await permissions
     )

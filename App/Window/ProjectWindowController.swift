@@ -210,8 +210,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     projectState.history.visit(conversation)
     present(conversation)
 
-    if let container = split.container, container.visibleKind == .info { container.info.refresh() }
-
     for dropped in before where !projectState.history.entries.contains(where: { $0 === dropped }) {
       if dropped.viewer.hasUnsavedFileDrafts { projectState.drafts.append(dropped) } else { dropped.close() }
     }
