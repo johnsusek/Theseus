@@ -500,6 +500,23 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.window?.makeFirstResponder(content.prompt.textView)
   }
 
+  /// Skills > a skill: sends it with the draft as its arguments. With an empty draft, a skill that takes arguments waits in the draft for them.
+  @objc func runSkill(_ sender: NSMenuItem) {
+    guard let skill = sender.representedObject as? MenuSkill else { return }
+
+    let draft = content.prompt.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    let attachments = content.prompt.attachments
+
+    if draft.isEmpty, skill.takesArguments {
+      content.prompt.draft = "/\(skill.name) "
+      return focusPrompt(nil)
+    }
+
+    content.prompt.draft = ""
+    content.prompt.attachments = []
+    send(draft.isEmpty ? "/\(skill.name)" : "/\(skill.name) \(draft)", attachments: attachments)
+  }
+
   /// The context ring's popover: how full the context is and what fills it, with Compact.
   @objc func showContext(_ sender: Any?) {
     let ring = content.prompt.bar.meter
@@ -615,6 +632,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return isBusy
     case #selector(focusPrompt(_:)):
       return session?.agent == nil && !content.showsHistory
+    case #selector(runSkill(_:)):
+      return session?.agent == nil && session?.owner == nil && !content.showsHistory
     case #selector(compactConversation(_:)):
       return canCompact
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):

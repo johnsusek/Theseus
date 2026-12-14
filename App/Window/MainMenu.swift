@@ -12,11 +12,7 @@ enum SessionMenu: Int {
 /// Fills the Conversation menu's Favorites, Model, Effort and Permission Mode submenus when the menu opens, and disables the ones with nothing to offer.
 final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
-    // With a popover open the key window is the popover's, and the conversation is the main window.
-    // An inactive app has neither, and accessibility clients still open its menus, so the frontmost conversation answers.
-    let front = [NSApp.keyWindow, NSApp.mainWindow].compactMap(\.self)
-    let windows = front.isEmpty ? NSApp.orderedWindows : front
-    let conversation = windows.lazy.compactMap { ($0.windowController as? ProjectWindowController)?.current }.first
+    let conversation = frontConversation()
 
     for item in menu.items {
       guard let submenu = item.submenu, let kind = SessionMenu(rawValue: item.tag) else { continue }
@@ -27,19 +23,30 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   }
 }
 
+/// The conversation the menu bar acts on. With a popover open the key window is the popover's, and the conversation is the main window.
+/// An inactive app has neither, and accessibility clients still open its menus, so the frontmost conversation answers.
+@MainActor
+func frontConversation() -> ConversationController? {
+  let front = [NSApp.keyWindow, NSApp.mainWindow].compactMap(\.self)
+  let windows = front.isEmpty ? NSApp.orderedWindows : front
+  return windows.lazy.compactMap { ($0.windowController as? ProjectWindowController)?.current }.first
+}
+
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, skillMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let session = NSMenu(title: String(localized: .menuConversation))
   let servers = NSMenu(title: String(localized: .menuProjectServers))
+  let skills = NSMenu(title: String(localized: .menuSkills))
   let window = NSMenu(title: String(localized: .menuWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
 
   recent.delegate = recentMenus
   session.delegate = sessionMenus
+  skills.delegate = skillMenus
   servers.delegate = serverMenus
 
   main.items = [
@@ -208,6 +215,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.menuProjectPauseAllTriggers, #selector(AppDelegate.togglePauseAllTriggers(_:)))
     ]),
     submenu(session),
+    submenu(skills),
     submenu(window),
     submenu(help)
   ]
