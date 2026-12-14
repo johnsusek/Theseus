@@ -30,7 +30,7 @@ public final class Workspace {
   @ObservationIgnored public var appendSystemPrompt: String?
   /// Whether launches ask for a suggested next prompt after each turn. Applies from a session's next start or resume.
   @ObservationIgnored public var promptSuggestions = false
-  /// Called with each session whose turn was cut off when `readOwners` stopped a process an earlier launch of this app left running.
+  /// Called with each session whose turn was cut off when orphan recovery stopped a process an earlier launch of this app left running.
   @ObservationIgnored public var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   @ObservationIgnored private var sessionsById: [String: Session] = [:]
   @ObservationIgnored private var records: [String: Record] = [:]
@@ -72,7 +72,7 @@ public final class Workspace {
     let known = Set(sessionsById.keys)
     let (summaries, agents, unreadable, onDisk) = try await Self.scan(projectsDirectory)
     self.unreadable = unreadable
-    // `readOwners` can add a session whose transcript appeared after the scan listed the folders; it stays, with its record.
+    // Ownership reconciliation can add a session whose transcript appeared after the scan listed the folders; it stays, with its record.
     let added = Set(sessionsById.keys).subtracting(known)
 
     var seen = Set<String>()
@@ -300,7 +300,11 @@ public final class Workspace {
   /// and re-reads the history of each one already read here whose transcript changed, or whose process went idle, busy or away.
   /// Call it when a file in `sessionsDirectory` or `projectsDirectory` changes, or a registered process exits.
   public func readOwners() async {
-    let (owners, cutOff) = await Self.owners(in: sessionsDirectory)
+    await reconcileOwners(SessionRegistration.read(in: sessionsDirectory))
+  }
+
+  package func reconcileOwners(_ registrations: [SessionRegistration], cutOff: [String] = []) async {
+    let owners = Dictionary(registrations.map { ($0.sessionId, $0.owner) }, uniquingKeysWith: { _, latest in latest })
     let missingFiles = (Array(owners.keys) + cutOff).filter { sessionsById[$0]?.transcriptFile == nil && sessionsById[$0]?.live?.isRunning != true }
 
     // A new session has no transcript until its first message, so it is looked for again on each call until one appears.
@@ -487,7 +491,7 @@ public final class Workspace {
     options.replayUserMessages = true
     // The CLI writes `task_summary` and `post_turn_summary` frames only for the desktop app's entrypoint.
     options.environment["CLAUDE_CODE_ENTRYPOINT"] = "claude-desktop"
-    options.environment[Self.hostMarker.key] = Self.hostMarker.value
+    options.environment[OrphanRecovery.hostMarker.key] = OrphanRecovery.hostMarker.value
     options.model = session.settings.model
     options.effort = session.settings.effort
     options.permissionMode = session.settings.permissionMode
@@ -616,116 +620,7 @@ public final class Workspace {
     }
   }
 
-  /// Marks the CLIs this app launches, so a later launch can find the ones an app that crashed or was force quit left running.
-  private nonisolated static let hostMarker = (key: "THESEUS_HOST", value: "1")
 
-  /// The sessions running CLIs have registered, by session id, and the sessions whose turn was cut off by stopping a CLI an earlier
-  /// launch of this app left running. A process that crashed leaves its file behind, so only live pids count.
-  @concurrent
-  private static func owners(in directory: URL) async -> ([String: SessionOwner], cutOff: [String]) {
-    struct Entry: Decodable {
-      let pid: Int32
-      let sessionId: String
-      let status: String?
-      let entrypoint: String?
-      /// Milliseconds since 1970.
-      let startedAt: Double?
-    }
-
-    var files: [URL] = []
-
-    do {
-      files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-    } catch CocoaError.fileReadNoSuchFile {
-    } catch {
-      log.error("Sessions \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-    }
-
-    var owners: [String: SessionOwner] = [:]
-    var cutOff: [String] = []
-
-    for file in files where file.pathExtension == "json" {
-      let entry: Entry
-
-      // A CLI removes its file as it exits, and may be partway through writing it.
-      do {
-        entry = try JSONDecoder().decode(Entry.self, from: Data(contentsOf: file))
-      } catch {
-        continue
-      }
-
-      guard kill(entry.pid, 0) == 0 || errno == EPERM else { continue }
-
-      // A crashed CLI's file outlives it, and its pid can later go to an unrelated process, which started after the CLI registered.
-      if let registered = entry.startedAt, let started = startTime(of: entry.pid), started.timeIntervalSince1970 * 1000 > registered + 2000 { continue }
-
-      // No app can talk to a leftover, so it is stopped like a quit stops it, and its turn resumes in a process of this launch.
-      if isLeftover(entry.pid) {
-        await stop(entry.pid)
-        if entry.status ?? "idle" != "idle" { cutOff.append(entry.sessionId) }
-        continue
-      }
-
-      owners[entry.sessionId] = SessionOwner(pid: entry.pid, status: entry.status ?? "idle", entrypoint: entry.entrypoint)
-    }
-
-    return (owners, cutOff)
-  }
-
-  /// Whether `pid` is a CLI this app launched whose app is gone, which leaves launchd as its parent.
-  private nonisolated static func isLeftover(_ pid: Int32) -> Bool {
-    var info = kinfo_proc()
-    var infoSize = MemoryLayout<kinfo_proc>.stride
-    var infoMib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
-    guard sysctl(&infoMib, u_int(infoMib.count), &info, &infoSize, nil, 0) == 0, infoSize > 0, info.kp_eproc.e_ppid == 1 else { return false }
-
-    // The arguments buffer ends with the environment, one NUL-terminated `KEY=value` string each.
-    var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
-    var size = 0
-    guard sysctl(&mib, u_int(mib.count), nil, &size, nil, 0) == 0, size > 0 else { return false }
-
-    var buffer = [UInt8](repeating: 0, count: size)
-    guard sysctl(&mib, u_int(mib.count), &buffer, &size, nil, 0) == 0 else { return false }
-
-    let marker = Array("\(hostMarker.key)=\(hostMarker.value)".utf8)
-    return buffer[..<size].split(separator: 0).contains { $0.elementsEqual(marker) }
-  }
-
-  /// Sends SIGTERM, then SIGKILL after three seconds, and returns once `pid` is gone.
-  private nonisolated static func stop(_ pid: Int32) async {
-    kill(pid, SIGTERM)
-
-    for _ in 0..<30 {
-      guard kill(pid, 0) == 0 else { return }
-
-      do {
-        try await Task.sleep(for: .milliseconds(100))
-      } catch {
-        return
-      }
-    }
-
-    kill(pid, SIGKILL)
-
-    while kill(pid, 0) == 0 {
-      do {
-        try await Task.sleep(for: .milliseconds(100))
-      } catch {
-        return
-      }
-    }
-  }
-
-  /// When the process with `pid` started, or nil when it cannot be read.
-  private nonisolated static func startTime(of pid: Int32) -> Date? {
-    var info = kinfo_proc()
-    var size = MemoryLayout<kinfo_proc>.stride
-    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
-    guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
-
-    let start = info.kp_proc.p_un.__p_starttime
-    return Date(timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000)
-  }
 
   /// The summaries of the given sessions' transcripts, for those that have one yet.
   @concurrent
