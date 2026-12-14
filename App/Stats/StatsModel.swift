@@ -27,10 +27,10 @@ final class StatsModel {
     self.collector = collector
 
     loading = Task {
-      let report = await collector.report { done, total in Task { @MainActor [weak self] in self?.showProgress(done, total) } }
-      self.report = report
+      let reports = await collector.reports { done, total in Task { @MainActor [weak self] in self?.showProgress(done, total) } }
+      report = reports.activity
+      quota = reports.quota
       progress = nil
-      quota = await collector.quota()
       loadedAt = .now
       loading = nil
     }

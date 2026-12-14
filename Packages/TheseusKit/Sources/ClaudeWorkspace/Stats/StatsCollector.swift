@@ -49,6 +49,16 @@ public actor StatsCollector {
   /// Refolds the transcripts changed since the last call and builds the Stats window's report. `progress` hears files done of files to refold.
   public func report(now: Date = .now, calendar: Calendar = .current, progress: (@Sendable (Int, Int) -> Void)? = nil) -> StatsReport {
     update(now: now, calendar: calendar, progress: progress)
+    return buildReport(now: now, calendar: calendar)
+  }
+
+  /// Builds both Stats window reports from the same refresh.
+  public func reports(history: URL = UsageHistory.file, now: Date = .now, calendar: Calendar = .current, progress: (@Sendable (Int, Int) -> Void)? = nil) -> (activity: StatsReport, quota: QuotaReport) {
+    update(now: now, calendar: calendar, progress: progress)
+    return (buildReport(now: now, calendar: calendar), buildQuota(history: history, now: now, calendar: calendar))
+  }
+
+  private func buildReport(now: Date, calendar: Calendar) -> StatsReport {
     let keys = Set(SnapshotBuilder.dayKeys(ReportBuilder.historyDays, endingAt: now, calendar: calendar))
     var projects: [String: [String: DayStats]] = [:]
 
@@ -62,6 +72,10 @@ public actor StatsCollector {
   /// Refolds the transcripts changed since the last call and builds the quota pages from them and the usage history.
   public func quota(history: URL = UsageHistory.file, now: Date = .now, calendar: Calendar = .current) -> QuotaReport {
     update(now: now, calendar: calendar, progress: nil)
+    return buildQuota(history: history, now: now, calendar: calendar)
+  }
+
+  private func buildQuota(history: URL, now: Date, calendar: Calendar) -> QuotaReport {
     let sources = records.values.map { QuotaSource(project: $0.project, sessionId: $0.sessionId, agentType: $0.agentType, buckets: $0.state.buckets, turns: $0.state.reportTurns) }
     return QuotaBuilder.report(sources, lines: UsageHistory.read(history), now: now, calendar: calendar)
   }

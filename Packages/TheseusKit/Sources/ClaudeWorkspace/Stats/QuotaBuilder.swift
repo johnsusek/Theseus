@@ -98,7 +98,9 @@ enum QuotaBuilder {
     let burnLimits = [LimitID.weekly] + Set(windows.filter { $0.limit.kind == "weekly_scoped" }.map(\.limit)).sorted { ($0.scope ?? "") < ($1.scope ?? "") }
     let sessions = windows.filter { $0.limit == .session }
     let days = (0..<historyDays).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: calendar.startOfDay(for: now)) }
-    let daily = rate.isReady ? days.map { day in (day, points(sources, rate: rate, from: day, to: calendar.date(byAdding: .day, value: 1, to: day) ?? now)) } : []
+    let spans = StatsPeriod.allCases.map { period in (period, days[historyDays - period.days]) }
+    let totals = rate.isReady ? localTotals(sources, spans: spans, rate: rate, now: now, calendar: calendar) : (daily: [:], periods: [:])
+    let daily = rate.isReady ? days : []
 
     return QuotaReport(
       burn: burnLimits.map { limit in burn(windows.filter { $0.limit == limit }, limit: limit, now: now) },
@@ -111,11 +113,11 @@ enum QuotaBuilder {
       sessions: sessions.filter { $0.resets > days[0] }.map { SessionWindow(start: $0.start, end: $0.resets, finalPercent: $0.final) },
       rate: rate,
       intervals: intervals,
-      dailyPoints: daily.map { DailyPoints(day: $0.0, points: $0.1.families) },
-      dailyWaste: daily.map { DailyWaste(day: $0.0, points: $0.1.waste) },
-      periods: Dictionary(uniqueKeysWithValues: StatsPeriod.allCases.map { period in
-        let start = calendar.date(byAdding: .day, value: 1 - period.days, to: calendar.startOfDay(for: now)) ?? now
-        return (period, self.period(sources, intervals: intervals, rate: rate, from: start, to: now))
+      dailyPoints: daily.map { DailyPoints(day: $0, points: totals.daily[$0]?.families ?? [:]) },
+      dailyWaste: daily.map { DailyWaste(day: $0, points: totals.daily[$0]?.waste ?? [:]) },
+      periods: Dictionary(uniqueKeysWithValues: spans.map { period, start in
+        let inside = intervals.filter { $0.end >= start && $0.end <= now }
+        return (period, (totals.periods[period] ?? PeriodTotals()).report(inside, rateReady: rate.isReady))
       }),
       days: days
     )
@@ -230,77 +232,88 @@ enum QuotaBuilder {
     return tiles
   }
 
-  /// Points from local tokens in `from..<to`, by family and by waste kind.
-  static func points(_ sources: [QuotaSource], rate: ExchangeRate, from: Date, to: Date) -> (families: [ModelFamily: Double], waste: [WasteKind: Double]) {
+  private struct Points {
     var families: [ModelFamily: Double] = [:]
     var waste: [WasteKind: Double] = [:]
-    let range = Int(from.timeIntervalSince1970)..<Int(to.timeIntervalSince1970)
-
-    for source in sources {
-      for (start, models) in source.buckets where range.contains(start) {
-        for (model, bucket) in models {
-          let family = ModelFamily(model: model)
-          let price = (rate.coefficients[family] ?? 0) / 1_000_000
-          families[family, default: 0] += bucket.tokens.weighted(model: model) * price
-
-          for (kind, tokens) in bucket.waste { waste[kind, default: 0] += tokens.weighted(model: model) * price }
-        }
-      }
-    }
-
-    return (families, waste)
   }
 
-  static func period(_ sources: [QuotaSource], intervals: [QuotaInterval], rate: ExchangeRate, from: Date, to: Date) -> QuotaPeriod {
-    let inside = intervals.filter { $0.end >= from && $0.end <= to }
-    let idle = inside.filter(\.isOffMac).reduce(0) { $0 + $1.points }
-    var period = QuotaPeriod(offMacIdle: idle, offMacExcess: nil, projects: [], conversations: [], models: [], agentTypes: [], skills: [], waste: [:], turns: [])
-
-    guard rate.isReady else { return period }
-
-    period.offMacExcess = inside.filter { !$0.isOffMac }.reduce(0) { $0 + max($1.points - ($1.predicted ?? 0), 0) }
+  private struct PeriodTotals {
+    var points = Points()
+    var skills: [String: Double] = [:]
     var projects: [String: Double] = [:]
     var conversations: [String: (project: String, points: Double)] = [:]
-    var models: [ModelFamily: Double] = [:]
     var agentTypes: [String: Double] = [:]
-    var skills: [String: Double] = [:]
-    let range = Int(from.timeIntervalSince1970)..<Int(to.timeIntervalSince1970)
-    let price = { (model: String) in (rate.coefficients[ModelFamily(model: model)] ?? 0) / 1_000_000 }
+    var turns: [QuotaPeriod.Turn] = []
+
+    func report(_ intervals: [QuotaInterval], rateReady: Bool) -> QuotaPeriod {
+      let idle = intervals.filter(\.isOffMac).reduce(0) { $0 + $1.points }
+      let excess = rateReady ? intervals.filter { !$0.isOffMac }.reduce(0) { $0 + max($1.points - ($1.predicted ?? 0), 0) } : nil
+      let sorted = { (shares: [QuotaPeriod.Share]) in shares.filter { $0.points > 0 }.sorted { $0.points == $1.points ? $0.name < $1.name : $0.points > $1.points } }
+      return QuotaPeriod(
+        offMacIdle: idle,
+        offMacExcess: excess,
+        projects: sorted(projects.map { QuotaPeriod.Share(name: $0.key.isEmpty ? "" : URL(filePath: $0.key).lastPathComponent, detail: $0.key, points: $0.value) }),
+        conversations: Array(sorted(conversations.map { QuotaPeriod.Share(name: $0.value.project, detail: $0.key, points: $0.value.points) }).prefix(20)),
+        models: sorted(points.families.map { QuotaPeriod.Share(name: $0.key.rawValue, points: $0.value) }),
+        agentTypes: sorted(agentTypes.map { QuotaPeriod.Share(name: $0.key, points: $0.value) }),
+        skills: sorted(skills.map { QuotaPeriod.Share(name: $0.key, points: $0.value) }),
+        waste: points.waste,
+        turns: Array(turns.sorted { $0.points > $1.points }.prefix(20))
+      )
+    }
+  }
+
+  private static func localTotals(_ sources: [QuotaSource], spans: [(StatsPeriod, Date)], rate: ExchangeRate, now: Date, calendar: Calendar) -> (daily: [Date: Points], periods: [StatsPeriod: PeriodTotals]) {
+    let today = calendar.startOfDay(for: now)
+    let first = Int((spans.map(\.1).min() ?? today).timeIntervalSince1970)
+    let end = Int(now.timeIntervalSince1970)
+    let tomorrow = Int((calendar.date(byAdding: .day, value: 1, to: today) ?? now).timeIntervalSince1970)
+    let cutoffs = spans.map { ($0.0, Int($0.1.timeIntervalSince1970)) }
+    let price = { (family: ModelFamily) in (rate.coefficients[family] ?? 0) / 1_000_000 }
+    var daily: [Date: Points] = [:]
+    var periods: [StatsPeriod: PeriodTotals] = [:]
 
     for source in sources {
-      var spent = 0.0
+      var spent: [StatsPeriod: Double] = [:]
 
-      for (start, buckets) in source.buckets where range.contains(start) {
-        for (model, bucket) in buckets {
-          let points = bucket.tokens.weighted(model: model) * price(model)
-          spent += points
-          models[ModelFamily(model: model), default: 0] += points
+      for (start, models) in source.buckets where start >= first && start < tomorrow {
+        let day = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(start)))
 
-          for (skill, tokens) in bucket.skills { skills[skill, default: 0] += tokens.weighted(model: model) * price(model) }
+        for (model, bucket) in models {
+          let family = ModelFamily(model: model)
+          let coefficient = price(family)
+          let points = bucket.tokens.weighted(model: model) * coefficient
+          let waste = bucket.waste.mapValues { $0.weighted(model: model) * coefficient }
+          daily[day, default: Points()].families[family, default: 0] += points
+          daily[day, default: Points()].waste.merge(waste, uniquingKeysWith: +)
 
-          for (kind, tokens) in bucket.waste { period.waste[kind, default: 0] += tokens.weighted(model: model) * price(model) }
+          guard start < end else { continue }
+
+          let skills = bucket.skills.mapValues { $0.weighted(model: model) * coefficient }
+
+          for (period, cutoff) in cutoffs where start >= cutoff {
+            spent[period, default: 0] += points
+            periods[period, default: PeriodTotals()].points.families[family, default: 0] += points
+            periods[period, default: PeriodTotals()].points.waste.merge(waste, uniquingKeysWith: +)
+            periods[period, default: PeriodTotals()].skills.merge(skills, uniquingKeysWith: +)
+          }
         }
       }
 
-      guard spent > 0 else { continue }
+      for (period, start) in spans {
+        guard let points = spent[period], points > 0 else { continue }
 
-      projects[source.project, default: 0] += spent
-      conversations[source.sessionId, default: (source.project, 0)].points += spent
+        periods[period, default: PeriodTotals()].projects[source.project, default: 0] += points
+        periods[period, default: PeriodTotals()].conversations[source.sessionId, default: (source.project, 0)].points += points
 
-      if let type = source.agentType { agentTypes[type, default: 0] += spent }
+        if let type = source.agentType { periods[period, default: PeriodTotals()].agentTypes[type, default: 0] += points }
 
-      period.turns += source.turns.filter { $0.start >= from && $0.start < to }.map { turn in
-        QuotaPeriod.Turn(start: turn.start, prompt: turn.prompt, sessionId: source.sessionId, project: source.project, points: turn.tokens.reduce(0) { $0 + $1.value.weighted(model: $1.key) * price($1.key) })
+        periods[period, default: PeriodTotals()].turns += source.turns.filter { $0.start >= start && $0.start < now }.map { turn in
+          QuotaPeriod.Turn(start: turn.start, prompt: turn.prompt, sessionId: source.sessionId, project: source.project, points: turn.tokens.reduce(0) { $0 + $1.value.weighted(model: $1.key) * price(ModelFamily(model: $1.key)) })
+        }
       }
     }
 
-    let sorted = { (shares: [QuotaPeriod.Share]) in shares.filter { $0.points > 0 }.sorted { $0.points == $1.points ? $0.name < $1.name : $0.points > $1.points } }
-    period.projects = sorted(projects.map { QuotaPeriod.Share(name: $0.key.isEmpty ? "" : URL(filePath: $0.key).lastPathComponent, detail: $0.key, points: $0.value) })
-    period.conversations = Array(sorted(conversations.map { QuotaPeriod.Share(name: $0.value.project, detail: $0.key, points: $0.value.points) }).prefix(20))
-    period.models = sorted(models.map { QuotaPeriod.Share(name: $0.key.rawValue, points: $0.value) })
-    period.agentTypes = sorted(agentTypes.map { QuotaPeriod.Share(name: $0.key, points: $0.value) })
-    period.skills = sorted(skills.map { QuotaPeriod.Share(name: $0.key, points: $0.value) })
-    period.turns = Array(period.turns.sorted { $0.points > $1.points }.prefix(20))
-    return period
+    return (daily, periods)
   }
 }
