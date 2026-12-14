@@ -15,12 +15,23 @@ extension ViewerSourceView: ViewerEditorView {
 /// One file's draft and the editor that shows it.
 @MainActor package final class ViewerFileEditor {
   let draft: ViewerFileDraft
-  let view: any ViewerEditorView
+  private(set) var view: any ViewerEditorView
+  /// A Markdown file's other editor, styled or source, kept with its undo history while `view` shows.
+  private var other: (any ViewerEditorView)?
   var hasConflict = false
 
   init(draft: ViewerFileDraft, view: any ViewerEditorView) {
     self.draft = draft
     self.view = view
+  }
+
+  /// Shows the other editor, made by `make` the first time, brought up to the draft's text.
+  func swap(make: () -> any ViewerEditorView) {
+    let next = other ?? make()
+
+    next.reload(draft.text)
+    other = view
+    view = next
   }
 }
 
@@ -71,6 +82,9 @@ package final class ViewerFileView: NSView {
   private var editor: ViewerFileEditor? { url.flatMap(editor(at:)) }
   package var focusView: NSView { (shown as? any ViewerEditorView)?.editingText ?? shown ?? self }
   package var isEditing: Bool { editor != nil }
+  /// The file showing is an editable Markdown file, which can show as styled text or as its source.
+  package var canShowSource: Bool { editor.map { Self.markdownExtensions.contains($0.draft.url.pathExtension.lowercased()) } == true }
+  package var showsSource: Bool { canShowSource && editor?.view is ViewerSourceView }
   /// Unsaved edits in this view's own or the shared editors, which its tabs mark.
   package var hasDirtyDrafts: Bool { (Array(editors.values) + shared.editors.values).contains { $0.draft.isDirty } }
   /// Unsaved edits only this view holds, which its conversation asks about before closing. The shared ones outlive it.
@@ -183,23 +197,33 @@ package final class ViewerFileView: NSView {
 
   private func openEditor(for draft: ViewerFileDraft) {
     let url = draft.url
-    let view: any ViewerEditorView
+    let editor = ViewerFileEditor(draft: draft, view: editorView(for: draft, source: !Self.markdownExtensions.contains(url.pathExtension.lowercased())))
 
-    if Self.markdownExtensions.contains(url.pathExtension.lowercased()) {
+    connect(editor.view, to: editor)
+
+    if isShared(url) { shared.editors[editorKey(for: url)] = editor } else { editors[editorKey(for: url)] = editor }
+
+    display(editor.view)
+  }
+
+  private func editorView(for draft: ViewerFileDraft, source: Bool) -> any ViewerEditorView {
+    let url = draft.url
+
+    if !source {
       let markdown = ViewerMarkdownEditor(text: draft.text, documentId: url.path)
       markdown.menuItems = { [weak self] in self?.menuItems() ?? [] }
       markdown.onLink = { [weak self] target, external in self?.onOpenLink(target, url, external) }
-      view = markdown
-    } else {
-      let source = sourceView()
-      source.textView.isEditable = true
-      source.show(draft.text, language: Self.language(of: url), keepingScroll: false)
-      view = source
+      return markdown
     }
 
-    let editor = ViewerFileEditor(draft: draft, view: view)
+    let view = sourceView()
+    view.textView.isEditable = true
+    view.show(draft.text, language: Self.language(of: url), keepingScroll: false)
+    return view
+  }
 
-    // A shared editor outlives the view that made it, so its edits report to whichever view shows it.
+  /// A shared editor outlives the view that made it, so its edits report to whichever view shows it.
+  private func connect(_ view: any ViewerEditorView, to editor: ViewerFileEditor) {
     view.onEdit = { [weak editor, weak view] text in
       guard let editor, let files = view?.superview as? ViewerFileView else { return }
 
@@ -208,10 +232,23 @@ package final class ViewerFileView: NSView {
 
       if editor.draft.isDirty != wasDirty { files.draftChanged(editor) }
     }
+  }
 
-    if isShared(url) { shared.editors[editorKey(for: url)] = editor } else { editors[editorKey(for: url)] = editor }
+  /// Swaps an editable Markdown file between its styled text and its source. Both keep their own undo history.
+  package func toggleSource() {
+    guard canShowSource, let editor else { return }
 
-    display(view)
+    let hadFocus = window?.firstResponder === focusView
+    let source = !showsSource
+
+    editor.swap { [unowned self] in
+      let view = editorView(for: editor.draft, source: source)
+      connect(view, to: editor)
+      return view
+    }
+    display(editor.view)
+
+    if hadFocus { window?.makeFirstResponder(focusView) }
   }
 
   package func saveDraft(at url: URL) throws {
@@ -394,8 +431,9 @@ package final class ViewerFileView: NSView {
     }
   }
 
+  /// The shared editor may have swapped between styled text and source in the other window.
   private func reclaim() {
-    guard let shown, shown.superview !== self, !isHiddenOrHasHiddenAncestor else { return }
+    guard let shown = editor?.view ?? shown, shown.superview !== self, !isHiddenOrHasHiddenAncestor else { return }
 
     display(shown)
     updateConflict()

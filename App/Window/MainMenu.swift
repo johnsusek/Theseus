@@ -184,6 +184,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.menuViewerBack, #selector(Viewer.viewerBack(_:))),
       item(.menuViewerForward, #selector(Viewer.viewerForward(_:))),
       item(.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)), "r"),
+      item(.menuViewerMarkdownSource, #selector(Viewer.toggleMarkdownSource(_:)), "u", [.command, .option]),
       .separator(),
       item(.viewerItemCopyAddress, #selector(Viewer.copyItemAddress(_:))),
       item(.viewerItemOpenInBrowser, #selector(Viewer.openItemInBrowser(_:)))

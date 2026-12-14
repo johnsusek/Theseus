@@ -8,6 +8,7 @@ extension NSToolbarItem.Identifier {
   static let viewerTabs = NSToolbarItem.Identifier("viewerTabs")
   static let viewerNewTab = NSToolbarItem.Identifier("viewerNewTab")
   static let viewerNextUnsaved = NSToolbarItem.Identifier("viewerNextUnsaved")
+  static let viewerMarkdownSource = NSToolbarItem.Identifier("viewerMarkdownSource")
 }
 
 /// The Viewer's items in a project window's toolbar, over the Viewer: back and forward
@@ -44,6 +45,8 @@ final class ViewerToolbar: NSObject {
   var isShown = false { didSet { apply() } }
   /// A tab other than the selected one has unsaved edits.
   var hasNextUnsaved = false { didSet { apply() } }
+  /// Whether the Markdown file showing shows its source, or nil when no editable Markdown file shows.
+  var markdownSource: Bool? { didSet { if markdownSource != oldValue { apply() } } }
   /// The Viewer sits above the conversation, so its items no longer follow the divider and the toggle shows the top half.
   var isStacked = false { didSet { apply() } }
   /// The project window's separator that starts the items over the Viewer, hidden with them.
@@ -79,7 +82,7 @@ final class ViewerToolbar: NSObject {
       item.view = tabs
       item.isBordered = false
     // Back and Forward are separate items, not an NSToolbarItemGroup: Customize Toolbar crashes on a group that is hidden.
-    case .viewerBack, .viewerForward, .viewerNewTab, .viewerNextUnsaved:
+    case .viewerBack, .viewerForward, .viewerNewTab, .viewerNextUnsaved, .viewerMarkdownSource:
       item = Self.button(identifier)
     default:
       return nil
@@ -101,6 +104,7 @@ final class ViewerToolbar: NSObject {
     case .viewerForward: (String(localized: .menuViewerForward), "chevron.right", #selector(Viewer.viewerForward(_:)))
     case .viewerNewTab: (String(localized: .menuViewerNewTab), "plus", #selector(Viewer.newViewerTab(_:)))
     case .viewerNextUnsaved: (String(localized: .menuViewerNextUnsaved), "pencil.circle", #selector(Viewer.showNextUnsavedViewerTab(_:)))
+    case .viewerMarkdownSource: (String(localized: .menuViewerMarkdownSource), "chevron.left.forwardslash.chevron.right", #selector(Viewer.toggleMarkdownSource(_:)))
     default: (String(localized: .viewerTabs), "square.on.square", #selector(Viewer.newViewerTab(_:)))
     }
     let item = NSToolbarItem(itemIdentifier: identifier)
@@ -118,6 +122,11 @@ final class ViewerToolbar: NSObject {
     var shown: Set<NSToolbarItem.Identifier> = [.viewerTabs, .viewerNewTab, .viewerNextUnsaved]
 
     items[.viewerNextUnsaved]?.isEnabled = hasNextUnsaved
+
+    if let markdownSource {
+      shown.insert(.viewerMarkdownSource)
+      items[.viewerMarkdownSource]?.style = markdownSource ? .prominent : .plain
+    }
 
     switch content {
     case .tabs:

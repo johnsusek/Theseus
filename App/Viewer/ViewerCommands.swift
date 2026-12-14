@@ -109,6 +109,13 @@ extension Viewer: NSMenuItemValidation {
     return true
   }
 
+  @objc func toggleMarkdownSource(_ sender: Any?) {
+    guard isOnScreen, selected?.kind == .file else { return }
+
+    viewController.fileView.toggleSource()
+    viewController.refreshToolbar()
+  }
+
   @objc func viewerBack(_ sender: Any?) {
     if let webView = shownPage?.webView, webView.canGoBack {
       webView.goBack()
@@ -268,6 +275,10 @@ extension Viewer: NSMenuItemValidation {
       return isOnScreen && tabs.group.items.count > 1
     case #selector(showNextUnsavedViewerTab(_:)):
       return nextUnsavedTab != nil
+    case #selector(toggleMarkdownSource(_:)):
+      let file = viewController.fileView
+      menuItem.state = file.showsSource ? .on : .off
+      return isOnScreen && selected?.kind == .file && file.canShowSource
     case #selector(viewerBack(_:)):
       return canGoBack
     case #selector(viewerForward(_:)):

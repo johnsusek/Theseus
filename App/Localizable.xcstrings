@@ -2080,6 +2080,17 @@
         }
       }
     },
+    "menu.viewer.markdownSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown Source"
+          }
+        }
+      }
+    },
     "menu.viewer.nextUnsaved": {
       "extractionState": "manual",
       "localizations": {

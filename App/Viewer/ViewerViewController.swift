@@ -198,11 +198,12 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     toolbar.content = showsNavigation ? .page(canGoBack: canGoBack, canGoForward: canGoForward) : .tabs
   }
 
-  private func refreshToolbar() {
+  func refreshToolbar() {
     guard let viewer, let toolbar, toolbar.controller === self else { return }
 
     refreshNavigation()
     toolbar.hasNextUnsaved = viewer.nextUnsavedTab != nil
+    toolbar.markdownSource = viewer.selected?.kind == .file && fileView.canShowSource ? fileView.showsSource : nil
   }
 
   // MARK: File editing
