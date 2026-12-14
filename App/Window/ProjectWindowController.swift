@@ -43,7 +43,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var chrome: WindowChrome?
   private(set) lazy var searchRun = SearchRun(host: self)
   private let planPopover = ControlPopover()
-  private let serversPopover = ControlPopover()
   private let projectPopover = ControlPopover()
   private let sessionPopover = ControlPopover()
   private lazy var sessionPicker = {
@@ -434,29 +433,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
       popover.show(relativeTo: gauge.bounds, of: gauge, preferredEdge: gauge.isFlipped ? .maxY : .minY)
       Task { await current?.session?.live?.readPlanUsage() }
-    }
-  }
-
-  /// The toolbar's servers popover, or why launch.json can't be read. A server's Show Log closes it and opens the bottom panel on
-  /// that server's output.
-  @objc func showServers(_ sender: Any?) {
-    guard let item = sender as? NSToolbarItem else { return }
-
-    if servers.offer.problem != nil { return servers.showLaunchFileProblem(nil) }
-
-    let list = ServerListController(servers: servers) { [unowned self] job in
-      serversPopover.popover?.close()
-      panel.showLog(job)
-    }
-
-    serversPopover.open(list) { popover in
-      keepCurrent(list) { [weak servers] list in
-        guard let servers else { return }
-
-        list.rows = servers.entries.map(ServerListRow.init)
-      }
-      servers.seeFailures()
-      popover.show(relativeTo: item)
     }
   }
 

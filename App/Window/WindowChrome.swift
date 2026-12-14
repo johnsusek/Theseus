@@ -207,13 +207,14 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     viewerToggle.image = NSImage(systemSymbolName: isStacked ? "inset.filled.tophalf.rectangle" : "inset.filled.righthalf.rectangle", accessibilityDescription: viewerToggle.label)
   }
 
-  /// How many of the project's launch.json servers run, which opens the servers popover. A failure nobody has seen puts a red
-  /// warning in place of the dot until the popover or the Servers menu opens. Hidden while the project has no launch.json.
+  /// How many of the project's servers and tasks run, pulling down the Servers menu's items. A failure nobody has seen puts a red
+  /// warning in place of the dot until this or the Servers menu opens. Hidden while the project has no launch.json or tasks.json.
   private func serversItem() -> NSToolbarItem {
-    let item = NSToolbarItem(itemIdentifier: .servers)
-    let title = String(localized: .toolbarServers)
+    let item = NSMenuToolbarItem(itemIdentifier: .servers)
+    let title = String(localized: .sidebarRun)
     item.label = title
-    item.action = #selector(ProjectWindowController.showServers(_:))
+    item.menu = NSMenu()
+    item.menu.delegate = servers
     keepCurrent(item) { [weak servers] item in
       guard let servers else { return }
 

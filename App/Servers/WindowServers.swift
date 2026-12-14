@@ -2,11 +2,11 @@ import AppKit
 import Observation
 import TheseusCore
 
-/// A project window's dev servers and tasks, for the project of the conversation on screen. The Servers menu, the toolbar's servers popover and
+/// A project window's dev servers and tasks, for the project of the conversation on screen. The Servers menu, the toolbar's Run pulldown and
 /// the bottom panel act through it; swapping conversations swaps the project and stops nothing.
 @MainActor
 @Observable
-final class WindowServers: NSObject, NSMenuItemValidation {
+final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
   private(set) var project: URL?
   @ObservationIgnored weak var window: NSWindow?
   /// Where Show Log opens a server's output.
@@ -178,28 +178,26 @@ final class WindowServers: NSObject, NSMenuItemValidation {
 
   // MARK: Menu
 
-  /// The Servers menu and the servers popover show every failure by its server, so none is unseen after either opens.
+  /// The Servers menu and the Run pulldown show every failure by its server, so none is unseen after either opens.
   func seeFailures() {
     for server in latest { server.dismiss() }
   }
 
-  /// The menu bar's Servers menu: every configuration, checked while its server runs, then the tasks, the pages of the servers that
-  /// run, Stop All and the log command.
+  /// The menu bar's Servers menu and the toolbar's Run pulldown: the servers and the tasks under their own headers, each checked
+  /// while it runs, then the pages of the servers that run, Stop All and the log command.
   func menuItems() -> [NSMenuItem] {
     if offer.problem != nil { return [item(String(localized: .serverProblemMenu), #selector(showLaunchFileProblem(_:)))] }
 
-    let entries = entries
+    let entries = entries.filter { !$0.id.isTask } + entries.filter(\.id.isTask)
     guard !entries.isEmpty else { return [WindowServers.placeholder] }
 
     var items: [NSMenuItem] = []
-    var hasTaskHeader = false
 
     for (index, entry) in entries.enumerated() {
-      if entry.id.isTask, entry.configured, !hasTaskHeader {
+      if index == 0 || entry.id.isTask != entries[index - 1].id.isTask {
         if index > 0 { items.append(.separator()) }
 
-        items.append(.sectionHeader(title: String(localized: .serverTasks)))
-        hasTaskHeader = true
+        items.append(.sectionHeader(title: String(localized: entry.id.isTask ? .serverTasks : .sidebarServers)))
       }
 
       let key = entry.configured && index < 9 ? "\(index + 1)" : ""
@@ -218,6 +216,10 @@ final class WindowServers: NSObject, NSMenuItemValidation {
     log.target = panel
     return items + [.separator(), item(String(localized: .serverStopAll), #selector(stopAllServers(_:))), log]
   }
+
+  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = menuItems() }
+
+  func menuWillOpen(_ menu: NSMenu) { seeFailures() }
 
   static var placeholder: NSMenuItem {
     let item = NSMenuItem(title: String(localized: .serverNone), action: nil, keyEquivalent: "")
