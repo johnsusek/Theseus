@@ -33,8 +33,13 @@ final class SearchResultsPopover<Table: NSTableView> {
     popover.animates = false
   }
 
-  func fit(rows: Int, maxHeight: CGFloat = .infinity) {
-    popover.contentSize = NSSize(width: width, height: min(CGFloat(rows) * rowHeight + 12, maxHeight))
+  /// Sizes the popover to the loaded rows, with the row spacing and the inset style's padding above and below them.
+  func fit(maxHeight: CGFloat = .infinity) {
+    let rows = table.numberOfRows
+    guard rows > 0 else { return }
+
+    let height = table.rect(ofRow: rows - 1).maxY + table.rect(ofRow: 0).minY
+    popover.contentSize = NSSize(width: width, height: min(height, maxHeight))
   }
 
   func select(_ row: Int) {

@@ -84,7 +84,7 @@ final class SearchPopover: NSObject, NSSearchFieldDelegate, NSTableViewDataSourc
     let selected = table.selectedRow
     lines = here + (other.isEmpty ? [] : [.header(String(localized: .searchOtherProjects))] + other) + note + [.showAll]
     table.reloadData()
-    results.fit(rows: lines.count, maxHeight: 440)
+    results.fit(maxHeight: 440)
 
     if searching, !run.typed.isEmpty, run.typed != pickedTyped { showPopover() }
 

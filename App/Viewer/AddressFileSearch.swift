@@ -70,7 +70,7 @@ final class AddressFileSearch: NSObject, NSTableViewDataSource, NSTableViewDeleg
 
     guard !found.isEmpty, let field = strip?.fieldView, field.window != nil else { return popover.close() }
 
-    results.fit(rows: found.count)
+    results.fit()
     results.select(0)
 
     if !popover.isShown { popover.show(relativeTo: field.bounds, of: field, preferredEdge: field.isFlipped ? .maxY : .minY) }
