@@ -3,7 +3,8 @@ import AppKit
 /// The dark HUD shown while quitting waits for the `claude` processes and dev servers to stop, centered over the front window.
 @MainActor
 func showQuitOverlay() -> NSPanel {
-  let size = NSSize(width: 160, height: 120)
+  let size = NSSize(width: 170, height: 130)
+  let radius: CGFloat = 18
   let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
   panel.isOpaque = false
   panel.backgroundColor = .clear
@@ -17,30 +18,36 @@ func showQuitOverlay() -> NSPanel {
   background.material = .hudWindow
   background.blendingMode = .behindWindow
   background.state = .active
-  background.wantsLayer = true
-  background.layer?.cornerRadius = 16
-  background.layer?.masksToBounds = true
+  // A mask image, unlike a layer corner radius, shapes the window and its shadow from the first frame.
+  background.maskImage = NSImage(size: NSSize(width: radius * 2 + 1, height: radius * 2 + 1), flipped: false) { rect in
+    NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+    return true
+  }
+  background.maskImage?.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+  background.maskImage?.resizingMode = .stretch
 
   let spinner = NSProgressIndicator()
   spinner.style = .spinning
-  spinner.controlSize = .regular
+  spinner.controlSize = .large
+  spinner.translatesAutoresizingMaskIntoConstraints = false
   spinner.isIndeterminate = true
   spinner.startAnimation(nil)
 
   let label = NSTextField(labelWithString: String(localized: .quitClosing))
-  label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+  label.font = .systemFont(ofSize: 18, weight: .semibold)
   label.textColor = .labelColor
 
   let stack = NSStackView(views: [spinner, label])
   stack.orientation = .vertical
-  stack.spacing = 12
+  stack.spacing = 11
   stack.translatesAutoresizingMaskIntoConstraints = false
   background.addSubview(stack)
-  NSLayoutConstraint.activate([stack.centerXAnchor.constraint(equalTo: background.centerXAnchor), stack.centerYAnchor.constraint(equalTo: background.centerYAnchor)])
+  NSLayoutConstraint.activate([spinner.widthAnchor.constraint(equalToConstant: 48), spinner.heightAnchor.constraint(equalToConstant: 48), stack.centerXAnchor.constraint(equalTo: background.centerXAnchor), stack.centerYAnchor.constraint(equalTo: background.centerYAnchor)])
   panel.contentView = background
 
   let area = (NSApp.mainWindow ?? NSApp.keyWindow)?.frame ?? NSScreen.main?.visibleFrame ?? .zero
   panel.setFrameOrigin(NSPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2))
+  panel.displayIfNeeded()
   panel.orderFrontRegardless()
   return panel
 }
