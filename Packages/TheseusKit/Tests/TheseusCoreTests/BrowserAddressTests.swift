@@ -23,7 +23,7 @@ struct BrowserAddressTests {
   @Test func pathsBecomeFileURLs() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "browser-address-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder.appending(path: "Design"), withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
     try Data().write(to: folder.appending(path: "Design/logo.html"))
 
     #expect(address("/tmp/a.html") == "file:///tmp/a.html")
@@ -34,7 +34,7 @@ struct BrowserAddressTests {
   @Test func pathsKeepTheirQueryAndFragment() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "browser-address-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
     try Data().write(to: folder.appending(path: "sheet.html"))
     try Data().write(to: folder.appending(path: "take#2.html"))
 

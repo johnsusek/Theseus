@@ -9,12 +9,12 @@ import Testing
     return calendar
   }()
 
-  func lines(_ rows: [[String: Any]]) -> Data {
-    Data(rows.map { String(data: try! JSONSerialization.data(withJSONObject: $0), encoding: .utf8)! + "\n" }.joined().utf8)
+  func lines(_ rows: [[String: Any]]) throws -> Data {
+    Data(try rows.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) + "\n" }.joined().utf8)
   }
 
-  func fold(_ rows: [[String: Any]], isAgent: Bool = false) -> DayStats {
-    TranscriptStats.fold(lines(rows), isAgent: isAgent, calendar: calendar).days["2026-12-01"] ?? DayStats()
+  func fold(_ rows: [[String: Any]], isAgent: Bool = false) throws -> DayStats {
+    TranscriptStats.fold(try lines(rows), isAgent: isAgent, calendar: calendar).days["2026-12-01"] ?? DayStats()
   }
 
   func prompt(_ time: String, origin: String = "sdk") -> [String: Any] {
@@ -29,8 +29,8 @@ import Testing
     ["type": "user", "timestamp": time, "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": id, "is_error": isError, "content": "ok"]]]].merging(extra) { $1 }
   }
 
-  @Test func promptsCountOnlyPeopleAndSessionsCountTheFirstRow() {
-    let day = fold([
+  @Test func promptsCountOnlyPeopleAndSessionsCountTheFirstRow() throws {
+    let day = try fold([
       ["type": "system", "timestamp": "2026-12-01T09:59:00Z", "cwd": "/tmp/project"], ["type": "user", "timestamp": "2026-12-02T09:59:00Z", "entrypoint": "claude-desktop"],
       prompt("2026-12-01T10:00:00Z"),
       prompt("2026-12-01T10:01:00Z", origin: "task_notification"),
@@ -41,15 +41,15 @@ import Testing
     #expect(day.sessions == ["claude-desktop": 1])
   }
 
-  @Test func workingTimeGoesToTheHourEachGapStarts() {
-    let day = fold([prompt("2026-12-01T10:59:00Z"), use("2026-12-01T11:01:00Z", id: "t1", name: "Read")])
+  @Test func workingTimeGoesToTheHourEachGapStarts() throws {
+    let day = try fold([prompt("2026-12-01T10:59:00Z"), use("2026-12-01T11:01:00Z", id: "t1", name: "Read")])
     #expect(day.workingSeconds == 120)
     #expect(day.hours[10] == 120)
     #expect(day.longestRunSeconds == 120)
   }
 
-  @Test func longestRunSkipsTurnsWithAnAnswerOrLongGap() {
-    let day = fold([
+  @Test func longestRunSkipsTurnsWithAnAnswerOrLongGap() throws {
+    let day = try fold([
       prompt("2026-12-01T10:00:00Z"),
       use("2026-12-01T10:10:00Z", id: "t1", name: "Bash", input: ["command": "rm x"]),
       result("2026-12-01T10:20:00Z", id: "t1", extra: ["permissionDecision": ["decision": "accept", "source": "user_temporary"]]),
@@ -60,8 +60,8 @@ import Testing
     #expect(day.longestRunSeconds == 60)
   }
 
-  @Test func bashFailuresCountPerTool() {
-    let day = fold([
+  @Test func bashFailuresCountPerTool() throws {
+    let day = try fold([
       prompt("2026-12-01T10:00:00Z"),
       use("2026-12-01T10:00:01Z", id: "c1", name: "Bash", input: ["command": "git add x && git commit -m 'x' && git push"]),
       result("2026-12-01T10:00:02Z", id: "c1"),
@@ -73,8 +73,8 @@ import Testing
     #expect(day.tools["Bash"] == DayStats.ToolCounts(calls: 3, failures: 1, asked: 0))
   }
 
-  @Test func otherRowShapes() {
-    let day = fold([
+  @Test func otherRowShapes() throws {
+    let day = try fold([
       prompt("2026-12-01T10:00:00Z"),
       ["type": "system", "subtype": "compact_boundary", "timestamp": "2026-12-01T10:00:01Z"],
       ["type": "system", "subtype": "api_error", "timestamp": "2026-12-01T10:00:02Z", "retryAttempt": 1],
@@ -100,15 +100,15 @@ import Testing
     #expect(day.tokens["claude-fable-5-2"]?.thinking == 40)
   }
 
-  @Test func agentFilesCountNoSessionOrTime() {
-    let day = fold([prompt("2026-12-01T10:00:00Z"), use("2026-12-01T10:05:00Z", id: "t1", name: "Read")], isAgent: true)
+  @Test func agentFilesCountNoSessionOrTime() throws {
+    let day = try fold([prompt("2026-12-01T10:00:00Z"), use("2026-12-01T10:05:00Z", id: "t1", name: "Read")], isAgent: true)
     #expect(day.sessions.isEmpty)
     #expect(day.turns == 0)
     #expect(day.workingSeconds == 0)
     #expect(day.tools["Read"]?.calls == 1)
   }
 
-  @Test func percentileStreakAndModelNames() {
+  @Test func percentileStreakAndModelNames() throws {
     #expect(ReportBuilder.percentile([5, 1, 3, 2, 4, 6, 7, 8, 9, 10], 0.9) == 9)
     #expect(ReportBuilder.percentile([], 0.9) == nil)
     var active = DayStats()
@@ -118,7 +118,7 @@ import Testing
     #expect(ReportBuilder.modelName("claude-opus-5-5") == "Opus")
   }
 
-  @Test func reportPeriodsAndBreakdowns() {
+  @Test func reportPeriodsAndBreakdowns() throws {
     let today = Date(timeIntervalSince1970: 1_796_000_000)
     let keys = SnapshotBuilder.dayKeys(84, endingAt: today, calendar: calendar)
     var day = DayStats()

@@ -37,7 +37,15 @@ public enum WorkspaceTrust {
     contents["projects"] = projects
 
     let data = try JSONSerialization.data(withJSONObject: contents, options: [.prettyPrinted, .withoutEscapingSlashes])
-    let permissions = try? FileManager.default.attributesOfItem(atPath: config.path)[.posixPermissions]
+    var permissions: Any?
+
+    do {
+      permissions = try FileManager.default.attributesOfItem(atPath: config.path)[.posixPermissions]
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Config \(config.path, privacy: .public) permissions not read: \(error.localizedDescription, privacy: .public)")
+    }
+
     try data.write(to: config, options: .atomic)
 
     if let permissions { try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: config.path) }

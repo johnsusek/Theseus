@@ -106,7 +106,12 @@ final class ViewerLivePages {
       metadataChanged = remembered || kept
 
       Task { [viewer] in
-        try? await Task.sleep(for: .milliseconds(600))
+        do {
+          try await Task.sleep(for: .milliseconds(600))
+        } catch {
+          return
+        }
+
         guard pages.contains(page), !page.webView.isLoading, let image = await page.snapshot() else { return }
 
         viewer.thumbnails.setSnapshot(image, for: page.itemId)

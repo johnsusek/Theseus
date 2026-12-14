@@ -135,7 +135,14 @@ final class SidebarCell: NSTableCellView {
     }
     // Inline HTML such as `<kbd>` renders in the transcript, so a preview shows only its text.
     let joined = lines.joined(separator: " ").replacing(/<\/?(?:kbd|sub|sup|mark|ins|del|u|s|b|i|em|strong|small|br)\s*\/?>/, with: "")
-    let text = (try? AttributedString(markdown: joined, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))).map { String($0.characters) } ?? joined
+    let text: String
+
+    do {
+      text = try String(AttributedString(markdown: joined, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)).characters)
+    } catch {
+      text = joined
+    }
+
     previews.setObject(text as NSString, forKey: source)
     return text
   }

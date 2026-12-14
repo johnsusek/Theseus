@@ -60,7 +60,18 @@ public struct TriggerFile: Equatable, Sendable {
   public static func folder(in project: URL) -> URL { project.appending(path: ".claude/triggers", directoryHint: .isDirectory) }
 
   public static func files(in project: URL) -> [URL] {
-    let urls = (try? FileManager.default.contentsOfDirectory(at: folder(in: project), includingPropertiesForKeys: nil)) ?? []
+    let folder = folder(in: project)
+    let urls: [URL]
+
+    do {
+      urls = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+    } catch CocoaError.fileReadNoSuchFile {
+      return []
+    } catch {
+      log.error("Triggers \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+      return []
+    }
+
     return urls.filter { $0.pathExtension == "md" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
   }
 

@@ -70,7 +70,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Task.detached { [self] in
       let center = UNUserNotificationCenter.current()
       center.delegate = self
-      _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+
+      do {
+        _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+      } catch {
+        log.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
+      }
     }
     previewServers.onFailure = { [unowned self] server in announce(server) }
     previewServers.stopLeftovers()
@@ -298,7 +303,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         content.subtitle = session.title ?? session.lastPrompt ?? ""
         content.body = error.localizedDescription
         content.userInfo = ["session": session.id]
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+
+        do {
+          try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        } catch {
+          log.error("Resume failure notification not posted: \(error.localizedDescription, privacy: .public)")
+        }
       }
     }
   }
@@ -517,9 +527,13 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
     Task {
       let center = UNUserNotificationCenter.current()
-      guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
 
-      try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+      do {
+        guard try await center.requestAuthorization(options: [.alert, .sound]) else { return }
+        try await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+      } catch {
+        log.error("Server notification for \(server.name, privacy: .public) not posted: \(error.localizedDescription, privacy: .public)")
+      }
     }
   }
 

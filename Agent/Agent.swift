@@ -43,13 +43,24 @@ actor Agent {
 
   func start() async {
     environment = await loginEnvironment()
-    try? FileManager.default.createDirectory(at: store.requestsFolder, withIntermediateDirectories: true)
+
+    do {
+      try FileManager.default.createDirectory(at: store.requestsFolder, withIntermediateDirectories: true)
+    } catch {
+      log.error("Requests folder \(self.store.requestsFolder.path, privacy: .public) not created: \(error.localizedDescription, privacy: .public)")
+    }
+
     endStaleRuns()
     storeWatch = FolderWatch([store.folder.path]) { [weak self] _ in Task { await self?.tick() } }
     await tick()
 
     while true {
-      try? await Task.sleep(for: .seconds(30))
+      do {
+        try await Task.sleep(for: .seconds(30))
+      } catch {
+        return
+      }
+
       await tick()
     }
   }
@@ -67,15 +78,29 @@ actor Agent {
         runs[index].summary = String(localized: .Agent.triggerRunAgentStopped)
       }
 
-      try? store.writeRuns(runs, for: path)
+      do {
+        try store.writeRuns(runs, for: path)
+      } catch {
+        log.error("Run log for \(path, privacy: .public) not written: \(error.localizedDescription, privacy: .public)")
+      }
     }
   }
 
   /// The approved, unedited file at `path`, nil when it changed or went missing since it was approved.
   private func armedFile(_ path: String) -> TriggerFile? {
-    guard let entry = registry.triggers[path], let read = try? TriggerFile.read(URL(filePath: path)), read.hash == entry.hash else { return nil }
+    guard let entry = registry.triggers[path] else { return nil }
 
-    return read.file
+    do {
+      let read = try TriggerFile.read(URL(filePath: path))
+      return read.hash == entry.hash ? read.file : nil
+    } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+      return nil
+    } catch is TriggerFile.Problem {
+      return nil
+    } catch {
+      log.error("Trigger \(path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
   }
 
   func tick() async {
@@ -141,7 +166,14 @@ actor Agent {
     guard !settling.contains(path) else { return }
 
     settling.insert(path)
-    try? await Task.sleep(for: .seconds(2))
+
+    do {
+      try await Task.sleep(for: .seconds(2))
+    } catch {
+      settling.remove(path)
+      return
+    }
+
     settling.remove(path)
     startPendingChanges(path)
   }
@@ -251,7 +283,14 @@ actor Agent {
 
     do {
       let result = try await runProcess(claude, arguments, environment: environment, directory: file.project)
-      let reply = (try? JSONSerialization.jsonObject(with: Data(result.output.utf8))) as? [String: Any]
+      var reply: [String: Any]?
+
+      do {
+        reply = try JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: Any]
+      } catch {
+        reply = nil
+      }
+
       run.session = reply?["session_id"] as? String
       run.summary = (reply?["result"] as? String) ?? result.errors.trimmingCharacters(in: .whitespacesAndNewlines)
       let denials = (reply?["permission_denials"] as? [Any])?.count ?? 0

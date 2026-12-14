@@ -130,7 +130,11 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     }
 
     marking = Task { [weak self] in
-      if delay > .zero { try? await Task.sleep(for: delay) }
+      do {
+        if delay > .zero { try await Task.sleep(for: delay) }
+      } catch {
+        return
+      }
 
       guard let self, !Task.isCancelled else { return }
 
@@ -143,7 +147,11 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     guard let language else { return }
 
     coloring = Task { [weak self] in
-      if delay > .zero { try? await Task.sleep(for: delay) }
+      do {
+        if delay > .zero { try await Task.sleep(for: delay) }
+      } catch {
+        return
+      }
 
       guard let self, !Task.isCancelled, !textView.hasMarkedText() else { return }
 

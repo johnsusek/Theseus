@@ -384,7 +384,12 @@ package final class ViewerFileView: NSView {
   private func fileChanged() {
     reloading?.cancel()
     reloading = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(150))
+      do {
+        try await Task.sleep(for: .milliseconds(150))
+      } catch {
+        return
+      }
+
       guard let self, !Task.isCancelled, let url else { return }
 
       load(keepingScroll: true)

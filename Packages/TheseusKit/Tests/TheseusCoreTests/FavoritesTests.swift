@@ -4,18 +4,22 @@ import Testing
 import TheseusCore
 
 struct FavoritesTests {
-  let models = [
-    model("opus", "Opus", efforts: ["low", "medium", "high", "xhigh", "max"]),
-    model("fable", "Fable", efforts: ["low", "medium", "high", "xhigh"]),
-    model("haiku", "Haiku", efforts: nil)
-  ]
+  let models: [InitializeInfo.Model]
   let favorites = [Favorite(model: "opus", effort: "medium"), Favorite(model: "fable", effort: "xhigh"), Favorite(model: "haiku")]
 
-  static func model(_ value: String, _ name: String, efforts: [String]?, resolved: String? = nil) -> InitializeInfo.Model {
+  init() throws {
+    models = [
+      try Self.model("opus", "Opus", efforts: ["low", "medium", "high", "xhigh", "max"]),
+      try Self.model("fable", "Fable", efforts: ["low", "medium", "high", "xhigh"]),
+      try Self.model("haiku", "Haiku", efforts: nil)
+    ]
+  }
+
+  static func model(_ value: String, _ name: String, efforts: [String]?, resolved: String? = nil) throws -> InitializeInfo.Model {
     var json: [String: Any] = ["value": value, "displayName": name, "description": ""]
     json["supportedEffortLevels"] = efforts
     json["resolvedModel"] = resolved
-    return try! JSONDecoder().decode(InitializeInfo.Model.self, from: JSONSerialization.data(withJSONObject: json))
+    return try JSONDecoder().decode(InitializeInfo.Model.self, from: JSONSerialization.data(withJSONObject: json))
   }
 
   @Test func titlesNameModelAndEffort() {
@@ -31,8 +35,8 @@ struct FavoritesTests {
     #expect(Favorite(model: "fable", effort: "max").problem(among: models) == .missingEffort)
   }
 
-  @Test func appliedMatchesResolvedModelAndEffort() {
-    let models = [Self.model("opus", "Opus", efforts: ["medium"], resolved: "claude-opus-5-5")]
+  @Test func appliedMatchesResolvedModelAndEffort() throws {
+    let models = [try Self.model("opus", "Opus", efforts: ["medium"], resolved: "claude-opus-5-5")]
 
     #expect(favorites[0].isApplied(model: "claude-opus-5-5", effort: "medium", among: models))
     #expect(!favorites[0].isApplied(model: "claude-opus-5-5", effort: "high", among: models))

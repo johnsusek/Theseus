@@ -21,7 +21,12 @@ private func copyShowingCheck(_ text: String, from button: NSButton) {
   button.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: String(localized: .transcriptCopied))
 
   Task { @MainActor in
-    try? await Task.sleep(for: .seconds(1.5))
+    do {
+      try await Task.sleep(for: .seconds(1.5))
+    } catch {
+      return
+    }
+
     button.image = image
   }
 }

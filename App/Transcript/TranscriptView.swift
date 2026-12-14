@@ -114,7 +114,12 @@ final class TranscriptView: NSView {
       guard isLoading else { return }
 
       spinnerDelay = Task { [weak self] in
-        try? await Task.sleep(for: .milliseconds(300))
+        do {
+          try await Task.sleep(for: .milliseconds(300))
+        } catch {
+          return
+        }
+
         guard let self, !Task.isCancelled else { return }
 
         spinner.isHidden = false
@@ -253,7 +258,12 @@ final class TranscriptView: NSView {
 
     isFitPending = true
     Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(150))
+      do {
+        try await Task.sleep(for: .milliseconds(150))
+      } catch {
+        return
+      }
+
       self?.isFitPending = false
       self?.fitColumn()
     }

@@ -14,10 +14,15 @@ public func ignoredPaths(_ output: String, root: URL) -> Set<String> {
 
 /// The git-ignored paths under `root`, empty outside a repository.
 public func gitIgnoredPaths(root: URL) async -> Set<String> {
-  let result = try? await run(.path("/usr/bin/git"), arguments: ["-C", root.path, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory"], output: .string(limit: 1 << 22), error: .discarded)
-  guard result?.terminationStatus.isSuccess == true else { return [] }
+  do {
+    let result = try await run(.path("/usr/bin/git"), arguments: ["-C", root.path, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory"], output: .string(limit: 1 << 22), error: .discarded)
+    guard result.terminationStatus.isSuccess else { return [] }
 
-  return ignoredPaths(result?.standardOutput ?? "", root: root)
+    return ignoredPaths(result.standardOutput, root: root)
+  } catch {
+    log.error("git could not list ignored paths in \(root.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    return []
+  }
 }
 
 /// Whether `path` itself is left out: the last `.ignore` rule that covers it decides, and without one, whether git ignores it.
@@ -60,7 +65,17 @@ public struct IgnoreRule: Equatable {
 /// The rules of the `.ignore` file in `root`, in file order. Patterns follow gitignore: a slash at the start or in the middle anchors
 /// one to `root`, `*`, `?` and `[...]` stay within a name, and `**` crosses folders.
 public func ignoreRules(root: URL) -> [IgnoreRule] {
-  guard let text = try? String(contentsOf: root.appending(path: ".ignore"), encoding: .utf8) else { return [] }
+  let file = root.appending(path: ".ignore")
+  let text: String
+
+  do {
+    text = try String(contentsOf: file, encoding: .utf8)
+  } catch CocoaError.fileReadNoSuchFile {
+    return []
+  } catch {
+    log.error("Could not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    return []
+  }
 
   return text.split(whereSeparator: \.isNewline).compactMap { line -> IgnoreRule? in
     var glob = line.trimmingCharacters(in: .whitespaces)

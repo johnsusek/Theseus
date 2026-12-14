@@ -304,7 +304,12 @@ extension ProjectWindowController: NSMenuItemValidation {
           try set(session, enabled)
         } catch {
           // The workspace updates the flag in memory before saving it.
-          try? set(session, !enabled)
+          do {
+            try set(session, !enabled)
+          } catch {
+            log.error("Could not roll back a flag on \(session.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+          }
+
           throw error
         }
       }

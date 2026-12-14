@@ -100,13 +100,22 @@ public final class DecorationValue: NSObject, NSSecureCoding {
   }
 
   public init?(coder: NSCoder) {
-    guard let data = coder.decodeObject(of: NSData.self, forKey: "decoration"), let decoration = try? JSONDecoder().decode(Decoration.self, from: data as Data) else { return nil }
+    guard let data = coder.decodeObject(of: NSData.self, forKey: "decoration") else { return nil }
 
-    self.decoration = decoration
+    do {
+      decoration = try JSONDecoder().decode(Decoration.self, from: data as Data)
+    } catch {
+      log.error("Decoration not decoded: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
   }
 
   public func encode(with coder: NSCoder) {
-    coder.encode(try? JSONEncoder().encode(decoration), forKey: "decoration")
+    do {
+      coder.encode(try JSONEncoder().encode(decoration), forKey: "decoration")
+    } catch {
+      log.error("Decoration not encoded: \(error.localizedDescription, privacy: .public)")
+    }
   }
 
   public override var hash: Int { decoration.hashValue }

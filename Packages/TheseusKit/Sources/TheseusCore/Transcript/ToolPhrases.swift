@@ -477,5 +477,11 @@ public func readableJSON(_ input: JSONValue) -> String {
 
   let encoder = JSONEncoder()
   encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-  return (try? encoder.encode(input)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+
+  do {
+    return String(decoding: try encoder.encode(input), as: UTF8.self)
+  } catch {
+    log.error("Tool input not encoded: \(error.localizedDescription, privacy: .public)")
+    return ""
+  }
 }

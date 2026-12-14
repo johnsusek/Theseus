@@ -28,7 +28,12 @@ extension LivePage {
       })
 
       Task {
-        try? await Task.sleep(for: .seconds(20))
+        do {
+          try await Task.sleep(for: .seconds(20))
+        } catch {
+          return
+        }
+
         reply.resume(with: .failure(ToolFailure("The page did not answer \(name) within 20 s, so its script may be stuck.")))
       }
     }

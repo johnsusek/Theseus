@@ -43,7 +43,7 @@ struct FilePathsTests {
 
   @Test func aMissingPathIsFoundInOneSubfolder() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     for file in ["Sub/App/Files/Bar.swift", "Engine/Shared.swift", "Other/Shared.swift"] {
       try FileManager.default.createDirectory(at: root.appending(path: file).deletingLastPathComponent(), withIntermediateDirectories: true)

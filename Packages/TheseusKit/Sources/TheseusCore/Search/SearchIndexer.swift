@@ -371,9 +371,16 @@ public actor SearchIndexer {
   private func stamp(_ source: SearchSource) -> String {
     let files = [source.file] + source.agents.compactMap(\.file)
     let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
-    let stamps = files.map { file in
-      let values = try? file.resourceValues(forKeys: keys)
-      return "\(values?.fileSize ?? -1):\(values?.contentModificationDate?.timeIntervalSinceReferenceDate ?? 0)"
+    let stamps = files.map { file -> String in
+      do {
+        let values = try file.resourceValues(forKeys: keys)
+        return "\(values.fileSize ?? -1):\(values.contentModificationDate?.timeIntervalSinceReferenceDate ?? 0)"
+      } catch CocoaError.fileReadNoSuchFile {
+        return "-1:0"
+      } catch {
+        log.error("Could not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        return "-1:0"
+      }
     }
     return ([source.title] + source.agents.map(\.title) + stamps).joined(separator: "|")
   }
@@ -413,7 +420,17 @@ public actor SearchIndexer {
   private func loadCursor() -> Cursor {
     if let cursor { return cursor }
 
-    let loaded = (try? JSONDecoder().decode(Cursor.self, from: Data(contentsOf: cursorURL))) ?? Cursor()
+    let loaded: Cursor
+
+    do {
+      loaded = try JSONDecoder().decode(Cursor.self, from: Data(contentsOf: cursorURL))
+    } catch CocoaError.fileReadNoSuchFile {
+      loaded = Cursor()
+    } catch {
+      log.error("Search cursor not read \(self.cursorURL.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      loaded = Cursor()
+    }
+
     cursor = loaded
     return loaded
   }

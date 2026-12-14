@@ -76,12 +76,17 @@ public final class CodeHighlighter {
     var scripts: [String] = []
 
     for name in ["highlight.min.js", "output-language.js"] {
-      guard let url = Bundle.module.url(forResource: name, withExtension: nil), let script = try? String(contentsOf: url, encoding: .utf8) else {
+      guard let url = Bundle.module.url(forResource: name, withExtension: nil) else {
         log.error("\(name, privacy: .public) is missing; code shows without colors")
         return nil
       }
 
-      scripts.append(script)
+      do {
+        scripts.append(try String(contentsOf: url, encoding: .utf8))
+      } catch {
+        log.error("\(name, privacy: .public) not read; code shows without colors: \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
     }
 
     return scripts
@@ -99,8 +104,17 @@ public final class CodeHighlighter {
 
   /// A stylesheet's rules that set a color on highlight.js's classes.
   private static func rules(_ name: String) -> [Rule] {
-    guard let url = Bundle.module.url(forResource: name, withExtension: nil), let css = try? String(contentsOf: url, encoding: .utf8) else {
+    guard let url = Bundle.module.url(forResource: name, withExtension: nil) else {
       log.error("\(name, privacy: .public) is missing; code shows without colors")
+      return []
+    }
+
+    let css: String
+
+    do {
+      css = try String(contentsOf: url, encoding: .utf8)
+    } catch {
+      log.error("\(name, privacy: .public) not read; code shows without colors: \(error.localizedDescription, privacy: .public)")
       return []
     }
 

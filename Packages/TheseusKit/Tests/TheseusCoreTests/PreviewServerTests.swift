@@ -16,7 +16,7 @@ import TheseusCore
 
   @Test func readsAndFiltersOnlyTheLogTail() async throws {
     let file = records()
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
 
     try Data("error too old\n".utf8).write(to: file)
     let handle = try FileHandle(forWritingTo: file)
@@ -29,10 +29,10 @@ import TheseusCore
   }
 
   /// Whether the group is gone within `limit`: a killed leader stays a zombie until the runner reaps it.
-  private func groupEnds(_ group: pid_t, limit: Duration = .seconds(5)) async -> Bool {
+  private func groupEnds(_ group: pid_t, limit: Duration = .seconds(5)) async throws -> Bool {
     let deadline = ContinuousClock.now + limit
 
-    while kill(-group, 0) == 0, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(50)) }
+    while kill(-group, 0) == 0, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(50)) }
 
     return kill(-group, 0) != 0
   }
@@ -162,10 +162,10 @@ import TheseusCore
     let clock = ContinuousClock()
     let politeTime = await clock.measure { await stopProcessGroups([polite], grace: .seconds(5)) }
     #expect(politeTime < .seconds(2))
-    #expect(await groupEnds(polite))
+    #expect(try await groupEnds(polite))
 
     await stopProcessGroups([stubborn], grace: .milliseconds(300))
-    #expect(await groupEnds(stubborn))
+    #expect(try await groupEnds(stubborn))
     #expect(!mark.groupIsAlive)
   }
 
@@ -185,7 +185,7 @@ import TheseusCore
     let quitTime = await clock.measure { await runner.stopForQuit(grace: .milliseconds(500)) }
 
     #expect(quitTime < .seconds(2))
-    #expect(await groupEnds(group))
+    #expect(try await groupEnds(group))
     #expect(!FileManager.default.fileExists(atPath: record.path))
     await runner.wait(for: server, limit: .seconds(5))
     #expect(!server.isRunning && !server.failed)
@@ -214,7 +214,7 @@ import TheseusCore
     try JSONSerialization.data(withJSONObject: json).write(to: record)
 
     PreviewServers(records: directory).stopLeftovers()
-    #expect(await groupEnds(group))
+    #expect(try await groupEnds(group))
     #expect(!FileManager.default.fileExists(atPath: record.path))
   }
   private func tasksProject(_ tasksFile: String) throws -> URL {

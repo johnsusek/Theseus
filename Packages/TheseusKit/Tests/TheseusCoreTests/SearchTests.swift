@@ -30,7 +30,7 @@ struct SearchTextTests {
 
   @Test func subagentTurnsComeFromTheirOwnTranscript() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "search-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let session = root.appending(path: "s1.jsonl")
 
     try lines([

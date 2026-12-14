@@ -9,7 +9,16 @@ import TheseusCore
 enum WidgetTools {
   static let serverName = "visualize"
 
-  private static let guide = Bundle.main.url(forResource: "widget-guide", withExtension: "md").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map(WidgetGuide.init)
+  private static let guide: WidgetGuide? = {
+    guard let url = Bundle.main.url(forResource: "widget-guide", withExtension: "md") else { return nil }
+
+    do {
+      return try WidgetGuide(String(contentsOf: url, encoding: .utf8))
+    } catch {
+      log.error("Could not read widget-guide.md: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }()
 
   static func server(for session: Session) -> HostServer {
     let modules: [String: JSONValue] = ["modules": ["type": "array", "items": ["type": "string", "enum": .array(WidgetGuide.moduleNames.map(JSONValue.string))], "description": "The modules whose guidance to add; pick all that fit."]]

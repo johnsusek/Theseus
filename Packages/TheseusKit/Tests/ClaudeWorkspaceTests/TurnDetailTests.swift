@@ -182,7 +182,7 @@ struct TurnDetailTests {
 
   @Test func loadedItemsHaveTheIdsTheyHadLive() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-items-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
     let replies: [JSONValue] = [
       ["type": "assistant", "uuid": "a1", "message": ["id": "m1", "model": "x", "role": "assistant", "content": [["type": "thinking", "thinking": "Hmm", "signature": "s"], ["type": "text", "text": "On it."]]], "parent_tool_use_id": nil],
       ["type": "assistant", "uuid": "a2", "message": ["id": "m1", "model": "x", "role": "assistant", "content": [["type": "tool_use", "id": "t1", "name": "Bash", "input": ["command": "ls"]]]], "parent_tool_use_id": nil]

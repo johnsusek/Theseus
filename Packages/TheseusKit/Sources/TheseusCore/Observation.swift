@@ -21,7 +21,12 @@ public func keepCurrent<Owner: AnyObject & Sendable>(_ owner: Owner, _ apply: @e
 public func everySecond<Owner: AnyObject & Sendable>(_ owner: Owner, _ tick: @escaping @MainActor (Owner) -> Void) -> Task<Void, Never> {
   Task { [weak owner] in
     while !Task.isCancelled {
-      try? await Task.sleep(for: .seconds(1))
+      do {
+        try await Task.sleep(for: .seconds(1))
+      } catch {
+        return
+      }
+
       guard let owner, !Task.isCancelled else { return }
 
       tick(owner)

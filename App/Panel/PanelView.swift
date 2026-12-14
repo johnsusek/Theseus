@@ -80,7 +80,12 @@ final class PanelView: NSView, NSSplitViewDelegate {
     guard panel.selectedServer?.isRunning == true else { return }
 
     following = following ?? Task { [weak self] in
-      try? await Task.sleep(for: .seconds(1))
+      do {
+        try await Task.sleep(for: .seconds(1))
+      } catch {
+        return
+      }
+
       self?.following = nil
       self?.refresh()
     }

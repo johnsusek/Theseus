@@ -13,7 +13,11 @@ extension Transcript {
     let date = task.startedAt.map { JSONValue.string($0.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))) } ?? .null
     let opening: JSONValue = ["type": "user", "message": ["role": "user", "content": .string(prompt)], "uuid": .string(toolUseId), "timestamp": date, "parent_tool_use_id": .null, "isReplay": true]
 
-    if let message = try? Message.decode(opening, from: opening.encoded()) { transcript.apply(message) }
+    do {
+      transcript.apply(try Message.decode(opening, from: opening.encoded()))
+    } catch {
+      log.error("Agent \(toolUseId, privacy: .public) opening not decoded: \(error.localizedDescription, privacy: .public)")
+    }
 
     for message in task.messages {
       // The agent's own copy of its prompt, which the opening already shows.

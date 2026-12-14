@@ -277,7 +277,12 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private func scheduleIgnoreRefresh() {
     ignoreRefresh?.cancel()
     ignoreRefresh = Task { [weak self, root] in
-      try? await Task.sleep(for: .milliseconds(400))
+      do {
+        try await Task.sleep(for: .milliseconds(400))
+      } catch {
+        return
+      }
+
       guard !Task.isCancelled else { return }
 
       let found = await gitIgnoredPaths(root: root)
@@ -314,7 +319,12 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     }
 
     search = Task { [weak self, root, ignored] in
-      try? await Task.sleep(for: .milliseconds(150))
+      do {
+        try await Task.sleep(for: .milliseconds(150))
+      } catch {
+        return
+      }
+
       guard !Task.isCancelled else { return }
 
       let found = await Task.detached { matchingPaths(query, root: root, ignored: ignored) }.value

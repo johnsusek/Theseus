@@ -51,7 +51,10 @@ final class BrowserToolbox {
 
         return "\(run.id)  \(run.name)  \(url.absoluteString)  \(run.ending ?? "running")"
       }
-      let offered = (try? PreviewServers.configurations(in: project).map(\.name)) ?? []
+      var offered: [String] = []
+
+      // A project without a launch.json offers nothing.
+      do { offered = try PreviewServers.configurations(in: project).map(\.name) } catch {}
 
       return HostToolResult((lines.isEmpty ? ["No servers started."] : ["serverId  name  address  state"] + lines).joined(separator: "\n") + "\nlaunch.json offers: \(offered.isEmpty ? "nothing" : offered.joined(separator: ", "))")
     case .previewLogs:
@@ -274,7 +277,11 @@ final class BrowserToolbox {
       guard path.hasPrefix("/") else { throw ToolFailure("\(path) is not an absolute path; nothing was uploaded.") }
 
       let url = URL(filePath: path)
-      let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
+      var values: URLResourceValues?
+
+      // A path that does not resolve fails the call below, which tells the model.
+      do { values = try url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]) } catch {}
+
       guard let values, values.isRegularFile == true else { throw ToolFailure("\(path) is not a file that can be read; nothing was uploaded.") }
 
       total += values.fileSize ?? 0

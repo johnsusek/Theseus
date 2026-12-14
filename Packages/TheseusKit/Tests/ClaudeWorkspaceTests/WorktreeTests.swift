@@ -19,12 +19,12 @@ struct WorktreeTests {
   @Test func listsAndRemovesClaudeWorktrees() async throws {
     let repository = FileManager.default.temporaryDirectory.appending(path: "repo-\(UUID().uuidString)").resolvingSymlinksInPath()
     try FileManager.default.createDirectory(at: repository, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: repository) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: repository) } }
     try git("init -q && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m init", in: repository)
     try git("worktree add -q .claude/worktrees/probe -b worktree-probe", in: repository)
     try git("worktree lock --reason 'claude session probe (pid 999999 start now)' .claude/worktrees/probe", in: repository)
     try git("worktree add -q ../other-\(repository.lastPathComponent) -b other", in: repository)
-    defer { try? FileManager.default.removeItem(at: repository.deletingLastPathComponent().appending(path: "other-\(repository.lastPathComponent)")) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: repository.deletingLastPathComponent().appending(path: "other-\(repository.lastPathComponent)")) } }
 
     let worktrees = try await ClaudeWorktree.list(in: repository)
     let probe = try #require(worktrees.first)

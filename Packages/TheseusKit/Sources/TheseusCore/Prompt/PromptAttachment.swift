@@ -44,9 +44,20 @@ public struct PromptAttachment: Equatable {
     let type = UTType(filenameExtension: url.pathExtension)
     content = .path
 
-    if type == .pdf, let data = try? Data(contentsOf: url) {
+    guard let type, type == .pdf || type.conforms(to: .image) else { return }
+
+    let data: Data
+
+    do {
+      data = try Data(contentsOf: url)
+    } catch {
+      log.error("Attachment not read \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return
+    }
+
+    if type == .pdf {
       content = .pdf(data)
-    } else if let type, type.conforms(to: .image), let data = try? Data(contentsOf: url), let image = Self.sendable(data, type: type) {
+    } else if let image = Self.sendable(data, type: type) {
       content = .image(image.data, mediaType: image.mediaType)
     }
   }

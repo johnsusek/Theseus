@@ -27,8 +27,22 @@ func runProcess(_ executable: URL, _ arguments: [String], environment: [String: 
   }
 
   try process.run()
-  async let printed = Task.detached { (try? output.fileHandleForReading.readToEnd()) ?? Data() }.value
-  async let failed = Task.detached { (try? errors.fileHandleForReading.readToEnd()) ?? Data() }.value
+  async let printed = Task.detached { () -> Data in
+    do {
+      return try output.fileHandleForReading.readToEnd() ?? Data()
+    } catch {
+      log.error("Output of \(executable.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return Data()
+    }
+  }.value
+  async let failed = Task.detached { () -> Data in
+    do {
+      return try errors.fileHandleForReading.readToEnd() ?? Data()
+    } catch {
+      log.error("Error output of \(executable.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return Data()
+    }
+  }.value
   let (outputData, errorData) = await (printed, failed)
   var status: Int32 = -1
 
@@ -42,9 +56,16 @@ func loginEnvironment() async -> [String: String] {
   let shell = getpwuid(getuid()).flatMap { String(validatingCString: $0.pointee.pw_shell) } ?? "/bin/zsh"
   let home = FileManager.default.homeDirectoryForCurrentUser
 
-  guard let result = try? await runProcess(URL(filePath: shell), ["-l", "-c", "/usr/bin/env -0"], environment: ["HOME": home.path, "USER": NSUserName(), "SHELL": shell], directory: home), result.status == 0 else {
+  let result: ProcessResult
+
+  do {
+    result = try await runProcess(URL(filePath: shell), ["-l", "-c", "/usr/bin/env -0"], environment: ["HOME": home.path, "USER": NSUserName(), "SHELL": shell], directory: home)
+  } catch {
+    log.error("Login shell \(shell, privacy: .public) not run: \(error.localizedDescription, privacy: .public)")
     return ProcessInfo.processInfo.environment
   }
+
+  guard result.status == 0 else { return ProcessInfo.processInfo.environment }
 
   var environment: [String: String] = [:]
 

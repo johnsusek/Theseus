@@ -50,7 +50,12 @@ public func stopProcessGroups(_ groups: [pid_t], grace: Duration) async {
   let deadline = ContinuousClock.now + grace
 
   while !left.isEmpty, ContinuousClock.now < deadline {
-    try? await Task.sleep(for: .milliseconds(50))
+    do {
+      try await Task.sleep(for: .milliseconds(50))
+    } catch {
+      break
+    }
+
     left = left.filter { kill(-$0, 0) == 0 }
   }
 

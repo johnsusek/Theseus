@@ -6,7 +6,7 @@ import TheseusCore
 struct ViewerStoreTests {
   @Test func persistsVisibilityWithoutReplacingTabs() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let tab = ViewerEntry(id: "docs", address: "https://example.com")
     let store = ViewerStore(directory: folder)

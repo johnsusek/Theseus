@@ -48,7 +48,12 @@ final class AddressFileSearch: NSObject, NSTableViewDataSource, NSTableViewDeleg
     self.ignored = ignored
 
     search = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(100))
+      do {
+        try await Task.sleep(for: .milliseconds(100))
+      } catch {
+        return
+      }
+
       let skip = await ignored.value
       guard !Task.isCancelled else { return }
 

@@ -69,7 +69,7 @@ enum Markdown {
       }
 
       // A list ends at a chunk's end, so the room a list leaves under it is added here.
-      if index > 0, !parsed.isEmpty, let last = chunks[index - 1].split(separator: "\n").last, last.wholeMatch(of: /\s*([-*+]|\d+[.)])\s.*|\s+\S.*/) != nil, (try? /\s*([-*+]|\d+[.)])\s/.prefixMatch(in: text)) == nil {
+      if index > 0, !parsed.isEmpty, let last = chunks[index - 1].split(separator: "\n").last, last.wholeMatch(of: /\s*([-*+]|\d+[.)])\s.*|\s+\S.*/) != nil, text.prefixMatch(of: /\s*([-*+]|\d+[.)])\s/) == nil {
         parsed[0].restyle { $0.paragraphSpacingBefore += listGap }
       }
 
@@ -170,8 +170,12 @@ enum Markdown {
   private static let listGap = 10.0
 
   private static func parse(_ text: String, style: MarkdownStyle) -> [Paragraph] {
-    guard let parsed = try? AttributedString(markdown: text, options: options) else {
-      log.error("Markdown did not parse; showing it as plain text")
+    let parsed: AttributedString
+
+    do {
+      parsed = try AttributedString(markdown: text, options: options)
+    } catch {
+      log.error("Markdown did not parse; showing it as plain text: \(error.localizedDescription, privacy: .public)")
       return [Paragraph(content: TranscriptStyle.text(text, font: style.font, color: style.color), base: [.paragraphStyle: TranscriptStyle.paragraph(before: blockSpacing, indent: style.left, tail: style.right, lineSpacing: style.lineSpacing)])]
     }
 
@@ -577,7 +581,14 @@ enum Markdown {
     return result
   }
 
-  private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+  private static let linkDetector: NSDataDetector? = {
+    do {
+      return try NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+    } catch {
+      log.error("Link detector not made: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }()
 
   /// Web links are blue and links to files gray with a fainter gray underline.
   static func linkAttributes(_ link: URL) -> [NSAttributedString.Key: Any] {

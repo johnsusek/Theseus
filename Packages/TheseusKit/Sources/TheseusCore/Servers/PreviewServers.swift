@@ -164,8 +164,14 @@ public final class PreviewServers {
 
   public static func configurations(in project: URL) throws -> [Configuration] {
     let file = file(in: project)
-    guard let data = try? Data(contentsOf: file) else {
+    let data: Data
+
+    do {
+      data = try Data(contentsOf: file)
+    } catch CocoaError.fileReadNoSuchFile {
       throw ToolFailure("\(file.path) does not exist. Write it as {\"version\": \"0.0.1\", \"configurations\": [{\"name\": \"dev\", \"runtimeExecutable\": \"npm\", \"runtimeArgs\": [\"run\", \"dev\"], \"port\": 5173}]}, then call preview_start with the name.")
+    } catch {
+      throw ToolFailure("\(file.path) could not be read: \(error.localizedDescription)")
     }
 
     do {
@@ -388,8 +394,17 @@ public final class PreviewServers {
 
   /// The first local address the server printed to its log, on the port it printed and the configured path.
   private func printedAddress(_ server: Run, at url: URL) async -> URL? {
-    let log = server.log
-    let text = await Task.detached { (try? String(contentsOf: log, encoding: .utf8)) ?? "" }.value
+    let logFile = server.log
+    let text = await Task.detached {
+      do {
+        return try String(contentsOf: logFile, encoding: .utf8)
+      } catch CocoaError.fileReadNoSuchFile {
+        return ""
+      } catch {
+        log.error("Server log not read \(logFile.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        return ""
+      }
+    }.value
     // Past the header Theseus writes, whose command line could hold an address of its own.
     let output = text.range(of: "\n\n").map { text[$0.upperBound...] } ?? ""
     let plain = output.replacing(/\u{1B}\[[0-9;]*m/, with: "")
@@ -410,10 +425,13 @@ public final class PreviewServers {
 
     if !FileManager.default.fileExists(atPath: server.log.path) { FileManager.default.createFile(atPath: server.log.path, contents: nil) }
 
-    if let file = try? FileHandle(forWritingTo: server.log) {
-      _ = try? file.seekToEnd()
-      try? file.write(contentsOf: Data("\n# \(reason)\n".utf8))
-      try? file.close()
+    do {
+      let file = try FileHandle(forWritingTo: server.log)
+      _ = try file.seekToEnd()
+      try file.write(contentsOf: Data("\n# \(reason)\n".utf8))
+      try file.close()
+    } catch {
+      log.error("Start failure not written to \(server.log.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
 
     if server.processId == nil { end(server, "could not start") }
@@ -497,7 +515,17 @@ public final class PreviewServers {
     let logs = logs
 
     leftovers = Task {
-      let files = (try? FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: nil)) ?? []
+      let files: [URL]
+
+      do {
+        files = try FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: nil)
+      } catch CocoaError.fileReadNoSuchFile {
+        files = []
+      } catch {
+        log.error("Could not list \(records.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        files = []
+      }
+
       var stale: [pid_t] = []
 
       for file in files where file.pathExtension == "json" {
@@ -510,14 +538,33 @@ public final class PreviewServers {
           log.error("Unreadable server record \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
 
-        try? FileManager.default.removeItem(at: file)
+        do {
+          try FileManager.default.removeItem(at: file)
+        } catch {
+          log.error("Server record not removed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+      }
+
+      let logFiles: [URL]
+
+      do {
+        logFiles = try FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)
+      } catch CocoaError.fileReadNoSuchFile {
+        logFiles = []
+      } catch {
+        log.error("Could not list \(logs.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        logFiles = []
       }
 
       // A log is named for the pid of the Theseus that wrote it.
-      for file in (try? FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)) ?? [] {
+      for file in logFiles {
         guard let pid = file.lastPathComponent.split(separator: "-").first.flatMap({ pid_t($0) }), kill(pid, 0) != 0, errno == ESRCH else { continue }
 
-        try? FileManager.default.removeItem(at: file)
+        do {
+          try FileManager.default.removeItem(at: file)
+        } catch {
+          log.error("Server log not removed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
       }
 
       await stopProcessGroups(stale, grace: .seconds(2))
@@ -531,7 +578,14 @@ public final class PreviewServers {
     let file = records.appending(path: "\(getpid()).json")
 
     guard let owner = ProcessMark(getpid()), !groups.isEmpty else {
-      try? FileManager.default.removeItem(at: file)
+      do {
+        try FileManager.default.removeItem(at: file)
+      } catch CocoaError.fileNoSuchFile {
+        return
+      } catch {
+        log.error("Server record not removed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      }
+
       return
     }
 
@@ -552,9 +606,15 @@ public final class PreviewServers {
   public func wait(for server: Run, limit: Duration) async {
     let deadline = ContinuousClock.now + limit
 
-    while server.isRunning, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(200)) }
+    while server.isRunning, ContinuousClock.now < deadline {
+      do {
+        try await Task.sleep(for: .milliseconds(200))
+      } catch {
+        return
+      }
+    }
 
-    _ = try? await starting[StartKey(project: server.project, job: server.job)]?.value
+    _ = await starting[StartKey(project: server.project, job: server.job)]?.result
   }
 
   public func server(_ id: String, in project: URL) throws -> Run {
@@ -573,8 +633,18 @@ public final class PreviewServers {
 
   @concurrent
   public static func readLog(_ file: URL, lines: Int, onlyErrors: Bool, search: String?) async -> String {
-    guard let handle = try? FileHandle(forReadingFrom: file) else { return "(no output yet)" }
-    defer { try? handle.close() }
+    let handle: FileHandle
+
+    do {
+      handle = try FileHandle(forReadingFrom: file)
+    } catch CocoaError.fileNoSuchFile {
+      return "(no output yet)"
+    } catch {
+      log.error("Server log not opened \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return "(no output yet)"
+    }
+
+    defer { do { try handle.close() } catch { log.error("Server log not closed \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)") } }
 
     let limit = 512 * 1024
     let data: Data

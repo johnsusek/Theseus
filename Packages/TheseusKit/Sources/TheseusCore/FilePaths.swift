@@ -47,7 +47,17 @@ public enum FilePaths {
     guard url.path.hasPrefix(root) else { return nil }
 
     let relative = String(url.path.dropFirst(root.count))
-    let folders = (try? FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+    let folders: [URL]
+
+    do {
+      folders = try FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+    } catch CocoaError.fileReadNoSuchFile {
+      return nil
+    } catch {
+      log.error("Could not list \(base.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+
     let matches = folders.map { $0.appending(path: relative) }.filter { FileManager.default.fileExists(atPath: $0.path) }
     return matches.count == 1 ? matches[0].standardizedFileURL : nil
   }

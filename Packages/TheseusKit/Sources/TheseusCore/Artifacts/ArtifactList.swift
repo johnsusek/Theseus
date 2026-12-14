@@ -26,7 +26,16 @@ public func findArtifacts(in roots: [URL], depth: Int = 3) -> [LocalArtifact] {
 
     guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
 
-    for case let url as URL in walk where (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+    for case let url as URL in walk {
+      do {
+        guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
+      } catch CocoaError.fileReadNoSuchFile {
+        continue
+      } catch {
+        log.error("Could not read \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        continue
+      }
+
       if skippedFolders.contains(url.lastPathComponent) || walk.level >= depth { walk.skipDescendants() }
 
       if !skippedFolders.contains(url.lastPathComponent) { add(url) }

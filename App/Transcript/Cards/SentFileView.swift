@@ -34,7 +34,15 @@ final class SentFileView: NSView, NSDraggingSource {
     name.lineBreakMode = .byTruncatingMiddle
     name.frame = NSRect(x: 48, y: 24, width: Self.size.width - 56, height: 17)
 
-    let values = try? url.resourceValues(forKeys: [.localizedTypeDescriptionKey, .fileSizeKey])
+    var values: URLResourceValues?
+
+    do {
+      values = try url.resourceValues(forKeys: [.localizedTypeDescriptionKey, .fileSizeKey])
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Could not read the sent file \(self.url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+
     let details = [values?.localizedTypeDescription, values?.fileSize.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }].compactMap(\.self)
     let detail = NSTextField(labelWithString: exists ? details.joined(separator: " \u{00B7} ") : String(localized: .cardFileMissing))
     detail.font = .systemFont(ofSize: NSFont.smallSystemFontSize)

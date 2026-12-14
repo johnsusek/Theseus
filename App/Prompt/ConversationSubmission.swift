@@ -42,8 +42,16 @@ extension ConversationController {
       await previous?.value
 
       do {
+        guard let starting else { return restore(prompt) }
+
+        let session: Session
+
         // A failed start has already put up its own alert.
-        guard let session = try? await starting?.value else { return restore(prompt) }
+        do {
+          session = try await starting.value
+        } catch {
+          return restore(prompt)
+        }
 
         if session.live?.isRunning != true { try await ensureTrusted() }
 

@@ -196,7 +196,12 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
     pulseEnd?.cancel()
     pulseEnd = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(450))
+      do {
+        try await Task.sleep(for: .milliseconds(450))
+      } catch {
+        return
+      }
+
       guard let self, !Task.isCancelled else { return }
 
       let fade = CATransition()

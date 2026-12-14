@@ -16,7 +16,7 @@ struct HistoryTests {
   @Test func followsAppendsPartialLinesOwnershipAndReplacement() throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString)")
     let file = directory.appending(path: "session.jsonl")
-    defer { try? FileManager.default.removeItem(at: directory) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } }
 
     let prompt: JSONValue = ["type": "user", "uuid": "first", "turnPosition": ["turnIndex": 1], "message": ["role": "user", "content": "First"]]
     try write([prompt], to: file)
@@ -45,7 +45,7 @@ struct HistoryTests {
     let file = directory.appending(path: "session.jsonl")
     let folder = directory.appending(path: "session/subagents")
     let agent = folder.appending(path: "agent.jsonl")
-    defer { try? FileManager.default.removeItem(at: directory) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } }
 
     try write([assistant("call", ["type": "tool_use", "id": "worker", "name": "Agent", "input": ["description": "Read files"]])], to: file)
     try write([assistant("first", ["type": "text", "text": "Reading"])], to: agent)
@@ -69,7 +69,7 @@ struct HistoryTests {
     let directory = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString)")
     let file = directory.appending(path: "session.jsonl")
     let folder = directory.appending(path: "session/subagents")
-    defer { try? FileManager.default.removeItem(at: directory) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } }
 
     func stamped(_ line: JSONValue, _ second: Int) -> JSONValue {
       guard case .object(var fields) = line else { return line }
@@ -97,7 +97,7 @@ struct HistoryTests {
 
   @Test func forkFileLeavesOutTheCallThatStartedIt() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let session = root.appending(path: "s1.jsonl")
     let call: JSONValue = ["type": "tool_use", "id": "fork-1", "name": "Agent", "input": ["description": "Build", "prompt": "Build it", "subagent_type": "fork"]]
 
@@ -133,7 +133,7 @@ struct HistoryTests {
 
   @Test func rebuildsTurnsToolCallsAndSubagents() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let session = root.appending(path: "s1.jsonl")
     let agent = root.appending(path: "s1/subagents/agent-a1.jsonl")
 
@@ -176,7 +176,7 @@ struct HistoryTests {
 
   @Test func agentReadsAsAConversationOfItsOwn() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let session = root.appending(path: "s1.jsonl")
 
     try write([
@@ -205,7 +205,7 @@ struct HistoryTests {
 
   @Test func messageSentMidTurnIsAPromptItem() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
 
     try write([
       ["type": "user", "uuid": "u1", "turnPosition": ["turnIndex": 1], "turnOrigin": "human", "message": ["role": "user", "content": "Pick a color"]],
@@ -226,7 +226,7 @@ struct HistoryTests {
   /// A subagent that hands back while a turn runs leaves only a queued attachment, which becomes a prompt item carrying the report.
   @Test func handBackMidTurnIsAPromptItem() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
     let text = "<agent-message from=\"a75\">\n[Subagent hand-back] The report follows:\n  No file written.\n</agent-message>"
     let origin: JSONValue = ["kind": "peer", "from": "a75", "senderTaskId": "a75", "name": "general-purpose", "handback": true, "handbackReportText": "No file written."]
 
@@ -247,7 +247,7 @@ struct HistoryTests {
   /// The compaction's boundary stays in its turn as an item; the summary the CLI wrote for the model opens no turn.
   @Test func compactionSummaryIsNotAPrompt() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
 
     try write([
       ["type": "user", "uuid": "u1", "turnPosition": ["turnIndex": 1], "turnOrigin": "human", "message": ["role": "user", "content": "Build it"]],
@@ -267,7 +267,7 @@ struct HistoryTests {
   /// Lines written for the user stay in their turn as notices, and the logged duration stands in for a turn without a result.
   @Test func keepsNoticesAndTurnDuration() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
 
     let retry: JSONValue = ["type": "system", "subtype": "api_error", "uuid": "e1", "level": "error", "error": ["message": "Connection error.", "formatted": "Connection lost while your computer was asleep"], "retryAttempt": 1, "maxRetries": 10]
     let pullRequest: JSONValue = ["type": "pr-link", "prNumber": 12, "prUrl": "https://github.com/owner/repo/pull/12", "prRepository": "owner/repo", "timestamp": "2026-11-22T18:00:44.803Z"]
@@ -292,7 +292,7 @@ struct HistoryTests {
   /// A saved prompt records the permission mode it was sent in, and a notice the CLI writes after a turn ends stays with that turn.
   @Test func stampsTurnsWithTheirModeAndKeepsLateNotices() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
 
     let fallback: JSONValue = ["type": "system", "subtype": "model_fallback", "uuid": "f1", "content": "Switched to Sonnet because Opus is overloaded", "level": "warning"]
 
@@ -330,7 +330,7 @@ struct HistoryTests {
   /// CLI 2.1.219 to 2.1.246 marked a prompt with `origin` and wrote no `turnPosition`.
   @Test func splitsTurnsWithoutTurnPosition() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
 
     try write([
       ["type": "user", "uuid": "u1", "promptId": "p1", "origin": ["kind": "human"], "message": ["role": "user", "content": "Look around"]],
@@ -365,7 +365,7 @@ struct HistoryTests {
   /// A subagent's hand-back is a meta line that opens a turn; the stop hooks' summary ends a turn a busy process still holds.
   @Test func handBackOpensATurnAndStopHooksEndOne() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
 
     try write([
       ["type": "user", "uuid": "u1", "turnPosition": ["turnIndex": 1], "turnOrigin": "human", "message": ["role": "user", "content": "Spawn"]],
@@ -391,7 +391,7 @@ struct HistoryTests {
     let folder = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString)")
     let file = folder.appending(path: "s.jsonl")
     let agents = folder.appending(path: "s/subagents")
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
     try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
 
     func notice(_ summary: String, turn: Int) -> JSONValue {
@@ -420,7 +420,7 @@ struct HistoryTests {
 
   @Test func skipsCutOffLinesAndRepairsLoneSurrogates() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
     let lines = [
       #"{"type":"user","uuid":"u1","message":{"role":"user","content":"cut \ud83d"}}"#,
       #"{"type":"user","uuid":"u2","message":{"role":"user","content":"pair \ud83d\ude00, escaped \\ud83d"}}"#,
@@ -436,7 +436,7 @@ struct HistoryTests {
 
   @Test func undecodableLineNamesItsPosition() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
     try write([["type": "user", "message": ["role": "user", "content": "hi"]], ["type": "assistant", "message": "not an object"]], to: file)
 
     #expect(throws: WorkspaceError.self) { try Transcript(contentsOf: file) }
@@ -445,7 +445,7 @@ struct HistoryTests {
 
   @Test func halfWrittenLastLineWaitsForTheRest() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
     try Data(#"{"type":"user","message":{"role":"user","content":"hi"}}\#n{"type":"assistant","mess"#.utf8).write(to: file)
 
     #expect(try Transcript(contentsOf: file).messages.count == 1)

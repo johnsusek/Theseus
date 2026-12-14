@@ -24,19 +24,71 @@ struct AgentSummary: Sendable {
   static func read(of sessionId: String, in folder: URL, unchanged: [String: Date]) -> [AgentSummary] {
     let directory = folder.appending(path: "\(sessionId)/subagents")
     let keys: Set<URLResourceKey> = [.contentModificationDateKey]
-    let files = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys))) ?? []).filter { $0.pathExtension == "jsonl" }
+    let files: [URL]
+
+    do {
+      files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys)).filter { $0.pathExtension == "jsonl" }
+    } catch CocoaError.fileReadNoSuchFile {
+      return []
+    } catch {
+      log.error("Subagents \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+      return []
+    }
 
     return files.compactMap { file in
       let metaFile = file.deletingPathExtension().appendingPathExtension("meta.json")
-      let dates = [file, metaFile].compactMap { try? $0.resourceValues(forKeys: keys).contentModificationDate }
+      let dates = [file, metaFile].compactMap { url -> Date? in
+        do {
+          return try url.resourceValues(forKeys: keys).contentModificationDate
+        } catch CocoaError.fileReadNoSuchFile {
+          return nil
+        } catch {
+          log.error("Subagent \(url.path, privacy: .public) not dated: \(error.localizedDescription, privacy: .public)")
+          return nil
+        }
+      }
       let id = file.deletingPathExtension().lastPathComponent
       guard let stamp = dates.max(), unchanged[id] != stamp else { return nil }
 
-      guard let meta = try? JSONDecoder().decode(Meta.self, from: Data(contentsOf: metaFile)), let toolUseId = meta.toolUseId,
-            let summary = try? TranscriptSummary.read(file, isAgent: true) else { return nil }
+      let meta: Meta
+
+      do {
+        meta = try JSONDecoder().decode(Meta.self, from: Data(contentsOf: metaFile))
+      } catch CocoaError.fileReadNoSuchFile {
+        return nil
+      } catch {
+        log.error("Subagent meta \(metaFile.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
+
+      guard let toolUseId = meta.toolUseId else { return nil }
+
+      let summary: TranscriptSummary?
+
+      do {
+        summary = try TranscriptSummary.read(file, isAgent: true)
+      } catch {
+        log.error("Transcript \(file.path, privacy: .public) not summarized: \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
+
+      guard let summary else { return nil }
 
       let call = Data("\"\(toolUseId)\"".utf8)
-      let caller = (meta.spawnDepth ?? 1) > 1 ? files.first { $0 != file && (try? Data(contentsOf: $0))?.range(of: call) != nil } : nil
+      var caller: URL?
+
+      if (meta.spawnDepth ?? 1) > 1 {
+        caller = files.first { other in
+          guard other != file else { return false }
+
+          do {
+            return try Data(contentsOf: other).range(of: call) != nil
+          } catch {
+            log.error("Subagent \(other.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+            return false
+          }
+        }
+      }
 
       return AgentSummary(
         summary: summary,

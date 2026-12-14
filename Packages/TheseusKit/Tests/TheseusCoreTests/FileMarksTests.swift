@@ -22,7 +22,7 @@ struct FileMarksTests {
 
   @Test func ignoreFileDecidesWhatIsDimmed() throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
-    defer { try? FileManager.default.removeItem(at: base) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
 
     try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
     try "!notes/\n*.log\n".write(to: base.appending(path: ".ignore"), atomically: true, encoding: .utf8)
@@ -46,7 +46,7 @@ struct FileMarksTests {
 
   @Test func searchKeepsMatchingFilesTheirFoldersAndMatchingFoldersWholeAndLeavesOutIgnored() throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
-    defer { try? FileManager.default.removeItem(at: base) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
 
     for path in ["App/Login/View.swift", "App/Model.swift", "Docs/login.md", "build/Login.o", ".git/login"] {
       let file = base.appending(path: path)
@@ -61,7 +61,7 @@ struct FileMarksTests {
 
   @Test func flatFileSearchListsMatchingFilesOnlyWithNameStartsFirst() throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
-    defer { try? FileManager.default.removeItem(at: base) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
 
     for path in ["App/Login/View.swift", "App/Deep/Nested/Login.swift", "Docs/old-login.md", "build/Login.o", ".git/login"] {
       let file = base.appending(path: path)
@@ -76,7 +76,7 @@ struct FileMarksTests {
 
   @Test func ignoreFileBringsBackGitIgnoredFoldersAndLeavesOutMore() throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
-    defer { try? FileManager.default.removeItem(at: base) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
 
     for path in ["notes/brief.md", "notes/old/brief.log", "build/brief.o", "App/brief.swift", "App/brief.log"] {
       let file = base.appending(path: path)
@@ -92,7 +92,7 @@ struct FileMarksTests {
 
   @Test func ignorePatternsFollowGitignore() throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: base) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
 
     try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
     try "/top\nnotes/\ndocs/**/draft.md\nv[0-9].txt\n".write(to: base.appending(path: ".ignore"), atomically: true, encoding: .utf8)

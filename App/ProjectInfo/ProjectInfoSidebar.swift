@@ -70,7 +70,11 @@ final class ProjectInfoSidebar: NSViewController, NSOutlineViewDataSource, NSOut
         // A server still connecting is asked again until it settles.
         guard listing.session?.servers.contains(where: { $0.status == "pending" }) == true else { return }
 
-        try? await Task.sleep(for: .seconds(2))
+        do {
+          try await Task.sleep(for: .seconds(2))
+        } catch {
+          return
+        }
       }
     }
   }

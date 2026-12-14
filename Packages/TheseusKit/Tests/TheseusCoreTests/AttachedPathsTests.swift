@@ -6,7 +6,7 @@ import TheseusCore
 struct AttachedPathsTests {
   @Test func onlySentPromptsWithFilesAreKeptAcrossLaunches() {
     let directory = FileManager.default.temporaryDirectory.appending(path: "AttachedPathsTests-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: directory) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } }
 
     let store = AttachedPaths(directory: directory)
     store.record(["Sources/A.swift", "/tmp/My notes.txt"], for: "sent")

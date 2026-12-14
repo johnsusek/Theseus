@@ -8,7 +8,13 @@ struct ViewerQuickLookViewTests {
   @Test func switchesFilesAndRecreatesPreviewsAfterWindowChanges() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "ViewerQuickLook-\(UUID())")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer {
+      do {
+        try FileManager.default.removeItem(at: folder)
+      } catch {
+        Issue.record(error)
+      }
+    }
 
     let firstFile = folder.appending(path: "first.txt")
     let secondFile = folder.appending(path: "second.txt")

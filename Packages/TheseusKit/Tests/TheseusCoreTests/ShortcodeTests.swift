@@ -7,31 +7,36 @@ import TheseusCore
 struct ShortcodeTests {
   static let levels = ["low", "medium", "high", "xhigh", "max"]
   /// The shape the CLI reports: `default`, the family aliases, then versions under their own ids.
-  let models = [
-    FavoritesTests.model("default", "Default (recommended)", efforts: levels, resolved: "claude-opus-5-5"),
-    FavoritesTests.model("opus", "Opus 5.5", efforts: levels, resolved: "claude-opus-5-5"),
-    FavoritesTests.model("fable", "Fable 5.2", efforts: levels, resolved: "claude-fable-5-2"),
-    FavoritesTests.model("sonnet", "Sonnet 5.5", efforts: ["low", "medium", "high"], resolved: "claude-sonnet-5-5"),
-    FavoritesTests.model("haiku", "Haiku 5.5", efforts: nil, resolved: "claude-haiku-5-5"),
-    FavoritesTests.model("claude-opus-4-8", "Opus 4.8", efforts: levels, resolved: "claude-opus-4-8"),
-    FavoritesTests.model("claude-haiku-4-5-20251001", "Haiku 4.5", efforts: nil)
-  ]
+  let models: [InitializeInfo.Model]
+
+  init() throws {
+    models = [
+      try FavoritesTests.model("default", "Default (recommended)", efforts: Self.levels, resolved: "claude-opus-5-5"),
+      try FavoritesTests.model("opus", "Opus 5.5", efforts: Self.levels, resolved: "claude-opus-5-5"),
+      try FavoritesTests.model("fable", "Fable 5.2", efforts: Self.levels, resolved: "claude-fable-5-2"),
+      try FavoritesTests.model("sonnet", "Sonnet 5.5", efforts: ["low", "medium", "high"], resolved: "claude-sonnet-5-5"),
+      try FavoritesTests.model("haiku", "Haiku 5.5", efforts: nil, resolved: "claude-haiku-5-5"),
+      try FavoritesTests.model("claude-opus-4-8", "Opus 4.8", efforts: Self.levels, resolved: "claude-opus-4-8"),
+      try FavoritesTests.model("claude-haiku-4-5-20251001", "Haiku 4.5", efforts: nil)
+    ]
+  }
+
   var codes: [Shortcode] { Shortcode.all(for: models) }
 
-  @Test func currentModelsAreTheAliases() {
+  @Test func currentModelsAreTheAliases() throws {
     #expect(models.current.map(\.value) == ["opus", "fable", "sonnet", "haiku"])
     #expect(models.older.map(\.value) == ["claude-opus-4-8", "claude-haiku-4-5-20251001"])
   }
 
-  @Test func defaultShowsAsTheModelItResolvesTo() {
+  @Test func defaultShowsAsTheModelItResolvesTo() throws {
     #expect(models.shown(for: models[0])?.value == "opus")
     #expect(models.shown(for: models[5])?.value == "claude-opus-4-8")
-    #expect(models.shown(for: FavoritesTests.model("default", "Default (recommended)", efforts: nil, resolved: "claude-next-1")) == nil)
+    #expect(models.shown(for: try FavoritesTests.model("default", "Default (recommended)", efforts: nil, resolved: "claude-next-1")) == nil)
   }
 
-  @Test func modelLookupsKeepTheirOwnPrecedence() {
+  @Test func modelLookupsKeepTheirOwnPrecedence() throws {
     let id = "claude-opus-5-5"
-    let exact = FavoritesTests.model(id, "Opus 5.5 Exact", efforts: nil)
+    let exact = try FavoritesTests.model(id, "Opus 5.5 Exact", efforts: nil)
     let catalog = models + [exact]
 
     #expect(catalog.model(value: id) == exact)
@@ -43,15 +48,15 @@ struct ShortcodeTests {
     #expect(catalog.model(applied: id, preferredValue: id) == exact)
   }
 
-  @Test func defaultMenuAndRowKeepTheirOwnFallbacks() {
+  @Test func defaultMenuAndRowKeepTheirOwnFallbacks() throws {
     let id = "claude-haiku-4-5-20251001"
-    let model = FavoritesTests.model("default", "Default (recommended)", efforts: nil, resolved: id)
+    let model = try FavoritesTests.model("default", "Default (recommended)", efforts: nil, resolved: id)
 
     #expect(models.shown(for: model)?.value == id)
     #expect(modelName(model, id: id, among: models) == "Default (recommended)")
   }
 
-  @Test func everyCurrentModelGetsALetterAndACodePerEffort() {
+  @Test func everyCurrentModelGetsALetterAndACodePerEffort() throws {
     #expect(codes.filter { $0.model == "opus" }.map(\.code) == ["o", "ol", "om", "oh", "oe", "omax"])
     #expect(codes.filter { $0.model == "fable" }.map(\.code) == ["f", "fl", "fm", "fh", "fe", "fmax"])
     #expect(codes.filter { $0.model == "sonnet" }.map(\.code) == ["s", "sl", "sm", "sh"])
@@ -60,14 +65,14 @@ struct ShortcodeTests {
     #expect(Set(codes.map(\.code)).count == codes.count)
   }
 
-  @Test func codesCarryTheirEffort() {
+  @Test func codesCarryTheirEffort() throws {
     #expect(codes.first { $0.code == "omax" }?.effort == "max")
     #expect(codes.first { $0.code == "fe" }?.effort == "xhigh")
     #expect(codes.first { $0.code == "o" }?.effort == nil)
   }
 
-  @Test func aLetterTakenByAnEarlierModelGetsNoCodes() {
-    let twins = [FavoritesTests.model("opus", "Opus 5.5", efforts: ["low"], resolved: "claude-opus-5-5"), FavoritesTests.model("orca", "Orca 1", efforts: ["low"], resolved: "claude-orca-1")]
+  @Test func aLetterTakenByAnEarlierModelGetsNoCodes() throws {
+    let twins = [try FavoritesTests.model("opus", "Opus 5.5", efforts: ["low"], resolved: "claude-opus-5-5"), try FavoritesTests.model("orca", "Orca 1", efforts: ["low"], resolved: "claude-orca-1")]
 
     #expect(Shortcode.all(for: twins).map(\.code) == ["o", "ol"])
   }
@@ -79,17 +84,17 @@ struct ShortcodeTests {
     #expect(match.length == 5)
   }
 
-  @Test func prefixIgnoresCase() {
+  @Test func prefixIgnoresCase() throws {
     #expect(Shortcode.prefix(of: "OMAX: hi", among: models, keeping: nil)?.shortcode.code == "omax")
   }
 
-  @Test func prefixNeedsColonAndSpace() {
+  @Test func prefixNeedsColonAndSpace() throws {
     for draft in ["om hi", "om:hi", "om:", "om", "say om: hi", ": hi", "xx: hi", "omx: hi"] {
       #expect(Shortcode.prefix(of: draft, among: models, keeping: nil) == nil, "\(draft)")
     }
   }
 
-  @Test func prefixStopsAtNewline() {
+  @Test func prefixStopsAtNewline() throws {
     #expect(Shortcode.prefix(of: "om:\nhi", among: models, keeping: nil)?.length == 3)
   }
 

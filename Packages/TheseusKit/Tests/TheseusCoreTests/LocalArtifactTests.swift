@@ -25,7 +25,7 @@ import Testing
 
   @Test func servesFilesAndIndex() throws {
     let folder = try folder()
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     guard case .response(200, let type, let body) = reply("GET", "/", in: folder) else { Issue.record("no page"); return }
 
@@ -39,7 +39,7 @@ import Testing
 
   @Test func readsAndWritesData() throws {
     let folder = try folder()
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     #expect(status(reply("PUT", "/_data/notes.json", body: "{\"a\":", in: folder)) == 400)
     #expect(status(reply("PUT", "/_data/notes.json", body: "{\"a\":2}", in: folder)) == 204)
@@ -57,7 +57,7 @@ import Testing
 
   @Test func adoptWritesAManifestOnce() throws {
     let folder = try folder()
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let artifact = try LocalArtifact.adopt(folder)
     #expect(artifact.manifest.name == folder.lastPathComponent)
@@ -67,7 +67,7 @@ import Testing
 
   @Test func addressesAreStablePerFolder() throws {
     let folder = try folder()
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let artifact = try LocalArtifact.adopt(folder)
     #expect(artifact.url.absoluteString == "artifact://\(artifact.id)/")
@@ -90,7 +90,7 @@ import Testing
 
   @Test func findsManifestsBelowRootsButNotInHiddenOrDependencyFolders() throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "FindArtifacts-\(UUID().uuidString)", directoryHint: .isDirectory)
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     for (path, name) in [("", "Root"), ("a/b", "Nested"), ("node_modules/x", "Dependency"), (".hidden", "Hidden"), ("a/b/c/d", "Too deep")] {
       let folder = root.appending(path: path, directoryHint: .isDirectory)

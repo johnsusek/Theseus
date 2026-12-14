@@ -126,11 +126,15 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   private static func blankItemId(_ id: String) -> String { "page:blank:\(id)" }
 
   private static func script(_ name: String) -> String {
-    guard let url = Bundle.main.url(forResource: name, withExtension: "js"), let source = try? String(contentsOf: url, encoding: .utf8) else {
+    guard let url = Bundle.main.url(forResource: name, withExtension: "js") else {
       fatalError("\(name).js is missing from the app bundle; scripts/update-page-scripts.sh copies it in")
     }
 
-    return source
+    do {
+      return try String(contentsOf: url, encoding: .utf8)
+    } catch {
+      fatalError("\(name).js could not be read from the app bundle: \(error.localizedDescription)")
+    }
   }
 
   // MARK: Loading
@@ -168,7 +172,12 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     nextWaiter += 1
     let id = nextWaiter
     let timer = Task { [weak self] in
-      try? await Task.sleep(for: bound)
+      do {
+        try await Task.sleep(for: bound)
+      } catch {
+        return
+      }
+
       self?.resume(id, false)
     }
     defer { timer.cancel() }

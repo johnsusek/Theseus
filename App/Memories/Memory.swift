@@ -1,4 +1,5 @@
 import Foundation
+import TheseusCore
 
 /// One file of a project's Claude memory, with the name, description and type from its frontmatter.
 struct Memory: Equatable {
@@ -41,13 +42,30 @@ struct Memory: Equatable {
 
   /// The memories in `folder` by name, leaving out the MEMORY.md index.
   static func all(in folder: URL) -> [Memory] {
-    let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+    var files: [URL] = []
+
+    do {
+      files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Could not list the memories in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+
     return files.filter { $0.pathExtension == "md" && $0.lastPathComponent != "MEMORY.md" }.map(read).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }
 
   private static func read(_ url: URL) -> Memory {
     var fields: [String: String] = [:]
-    let lines = ((try? String(contentsOf: url, encoding: .utf8)) ?? "").split(separator: "\n", omittingEmptySubsequences: false)
+    var text = ""
+
+    do {
+      text = try String(contentsOf: url, encoding: .utf8)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Could not read the memory \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+
+    let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
 
     if lines.first == "---" {
       for line in lines.dropFirst() {
@@ -65,7 +83,15 @@ struct Memory: Equatable {
       }
     }
 
-    let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+    var modified = Date.distantPast
+
+    do {
+      modified = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? .distantPast
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Could not read the memory's date \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+
     return Memory(url: url, name: fields["name"] ?? url.deletingPathExtension().lastPathComponent, summary: fields["description"] ?? "", type: fields["type"] ?? "", modified: modified, origin: fields["originSessionId"])
   }
 }

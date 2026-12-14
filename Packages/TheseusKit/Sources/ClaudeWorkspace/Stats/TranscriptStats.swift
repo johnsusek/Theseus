@@ -117,7 +117,15 @@ enum TranscriptStats {
     }
 
     for line in lines.split(separator: 0x0A) {
-      guard let row = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let date = timestamp(row["timestamp"]) else { continue }
+      let parsed: Any
+
+      do {
+        parsed = try JSONSerialization.jsonObject(with: line)
+      } catch {
+        continue
+      }
+
+      guard let row = parsed as? [String: Any], let date = timestamp(row["timestamp"]) else { continue }
 
       let day = DayStats.key(date, calendar: calendar)
       let type = row["type"] as? String
@@ -322,6 +330,14 @@ enum TranscriptStats {
   private static func timestamp(_ value: Any?) -> Date? {
     guard let text = value as? String else { return nil }
 
-    return (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) ?? (try? Date(text, strategy: .iso8601))
+    for format in [Date.ISO8601FormatStyle(includingFractionalSeconds: true), .iso8601] {
+      do {
+        return try Date(text, strategy: format)
+      } catch {
+        continue
+      }
+    }
+
+    return nil
   }
 }

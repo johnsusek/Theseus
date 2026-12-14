@@ -8,12 +8,11 @@ private struct TasksFile: Decodable {
 
     /// A plain string, or `{"value": ..., "quoting": ...}`.
     init(from decoder: any Decoder) throws {
-      if let plain = try? decoder.singleValueContainer().decode(String.self) {
-        value = plain
-        return
+      do {
+        value = try decoder.singleValueContainer().decode(String.self)
+      } catch {
+        value = try decoder.container(keyedBy: Key.self).decode(String.self, forKey: .value)
       }
-
-      value = try decoder.container(keyedBy: Key.self).decode(String.self, forKey: .value)
     }
 
     private enum Key: CodingKey { case value }

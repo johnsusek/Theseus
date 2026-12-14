@@ -66,7 +66,12 @@ final class Search {
     guard scheduled == nil else { return }
 
     scheduled = Task(priority: .utility) { [weak self] in
-      try? await Task.sleep(for: .seconds(3))
+      do {
+        try await Task.sleep(for: .seconds(3))
+      } catch {
+        return
+      }
+
       guard let self else { return }
 
       scheduled = nil

@@ -1,3 +1,4 @@
+import ClaudeEngine
 @testable import ClaudeWorkspace
 import Foundation
 import Testing
@@ -5,13 +6,17 @@ import Testing
 
 @MainActor
 struct ConversationPickStateTests {
-  let models = [
-    FavoritesTests.model("opus", "Opus", efforts: ["low", "high"], resolved: "claude-opus-5-5"),
-    FavoritesTests.model("sonnet", "Sonnet", efforts: ["low", "high"], resolved: "claude-sonnet-5-5"),
-    FavoritesTests.model("haiku", "Haiku", efforts: nil, resolved: "claude-haiku-5-5")
-  ]
+  let models: [InitializeInfo.Model]
 
-  @Test func pendingPicksStayVisibleUntilAllHaveAnswered() {
+  init() throws {
+    models = [
+      try FavoritesTests.model("opus", "Opus", efforts: ["low", "high"], resolved: "claude-opus-5-5"),
+      try FavoritesTests.model("sonnet", "Sonnet", efforts: ["low", "high"], resolved: "claude-sonnet-5-5"),
+      try FavoritesTests.model("haiku", "Haiku", efforts: nil, resolved: "claude-haiku-5-5")
+    ]
+  }
+
+  @Test func pendingPicksStayVisibleUntilAllHaveAnswered() throws {
     let session = Session(id: "conversation", workingDirectory: .temporaryDirectory, updatedAt: .now)
     session.settings = SessionSettings(model: "opus", effort: "low", permissionMode: .default)
     let state = ConversationPickState()
@@ -35,7 +40,7 @@ struct ConversationPickStateTests {
     #expect(finished.settings.effort == "low")
   }
 
-  @Test func draftShortcodesOverrideTheModelAndEffortOnly() {
+  @Test func draftShortcodesOverrideTheModelAndEffortOnly() throws {
     let state = ConversationPickState()
     let applied: ConversationPickState.Values = (SessionSettings(model: "opus", effort: "low", fastMode: true), models[0])
     state.begin { settings in
@@ -55,7 +60,7 @@ struct ConversationPickStateTests {
 
   @Test(arguments: [true, false]) func stoppedSessionSavesPicksOrReportsFailure(canSave: Bool) throws {
     let folder = URL.temporaryDirectory.appending(path: "ConversationPickStateTests-\(UUID())")
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     if !canSave { try Data().write(to: folder) }
 

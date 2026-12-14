@@ -11,7 +11,14 @@ extension LivePage {
     defer { driving -= 1 }
 
     let address = url
-    let isWatching = (try? await ask(["op": "diffStart"])) != nil
+    var isWatching = true
+
+    do {
+      try await ask(["op": "diffStart"])
+    } catch {
+      isWatching = false
+    }
+
     let summary = try await input()
     let acted = ContinuousClock.now
     var lines = [summary]
@@ -57,7 +64,9 @@ extension LivePage {
   }
 
   /// Starts the page's log of input events, which `delivered` reads.
-  private func watchInput() async { _ = try? await ask(["op": "events", "clear": true, "arm": false, "watch": NSNull()]) }
+  private func watchInput() async {
+    do { try await ask(["op": "events", "clear": true, "arm": false, "watch": NSNull()]) } catch {}
+  }
 
   /// Waits until the page has logged `count` events of `type` since `watchInput`. Input reaches the page a moment after it is sent, so what is
   /// read or sent next would otherwise get ahead of it. Input the page never logs, as when it loads another document, ends the wait.
@@ -65,11 +74,23 @@ extension LivePage {
     let deadline = ContinuousClock.now + .seconds(1) + .milliseconds(10 * count)
 
     while ContinuousClock.now < deadline {
-      guard let events = try? await ask(["op": "events", "clear": false, "arm": false, "watch": NSNull()])["events"]?.array else { return }
+      let reply: JSONValue
+
+      do {
+        reply = try await ask(["op": "events", "clear": false, "arm": false, "watch": NSNull()])
+      } catch {
+        return
+      }
+
+      guard let events = reply["events"]?.array else { return }
 
       if events.filter({ $0["type"]?.string == type }).reduce(0, { $0 + ($1["count"]?.int ?? 1) }) >= count { return }
 
-      try? await Task.sleep(for: .milliseconds(15))
+      do {
+        try await Task.sleep(for: .milliseconds(15))
+      } catch {
+        return
+      }
     }
   }
 

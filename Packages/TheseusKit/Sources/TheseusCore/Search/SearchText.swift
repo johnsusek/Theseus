@@ -91,7 +91,13 @@ public enum SearchText {
       guard !prose.isEmpty else { return }
 
       let source = prose.joined(separator: "\n")
-      shown.append((try? AttributedString(markdown: source, options: options)).map { String($0.characters) } ?? source)
+
+      do {
+        shown.append(String(try AttributedString(markdown: source, options: options).characters))
+      } catch {
+        shown.append(source)
+      }
+
       prose = []
     }
 

@@ -20,7 +20,7 @@ import Testing
 
   @Test func writesOnlyChangedLimits() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "usage-\(UUID().uuidString)/usage.jsonl")
-    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file.deletingLastPathComponent()) } }
 
     #expect(try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60), in: file).count == 3)
     #expect(try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60), in: file).isEmpty)

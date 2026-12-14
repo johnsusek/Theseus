@@ -26,7 +26,16 @@ public enum ArtifactRoutes {
     guard !parts.contains(where: { $0.hasPrefix(".") }) else { return .status(404) }
 
     let file = parts.reduce(folder) { $0.appending(path: String($1)) }
-    guard let contents = try? Data(contentsOf: file) else { return .status(404) }
+    let contents: Data
+
+    do {
+      contents = try Data(contentsOf: file)
+    } catch CocoaError.fileReadNoSuchFile {
+      return .status(404)
+    } catch {
+      log.error("Artifact file not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return .status(404)
+    }
 
     let type = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
     return .response(status: 200, type: type.hasPrefix("text/") ? type + "; charset=utf-8" : type, body: method == "HEAD" ? Data() : contents)
@@ -41,12 +50,27 @@ public enum ArtifactRoutes {
 
     switch method {
     case "GET":
-      guard let contents = try? Data(contentsOf: file) else { return .status(404) }
-
-      return .response(status: 200, type: "application/json", body: contents)
+      do {
+        return .response(status: 200, type: "application/json", body: try Data(contentsOf: file))
+      } catch CocoaError.fileReadNoSuchFile {
+        return .status(404)
+      } catch {
+        log.error("Artifact data not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        return .status(404)
+      }
     case "PUT":
-      guard (try? JSONSerialization.jsonObject(with: body, options: .fragmentsAllowed)) != nil else { return .status(400) }
-      guard (try? body.write(to: file, options: .atomic)) != nil else { return .status(500) }
+      do {
+        _ = try JSONSerialization.jsonObject(with: body, options: .fragmentsAllowed)
+      } catch {
+        return .status(400)
+      }
+
+      do {
+        try body.write(to: file, options: .atomic)
+      } catch {
+        log.error("Artifact data not written to \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        return .status(500)
+      }
 
       return .status(204)
     default:

@@ -57,7 +57,12 @@ final class SearchRun {
     let project = project
 
     searching = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(150))
+      do {
+        try await Task.sleep(for: .milliseconds(150))
+      } catch {
+        return
+      }
+
       guard !Task.isCancelled else { return }
 
       var hits: [SearchHit] = []
@@ -85,7 +90,13 @@ final class SearchRun {
     Task {
       var query = first
 
-      if words.count > 1, case .turn = target, let text = try? await SearchSpotlight.texts(of: [target])[target], text.range(of: phrase, options: [.caseInsensitive, .diacriticInsensitive]) != nil { query = phrase }
+      if words.count > 1, case .turn = target {
+        do {
+          if let text = try await SearchSpotlight.texts(of: [target])[target], text.range(of: phrase, options: [.caseInsensitive, .diacriticInsensitive]) != nil { query = phrase }
+        } catch {
+          log.error("Could not read the result's text for the Find bar: \(error.localizedDescription, privacy: .public)")
+        }
+      }
 
       search.open(target, query: query, from: host)
     }

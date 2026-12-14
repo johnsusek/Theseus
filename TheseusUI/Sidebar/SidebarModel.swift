@@ -138,7 +138,13 @@ package func storedSetting<Value: Decodable>(_ key: String) -> Value? {
   }
 }
 
-package func storeSetting(_ value: some Encodable, _ key: String) { UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key) }
+package func storeSetting(_ value: some Encodable, _ key: String) {
+  do {
+    UserDefaults.standard.set(try JSONEncoder().encode(value), forKey: key)
+  } catch {
+    log.error("Setting \(key, privacy: .public) not saved: \(error.localizedDescription, privacy: .public)")
+  }
+}
 
 /// A run of sidebar rows under an optional header.
 package struct SidebarSection {

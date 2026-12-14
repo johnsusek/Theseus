@@ -1,6 +1,5 @@
 import ClaudeEngine
 import Foundation
-import os
 
 /// Every project and session the CLI has on disk, plus what only this app knows about them:
 /// subsession links, titles set here, the archived and pinned flags and each session's settings, kept in `records.json`.
@@ -155,7 +154,12 @@ public final class Workspace {
     do {
       try await session.live?.start()
     } catch {
-      try? forget(session)
+      do {
+        try forget(session)
+      } catch let forgetError {
+        log.error("Session \(session.id, privacy: .public) not forgotten: \(forgetError.localizedDescription, privacy: .public)")
+      }
+
       throw error
     }
 
@@ -334,11 +338,19 @@ public final class Workspace {
 
       // A read still in flight finishes first, so two reads never race.
       let generation = session.historyGeneration
-      _ = try? await load.value
+
+      // A failed read in flight is reported to whoever started it.
+      do {
+        try await load.value
+      } catch {}
 
       guard session.historyGeneration == generation, session.live?.isRunning != true else { continue }
 
-      _ = try? await read(session, from: file).value
+      do {
+        try await read(session, from: file).value
+      } catch {
+        log.error("Transcript \(file.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      }
 
       // The other process can rename the session while it runs.
       let stamp = Self.stamp(file, of: session)
@@ -429,8 +441,16 @@ public final class Workspace {
   }
 
   private static func stamp(_ file: URL, of session: Session) -> HistoryStamp {
-    let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
-    return HistoryStamp(modified: attributes?[.modificationDate] as? Date, size: (attributes?[.size] as? NSNumber)?.intValue, leavesTurnOpen: session.owner?.isBusy == true, isOwned: session.owner != nil)
+    var attributes: [FileAttributeKey: Any] = [:]
+
+    do {
+      attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Transcript \(file.path, privacy: .public) not stamped: \(error.localizedDescription, privacy: .public)")
+    }
+
+    return HistoryStamp(modified: attributes[.modificationDate] as? Date, size: (attributes[.size] as? NSNumber)?.intValue, leavesTurnOpen: session.owner?.isBusy == true, isOwned: session.owner != nil)
   }
 
   /// Sets the app's title for a session; nil falls back to the CLI's.
@@ -486,7 +506,7 @@ public final class Workspace {
         do {
           try UsageHistory.record(usage)
         } catch {
-          Logger(subsystem: "net.johnsolo.Theseus", category: "stats").error("Usage history not written: \(error.localizedDescription, privacy: .public)")
+          log.error("Usage history not written: \(error.localizedDescription, privacy: .public)")
         }
       }
     }) { [weak self] session in
@@ -585,7 +605,16 @@ public final class Workspace {
   private static func history(of file: URL, through messageId: String) async throws -> Transcript { try TranscriptHistoryReader.read(file, through: messageId) }
 
   @concurrent
-  private static func summary(of file: URL) async -> TranscriptSummary? { try? TranscriptSummary.read(file) }
+  private static func summary(of file: URL) async -> TranscriptSummary? {
+    do {
+      return try TranscriptSummary.read(file)
+    } catch CocoaError.fileNoSuchFile {
+      return nil
+    } catch {
+      log.error("Transcript \(file.path, privacy: .public) not summarized: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
 
   /// Marks the CLIs this app launches, so a later launch can find the ones an app that crashed or was force quit left running.
   private nonisolated static let hostMarker = (key: "THESEUS_HOST", value: "1")
@@ -603,12 +632,29 @@ public final class Workspace {
       let startedAt: Double?
     }
 
-    let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+    var files: [URL] = []
+
+    do {
+      files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Sessions \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+    }
+
     var owners: [String: SessionOwner] = [:]
     var cutOff: [String] = []
 
     for file in files where file.pathExtension == "json" {
-      guard let entry = try? JSONDecoder().decode(Entry.self, from: Data(contentsOf: file)), kill(entry.pid, 0) == 0 || errno == EPERM else { continue }
+      let entry: Entry
+
+      // A CLI removes its file as it exits, and may be partway through writing it.
+      do {
+        entry = try JSONDecoder().decode(Entry.self, from: Data(contentsOf: file))
+      } catch {
+        continue
+      }
+
+      guard kill(entry.pid, 0) == 0 || errno == EPERM else { continue }
 
       // A crashed CLI's file outlives it, and its pid can later go to an unrelated process, which started after the CLI registered.
       if let registered = entry.startedAt, let started = startTime(of: entry.pid), started.timeIntervalSince1970 * 1000 > registered + 2000 { continue }
@@ -651,12 +697,23 @@ public final class Workspace {
 
     for _ in 0..<30 {
       guard kill(pid, 0) == 0 else { return }
-      try? await Task.sleep(for: .milliseconds(100))
+
+      do {
+        try await Task.sleep(for: .milliseconds(100))
+      } catch {
+        return
+      }
     }
 
     kill(pid, SIGKILL)
 
-    while kill(pid, 0) == 0 { try? await Task.sleep(for: .milliseconds(100)) }
+    while kill(pid, 0) == 0 {
+      do {
+        try await Task.sleep(for: .milliseconds(100))
+      } catch {
+        return
+      }
+    }
   }
 
   /// When the process with `pid` started, or nil when it cannot be read.
@@ -673,14 +730,37 @@ public final class Workspace {
   /// The summaries of the given sessions' transcripts, for those that have one yet.
   @concurrent
   private static func summaries(of ids: [String], in directory: URL) async -> [TranscriptSummary] {
-    let folders = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-    return ids.compactMap { id in folders.lazy.map { $0.appending(path: "\(id).jsonl") }.first { FileManager.default.fileExists(atPath: $0.path) } }.compactMap { try? TranscriptSummary.read($0) }
+    var folders: [URL] = []
+
+    do {
+      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+    }
+
+    return ids.compactMap { id in folders.lazy.map { $0.appending(path: "\(id).jsonl") }.first { FileManager.default.fileExists(atPath: $0.path) } }.compactMap { file in
+      do {
+        return try TranscriptSummary.read(file)
+      } catch {
+        log.error("Transcript \(file.path, privacy: .public) not summarized: \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
+    }
   }
 
   @concurrent
   /// The subagents of the sessions `ids` whose transcript or meta changed since the dates in `unchanged`.
   private static func agents(of ids: [String], in directory: URL, unchanged: [String: Date]) async -> [AgentSummary] {
-    let folders = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+    var folders: [URL] = []
+
+    do {
+      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+    }
+
     return ids.flatMap { id in folders.flatMap { AgentSummary.read(of: id, in: $0, unchanged: unchanged) } }
   }
 
@@ -689,7 +769,12 @@ public final class Workspace {
   private static func scan(_ directory: URL) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>) {
     let files = FileManager.default
     let transcripts = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).flatMap { folder in
-      ((try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "jsonl" }
+      // The projects folder can hold files such as .DS_Store, which list nothing.
+      do {
+        return try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "jsonl" }
+      } catch {
+        return []
+      }
     }
 
     return await withTaskGroup(of: (URL, Result<TranscriptSummary?, any Error>, [AgentSummary]).self) { group in

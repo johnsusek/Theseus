@@ -138,9 +138,10 @@ final class AttachmentTile: NSView, NSDraggingSource {
     let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: iconSide, height: iconSide), scale: NSScreen.main?.backingScaleFactor ?? 2, representationTypes: .thumbnail)
 
     Task { [weak picture] in
-      guard let thumbnail = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) else { return }
-
-      picture?.image = thumbnail.nsImage
+      // A file Quick Look has no thumbnail for keeps its icon.
+      do {
+        picture?.image = try await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
+      } catch {}
     }
   }
 

@@ -171,7 +171,15 @@ final class ProjectPicker: NSViewController, NSTableViewDataSource, NSTableViewD
 func folderIcon(_ folder: URL) -> NSImage {
   if let icon = folderIcons[folder.path] { return icon }
 
-  let real = (try? folder.resourceValues(forKeys: [.canonicalPathKey]))?.canonicalPath ?? folder.path
+  var real = folder.path
+
+  do {
+    real = try folder.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath ?? folder.path
+  } catch CocoaError.fileReadNoSuchFile {
+  } catch {
+    log.error("Could not resolve the project folder \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+  }
+
   let icon = NSWorkspace.shared.icon(forFile: real)
   folderIcons[folder.path] = icon
   return icon

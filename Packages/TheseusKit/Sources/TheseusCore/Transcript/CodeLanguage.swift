@@ -14,7 +14,12 @@ public func codeLanguage(ofOutput text: String) -> String? {
   let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
   guard let first = trimmed.first, let last = trimmed.last else { return nil }
 
-  if (first == "{" && last == "}") || (first == "[" && last == "]"), (try? JSONSerialization.jsonObject(with: Data(trimmed.utf8))) != nil { return "json" }
+  if (first == "{" && last == "}") || (first == "[" && last == "]") {
+    do {
+      _ = try JSONSerialization.jsonObject(with: Data(trimmed.utf8))
+      return "json"
+    } catch {}
+  }
 
   if trimmed.hasPrefix("diff --git ") || trimmed.contains("\ndiff --git ") || (trimmed.contains("\n+++ ") && trimmed.contains("\n@@ -")) { return "diff" }
 

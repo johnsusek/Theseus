@@ -1,6 +1,7 @@
 import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
+import TheseusCore
 
 /// What the Info list reads from the folder, git and the settings files, off the main thread.
 struct ProjectFacts: Equatable {
@@ -19,13 +20,27 @@ struct ProjectFacts: Equatable {
   static func read(_ project: URL, settings: [URL]) async -> ProjectFacts {
     let git = URL(filePath: "/usr/bin/git")
     var facts = ProjectFacts()
-    facts.branch = try? await runCommand(git, ["rev-parse", "--abbrev-ref", "HEAD"], in: project).trimmed
-    facts.remote = try? await runCommand(git, ["remote", "get-url", "origin"], in: project).trimmed
-    facts.lastCommit = try? await runCommand(git, ["log", "-1", "--format=%s (%cr)"], in: project).trimmed
+
+    // Each git command fails in a folder that is not a repository, and the remote also without an origin.
+    do { facts.branch = try await runCommand(git, ["rev-parse", "--abbrev-ref", "HEAD"], in: project).trimmed } catch {}
+    do { facts.remote = try await runCommand(git, ["remote", "get-url", "origin"], in: project).trimmed } catch {}
+    do { facts.lastCommit = try await runCommand(git, ["log", "-1", "--format=%s (%cr)"], in: project).trimmed } catch {}
+
     var enabledIn: [String: URL] = [:]
 
     for file in settings {
-      guard let data = try? Data(contentsOf: file), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let plugins = json["enabledPlugins"] as? [String: Any] else { continue }
+      let json: Any
+
+      do {
+        json = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+      } catch CocoaError.fileReadNoSuchFile {
+        continue
+      } catch {
+        log.error("Could not read the settings file \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        continue
+      }
+
+      guard let plugins = (json as? [String: Any])?["enabledPlugins"] as? [String: Any] else { continue }
 
       for (id, isOn) in plugins { enabledIn[id] = isOn as? Bool == true ? file : nil }
     }

@@ -9,8 +9,8 @@ import Testing
     return calendar
   }()
 
-  func lines(_ rows: [[String: Any]]) -> Data {
-    Data(rows.map { String(data: try! JSONSerialization.data(withJSONObject: $0), encoding: .utf8)! + "\n" }.joined().utf8)
+  func lines(_ rows: [[String: Any]]) throws -> Data {
+    Data(try rows.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) + "\n" }.joined().utf8)
   }
 
   func prompt(_ time: String, text: String = "build it") -> [String: Any] {
@@ -33,8 +33,8 @@ import Testing
     }
   }
 
-  @Test func classesEachReplyIntoOneWasteKind() {
-    let state = TranscriptStats.fold(lines([
+  @Test func classesEachReplyIntoOneWasteKind() throws {
+    let state = TranscriptStats.fold(try lines([
       prompt("2026-12-01T10:00:00Z"),
       reply("2026-12-01T10:00:10Z", id: "m1", read: 50_000, tool: ("b1", "Bash", ["command": "xcodebuild -scheme App build"])),
       result("2026-12-01T10:00:20Z", id: "b1", isError: true),
@@ -55,8 +55,8 @@ import Testing
     #expect(kinds[.largeContext] == TokenCounts(input: 10, cacheRead: 250_000))
   }
 
-  @Test func turnsAndSkillsCarryTheirReplies() {
-    let fold = TranscriptStats.fold(lines([
+  @Test func turnsAndSkillsCarryTheirReplies() throws {
+    let fold = TranscriptStats.fold(try lines([
       prompt("2026-12-01T10:00:00Z", text: "ship it\nnow"),
       reply("2026-12-01T10:00:10Z", id: "m1", tool: ("s1", "Skill", ["skill": "deslop"])),
       reply("2026-12-01T10:00:20Z", id: "m2", input: 5),
@@ -69,7 +69,7 @@ import Testing
     #expect(skills.map(\.input) == [5])
   }
 
-  @Test func weightsFollowEachModelsPrices() {
+  @Test func weightsFollowEachModelsPrices() throws {
     let tokens = TokenCounts(input: 100, output: 10, cacheRead: 1_000, write5m: 100, write1h: 100)
     #expect(tokens.weighted(model: "claude-opus-5-5") == 100 + 50 + 50 + 125 + 200)
     #expect(tokens.weighted(model: "claude-fable-5-2") == 100 + 50 + 25 + 125 + 200)
@@ -94,7 +94,7 @@ import Testing
     return (lines, [QuotaSource(project: "/p/app", sessionId: "s1", agentType: nil, buckets: buckets, turns: [])])
   }
 
-  @Test func fitsTheRateOnceThereAreEnoughIntervals() {
+  @Test func fitsTheRateOnceThereAreEnoughIntervals() throws {
     let start = Date(timeIntervalSince1970: 1_797_000_000)
     let (lines, sources) = history(points: 50, start: start)
     let report = QuotaBuilder.report(sources, lines: lines, now: start.addingTimeInterval(50 * 3600 + 60), calendar: calendar)
@@ -107,7 +107,7 @@ import Testing
     #expect(abs((report.periods[.month]?.projects.first?.points ?? 0) - 49) < 0.01)
   }
 
-  @Test func notReadyBelowTheIntervalCount() {
+  @Test func notReadyBelowTheIntervalCount() throws {
     let start = Date(timeIntervalSince1970: 1_797_000_000)
     let (lines, sources) = history(points: 10, start: start)
     let report = QuotaBuilder.report(sources, lines: lines, now: start.addingTimeInterval(11 * 3600), calendar: calendar)
@@ -117,7 +117,7 @@ import Testing
     #expect(report.dailyPoints.isEmpty)
   }
 
-  @Test func burnProjectsTheCurrentPace() {
+  @Test func burnProjectsTheCurrentPace() throws {
     let start = Date(timeIntervalSince1970: 1_797_000_000)
     let resets = start.addingTimeInterval(7 * 86400)
     let lines = [UsageHistory.Line(at: start.addingTimeInterval(24 * 3600), kind: "weekly_all", percent: 20, resetsAt: resets)]
@@ -130,7 +130,7 @@ import Testing
     #expect(burn.runsOut == start.addingTimeInterval(120 * 3600))
   }
 
-  @Test func weeksCountLockoutAndFullSessions() {
+  @Test func weeksCountLockoutAndFullSessions() throws {
     let start = Date(timeIntervalSince1970: 1_797_000_000)
     let resets = start.addingTimeInterval(7 * 86400)
     let sessionEnd = start.addingTimeInterval(10 * 3600)

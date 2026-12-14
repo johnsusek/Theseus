@@ -331,7 +331,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     guard streamingRefresh == nil else { return }
 
     streamingRefresh = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(33))
+      do {
+        try await Task.sleep(for: .milliseconds(33))
+      } catch {
+        return
+      }
+
       guard !Task.isCancelled, let self else { return }
 
       streamingRefresh = nil
@@ -721,9 +726,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     Task {
       await sending?.value
-      guard !hasSent, let session = try? await starting?.value else { return }
+      guard !hasSent, let starting else { return }
 
-      discard(session)
+      // A failed start has already put up its own alert.
+      do {
+        let session = try await starting.value
+        discard(session)
+      } catch {}
     }
   }
 }

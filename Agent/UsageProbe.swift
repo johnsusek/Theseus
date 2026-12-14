@@ -24,7 +24,13 @@ actor UsageProbe {
 
     if let lastRead {
       let wait = Self.floor - (ContinuousClock.now - lastRead)
-      if wait > .zero { try? await Task.sleep(for: wait) }
+
+      do {
+        if wait > .zero { try await Task.sleep(for: wait) }
+      } catch {
+        waiting = false
+        return
+      }
     }
 
     waiting = false

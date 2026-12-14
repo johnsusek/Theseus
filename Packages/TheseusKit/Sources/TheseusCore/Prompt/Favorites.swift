@@ -50,7 +50,13 @@ public final class FavoriteStore {
   private static let key = "Favorites"
 
   public var favorites: [Favorite] {
-    didSet { UserDefaults.standard.set(try? JSONEncoder().encode(favorites), forKey: Self.key) }
+    didSet {
+      do {
+        UserDefaults.standard.set(try JSONEncoder().encode(favorites), forKey: Self.key)
+      } catch {
+        log.error("Favorites not saved: \(error.localizedDescription, privacy: .public)")
+      }
+    }
   }
 
   private init() {

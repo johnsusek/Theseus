@@ -10,8 +10,8 @@ import Testing
     return calendar
   }()
 
-  func lines(_ rows: [[String: Any]]) -> Data {
-    Data(rows.map { String(data: try! JSONSerialization.data(withJSONObject: $0), encoding: .utf8)! + "\n" }.joined().utf8)
+  func lines(_ rows: [[String: Any]]) throws -> Data {
+    Data(try rows.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) + "\n" }.joined().utf8)
   }
 
   func prompt(_ time: String) -> [String: Any] {
@@ -26,15 +26,15 @@ import Testing
     ["type": "user", "timestamp": time, "permissionDecision": ["decision": "accept", "source": source], "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": toolUseId, "is_error": isError, "content": "ok"]]]]
   }
 
-  @Test func countsTokensOncePerReply() {
-    let data = lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:01Z", id: "msg_1"), reply("2026-12-01T10:00:02Z", id: "msg_1"), reply("2026-12-01T10:00:03Z", id: "msg_2", model: "<synthetic>")])
+  @Test func countsTokensOncePerReply() throws {
+    let data = try lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:01Z", id: "msg_1"), reply("2026-12-01T10:00:02Z", id: "msg_1"), reply("2026-12-01T10:00:03Z", id: "msg_2", model: "<synthetic>")])
     let day = TranscriptStats.fold(data, isAgent: false, calendar: calendar).days["2026-12-01"]
     #expect(day?.tokens == ["claude-opus-5-5": DayStats.Tokens(replies: 1, input: 10, output: 0, cacheRead: 80, cacheWrite: 10, thinking: 0)])
   }
 
-  @Test func turnTimeSkipsAnswersAndCapsGaps() {
+  @Test func turnTimeSkipsAnswersAndCapsGaps() throws {
     let bash: [String: Any] = ["type": "tool_use", "id": "toolu_1", "name": "Bash", "input": ["command": "cd /tmp && git push origin main"]]
-    let data = lines([
+    let data = try lines([
       prompt("2026-12-01T10:00:00Z"),
       reply("2026-12-01T10:00:10Z", id: "msg_1", content: [bash]),
       // Five minutes waiting on the user is skipped.
@@ -54,33 +54,33 @@ import Testing
     #expect(day?.askedCommands == ["git push": 1])
   }
 
-  @Test func turnCrossingMidnightCountsForItsFirstDay() {
-    let data = lines([prompt("2026-12-01T23:59:00Z"), reply("2026-12-02T00:01:00Z", id: "msg_1")])
+  @Test func turnCrossingMidnightCountsForItsFirstDay() throws {
+    let data = try lines([prompt("2026-12-01T23:59:00Z"), reply("2026-12-02T00:01:00Z", id: "msg_1")])
     let days = TranscriptStats.fold(data, isAgent: false, calendar: calendar).days
     #expect(days["2026-12-01"]?.turnSeconds == [120])
     #expect(days["2026-12-02"]?.turnSeconds ?? [] == [])
   }
 
-  @Test func agentFilesCountToolsButNotTurns() {
+  @Test func agentFilesCountToolsButNotTurns() throws {
     let read: [String: Any] = ["type": "tool_use", "id": "toolu_2", "name": "Read", "input": ["file_path": "/tmp/a"]]
-    let data = lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:05Z", id: "msg_1", content: [read]), result("2026-12-01T10:00:06Z", toolUseId: "toolu_2", isError: true), result("2026-12-01T10:00:07Z", toolUseId: "toolu_3")])
+    let data = try lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:05Z", id: "msg_1", content: [read]), result("2026-12-01T10:00:06Z", toolUseId: "toolu_2", isError: true), result("2026-12-01T10:00:07Z", toolUseId: "toolu_3")])
     let day = TranscriptStats.fold(data, isAgent: true, calendar: calendar).days["2026-12-01"]
     #expect(day?.turnSeconds == [])
     #expect(day?.toolResults == 2)
     #expect(day?.toolErrors == 1)
   }
 
-  @Test func commandKeyDropsLeadingCd() {
+  @Test func commandKeyDropsLeadingCd() throws {
     #expect(TranscriptStats.commandKey("cd ~/Code/x && npm run build --watch") == "npm run")
     #expect(TranscriptStats.commandKey("  ls") == "ls")
   }
 
   @Test func resumedFoldMatchesWholeFold() throws {
     let call = ["type": "tool_use", "id": "toolu_1", "name": "Bash", "input": ["command": "ls"]] as [String: Any]
-    let first = lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:05Z", id: "msg_1", content: [call])])
-    let second = lines([result("2026-12-01T10:00:20Z", toolUseId: "toolu_1"), reply("2026-12-01T10:00:30Z", id: "msg_1"), reply("2026-12-01T10:00:40Z", id: "msg_2")])
+    let first = try lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:05Z", id: "msg_1", content: [call])])
+    let second = try lines([result("2026-12-01T10:00:20Z", toolUseId: "toolu_1"), reply("2026-12-01T10:00:30Z", id: "msg_1"), reply("2026-12-01T10:00:40Z", id: "msg_2")])
     let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file) } }
 
     // The first fold sees a line still being written, which waits for the next.
     try (first + second.prefix(10)).write(to: file)
@@ -95,7 +95,7 @@ import Testing
     #expect(resumed.calls.isEmpty)
   }
 
-  @Test func efficiencyUsesSevenDaysAndFourteenDaySeries() {
+  @Test func efficiencyUsesSevenDaysAndFourteenDaySeries() throws {
     let today = Date(timeIntervalSince1970: 1_796_000_000)
     let keys = SnapshotBuilder.dayKeys(14, endingAt: today, calendar: calendar)
     var recent = DayStats()

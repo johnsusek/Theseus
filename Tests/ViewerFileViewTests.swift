@@ -92,7 +92,12 @@ struct ViewerFileViewTests {
     let view = ViewerFileView()
     defer {
       view.stop()
-      try? FileManager.default.removeItem(at: folder)
+
+      do {
+        try FileManager.default.removeItem(at: folder)
+      } catch {
+        Issue.record(error)
+      }
     }
 
     try use(view, folder)

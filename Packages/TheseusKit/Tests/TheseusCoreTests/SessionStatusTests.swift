@@ -110,7 +110,7 @@ struct SessionStatusTests {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let projects = root.appending(path: "projects")
     try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
     let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
       .appending(path: "ClaudeWorkspaceTests/Fixtures/fake_claude.py")

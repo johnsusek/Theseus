@@ -334,9 +334,20 @@ final class Viewer: NSObject {
     }
     guard let item = item(id) else { return }
 
-    if item.kind == .file, (try? URL(filePath: item.address).resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
-      NSWorkspace.shared.open(URL(filePath: item.address))
-      return
+    if item.kind == .file {
+      var isFolder = false
+
+      do {
+        isFolder = try URL(filePath: item.address).resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
+      } catch CocoaError.fileReadNoSuchFile {
+      } catch {
+        log.error("Could not read \(item.address, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      }
+
+      if isFolder {
+        NSWorkspace.shared.open(URL(filePath: item.address))
+        return
+      }
     }
 
     // Files and tabs from other conversations keep their place when they open here.

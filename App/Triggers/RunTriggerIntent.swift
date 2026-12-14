@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import TheseusCore
 import Triggers
 
 /// An approved trigger, by its file's path, for Shortcuts and Spotlight.
@@ -16,9 +17,15 @@ struct TriggerEntity: AppEntity {
   /// Every approved trigger whose file still reads.
   static func approved() -> [TriggerEntity] {
     TriggerStore.standard.readRegistry().triggers.keys.sorted().compactMap { path in
-      guard let file = try? TriggerFile.read(URL(filePath: path)).file else { return nil }
-
-      return TriggerEntity(id: path, name: file.name, project: file.project.lastPathComponent)
+      do {
+        let file = try TriggerFile.read(URL(filePath: path)).file
+        return TriggerEntity(id: path, name: file.name, project: file.project.lastPathComponent)
+      } catch CocoaError.fileReadNoSuchFile {
+        return nil
+      } catch {
+        log.error("Could not read the trigger \(path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
     }
   }
 }

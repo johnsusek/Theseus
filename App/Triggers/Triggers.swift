@@ -49,7 +49,12 @@ final class Triggers {
     }
 
     agentStatus = agent.status
-    try? FileManager.default.createDirectory(at: store.runsFolder, withIntermediateDirectories: true)
+
+    do {
+      try FileManager.default.createDirectory(at: store.runsFolder, withIntermediateDirectories: true)
+    } catch {
+      log.error("Could not create the trigger runs folder \(self.store.runsFolder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
 
     Task { [store] in
       for await _ in treeChanges(in: store.folder) { reload() }
@@ -123,7 +128,12 @@ final class Triggers {
         content.subtitle = files.project.lastPathComponent
         content.sound = .default
         content.userInfo = ["trigger": trigger.path, "project": files.project.path]
-        try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+
+        do {
+          try await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        } catch {
+          log.error("New trigger notification for \(trigger.path, privacy: .public) not posted: \(error.localizedDescription, privacy: .public)")
+        }
       }
     }
   }

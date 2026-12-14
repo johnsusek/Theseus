@@ -75,7 +75,7 @@ public final class ViewerFileDraft {
 
     let manager = FileManager.default
     let staging = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: destination, create: true)
-    defer { try? manager.removeItem(at: staging) }
+    defer { do { try manager.removeItem(at: staging) } catch { log.error("Staging folder not removed \(staging.path, privacy: .public): \(error.localizedDescription, privacy: .public)") } }
 
     let replacement = staging.appending(path: "File")
     let bytes = baseline.bytes.starts(with: Self.bom) ? Self.bom + Data(text.utf8) : Data(text.utf8)
@@ -91,7 +91,15 @@ public final class ViewerFileDraft {
     guard isWritable else { throw Failure.readOnly }
 
     _ = try manager.replaceItemAt(destination, withItemAt: replacement)
-    let savedIdentity = (try? Self.status(at: destination)).map(Identity.init) ?? replacementIdentity
+    let savedIdentity: Identity
+
+    do {
+      savedIdentity = Identity(try Self.status(at: destination))
+    } catch {
+      log.error("Could not read the saved file \(destination.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      savedIdentity = replacementIdentity
+    }
+
     baseline = Snapshot(destination: destination, identity: savedIdentity, bytes: bytes, text: text)
   }
 

@@ -95,7 +95,13 @@ package struct PlanMeter {
 
   package func rows(now: Date = .now) -> [MeterRow] {
     limits.map { limit in
-      let resets = limit.resetsAt.flatMap { try? Date($0, strategy: .iso8601) }
+      let resets = limit.resetsAt.flatMap { text -> Date? in
+        do {
+          return try Date(text, strategy: .iso8601)
+        } catch {
+          return nil
+        }
+      }
       let detail = resets.map { date in
         Calendar.current.isDate(date, inSameDayAs: now) ? String(localized: .Components.planUsageResetsAt(time: date.formatted(date: .omitted, time: .shortened))) : String(localized: .Components.planUsageResets(time: date.formatted(.dateTime.weekday(.abbreviated).hour().minute())))
       }

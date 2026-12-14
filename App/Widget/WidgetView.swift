@@ -9,7 +9,16 @@ final class WidgetView: NSView, CardContent, WKNavigationDelegate {
   static let widest = 680.0
   /// Each widget's height as its page last measured it, so a widget drawn again starts at its size.
   private static var heights: [String: CGFloat] = [:]
-  private static let stylesheet = Bundle.main.url(forResource: "widget-host", withExtension: "css").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+  private static let stylesheet: String? = {
+    guard let url = Bundle.main.url(forResource: "widget-host", withExtension: "css") else { return nil }
+
+    do {
+      return try String(contentsOf: url, encoding: .utf8)
+    } catch {
+      log.error("Could not read widget-host.css: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }()
   private let widget: Widget
   private let webView: WidgetWebView
   private let onResize: () -> Void

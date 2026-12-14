@@ -264,7 +264,15 @@ extension TranscriptBuilder {
         guard !unshownToolNames.contains(name) else { break }
 
         // The input JSON rarely parses before the block ends, and the row needs none of it to say what is running.
-        entries.append(.tool(id: callId, name: name, input: (try? JSONValue(parsing: Data(partialInput.utf8))) ?? [:], call: nil))
+        let input: JSONValue
+
+        do {
+          input = try JSONValue(parsing: Data(partialInput.utf8))
+        } catch {
+          input = [:]
+        }
+
+        entries.append(.tool(id: callId, name: name, input: input, call: nil))
       case .other:
         break
       }

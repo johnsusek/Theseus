@@ -36,7 +36,7 @@ struct WorkspaceTests {
   }
 
   @Test func scansProjectsTitlesAndWorktrees() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("a", folder: "-tmp-repo", lines: [["type": "queue-operation", "operation": "enqueue"], message(cwd: "/tmp/repo"), ["type": "last-prompt", "lastPrompt": "Fix it"], ["type": "custom-title", "customTitle": "Old"], ["type": "custom-title", "customTitle": "Bug fix"]], age: 60)
     try writeTranscript("b", folder: "-tmp-repo--claude-worktrees-feat", lines: [message(cwd: "/tmp/repo/.claude/worktrees/feat", branch: "feat"), ["type": "last-prompt", "lastPrompt": "Add feature"]], age: 10)
     try writeTranscript("c", folder: "-tmp-empty", lines: [["type": "queue-operation", "operation": "enqueue"]], age: 5)
@@ -62,7 +62,7 @@ struct WorkspaceTests {
   }
 
   @Test func closingIsTheLastRecapElseTheLastReply() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     func reply(_ content: JSONValue, sidechain: Bool = false) -> JSONValue {
       ["type": "assistant", "isSidechain": .bool(sidechain), "message": ["id": "m", "model": "claude", "role": "assistant", "content": content]]
     }
@@ -83,7 +83,7 @@ struct WorkspaceTests {
   }
 
   @Test func historyLoadsOnceAndCanBeRetried() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
 
     let workspace = try makeWorkspace()
@@ -108,7 +108,7 @@ struct WorkspaceTests {
   }
 
   @Test func releasesHiddenHistoryAndReloadsItOnReturn() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let prompt: JSONValue = ["type": "user", "uuid": "prompt", "cwd": "/tmp/repo", "turnPosition": ["turnIndex": 1], "message": ["role": "user", "content": "Remember this"]]
     try writeTranscript("session", folder: "-tmp-repo", lines: [prompt], age: 0)
 
@@ -129,7 +129,7 @@ struct WorkspaceTests {
   }
 
   @Test func concurrentOpensShareOneInitializedProcess() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("resume", folder: "-tmp-repo", lines: [message(cwd: root.path)], age: 0)
 
     let workspace = try makeWorkspace()
@@ -146,7 +146,7 @@ struct WorkspaceTests {
   }
 
   @Test func followsASessionAnotherProcessHasOpen() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let prompt: JSONValue = ["type": "user", "uuid": "u1", "cwd": "/tmp/repo", "turnPosition": ["turnIndex": 1], "message": ["role": "user", "content": "Go"]]
     let reply: JSONValue = ["type": "assistant", "uuid": "a1", "message": ["id": "m1", "role": "assistant", "model": "claude", "content": [["type": "text", "text": "Done"]]]]
     try writeTranscript("a", folder: "-tmp-repo", lines: [prompt], age: 0)
@@ -188,7 +188,7 @@ struct WorkspaceTests {
   }
 
   @Test func addsASessionAnotherProcessStarts() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 60)
 
     let workspace = try makeWorkspace()
@@ -221,7 +221,7 @@ struct WorkspaceTests {
   }
 
   @Test func subagentsNestUnderTheirSessionAndReadFromIt() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let call: JSONValue = ["type": "assistant", "uuid": "m1", "timestamp": "2026-12-03T10:00:01.000Z", "message": ["id": "m1", "role": "assistant", "model": "claude", "content": [["type": "tool_use", "id": "call-1", "name": "Agent", "input": ["description": "Scan", "prompt": "Scan it", "subagent_type": "Explore"]]]]]
     let done: JSONValue = ["type": "user", "uuid": "u2", "toolUseResult": ["status": "completed", "agentId": "a1"], "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "call-1", "content": "Two files"]]]]
     let reply: JSONValue = ["type": "assistant", "uuid": "x2", "isSidechain": true, "message": ["id": "x2", "role": "assistant", "model": "claude", "content": [["type": "text", "text": "Two files."]]]]
@@ -257,7 +257,7 @@ struct WorkspaceTests {
   }
 
   @Test func subagentOfAnOpenSessionAppearsAndFinishesRead() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let prompt: JSONValue = ["type": "user", "isSidechain": true, "cwd": "/tmp/repo", "message": ["role": "user", "content": "Scan it"]]
     try writeTranscript("s", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 60)
 
@@ -292,7 +292,7 @@ struct WorkspaceTests {
   }
 
   @Test func unreadFollowsTheDesktopAppAndThisApp() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     for id in ["watched", "left", "never", "shown", "local"] {
       try writeTranscript(id, folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
     }
@@ -326,7 +326,7 @@ struct WorkspaceTests {
   }
 
   @Test func desktopSubsessionsNestUnderTheirParent() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("main", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 10)
     try writeTranscript("side", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
     try writeTranscript("other", folder: "-tmp-other", lines: [message(cwd: "/tmp/other")], age: 0)
@@ -351,7 +351,7 @@ struct WorkspaceTests {
   }
 
   @Test func cyclicDesktopParentsLeaveSessionsVisible() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("main", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
     try writeTranscript("side", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
     try writeDesktop("main", focused: nil, turnEnded: nil, spawnedFrom: "side")
@@ -367,7 +367,7 @@ struct WorkspaceTests {
   }
 
   @Test func scratchFoldersShareOneProject() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("a", folder: "-x-scratch-2026-11-26-0b4522", lines: [message(cwd: "/x/scratch-workspaces/0dd2/66ea/scratch-2026-11-26-0b4522")], age: 10)
     try writeTranscript("b", folder: "-y-scratch-2026-11-06-eeaecd", lines: [message(cwd: "/y/scratch-2026-11-06-eeaecd")], age: 0)
     try writeTranscript("c", folder: "-tmp-scratch-pad", lines: [message(cwd: "/tmp/scratch-pad")], age: 0)
@@ -381,15 +381,16 @@ struct WorkspaceTests {
     #expect(workspace.session("c")?.project !== scratch)
 
     let started = try await workspace.start(in: workspace.scratchDirectory)
-    defer { Task { try? await workspace.close(started) } }
 
     #expect(started.workingDirectory.standardizedFileURL == workspace.scratchDirectory)
     #expect(FileManager.default.fileExists(atPath: workspace.scratchDirectory.path))
     #expect(started.project === scratch)
+
+    try await workspace.close(started)
   }
 
   @Test func recordsSurviveReload() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo"), ["type": "custom-title", "customTitle": "From CLI"]], age: 0)
 
     let first = try makeWorkspace()
@@ -416,7 +417,7 @@ struct WorkspaceTests {
   }
 
   @Test func subsessionLinksToParentAndRuns() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
     try writeTranscript("parent", folder: "-repo", lines: [message(cwd: repo.path)], age: 0)
@@ -447,7 +448,7 @@ struct WorkspaceTests {
   }
 
   @Test func openLoadsHistoryThenAppendsLiveTurns() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
     try writeTranscript("a", folder: "-repo", lines: [
@@ -474,7 +475,7 @@ struct WorkspaceTests {
   }
 
   @Test func forksASessionStartedHereAndAForkThatHasNotSent() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
     try FileManager.default.createDirectory(at: projectsDirectory, withIntermediateDirectories: true)
@@ -501,7 +502,7 @@ struct WorkspaceTests {
   }
 
   @Test func initiatedPromptLeavesLastPrompt() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
     try writeTranscript("a", folder: "-repo", lines: [message(cwd: repo.path), ["type": "last-prompt", "lastPrompt": "Fix it"]], age: 0)
@@ -519,7 +520,7 @@ struct WorkspaceTests {
   }
 
   @Test func openSeedsTheTaskListFromHistory() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
     try writeTranscript("a", folder: "-repo", lines: [
@@ -543,7 +544,7 @@ struct WorkspaceTests {
   }
 
   @Test func closingABlankSessionForgetsIt() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
     try writeTranscript("parent", folder: "-repo", lines: [message(cwd: repo.path)], age: 0)
@@ -577,7 +578,15 @@ struct WorkspaceTests {
   }
 
   @Test func failedStartLeavesNoSession() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    // The test may finish before anything is written under the root.
+    defer {
+      do {
+        try FileManager.default.removeItem(at: root)
+      } catch CocoaError.fileNoSuchFile {
+      } catch {
+        Issue.record(error)
+      }
+    }
     let workspace = Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, installation: ClaudeInstallation(executable: root.appending(path: "missing"), searchPath: "/usr/bin:/bin"))
 
     await #expect(throws: (any Error).self) { try await workspace.start(in: FileManager.default.temporaryDirectory) }
@@ -585,7 +594,7 @@ struct WorkspaceTests {
   }
 
   @Test func failedRecordSaveLeavesNoSession() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     try Data().write(to: recordsDirectory)
 
@@ -602,7 +611,7 @@ struct WorkspaceTests {
   }
 
   @Test func followsExternalOwnerOfLocallyStartedSession() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     let directory = FileManager.default.temporaryDirectory
     let session = try await workspace.start(in: directory)
@@ -625,7 +634,7 @@ struct WorkspaceTests {
   }
 
   @Test func streamingHoldsTheReplyUntilTheTranscriptHasIt() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
@@ -644,7 +653,7 @@ struct WorkspaceTests {
   }
 
   @Test func firstPromptTitlesANewSession() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
@@ -663,7 +672,7 @@ struct WorkspaceTests {
   }
 
   @Test func sessionRenamedHereGetsNoGeneratedTitle() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
@@ -678,7 +687,7 @@ struct WorkspaceTests {
   }
 
   @Test func activityFollowsTaskSummaryAndClearsWithTheTurn() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
@@ -696,7 +705,7 @@ struct WorkspaceTests {
   }
 
   @Test func settingsAreKnownBeforeTheFirstTurnAndFollowPicks() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
@@ -737,7 +746,7 @@ struct WorkspaceTests {
   }
 
   @Test func settingsAreSavedAndPassedOnEveryLaunch() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
 
@@ -784,7 +793,7 @@ struct WorkspaceTests {
   }
 
   @Test func blankSessionWithoutPicksLeavesNoRecord() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
 
@@ -797,7 +806,7 @@ struct WorkspaceTests {
   }
 
   @Test func recordOfASessionThatNeverRanIsPrunedOnReload() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
     try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
     try writeTranscript("kept", folder: "-repo", lines: [message(cwd: repo.path)], age: 0)
@@ -826,7 +835,15 @@ struct WorkspaceTests {
   }
 
   @Test func pickInFlightDoesNotBringBackAClosedBlankSession() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    // The test may finish before anything is written under the root.
+    defer {
+      do {
+        try FileManager.default.removeItem(at: root)
+      } catch CocoaError.fileNoSuchFile {
+      } catch {
+        Issue.record(error)
+      }
+    }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
@@ -842,7 +859,15 @@ struct WorkspaceTests {
   }
 
   @Test func agentsLeftRunningStopWhenTheProcessExits() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    // The test may finish before anything is written under the root.
+    defer {
+      do {
+        try FileManager.default.removeItem(at: root)
+      } catch CocoaError.fileNoSuchFile {
+      } catch {
+        Issue.record(error)
+      }
+    }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
@@ -855,7 +880,7 @@ struct WorkspaceTests {
   }
 
   @Test func contextUsageIsReadAtLaunchAndAfterEachTurn() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
@@ -873,7 +898,7 @@ struct WorkspaceTests {
   }
 
   @Test func permissionModeFollowsTheCLI() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let workspace = try makeWorkspace()
     let session = try await workspace.start(in: FileManager.default.temporaryDirectory)
     let live = try #require(session.live)
@@ -898,7 +923,7 @@ struct WorkspaceTests {
   }
 
   @Test func permissionPromptWaitsForResponse() async throws {
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try FileManager.default.createDirectory(at: projectsDirectory, withIntermediateDirectories: true)
 
     let workspace = try makeWorkspace()
@@ -937,7 +962,7 @@ struct LiveWorkspaceTests {
   /// Launches the real CLI and changes its settings without running a turn, so it uses no quota.
   @Test func realSessionReportsAndTakesSettings() async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "claude-workspace-live-\(UUID().uuidString)")
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try FileManager.default.createDirectory(at: root.appending(path: "repo"), withIntermediateDirectories: true)
     let workspace = Workspace(recordsDirectory: root.appending(path: "records"), projectsDirectory: root.appending(path: "projects"))
     let session = try await workspace.start(in: root.appending(path: "repo"), settings: SessionSettings(model: "haiku", effort: "low", permissionMode: .plan))

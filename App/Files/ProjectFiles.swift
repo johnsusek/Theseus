@@ -6,7 +6,7 @@ import Triggers
 struct ProjectTrigger: Equatable, Sendable {
   let path: String
   let contents: Result<Contents, TriggerFile.Problem>
-  var file: TriggerFile? { try? contents.get().file }
+  var file: TriggerFile? { if case .success(let read) = contents { read.file } else { nil } }
   var name: String { file?.name ?? URL(filePath: path).deletingPathExtension().lastPathComponent }
 
   struct Contents: Equatable, Sendable {

@@ -150,7 +150,14 @@ struct SidebarModelTests {
 
   @Test func lastMessageDateReadsPastNewerMetadataAndToolTraffic() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).jsonl")
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer {
+      do {
+        try FileManager.default.removeItem(at: file)
+      } catch {
+        Issue.record(error)
+      }
+    }
+
     let transcript = [
       #"{"type":"user","timestamp":"2026-11-27T13:00:00Z","cwd":"/tmp/app","message":{"content":"A prompt"}}"#,
       #"{"type":"assistant","timestamp":"2026-11-27T14:00:00Z","message":{"content":[{"type":"text","text":"A reply"}]}}"#,

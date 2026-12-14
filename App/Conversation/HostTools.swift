@@ -94,7 +94,14 @@ enum HostTools {
       },
       tool("open_file", "Opens a document or folder in its default app; it refuses apps and scripts, which you run with Bash instead.", path) { call, session in
         let url = try existingFile(call, session)
-        let type = try? url.resourceValues(forKeys: [.contentTypeKey]).contentType
+        var type: UTType?
+
+        do {
+          type = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
+        } catch {
+          log.error("Could not read the type of \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+
         let isProgram = [UTType.application, .executable, .script].contains { type?.conforms(to: $0) == true }
 
         if isProgram || (!url.hasDirectoryPath && FileManager.default.isExecutableFile(atPath: url.path)) {
@@ -298,7 +305,13 @@ private func keepAwake(_ session: Session, reason: String) throws {
   awakeSessions.insert(id)
 
   Task { @MainActor [weak session] in
-    repeat { try? await Task.sleep(for: .seconds(30)) } while session?.shouldStayAwake == true
+    repeat {
+      do {
+        try await Task.sleep(for: .seconds(30))
+      } catch {
+        break
+      }
+    } while session?.shouldStayAwake == true
 
     IOPMAssertionRelease(assertion)
     awakeSessions.remove(id)

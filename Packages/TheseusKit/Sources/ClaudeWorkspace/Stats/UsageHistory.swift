@@ -20,11 +20,26 @@ public enum UsageHistory {
 
   /// Every line in the file, oldest first; an unreadable line is skipped and a missing file reads as none.
   public static func read(_ file: URL = file) -> [Line] {
-    guard let data = try? Data(contentsOf: file) else { return [] }
+    let data: Data
+
+    do {
+      data = try Data(contentsOf: file)
+    } catch CocoaError.fileReadNoSuchFile {
+      return []
+    } catch {
+      log.error("Usage history \(file.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return []
+    }
 
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
-    return data.split(separator: UInt8(ascii: "\n")).compactMap { try? decoder.decode(Line.self, from: $0) }
+    return data.split(separator: UInt8(ascii: "\n")).compactMap { line in
+      do {
+        return try decoder.decode(Line.self, from: line)
+      } catch {
+        return nil
+      }
+    }
   }
 
   /// Appends a line for each limit whose percent or reset differs from its last line, and returns the lines written.
@@ -43,7 +58,16 @@ public enum UsageHistory {
     for line in read(file) { last[line.key] = line }
 
     let changed = usage.limits.map { limit in
-      let resets = limit.resetsAt.flatMap { try? Date($0, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon)) }
+      var resets: Date?
+
+      if let resetsAt = limit.resetsAt {
+        do {
+          resets = try Date(resetsAt, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon))
+        } catch {
+          log.error("Usage reset \(resetsAt, privacy: .public) not parsed: \(error.localizedDescription, privacy: .public)")
+        }
+      }
+
       return Line(at: date, kind: limit.kind, scope: limit.scopeName, percent: limit.percent, resetsAt: resets.map { Date(timeIntervalSince1970: $0.timeIntervalSince1970.rounded()) })
     }.filter { line in
       guard let previous = last[line.key] else { return true }

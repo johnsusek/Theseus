@@ -28,12 +28,45 @@ struct DesktopSessions: Sendable {
   mutating func read(_ directory: URL) -> [String: DesktopMarks] {
     let files = FileManager.default
     let keys: [URLResourceKey] = [.contentModificationDateKey]
-    let folders = ((try? files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []).flatMap { (try? files.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? [] }
-    let sessionFiles = folders.flatMap { ((try? files.contentsOfDirectory(at: $0, includingPropertiesForKeys: keys)) ?? []).filter { $0.lastPathComponent.hasPrefix("local_") && $0.pathExtension == "json" } }
+    var accounts: [URL] = []
+
+    do {
+      accounts = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Desktop sessions \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+    }
+
+    // Each level can hold files such as .DS_Store, which list nothing.
+    let folders = accounts.flatMap { account -> [URL] in
+      do {
+        return try files.contentsOfDirectory(at: account, includingPropertiesForKeys: nil)
+      } catch {
+        return []
+      }
+    }
+    let sessionFiles = folders.flatMap { folder -> [URL] in
+      do {
+        return try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys).filter { $0.lastPathComponent.hasPrefix("local_") && $0.pathExtension == "json" }
+      } catch {
+        return []
+      }
+    }
     var fresh: [URL: (modified: Date, entry: Entry)] = [:]
 
     for file in sessionFiles {
-      guard let modified = try? file.resourceValues(forKeys: Set(keys)).contentModificationDate else { continue }
+      let modified: Date?
+
+      do {
+        modified = try file.resourceValues(forKeys: Set(keys)).contentModificationDate
+      } catch CocoaError.fileReadNoSuchFile {
+        continue
+      } catch {
+        log.error("Desktop session \(file.path, privacy: .public) not dated: \(error.localizedDescription, privacy: .public)")
+        continue
+      }
+
+      guard let modified else { continue }
 
       if let cached = entries[file], cached.modified == modified {
         fresh[file] = cached
@@ -41,7 +74,11 @@ struct DesktopSessions: Sendable {
       }
 
       // A file caught half written fails to decode and is read again on the next call.
-      if let entry = try? JSONDecoder().decode(Entry.self, from: Data(contentsOf: file)) { fresh[file] = (modified, entry) }
+      do {
+        fresh[file] = (modified, try JSONDecoder().decode(Entry.self, from: Data(contentsOf: file)))
+      } catch {
+        continue
+      }
     }
 
     entries = fresh

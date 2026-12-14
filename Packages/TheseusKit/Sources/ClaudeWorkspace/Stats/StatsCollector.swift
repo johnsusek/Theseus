@@ -1,9 +1,6 @@
 import CryptoKit
 import Foundation
 import StatsSnapshot
-import os
-
-private let log = Logger(subsystem: "net.johnsolo.Theseus", category: "stats")
 
 /// Keeps per-day counters for every transcript under the CLI's projects folder, folding the lines a file gained when its size or
 /// modification date changed, and builds the widgets' snapshot and the Stats window's report from them. Each transcript's counters are saved in
@@ -83,7 +80,18 @@ public actor StatsCollector {
     var stale: [(file: URL, size: Int, modified: Date)] = []
 
     for case let file as URL in walk where file.pathExtension == "jsonl" {
-      guard let values = try? file.resourceValues(forKeys: Set(keys)), let modified = values.contentModificationDate, let size = values.fileSize, modified >= since else { continue }
+      let values: URLResourceValues
+
+      do {
+        values = try file.resourceValues(forKeys: Set(keys))
+      } catch CocoaError.fileReadNoSuchFile {
+        continue
+      } catch {
+        log.error("Stats: \(file.path, privacy: .public) not dated: \(error.localizedDescription, privacy: .public)")
+        continue
+      }
+
+      guard let modified = values.contentModificationDate, let size = values.fileSize, modified >= since else { continue }
 
       if let record = records[file.path], record.size == size, record.modified == modified { continue }
 
@@ -95,9 +103,33 @@ public actor StatsCollector {
       let path = entry.file.path
 
       // The other process may have folded this change already.
-      if let saved = try? JSONDecoder().decode(FileRecord.self, from: Data(contentsOf: recordFile(path))), saved.size == entry.size, saved.modified == entry.modified {
+      var saved: FileRecord?
+
+      do {
+        saved = try JSONDecoder().decode(FileRecord.self, from: Data(contentsOf: recordFile(path)))
+      } catch CocoaError.fileReadNoSuchFile {
+      } catch {
+        log.error("Stats: record for \(path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      }
+
+      if let saved, saved.size == entry.size, saved.modified == entry.modified {
         records[path] = saved
         continue
+      }
+
+      let isAgent = entry.file.deletingLastPathComponent().lastPathComponent == "subagents"
+      let sessionId = isAgent ? entry.file.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent : entry.file.deletingPathExtension().lastPathComponent
+      var meta: [String: Any]?
+
+      if isAgent {
+        let metaFile = entry.file.deletingPathExtension().appendingPathExtension("meta.json")
+
+        do {
+          meta = try JSONSerialization.jsonObject(with: Data(contentsOf: metaFile)) as? [String: Any]
+        } catch CocoaError.fileReadNoSuchFile {
+        } catch {
+          log.error("Stats: \(metaFile.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+        }
       }
 
       do {
@@ -107,9 +139,6 @@ public actor StatsCollector {
           let url = URL(filePath: directory, directoryHint: .isDirectory)
           return (Workspace.worktree(of: url)?.project ?? url).standardizedFileURL.path
         }
-        let isAgent = entry.file.deletingLastPathComponent().lastPathComponent == "subagents"
-        let sessionId = isAgent ? entry.file.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent : entry.file.deletingPathExtension().lastPathComponent
-        let meta = isAgent ? try? JSONSerialization.jsonObject(with: Data(contentsOf: entry.file.deletingPathExtension().appendingPathExtension("meta.json"))) as? [String: Any] : nil
         let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", days: fold.days, sessionId: sessionId, agentType: meta?["agentType"] as? String, buckets: fold.buckets, turns: fold.turns, state: state)
         records[path] = record
         try save(record)
@@ -132,17 +161,30 @@ public actor StatsCollector {
   }
 
   private func loadRecords() -> [String: FileRecord] {
-    let files = (try? FileManager.default.contentsOfDirectory(at: recordsFolder, includingPropertiesForKeys: nil)) ?? []
+    var files: [URL] = []
+
+    do {
+      files = try FileManager.default.contentsOfDirectory(at: recordsFolder, includingPropertiesForKeys: nil)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Stats: \(self.recordsFolder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+    }
+
     var loaded: [String: FileRecord] = [:]
 
     for file in files where file.pathExtension == "json" {
-      guard let record = try? JSONDecoder().decode(FileRecord.self, from: Data(contentsOf: file)) else {
-        log.error("Stats: unreadable record \(file.lastPathComponent, privacy: .public), dropped")
-        try? FileManager.default.removeItem(at: file)
-        continue
-      }
+      do {
+        let record = try JSONDecoder().decode(FileRecord.self, from: Data(contentsOf: file))
+        loaded[record.path] = record
+      } catch {
+        log.error("Stats: unreadable record \(file.lastPathComponent, privacy: .public), dropped: \(error.localizedDescription, privacy: .public)")
 
-      loaded[record.path] = record
+        do {
+          try FileManager.default.removeItem(at: file)
+        } catch {
+          log.error("Stats: record \(file.lastPathComponent, privacy: .public) not removed: \(error.localizedDescription, privacy: .public)")
+        }
+      }
     }
 
     return loaded

@@ -164,7 +164,7 @@ struct ViewerFileDraftTests {
   private func withFolder(_ use: (URL) throws -> Void) throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "ViewerFileDraftTests-\(UUID())")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-    defer { try? FileManager.default.removeItem(at: folder) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     try use(folder)
   }

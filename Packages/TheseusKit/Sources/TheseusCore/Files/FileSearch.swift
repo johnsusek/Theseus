@@ -19,12 +19,12 @@ public func matchingPaths(_ query: String, root: URL, skipped: Set<String> = ski
   var found: Set<String> = []
   var matchedFolder: String?
 
-  walkNames(root: root, skipped: skipped, ignored: ignored) { url, path in
+  walkNames(root: root, skipped: skipped, ignored: ignored) { url, path, isFolder in
     if let folder = matchedFolder, !path.hasPrefix(folder + "/") { matchedFolder = nil }
 
     guard matchedFolder != nil || url.lastPathComponent.localizedStandardContains(query) else { return true }
 
-    if matchedFolder == nil, (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { matchedFolder = path }
+    if matchedFolder == nil, isFolder { matchedFolder = path }
 
     found.insert(path)
     visitParents(of: url.standardizedFileURL, below: rootPath) { found.insert($0).inserted }
@@ -40,8 +40,8 @@ public func matchingPaths(_ query: String, root: URL, skipped: Set<String> = ski
 public func matchingFiles(_ query: String, root: URL, skipped: Set<String> = skippedFileNames, ignored: Set<String>, limit: Int = 500) -> [URL] {
   var found: [URL] = []
 
-  walkNames(root: root, skipped: skipped, ignored: ignored) { url, _ in
-    guard url.lastPathComponent.localizedStandardContains(query), (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true else { return true }
+  walkNames(root: root, skipped: skipped, ignored: ignored) { url, _, isFolder in
+    guard url.lastPathComponent.localizedStandardContains(query), !isFolder else { return true }
 
     found.append(url)
     return found.count < limit
@@ -51,10 +51,10 @@ public func matchingFiles(_ query: String, root: URL, skipped: Set<String> = ski
   return found.sorted { rank($0) < rank($1) }
 }
 
-/// Visits every item under `root` with its standardized path, depth first, leaving out `skipped` names and excluded items with
+/// Visits every item under `root` with its standardized path and whether it is a folder, depth first, leaving out `skipped` names and excluded items with
 /// everything inside them, until `visit` returns false. An item is excluded when it is in `ignored`, unless the last rule of
 /// `root`'s `.ignore` file that covers it says otherwise.
-private func walkNames(root: URL, skipped: Set<String>, ignored: Set<String>, _ visit: (URL, String) -> Bool) {
+private func walkNames(root: URL, skipped: Set<String>, ignored: Set<String>, _ visit: (URL, String, Bool) -> Bool) {
   guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
 
   let rules = ignoreRules(root: root)
@@ -62,7 +62,17 @@ private func walkNames(root: URL, skipped: Set<String>, ignored: Set<String>, _ 
 
   for case let url as URL in walk {
     let path = url.standardizedFileURL.path
-    let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    let isFolder: Bool
+
+    do {
+      isFolder = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
+    } catch CocoaError.fileReadNoSuchFile {
+      isFolder = false
+    } catch {
+      log.error("Could not read \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      isFolder = false
+    }
+
     let excluded = isExcluded(path, isFolder: isFolder, ignored: ignored, rules: rules, root: base)
 
     if skipped.contains(url.lastPathComponent) || excluded {
@@ -71,6 +81,6 @@ private func walkNames(root: URL, skipped: Set<String>, ignored: Set<String>, _ 
       continue
     }
 
-    if !visit(url, path) { return }
+    if !visit(url, path, isFolder) { return }
   }
 }

@@ -10,14 +10,19 @@ public enum LineChange {
 public func committedText(of url: URL) async -> String? {
   let git = ["-C", url.deletingLastPathComponent().path]
   let name = url.lastPathComponent
-  let shown = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["--no-optional-locks", "show", "HEAD:./\(name)"]), output: .string(limit: 1 << 22), error: .discarded)
 
-  if shown?.terminationStatus.isSuccess == true { return shown?.standardOutput ?? "" }
+  do {
+    let shown = try await run(.path("/usr/bin/git"), arguments: Arguments(git + ["--no-optional-locks", "show", "HEAD:./\(name)"]), output: .string(limit: 1 << 22), error: .discarded)
+    if shown.terminationStatus.isSuccess { return shown.standardOutput }
 
-  let untracked = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["ls-files", "--others", "--exclude-standard", "--", name]), output: .string(limit: 1 << 16), error: .discarded)
-  guard untracked?.terminationStatus.isSuccess == true, !(untracked?.standardOutput ?? "").isEmpty else { return nil }
+    let untracked = try await run(.path("/usr/bin/git"), arguments: Arguments(git + ["ls-files", "--others", "--exclude-standard", "--", name]), output: .string(limit: 1 << 16), error: .discarded)
+    guard untracked.terminationStatus.isSuccess, !untracked.standardOutput.isEmpty else { return nil }
 
-  return ""
+    return ""
+  } catch {
+    log.error("git could not read \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    return nil
+  }
 }
 
 /// Each changed line of `text` against `base`, as its UTF-16 range in `text`. A deletion marks the line that now follows it.

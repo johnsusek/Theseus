@@ -77,13 +77,18 @@ extension Transcript {
     var data = data
     let line: JSONValue
 
-    if let parsed = try? JSONValue(parsing: data) {
-      line = parsed
-    } else {
-      guard let repaired = JSONValue.repairingLoneSurrogates(data), let parsed = try? JSONValue(parsing: repaired) else { return nil }
+    do {
+      line = try JSONValue(parsing: data)
+    } catch {
+      guard let repaired = JSONValue.repairingLoneSurrogates(data) else { return nil }
+
+      do {
+        line = try JSONValue(parsing: repaired)
+      } catch {
+        return nil
+      }
 
       data = repaired
-      line = parsed
     }
 
     if parentToolUseId == nil, line["type"]?.string == "system", line["subtype"]?.string == "stop_hook_summary" { return HistoryEntry(endsTurn: true) }

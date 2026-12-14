@@ -105,7 +105,18 @@ public struct TranscriptHistoryReader: Sendable {
 
     for agentFile in files {
       let metaFile = agentFile.deletingPathExtension().appendingPathExtension("meta.json")
-      guard let data = try? Data(contentsOf: metaFile), let meta = try? JSONDecoder().decode(SubagentMeta.self, from: data), let parent = meta.toolUseId else { continue }
+      let meta: SubagentMeta
+
+      do {
+        meta = try JSONDecoder().decode(SubagentMeta.self, from: Data(contentsOf: metaFile))
+      } catch CocoaError.fileReadNoSuchFile {
+        continue
+      } catch {
+        log.error("Subagent meta \(metaFile.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+        continue
+      }
+
+      guard let parent = meta.toolUseId else { continue }
 
       var agent = agents[agentFile].flatMap { $0.meta.toolUseId == parent ? $0 : nil } ?? Agent(meta: meta)
 
@@ -196,7 +207,13 @@ private struct HistoryCursor: Sendable {
 
   mutating func read(_ file: URL, parent: String?) throws -> Batch? {
     let handle = try FileHandle(forReadingFrom: file)
-    defer { try? handle.close() }
+    defer {
+      do {
+        try handle.close()
+      } catch {
+        log.error("Transcript \(file.path, privacy: .public) not closed: \(error.localizedDescription, privacy: .public)")
+      }
+    }
 
     let current = try Stamp(handle)
     guard current != stamp else { return nil }
@@ -235,7 +252,16 @@ private struct HistoryCursor: Sendable {
     let nextLine = firstLine + complete.count(where: { $0 == UInt8(ascii: "\n") })
     // The CLI may be partway through writing the last line. One that is not whole JSON yet is read again with the next append.
     let rest = data[lineEnd...]
-    let isPartial = (try? JSONSerialization.jsonObject(with: rest)) == nil && rest.contains { !Character(UnicodeScalar($0)).isWhitespace }
+    var isPartial = false
+
+    if rest.contains(where: { !Character(UnicodeScalar($0)).isWhitespace }) {
+      do {
+        _ = try JSONSerialization.jsonObject(with: rest)
+      } catch {
+        isPartial = true
+      }
+    }
+
     let tail = isPartial ? [] : try Transcript.historyMessages(rest, file: file, firstLine: nextLine, parentToolUseId: parent, marksTurns: hasMarkers)
 
     offset += UInt64(complete.count)

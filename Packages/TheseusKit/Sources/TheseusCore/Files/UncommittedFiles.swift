@@ -12,23 +12,43 @@ public final class UncommittedFiles {
   public init(root: URL) {
     watch = Task { [weak self] in
       let git = ["-C", root.path]
-      let found = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["rev-parse", "--show-toplevel", "--show-prefix"]), output: .string(limit: 1 << 16), error: .discarded)
-      let lines = (found?.standardOutput ?? "").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+      var lines: [String] = []
+
+      do {
+        let found = try await run(.path("/usr/bin/git"), arguments: Arguments(git + ["rev-parse", "--show-toplevel", "--show-prefix"]), output: .string(limit: 1 << 16), error: .discarded)
+        if found.terminationStatus.isSuccess { lines = found.standardOutput.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) }
+      } catch is CancellationError {
+        return
+      } catch {
+        log.error("git could not find the repository of \(root.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      }
+
       guard !Task.isCancelled else { return }
-      guard found?.terminationStatus.isSuccess == true, lines.count >= 2 else {
+      guard lines.count >= 2 else {
         self?.paths = [:]
         return
       }
 
       for await _ in treeChanges(in: URL(filePath: lines[0], directoryHint: .isDirectory)) {
         // A build or checkout writes in bursts, which this wait folds into one status.
-        try? await Task.sleep(for: .milliseconds(300))
-        guard !Task.isCancelled else { return }
+        do {
+          try await Task.sleep(for: .milliseconds(300))
+        } catch {
+          return
+        }
 
-        let status = try? await run(.path("/usr/bin/git"), arguments: Arguments(git + ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."]), output: .string(limit: 1 << 22), error: .discarded)
+        var paths: [String: FileChange] = [:]
+
+        do {
+          let status = try await run(.path("/usr/bin/git"), arguments: Arguments(git + ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."]), output: .string(limit: 1 << 22), error: .discarded)
+          if status.terminationStatus.isSuccess { paths = uncommittedPaths(status.standardOutput, prefix: lines[1], root: root) }
+        } catch is CancellationError {
+          return
+        } catch {
+          log.error("git status failed in \(root.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+
         guard !Task.isCancelled, let self else { return }
-
-        let paths = status?.terminationStatus.isSuccess == true ? uncommittedPaths(status?.standardOutput ?? "", prefix: lines[1], root: root) : [:]
 
         if paths != self.paths { self.paths = paths }
       }

@@ -14,7 +14,7 @@ struct WorkspaceTrustTests {
 
   @Test func missingConfigTrustsNothing() throws {
     let folder = try makeFolder("plain")
-    defer { try? FileManager.default.removeItem(at: base) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
 
     #expect(try !WorkspaceTrust.isTrusted(folder, config: config))
   }
@@ -22,7 +22,7 @@ struct WorkspaceTrustTests {
   @Test func trustsTheRepositoryRootAndKeepsTheRest() throws {
     let repository = try makeFolder("repo")
     let inner = try makeFolder("repo/Sources/App")
-    defer { try? FileManager.default.removeItem(at: base) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
     try FileManager.default.createDirectory(at: repository.appending(path: ".git"), withIntermediateDirectories: true)
     try Data(#"{"numStartups": 3, "projects": {"/elsewhere": {"allowedTools": []}}}"#.utf8).write(to: config)
 
@@ -39,7 +39,7 @@ struct WorkspaceTrustTests {
 
   @Test func stopsAtTheRepositoryRoot() throws {
     let repository = try makeFolder("repo")
-    defer { try? FileManager.default.removeItem(at: base) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
     try FileManager.default.createDirectory(at: repository.appending(path: ".git"), withIntermediateDirectories: true)
     try WorkspaceTrust.trust(base, config: config)
 
@@ -49,7 +49,7 @@ struct WorkspaceTrustTests {
 
   @Test func unreadableConfigThrows() throws {
     let folder = try makeFolder("plain")
-    defer { try? FileManager.default.removeItem(at: base) }
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
     try Data("{".utf8).write(to: config)
 
     #expect(throws: (any Error).self) { try WorkspaceTrust.isTrusted(folder, config: config) }

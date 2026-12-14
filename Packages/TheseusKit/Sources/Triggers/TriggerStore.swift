@@ -29,22 +29,51 @@ public struct TriggerStore: Sendable {
 
   /// Takes every waiting request, oldest first, removing each file.
   public func takeRequests() -> [TriggerRequest] {
-    let files = (try? FileManager.default.contentsOfDirectory(at: requestsFolder, includingPropertiesForKeys: [.creationDateKey])) ?? []
-    let dated = files.filter { $0.pathExtension == "json" }.map { ($0, (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast) }
+    let files: [URL]
+
+    do {
+      files = try FileManager.default.contentsOfDirectory(at: requestsFolder, includingPropertiesForKeys: [.creationDateKey])
+    } catch CocoaError.fileReadNoSuchFile {
+      return []
+    } catch {
+      log.error("Requests \(requestsFolder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+      return []
+    }
+
+    let dated = files.filter { $0.pathExtension == "json" }.map { file -> (URL, Date) in
+      do {
+        return (file, try file.resourceValues(forKeys: [.creationDateKey]).creationDate ?? .distantPast)
+      } catch {
+        log.error("Request \(file.path, privacy: .public) not dated: \(error.localizedDescription, privacy: .public)")
+        return (file, .distantPast)
+      }
+    }
 
     return dated.sorted { $0.1 < $1.1 }.compactMap { file, _ in
       let request: TriggerRequest? = read(file)
-      try? FileManager.default.removeItem(at: file)
+
+      do {
+        try FileManager.default.removeItem(at: file)
+      } catch {
+        log.error("Request \(file.path, privacy: .public) not removed: \(error.localizedDescription, privacy: .public)")
+      }
+
       return request
     }
   }
 
   private func read<Value: Decodable>(_ url: URL) -> Value? {
-    guard let data = try? Data(contentsOf: url) else { return nil }
-
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
-    return try? decoder.decode(Value.self, from: data)
+
+    do {
+      return try decoder.decode(Value.self, from: Data(contentsOf: url))
+    } catch CocoaError.fileReadNoSuchFile {
+      return nil
+    } catch {
+      log.error("Trigger store \(url.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
   }
 
   private func write(_ value: some Encodable, to url: URL) throws {
