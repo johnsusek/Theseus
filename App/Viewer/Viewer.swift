@@ -371,6 +371,9 @@ final class Viewer: NSObject {
 
     if case .button(let id, "reload") = action { return reload(id) }
 
+    // Closing the start page as the last tab would only open it again, so it closes the Viewer.
+    if case .close(ViewerTabs.homeId) = action, tabs.group.items.map(\.id) == [ViewerTabs.homeId] { return hide() }
+
     change { $0.apply(action) }
   }
 
