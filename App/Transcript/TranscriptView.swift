@@ -50,9 +50,7 @@ final class TranscriptView: NSView {
     didSet {
       guard bottomInset != oldValue else { return }
 
-      scrollView.contentInsets.bottom = bottomInset
-
-      if isPinned { scrollToBottom() }
+      scrollView.setBottomInset(bottomInset)
     }
   }
 
@@ -67,8 +65,7 @@ final class TranscriptView: NSView {
   /// The kind of the oldest unanswered request, which Conversation > Allow and Deny answer.
   var oldestRequestKind: RequestKind? { requests.first.map(RequestKind.init) }
 
-  private let scrollView = TranscriptScrollView()
-  private let clipView = TranscriptClipView()
+  private lazy var scrollView = TranscriptScrollView(textView: textView)
   private let layoutDelegate = TranscriptLayoutDelegate()
   private var builder = TranscriptBuilder()
   private var renderer = TranscriptRenderer()
@@ -81,25 +78,13 @@ final class TranscriptView: NSView {
   private var text = TranscriptText()
   private var fontSize = TranscriptSettings.shared.size
   private var imageSize = TranscriptSettings.shared.imageSize
-  /// The view follows new text while it sits at the bottom; scrolling up lets go.
-  private var isPinned = true {
-    didSet { clipView.holdsPlace = isPinned }
-  }
-
-  private var isScrollingToBottom = false
-  /// Eases the pinned view down to new text instead of jumping.
-  private var glide: CADisplayLink?
-  private var glideTime: CFTimeInterval = 0
-  /// Where the glide last put the clip. A move above it while gliding is the user scrolling up.
-  private var glideOrigin: CGFloat = 0
-  private var clipSize = NSSize.zero
   /// The turn under the pointer, whose footer shows.
   private var hoveredTurn: Int?
   /// The buttons under the prompt bubble the pointer is on.
   private var promptActions: PromptActionsView?
   /// The buttons on the code block the pointer is on.
   private var codeButtons: CodeButtonsView?
-  private var suspendedScroll: (origin: NSPoint, pinned: Bool, selection: [NSValue])?
+  private var suspendedScroll: (position: TranscriptScrollView.Position, selection: [NSValue])?
   private let spinner = NSProgressIndicator()
   private var spinnerDelay: Task<Void, Never>?
 
@@ -129,7 +114,6 @@ final class TranscriptView: NSView {
   }
 
   private var isActive: Bool { layoutDelegate.state.isActive }
-  private var isAtBottom: Bool { scrollView.contentView.bounds.maxY >= textView.textMaxY + scrollView.contentInsets.bottom - 4 }
 
   init() {
     super.init(frame: .zero)
@@ -205,13 +189,7 @@ final class TranscriptView: NSView {
 
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size, imageSize: TranscriptSettings.shared.imageSize) }
 
-    scrollView.contentView = clipView
-    scrollView.documentView = textView
-    scrollView.drawsBackground = false
-    scrollView.hasVerticalScroller = true
-    scrollView.automaticallyAdjustsContentInsets = false
-    scrollView.autoresizingMask = [.width, .height]
-    scrollView.contentView.postsBoundsChangedNotifications = true
+    scrollView.onDocumentResize = { [weak self] in self?.documentResized() }
     addSubview(scrollView)
 
     spinner.style = .spinning
@@ -221,8 +199,6 @@ final class TranscriptView: NSView {
     addSubview(spinner)
     NSLayoutConstraint.activate([spinner.centerXAnchor.constraint(equalTo: centerXAnchor), spinner.centerYAnchor.constraint(equalTo: centerYAnchor)])
 
-    NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
-    NotificationCenter.default.addObserver(self, selector: #selector(documentResized), name: NSView.frameDidChangeNotification, object: textView)
     NotificationCenter.default.addObserver(self, selector: #selector(fellBack), name: NSTextView.willSwitchToNSLayoutManagerNotification, object: textView)
   }
 
@@ -232,8 +208,6 @@ final class TranscriptView: NSView {
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     windowActiveChanged()
-
-    if window == nil { endGlide() }
   }
 
   /// The text sits in a centered column at most `TranscriptStyle.columnWidth` wide, at least `TranscriptStyle.columnMargin` from the edges of what a legacy scroller leaves.
@@ -293,14 +267,7 @@ final class TranscriptView: NSView {
 
     if let saved = suspendedScroll {
       suspendedScroll = nil
-      isPinned = saved.pinned
-
-      if saved.pinned {
-        scrollToBottom()
-      } else {
-        scrollView.contentView.scroll(to: scrollView.contentView.constrainBoundsRect(NSRect(origin: saved.origin, size: scrollView.contentView.bounds.size)).origin)
-        scrollView.reflectScrolledClipView(scrollView.contentView)
-      }
+      scrollView.restorePosition(saved.position)
 
       let length = textView.textStorage?.length ?? 0
       let selection = saved.selection.filter { NSMaxRange($0.rangeValue) <= length }
@@ -308,7 +275,7 @@ final class TranscriptView: NSView {
       if !selection.isEmpty { textView.selectedRanges = selection }
     }
 
-    if let arrived, isPinned { reveal("permission/\(arrived.requestId)") }
+    if let arrived, scrollView.isPinned { reveal("permission/\(arrived.requestId)") }
   }
 
   func showStreaming(_ blocks: [StreamingMessage.Block]) {
@@ -322,8 +289,7 @@ final class TranscriptView: NSView {
   func suspend() {
     guard suspendedScroll == nil, let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
-    endGlide()
-    suspendedScroll = (scrollView.contentView.bounds.origin, isPinned, textView.selectedRanges)
+    suspendedScroll = (scrollView.suspendPosition(), textView.selectedRanges)
     input = TranscriptInput()
     builder.discardCache()
     text = TranscriptText()
@@ -385,16 +351,7 @@ final class TranscriptView: NSView {
   private func update(keepsPosition: Bool, streamingOnly: Bool = false) {
     guard let content = textView.textContentStorage, let storage = content.textStorage else { return assertionFailure("The transcript fell back to TextKit 1") }
 
-    // Letting go of the bottom first keeps the resize that follows from scrolling the clicked row away.
-    // A glide still under way lands first, so the view counts as at the bottom when the click is done.
-    if keepsPosition {
-      if glide != nil {
-        endGlide()
-        scrollToBottom()
-      }
-
-      isPinned = false
-    }
+    if keepsPosition { scrollView.beginPreservingPosition() }
 
     let (start, elements) = (streamingOnly ? builder.streamingElements(for: input) : nil) ?? (0, builder.elements(for: input))
     let wasEmpty = storage.length == 0
@@ -416,11 +373,9 @@ final class TranscriptView: NSView {
 
     // A conversation just shown starts at its bottom; only text added to one already shown glides in.
     if keepsPosition {
-      isPinned = isAtBottom
-    } else if isPinned, wasEmpty {
-      scrollToBottom()
-    } else if isPinned {
-      follow()
+      scrollView.endPreservingPosition()
+    } else {
+      scrollView.contentChanged(wasEmpty: wasEmpty)
     }
 
     // A code block's buttons stay through a streaming reply, moved to where the block now is.
@@ -435,7 +390,7 @@ final class TranscriptView: NSView {
     self.imageSize = imageSize
     content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
     text = TranscriptText()
-    update(keepsPosition: !isPinned)
+    update(keepsPosition: !scrollView.isPinned)
   }
 
   /// A bubble starts where its widest line ends at the column's edge, which moves when the column's width does, and tables wrap to fit it.
@@ -676,15 +631,14 @@ final class TranscriptView: NSView {
 
   /// Scrolls an element into view when the pinned bottom does not already show it.
   private func reveal(_ id: String) {
-    if let frame = frame(of: id), frame.minY < scrollView.contentView.bounds.minY + scrollView.contentInsets.top { textView.scroll(NSPoint(x: 0, y: frame.minY - 8 - scrollView.contentInsets.top)) }
+    if let frame = frame(of: id) { scrollView.reveal(frame.minY) }
   }
 
   /// Puts a turn's first line at the top and lets go of the bottom, for a Viewer item's Show in Conversation.
   func showTurn(_ turn: Int) {
     guard let frame = text.firstElement(of: turn).flatMap({ frame(of: $0.id) }) else { return NSSound.beep() }
 
-    isPinned = false
-    textView.scroll(NSPoint(x: 0, y: max(0, frame.minY - 8) - scrollView.contentInsets.top))
+    scrollView.showAtTop(frame.minY)
   }
 
   func hasTurn(_ turn: Int) -> Bool { text.firstElement(of: turn) != nil }
@@ -708,10 +662,7 @@ final class TranscriptView: NSView {
   }
 
   /// Pins the view to the bottom again, for a prompt the user just sent.
-  func followBottom() {
-    isPinned = true
-    scrollToBottom()
-  }
+  func followBottom() { scrollView.followBottom() }
 
   /// Where an element's text is in the text view.
   private func frame(of id: String) -> CGRect? { text.range(of: id, in: textView.textStorage?.length ?? 0).flatMap { frame(of: $0) } }
@@ -730,103 +681,14 @@ final class TranscriptView: NSView {
     return frame.isNull ? nil : frame.offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
   }
 
-  /// The clip's origin with the last line at the bottom, which is above the document's top when the document is short.
-  private var bottomOrigin: CGFloat { textView.textMaxY + scrollView.contentInsets.bottom - scrollView.contentView.bounds.height }
-
-  private func scrollToBottom() {
-    guard abs(scrollView.contentView.bounds.minY - bottomOrigin) > 0.5 else { return }
-
-    scrollClip(to: bottomOrigin)
-    layoutViewportLater()
-  }
-
-  private func scrollClip(to originY: CGFloat) {
-    let clip = scrollView.contentView
-    isScrollingToBottom = true
-    clip.scroll(to: NSPoint(x: clip.bounds.minX, y: originY))
-    scrollView.reflectScrolledClipView(clip)
-    isScrollingToBottom = false
-  }
-
-  /// TextKit 2 grows an estimated document as the end comes into view, after the viewport was laid out for the shorter one,
-  /// which leaves the last paragraphs undrawn until the next scroll.
-  /// Scrolls run from frame and clip notifications that AppKit posts inside the text view's setFrameSize, which holds the old
-  /// viewport range unretained and scrolls to it afterward, so laying out the viewport there frees that range: lay it out after.
-  private func layoutViewportLater() {
-    Task { [weak self] in self?.textView.textLayoutManager?.textViewportLayoutController.layoutViewport() }
-  }
-
-  /// Glides the pinned view down to text added at the end. A long way, such as a session just shown, jumps.
-  private func follow() {
-    let clip = scrollView.contentView
-
-    guard window != nil, !inLiveResize, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, bottomOrigin - clip.bounds.minY < clip.bounds.height else {
-      endGlide()
-      return scrollToBottom()
-    }
-
-    guard glide == nil else { return }
-
-    glideTime = CACurrentMediaTime()
-    glideOrigin = clip.bounds.minY
-    glide = scrollView.displayLink(target: self, selector: #selector(glideStep))
-    glide?.add(to: .main, forMode: .common)
-  }
-
-  /// Each frame covers part of the way left to the bottom, which keeps moving while text arrives, so the text slides up rather than stepping a line at a time.
-  @objc private func glideStep(_ link: CADisplayLink) {
-    guard isPinned else { return endGlide() }
-
-    let elapsed = link.timestamp - glideTime
-    let clip = scrollView.contentView
-    let remaining = bottomOrigin - clip.bounds.minY
-    glideTime = link.timestamp
-
-    if abs(remaining) > 0.5 {
-      let step = remaining < 0 ? remaining : remaining * (1 - exp(-elapsed / Self.glidePace))
-      glideOrigin = abs(remaining - step) < 0.5 ? bottomOrigin : clip.bounds.minY + step
-      scrollClip(to: glideOrigin)
-    }
-
-    if abs(bottomOrigin - clip.bounds.minY) <= 0.5 { endGlide() }
-  }
-
-  private func endGlide() {
-    guard let glide else { return }
-
-    glide.invalidate()
-    self.glide = nil
-    layoutViewportLater()
-  }
-
-  /// Seconds for the glide to cover about two thirds of the way left.
-  private static let glidePace = 0.12
-
-  /// A resize keeps the pin; any other move of the clip is a scroll, which sets it.
-  /// While gliding the view is short of the bottom on purpose, so only a move up lets go.
-  @objc private func clipChanged() {
-    let clip = scrollView.contentView
-
-    if clip.bounds.size != clipSize {
-      clipSize = clip.bounds.size
-
-      if isPinned { scrollToBottom() }
-    } else if !isScrollingToBottom {
-      isPinned = glide == nil ? isAtBottom : clip.bounds.minY >= glideOrigin - 1
-    }
-  }
-
   /// Something asked the text view for its TextKit 1 layout manager. The transcript's bubbles, tints and updates all need TextKit 2.
   @objc private func fellBack() {
     log.error("The transcript is switching to TextKit 1 and will stop updating")
   }
 
-  /// TextKit 2 settles the document's height during layout, after the edit that changed it.
-  /// The width changes without this view resizing when a legacy scroller comes or goes, which moves the column.
-  @objc private func documentResized() {
+  /// A legacy scroller appearing or disappearing moves the column without resizing the transcript.
+  private func documentResized() {
     if textView.bounds.width - textView.textContainerInset.width * 2 != renderer.columnWidth { needsLayout = true }
-
-    if isPinned { follow() }
   }
 }
 
