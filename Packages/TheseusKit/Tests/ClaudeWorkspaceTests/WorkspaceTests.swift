@@ -145,6 +145,24 @@ struct WorkspaceTests {
     await firstLive.close()
   }
 
+  @Test func readsLiveRegistrationsIndependently() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try FileManager.default.createDirectory(at: sessionsDirectory, withIntermediateDirectories: true)
+    let entries = [
+      "live.json": #"{"pid":\#(getpid()),"sessionId":"live","entrypoint":"cli"}"#,
+      "stale.json": #"{"pid":\#(getpid()),"sessionId":"stale","startedAt":1000}"#,
+      "dead.json": #"{"pid":2147483647,"sessionId":"dead"}"#,
+      "invalid.json": #"{"pid":0,"sessionId":"invalid"}"#,
+      "partial.json": #"{"pid":"#
+    ]
+
+    for (file, entry) in entries { try entry.write(to: sessionsDirectory.appending(path: file), atomically: true, encoding: .utf8) }
+
+    let registrations = await SessionRegistration.read(in: sessionsDirectory)
+    #expect(registrations.map(\.sessionId) == ["live"])
+    #expect(registrations.first?.owner == SessionOwner(pid: getpid(), status: "idle", entrypoint: "cli"))
+  }
+
   @Test func followsASessionAnotherProcessHasOpen() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let prompt: JSONValue = ["type": "user", "uuid": "u1", "cwd": "/tmp/repo", "turnPosition": ["turnIndex": 1], "message": ["role": "user", "content": "Go"]]

@@ -11,14 +11,6 @@ struct AgentSummary: Sendable {
   /// When its transcript or meta last changed.
   let stamp: Date
 
-  private struct Meta: Decodable {
-    let agentType: String?
-    let description: String?
-    let toolUseId: String?
-    let spawnDepth: Int?
-    let finished: Bool?
-  }
-
   /// The subagents in `<folder>/<sessionId>/subagents` that have a meta naming their Agent call, leaving out the ones whose files are
   /// unchanged since the dates in `unchanged`. A nested agent's parent is the agent whose transcript holds its Agent call.
   static func read(of sessionId: String, in folder: URL, unchanged: [String: Date]) -> [AgentSummary] {
@@ -36,7 +28,7 @@ struct AgentSummary: Sendable {
     }
 
     return files.compactMap { file in
-      let metaFile = file.deletingPathExtension().appendingPathExtension("meta.json")
+      let metaFile = SubagentMetadata.sidecar(for: file)
       let dates = [file, metaFile].compactMap { url -> Date? in
         do {
           return try url.resourceValues(forKeys: keys).contentModificationDate
@@ -50,18 +42,7 @@ struct AgentSummary: Sendable {
       let id = file.deletingPathExtension().lastPathComponent
       guard let stamp = dates.max(), unchanged[id] != stamp else { return nil }
 
-      let meta: Meta
-
-      do {
-        meta = try JSONDecoder().decode(Meta.self, from: Data(contentsOf: metaFile))
-      } catch CocoaError.fileReadNoSuchFile {
-        return nil
-      } catch {
-        log.error("Subagent meta \(metaFile.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-        return nil
-      }
-
-      guard let toolUseId = meta.toolUseId else { return nil }
+      guard let meta = SubagentMetadata.read(for: file), let toolUseId = meta.toolUseId else { return nil }
 
       let summary: TranscriptSummary?
 

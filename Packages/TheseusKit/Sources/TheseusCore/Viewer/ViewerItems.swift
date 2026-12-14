@@ -3,7 +3,7 @@ import ClaudeWorkspace
 import Foundation
 
 /// A page or file in a conversation's Viewer by its id, where it last was and its title, as the Viewer keeps it with the conversation.
-public struct ViewerEntry: Codable, Equatable {
+public struct ViewerEntry: Codable, Equatable, Sendable {
   public var id: String
   /// A page's address, or a file's path.
   public var address: String

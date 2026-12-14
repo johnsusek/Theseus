@@ -107,6 +107,32 @@ import Testing
     #expect(abs((report.periods[.month]?.projects.first?.points ?? 0) - 49) < 0.01)
   }
 
+  @Test func dailyTotalsIncludeLaterBucketsTodayWhilePeriodsEndAtNow() throws {
+    let start = Date(timeIntervalSince1970: 1_797_000_000)
+    let (lines, sources) = history(points: 50, start: start)
+    let now = calendar.startOfDay(for: start.addingTimeInterval(3 * 86400)).addingTimeInterval(3600)
+    let tokens = TokenCounts(input: 1_000_000)
+    let bucket = ["claude-opus-5-5": Bucket(tokens: tokens, waste: [.retryLoop: tokens], skills: ["fix": tokens])]
+    let added = QuotaSource(project: "/p/extra", sessionId: "s2", agentType: "review", buckets: [
+      Bucket.start(now.addingTimeInterval(-1800)): bucket,
+      Bucket.start(now.addingTimeInterval(1800)): bucket,
+      Bucket.start(now.addingTimeInterval(-8 * 86400)): bucket
+    ], turns: [])
+    let report = QuotaBuilder.report(sources + [added], lines: lines, now: now, calendar: calendar)
+    let today = try #require(report.periods[.today])
+    let week = try #require(report.periods[.week])
+    let month = try #require(report.periods[.month])
+
+    #expect(report.dailyPoints.count == 28)
+    #expect(report.dailyPoints.last?.points[.opus] == 2)
+    #expect(report.dailyWaste.last?.points[.retryLoop] == 2)
+    #expect(today.waste[.retryLoop] == 1)
+    #expect(week.waste[.retryLoop] == 1)
+    #expect(month.waste[.retryLoop] == 2)
+    #expect(today.skills.first?.points == 1)
+    #expect(today.agentTypes.first?.points == 1)
+  }
+
   @Test func notReadyBelowTheIntervalCount() throws {
     let start = Date(timeIntervalSince1970: 1_797_000_000)
     let (lines, sources) = history(points: 10, start: start)

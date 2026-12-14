@@ -18,7 +18,9 @@ public func followOwners(_ workspace: Workspace) async {
     }
 
     for await _ in changes {
-      await workspace.readOwners()
+      let registrations = await SessionRegistration.read(in: workspace.sessionsDirectory)
+      let (remaining, cutOff) = await OrphanRecovery.recover(registrations)
+      await workspace.reconcileOwners(remaining, cutOff: cutOff)
 
       let pids = Set(workspace.projects.flatMap(\.sessions).compactMap(\.owner?.pid))
 

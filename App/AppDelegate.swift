@@ -210,6 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
 
       await servers
+      await viewerStore.flush()
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
       sender.reply(toApplicationShouldTerminate: true)
       // Kept until the reply, which exits the app.

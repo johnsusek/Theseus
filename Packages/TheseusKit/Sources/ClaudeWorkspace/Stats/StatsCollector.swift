@@ -13,15 +13,11 @@ public actor StatsCollector {
     var modified: Date
     /// The project's path, after the worktree rule; empty when the transcript records no working directory.
     var project: String
-    var days: [String: DayStats]
     /// The conversation's id; a subagent's transcript takes its parent's.
     var sessionId: String
     /// A subagent's type from its `.meta.json`.
     var agentType: String?
-    var buckets: [Int: [String: Bucket]]
-    var turns: [TurnCost]
-    /// Where the fold stopped; a record without one refolds its whole transcript when that changes.
-    var state: TranscriptStats.State?
+    var state: TranscriptStats.State
   }
 
   private let recordsFolder: URL
@@ -40,8 +36,10 @@ public actor StatsCollector {
     var merged: [String: DayStats] = [:]
 
     for record in records.values {
+      let days = record.state.reportDays
+
       for key in keys {
-        if let day = record.days[key] { merged[key, default: DayStats()].add(day) }
+        if let day = days[key] { merged[key, default: DayStats()].add(day) }
       }
     }
 
@@ -51,11 +49,21 @@ public actor StatsCollector {
   /// Refolds the transcripts changed since the last call and builds the Stats window's report. `progress` hears files done of files to refold.
   public func report(now: Date = .now, calendar: Calendar = .current, progress: (@Sendable (Int, Int) -> Void)? = nil) -> StatsReport {
     update(now: now, calendar: calendar, progress: progress)
+    return buildReport(now: now, calendar: calendar)
+  }
+
+  /// Builds both Stats window reports from the same refresh.
+  public func reports(history: URL = UsageHistory.file, now: Date = .now, calendar: Calendar = .current, progress: (@Sendable (Int, Int) -> Void)? = nil) -> (activity: StatsReport, quota: QuotaReport) {
+    update(now: now, calendar: calendar, progress: progress)
+    return (buildReport(now: now, calendar: calendar), buildQuota(history: history, now: now, calendar: calendar))
+  }
+
+  private func buildReport(now: Date, calendar: Calendar) -> StatsReport {
     let keys = Set(SnapshotBuilder.dayKeys(ReportBuilder.historyDays, endingAt: now, calendar: calendar))
     var projects: [String: [String: DayStats]] = [:]
 
     for record in records.values {
-      for (key, day) in record.days where keys.contains(key) { projects[record.project, default: [:]][key, default: DayStats()].add(day) }
+      for (key, day) in record.state.reportDays where keys.contains(key) { projects[record.project, default: [:]][key, default: DayStats()].add(day) }
     }
 
     return ReportBuilder.report(projects, today: now, calendar: calendar)
@@ -64,7 +72,11 @@ public actor StatsCollector {
   /// Refolds the transcripts changed since the last call and builds the quota pages from them and the usage history.
   public func quota(history: URL = UsageHistory.file, now: Date = .now, calendar: Calendar = .current) -> QuotaReport {
     update(now: now, calendar: calendar, progress: nil)
-    let sources = records.values.map { QuotaSource(project: $0.project, sessionId: $0.sessionId, agentType: $0.agentType, buckets: $0.buckets, turns: $0.turns) }
+    return buildQuota(history: history, now: now, calendar: calendar)
+  }
+
+  private func buildQuota(history: URL, now: Date, calendar: Calendar) -> QuotaReport {
+    let sources = records.values.map { QuotaSource(project: $0.project, sessionId: $0.sessionId, agentType: $0.agentType, buckets: $0.state.buckets, turns: $0.state.reportTurns) }
     return QuotaBuilder.report(sources, lines: UsageHistory.read(history), now: now, calendar: calendar)
   }
 
@@ -119,27 +131,15 @@ public actor StatsCollector {
 
       let isAgent = entry.file.deletingLastPathComponent().lastPathComponent == "subagents"
       let sessionId = isAgent ? entry.file.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent : entry.file.deletingPathExtension().lastPathComponent
-      var meta: [String: Any]?
-
-      if isAgent {
-        let metaFile = entry.file.deletingPathExtension().appendingPathExtension("meta.json")
-
-        do {
-          meta = try JSONSerialization.jsonObject(with: Data(contentsOf: metaFile)) as? [String: Any]
-        } catch CocoaError.fileReadNoSuchFile {
-        } catch {
-          log.error("Stats: \(metaFile.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-        }
-      }
+      let meta = isAgent ? SubagentMetadata.read(for: entry.file) : nil
 
       do {
         let state = try TranscriptStats.fold(entry.file, from: records[path]?.state, calendar: calendar)
-        let fold = state.fold
-        let project = fold.workingDirectory.map { directory in
+        let project = state.workingDirectory.map { directory in
           let url = URL(filePath: directory, directoryHint: .isDirectory)
           return (Workspace.worktree(of: url)?.project ?? url).standardizedFileURL.path
         }
-        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", days: fold.days, sessionId: sessionId, agentType: meta?["agentType"] as? String, buckets: fold.buckets, turns: fold.turns, state: state)
+        let record = FileRecord(path: path, size: entry.size, modified: entry.modified, project: project ?? "", sessionId: sessionId, agentType: meta?.agentType, state: state)
         records[path] = record
         try save(record)
       } catch {

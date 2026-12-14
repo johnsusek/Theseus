@@ -4,7 +4,25 @@ import TheseusCore
 
 @MainActor
 struct ViewerStoreTests {
-  @Test func persistsVisibilityWithoutReplacingTabs() throws {
+  @Test func flushPersistsConversationAddressesAndProjectPins() async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let project = folder.appending(path: "project")
+    let pin = ViewerEntry(id: "docs", address: "https://example.com")
+    let tab = ViewerEntry(id: pin.id, address: "https://example.com/help")
+    let store = ViewerStore(directory: folder)
+    store.setPinned([pin], in: project)
+    store["session"] = ViewerState(tabs: [tab], selection: tab.id)
+    #expect(store.pinned(in: project) == [pin])
+    await store.flush()
+
+    let reloaded = ViewerStore(directory: folder)
+    #expect(reloaded.pinned(in: project) == [pin])
+    #expect(reloaded["session"]?.tabs == [tab])
+  }
+
+  @Test func persistsVisibilityWithoutReplacingTabs() async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
@@ -13,15 +31,22 @@ struct ViewerStoreTests {
     store["first"] = ViewerState(opened: [tab], tabs: [tab], selection: tab.id)
     store["second"] = ViewerState(tabs: [tab])
 
+    #expect(store["first"]?.selection == tab.id)
+    #expect(!FileManager.default.fileExists(atPath: folder.path))
+    await store.flush()
+
     let reloaded = ViewerStore(directory: folder)
     #expect(reloaded["first"]?.isShown == nil)
     #expect(reloaded["first"]?.tabs == [tab])
     reloaded.setShown(true, for: "first")
+    #expect(reloaded["first"]?.isShown == true)
+    await reloaded.flush()
 
     let shown = ViewerStore(directory: folder)
     #expect(shown["first"] == ViewerState(opened: [tab], tabs: [tab], selection: tab.id, isShown: true))
     #expect(shown["second"]?.isShown == nil)
     shown.setShown(false, for: "first")
+    await shown.flush()
 
     #expect(ViewerStore(directory: folder)["first"]?.isShown == false)
   }

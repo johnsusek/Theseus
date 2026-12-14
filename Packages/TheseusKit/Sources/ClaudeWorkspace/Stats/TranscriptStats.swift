@@ -18,6 +18,14 @@ enum TranscriptStats {
     var seconds: Double = 0
     var broken = false
     var cost: TurnCost
+
+    var costWithTokens: TurnCost? { cost.tokens.isEmpty ? nil : cost }
+
+    func addDuration(to day: inout DayStats) {
+      day.turnSeconds.append(seconds)
+
+      if !broken { day.longestRunSeconds = max(day.longestRunSeconds, seconds) }
+    }
   }
 
   struct Call: Codable, Sendable {
@@ -52,17 +60,24 @@ enum TranscriptStats {
 
     init(isAgent: Bool) { self.isAgent = isAgent }
 
-    /// The counters with the open turn closed and the session counted.
-    var fold: Fold {
+    /// The counters with the open turn included and the session counted.
+    var reportDays: [String: DayStats] {
       var days = days
-      var turns = turns
 
-      if let turn { TranscriptStats.close(turn, into: &days, turns: &turns) }
+      if let turn { turn.addDuration(to: &days[turn.day, default: DayStats()]) }
 
       if !isAgent, let firstDay { days[firstDay, default: DayStats()].sessions[entrypoint ?? "", default: 0] += 1 }
 
-      return Fold(days: days, buckets: buckets, turns: turns, workingDirectory: workingDirectory)
+      return days
     }
+
+    var reportTurns: [TurnCost] {
+      guard let cost = turn?.costWithTokens else { return turns }
+
+      return turns + [cost]
+    }
+
+    var fold: Fold { Fold(days: reportDays, buckets: buckets, turns: reportTurns, workingDirectory: workingDirectory) }
   }
 
   static let turnMarker = Data(#""turnPosition":"#.utf8)
@@ -82,14 +97,6 @@ enum TranscriptStats {
 
   static func fold(_ data: Data, isAgent: Bool, calendar: Calendar) -> Fold { fold(data, into: State(isAgent: isAgent), calendar: calendar).fold }
 
-  private static func close(_ open: OpenTurn, into days: inout [String: DayStats], turns: inout [TurnCost]) {
-    days[open.day, default: DayStats()].turnSeconds.append(open.seconds)
-
-    if !open.cost.tokens.isEmpty { turns.append(open.cost) }
-
-    if !open.broken { days[open.day, default: DayStats()].longestRunSeconds = max(days[open.day]?.longestRunSeconds ?? 0, open.seconds) }
-  }
-
   /// Agent transcripts count toward tokens and tools but not turns, time, prompts or sessions, since the parent's turn stays open while
   /// they run. Only whole lines are folded; a line still being written waits for the next fold.
   static func fold(_ data: Data, into state: State, calendar: Calendar) -> State {
@@ -105,14 +112,10 @@ enum TranscriptStats {
     func closeTurn() {
       guard let open = fold.turn else { return }
 
-      // Taken out first so neither copies, since the two borrows of `fold` would overlap.
-      var days = fold.days
-      var turns = fold.turns
-      fold.days = [:]
-      fold.turns = []
-      close(open, into: &days, turns: &turns)
-      fold.days = days
-      fold.turns = turns
+      open.addDuration(to: &fold.days[open.day, default: DayStats()])
+
+      if let cost = open.costWithTokens { fold.turns.append(cost) }
+
       fold.turn = nil
     }
 

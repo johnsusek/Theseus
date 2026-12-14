@@ -95,6 +95,32 @@ import Testing
     #expect(resumed.calls.isEmpty)
   }
 
+  @Test func cachedStateReportsAnOpenTurnAfterTranscriptDeletion() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    let projects = root.appending(path: "projects")
+    let cache = root.appending(path: "cache")
+    let transcript = projects.appending(path: "session.jsonl")
+    let now = try Date("2026-12-01T12:00:00Z", strategy: .iso8601)
+    try FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    try lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:15Z", id: "msg_1")]).write(to: transcript)
+    try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: transcript.path)
+    let snapshot = await StatsCollector(folder: cache, projectsDirectory: projects).snapshot(now: now, calendar: calendar)
+    let files = try FileManager.default.contentsOfDirectory(at: cache.appending(path: "files"), includingPropertiesForKeys: nil)
+    let file = try #require(files.first)
+    let record = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+    #expect(record["state"] != nil)
+    #expect(record["days"] == nil)
+    #expect(record["buckets"] == nil)
+    #expect(record["turns"] == nil)
+
+    try FileManager.default.removeItem(at: transcript)
+    let reloaded = await StatsCollector(folder: cache, projectsDirectory: projects).snapshot(now: now, calendar: calendar)
+    #expect(snapshot.efficiency?.tiles.first { $0.kind == .medianTurn }?.value == 15)
+    #expect(reloaded.efficiency?.tiles.first { $0.kind == .medianTurn }?.value == 15)
+  }
+
   @Test func efficiencyUsesSevenDaysAndFourteenDaySeries() throws {
     let today = Date(timeIntervalSince1970: 1_796_000_000)
     let keys = SnapshotBuilder.dayKeys(14, endingAt: today, calendar: calendar)

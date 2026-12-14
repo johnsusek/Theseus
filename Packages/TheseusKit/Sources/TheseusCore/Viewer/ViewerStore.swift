@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a conversation's Viewer keeps across launches: its visibility, what the user opened, and its tabs.
-public struct ViewerState: Codable, Equatable {
+public struct ViewerState: Codable, Equatable, Sendable {
   public var opened: [ViewerEntry] = []
   /// The open tabs in order, the start page's by its id alone.
   public var tabs: [ViewerEntry] = []
@@ -30,6 +30,11 @@ public final class ViewerStore {
   private let pinsFile: URL
   private var states: [String: ViewerState] = [:]
   private var pins: [String: [ViewerEntry]] = [:]
+  private enum PendingWrite { case states, pins }
+  private var pending: Set<PendingWrite> = []
+  private var scheduledWrite: Task<Void, Never>?
+  private var diskWrite: Task<Void, Never>?
+  private var revision = 0
 
   public init(directory: URL) {
     file = directory.appending(path: "viewer-tabs.json")
@@ -45,7 +50,7 @@ public final class ViewerStore {
     guard entries != pinned(in: project) else { return }
 
     pins[project.path] = entries.isEmpty ? nil : entries
-    write(pins, to: pinsFile)
+    scheduleWrite(.pins)
     NotificationCenter.default.post(name: Self.pinsChanged, object: self)
   }
 
@@ -66,7 +71,7 @@ public final class ViewerStore {
       guard newValue != states[session] else { return }
 
       states[session] = newValue
-      write(states, to: file)
+      scheduleWrite(.states)
       NotificationCenter.default.post(name: Self.tabsChanged, object: self)
     }
   }
@@ -77,10 +82,59 @@ public final class ViewerStore {
 
     state.isShown = shown
     states[session] = state
-    write(states, to: file)
+    scheduleWrite(.states)
   }
 
-  private func write(_ value: some Encodable, to url: URL) {
+  private func scheduleWrite(_ change: PendingWrite) {
+    pending.insert(change)
+    revision += 1
+    guard scheduledWrite == nil else { return }
+
+    scheduledWrite = Task { [weak self] in
+      do {
+        try await Task.sleep(for: .milliseconds(350))
+      } catch {
+        return
+      }
+
+      guard !Task.isCancelled, let self else { return }
+
+      scheduledWrite = nil
+      writeSnapshot()
+    }
+  }
+
+  /// Writes the latest state and waits for any earlier write before quitting.
+  public func flush() async {
+    while true {
+      let revision = revision
+
+      if let scheduledWrite {
+        scheduledWrite.cancel()
+        self.scheduledWrite = nil
+        writeSnapshot()
+      }
+
+      await diskWrite?.value
+      if revision == self.revision { return }
+    }
+  }
+
+  private func writeSnapshot() {
+    let previous = diskWrite
+    let states = pending.contains(.states) ? self.states : nil
+    let pins = pending.contains(.pins) ? self.pins : nil
+    pending.removeAll()
+    diskWrite = Task.detached(priority: .utility) { [file, pinsFile] in
+      await previous?.value
+
+      if let states { Self.write(states, to: file) }
+
+      if let pins { Self.write(pins, to: pinsFile) }
+    }
+  }
+
+  private nonisolated static func write(_ value: some Encodable, to url: URL) {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
 

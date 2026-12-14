@@ -301,6 +301,8 @@ final class SidebarContainer: NSViewController {
       list(for: previous).view.isHidden = true
 
       if previous == .memories { memories.deactivate() }
+
+      if previous == .info { info.deactivate() }
     }
 
     guard let next else { return }
