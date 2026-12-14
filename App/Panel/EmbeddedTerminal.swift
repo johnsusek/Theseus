@@ -8,6 +8,8 @@ final class EmbeddedTerminal: LocalProcessTerminalView {
   private let code: String?
   private let onExit: (_ output: String, _ status: Int32?) -> Void
   private var isStarted = false
+  /// The rows the command's echo fills at the top, left out of the output handed over on exit.
+  private var echoRows: [String] = []
 
   init(directory: URL, code: String?, onExit: @escaping (_ output: String, _ status: Int32?) -> Void) {
     self.directory = directory
@@ -31,6 +33,13 @@ final class EmbeddedTerminal: LocalProcessTerminalView {
     }
 
     let shell = String(cString: entry)
+
+    if let code {
+      feed(text: "$ \(code.replacingOccurrences(of: "\n", with: "\r\n"))\r\n")
+      let rows = bufferRows()
+      echoRows = Array(rows.prefix((rows.lastIndex { !$0.isEmpty } ?? -1) + 1))
+    }
+
     var environment = ProcessInfo.processInfo.environment
     environment["SHELL"] = shell
     environment["TERM"] = "xterm-256color"
@@ -44,11 +53,18 @@ final class EmbeddedTerminal: LocalProcessTerminalView {
 
   override func processTerminated(_ source: LocalProcess, exitCode: Int32?) {
     super.processTerminated(source, exitCode: exitCode)
-    let lines = String(decoding: getBufferAsData(kind: .normal), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).map { $0.replacing(/\s+$/, with: "") }
+    var lines = bufferRows()
+
+    if lines.starts(with: echoRows) { lines.removeFirst(echoRows.count) }
+
     let output = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     let status = exitCode.map { String(localized: .terminalExited(status: Int($0))) } ?? String(localized: .terminalEnded)
     feed(text: "\r\n\(status)\r\n")
     onExit(output, exitCode)
+  }
+
+  private func bufferRows() -> [String] {
+    String(decoding: getBufferAsData(kind: .normal), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).map { String($0.replacing(/\s+$/, with: "")) }
   }
 
   func close() {

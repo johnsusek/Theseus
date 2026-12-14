@@ -104,6 +104,8 @@ public final class PreviewServers {
     public let log: URL
     fileprivate let runsCommand: Bool
     public let started = Date.now
+    /// The command as its log's first line shows it; nil for a server Theseus only attached to.
+    public fileprivate(set) var commandLine: String?
     public fileprivate(set) var processId: pid_t?
     /// Whether the server answered or the task started.
     public fileprivate(set) var isReady = false
@@ -419,7 +421,9 @@ public final class PreviewServers {
 
   private func prepareLog(for server: Run, command: [String], in directory: URL) throws -> [String] {
     let command = command.map { $0.replacing("${workspaceFolder}", with: server.project.path) }
-    let header = "# \(server.name), started \(server.started.formatted(date: .numeric, time: .standard))\n# in \(directory.path)\n$ \(command.joined(separator: " "))\n\n"
+    let commandLine = "$ \(command.joined(separator: " "))"
+    server.commandLine = commandLine
+    let header = "\(commandLine)\n# \(server.name), started \(server.started.formatted(date: .numeric, time: .standard))\n# in \(directory.path)\n\n"
 
     try Data(header.utf8).write(to: server.log)
     return command
