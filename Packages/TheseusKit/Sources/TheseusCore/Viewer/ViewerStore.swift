@@ -19,17 +19,34 @@ public struct ViewerState: Codable, Equatable {
   }
 }
 
-/// Each conversation's Viewer state, by session id, in a file beside the workspace's records.
+/// Each conversation's Viewer state, by session id, and each project's pinned tabs, by its path, in files beside the workspace's records.
 @MainActor
 public final class ViewerStore {
+  /// Posted when a project's pinned tabs change, for its Viewers to open or close them.
+  public static let pinsChanged = Notification.Name("ViewerPinsChanged")
   /// Posted when a conversation's tabs change, for the start pages that list other conversations' tabs.
   public static let tabsChanged = Notification.Name("ViewerTabsChanged")
   private let file: URL
+  private let pinsFile: URL
   private var states: [String: ViewerState] = [:]
+  private var pins: [String: [ViewerEntry]] = [:]
 
   public init(directory: URL) {
     file = directory.appending(path: "viewer-tabs.json")
+    pinsFile = directory.appending(path: "viewer-pins.json")
     states = read(file) ?? [:]
+    pins = read(pinsFile) ?? [:]
+  }
+
+  /// A project's pinned tabs in order, each where it was when pinned, for a Viewer that has not opened it yet.
+  public func pinned(in project: URL) -> [ViewerEntry] { pins[project.path] ?? [] }
+
+  public func setPinned(_ entries: [ViewerEntry], in project: URL) {
+    guard entries != pinned(in: project) else { return }
+
+    pins[project.path] = entries.isEmpty ? nil : entries
+    write(pins, to: pinsFile)
+    NotificationCenter.default.post(name: Self.pinsChanged, object: self)
   }
 
   private func read<Value: Decodable>(_ url: URL) -> Value? {

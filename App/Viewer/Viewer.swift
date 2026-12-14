@@ -70,8 +70,11 @@ final class Viewer: NSObject {
     // A new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }
     conversation.connectSidebar(to: fileActions)
+    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(sidebarListChanged), name: SessionSidebar.listChanged, object: nil)
+    syncPins()
+    openOnPinned()
 
     // A closed Viewer can outlive its window while the conversation's process keeps running, so it stops following the window's servers.
     keepCurrent(self) { viewer in
@@ -126,6 +129,40 @@ final class Viewer: NSObject {
 
   @objc private func sidebarListChanged(_ notification: Notification) {
     if notification.object as AnyObject? === conversation.host.sidebar { refreshHome() }
+  }
+
+  @objc private func pinsChanged() {
+    guard tabs.group.items.filter(\.isPinned).map(\.id) != store.pinned(in: conversation.project).map(\.id) else { return }
+
+    syncPins()
+    update()
+  }
+
+  /// Opens the project's pinned tabs at the front in their order and closes pinned tabs that were unpinned in another Viewer. A pinned
+  /// tab already open here stays where this conversation took it; one new here opens where it was when pinned.
+  private func syncPins() {
+    let pinned = store.pinned(in: conversation.project)
+    let ids = pinned.map(\.id)
+
+    for tab in tabs.group.items where tab.isPinned && !ids.contains(tab.id) {
+      if viewController.fileView.dirtyDraftURL(at: item(tab.id)?.fileURL) != nil {
+        tabs.group.setPinned(false, for: tab.id)
+      } else {
+        tabs.discard(tab.id)
+        releaseTabContents(tab.id)
+      }
+    }
+
+    for (index, entry) in pinned.enumerated() {
+      if !tabs.contains(entry.id) {
+        if itemHistory.place(for: entry.id) == nil { itemHistory.setPlace(entry) }
+
+        tabs.group.open(tabItem(entry.id, pinned: true), selecting: false)
+      }
+
+      tabs.group.setPinned(true, for: entry.id)
+      tabs.group.move(entry.id, to: index)
+    }
   }
 
   /// Brings the tabs' titles, the saved state and the view in line.
@@ -231,7 +268,7 @@ final class Viewer: NSObject {
     itemHistory.restoreOpened(state?.opened ?? [])
     sentCalls = nil
 
-    if let state, !state.tabs.isEmpty || state.selection != nil, [[], [ViewerTabs.homeId]].contains(tabs.group.items.map(\.id)) {
+    if let state, !state.tabs.isEmpty || state.selection != nil, [[], [ViewerTabs.homeId]].contains(tabs.group.items.filter({ !$0.isPinned }).map(\.id)) {
       var group = TabGroup()
 
       for entry in state.tabs where entry.id != ViewerTabs.homeId { itemHistory.setPlace(entry) }
@@ -245,23 +282,43 @@ final class Viewer: NSObject {
       }
 
       tabs.group = group
+      syncPins()
 
       if let selection = state.selection { tabs.group.select(selection) }
 
       if tabs.group.items.isEmpty { tabs.openHome() }
     }
 
+    // Every conversation saves the start page it opened with, which would come back beside the pins.
+    openOnPinned()
     save()
   }
 
-  /// Saves the session's tabs with what was opened. A blank page's tab is not kept.
-  private func save() {
-    guard let sessionId else { return }
+  /// A project with pinned tabs opens on the first of them instead of a start page that is the only other tab.
+  private func openOnPinned() {
+    guard tabs.group.items.filter({ !$0.isPinned }).map(\.id) == [ViewerTabs.homeId], let first = store.pinned(in: conversation.project).first else { return }
 
+    tabs.group.close(ViewerTabs.homeId)
+    tabs.group.select(first.id)
+  }
+
+  /// Saves which tabs the project pins, keeping each one's address from when it was pinned, and the session's tabs with what was
+  /// opened. A blank page's tab is not kept.
+  private func save() {
     let open = tabs.group.items.filter { $0.id == ViewerTabs.homeId || item($0.id)?.address.isEmpty == false }
     let entries = open.map { self.item($0.id)?.entry ?? ViewerEntry(id: $0.id, address: "") }
+    let projectPins = store.pinned(in: conversation.project)
+    let pinnedIds = open.filter(\.isPinned).map(\.id)
 
-    store[sessionId] = ViewerState(opened: itemHistory.opened, tabs: entries, pinned: open.filter(\.isPinned).map(\.id), selection: tabs.selection, isShown: store[sessionId]?.isShown)
+    if pinnedIds != projectPins.map(\.id) {
+      let pins = entries.filter { pinnedIds.contains($0.id) }.map { entry in projectPins.first { $0.id == entry.id } ?? entry }
+
+      store.setPinned(pins, in: conversation.project)
+    }
+
+    guard let sessionId else { return }
+
+    store[sessionId] = ViewerState(opened: itemHistory.opened, tabs: entries, pinned: pinnedIds, selection: tabs.selection, isShown: store[sessionId]?.isShown)
   }
 
   /// A Viewer on screen loads the cold page it has selected, such as the one a relaunch brings back.
