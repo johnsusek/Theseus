@@ -17,7 +17,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     didSet {
       guard isBusy != oldValue else { return }
 
-      bar.isBusy = isBusy
       updateSend()
     }
   }

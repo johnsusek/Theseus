@@ -32,11 +32,6 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   /// The items each pull-down lists after its title item.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
 
-  /// While a turn runs the pickers' titles fade.
-  var isBusy = false {
-    didSet { if isBusy != oldValue { showPicks() } }
-  }
-
   /// Nil hides the pickers and the bolt: another app has the session open.
   var picks: PromptPicks? {
     didSet {
@@ -219,7 +214,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
   private func showPicks() {
     let picks = picks ?? PromptPicks()
-    let label: NSColor = isBusy ? .tertiaryLabelColor : .secondaryLabelColor
+    let label = NSColor.secondaryLabelColor
     let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : label
 
     title(mode, picks.mode, color: color)
