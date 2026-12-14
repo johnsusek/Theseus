@@ -152,7 +152,7 @@ final class ThumbnailView: NSView {
     layer?.masksToBounds = true
     layer?.borderWidth = 0.5
     layer?.contentsGravity = .resizeAspectFill
-    layer?.contents = thumbnail.image
+    layer?.contents = thumbnail.image(fitting: size)
   }
 
   @available(*, unavailable)

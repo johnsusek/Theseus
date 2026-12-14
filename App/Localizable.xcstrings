@@ -1959,6 +1959,17 @@
         }
       }
     },
+    "menu.project.switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Project…"
+          }
+        }
+      }
+    },
     "menu.project": {
       "extractionState": "manual",
       "localizations": {

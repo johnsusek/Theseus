@@ -198,8 +198,20 @@ public enum TranscriptStyle {
   /// The space between the lines of a body paragraph.
   static var lineSpacing: CGFloat { TranscriptSettings.shared.lineSpacing }
   public static let callout = NSFont.systemFont(ofSize: 12)
-  /// An image a tool call returned, at the right edge of its row.
+  /// An image a tool call returned, at the right edge of its row, when View > Image Size is at its smallest.
   static let thumbnailSize = NSSize(width: 34, height: 20)
+  /// An image a tool call returned, on a line under its row at View > Image Size's step: a height for the middle steps, the column's
+  /// width for the last. The middle steps never draw an image larger than its points, and no step draws wider than `width`.
+  public static func inlineImageSize(_ thumbnail: Thumbnail, width: CGFloat) -> NSSize {
+    guard let pixels = thumbnail.pixelSize, pixels.width > 0, pixels.height > 0 else { return NSSize(width: 64, height: 64) }
+
+    let aspect = pixels.width / pixels.height
+    let natural = pixels.height / 2
+    let step = TranscriptSettings.shared.imageSize
+    let height = step >= TranscriptSettings.imageSizes.upperBound ? width / aspect : min([120, 200, 320][min(step, 3) - 1], natural)
+    let fitted = min(height * aspect, width)
+    return NSSize(width: fitted.rounded(), height: (fitted / aspect).rounded())
+  }
   /// An image pasted into a prompt, above its bubble: 64 points high, and as wide as its shape allows between 64 and 160 points.
   public static func promptImageSize(_ thumbnail: Thumbnail) -> NSSize {
     guard let image = thumbnail.image, image.height > 0 else { return NSSize(width: 64, height: 64) }
@@ -288,21 +300,35 @@ private final class DecodedThumbnail {
   }
 }
 
-/// Thumbnails decoded once per image, at a size for the widest frame. Ids repeat across sessions and after a rewind, so a hit counts
+/// Thumbnails decoded once per image and resolution. Ids repeat across sessions and after a rewind, so a hit counts
 /// only when its bytes match.
 @MainActor private let decodedThumbnails = NSCache<NSString, DecodedThumbnail>()
 
 extension Thumbnail {
-  @MainActor public var image: CGImage? {
-    if let decoded = decodedThumbnails.object(forKey: id as NSString), decoded.data == data { return decoded.image }
+  @MainActor public var image: CGImage? { image(maxPixels: 320) }
 
-    let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 320, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
+  /// The image's full size in pixels, read from its header without decoding it.
+  public var pixelSize: CGSize? {
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil), let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any], let width = properties[kCGImagePropertyPixelWidth] as? CGFloat, let height = properties[kCGImagePropertyPixelHeight] as? CGFloat else { return nil }
+
+    let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+    return orientation >= 5 ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
+  }
+
+  /// The image decoded to fill a frame of `points`, at 320 pixels for a small frame and up to 2560 for a large one.
+  @MainActor public func image(fitting points: NSSize) -> CGImage? { image(maxPixels: max(points.width, points.height) * 2 <= 320 ? 320 : 2560) }
+
+  @MainActor private func image(maxPixels: Int) -> CGImage? {
+    let key = "\(id)@\(maxPixels)" as NSString
+    if let decoded = decodedThumbnails.object(forKey: key), decoded.data == data { return decoded.image }
+
+    let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: maxPixels, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
     guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
       log.error("Could not decode the image of \(id, privacy: .public)")
       return nil
     }
 
-    decodedThumbnails.setObject(DecodedThumbnail(data: data, image: image), forKey: id as NSString)
+    decodedThumbnails.setObject(DecodedThumbnail(data: data, image: image), forKey: key)
     return image
   }
 }

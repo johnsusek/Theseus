@@ -80,6 +80,7 @@ final class TranscriptView: NSView {
   private var questionStates: [String: QuestionFormState] = [:]
   private var text = TranscriptText()
   private var fontSize = TranscriptSettings.shared.size
+  private var imageSize = TranscriptSettings.shared.imageSize
   /// The view follows new text while it sits at the bottom; scrolling up lets go.
   private var isPinned = true {
     didSet { clipView.holdsPlace = isPinned }
@@ -196,7 +197,7 @@ final class TranscriptView: NSView {
       ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in fileActions.menuItems(for: [$0], keeping: Self.fileCommands) } }
     }
 
-    keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size) }
+    keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size, imageSize: TranscriptSettings.shared.imageSize) }
 
     scrollView.contentView = clipView
     scrollView.documentView = textView
@@ -415,11 +416,12 @@ final class TranscriptView: NSView {
     hoverCode()
   }
 
-  /// Renders every element again at the font size View > Font Size set.
-  private func restyle(_ fontSize: Double) {
-    guard fontSize != self.fontSize, let content = textView.textContentStorage, let storage = content.textStorage else { return }
+  /// Renders every element again at the sizes View > Font Size and View > Image Size set.
+  private func restyle(_ fontSize: Double, imageSize: Int) {
+    guard fontSize != self.fontSize || imageSize != self.imageSize, let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
     self.fontSize = fontSize
+    self.imageSize = imageSize
     content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
     text = TranscriptText()
     update(keepsPosition: !isPinned)

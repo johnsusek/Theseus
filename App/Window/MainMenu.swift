@@ -160,6 +160,13 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
         .separator(),
         item(.menuViewFontSizeReset, #selector(AppDelegate.resetTranscriptFontSize(_:)), "0")
       ]),
+      menu(.menuViewImageSize, [
+        item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseImageSize(_:)), "+", [.command, .option]),
+        hidden(item(.menuViewFontSizeIncrease, #selector(AppDelegate.increaseImageSize(_:)), "=", [.command, .option])),
+        item(.menuViewFontSizeDecrease, #selector(AppDelegate.decreaseImageSize(_:)), "-", [.command, .option]),
+        .separator(),
+        item(.menuViewFontSizeReset, #selector(AppDelegate.resetImageSize(_:)), "0", [.command, .option])
+      ]),
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "2", [.control]),
@@ -296,6 +303,9 @@ extension AppDelegate {
   @objc func increaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: 1) }
   @objc func decreaseTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.step(by: -1) }
   @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
+  @objc func increaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: 1) }
+  @objc func decreaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: -1) }
+  @objc func resetImageSize(_ sender: Any?) { TranscriptSettings.shared.imageSize = 0 }
   @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
 
   /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
@@ -307,6 +317,10 @@ extension AppDelegate: NSMenuItemValidation {
     if menuItem.action == #selector(closeTabOrWindow(_:)) { return NSApp.keyWindow != nil }
 
     if menuItem.action == #selector(togglePauseAllTriggers(_:)) { menuItem.state = triggers.registry.pausedAll ? .on : .off }
+
+    if menuItem.action == #selector(increaseImageSize(_:)) { return TranscriptSettings.shared.imageSize < TranscriptSettings.imageSizes.upperBound }
+
+    if menuItem.action == #selector(decreaseImageSize(_:)) || menuItem.action == #selector(resetImageSize(_:)) { return TranscriptSettings.shared.imageSize > 0 }
 
     return true
   }

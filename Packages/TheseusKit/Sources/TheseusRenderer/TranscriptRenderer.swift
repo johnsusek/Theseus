@@ -98,7 +98,7 @@ public struct TranscriptRenderer {
       content.append(NSAttributedString(attachment: clock(since, nil)))
       return [line(content)]
     case .tool(let row):
-      return [toolRow(row, inset: inset)]
+      return toolRow(row, inset: inset)
     case .group(let group):
       let content = NSMutableAttributedString()
 
@@ -121,7 +121,8 @@ public struct TranscriptRenderer {
 
       content.append(delta(added: group.added, removed: group.removed))
       content.append(chevron(isOpen: group.isExpanded))
-      return [thumbnails(group.thumbnails, after: content, inset: inset, toggle: group.id)]
+      // An open group's rows show its images, so the group shows them only while closed.
+      return thumbnails(group.isExpanded && TranscriptSettings.shared.imageSize > 0 ? [] : group.thumbnails, after: content, inset: inset, toggle: group.id)
     case .detail(let blocks):
       return detail(blocks, inset: inset)
     case .shell(let command, let output):
@@ -300,7 +301,7 @@ public struct TranscriptRenderer {
   }
 
   /// "Read TerminalView.swift", "Running swift test": a gray verb, what it acted on, line counts, and a chevron.
-  private func toolRow(_ row: ToolRow, inset: CGFloat) -> Paragraph {
+  private func toolRow(_ row: ToolRow, inset: CGFloat) -> [Paragraph] {
     let content = NSMutableAttributedString()
 
     if row.state == .running || row.state == .waiting {
@@ -338,13 +339,13 @@ public struct TranscriptRenderer {
 
     if row.opens { content.append(chevron(isOpen: row.isExpanded)) }
 
-    fitTarget(content, target: NSRange(location: verbEnd + 1, length: targetEnd - verbEnd - 1), width: columnWidth - inset - 32 - (row.thumbnails.isEmpty ? 0 : 120))
-    var paragraph = thumbnails(row.thumbnails, after: content, inset: inset, toggle: row.opens ? row.id : row.agent.map { openAgentPrefix + $0 } ?? row.file.map { openFilePrefix + $0 })
-    paragraph.base[.fitsColumn] = true
+    fitTarget(content, target: NSRange(location: verbEnd + 1, length: targetEnd - verbEnd - 1), width: columnWidth - inset - 32 - (TranscriptSettings.shared.imageSize == 0 ? thumbnailsWidth(min(row.thumbnails.count, 4)) : 0))
+    var paragraphs = thumbnails(row.thumbnails, after: content, inset: inset, toggle: row.opens ? row.id : row.agent.map { openAgentPrefix + $0 } ?? row.file.map { openFilePrefix + $0 })
+    paragraphs[0].base[.fitsColumn] = true
 
-    if !row.tooltip.isEmpty { paragraph.base[.toolTip] = row.tooltip }
+    if !row.tooltip.isEmpty { paragraphs[0].base[.toolTip] = row.tooltip }
 
-    return paragraph
+    return paragraphs
   }
 
   /// Cuts the `target` range of a one-line row from its end, behind an ellipsis, until the row fits in `width`.
@@ -448,10 +449,14 @@ public struct TranscriptRenderer {
     return badge
   }
 
-  /// A row's line with the images its calls returned at the column's right edge.
-  private func thumbnails(_ thumbnails: [Thumbnail], after content: NSMutableAttributedString, inset: CGFloat, toggle: String?) -> Paragraph {
-    guard !thumbnails.isEmpty else { return line(content, indent: inset, toggle: toggle) }
+  /// A row's line with the images its calls returned: up to four small ones at the column's right edge, or at a larger View > Image Size,
+  /// every one on lines of their own under the row.
+  private func thumbnails(_ thumbnails: [Thumbnail], after content: NSMutableAttributedString, inset: CGFloat, toggle: String?) -> [Paragraph] {
+    guard !thumbnails.isEmpty else { return [line(content, indent: inset, toggle: toggle)] }
 
+    guard TranscriptSettings.shared.imageSize == 0 else { return [line(content, indent: inset, toggle: toggle), inlineImages(thumbnails, inset: inset)] }
+
+    let thumbnails = Array(thumbnails.prefix(4))
     let gap = NSAttributedString(string: " ", attributes: secondary)
     content.append(NSAttributedString(string: "\t", attributes: secondary))
 
@@ -462,11 +467,33 @@ public struct TranscriptRenderer {
     }
 
     // A right tab measures a view attachment by its placeholder image, so a left tab starts the images their own width from the edge.
-    let width = CGFloat(thumbnails.count) * TranscriptStyle.thumbnailSize.width + CGFloat(thumbnails.count - 1) * ceil(gap.size().width)
+    let width = thumbnailsWidth(thumbnails.count)
     var paragraph = line(content, indent: inset, toggle: toggle)
     paragraph.restyle { $0.tabStops = [NSTextTab(textAlignment: .left, location: columnWidth - inset - width)] }
     paragraph.base[.fitsColumn] = true
-    return paragraph
+    return [paragraph]
+  }
+
+  /// Images on lines under a row, wrapping at the column's edge.
+  private func inlineImages(_ thumbnails: [Thumbnail], inset: CGFloat) -> Paragraph {
+    let gap = NSAttributedString(string: " ", attributes: secondary)
+    let content = NSMutableAttributedString()
+
+    for (index, thumbnail) in thumbnails.enumerated() {
+      if index > 0 { content.append(gap) }
+
+      content.append(NSAttributedString(attachment: self.thumbnail(thumbnail, TranscriptStyle.inlineImageSize(thumbnail, width: columnWidth - inset - 1))))
+    }
+
+    return Paragraph(content: content, base: [.paragraphStyle: TranscriptStyle.paragraph(before: 6, after: 6, indent: inset, lineSpacing: 6), .font: TranscriptStyle.font, .fitsColumn: true])
+  }
+
+  /// The width `count` thumbnails and the spaces between them take at a row's right edge.
+  private func thumbnailsWidth(_ count: Int) -> CGFloat {
+    guard count > 0 else { return 0 }
+
+    let gap = ceil(NSAttributedString(string: " ", attributes: secondary).size().width)
+    return CGFloat(count) * (TranscriptStyle.thumbnailSize.width + gap) - gap
   }
 
   /// "  +12 -3", or nothing for a call that changed no lines.

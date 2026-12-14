@@ -1,12 +1,15 @@
 import AppKit
 
-/// The transcript's body text size every window draws, kept in UserDefaults and changed from View > Font Size. Views observe `size`;
-/// the fonts made from it are not observed, so rendering text does not tie a caller to this object.
+/// The transcript's body text size and tool call image size every window draws, kept in UserDefaults and changed from the View menu.
+/// Views observe `size` and `imageSize`; the fonts made from them are not observed, so rendering text does not tie a caller to this object.
 @MainActor @Observable
 public final class TranscriptSettings {
   public static let shared = TranscriptSettings()
   public static let defaultSize = 15.0
   private static let key = "TranscriptFontSize"
+  private static let imageSizeKey = "TranscriptImageSize"
+  /// The steps View > Image Size moves through: 0 is thumbnails at a row's edge, the last is images as wide as the column.
+  public static let imageSizes = 0...4
   private static let sizes = 11.0...24.0
   /// A line's height as a multiple of the font size, as CSS's line-height.
   private static let lineHeight = 1.4
@@ -18,6 +21,10 @@ public final class TranscriptSettings {
     }
   }
 
+  public var imageSize = UserDefaults.standard.integer(forKey: imageSizeKey) {
+    didSet { UserDefaults.standard.set(imageSize, forKey: Self.imageSizeKey) }
+  }
+
   @ObservationIgnored private(set) var font = NSFont.systemFont(ofSize: defaultSize)
   @ObservationIgnored private(set) var digits = NSFont.monospacedDigitSystemFont(ofSize: defaultSize, weight: .regular)
   /// The space between lines that gives them `lineHeight`.
@@ -26,6 +33,8 @@ public final class TranscriptSettings {
   private init() { derive() }
 
   public func step(by points: Double) { size = min(max(size + points, Self.sizes.lowerBound), Self.sizes.upperBound) }
+
+  public func stepImages(by steps: Int) { imageSize = min(max(imageSize + steps, Self.imageSizes.lowerBound), Self.imageSizes.upperBound) }
 
   private func derive() {
     font = NSFont.systemFont(ofSize: size)
