@@ -152,6 +152,7 @@ final class TranscriptView: NSView {
     }
     textView.contextItems = { [unowned self] offset in contextItems(at: offset) }
     textView.linkItems = { [unowned self] link in fileOfLink(link).map { fileActions.menuItems(for: [$0], keeping: Self.fileCommands) } ?? [] }
+    textView.fileOfLink = { [unowned self] link in fileOfLink(link) }
     fileActions.quickLook = { [unowned self] urls in textView.quickLook(urls.map { $0 as NSURL }, at: 0) }
     textView.onHover = { [unowned self] offset in
       let element = offset.flatMap { text.element(at: $0) }
