@@ -18,11 +18,21 @@ extension ProjectWindowController {
       return NSAlert(error: error).beginSheetModal(for: window)
     }
 
+    app.triggers.markNoticed(url.path)
     current?.showInViewer(.file(url))
   }
 
   @objc func approveTrigger(_ sender: NSMenuItem) {
-    guard let path = sender.representedObject as? String, let window else { return }
+    guard let path = sender.representedObject as? String else { return }
+
+    approveTrigger(at: path)
+  }
+
+  /// Shows the Triggers list and asks to approve the file at `path`.
+  func approveTrigger(at path: String) {
+    guard let window else { return }
+
+    split.showSidebar(.triggers)
 
     let read: (file: TriggerFile, hash: String)
 

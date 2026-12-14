@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     let files = ProjectFiles(project: project)
     projectFiles[project.path] = files
+    keepCurrent(files) { [unowned self] files in triggers.announceNew(in: files) }
     return files
   }
 
@@ -522,8 +523,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
 }
 
-/// Notifications the model posts with the notify tool, and the ones for dev servers that quit unwatched. Clicking one brings its
-/// conversation or its project's window forward.
+/// Notifications the model posts with the notify tool, the ones for dev servers that quit unwatched, and new trigger files. Clicking
+/// one brings its conversation or its project's window forward, or asks to approve the trigger.
 extension AppDelegate: UNUserNotificationCenterDelegate {
   /// Posts a notification for a server that quit on its own, unless a window showing that project is in front.
   private func announce(_ server: PreviewServers.Run) {
@@ -548,8 +549,14 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
     let id = response.notification.request.content.userInfo["session"] as? String
     let project = response.notification.request.content.userInfo["project"] as? String
+    let trigger = response.notification.request.content.userInfo["trigger"] as? String
 
     await MainActor.run {
+      if let trigger, let project {
+        NSApp.activate()
+        return showProject(at: URL(filePath: project, directoryHint: .isDirectory)).approveTrigger(at: trigger)
+      }
+
       if let project, let host = window(for: URL(filePath: project, directoryHint: .isDirectory)) {
         NSApp.activate()
         return host.window?.makeKeyAndOrderFront(nil) ?? ()

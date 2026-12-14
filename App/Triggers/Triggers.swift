@@ -3,6 +3,7 @@ import Observation
 import ServiceManagement
 import TheseusCore
 import Triggers
+import UserNotifications
 
 /// A trigger file as a project's sidebar lists it.
 struct TriggerItem: Equatable {
@@ -31,6 +32,8 @@ final class Triggers {
   private var revision = 0
   @ObservationIgnored private var cache: [String: (revision: Int, definitions: [ProjectTrigger], items: [TriggerItem])] = [:]
   @ObservationIgnored private let agent = SMAppService.agent(plistName: "net.johnsolo.Theseus.agent.plist")
+  /// Trigger files already announced, so each new one notifies once.
+  @ObservationIgnored private var noticed = Set(UserDefaults.standard.stringArray(forKey: "NoticedTriggers") ?? [])
 
   init(store: TriggerStore = .standard) {
     self.store = store
@@ -101,6 +104,33 @@ final class Triggers {
     if case .schedule(let schedule) = read.file.event { next = schedule.next(after: .now) }
 
     return TriggerItem(path: path, name: read.file.name, file: read.file, state: state, runs: runs, next: next)
+  }
+
+  /// Posts a notification for each readable trigger file in the project that is unapproved and not announced before. Clicking it
+  /// opens the approval sheet.
+  func announceNew(in files: ProjectFiles) {
+    let fresh = (files.triggers ?? []).filter { $0.file != nil && registry.triggers[$0.path] == nil && !noticed.contains($0.path) }
+    guard !fresh.isEmpty else { return }
+
+    fresh.forEach { markNoticed($0.path) }
+
+    Task {
+      let center = UNUserNotificationCenter.current()
+
+      for trigger in fresh {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: .notificationTriggerNew(name: trigger.name))
+        content.subtitle = files.project.lastPathComponent
+        content.sound = .default
+        content.userInfo = ["trigger": trigger.path, "project": files.project.path]
+        try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+      }
+    }
+  }
+
+  func markNoticed(_ path: String) {
+    noticed.insert(path)
+    UserDefaults.standard.set(Array(noticed), forKey: "NoticedTriggers")
   }
 
   /// Approves the file by the hash of its text, so an edit since then leaves it unapproved.

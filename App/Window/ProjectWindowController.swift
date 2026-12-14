@@ -14,7 +14,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   unowned let app: AppDelegate
   let isQuick: Bool
   let servers: WindowServers
-  private let split: ProjectSplitController
+  let split: ProjectSplitController
   private var projectState: ProjectWindowState { split.state }
   /// The conversation on screen, which can trail `current` while a removal picks the next one.
   private weak var shown: ConversationController?

@@ -2256,6 +2256,17 @@
         }
       }
     },
+    "notification.trigger.new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Trigger: %(name)@"
+          }
+        }
+      }
+    },
     "panel.sources": {
       "extractionState": "manual",
       "localizations": {
