@@ -62,7 +62,7 @@ struct BurnChart: View {
         ForEach(curve.windows) { window in
           ForEach(Array(window.points.enumerated()), id: \.offset) { _, point in
             LineMark(x: .value(String(localized: .statsAxisHours), point.hours), y: .value(String(localized: .statsAxisPercent), point.percent), series: .value(String(localized: .statsChartWindow), window.resets.timeIntervalSince1970))
-              .foregroundStyle(window.isCurrent ? Color.accentColor : Color.secondary.opacity(0.35))
+              .foregroundStyle(window.isCurrent ? Color.accentColor : Color(nsColor: .tertiaryLabelColor))
               .lineStyle(StrokeStyle(lineWidth: window.isCurrent ? 2 : 1.5))
               .interpolationMethod(.stepEnd)
           }
@@ -94,7 +94,7 @@ struct BurnChart: View {
 
       HStack(spacing: 14) {
         LegendItem(title: String(localized: .statsChartCurrent), color: .accentColor)
-        LegendItem(title: String(localized: .statsChartEarlier), color: .secondary.opacity(0.5))
+        LegendItem(title: String(localized: .statsChartEarlier), color: Color(nsColor: .tertiaryLabelColor))
 
         if !curve.projection.isEmpty { LegendItem(title: String(localized: .statsChartProjection), color: .accentColor, dashed: true) }
 

@@ -15,12 +15,12 @@ struct PromptPicks: Equatable {
 /// ring, the plan usage gauge and Send or Stop at the trailing edge.
 final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   static let height = 32.0
-  let attach = PromptCircleButton(restFill: 0)
-  let send = PromptCircleButton(restFill: 0.1)
+  let attach = PromptCircleButton()
+  let send = PromptCircleButton(filled: true)
   /// How full the context is. A click opens its popover.
-  let meter = PromptCircleButton(restFill: 0)
+  let meter = PromptCircleButton()
   /// The plan limits drawn by `planGauge`. A click opens their popover.
-  let usage = PromptCircleButton(restFill: 0)
+  let usage = PromptCircleButton()
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuConversationModel)
   private let effort = PromptBar.pullDown(.effort, label: .menuConversationEffort)
@@ -170,19 +170,18 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
   private func showPicks() {
     let picks = picks ?? PromptPicks()
-    let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : .secondaryLabelColor
+    let label: NSColor = isBusy ? .tertiaryLabelColor : .secondaryLabelColor
+    let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : label
 
     title(mode, picks.mode, color: color)
-    title(model, picks.model, color: .secondaryLabelColor)
-    title(effort, picks.effort, color: .secondaryLabelColor)
+    title(model, picks.model, color: label)
+    title(effort, picks.effort, color: label)
     fast.isHidden = !picks.isFast
 
     for control in [mode, model, effort] { control.isEnabled = picks.canPick }
   }
 
-  /// While a turn runs the titles fade; the pull-downs still open.
   private func title(_ popUp: NSPopUpButton, _ title: String?, color: NSColor) {
-    let color = isBusy ? color.withAlphaComponent(0.5) : color
     popUp.isHidden = title == nil
     popUp.contentTintColor = color
     popUp.itemArray.first?.attributedTitle = NSAttributedString(string: title ?? "", attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: color])

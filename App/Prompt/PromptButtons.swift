@@ -1,16 +1,15 @@
 import AppKit
 
-/// A round symbol button for the prompt's row. Its circle darkens on hover and press; `restFill` is the circle's opacity at rest,
-/// zero for a bare symbol.
+/// A round symbol button for the prompt's row. Its circle darkens on hover and press; a `filled` button shows it at rest too.
 final class PromptCircleButton: NSButton {
   static let diameter = 28.0
-  var restFill = 0.0
+  private let filled: Bool
   private var isHovered = false {
     didSet { if isHovered != oldValue { needsDisplay = true } }
   }
 
-  init(restFill: Double) {
-    self.restFill = restFill
+  init(filled: Bool = false) {
+    self.filled = filled
     super.init(frame: .zero)
     isBordered = false
     imagePosition = .imageOnly
@@ -41,18 +40,18 @@ final class PromptCircleButton: NSButton {
   override func mouseExited(with event: NSEvent) { isHovered = false }
 
   override func draw(_ dirtyRect: NSRect) {
-    var fill = restFill
+    var fill: NSColor? = filled ? .quaternarySystemFill : nil
 
     if !isEnabled {
-      fill /= 2
+      fill = filled ? .quinarySystemFill : nil
     } else if isHighlighted {
-      fill = max(fill, 0.1) + 0.16
+      fill = .secondarySystemFill
     } else if isHovered {
-      fill = max(fill, 0.1) + 0.08
+      fill = .tertiarySystemFill
     }
 
-    if fill > 0 {
-      NSColor.labelColor.withAlphaComponent(fill).setFill()
+    if let fill {
+      fill.setFill()
       NSBezierPath(ovalIn: bounds).fill()
     }
 
@@ -83,7 +82,7 @@ final class PromptCirclePullDown: NSPopUpButton {
 
   override func draw(_ dirtyRect: NSRect) {
     if isHovered && isEnabled {
-      NSColor.labelColor.withAlphaComponent(0.18).setFill()
+      NSColor.tertiarySystemFill.setFill()
       NSBezierPath(ovalIn: bounds).fill()
     }
 

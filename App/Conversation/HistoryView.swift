@@ -10,10 +10,10 @@ final class HistoryOutlineView: NSOutlineView {
   var onEscape: () -> Void = {}
   private let titleInset = 28.0
 
-  /// Stripes every other row in a translucent tint.
+  /// Stripes every other row with the system's alternating row color, leaving the space below the last row plain.
   override func drawBackground(inClipRect clipRect: NSRect) {
     let visible = rows(in: clipRect)
-    NSColor.labelColor.withAlphaComponent(0.05).setFill()
+    NSColor.alternatingContentBackgroundColors[1].setFill()
 
     for row in visible.lowerBound..<visible.upperBound where row % 2 == 1 { rect(ofRow: row).fill() }
   }

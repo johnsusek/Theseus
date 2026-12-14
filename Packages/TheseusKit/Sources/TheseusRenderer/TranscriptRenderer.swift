@@ -239,7 +239,7 @@ public struct TranscriptRenderer {
       }
 
       // The last two lines fade into the fold.
-      for (piece, alpha) in zip(pieces.suffix(2), [0.6, 0.25]) { fade(kept[piece.paragraph], in: piece.range, alpha: alpha) }
+      for (piece, color) in zip(pieces.suffix(2), [NSColor.secondaryLabelColor, .tertiaryLabelColor]) { kept[piece.paragraph].addAttribute(.foregroundColor, value: color, range: piece.range) }
 
       lines = kept
       more = TranscriptStyle.text(String(localized: "transcript.showMore", bundle: .module))
@@ -297,15 +297,6 @@ public struct TranscriptRenderer {
     }
 
     return pieces
-  }
-
-  /// Fades the text colors in `range` to `alpha`.
-  private func fade(_ text: NSMutableAttributedString, in range: NSRange, alpha: CGFloat) {
-    guard range.location != NSNotFound else { return }
-
-    text.enumerateAttribute(.foregroundColor, in: range) { value, subrange, _ in
-      text.addAttribute(.foregroundColor, value: (value as? NSColor ?? .labelColor).withAlphaComponent(alpha), range: subrange)
-    }
   }
 
   /// "Read TerminalView.swift", "Running swift test": a gray verb, what it acted on, line counts, and a chevron.
@@ -436,17 +427,14 @@ public struct TranscriptRenderer {
   private func badge(_ finding: ReviewFinding) -> NSAttributedString? {
     var text: String
     var color = NSColor.secondaryLabelColor
-    var fill = NSColor.quaternarySystemFill
 
     switch (finding.outcome, finding.severity) {
     case ("fixed", _):
       text = "Fixed"
       color = .systemGreen
-      fill = color.withAlphaComponent(0.15)
     case (_, "important"):
       text = "Important"
       color = .systemOrange
-      fill = color.withAlphaComponent(0.15)
     case (_, "nit"):
       text = "Nit"
     case (_, "pre_existing"):
@@ -455,7 +443,7 @@ public struct TranscriptRenderer {
       return nil
     }
 
-    let badge = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: color, .inlineCode: fill])
+    let badge = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: color, .inlineCode: true])
     badge.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: badge.length - 1, length: 1))
     return badge
   }

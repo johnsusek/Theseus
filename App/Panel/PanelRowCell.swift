@@ -59,9 +59,9 @@ final class PanelRowCell: NSTableCellView {
     }
 
     icon.image = NSImage(systemSymbolName: iconName, accessibilityDescription: nil)
-    icon.alphaValue = row.isRunning ? 1 : 0.5
+    icon.contentTintColor = row.isRunning ? nil : .tertiaryLabelColor
     name.stringValue = row.name
-    name.alphaValue = icon.alphaValue
+    name.textColor = row.isRunning ? .labelColor : .secondaryLabelColor
     button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
     button.toolTip = title
     toolTip = "\(row.name)\n\(state)"

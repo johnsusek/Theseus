@@ -579,10 +579,10 @@ enum Markdown {
 
   private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
-  /// Web links are blue and links to files gray, each with a fainter underline of its color, as in the desktop app.
+  /// Web links are blue and links to files gray with a fainter gray underline.
   static func linkAttributes(_ link: URL) -> [NSAttributedString.Key: Any] {
-    let color = ["http", "https"].contains(link.scheme) ? NSColor.linkColor : NSColor.secondaryLabelColor
-    return [.link: link, .foregroundColor: color, .underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: color.withAlphaComponent(0.5)]
+    let web = ["http", "https"].contains(link.scheme)
+    return [.link: link, .foregroundColor: web ? NSColor.linkColor : .secondaryLabelColor, .underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: web ? NSColor.linkColor : .tertiaryLabelColor]
   }
 
   private static func inline(_ parsed: AttributedString, runs: [AttributedString.Runs.Run], font: NSFont, color: NSColor) -> NSMutableAttributedString {

@@ -151,8 +151,7 @@ final class DecoratedFragment: NSTextLayoutFragment {
       string.enumerateAttribute(.inlineCode, in: line.characterRange) { value, run, _ in
         guard value != nil, let font = string.attribute(.font, at: run.location, effectiveRange: nil) as? NSFont else { return }
 
-        // A badge carries its own fill.
-        context.setFillColor(((value as? NSColor) ?? .quaternarySystemFill).cgColor)
+        context.setFillColor(NSColor.quaternarySystemFill.cgColor)
 
         let start = line.locationForCharacter(at: run.location).x
         let end = line.locationForCharacter(at: NSMaxRange(run)).x
