@@ -124,9 +124,9 @@ final class SidebarContainer: NSViewController {
   override func loadView() {
     view = NSView()
     picker.trackingMode = .selectOne
-    picker.controlSize = .small
     picker.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
     picker.segmentDistribution = .fillEqually
+    picker.borderShape = .capsule
 
     if #available(macOS 27, *) { picker.role = .tabs }
 
@@ -157,8 +157,9 @@ final class SidebarContainer: NSViewController {
 
     NSLayoutConstraint.activate([
       picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
-      picker.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
-      picker.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
+      picker.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      picker.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 8),
+      picker.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -8),
       lists.topAnchor.constraint(equalTo: picker.bottomAnchor, constant: 8),
       lists.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       lists.trailingAnchor.constraint(equalTo: view.trailingAnchor),
