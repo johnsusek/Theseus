@@ -62,26 +62,12 @@ targets:
   TheseusUI:
     type: library.static
     platform: macOS
-    sources:
-      - path: App
-        includes: &uiSources
-          - Browser/BrowserKeys.swift
-          - Prompt/PromptAttachment.swift
-          - Sidebar/SidebarModel.swift
-          - Conversation/StatusModel.swift
-          - Window/UsageGauge.swift
-          - Window/ListChanges.swift
-          - Viewer/ViewerFileView.swift
-          - Viewer/ViewerMarkdownEditor.swift
-          - Viewer/ViewerMarkdownImages.swift
-          - Viewer/ViewerPlaceholder.swift
-          - Viewer/ViewerQuickLookView.swift
-          - Viewer/ViewerSourceView.swift
-          - Viewer/ViewerTabs.swift
-      - path: App/Components.xcstrings
+    sources: [TheseusUI]
     settings:
       base:
         DEFINES_MODULE: YES
+        DEPLOYMENT_LOCATION: NO
+        UNLOCALIZED_RESOURCES_FOLDER_PATH: TheseusUIResources
         SKIP_INSTALL: YES
     dependencies:
       - package: ClaudeEngine
@@ -103,7 +89,6 @@ targets:
     platform: macOS
     sources:
       - path: App
-        excludes: *uiSources
       # The agent reads its strings from the enclosing app bundle.
       - path: Agent/Agent.xcstrings
       # The trigger agent's launchd plist, which SMAppService registers from the bundle.
@@ -112,6 +97,16 @@ targets:
           copyFiles:
             destination: wrapper
             subpath: Contents/Library/LaunchAgents
+    # The generated symbols resolve the table in the bundle that links TheseusUI.
+    postCompileScripts: &componentResources
+      - name: Copy Components localization
+        inputFiles:
+          - $(BUILT_PRODUCTS_DIR)/TheseusUIResources/en.lproj/Components.strings
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/en.lproj/Components.strings
+        script: |
+          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
     dependencies:
       - target: TheseusUI
       - target: WidgetViews
@@ -243,8 +238,8 @@ targets:
       - path: Tests
       # The transcript helpers the package tests use too.
       - path: Packages/TheseusKit/Tests/TheseusCoreTests/Support.swift
-      - path: App/Components.xcstrings
       - path: DesktopWidgets/Widgets.xcstrings
+    postCompileScripts: *componentResources
     dependencies:
       - target: TheseusUI
       - target: WidgetViews

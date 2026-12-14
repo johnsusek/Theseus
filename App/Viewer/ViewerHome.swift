@@ -53,7 +53,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     collection.isSelectable = true
     collection.allowsMultipleSelection = true
     collection.backgroundColors = [.clear]
-    collection.setAccessibilityLabel(String(localized: .Components.viewerHome))
+    collection.setAccessibilityLabel(ViewerTabs.homeItem.title)
     collection.onDoubleClick = { [unowned self] index in open(entry(at: index)) }
     collection.onOpen = { [unowned self] in
       // The entries are read first, since opening one can rebuild the sections.

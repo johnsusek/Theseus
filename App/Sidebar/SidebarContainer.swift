@@ -62,7 +62,7 @@ enum SidebarKind: Int, CaseIterable {
 
   var title: String {
     switch self {
-    case .sessions: String(localized: .Components.sidebarSessions)
+    case .sessions: String(localized: SidebarSection.sessionsTitle)
     case .files: String(localized: .sidebarFiles)
     case .triggers: String(localized: .sidebarTriggers)
     case .memories: String(localized: .sidebarMemories)

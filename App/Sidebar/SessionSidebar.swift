@@ -71,7 +71,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 
   override func loadView() {
-    outline.configureSidebar(column: "session", for: self, label: String(localized: .Components.sidebarSessions))
+    outline.configureSidebar(column: "session", for: self, label: String(localized: SidebarSection.sessionsTitle))
     outline.backgroundColor = .clear
     // Its effective style follows the sidebar size in System Settings; the delegate sets each row's height.
     outline.rowSizeStyle = .default

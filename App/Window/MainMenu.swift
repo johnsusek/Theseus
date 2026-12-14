@@ -2,6 +2,7 @@ import AppKit
 import Sparkle
 import TheseusCore
 import TheseusRenderer
+import TheseusUI
 
 /// The Conversation menu's submenus, whose items come from the conversation in front.
 enum SessionMenu: Int {
@@ -129,7 +130,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
     menu(.menuView, [
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "1", [.control]),
       .separator(),
-      item(.Components.sidebarSessions, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.rawValue),
+      item(SidebarSection.sessionsTitle, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.rawValue),
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.rawValue),
       item(.sidebarTriggers, #selector(ProjectSplitController.showSidebarKind(_:)), "3", tag: SidebarKind.triggers.rawValue),
       item(.sidebarMemories, #selector(ProjectSplitController.showSidebarKind(_:)), "4", tag: SidebarKind.memories.rawValue),

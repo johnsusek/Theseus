@@ -142,6 +142,7 @@ package func storeSetting(_ value: some Encodable, _ key: String) { UserDefaults
 
 /// A run of sidebar rows under an optional header.
 package struct SidebarSection {
+  package static var sessionsTitle: LocalizedStringResource { .Components.sidebarSessions }
   package let title: String?
   package let sessions: [Session]
 }
@@ -208,7 +209,7 @@ package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: Strin
 
   switch style.grouping {
   case .none:
-    sections.append(SidebarSection(title: pinned.isEmpty ? nil : String(localized: .Components.sidebarSessions), sessions: rest))
+    sections.append(SidebarSection(title: pinned.isEmpty ? nil : String(localized: SidebarSection.sessionsTitle), sessions: rest))
   case .date:
     let today = calendar.startOfDay(for: now)
     let hours = [1, 2, 4, 8]

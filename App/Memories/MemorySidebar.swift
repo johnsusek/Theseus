@@ -125,7 +125,7 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     }
     let menu = NSMenu(title: String(localized: .sidebarSortAndGroup))
     menu.items = [.sectionHeader(title: String(localized: .menuViewSortBy)), item(String(localized: .memoriesOrderName), #selector(sortBy(_:)), Order.name.rawValue), item(String(localized: .memoriesOrderModified), #selector(sortBy(_:)), Order.modified.rawValue), .separator(),
-      .sectionHeader(title: String(localized: .menuViewGroupBy)), item(String(localized: .Components.sidebarGroupingNone), #selector(groupBy(_:)), Grouping.none.rawValue), item(String(localized: .memoriesGroupingType), #selector(groupBy(_:)), Grouping.type.rawValue)]
+      .sectionHeader(title: String(localized: .menuViewGroupBy)), item(SidebarStyle.Grouping.none.title, #selector(groupBy(_:)), Grouping.none.rawValue), item(String(localized: .memoriesGroupingType), #selector(groupBy(_:)), Grouping.type.rawValue)]
     return menu
   }
 
