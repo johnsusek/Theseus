@@ -74,7 +74,7 @@ final class AttachmentTile: NSView, NSDraggingSource {
     setAccessibilityRole(.image)
     setAccessibilityLabel(title)
 
-    remove.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: String(localized: .promptRemoveAttachment))?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .regular).applying(.init(paletteColors: [.white, .black.withAlphaComponent(0.6)])))
+    remove.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: String(localized: .promptRemoveAttachment))?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .regular).applying(.init(paletteColors: [.textBackgroundColor, .secondaryLabelColor])))
     remove.isBordered = false
     remove.imagePosition = .imageOnly
     remove.target = self
