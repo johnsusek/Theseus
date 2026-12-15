@@ -3,7 +3,7 @@ import QuickLookThumbnailing
 import TheseusCore
 
 /// The pictures of a Viewer's items: a page's latest snapshot, or the picture its `preview_start` call returned until the page has
-/// loaded here; a file's Quick Look thumbnail.
+/// loaded here; a file's or an image's Quick Look icon.
 @MainActor
 final class ViewerThumbnails {
   /// Runs when a picture arrives.
@@ -13,6 +13,8 @@ final class ViewerThumbnails {
   private var snapshots: [String: NSImage] = [:]
   private var pictures: [String: (source: String, image: NSImage)] = [:]
   private var files: [String: NSImage] = [:]
+  /// Where each image's file was written for Quick Look, by image id.
+  private var imagePaths: [String: String] = [:]
   private var requested: Set<String> = []
 
   /// The picture as an icon `width` wide for the start page: a file's thumbnail as Quick Look made it, or a card with the
@@ -44,6 +46,13 @@ final class ViewerThumbnails {
       outline.stroke()
       return true
     }
+  }
+
+  /// The image as Quick Look draws it in Finder, the bare image until that arrives or when its file could not be written.
+  func icon(for image: ViewerImage) -> NSImage? {
+    if imagePaths[image.id] == nil { imagePaths[image.id] = image.thumbnail.previewURL(named: image.name)?.path }
+
+    return imagePaths[image.id].flatMap(fileImage) ?? NSImage(data: image.thumbnail.data)
   }
 
   /// Nil while there is none, which draws as a symbol.
@@ -79,7 +88,7 @@ final class ViewerThumbnails {
     onChange()
   }
 
-  /// Quick Look answers with the file's icon first and its thumbnail after. A file that is gone gets neither.
+  /// Quick Look answers with the file's icon first and its framed thumbnail after. A file that is gone gets neither.
   private func fileImage(_ path: String) -> NSImage? {
     if requested.insert(path).inserted { Self.generate(path, for: self) }
 
@@ -89,6 +98,7 @@ final class ViewerThumbnails {
   /// Quick Look calls back on a queue of its own, so the handler is made off the main actor and hops to it.
   private nonisolated static func generate(_ path: String, for thumbnails: ViewerThumbnails) {
     let request = QLThumbnailGenerator.Request(fileAt: URL(filePath: path), size: CGSize(width: 320, height: 240), scale: 2, representationTypes: .all)
+    request.iconMode = true
 
     QLThumbnailGenerator.shared.generateRepresentations(for: request) { [weak thumbnails] representation, _, _ in
       guard let image = representation?.nsImage else { return }

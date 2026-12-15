@@ -34,7 +34,6 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private let flow = NSCollectionViewFlowLayout()
   private var content = ViewerHomeContent()
   private var sections: [(title: String, entries: [Entry])] = []
-  private var pictures: [String: NSImage] = [:]
   let panelControl = QuickLook()
   private var version = -1
   private weak var thumbnails: ViewerThumbnails?
@@ -114,7 +113,6 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     let selected = Set(collection.selectionIndexPaths.filter { sections.indices.contains($0.section) && sections[$0.section].entries.indices.contains($0.item) }.map { key(of: entry(at: $0)) })
     self.content = content
     version = thumbnails.version
-    pictures = pictures.filter { picture in content.images.contains { $0.id == picture.key } }
     sections = [
       (String(localized: .viewerHomeServers), content.servers.map(Entry.server)),
       (String(localized: .viewerHomeFromClaude), content.kept.filter(\.isFromClaude).map(Entry.item)),
@@ -234,10 +232,10 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   }
 
   @objc private func copyImage(_ sender: NSMenuItem) {
-    guard let index = (sender.representedObject as? String).flatMap(indexPath(ofImage:)), case .image(let image) = entry(at: index) else { return }
+    guard let index = (sender.representedObject as? String).flatMap(indexPath(ofImage:)), case .image(let image) = entry(at: index), let picture = NSImage(data: image.thumbnail.data) else { return }
 
     NSPasteboard.general.clearContents()
-    NSPasteboard.general.writeObjects([picture(of: image)])
+    NSPasteboard.general.writeObjects([picture])
   }
 
   /// What Quick Look shows for an entry: a file or an image, not a page.
@@ -255,21 +253,6 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
     collection.selectionIndexPaths = [index]
     panelControl.show(from: collection)
-  }
-
-  private func picture(of image: ViewerImage) -> NSImage {
-    if let picture = pictures[image.id] { return picture }
-
-    let source = NSImage(data: image.thumbnail.data) ?? NSImage(size: NSSize(width: 1, height: 1))
-    // Rounded like the page cards, at a radius that scales with the picture since the cell scales it to the icon size.
-    let picture = NSImage(size: source.size, flipped: false) { rect in
-      let radius = min(rect.width, rect.height) * 0.06
-      NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).addClip()
-      source.draw(in: rect)
-      return true
-    }
-    pictures[image.id] = picture
-    return picture
   }
 
   /// Where an item's icon is while the start page shows, scrolled into view.
@@ -310,7 +293,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     case .server(let server):
       if let thumbnails { cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }
     case .image(let image):
-      cell.show(name: image.name, icon: picture(of: image), toolTip: image.name, settings: settings)
+      if let icon = thumbnails?.icon(for: image) { cell.show(name: image.name, icon: icon, toolTip: image.name, settings: settings) }
     }
   }
 
