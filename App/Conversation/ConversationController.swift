@@ -45,6 +45,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     var session: Session?
     var isShown = false
     var isLoadingHistory = false
+    var showsHistory = false
   }
 
   private let display = Display()
@@ -63,7 +64,20 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   var focusView: NSView { session?.agent == nil ? content.prompt.textView : content.transcript.textView }
   private var isBusy: Bool { session?.isBusyInConversation == true }
 
-  var conversationTitle: String { session?.rowTitle ?? String(localized: .conversationNew) }
+  /// What the breadcrumbs name: History while its page covers the conversation.
+  var conversationTitle: String {
+    if showsHistory { return String(localized: .historyTitle) }
+
+    return session?.rowTitle ?? String(localized: .conversationNew)
+  }
+
+  var showsHistory: Bool {
+    get { display.showsHistory }
+    set {
+      display.showsHistory = newValue
+      content.showsHistory = newValue
+    }
+  }
 
   /// A blank conversation when `session` is nil, which starts its process at once; otherwise that session's conversation.
   init(app: AppDelegate, host: ProjectWindowController, session existing: Session?) {
@@ -121,7 +135,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     content.historyPage.history.onOpen = { [unowned self] picked in
-      content.showsHistory = false
+      showsHistory = false
       app.showConversation(picked)
     }
     content.historyPage.history.outline.onEscape = { [unowned self] in toggleHistory(nil) }
@@ -553,17 +567,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private func watchHistory() {
     historyWatch += 1
     keepCurrent(self) { [generation = historyWatch] controller in
-      guard controller.historyWatch == generation, controller.content.showsHistory else { return }
+      guard controller.historyWatch == generation, controller.showsHistory else { return }
 
       // Subagents list only under their session in the sidebar.
       controller.content.historyPage.history.show(controller.app.workspace.projects.flatMap(\.sessions).filter { $0.agent == nil })
     }
   }
 
-  /// History > Show All History, and the history's Hide History.
+  /// Conversation > Show All History and Hide History, and Esc in the history.
   @objc func toggleHistory(_ sender: Any?) {
-    content.showsHistory.toggle()
-    window?.makeFirstResponder(content.showsHistory ? content.historyPage.history.outline : focusView)
+    showsHistory.toggle()
+    window?.makeFirstResponder(showsHistory ? content.historyPage.history.outline : focusView)
     watchHistory()
   }
 
@@ -631,9 +645,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     case #selector(stopSession(_:)):
       return isBusy
     case #selector(focusPrompt(_:)):
-      return session?.agent == nil && !content.showsHistory
+      return session?.agent == nil && !showsHistory
     case #selector(runSkill(_:)):
-      return session?.agent == nil && session?.owner == nil && !content.showsHistory
+      return session?.agent == nil && session?.owner == nil && !showsHistory
     case #selector(compactConversation(_:)):
       return canCompact
     case #selector(allowRequest(_:)), #selector(denyRequest(_:)):
@@ -642,7 +656,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       menuItem.title = String(localized: isQuestion ? (isAllow ? .conversationMenuAnswer : .conversationMenuSkipQuestion) : (isAllow ? .menuConversationAllow : .menuConversationDeny))
       return content.transcript.oldestRequestKind != nil
     case #selector(toggleHistory(_:)):
-      menuItem.title = String(localized: content.showsHistory ? .conversationMenuHideHistory : .menuConversationShowAllHistory)
+      menuItem.title = String(localized: showsHistory ? .conversationMenuHideHistory : .menuConversationShowAllHistory)
       return true
     default:
       return true
@@ -705,7 +719,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// Scrolls the transcript to a turn and brings the conversation's window forward, for a Viewer item's Show in Conversation.
   func showTurn(_ turn: Int) {
-    content.showsHistory = false
+    showsHistory = false
     content.transcript.showTurn(turn)
     window?.makeKeyAndOrderFront(nil)
   }
@@ -713,7 +727,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// Shows a turn a search found, with `query` in the Find bar, once the history is read.
   func showFound(turn: Int, query: String?) {
     foundTurn = (turn, query)
-    content.showsHistory = false
+    showsHistory = false
     window?.makeKeyAndOrderFront(nil)
     showFoundTurn()
   }
