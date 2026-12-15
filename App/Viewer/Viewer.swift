@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import FolderKit
 import TabKit
 import TheseusCore
 import TheseusUI
@@ -61,6 +62,7 @@ final class Viewer: NSObject {
     conversation.connectSidebar(to: fileActions)
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
+    NotificationCenter.default.addObserver(self, selector: #selector(filesRemoved(_:)), name: FileOperations.itemsRemoved, object: nil)
     syncPins()
     openOnPinned()
   }
@@ -105,6 +107,20 @@ final class Viewer: NSObject {
   /// Shows what the start page lists now, while it is selected.
   @objc func refreshHome() {
     if isOnScreen, tabs.isHomeSelected { viewController.refreshHome() }
+  }
+
+  /// Closes the tabs of files moved to the Trash, and of files inside a trashed folder, unless they hold unsaved edits.
+  @objc private func filesRemoved(_ notification: Notification) {
+    guard let removed = notification.object as? [URL] else { return }
+
+    let paths = removed.map(\.standardizedFileURL.path)
+    let gone = tabs.group.items.map(\.id).filter { id in
+      guard let item = item(id), item.kind == .file, viewController.fileView.dirtyDraftURL(at: URL(filePath: item.address)) == nil else { return false }
+
+      return paths.contains { item.address == $0 || item.address.hasPrefix($0 + "/") }
+    }
+
+    for id in gone { closeTab(id) }
   }
 
   @objc private func pinsChanged() {
