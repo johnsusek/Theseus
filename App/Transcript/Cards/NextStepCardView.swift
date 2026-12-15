@@ -4,7 +4,7 @@ import TheseusCore
 /// The last turn's recap from the model's `wrap_up` call, with its question, where each button sends its title as the reply,
 /// and a close button that folds the card into a question row.
 /// The buttons have no key equivalents, since Return belongs to the prompt field, so none is drawn as the default.
-final class NextStepCardView: NSView, CardContent {
+final class NextStepCardView: RoundedFrame, CardContent {
   private static let padding = 14.0
   private static let spacing = 10.0
   private let recap: NSTextField
@@ -32,7 +32,7 @@ final class NextStepCardView: NSView, CardContent {
     self.reply = reply
     self.close = close
     self.canReply = canReply
-    super.init(frame: .zero)
+    super.init(corner: .card)
 
     recap.font = NSFont.systemFont(ofSize: 13)
     recap.textColor = .secondaryLabelColor
@@ -104,11 +104,5 @@ final class NextStepCardView: NSView, CardContent {
       button.frame = NSRect(origin: NSPoint(x: left, y: top), size: size)
       left += size.width + 8
     }
-  }
-
-  override func draw(_ dirtyRect: NSRect) {
-    let border = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12)
-    NSColor.separatorColor.setStroke()
-    border.stroke()
   }
 }

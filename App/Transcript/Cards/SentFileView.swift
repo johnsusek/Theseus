@@ -3,7 +3,7 @@ import TheseusCore
 
 /// A file SendUserFile attached, drawn like a file in the Finder: its icon, name, kind and size. It drags out as the file itself,
 /// a double-click opens it, and its menu has the transcript's file commands and Copy.
-final class SentFileView: NSView, NSDraggingSource {
+final class SentFileView: RoundedFrame, NSDraggingSource {
   static let size = NSSize(width: 300, height: 48)
 
   private let url: URL
@@ -15,11 +15,8 @@ final class SentFileView: NSView, NSDraggingSource {
     url = URL(filePath: file.path)
     self.menuItems = menuItems
     exists = FileManager.default.fileExists(atPath: file.path)
-    super.init(frame: NSRect(origin: .zero, size: Self.size))
+    super.init(corner: .tile, frame: NSRect(origin: .zero, size: Self.size))
     toolTip = file.path
-    wantsLayer = true
-    layer?.cornerRadius = 8
-    layer?.borderWidth = 0.5
     setAccessibilityElement(true)
     setAccessibilityRole(.button)
     setAccessibilityLabel(url.lastPathComponent)
@@ -56,8 +53,8 @@ final class SentFileView: NSView, NSDraggingSource {
   required init?(coder: NSCoder) { nil }
 
   override func updateLayer() {
+    super.updateLayer()
     layer?.backgroundColor = NSColor.quaternarySystemFill.cgColor
-    layer?.borderColor = NSColor.separatorColor.cgColor
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }

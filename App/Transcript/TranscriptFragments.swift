@@ -147,7 +147,7 @@ final class DecoratedFragment: NSTextLayoutFragment {
         let end = line.locationForCharacter(at: NSMaxRange(run)).x
         let baseline = bounds.minY + line.glyphOrigin.y
         let chip = CGRect(x: bounds.minX + start - Decoration.chipPadding, y: baseline - font.ascender - 1, width: end - start + Decoration.chipPadding, height: font.ascender - font.descender + 2)
-        context.addPath(CGPath(roundedRect: chip, cornerWidth: 4, cornerHeight: 4, transform: nil))
+        context.addPath(CGPath(roundedRect: chip, cornerWidth: Decoration.Corner.chip.rawValue, cornerHeight: Decoration.Corner.chip.rawValue, transform: nil))
         context.fillPath()
       }
     }
@@ -175,7 +175,7 @@ final class DecoratedFragment: NSTextLayoutFragment {
 
   /// The border of an expanded group's list: the top and corners on its first paragraph, the sides on every one, the bottom on its last.
   private func draw(_ box: Decoration.Box, in context: CGContext) {
-    let radius = 10.0
+    let radius = Decoration.Corner.card.rawValue
     let bottom = box.isLast ? boxBottom : column.height
     let slice = CGRect(x: column.minX, y: box.topGap, width: column.width, height: bottom - box.topGap)
     var outline = slice.insetBy(dx: 0.5, dy: 0)

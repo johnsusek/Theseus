@@ -64,11 +64,7 @@ final class AttachmentTile: NSView, NSDraggingSource {
     self.onRemove = onRemove
     super.init(frame: .zero)
     let iconSide = (size * 0.6).rounded()
-    let well = NSView()
-    well.wantsLayer = true
-    well.layer?.cornerRadius = 8
-    well.layer?.masksToBounds = true
-    well.layer?.borderWidth = 0.5
+    let well = RoundedFrame(corner: .tile)
     var title = url?.lastPathComponent ?? String(localized: .promptPastedImage)
 
     if pastedText != nil { title = String(localized: .promptPastedText) }
@@ -147,10 +143,6 @@ final class AttachmentTile: NSView, NSDraggingSource {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("AttachmentTile is built in code") }
-
-  override func updateLayer() { subviews.first?.layer?.borderColor = NSColor.separatorColor.cgColor }
-
-  override var wantsUpdateLayer: Bool { true }
 
   nonisolated override var mouseDownCanMoveWindow: Bool { url == nil }
 

@@ -2,7 +2,7 @@ import AppKit
 import ClaudeEngine
 
 /// An AskUserQuestion request in the transcript: the questions with their options, then Skip and Answer.
-final class QuestionCardView: NSView, CardContent {
+final class QuestionCardView: RoundedFrame, CardContent {
   private let form: QuestionForm
   private let formWidth: NSLayoutConstraint
   private var formTop = NSLayoutConstraint()
@@ -13,7 +13,7 @@ final class QuestionCardView: NSView, CardContent {
     form = QuestionForm(questions, answersOnReturn: false, state: state, decide: decide)
     form.onLeave = leave
     formWidth = form.widthAnchor.constraint(equalToConstant: form.width)
-    super.init(frame: .zero)
+    super.init(corner: .card, tint: .controlAccentColor)
     addSubview(form)
     formTop = form.topAnchor.constraint(equalTo: topAnchor)
     NSLayoutConstraint.activate([formTop, form.leadingAnchor.constraint(equalTo: leadingAnchor), formWidth])
@@ -49,14 +49,5 @@ final class QuestionCardView: NSView, CardContent {
     if formTop.constant != offset { formTop.constant = offset }
 
     super.layout()
-  }
-
-  /// An accent-colored wash and border.
-  override func draw(_ dirtyRect: NSRect) {
-    let outline = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
-    NSColor.controlAccentColor.withAlphaComponent(0.06).setFill()
-    outline.fill()
-    NSColor.controlAccentColor.withAlphaComponent(0.5).setStroke()
-    outline.stroke()
   }
 }

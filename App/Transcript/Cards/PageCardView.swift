@@ -6,14 +6,14 @@ final class PageCardView: NSView, CardContent {
   private static let widest = 420.0
   private static let footer = 44.0
   private static let padding = 14.0
+  private let card = RoundedFrame(corner: .card)
   private let picture = NSView()
+  private let divider = NSBox()
   private let place: NSTextField
   private let button = NSButton(title: String(localized: .cardPageOpen), target: nil, action: nil)
   private let open: () -> Void
   /// The picture's height over its width, at most 3:5 so a tall page shows its top.
   private var shape = 0.0
-
-  override var isFlipped: Bool { true }
 
   init(page: PageCard, open: @escaping () -> Void) {
     place = NSTextField(labelWithString: page.place)
@@ -27,16 +27,17 @@ final class PageCardView: NSView, CardContent {
     button.action = #selector(pressed)
     button.setAccessibilityLabel(String(localized: .cardPageOpenLabel(page: page.place)))
     picture.wantsLayer = true
-    picture.layer?.cornerRadius = 11.5
-    picture.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-    picture.layer?.masksToBounds = true
+    divider.boxType = .separator
 
     if let data = page.thumbnail?.data, let image = NSImage(data: data)?.cgImage(forProposedRect: nil, context: nil, hints: nil), image.width > 0 {
       shape = min(Double(image.height) / Double(image.width), 0.6)
       picture.layer?.contents = image.cropping(to: CGRect(x: 0, y: 0, width: image.width, height: Int(Double(image.width) * shape)))
     }
 
-    for view in [picture, place, button] { addSubview(view) }
+    divider.isHidden = shape == 0
+
+    for view in [picture, divider, place, button] { card.addSubview(view) }
+    addSubview(card)
 
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
@@ -60,18 +61,11 @@ final class PageCardView: NSView, CardContent {
     let size = button.fittingSize
     let textWidth = width - Self.padding * 2 - size.width - 4
 
-    picture.frame = NSRect(x: 0.5, y: 0.5, width: width - 1, height: max(0, top - 0.5))
-    place.frame = NSRect(x: Self.padding, y: top + (Self.footer - 17) / 2, width: textWidth, height: 17)
-    button.frame = NSRect(origin: NSPoint(x: width - Self.padding + 6 - size.width, y: top + (Self.footer - size.height) / 2), size: size)
-  }
-
-  override func draw(_ dirtyRect: NSRect) {
-    let width = cardWidth(in: bounds.width)
-    let top = (width * shape).rounded()
-
-    NSColor.separatorColor.setStroke()
-    NSBezierPath(roundedRect: NSRect(x: 0.5, y: 0.5, width: width - 1, height: bounds.height - 1), xRadius: 12, yRadius: 12).stroke()
-
-    if shape > 0 { NSBezierPath.strokeLine(from: NSPoint(x: 0.5, y: top + 0.5), to: NSPoint(x: width - 0.5, y: top + 0.5)) }
+    // The card's own coordinates run up from its footer.
+    card.frame = NSRect(x: 0, y: 0, width: width, height: bounds.height)
+    picture.frame = NSRect(x: 0, y: Self.footer, width: width, height: top)
+    divider.frame = NSRect(x: 0, y: Self.footer - 1, width: width, height: 1)
+    place.frame = NSRect(x: Self.padding, y: (Self.footer - 17) / 2, width: textWidth, height: 17)
+    button.frame = NSRect(origin: NSPoint(x: width - Self.padding + 6 - size.width, y: (Self.footer - size.height) / 2), size: size)
   }
 }

@@ -206,10 +206,10 @@ public struct TranscriptRenderer {
       guard result.attribute(.inlineCode, at: range.location, effectiveRange: nil) == nil, let link = URL(string: sessionLinkScheme + ":" + (String(match.1).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "")) else { continue }
 
       let chip = NSMutableAttributedString(string: String(match.1), attributes: [.font: TranscriptStyle.font, .foregroundColor: NSColor.labelColor, .inlineCode: true, .link: link])
-      chip.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: chip.length - 1, length: 1))
+      chip.padChip(after: chip.length - 1)
       result.replaceCharacters(in: range, with: chip)
 
-      if range.location > 0 { result.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: range.location - 1, length: 1)) }
+      result.padChip(after: range.location - 1)
     }
 
     return result
@@ -445,7 +445,7 @@ public struct TranscriptRenderer {
     }
 
     let badge = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: color, .inlineCode: true])
-    badge.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: badge.length - 1, length: 1))
+    badge.padChip(after: badge.length - 1)
     return badge
   }
 

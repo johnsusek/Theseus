@@ -130,26 +130,18 @@ final class ClockView: NSTextField {
 }
 
 /// An image a tool call returned or a prompt holds, cropped to fill a small rounded frame, which shows the image larger when clicked.
-final class ThumbnailView: NSView {
+final class ThumbnailView: RoundedFrame {
   private let onClick: () -> Void
 
   init(_ thumbnail: Thumbnail, size: NSSize, onClick: @escaping () -> Void) {
     self.onClick = onClick
-    super.init(frame: NSRect(origin: .zero, size: size))
-    wantsLayer = true
-    layer?.cornerRadius = 4
-    layer?.masksToBounds = true
-    layer?.borderWidth = 0.5
+    super.init(corner: .chip, frame: NSRect(origin: .zero, size: size))
     layer?.contentsGravity = .resizeAspectFill
     layer?.contents = thumbnail.image(fitting: size)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ThumbnailView is built in code") }
-
-  override var wantsUpdateLayer: Bool { true }
-
-  override func updateLayer() { layer?.borderColor = NSColor.separatorColor.cgColor }
 
   override func mouseDown(with event: NSEvent) { onClick() }
 }
@@ -192,7 +184,7 @@ final class ImagePreview: NSObject, QLPreviewItem {
 }
 
 /// An image SendUserFile showed the user, at half its pixel size, fit to at most 520 x 400 points. A click opens Quick Look.
-final class SentImageView: NSView {
+final class SentImageView: RoundedFrame {
   private static let sizes = NSCache<NSString, NSValue>()
   private let path: String
   private let open: (String) -> Void
@@ -225,7 +217,7 @@ final class SentImageView: NSView {
   init(_ image: SentFile, size: NSSize, open: @escaping (String) -> Void) {
     path = image.path
     self.open = open
-    super.init(frame: NSRect(origin: .zero, size: size))
+    super.init(corner: .tile, frame: NSRect(origin: .zero, size: size))
     toolTip = image.path
 
     guard let picture = NSImage(contentsOfFile: image.path) else {
@@ -235,23 +227,17 @@ final class SentImageView: NSView {
       label.textColor = .systemRed
       label.frame = bounds
       addSubview(label)
+      layer?.cornerRadius = 0
+      layer?.borderWidth = 0
       return
     }
 
-    wantsLayer = true
-    layer?.cornerRadius = 8
-    layer?.masksToBounds = true
-    layer?.borderWidth = 0.5
     layer?.contentsGravity = .resizeAspect
     layer?.contents = picture
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SentImageView is built in code") }
-
-  override var wantsUpdateLayer: Bool { true }
-
-  override func updateLayer() { layer?.borderColor = NSColor.separatorColor.cgColor }
 
   override func mouseDown(with event: NSEvent) { open(path) }
 }

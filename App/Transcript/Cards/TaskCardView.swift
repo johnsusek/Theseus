@@ -3,7 +3,7 @@ import TheseusCore
 
 /// The task list in a bordered card: done, in progress with a spinner, waiting on agents or sessions, and not started.
 /// A waiting step says under it how many of its agents still run, and a step handed to a session names it: "engine-images · Done".
-final class TaskCardView: NSView, CardContent {
+final class TaskCardView: RoundedFrame, CardContent {
   private static let padding = 12.0
   private static let rowHeight = 17.0
   private static let noteHeight = 15.0
@@ -14,7 +14,7 @@ final class TaskCardView: NSView, CardContent {
   override var isFlipped: Bool { true }
 
   init(steps: [PlanStep]) {
-    super.init(frame: .zero)
+    super.init(corner: .card)
 
     for step in steps {
       let label = NSTextField(labelWithString: step.title)
@@ -106,11 +106,5 @@ final class TaskCardView: NSView, CardContent {
 
       top += Self.rowSpacing
     }
-  }
-
-  override func draw(_ dirtyRect: NSRect) {
-    let border = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
-    NSColor.separatorColor.setStroke()
-    border.stroke()
   }
 }

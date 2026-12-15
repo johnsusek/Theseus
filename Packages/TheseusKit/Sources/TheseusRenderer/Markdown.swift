@@ -569,10 +569,10 @@ enum Markdown {
       plain(rest[..<match.range.lowerBound])
 
       // Kerning after the character before the span and after its last character makes room for the chip's padding.
-      if result.length > 0 { result.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: result.length - 1, length: 1)) }
+      result.padChip(after: result.length - 1)
 
       let span = NSMutableAttributedString(string: String(match.1), attributes: [.font: NSFont.monospacedSystemFont(ofSize: font.pointSize - 1.5, weight: .regular), .foregroundColor: color, .inlineCode: true])
-      span.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: span.length - 1, length: 1))
+      span.padChip(after: span.length - 1)
       result.append(span)
       rest = rest[match.range.upperBound...]
     }
@@ -622,10 +622,10 @@ enum Markdown {
         attributes[.inlineCode] = true
 
         // Kerning after the character before the span and after its last character makes room for the chip's padding.
-        if result.length > 0, result.attribute(.inlineCode, at: result.length - 1, effectiveRange: nil) == nil { result.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: result.length - 1, length: 1)) }
+        if result.length > 0, result.attribute(.inlineCode, at: result.length - 1, effectiveRange: nil) == nil { result.padChip(after: result.length - 1) }
 
         let span = NSMutableAttributedString(string: text, attributes: attributes)
-        span.addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: span.length - 1, length: 1))
+        span.padChip(after: span.length - 1)
         result.append(span)
         continue
       } else if traits != font.fontDescriptor.symbolicTraits {

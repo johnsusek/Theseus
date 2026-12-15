@@ -7,7 +7,6 @@ public extension NSAttributedString.Key {
   static let decoration = NSAttributedString.Key("Theseus.decoration")
   /// The id a click on the paragraph opens or closes.
   static let toggle = NSAttributedString.Key("Theseus.toggle")
-  /// The color a run has in the main window. Other windows show it gray.
   /// The width of a prompt's widest line, which sets where its bubble starts.
   static let bubbleWidth = NSAttributedString.Key("Theseus.bubbleWidth")
   /// On text laid out for the column's width, such as a table's rows, which is rendered again when the width changes.
@@ -24,14 +23,19 @@ public extension NSAttributedString.Key {
 public struct Decoration: Hashable, Sendable, Codable {
   public static let empty = Decoration()
 
+  /// The corner radii every rounded shape in the transcript picks from: chips and diff lines, tiles and code blocks, cards and bubbles.
+  public enum Corner: CGFloat, Sendable {
+    case chip = 4, tile = 8, card = 12
+  }
+
   public enum Fill: Hashable, Sendable, Codable {
     case bubble, code, added, removed
 
     public var radius: CGFloat {
       switch self {
-      case .bubble: 12
-      case .code: 8
-      case .added, .removed: 6
+      case .bubble: Corner.card.rawValue
+      case .code: Corner.tile.rawValue
+      case .added, .removed: Corner.chip.rawValue
       }
     }
 
@@ -334,5 +338,14 @@ extension Thumbnail {
 
     decodedThumbnails.setObject(DecodedThumbnail(data: data, image: image), forKey: key)
     return image
+  }
+}
+
+extension NSMutableAttributedString {
+  /// Kerning after the character at `location` makes room for an inline chip's padding on that side.
+  func padChip(after location: Int) {
+    guard location >= 0 else { return }
+
+    addAttribute(.kern, value: Decoration.chipPadding, range: NSRange(location: location, length: 1))
   }
 }
