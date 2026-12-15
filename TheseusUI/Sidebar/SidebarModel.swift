@@ -93,17 +93,13 @@ package func sidebarMetrics(_ size: NSTableView.RowSizeStyle) -> (textPoints: Do
   }
 }
 
-/// The list styles, kept in UserDefaults: the session sidebar's, which every window draws apart from its filters, the sessions
-/// popover's own sort, grouping and filters, and the projects popover's.
+/// The session sidebar's style, kept in UserDefaults, which every window draws apart from its filters.
 @MainActor @Observable
 package final class SidebarSettings {
   package static let shared = SidebarSettings()
 
   package var style: SidebarStyle {
     didSet { storeSetting(style, "SidebarStyle") }
-  }
-  package var pickerStyle: SidebarStyle {
-    didSet { storeSetting(pickerStyle, "SessionPickerStyle") }
   }
   package var showsFilterBar = UserDefaults.standard.object(forKey: "ShowsSidebarFilterBar") as? Bool ?? true {
     didSet { UserDefaults.standard.set(showsFilterBar, forKey: "ShowsSidebarFilterBar") }
@@ -112,17 +108,8 @@ package final class SidebarSettings {
   /// it opened them, or the app moves to the background.
   package var readInView: Set<String> = []
 
-  /// The sessions popover draws its rows as the sidebar does.
-  package var shownPickerStyle: SidebarStyle {
-    var shown = pickerStyle
-    shown.showsPrompt = style.showsPrompt
-    shown.responseLines = style.responseLines
-    return shown
-  }
-
   private init() {
     style = storedSetting("SidebarStyle") ?? SidebarStyle()
-    pickerStyle = storedSetting("SessionPickerStyle") ?? SidebarStyle()
   }
 }
 

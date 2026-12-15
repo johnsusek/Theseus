@@ -2344,17 +2344,6 @@
         }
       }
     },
-    "projects.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Projects"
-          }
-        }
-      }
-    },
     "prompt.attach": {
       "extractionState": "manual",
       "localizations": {

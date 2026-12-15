@@ -28,7 +28,7 @@ enum SidebarMenu: CaseIterable {
   }
 }
 
-/// Items for the View menu, the sidebar's bar, the toolbar's sidebar menus and the sessions popover, aimed at the list `commands` changes.
+/// Items for the View menu, the sidebar's bar and the toolbar's sidebar menus, aimed at the sidebar `commands` changes.
 /// With no `commands`, as in the View menu, they reach the front window's sidebar.
 @MainActor
 func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> [NSMenuItem] {
@@ -51,40 +51,31 @@ func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> 
   }
 }
 
-/// Sort, grouping, filter and row commands for one session list: a project window's sidebar, whose filter is its own and the rest
-/// shared by every window, or the sessions popover, which has its own. They apply while a project window is in front.
+/// Sort, grouping, filter and row commands for a project window's sidebar, whose filter and message age are its own and the rest
+/// shared by every window. They apply while a project window is in front.
 @MainActor @Observable
 final class SessionListCommands: NSObject, NSMenuItemValidation {
-  static let picker = SessionListCommands(get: { SidebarSettings.shared.pickerStyle }, set: { SidebarSettings.shared.pickerStyle = $0 })
-  private let get: () -> SidebarStyle
-  private let set: (SidebarStyle) -> Void
+  private let viewSettings: ProjectViewSettings
 
   var query = ""
 
+  /// The shared style with the window's message age.
   var style: SidebarStyle {
-    get { get() }
-    set { set(newValue) }
-  }
-
-  private init(get: @escaping () -> SidebarStyle, set: @escaping (SidebarStyle) -> Void) {
-    self.get = get
-    self.set = set
-  }
-
-  /// A window's sidebar: the shared style with the window's message age.
-  convenience init(sidebar viewSettings: ProjectViewSettings) {
-    self.init(get: {
+    get {
       var style = SidebarSettings.shared.style
       style.messageAge = viewSettings.messageAge
       return style
-    }, set: { style in
-      var shared = style
+    }
+    set {
+      var shared = newValue
       shared.messageAge = nil
-      viewSettings.messageAge = style.messageAge
+      viewSettings.messageAge = newValue.messageAge
 
       if shared != SidebarSettings.shared.style { SidebarSettings.shared.style = shared }
-    })
+    }
   }
+
+  init(sidebar viewSettings: ProjectViewSettings) { self.viewSettings = viewSettings }
 
   @objc func sortSidebar(_ sender: NSMenuItem) {
     guard let order = SidebarStyle.Order(rawValue: sender.tag) else { return }
@@ -151,7 +142,7 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
   }
 }
 
-/// Session commands for the sidebar's selection, its context menu, the sessions popover and the Conversation menu.
+/// Session commands for the sidebar's selection, its context menu and the Conversation menu.
 extension ProjectWindowController: NSMenuItemValidation {
   // MARK: Session commands
 

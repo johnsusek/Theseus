@@ -38,7 +38,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private unowned let host: ProjectWindowController
   private let backMenu = NSMenu()
   private let forwardMenu = NSMenu()
-  private lazy var search = SearchPopover(identifier: .search, host: host)
+  private lazy var search = SearchField(identifier: .search, host: host)
   private lazy var statusSessions = StatusSessionsItem(identifier: .statusSessions, host: host)
   private weak var viewerToggle: NSToolbarItem?
 

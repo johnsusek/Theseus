@@ -3,7 +3,7 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// A section header of a sidebar or list popover; the source list styles its label.
+/// A section header of a sidebar list; the source list styles its label.
 final class SidebarHeaderCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("SidebarHeaderCell")
 
@@ -289,10 +289,8 @@ private func sidebarLabel(_ color: NSColor = .labelColor) -> NSTextField {
 }
 
 /// A row with Mail's separator when the style shows the last response: a hairline under the row from the title's leading edge, left out beside a selected row.
-/// A menu's row is highlighted as `MenuRowView` is.
 final class SidebarRowView: NSTableRowView {
   private let separators: Bool
-  private let isMenu: Bool
 
   override var isSelected: Bool {
     didSet { needsDisplay = true }
@@ -301,14 +299,8 @@ final class SidebarRowView: NSTableRowView {
     didSet { needsDisplay = true }
   }
 
-  override var isEmphasized: Bool {
-    get { isMenu || super.isEmphasized }
-    set { super.isEmphasized = newValue }
-  }
-
-  init(separators: Bool, isMenu: Bool) {
+  init(separators: Bool) {
     self.separators = separators
-    self.isMenu = isMenu
     super.init(frame: .zero)
   }
 

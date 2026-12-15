@@ -43,22 +43,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var chrome: WindowChrome?
   private(set) lazy var searchRun = SearchRun(host: self)
   private let planPopover = ControlPopover()
-  private let projectPopover = ControlPopover()
-  private let sessionPopover = ControlPopover()
-  private lazy var sessionPicker = {
-    let picker = SessionPicker()
-    picker.list.onOpen = { [unowned self] picked in
-      sessionPopover.popover?.close()
-      app.showConversation(picked, in: self)
-    }
-    picker.list.commandTarget = self
-    picker.onNew = { [unowned self] in
-      sessionPopover.popover?.close()
-      newConversation(nil)
-    }
-    picker.onDone = { [unowned self] in sessionPopover.popover?.close() }
-    return picker
-  }()
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   private let shownModel = ShownModel()
   private var sidebarTicker: Timer?
@@ -105,8 +89,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       return views.contains { $0 === responder && !$0.hasMarkedText() }
     }
 
-    projectPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.project.isOpen = false } }
-    sessionPopover.onClose = { [unowned self] in for crumb in chrome?.crumbs ?? [] { crumb.session.isOpen = false } }
     if !isQuick {
       keepCurrent(self) { $0.refreshSidebar() }
       // Relative ages in visible lists and the Viewer's start page move with the clock.
@@ -118,8 +100,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
           self.current?.viewer.refreshHome()
 
           if let container = self.split.container, self.projectState.sidebarKind == .triggers { container.triggers.refreshCells() }
-
-          if self.sessionPopover.popover?.isShown == true { self.refreshSessionPicker() }
         }
       }
     }
@@ -436,46 +416,64 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// Project > Switch Project… and the breadcrumb's project: the projects popover.
+  /// Project > Switch Project… and the breadcrumb's project: every project, a check on this one, then Open Folder.
   @objc func switchProject(_ sender: Any?) {
-    sessionPopover.popover?.close()
-    let picker = ProjectPicker(app: app, current: project)
-
-    projectPopover.open(picker) { popover in
-      picker.onDone = { [weak popover] in popover?.close() }
-      present(popover, at: chrome?.crumbs.map(\.project))
-      picker.trackPress()
-    }
+    let entries = projectEntries(app.workspace.projects, open: app.openProjects, query: "") { FileManager.default.fileExists(atPath: $0.path) }
+    let open = NSMenuItem(title: String(localized: .projectOpen), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "")
+    open.target = app
+    let menu = NSMenu()
+    menu.items = projectItems([entries], current: project, action: #selector(AppDelegate.showProject(_:)), target: app) + [.separator(), open]
+    popUp(menu, at: chrome?.crumbs.map(\.project))
   }
 
-  /// Conversation > Switch Conversation… and the breadcrumb's session: the sessions popover.
+  /// Conversation > Switch Conversation… and the breadcrumb's session: the sessions as the sidebar sorts and groups them, a check on
+  /// the one on screen, then New Conversation.
   @objc func switchSession(_ sender: Any?) {
-    projectPopover.popover?.close()
+    let layout = sidebarLayout(conversationRoots, style: projectState.commands.style, query: "", now: .now)
+    let slots = layout.sections.contains { $0.sessions.contains { StatusMark($0) != nil } } ? 1 : 0
+    let menu = NSMenu()
 
-    sessionPopover.open(sessionPicker) { popover in
-      sessionPicker.prepare(current: current?.session)
-      keepCurrent(popover) { [weak self] popover in
-        guard let self, sessionPopover.popover === popover else { return }
+    for section in layout.sections {
+      if let title = section.title { menu.addItem(.sectionHeader(title: title)) }
 
-        refreshSessionPicker()
+      for session in section.sessions {
+        let mark = StatusMark(session)
+        let item = menu.addItem(withTitle: session.rowTitle, action: #selector(showPickedSession(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = session
+        item.state = session === current?.session ? .on : .off
+        item.toolTip = mark?.title
+        item.image = statusStrip(mark.map { [$0] } ?? [], slots: slots)
+
+        // macOS 27 hides menu item images unless asked to show them.
+        if #available(macOS 27, *), item.image != nil { item.preferredImageVisibility = .visible }
       }
-
-      present(popover, at: chrome?.crumbs.map(\.session))
-      sessionPicker.list.trackPress()
     }
+
+    if !menu.items.isEmpty { menu.addItem(.separator()) }
+
+    menu.addItem(withTitle: String(localized: .conversationNew), action: #selector(newConversation(_:)), keyEquivalent: "").target = self
+    popUp(menu, at: chrome?.crumbs.map(\.session))
   }
 
-  /// Hangs `popover` from the first of `segments` in the toolbar, or from the top middle of the window while none is on screen.
-  private func present(_ popover: NSPopover, at segments: [BreadcrumbSegment]?) {
+  @objc private func showPickedSession(_ sender: NSMenuItem) {
+    guard let session = sender.representedObject as? Session else { return }
+
+    app.showConversation(session, in: self)
+  }
+
+  /// Pulls `menu` down from the first of `segments` in the toolbar, or from the top middle of the window while none is on screen.
+  private func popUp(_ menu: NSMenu, at segments: [BreadcrumbSegment]?) {
     guard let window, let content = window.contentView else { return }
 
-    if let segment = segments?.first(where: { $0.window === window }), window.toolbar?.isVisible == true {
-      segment.isOpen = true
-      popover.show(relativeTo: segment.bounds, of: segment, preferredEdge: segment.isFlipped ? .maxY : .minY)
+    guard let segment = segments?.first(where: { $0.window === window }), window.toolbar?.isVisible == true else {
+      menu.popUp(positioning: nil, at: NSPoint(x: content.bounds.midX, y: window.contentLayoutRect.maxY), in: content)
       return
     }
 
-    popover.show(relativeTo: NSRect(x: content.bounds.midX, y: window.contentLayoutRect.maxY - 1, width: 1, height: 1), of: content, preferredEdge: .minY)
+    segment.isOpen = true
+    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: segment.isFlipped ? segment.bounds.maxY + 4 : -4), in: segment)
+    segment.isOpen = false
   }
 
   /// File > New Window: another window of this project.
@@ -559,10 +557,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     case .memories: container.memories.refreshCells()
     default: break
     }
-  }
-
-  private func refreshSessionPicker() {
-    sessionPicker.show(conversationRoots, style: SidebarSettings.shared.shownPickerStyle)
   }
 
   private var conversationRoots: [Session] {

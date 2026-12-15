@@ -1,12 +1,10 @@
 import AppKit
 import TheseusCore
 
-/// The bar under a sidebar list and atop the list popovers: an optional round + button, a search field that narrows the list to names containing
+/// The bar under a sidebar list: an optional round + button, a search field that narrows the list to names containing
 /// its text, then the filter and sort pull-downs. The filter symbol fills and takes the accent color while a filter is on.
-final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
+final class SidebarFilterBar: NSView {
   var onQuery: (String) -> Void = { _ in }
-  /// Commands typed in the field, such as `moveDown:`; true when the list handled one.
-  var onCommand: (Selector) -> Bool = { _ in false }
   let field = NSSearchField()
   private let filterButton = NSPopUpButton(frame: .zero, pullsDown: true)
   private let sortButton = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -15,16 +13,15 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   private var filterState: () -> (menu: NSMenu, isOn: Bool)? = { nil }
   private var followsFilters = false
 
-  /// `title` and `action` are the + button's, left out for nil; a nil `target` sends the action up the responder chain. The controls
-  /// sit the prompt's margin above the bottom edge, so their bottoms line up with the prompt field's.
-  init(newTitle title: String? = nil, action: Selector? = nil, target: AnyObject? = nil) {
+  /// `title` and `action` are the + button's, left out for nil, sent up the responder chain. The controls sit the prompt's margin
+  /// above the bottom edge, so their bottoms line up with the prompt field's.
+  init(newTitle title: String? = nil, action: Selector? = nil) {
     super.init(frame: .zero)
     field.sendsSearchStringImmediately = true
     field.placeholderString = String(localized: .sidebarFilter)
     field.controlSize = .large
     field.target = self
     field.action = #selector(queryChanged(_:))
-    field.delegate = self
 
     let sortTitle = String(localized: .sidebarSortAndGroup)
     sortButton.toolTip = sortTitle
@@ -48,7 +45,7 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     ])
     guard let title, let action else { return }
 
-    let newButton = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: title) ?? NSImage(), target: target, action: action)
+    let newButton = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: title) ?? NSImage(), target: nil, action: action)
     self.newButton = newButton
     newButton.bezelStyle = .circular
     newButton.controlSize = .large
@@ -108,17 +105,5 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     button.contentTintColor = color
   }
 
-  /// Tab goes from the field through the menus and the + button, then back to the field. For a popover, whose window has no key view
-  /// loop of its own.
-  func loopKeyViews() {
-    var views: [NSView] = [field, filterButton, sortButton]
-
-    if let newButton { views.append(newButton) }
-
-    for (index, view) in views.enumerated() { view.nextKeyView = views[(index + 1) % views.count] }
-  }
-
   @objc private func queryChanged(_ sender: NSSearchField) { onQuery(sender.stringValue) }
-
-  func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool { onCommand(commandSelector) }
 }

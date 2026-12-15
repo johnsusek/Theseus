@@ -1,7 +1,7 @@
 import AppKit
 
 /// The window's place, a toolbar item: the project's folder icon and name, a chevron, then the conversation on screen. Each
-/// half opens its popover and stays lit while it is open. The optional Project and Session items are breadcrumbs that show one half.
+/// half pulls down its menu and stays lit while the menu is open. The optional Project and Session items are breadcrumbs that show one half.
 final class TitleBreadcrumb: NSView {
   let project = BreadcrumbSegment(action: #selector(ProjectWindowController.switchProject(_:)))
   let session = BreadcrumbSegment(action: #selector(ProjectWindowController.switchSession(_:)))
@@ -58,7 +58,7 @@ final class BreadcrumbSegment: NSButton {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("BreadcrumbSegment is built in code") }
 
-  /// Opens on mouse-down, as a pop-up button does, so the popover's rows can take a drag that started here.
+  /// Opens on mouse-down, as a pop-up button does, so the menu can take a drag that started here.
   override func mouseDown(with event: NSEvent) {
     guard isEnabled else { return }
 

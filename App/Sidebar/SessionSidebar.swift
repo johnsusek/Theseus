@@ -42,9 +42,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var isReloading = false
   /// The filter text the rows were last built for. Rows a new filter adds or drops appear at once; others animate.
   private var builtQuery = ""
-  /// Set before the view loads for a popover whose rows act like a menu's items.
-  var isMenu = false
-  private var pointer: PointerSelection?
 
   private var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
 
@@ -71,12 +68,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     }
     outline.menu = NSMenu()
     outline.menu?.delegate = self
-
-    if isMenu {
-      pointer = PointerSelection(outline) { [unowned self] row in
-        if outline.item(atRow: row) is Session { outline.selectRowIndexes([row], byExtendingSelection: false) }
-      }
-    }
 
     let scroll = outline.sidebarScrollView()
     view = scroll
@@ -263,28 +254,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     openSelection()
   }
 
-  /// Moves the selection to the session row `step` rows away, for arrows typed in a filter field.
-  func moveSelection(by step: Int) {
-    let rows = (0..<outline.numberOfRows).filter { outline.item(atRow: $0) is Session }
-
-    guard let first = rows.first, let last = rows.last else { return }
-
-    let index = rows.firstIndex(of: outline.selectedRow).map { $0 + step }
-    let row = index.map { rows[min(max($0, 0), rows.count - 1)] } ?? (step > 0 ? first : last)
-    outline.selectRowIndexes([row], byExtendingSelection: false)
-    outline.scrollRowToVisible(row)
-  }
-
-  /// Lets a drag from the button that opened this list's popover pick a session on release.
-  func trackPress() {
-    trackMenuPress(in: outline, select: { row in
-      if outline.item(atRow: row) is Session { outline.selectRowIndexes([row], byExtendingSelection: false) }
-    }, open: openSelection)
-  }
-
-  /// The height of every row, for a popover that fits them.
-  var rowsHeight: Double { outline.numberOfRows == 0 ? 0 : outline.rect(ofRow: outline.numberOfRows - 1).maxY }
-
   func openSelection() {
     guard outline.numberOfSelectedRows == 1, let session = selectedSessions.first else { return }
 
@@ -369,7 +338,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     return cell
   }
 
-  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: style.responseLines > 0, isMenu: isMenu) : nil }
+  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: style.responseLines > 0) : nil }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
     guard !isReloading else { return }

@@ -189,7 +189,6 @@ final class ControlPopover: NSObject, NSPopoverDelegate {
   private(set) var popover: NSPopover?
   /// The view under the click that opened the popover, nil when a key or menu command opened it.
   private weak var opener: NSView?
-  var onClose: () -> Void = {}
 
   /// Shows `controller` through `show`, or closes the popover when it is open.
   func open(_ controller: NSViewController, show: (NSPopover) -> Void) {
@@ -216,7 +215,6 @@ final class ControlPopover: NSObject, NSPopoverDelegate {
   func popoverDidClose(_ notification: Notification) {
     popover = nil
     opener = nil
-    onClose()
   }
 
   /// The view under the current left click in its window, toolbar included.
