@@ -12,7 +12,7 @@ final class ConversationView: NSView {
   private let backdrop = NSBox()
   /// How far the prompt field sits above the bottom edge.
   static let promptMargin = 8.0
-  private let dropFrame = NSBox()
+  private let dropRing = DropRing()
   var showsHistory: Bool {
     get { !historyPage.isHidden }
     set {
@@ -29,15 +29,11 @@ final class ConversationView: NSView {
     backdrop.boxType = .custom
     backdrop.borderWidth = 0
     backdrop.fillColor = .windowBackgroundColor
-    dropFrame.boxType = .custom
-    dropFrame.borderWidth = 2
-    dropFrame.cornerRadius = 12
-    dropFrame.borderColor = .controlAccentColor
-    dropFrame.isHidden = true
+    dropRing.isHidden = true
     showsHistory = false
     registerForDraggedTypes([.fileURL, .png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier)])
 
-    for view in [transcript, prompt, backdrop, historyPage, dropFrame] {
+    for view in [transcript, prompt, backdrop, historyPage, dropRing] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -60,10 +56,10 @@ final class ConversationView: NSView {
       historyPage.leadingAnchor.constraint(equalTo: leadingAnchor),
       historyPage.trailingAnchor.constraint(equalTo: trailingAnchor),
       historyPage.bottomAnchor.constraint(equalTo: bottomAnchor),
-      dropFrame.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor, constant: 4),
-      dropFrame.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
-      dropFrame.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-      dropFrame.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4)
+      dropRing.topAnchor.constraint(equalTo: prompt.topAnchor, constant: -DropRing.outset),
+      dropRing.leadingAnchor.constraint(equalTo: prompt.leadingAnchor, constant: -DropRing.outset),
+      dropRing.trailingAnchor.constraint(equalTo: prompt.trailingAnchor, constant: DropRing.outset),
+      dropRing.bottomAnchor.constraint(equalTo: prompt.bottomAnchor, constant: DropRing.outset)
     ])
   }
 
@@ -75,13 +71,13 @@ final class ConversationView: NSView {
   /// Files and images dropped anywhere in the conversation attach to the draft.
   override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
     let accepts = takesDrops && PromptAttachment.canRead(sender.draggingPasteboard)
-    dropFrame.isHidden = !accepts
+    dropRing.isHidden = !accepts
     return accepts ? .copy : []
   }
 
-  override func draggingExited(_ sender: (any NSDraggingInfo)?) { dropFrame.isHidden = true }
+  override func draggingExited(_ sender: (any NSDraggingInfo)?) { dropRing.isHidden = true }
 
-  override func draggingEnded(_ sender: any NSDraggingInfo) { dropFrame.isHidden = true }
+  override func draggingEnded(_ sender: any NSDraggingInfo) { dropRing.isHidden = true }
 
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
     let attachments = PromptAttachment.read(from: sender.draggingPasteboard, textWins: false)
@@ -96,5 +92,18 @@ final class ConversationView: NSView {
   override func layout() {
     super.layout()
     transcript.bottomInset = prompt.isHidden ? 0 : prompt.frame.height + Self.promptMargin
+  }
+}
+
+/// The system focus ring around the prompt field while a drop would attach to the draft. The view reaches past the field so the ring,
+/// which draws outside its shape, is not clipped.
+private final class DropRing: NSView {
+  static let outset = 4.0
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  override func draw(_ dirtyRect: NSRect) {
+    NSFocusRingPlacement.only.set()
+    NSBezierPath(roundedRect: bounds.insetBy(dx: Self.outset, dy: Self.outset), xRadius: PromptField.cornerRadius, yRadius: PromptField.cornerRadius).fill()
   }
 }

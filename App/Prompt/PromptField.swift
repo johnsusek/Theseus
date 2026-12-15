@@ -11,6 +11,7 @@ final class PromptField: NSView, NSTextViewDelegate {
   var onSend: () -> Void = {}
   var onStop: () -> Void = {}
   var onDraftChange: (String) -> Void = { _ in }
+  static let cornerRadius = 20.0
 
   /// A turn is running, so an empty draft turns Send into Stop.
   var isBusy = false {
@@ -124,7 +125,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     bar.send.target = self
     bar.send.action = #selector(pressSend)
 
-    glass.cornerRadius = 20
+    glass.cornerRadius = Self.cornerRadius
     glass.contentView = content
     glass.translatesAutoresizingMaskIntoConstraints = false
     addSubview(glass)
