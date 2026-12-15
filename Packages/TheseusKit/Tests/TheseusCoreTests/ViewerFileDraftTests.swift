@@ -87,6 +87,34 @@ struct ViewerFileDraftTests {
     }
   }
 
+  @Test func mergesAnExternalWriteToOtherLinesIntoADraft() throws {
+    try withFolder { folder in
+      let file = folder.appending(path: "notes.md")
+      try Data("# Title\n\nfirst\n\nsecond\n".utf8).write(to: file)
+      let draft = try ViewerFileDraft(contentsOf: file)
+      draft.text = "# Title\n\nfirst, edited here\n\nsecond\n"
+      try Data("# Title\n\nfirst\n\nsecond\nthird from agent\n".utf8).write(to: file, options: .atomic)
+
+      #expect(try draft.refreshFromDisk())
+      #expect(draft.text == "# Title\n\nfirst, edited here\n\nsecond\nthird from agent\n")
+      #expect(draft.isDirty)
+
+      try draft.save()
+      #expect(try Data(contentsOf: file) == Data("# Title\n\nfirst, edited here\n\nsecond\nthird from agent\n".utf8))
+    }
+  }
+
+  @Test func mergesOnlyWhenTheSidesTouchDifferentLines() {
+    let base = "one\ntwo\nthree\nfour\n"
+
+    #expect(mergeText(base: base, ours: "ONE\ntwo\nthree\nfour\n", theirs: "one\ntwo\nthree\nFOUR\n") == "ONE\ntwo\nthree\nFOUR\n")
+    #expect(mergeText(base: base, ours: "one\ntwo\nthree\n", theirs: "zero\none\ntwo\nthree\nfour\n") == "zero\none\ntwo\nthree\n")
+    #expect(mergeText(base: base, ours: "one\nTWO\nthree\nfour\n", theirs: "one\nTWO\nthree\nfour\nfive\n") == "one\nTWO\nthree\nfour\nfive\n")
+    #expect(mergeText(base: base, ours: "one\nTWO\nthree\nfour\n", theirs: "one\n2\nthree\nfour\n") == nil)
+    #expect(mergeText(base: base, ours: "one\nTWO\nthree\nfour\n", theirs: "one\ntwo\nTHREE\nfour\n") == nil)
+    #expect(mergeText(base: base, ours: "one\nmine\ntwo\nthree\nfour\n", theirs: "one\ntheirs\ntwo\nthree\nfour\n") == nil)
+  }
+
   @Test func keepsBothVersionsWhenAnExternalWriteConflictsWithADraft() throws {
     try withFolder { folder in
       let file = folder.appending(path: "notes.txt")

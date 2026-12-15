@@ -103,14 +103,15 @@ public final class ViewerFileDraft {
     baseline = Snapshot(destination: destination, identity: savedIdentity, bytes: bytes, text: text)
   }
 
+  /// Takes a disk change into the draft, merging it with unsaved edits when the two touch different lines.
   @discardableResult
   public func refreshFromDisk() throws -> Bool {
     let current = try currentSnapshot()
     guard !baseline.matches(current) else { return false }
-    guard !isDirty else { throw Failure.changedOnDisk }
+    guard let merged = isDirty ? mergeText(base: baseline.text, ours: text, theirs: current.text) : current.text else { throw Failure.changedOnDisk }
 
     baseline = current
-    text = current.text
+    text = merged
     return true
   }
 
