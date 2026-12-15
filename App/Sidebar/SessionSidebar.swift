@@ -35,8 +35,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   /// The sessions under each header, and the subsessions under each session.
   private var nested: [ObjectIdentifier: [Session]] = [:]
   private var headers: [String: SidebarHeader] = [:]
-  /// Parents the user closed, by session id; every other parent opens when the rows are rebuilt.
-  private var collapsed: Set<String> = []
+  /// Parents the user opened, by session id; every other parent stays closed when the rows are rebuilt.
+  private var expanded: Set<String> = []
   /// Section titles the user closed.
   private var collapsedSections: Set<String> = []
   private var isReloading = false
@@ -158,12 +158,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if !resized.isEmpty { outline.noteHeightOfRows(withIndexesChanged: resized) }
   }
 
-  /// Opens every header and parent among `items` and below them, except the ones the user closed.
+  /// Opens every header among `items` except the ones the user closed, and the conversations the user opened.
   private func expand(_ items: [AnyObject]) {
     for item in items {
       guard let shown = nested[ObjectIdentifier(item)] else { continue }
 
-      if let session = item as? Session, collapsed.contains(session.id) { continue }
+      if let session = item as? Session, !expanded.contains(session.id) { continue }
 
       if let header = item as? SidebarHeader, collapsedSections.contains(header.title) { continue }
 
@@ -343,7 +343,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard !isReloading else { return }
 
     let item = notification.userInfo?["NSObject"]
-    if let session = item as? Session { collapsed.remove(session.id) }
+    if let session = item as? Session { expanded.insert(session.id) }
     if let header = item as? SidebarHeader { collapsedSections.remove(header.title) }
   }
 
@@ -351,7 +351,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard !isReloading else { return }
 
     let item = notification.userInfo?["NSObject"]
-    if let session = item as? Session { collapsed.insert(session.id) }
+    if let session = item as? Session { expanded.remove(session.id) }
     if let header = item as? SidebarHeader { collapsedSections.insert(header.title) }
   }
 }
