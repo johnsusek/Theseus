@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a conversation's Viewer keeps across launches: its visibility, what the user opened, and its tabs.
+/// What a conversation's Viewer keeps across launches: what the user opened, and its tabs.
 public struct ViewerState: Codable, Equatable, Sendable {
   public var opened: [ViewerEntry] = []
   /// The open tabs in order, the start page's by its id alone.
@@ -8,14 +8,12 @@ public struct ViewerState: Codable, Equatable, Sendable {
   /// Local addresses and titles for project tabs that differ from where they were pinned.
   public var places: [ViewerEntry]?
   public var selection: String?
-  public var isShown: Bool?
 
-  public init(opened: [ViewerEntry] = [], tabs: [ViewerEntry] = [], places: [ViewerEntry]? = nil, selection: String? = nil, isShown: Bool? = nil) {
+  public init(opened: [ViewerEntry] = [], tabs: [ViewerEntry] = [], places: [ViewerEntry]? = nil, selection: String? = nil) {
     self.opened = opened
     self.tabs = tabs
     self.places = places
     self.selection = selection
-    self.isShown = isShown
   }
 }
 
@@ -94,15 +92,6 @@ public final class ViewerStore {
       scheduleWrite(.states)
       NotificationCenter.default.post(name: Self.tabsChanged, object: self)
     }
-  }
-
-  public func setShown(_ shown: Bool, for session: String) {
-    var state = states[session] ?? ViewerState()
-    guard shown != (state.isShown ?? false) else { return }
-
-    state.isShown = shown
-    states[session] = state
-    scheduleWrite(.states)
   }
 
   private func scheduleWrite(_ change: PendingWrite) {

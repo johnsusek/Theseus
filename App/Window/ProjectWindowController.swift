@@ -10,6 +10,7 @@ import WebKit
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private static let stacksViewerKey = "StacksViewer"
+  private static let showsViewerKey = "ShowsViewer"
   var project: URL { projectState.project }
   unowned let app: AppDelegate
   let isQuick: Bool
@@ -30,6 +31,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       split.slot.viewerSplit.isStacked = newValue
       chrome?.showViewerLayout()
     }
+  }
+  /// The Viewer shows in this window, whichever conversation is on screen. A new window starts as the last one set it.
+  var showsViewer = UserDefaults.standard.bool(forKey: ProjectWindowController.showsViewerKey) {
+    didSet { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
   }
   var files: FileSidebar? { split.container?.files }
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
@@ -383,13 +388,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     return true
   }
 
-  /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus. Its Viewer opens or
-  /// stays closed as the conversation on screen had it.
+  /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus.
   @objc func newConversation(_ sender: Any?) {
-    let showsViewer = current?.viewer.wantsShown
     let conversation = projectState.conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
-
-    if let showsViewer, conversation !== current { conversation.viewer.wantsShown = showsViewer }
 
     show(conversation)
     window?.makeFirstResponder(conversation.focusView)

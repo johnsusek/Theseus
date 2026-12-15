@@ -8,10 +8,16 @@ extension Viewer {
   /// The view for the window's right panel, while the Viewer is shown attached.
   var attachedController: ViewerViewController? { isPlaced && wantsShown ? viewController : nil }
 
-  /// Brings the Viewer on screen where it was last kept, without taking the keyboard. A conversation off screen, such as one whose
-  /// browser tools run in the background, has it shown when it comes on screen.
+  /// Opens the window's Viewer without taking the keyboard. A conversation off screen, such as one whose browser tools run in the
+  /// background, opens it when it comes on screen.
   func show() {
-    wantsShown = true
+    guard conversation.isShown else {
+      opensWhenShown = true
+      return
+    }
+
+    conversation.host.showsViewer = true
+    place()
   }
 
   /// A Viewer that held the keyboard hands it back to the prompt.
@@ -20,7 +26,11 @@ extension Viewer {
 
     if let responder = window?.firstResponder as? NSView, responder.isDescendant(of: viewController.view), window === conversation.window { window?.makeFirstResponder(conversation.focusView) }
 
-    wantsShown = false
+    opensWhenShown = false
+    guard conversation.isShown else { return }
+
+    conversation.host.showsViewer = false
+    place()
   }
 
   /// Puts the view where it belongs now. Runs when the Viewer shows or hides, and when its conversation comes on screen or leaves it.
@@ -29,6 +39,11 @@ extension Viewer {
     guard !isClosed else { return }
 
     let isCurrent = conversation.isShown
+
+    if opensWhenShown, isCurrent {
+      opensWhenShown = false
+      conversation.host.showsViewer = true
+    }
 
     if wantsShown, isCurrent {
       isPlaced = true

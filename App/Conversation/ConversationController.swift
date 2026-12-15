@@ -168,7 +168,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     if let session { discard(session) }
 
     display.session = nil
-    if generation > 0 { viewer.resetPendingVisibility() }
 
     loggedIssues = 0
     generation += 1
@@ -188,7 +187,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         guard !isClosed, self.generation == generation else { return }
 
         display.session = session
-        viewer.savePendingVisibility(for: session.id)
 
         if display.isShown { app.workspace.retainHistory(session) } else { releaseHistory(session) }
 

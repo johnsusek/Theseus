@@ -44,18 +44,7 @@ struct ViewerStoreTests {
     await store.flush()
 
     let reloaded = ViewerStore(directory: folder)
-    #expect(reloaded["first"]?.isShown == nil)
-    #expect(reloaded["first"]?.tabs == [tab])
-    reloaded.setShown(true, for: "first")
-    #expect(reloaded["first"]?.isShown == true)
-    await reloaded.flush()
-
-    let shown = ViewerStore(directory: folder)
-    #expect(shown["first"] == ViewerState(opened: [tab], tabs: [tab], selection: tab.id, isShown: true))
-    #expect(shown["second"]?.isShown == nil)
-    shown.setShown(false, for: "first")
-    await shown.flush()
-
-    #expect(ViewerStore(directory: folder)["first"]?.isShown == false)
+    #expect(reloaded["first"] == ViewerState(opened: [tab], tabs: [tab], selection: tab.id))
+    #expect(reloaded["second"]?.tabs == [tab])
   }
 }

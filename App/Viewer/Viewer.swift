@@ -25,7 +25,8 @@ final class Viewer: NSObject {
   unowned let conversation: ConversationController
   private let store: ViewerStore
   private var sessionId: String?
-  private var pendingVisibility: Bool?
+  /// Claude showed something while the conversation was off screen, so the window's Viewer opens when it comes on screen.
+  var opensWhenShown = false
   private var followedRevision: Int?
   /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the conversation first loads.
   private var sentCalls: Set<String>?
@@ -33,23 +34,8 @@ final class Viewer: NSObject {
   var isPlaced = false
   private(set) var isClosed = false
 
-  /// Whether the Viewer shows, kept for its session across launches. Setting it places the Viewer.
-  var wantsShown: Bool {
-    get {
-      guard let id = conversation.session?.id else { return pendingVisibility ?? false }
-
-      return store[id]?.isShown ?? false
-    }
-    set {
-      if let id = conversation.session?.id {
-        store.setShown(newValue, for: id)
-      } else {
-        pendingVisibility = newValue
-      }
-
-      place()
-    }
-  }
+  /// Whether the window shows its Viewer, for every conversation in it.
+  var wantsShown: Bool { conversation.host.showsViewer }
 
   /// The line a file link asked for, scrolled to once its file shows.
   var revealing: (id: String, line: Int)?
@@ -213,15 +199,6 @@ final class Viewer: NSObject {
 
   // MARK: Session
 
-  func resetPendingVisibility() { pendingVisibility = nil }
-
-  func savePendingVisibility(for id: String) {
-    guard let pendingVisibility else { return }
-
-    store.setShown(pendingVisibility, for: id)
-    resetPendingVisibility()
-  }
-
   /// Takes the conversation's state whenever it changes. A turn's end frees the pages its tools used.
   func follow(_ session: Session, isBusy: Bool) {
     let changedSession = session.id != sessionId
@@ -318,7 +295,7 @@ final class Viewer: NSObject {
       return place
     }
 
-    store[sessionId] = ViewerState(opened: itemHistory.opened, tabs: entries, places: places.isEmpty ? nil : places, selection: tabs.selection, isShown: store[sessionId]?.isShown)
+    store[sessionId] = ViewerState(opened: itemHistory.opened, tabs: entries, places: places.isEmpty ? nil : places, selection: tabs.selection)
   }
 
   func isPinned(_ id: String) -> Bool { store.pinned(in: conversation.project).contains { $0.id == id } }
