@@ -415,13 +415,27 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// Project > Switch Project… and the breadcrumb's project: every project, a check on this one, then Open Folder.
+  /// Project > Switch Project… and the breadcrumb's project: every project under Today, Yesterday, Previous 7 Days and Older by last activity, a check on this one, then Open Folder.
   @objc func switchProject(_ sender: Any?) {
     let entries = projectEntries(app.workspace.projects, open: app.openProjects, query: "") { FileManager.default.fileExists(atPath: $0.path) }
-    let open = NSMenuItem(title: String(localized: .projectOpen), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "")
-    open.target = app
+    let slots = entries.contains { $0.waiting > 0 } ? 1 : 0
+    let calendar = Calendar.current
+    let today = calendar.startOfDay(for: .now)
+    let starts = [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
+    let titles = [String(localized: .projectSectionToday), String(localized: .projectSectionYesterday), String(localized: .projectSectionPreviousWeek), String(localized: .projectSectionOlder)]
     let menu = NSMenu()
-    menu.items = projectItems([entries], current: project, action: #selector(AppDelegate.showProject(_:)), target: app) + [.separator(), open]
+
+    for (index, title) in titles.enumerated() {
+      let group = entries.filter { entry in starts.firstIndex { entry.lastActive >= $0 } == index }
+      guard !group.isEmpty else { continue }
+
+      menu.addItem(.sectionHeader(title: title))
+      projectItems([group], current: project, action: #selector(AppDelegate.showProject(_:)), target: app, slots: slots).forEach(menu.addItem)
+    }
+
+    if !menu.items.isEmpty { menu.addItem(.separator()) }
+
+    menu.addItem(withTitle: String(localized: .projectOpen), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "").target = app
     popUp(menu, at: chrome?.crumbs.map(\.project))
   }
 
