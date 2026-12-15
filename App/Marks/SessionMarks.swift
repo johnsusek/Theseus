@@ -29,8 +29,8 @@ extension SessionMark {
     let tint = status.color
 
     switch self {
-    case .waiting: return Mark(symbol: "questionmark.circle", tint: tint, label: status.title)
-    case .failed: return Mark(symbol: "xmark.circle", tint: tint, label: status.title)
+    case .waiting: return Mark(symbol: "questionmark.circle.fill", tint: tint, label: status.title)
+    case .failed: return Mark(symbol: "xmark.circle.fill", tint: tint, label: status.title)
     case .unread: return .dot(tint, label: status.title)
     case .streaming: return Mark(symbol: "ellipsis.circle", tint: tint, motion: .continuous, label: status.title)
     case .tasks(let done, let total): return Mark(symbol: "ellipsis.circle", tint: tint, value: fraction, draws: true, label: String(localized: .markTasksDone(done: done.formatted(), total: total.formatted())))
