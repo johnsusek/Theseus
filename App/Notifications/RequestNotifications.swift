@@ -1,0 +1,155 @@
+import AppKit
+import ClaudeEngine
+import ClaudeWorkspace
+import TheseusCore
+import UserNotifications
+
+/// Posts a notification for each permission request, question and `wrap_up` question a running session waits on, with buttons and a
+/// reply field that answer it from the banner, and withdraws it once it is answered anywhere. Plan approvals get none.
+@MainActor final class RequestNotifications {
+  private static let permissionCategory = "request.permission"
+  private static let replyAction = "reply"
+  private static let allowAction = "allow"
+  private static let denyAction = "deny"
+  private static let choicePrefix = "choice."
+  private static let reply = UNTextInputNotificationAction(identifier: replyAction, title: String(localized: .notificationActionReply), options: [], textInputButtonTitle: String(localized: .promptSend), textInputPlaceholder: String(localized: .conversationPlaceholderReply))
+
+  private let workspace: Workspace
+  /// Identifiers of the notifications posted and not yet withdrawn.
+  private var posted: Set<String> = []
+  /// Last turns seen running, so a `wrap_up` question posts only for a turn that ends while Theseus watches it.
+  private var runningTurns: Set<String> = []
+  private var categories: [String: UNNotificationCategory] = [:]
+
+  init(workspace: Workspace) {
+    self.workspace = workspace
+    let allow = UNNotificationAction(identifier: Self.allowAction, title: String(localized: .requestAllow))
+    let deny = UNNotificationAction(identifier: Self.denyAction, title: String(localized: .requestDeny))
+    categories[Self.permissionCategory] = UNNotificationCategory(identifier: Self.permissionCategory, actions: [allow, deny, Self.reply], intentIdentifiers: [])
+  }
+
+  func start() {
+    keepCurrent(self) { notifications in notifications.update() }
+  }
+
+  private func update() {
+    var current: Set<String> = []
+
+    for session in workspace.projects.flatMap(\.sessions) {
+      guard let live = session.live, live.isRunning else { continue }
+
+      for request in live.pendingPermissions where RequestKind(request) != .plan {
+        let id = "request.\(request.requestId)"
+        current.insert(id)
+
+        if !posted.contains(id) { post(request, in: session, id: id) }
+      }
+
+      guard let turn = session.transcript.turns.last else { continue }
+
+      let key = "ask.\(session.id).\(turn.id)"
+
+      if turn.status == .running {
+        runningTurns.insert(key)
+        continue
+      }
+
+      guard runningTurns.remove(key) != nil || posted.contains(key), let step = nextStep(of: turn, in: session.transcript), let ask = step.ask else { continue }
+
+      current.insert(key)
+
+      if !posted.contains(key) { post(title: ask, body: step.recap, choices: step.actions, in: session, id: key, request: nil) }
+    }
+
+    let stale = posted.subtracting(current)
+    guard !stale.isEmpty else { return }
+
+    posted.subtract(stale)
+    UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: Array(stale))
+  }
+
+  private func post(_ request: PermissionRequest, in session: Session, id: String) {
+    guard RequestKind(request) == .question else {
+      let projectName = (session.project?.path ?? session.workingDirectory).lastPathComponent
+      return post(title: requestSummary(request, projectName: projectName), body: "", choices: nil, in: session, id: id, request: request)
+    }
+
+    let questions = request.questions
+    // A form of several questions takes only a reply, as the prompt field answers it.
+    let choices = questions.count == 1 ? questions[0].options.map(\.label) : []
+    post(title: questions.first?.question ?? "", body: "", choices: choices, in: session, id: id, request: request)
+  }
+
+  /// `choices` nil gives the permission buttons; otherwise one button per choice, then the reply field.
+  private func post(title: String, body: String, choices: [String]?, in session: Session, id: String, request: PermissionRequest?) {
+    posted.insert(id)
+
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.subtitle = session.title ?? ""
+    content.body = body
+    content.sound = .default
+    content.categoryIdentifier = choices.map(category) ?? Self.permissionCategory
+    content.userInfo = ["session": session.id, "request": request?.requestId ?? "", "choices": choices ?? []]
+
+    Task { [categories = Set(categories.values)] in
+      let center = UNUserNotificationCenter.current()
+      center.setNotificationCategories(categories)
+
+      do {
+        // Reading the categories back waits for the set to land, or the first notification of a new category shows no buttons.
+        _ = await center.notificationCategories()
+        try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+      } catch {
+        log.error("Request notification not posted: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+  }
+
+  /// The category for a set of button titles, registered on first use.
+  private func category(_ choices: [String]) -> String {
+    let id = "request.choices." + choices.joined(separator: "\u{1F}")
+    guard categories[id] == nil else { return id }
+
+    let buttons = choices.enumerated().map { index, title in UNNotificationAction(identifier: Self.choicePrefix + "\(index)", title: title) }
+    categories[id] = UNNotificationCategory(identifier: id, actions: buttons + [Self.reply], intentIdentifiers: [])
+    return id
+  }
+
+  /// Answers from a notification's button or reply field. A request answered meanwhile in the window is left as it is.
+  func answer(action: String, session id: String, request requestId: String, choices: [String], reply: String?) {
+    guard let session = workspace.session(id) else { return }
+
+    let text = action.hasPrefix(Self.choicePrefix) ? Int(action.dropFirst(Self.choicePrefix.count)).flatMap { choices.indices.contains($0) ? choices[$0] : nil } : reply
+    let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+    guard !requestId.isEmpty else {
+      guard !trimmed.isEmpty else { return }
+
+      return send(trimmed, to: session)
+    }
+
+    guard let live = session.live, let request = live.pendingPermissions.first(where: { $0.requestId == requestId }) else { return }
+
+    if action == Self.allowAction || action == Self.denyAction { return session.answerPermission(request, allow: action == Self.allowAction) }
+
+    guard !trimmed.isEmpty else { return }
+
+    if RequestKind(request) == .permission { return live.respond(to: request, with: .deny(message: "The user denied this request and said: \(trimmed)")) }
+
+    let questions = request.questions
+    live.respond(to: request, with: questions.count == 1 ? .answer([questions[0].question: trimmed], to: request) : .deny(message: ownWordsPrefix + trimmed))
+  }
+
+  /// Sends a reply to a `wrap_up` question as the next prompt, as the card's buttons do.
+  private func send(_ text: String, to session: Session) {
+    Task {
+      do {
+        let live = try await workspace.open(session, configure: GeneralSettings.configureLaunch)
+        try await live.send(text)
+      } catch {
+        log.error("Reply to \(session.id, privacy: .public) not sent: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+  }
+}

@@ -7,6 +7,16 @@ import Foundation
 private let wrapUpToolNames: Set = [wrapUpToolName, "mcp__ccd_turn__wrap_up"]
 private let unshownToolNames = wrapUpToolNames.union([planToolName])
 
+/// The turn's last `wrap_up` call, read as its recap, question and reply buttons.
+public func nextStep(of turn: Turn, in transcript: Transcript) -> NextStep? {
+  let wrapUp = turn.items.reversed().lazy.compactMap { item -> ToolCall? in
+    guard case .toolCall(let callId) = item.content else { return nil }
+    return transcript.toolCall(callId).flatMap { wrapUpToolNames.contains($0.name) ? $0 : nil }
+  }.first
+
+  return wrapUp.map { NextStep(input: $0.input) }
+}
+
 extension TranscriptBuilder {
   enum Entry {
     case reply(id: String, text: String)
@@ -61,12 +71,7 @@ extension TranscriptBuilder {
       built.elements.insert(promptElement, at: 0)
     }
 
-    let wrapUp = turn.items.reversed().lazy.compactMap { item -> ToolCall? in
-      guard case .toolCall(let callId) = item.content else { return nil }
-      return context.transcript.toolCall(callId).flatMap { wrapUpToolNames.contains($0.name) ? $0 : nil }
-    }.first
-
-    let step = wrapUp.map { NextStep(input: $0.input) }
+    let step = nextStep(of: turn, in: context.transcript)
     // No box for a recap that leaves the user nothing to answer, as in the desktop app; the closing message says the rest.
     let hasCard = step?.ask != nil || step?.actions.isEmpty == false
 

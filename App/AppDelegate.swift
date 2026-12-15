@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var statusBadge = WorkspaceStatusBadge(workspace: workspace)
   private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
   private(set) lazy var viewerStore = ViewerStore(directory: workspace.recordsURL.deletingLastPathComponent())
+  private(set) lazy var requestNotifications = RequestNotifications(workspace: workspace)
   let localArtifacts = LocalArtifacts()
   let triggers = Triggers()
   private var projectFiles: [String: ProjectFiles] = [:]
@@ -84,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session) }
     triggers.start()
+    requestNotifications.start()
 
     keepCurrent(self) { app in
       let paths = app.workspace.projects.map(\.path) + app.openProjects
@@ -513,8 +515,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
 }
 
-/// Notifications the model posts with the notify tool, the ones for dev servers that quit unwatched, and new trigger files. Clicking
-/// one brings its conversation or its project's window forward, or asks to approve the trigger.
+/// Notifications the model posts with the notify tool, the ones for dev servers that quit unwatched, new trigger files, and requests a
+/// session waits on. Clicking one brings its conversation or its project's window forward, or asks to approve the trigger; a request's
+/// buttons and reply field answer it without bringing Theseus forward.
 extension AppDelegate: UNUserNotificationCenterDelegate {
   /// Posts a notification for a server that quit on its own, unless a window showing that project is in front.
   private func announce(_ server: PreviewServers.Run) {
@@ -541,9 +544,18 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
   }
 
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-    let id = response.notification.request.content.userInfo["session"] as? String
-    let project = response.notification.request.content.userInfo["project"] as? String
-    let trigger = response.notification.request.content.userInfo["trigger"] as? String
+    let userInfo = response.notification.request.content.userInfo
+    let id = userInfo["session"] as? String
+    let project = userInfo["project"] as? String
+    let trigger = userInfo["trigger"] as? String
+    let action = response.actionIdentifier
+    let reply = (response as? UNTextInputNotificationResponse)?.userText
+
+    if action != UNNotificationDefaultActionIdentifier, action != UNNotificationDismissActionIdentifier, let id {
+      let request = userInfo["request"] as? String ?? ""
+      let choices = userInfo["choices"] as? [String] ?? []
+      return await MainActor.run { requestNotifications.answer(action: action, session: id, request: request, choices: choices, reply: reply) }
+    }
 
     await MainActor.run {
       if let trigger, let project {

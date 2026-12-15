@@ -2234,6 +2234,17 @@
         }
       }
     },
+    "notification.action.reply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply"
+          }
+        }
+      }
+    },
     "notification.resume.failed": {
       "extractionState": "manual",
       "localizations": {
