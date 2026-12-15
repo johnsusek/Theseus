@@ -201,7 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
       }
 
-      let overlay = showQuitOverlay()
+      let sheet = showQuitSheet()
       async let servers: Void = previewServers.stopForQuit(grace: .seconds(1.5))
 
       await withTaskGroup(of: Void.self) { group in
@@ -215,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
       sender.reply(toApplicationShouldTerminate: true)
       // Kept until the reply, which exits the app.
-      withExtendedLifetime(overlay) {}
+      withExtendedLifetime(sheet) {}
     }
 
     return .terminateLater
