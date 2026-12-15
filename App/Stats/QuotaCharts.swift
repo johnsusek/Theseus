@@ -12,30 +12,8 @@ struct ChartPlaceholder: View {
   }
 }
 
-/// A color swatch and a name, for legends the charts draw themselves.
-struct LegendItem: View {
-  let title: String
-  let color: Color
-  var dashed = false
-
-  var body: some View {
-    HStack(spacing: 5) {
-      Path { path in
-        path.move(to: CGPoint(x: 0, y: 4))
-        path.addLine(to: CGPoint(x: 16, y: 4))
-      }
-      .stroke(color, style: StrokeStyle(lineWidth: 2, dash: dashed ? [3, 3] : []))
-      .frame(width: 16, height: 8)
-
-      Text(title)
-    }
-    .font(.caption)
-    .foregroundStyle(.secondary)
-  }
-}
-
 /// A weekly limit's percent against hours into its window: earlier windows muted, the current one in the accent color and its pace
-/// dashed out to 100% or the reset. Hovering reads the current window and the earlier windows' average at that hour.
+/// dashed out to 100% or the reset. Hovering reads the current window and the earlier windows' average at that hour under the chart.
 struct BurnChart: View {
   let curve: BurnCurve
   @State private var hovered: Double?
@@ -43,6 +21,11 @@ struct BurnChart: View {
   private var current: BurnCurve.Window? { curve.windows.last { $0.isCurrent } }
   private var earlier: [BurnCurve.Window] { curve.windows.filter { !$0.isCurrent } }
   private var start: Date { (current ?? curve.windows.last).map { $0.resets.addingTimeInterval(-7 * 86400) } ?? .now }
+  private var seriesTitle: String { String(localized: .statsChartWindow) }
+  private var currentTitle: String { String(localized: .statsChartCurrent) }
+  private var earlierTitle: String { String(localized: .statsChartEarlier) }
+  private var projectionTitle: String { String(localized: .statsChartProjection) }
+  private var legend: [String] { [currentTitle, earlierTitle] + (curve.projection.isEmpty ? [] : [projectionTitle]) }
 
   /// The percent a window had reached by `hours`, holding each reading until the next.
   private func percent(_ window: BurnCurve.Window, at hours: Double) -> Double? {
@@ -61,25 +44,24 @@ struct BurnChart: View {
 
         ForEach(curve.windows) { window in
           ForEach(Array(window.points.enumerated()), id: \.offset) { _, point in
-            LineMark(x: .value(String(localized: .statsAxisHours), point.hours), y: .value(String(localized: .statsAxisPercent), point.percent), series: .value(String(localized: .statsChartWindow), window.resets.timeIntervalSince1970))
-              .foregroundStyle(window.isCurrent ? Color.accentColor : Color(nsColor: .tertiaryLabelColor))
-              .lineStyle(StrokeStyle(lineWidth: window.isCurrent ? 2 : 1.5))
+            LineMark(x: .value(String(localized: .statsAxisHours), point.hours), y: .value(String(localized: .statsAxisPercent), point.percent), series: .value(seriesTitle, window.resets.timeIntervalSince1970))
+              .foregroundStyle(by: .value(seriesTitle, window.isCurrent ? currentTitle : earlierTitle))
+              .lineStyle(by: .value(seriesTitle, window.isCurrent ? currentTitle : earlierTitle))
               .interpolationMethod(.stepEnd)
           }
         }
 
         ForEach(Array(curve.projection.enumerated()), id: \.offset) { _, point in
-          LineMark(x: .value(String(localized: .statsAxisHours), point.hours), y: .value(String(localized: .statsAxisPercent), point.percent), series: .value(String(localized: .statsChartWindow), "projection"))
-            .foregroundStyle(Color.accentColor)
-            .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
+          LineMark(x: .value(String(localized: .statsAxisHours), point.hours), y: .value(String(localized: .statsAxisPercent), point.percent), series: .value(seriesTitle, "projection"))
+            .foregroundStyle(by: .value(seriesTitle, projectionTitle))
+            .lineStyle(by: .value(seriesTitle, projectionTitle))
         }
 
-        if let hovered {
-          RuleMark(x: .value(String(localized: .statsAxisHours), hovered))
-            .foregroundStyle(.tertiary)
-            .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) { readout(hovered) }
-        }
+        if let hovered { RuleMark(x: .value(String(localized: .statsAxisHours), hovered)).foregroundStyle(.tertiary) }
       }
+      .chartForegroundStyleScale(domain: legend, range: Array([Color.accentColor, Color(nsColor: .tertiaryLabelColor), Color.accentColor].prefix(legend.count)))
+      .chartLineStyleScale(domain: legend, range: Array([StrokeStyle(lineWidth: 2), StrokeStyle(lineWidth: 1.5), StrokeStyle(lineWidth: 2, dash: [4, 4])].prefix(legend.count)))
+      .chartLegend(position: .bottom, alignment: .leading)
       .chartXScale(domain: 0...168)
       .chartYScale(domain: 0...100)
       .chartXAxis {
@@ -92,36 +74,30 @@ struct BurnChart: View {
       .chartXSelection(value: $hovered)
       .frame(height: 170)
 
-      HStack(spacing: 14) {
-        LegendItem(title: String(localized: .statsChartCurrent), color: .accentColor)
-        LegendItem(title: String(localized: .statsChartEarlier), color: Color(nsColor: .tertiaryLabelColor))
-
-        if !curve.projection.isEmpty { LegendItem(title: String(localized: .statsChartProjection), color: .accentColor, dashed: true) }
-
-        Spacer()
-
-        if let runsOut = curve.runsOut { Text(.statsChartRunsOut(time: runsOut.formatted(.dateTime.weekday(.abbreviated).hour().minute()))).font(.caption).foregroundStyle(.secondary) }
-      }
+      readout
     }
     .accessibilityElement(children: .contain)
   }
 
-  private func readout(_ hours: Double) -> some View {
-    let earlierValues = earlier.compactMap { percent($0, at: hours) }
-    let average = earlierValues.isEmpty ? nil : earlierValues.reduce(0, +) / Double(earlierValues.count)
+  /// The hovered hour's values, or when the limit runs out while nothing is hovered. A space keeps the line's height when it has neither.
+  private var readout: some View {
+    HStack(spacing: 12) {
+      if let hovered {
+        let earlierValues = earlier.compactMap { percent($0, at: hovered) }
 
-    return VStack(alignment: .leading, spacing: 2) {
-      Text(start.addingTimeInterval(hours * 3600).formatted(.dateTime.weekday(.abbreviated).hour()))
-        .foregroundStyle(.secondary)
+        Text(start.addingTimeInterval(hovered * 3600).formatted(.dateTime.weekday(.abbreviated).hour()))
 
-      if let value = current.flatMap({ percent($0, at: hours) }) { Text(.statsReadoutCurrent(percent: StatsTables.points(value))) }
+        if let value = current.flatMap({ percent($0, at: hovered) }) { Text(.statsReadoutCurrent(percent: StatsTables.points(value))).foregroundStyle(.primary) }
 
-      if let average { Text(.statsReadoutEarlier(percent: StatsTables.points(average))).foregroundStyle(.secondary) }
+        if !earlierValues.isEmpty { Text(.statsReadoutEarlier(percent: StatsTables.points(earlierValues.reduce(0, +) / Double(earlierValues.count)))) }
+      } else if let runsOut = curve.runsOut {
+        Text(.statsChartRunsOut(time: runsOut.formatted(.dateTime.weekday(.abbreviated).hour().minute())))
+      } else {
+        Text(verbatim: " ")
+      }
     }
     .font(.caption.monospacedDigit())
-    .padding(6)
-    .background(.background, in: RoundedRectangle(cornerRadius: 6))
-    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+    .foregroundStyle(.secondary)
   }
 }
 

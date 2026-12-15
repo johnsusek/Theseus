@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// Daily points stacked by series, with a readout for the hovered day.
+/// Daily points stacked by series, with the hovered day's values under the chart.
 struct DailyQuotaChart: View {
   struct Series {
     let title: String
@@ -21,20 +21,19 @@ struct DailyQuotaChart: View {
   @State private var hovered: Date?
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      chart
+      readout
+    }
+  }
+
+  private var chart: some View {
     Chart {
       ForEach(days) { day in
         ForEach(series.indices, id: \.self) { index in
           BarMark(x: .value(String(localized: .statsAxisDay), day.date, unit: .day), y: .value(String(localized: .statsColumnShare), day.points[index]))
             .foregroundStyle(by: .value(seriesTitle, series[index].title))
         }
-      }
-
-      if let hovered, let day = days.first(where: { Calendar.current.isDate($0.date, inSameDayAs: hovered) }) {
-        RuleMark(x: .value(String(localized: .statsAxisDay), day.date, unit: .day))
-          .foregroundStyle(.clear)
-          .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-            readout(day)
-          }
       }
     }
     .chartForegroundStyleScale(domain: series.map(\.title), range: series.map(\.color))
@@ -49,23 +48,23 @@ struct DailyQuotaChart: View {
     .frame(height: 190)
   }
 
-  private func readout(_ day: Day) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(day.date.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(.secondary)
+  /// A space keeps the line's height while no day is hovered.
+  private var readout: some View {
+    HStack(spacing: 12) {
+      if let hovered, let day = days.first(where: { Calendar.current.isDate($0.date, inSameDayAs: hovered) }) {
+        Text(day.date.formatted(date: .abbreviated, time: .omitted))
 
-      ForEach(series.indices, id: \.self) { index in
-        HStack(spacing: 4) {
-          Circle().fill(series[index].color).frame(width: 6, height: 6)
-          Text(series[index].title)
-          Spacer(minLength: 8)
-          Text(StatsTables.points(day.points[index]))
+        ForEach(series.indices, id: \.self) { index in
+          HStack(spacing: 4) {
+            Text(series[index].title)
+            Text(StatsTables.points(day.points[index])).foregroundStyle(.primary)
+          }
         }
+      } else {
+        Text(verbatim: " ")
       }
     }
     .font(.caption.monospacedDigit())
-    .frame(width: 170)
-    .padding(6)
-    .background(.background, in: RoundedRectangle(cornerRadius: 6))
-    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+    .foregroundStyle(.secondary)
   }
 }
