@@ -32,8 +32,8 @@ final class TextCellView: NSTableCellView {
 
 /// A session's status mark, or a group's symbol, in a fixed slot so titles beside it line up.
 private final class RowStatusMark: NSView {
-  private let mark = NSImageView()
-  private let dot = NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular)
+  private let mark = StatusDot()
+
   init() {
     super.init(frame: .zero)
     translatesAutoresizingMaskIntoConstraints = false
@@ -54,17 +54,11 @@ private final class RowStatusMark: NSView {
   /// A session passes its mark; a group passes a symbol instead.
   func show(_ status: StatusMark?, symbol: String? = nil) {
     guard let status else {
-      mark.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-      mark.symbolConfiguration = nil
-      mark.contentTintColor = .secondaryLabelColor
-      mark.toolTip = nil
+      if let symbol { mark.show(.secondaryLabelColor, label: nil, symbol: symbol) } else { mark.show(nil, label: nil) }
       return
     }
 
-    mark.image = NSImage(systemSymbolName: status.symbol, accessibilityDescription: status.title)
-    mark.symbolConfiguration = status == .failed ? nil : dot
-    mark.contentTintColor = status.color
-    mark.toolTip = status.title
+    mark.show(status.color, label: status.title, symbol: status.symbol)
   }
 }
 

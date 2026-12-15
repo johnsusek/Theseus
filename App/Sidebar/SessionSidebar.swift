@@ -114,6 +114,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     rowSize = size
     builtQuery = query
     outline.titleLine = (SidebarCell.top(style, size), SidebarCell.lineHeight(style, size))
+    outline.gridStyleMask = style.responseLines > 0 ? .solidHorizontalGridLineMask : []
     isReloading = true
 
     if animates {
@@ -337,8 +338,6 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     cell.show(session, style: style, size: rowSize)
     return cell
   }
-
-  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { item is Session ? SidebarRowView(separators: style.responseLines > 0) : nil }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
     guard !isReloading else { return }

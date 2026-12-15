@@ -235,8 +235,7 @@ final class ProjectInfoSidebar: NSViewController, NSOutlineViewDataSource, NSOut
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
     guard let row = item as? InfoRow, !row.isHeader else { return 26 }
 
-    let height = sidebarMetrics(outlineView.effectiveRowSizeStyle).rowHeight
-    return row.caption == nil ? height : height + 12
+    return row.caption == nil ? outlineView.rowHeight : outlineView.rowHeight + 12
   }
 
   func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? InfoRow)?.title }

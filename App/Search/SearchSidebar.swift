@@ -194,13 +194,18 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
     guard let item = item as? Item, let run else { return nil }
 
+    if case .header(let title) = item.kind {
+      let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
+      cell.textField?.stringValue = title
+      return cell
+    }
+
     let identifier = NSUserInterfaceItemIdentifier("searchListRow")
     let cell = outlineView.makeView(withIdentifier: identifier, owner: nil) as? SearchResultCell ?? SearchResultCell(identifier)
     let size = NSFont.systemFontSize
 
     switch item.kind {
-    case .header(let title):
-      cell.show(icon: nil, title: NSAttributedString(string: title, attributes: [.font: NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor]), detail: "")
+    case .header: break
     case .result(let group):
       let title = group.title.split(whereSeparator: \.isNewline).first.map(String.init) ?? group.title
       let count = group.turns.count > 1 ? String(localized: .searchTurns(count: group.turns.count)) : nil

@@ -253,7 +253,7 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
     guard item is MemoryRow else { return 26 }
 
-    return sidebarMetrics(outlineView.effectiveRowSizeStyle).rowHeight + 12
+    return outlineView.rowHeight + 12
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {

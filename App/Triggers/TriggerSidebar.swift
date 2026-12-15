@@ -184,8 +184,7 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { (item as? TriggerRow).map { !$0.item.runs.isEmpty } ?? false }
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
-    let height = sidebarMetrics(outlineView.effectiveRowSizeStyle).rowHeight
-    return item is TriggerRow ? height + 12 : height
+    item is TriggerRow ? outlineView.rowHeight + 12 : outlineView.rowHeight
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {

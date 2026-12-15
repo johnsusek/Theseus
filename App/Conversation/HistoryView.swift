@@ -4,32 +4,9 @@ import ClaudeWorkspace
 import TheseusCore
 
 /// Return opens the selected session, or opens or closes the selected day. Esc leaves the history.
-/// Rows run edge to edge with the chevron near the left edge, and sessions line up with their day instead of indenting under it.
 final class HistoryOutlineView: NSOutlineView {
   var onReturn: () -> Void = {}
   var onEscape: () -> Void = {}
-  private let titleInset = 28.0
-
-  /// Stripes every other row with the system's alternating row color, leaving the space below the last row plain.
-  override func drawBackground(inClipRect clipRect: NSRect) {
-    let visible = rows(in: clipRect)
-    NSColor.alternatingContentBackgroundColors[1].setFill()
-
-    for row in visible.lowerBound..<visible.upperBound where row % 2 == 1 { rect(ofRow: row).fill() }
-  }
-
-  override func frameOfOutlineCell(atRow row: Int) -> NSRect {
-    var frame = super.frameOfOutlineCell(atRow: row)
-    frame.origin.x = 8
-    return frame
-  }
-
-  override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {
-    let frame = super.frameOfCell(atColumn: column, row: row)
-    guard column == 0 else { return frame }
-
-    return NSRect(x: titleInset, y: frame.minY, width: frame.maxX - titleInset, height: frame.height)
-  }
 
   override func keyDown(with event: NSEvent) {
     // Return and Enter.
@@ -98,7 +75,8 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     outline.outlineTableColumn = outline.tableColumns.first
     outline.headerView = nil
     outline.style = .plain
-    outline.backgroundColor = .clear
+    outline.usesAlternatingRowBackgroundColors = true
+    outline.indentationPerLevel = 0
     outline.rowHeight = 26
     outline.dataSource = self
     outline.delegate = self

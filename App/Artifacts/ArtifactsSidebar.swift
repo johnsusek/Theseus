@@ -37,6 +37,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
   override func loadView() {
     outline.configureSidebar(column: "artifact", for: self, label: String(localized: .sidebarArtifacts))
     outline.backgroundColor = .clear
+    outline.rowSizeStyle = .default
     empty.textColor = .secondaryLabelColor
     empty.alignment = .center
     empty.isHidden = all?.isEmpty != true
@@ -107,7 +108,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
   func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { false }
 
-  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { 40 }
+  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { outlineView.rowHeight + 12 }
 
   func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? ArtifactRow)?.artifact.manifest.name }
 

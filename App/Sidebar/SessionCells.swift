@@ -24,17 +24,6 @@ final class SidebarHeaderCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("SidebarHeaderCell is built in code") }
 }
 
-/// The dot before a session's name, tinted by its status.
-@MainActor private let statusDotImage: NSImage = {
-  let image = NSImage(size: NSSize(width: 6, height: 6), flipped: false) { rect in
-    NSColor.black.setFill()
-    NSBezierPath(ovalIn: rect).fill()
-    return true
-  }
-  image.isTemplate = true
-  return image
-}()
-
 /// A session's row. The style picks its parts: the title after its status dot, with a worktree symbol beside it, then the
 /// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height.
 final class SidebarCell: NSTableCellView {
@@ -46,10 +35,7 @@ final class SidebarCell: NSTableCellView {
     return cache
   }()
   let title = sidebarLabel()
-  /// The status dot, a tinted view over the title's indented first line: a label draws a text attachment in its text color.
-  private let dot = NSImageView()
-  /// The title's first-line indent, the dot's room.
-  private var titleIndent = 0.0
+  private let dot = StatusDot()
   private let worktree = NSImageView()
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
@@ -68,11 +54,6 @@ final class SidebarCell: NSTableCellView {
     }
   }
 
-  /// Update the title when the row's selection changes.
-  override var backgroundStyle: NSView.BackgroundStyle {
-    didSet { showTitle() }
-  }
-
   override var isFlipped: Bool { true }
 
   init() {
@@ -85,7 +66,6 @@ final class SidebarCell: NSTableCellView {
     title.lineBreakMode = .byTruncatingTail
     prompt.maximumNumberOfLines = 1
     prompt.lineBreakMode = .byTruncatingTail
-    dot.wantsLayer = true
 
     for view in [title, dot, worktree, prompt, preview] { addSubview(view) }
   }
@@ -176,14 +156,12 @@ final class SidebarCell: NSTableCellView {
     let trailing = bounds.width - 4
     var top = Self.top(style, size)
     let titleRight = trailing - (worktree.isHidden ? 0 : 15)
-    // A label's fitting width leaves out the first line's indent, which makes room for the dot.
-    let titleWidth = isRenaming ? titleRight - leading : min(ceil(title.fittingSize.width + titleIndent), titleRight - leading)
+    let dotWidth = dot.isHidden ? 0 : dot.intrinsicContentSize.width
+    let titleLeft = dot.isHidden ? leading : leading + dotWidth + 4
+    let titleWidth = isRenaming ? titleRight - titleLeft : min(ceil(title.fittingSize.width), titleRight - titleLeft)
 
-    title.frame = NSRect(x: leading, y: top, width: max(0, titleWidth), height: lineHeight)
-    let font = title.font ?? .systemFont(ofSize: style.textPoints(size))
-    let baseline = top + (lineHeight - font.ascender + font.descender) / 2 + font.ascender
-    let dotSize = dot.image?.size ?? .zero
-    dot.frame = NSRect(x: leading, y: round(baseline - font.capHeight / 2 - dotSize.height / 2), width: dotSize.width, height: dotSize.height)
+    dot.frame = NSRect(x: leading, y: top, width: dotWidth, height: lineHeight)
+    title.frame = NSRect(x: titleLeft, y: top, width: max(0, titleWidth), height: lineHeight)
     worktree.frame = NSRect(x: title.frame.maxX + 3, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
     top += title.frame.height + 2
 
@@ -224,18 +202,15 @@ final class SidebarCell: NSTableCellView {
   private func showTitle() {
     guard let session else { return }
 
-    if isRenaming {
-      dot.isHidden = true
-      title.attributedStringValue = NSAttributedString(string: session.rowTitle, attributes: [.font: title.font ?? .systemFont(ofSize: style.textPoints(size)), .foregroundColor: NSColor.labelColor])
-      needsLayout = true
-      return
-    }
-
-    let selected = backgroundStyle == .emphasized
     let points = style.textPoints(size)
-    let font = NSFont.systemFont(ofSize: points)
-    let titleFont = style.responseLines > 0 ? NSFont.boldSystemFont(ofSize: points) : font
-    let titleColor = selected ? NSColor.alternateSelectedControlTextColor : session.isArchived ? .secondaryLabelColor : .labelColor
+    title.font = style.responseLines > 0 ? .boldSystemFont(ofSize: points) : .systemFont(ofSize: points)
+    title.textColor = session.isArchived && !isRenaming ? .secondaryLabelColor : .labelColor
+    title.stringValue = session.rowTitle
+    // A dot that comes or goes moves the title.
+    needsLayout = true
+
+    if isRenaming { return dot.show(nil, label: nil) }
+
     let status = SidebarStatus(session)
     let isFailedAgent = status == .idle && session.agent != nil && session.rowStatus == .failed
     let color: NSColor?
@@ -247,35 +222,7 @@ final class SidebarCell: NSTableCellView {
     case .unread, .idle: color = session.isUnread ? StatusMark.unread.color : nil
     }
 
-    dot.isHidden = color == nil
-    dot.image = color == nil ? nil : statusDotImage
-    dot.contentTintColor = color
-    dot.setAccessibilityLabel(isFailedAgent ? String(localized: .statusFailed) : status.title)
-    if let layer = dot.layer {
-      if status == .working && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-        if layer.animation(forKey: "pulse") == nil {
-          let pulse = CABasicAnimation(keyPath: "opacity")
-          pulse.fromValue = 1.0
-          pulse.toValue = 0.4
-          pulse.duration = 0.75
-          pulse.autoreverses = true
-          pulse.repeatCount = .infinity
-          pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-          layer.add(pulse, forKey: "pulse")
-        }
-      } else {
-        layer.removeAnimation(forKey: "pulse")
-      }
-    }
-
-    let titleParagraph = NSMutableParagraphStyle()
-    titleParagraph.lineBreakMode = .byTruncatingTail
-    titleIndent = dot.image.map { $0.size.width + ceil((" " as NSString).size(withAttributes: [.font: titleFont]).width) } ?? 0
-    titleParagraph.firstLineHeadIndent = titleIndent
-    title.font = titleFont
-    title.attributedStringValue = NSAttributedString(string: session.rowTitle, attributes: [.font: titleFont, .foregroundColor: titleColor, .paragraphStyle: titleParagraph])
-    // A dot that comes or goes changes the title's width.
-    needsLayout = true
+    dot.show(color, label: isFailedAgent ? String(localized: .statusFailed) : status.title, pulses: status == .working)
   }
 }
 
@@ -286,34 +233,4 @@ private func sidebarLabel(_ color: NSColor = .labelColor) -> NSTextField {
   label.textColor = color
   label.cell?.truncatesLastVisibleLine = true
   return label
-}
-
-/// A row with Mail's separator when the style shows the last response: a hairline under the row from the title's leading edge, left out beside a selected row.
-final class SidebarRowView: NSTableRowView {
-  private let separators: Bool
-
-  override var isSelected: Bool {
-    didSet { needsDisplay = true }
-  }
-  override var isNextRowSelected: Bool {
-    didSet { needsDisplay = true }
-  }
-
-  init(separators: Bool) {
-    self.separators = separators
-    super.init(frame: .zero)
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("SidebarRowView is built in code") }
-
-  override func draw(_ dirtyRect: NSRect) {
-    super.draw(dirtyRect)
-    guard separators, !isSelected, !isNextRowSelected, let cell = subviews.lazy.compactMap({ $0 as? SidebarCell }).first else { return }
-
-    let leading = cell.convert(cell.title.frame.origin, to: self).x
-    let thickness = 1 / (window?.backingScaleFactor ?? 2)
-    NSColor.separatorColor.setFill()
-    NSRect(x: leading, y: bounds.maxY - thickness, width: bounds.maxX - leading, height: thickness).fill()
-  }
 }

@@ -453,7 +453,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 /// A file row: icon, name, and a dot colored by how git sees the file or what changed inside the folder.
 final class FileCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("FileCell")
-  private let mark = NSImageView(image: NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil) ?? NSImage())
+  private let mark = StatusDot()
 
   init() {
     super.init(frame: .zero)
@@ -463,8 +463,6 @@ final class FileCell: NSTableCellView {
     name.lineBreakMode = .byTruncatingMiddle
     name.cell?.isScrollable = false
     name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    mark.symbolConfiguration = .init(pointSize: 6, weight: .regular)
-    mark.setContentHuggingPriority(.required, for: .horizontal)
     imageView = icon
     textField = name
 
@@ -496,10 +494,7 @@ final class FileCell: NSTableCellView {
     textField?.textColor = dimmed ? .tertiaryLabelColor : .labelColor
     imageView?.image = icon
     imageView?.alphaValue = dimmed ? 0.5 : 1
-    mark.isHidden = change == nil
-    mark.contentTintColor = change?.color
-    mark.toolTip = change?.title
-    mark.setAccessibilityLabel(change?.title)
+    mark.show(change?.color, label: change?.title)
   }
 }
 
