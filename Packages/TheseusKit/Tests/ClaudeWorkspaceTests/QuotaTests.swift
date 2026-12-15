@@ -192,7 +192,7 @@ import Testing
     #expect(QuotaBuilder.group(lines).map(\.lines.count) == [2])
   }
 
-  @Test func widgetSnapshotPicksWeeklyAndFable() throws {
+  @Test func widgetSnapshotPicksWeeklyFableAndSession() throws {
     let start = Date(timeIntervalSince1970: 1_797_000_000)
     let resets = start.addingTimeInterval(7 * 86400)
     let lines = [
@@ -200,13 +200,15 @@ import Testing
       UsageHistory.Line(at: start.addingTimeInterval(3600), kind: "weekly_all", percent: 5, resetsAt: resets),
       UsageHistory.Line(at: start.addingTimeInterval(3600), kind: "weekly_scoped", scope: "Fable", percent: 2, resetsAt: resets)
     ]
-    let snapshot = StatsSnapshot(history: lines, now: start.addingTimeInterval(2 * 3600))
+    let snapshot = StatsSnapshot(history: lines, largeContexts: [], now: start.addingTimeInterval(2 * 3600))
 
     #expect(snapshot.weekly?.limit == .weekly)
     #expect(snapshot.weekly?.percent == 5)
     #expect(snapshot.fable?.limit == LimitID(kind: "weekly_scoped", scope: "Fable"))
-    #expect(StatsSnapshot(history: [lines[0]], now: start).weekly == nil)
-    #expect(StatsSnapshot(history: [lines[0]], now: start).fable == nil)
+    #expect(snapshot.session?.hours == 5)
+    #expect(snapshot.session?.percent == 10)
+    #expect(StatsSnapshot(history: [lines[0]], largeContexts: [], now: start).weekly == nil)
+    #expect(StatsSnapshot(history: [lines[0]], largeContexts: [], now: start).fable == nil)
   }
 
   @Test func weeksCountLockoutAndFullSessions() throws {

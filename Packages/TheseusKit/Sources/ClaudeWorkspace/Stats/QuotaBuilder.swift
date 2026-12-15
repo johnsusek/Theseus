@@ -201,12 +201,14 @@ enum QuotaBuilder {
 
       if isCurrent { points.append(BurnCurve.Point(hours: now.timeIntervalSince(window.start) / 3600, percent: window.final)) }
 
-      return BurnCurve.Window(resets: window.resets, points: points, isCurrent: isCurrent)
+      return BurnCurve.Window(start: window.start, resets: window.resets, points: points, isCurrent: isCurrent)
     }
 
-    guard let current = windows.last, current.resets > now, now > current.start else { return BurnCurve(limit: limit, windows: shown, projection: [], runsOut: nil) }
+    let length = windows.last?.length ?? 7 * 86400
+    guard let current = windows.last, current.resets > now, now > current.start else { return BurnCurve(limit: limit, length: length, windows: shown, projection: [], runsOut: nil) }
 
-    let since = max(current.start, now.addingTimeInterval(-86400))
+    // The rate is the last day's for a week, the last hour's for a 5-hour session.
+    let since = max(current.start, now.addingTimeInterval(length > 86400 ? -86400 : -3600))
     let before = current.lines.last { $0.at <= since }?.percent ?? 0
     let rate = max(current.final - before, 0) / (now.timeIntervalSince(since) / 3600)
     let elapsed = now.timeIntervalSince(current.start) / 3600
@@ -214,7 +216,7 @@ enum QuotaBuilder {
     let full = rate > 0 ? elapsed + max(100 - current.final, 0) / rate : .infinity
     let end = min(full, total)
     let projection = [BurnCurve.Point(hours: elapsed, percent: current.final), BurnCurve.Point(hours: end, percent: min(current.final + rate * (end - elapsed), 100))]
-    return BurnCurve(limit: limit, windows: shown, projection: projection, runsOut: full < total ? current.start.addingTimeInterval(full * 3600) : nil)
+    return BurnCurve(limit: limit, length: length, windows: shown, projection: projection, runsOut: full < total ? current.start.addingTimeInterval(full * 3600) : nil)
   }
 
   static func perHour(weekly: [Window], fable: [Window], intervals: [QuotaInterval], timeline: Timeline, rate: ExchangeRate, now: Date, calendar: Calendar) -> [PerHourTile] {

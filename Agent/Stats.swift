@@ -2,12 +2,13 @@ import ClaudeWorkspace
 import Foundation
 import StatsSnapshot
 
-/// Keeps the desktop widgets' snapshot current from the usage history. A change to `usage.jsonl` rebuilds it right away, and a rebuild
-/// every 5 minutes moves the curves' "now" and the forecast while nothing is spent, so each rebuild writes `stats.json`. The widgets
-/// read it on their own timeline: WidgetKit refuses reload requests from this process (ChronoCoreErrorDomain 27), since it is not the
+/// Keeps the desktop widgets' snapshot current from the usage history and the transcripts' large contexts. A change to `usage.jsonl`
+/// rebuilds it right away, and a rebuild every 5 minutes moves the curves' "now" and the forecast while nothing is spent and picks up
+/// new large contexts, so each rebuild writes `stats.json`. The widgets read it on their own timeline: WidgetKit refuses reload requests from this process (ChronoCoreErrorDomain 27), since it is not the
 /// app that contains them.
 actor Stats {
   private var watch: FolderWatch?
+  private var largeContexts = LargeContextScanner()
 
   func start() async {
     let folder = UsageHistory.file.deletingLastPathComponent()
@@ -41,8 +42,16 @@ actor Stats {
       return
     }
 
+    var titles: [String: String] = [:]
+
     do {
-      try StatsSnapshot(history: UsageHistory.read()).write(to: StatsSnapshot.file(in: container))
+      titles = try Workspace.titles(in: URL.applicationSupportDirectory.appending(path: "Theseus"))
+    } catch {
+      log.error("Stats: conversation titles not read: \(error.localizedDescription, privacy: .public)")
+    }
+
+    do {
+      try StatsSnapshot(history: UsageHistory.read(), largeContexts: largeContexts.scan(titles: titles)).write(to: StatsSnapshot.file(in: container))
     } catch {
       log.error("Stats: snapshot not written: \(error.localizedDescription, privacy: .public)")
     }

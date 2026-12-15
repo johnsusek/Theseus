@@ -5,26 +5,33 @@ import Testing
 import TheseusCore
 import WidgetViews
 
-/// Renders each burn widget at each size it supports, light and dark, from the sample snapshot into `build/widget-shots`, with a
+/// Renders each widget at each size it supports, light and dark, from the sample snapshot into `build/widget-shots`, with a
 /// numbered contact sheet. The system's own vibrant and accented looks only show on a real desktop.
 @MainActor @Suite struct WidgetShotsTests {
-  @Test func renderBurn() throws {
+  @Test func renderWidgets() throws {
     let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "build/widget-shots")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let weekly = try #require(StatsSnapshot.sample.weekly)
     let fable = try #require(StatsSnapshot.sample.fable)
-    let faces: [(name: String, curve: BurnCurve, title: LocalizedStringResource, isMedium: Bool)] = [
-      ("weekly-small", weekly, WidgetStrings.weeklyShort, false),
-      ("weekly-medium", weekly, WidgetStrings.weeklyTitle, true),
-      ("fable-medium", fable, WidgetStrings.fableTitle, true)
+    let session = try #require(StatsSnapshot.sample.session)
+    let contexts = StatsSnapshot.sample.largeContexts
+    let faces: [(name: String, view: AnyView, size: CGSize)] = [
+      ("weekly-small", AnyView(BurnView(curve: weekly, title: WidgetStrings.weeklyShort, isMedium: false)), CGSize(width: 164, height: 164)),
+      ("weekly-medium", AnyView(BurnView(curve: weekly, title: WidgetStrings.weeklyTitle, isMedium: true)), CGSize(width: 344, height: 164)),
+      ("fable-medium", AnyView(BurnView(curve: fable, title: WidgetStrings.fableTitle, isMedium: true)), CGSize(width: 344, height: 164)),
+      ("session-small", AnyView(BurnView(curve: session, title: WidgetStrings.sessionShort, isMedium: false)), CGSize(width: 164, height: 164)),
+      ("session-medium", AnyView(BurnView(curve: session, title: WidgetStrings.sessionTitle, isMedium: true)), CGSize(width: 344, height: 164)),
+      ("contexts-medium", AnyView(LargeContextsView(contexts: contexts, rows: 3)), CGSize(width: 344, height: 164)),
+      ("contexts-large", AnyView(LargeContextsView(contexts: contexts, rows: 7)), CGSize(width: 344, height: 344)),
+      ("contexts-empty", AnyView(LargeContextsView(contexts: [], rows: 3)), CGSize(width: 344, height: 164))
     ]
-    var names: [String] = []
+    var names: [(file: String, width: CGFloat)] = []
 
     for face in faces {
       for scheme in [ColorScheme.light, .dark] {
-        let view = BurnView(curve: face.curve, title: face.title, isMedium: face.isMedium, now: .now)
+        let view = face.view
           .padding(16)
-          .frame(width: face.isMedium ? 344 : 164, height: 164, alignment: .topLeading)
+          .frame(width: face.size.width, height: face.size.height, alignment: .topLeading)
           .background(scheme == .dark ? Color(white: 0.16) : Color(white: 0.93))
           .clipShape(RoundedRectangle(cornerRadius: 22))
           .environment(\.colorScheme, scheme)
@@ -35,11 +42,11 @@ import WidgetViews
         let bitmap = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
         let name = "\(face.name)-\(scheme == .dark ? "dark" : "light").png"
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: folder.appending(path: name))
-        names.append(name)
+        names.append((name, face.size.width))
       }
     }
 
-    let cells = names.enumerated().map { index, name in "<figure><img src=\"\(name)\" height=\"164\"><figcaption>\(index + 1). \(name)</figcaption></figure>" }.joined()
+    let cells = names.enumerated().map { index, name in "<figure><img src=\"\(name.file)\" width=\"\(Int(name.width))\"><figcaption>\(index + 1). \(name.file)</figcaption></figure>" }.joined()
     let page = "<!doctype html><meta charset=\"utf-8\"><title>Widget Shots</title><style>body{font:13px -apple-system;background:#888;display:flex;flex-wrap:wrap;gap:24px;padding:24px}figure{margin:0}</style>\(cells)"
     try page.write(to: folder.appending(path: "index.html"), atomically: true, encoding: .utf8)
   }

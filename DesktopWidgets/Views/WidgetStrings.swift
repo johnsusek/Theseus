@@ -8,5 +8,10 @@ package enum WidgetStrings {
   package static var fableTitle: LocalizedStringResource { .Widgets.widgetFableBurnTitle }
   package static var fableDescription: LocalizedStringResource { .Widgets.widgetFableBurnDescription }
   package static var fableNone: LocalizedStringResource { .Widgets.widgetFableBurnNone }
+  package static var sessionTitle: LocalizedStringResource { .Widgets.widgetSessionBurnTitle }
+  package static var sessionShort: LocalizedStringResource { .Widgets.widgetSessionBurnShort }
+  package static var sessionDescription: LocalizedStringResource { .Widgets.widgetSessionBurnDescription }
+  package static var largeContextsTitle: LocalizedStringResource { .Widgets.widgetLargeContextsTitle }
+  package static var largeContextsDescription: LocalizedStringResource { .Widgets.widgetLargeContextsDescription }
   package static var unavailable: LocalizedStringResource { .Widgets.widgetUnavailable }
 }

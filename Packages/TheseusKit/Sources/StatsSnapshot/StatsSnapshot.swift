@@ -7,11 +7,17 @@ public struct StatsSnapshot: Codable, Sendable, Equatable {
   public var weekly: BurnCurve?
   /// The weekly limit scoped to Fable; nil when the plan has none.
   public var fable: BurnCurve?
+  /// The 5-hour session limit; nil until the usage history has a reading of it.
+  public var session: BurnCurve?
+  /// Conversations from the last 7 days with a reply above 200k tokens of context, newest first.
+  public var largeContexts: [LargeContext]
 
-  public init(writtenAt: Date, weekly: BurnCurve?, fable: BurnCurve?) {
+  public init(writtenAt: Date, weekly: BurnCurve?, fable: BurnCurve?, session: BurnCurve?, largeContexts: [LargeContext]) {
     self.writtenAt = writtenAt
     self.weekly = weekly
     self.fable = fable
+    self.session = session
+    self.largeContexts = largeContexts
   }
 
   /// The group the agent and the widget extension share. It starts with the team id, so it needs no provisioning profile.
@@ -62,25 +68,25 @@ public struct BurnCurve: Codable, Sendable, Equatable, Identifiable {
   }
 
   public struct Window: Codable, Sendable, Equatable, Identifiable {
+    public var start: Date
     public var resets: Date
     /// The current window's points run to the time the curve was built, holding the latest reading.
     public var points: [Point]
     public var isCurrent: Bool
 
-    public init(resets: Date, points: [Point], isCurrent: Bool) {
+    public init(start: Date, resets: Date, points: [Point], isCurrent: Bool) {
+      self.start = start
       self.resets = resets
       self.points = points
       self.isCurrent = isCurrent
     }
 
     public var id: Date { resets }
-    public var start: Date { resets.addingTimeInterval(-BurnCurve.length) }
   }
 
-  public static let length: TimeInterval = 7 * 86400
-  public static let hours = length / 3600
-
   public var limit: LimitID
+  /// How long each window lasts: 7 days for the weekly limits, 5 hours for the session limit.
+  public var length: TimeInterval
   /// Oldest first; the current window, when there is one, is last.
   public var windows: [Window]
   /// From now to where the last 24 hours' rate reaches 100% or the reset, whichever is first.
@@ -88,8 +94,9 @@ public struct BurnCurve: Codable, Sendable, Equatable, Identifiable {
   /// When the last 24 hours' rate reaches 100%, if that is before the reset.
   public var runsOut: Date?
 
-  public init(limit: LimitID, windows: [Window], projection: [Point], runsOut: Date?) {
+  public init(limit: LimitID, length: TimeInterval, windows: [Window], projection: [Point], runsOut: Date?) {
     self.limit = limit
+    self.length = length
     self.windows = windows
     self.projection = projection
     self.runsOut = runsOut
@@ -98,4 +105,23 @@ public struct BurnCurve: Codable, Sendable, Equatable, Identifiable {
   public var id: String { limit.kind + (limit.scope ?? "") }
   public var current: Window? { windows.last { $0.isCurrent } }
   public var percent: Double { current?.points.last?.percent ?? 0 }
+  public var hours: Double { length / 3600 }
+}
+
+/// A conversation whose context went above 200k tokens.
+public struct LargeContext: Codable, Sendable, Equatable, Identifiable {
+  public var id: String
+  public var title: String
+  public var project: String
+  /// The largest context of any of its replies, in tokens.
+  public var peak: Int
+  public var lastReply: Date
+
+  public init(id: String, title: String, project: String, peak: Int, lastReply: Date) {
+    self.id = id
+    self.title = title
+    self.project = project
+    self.peak = peak
+    self.lastReply = lastReply
+  }
 }

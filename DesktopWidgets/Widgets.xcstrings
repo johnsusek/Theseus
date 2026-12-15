@@ -23,13 +23,13 @@
         }
       }
     },
-    "widget.axis.week": {
+    "widget.axis.window": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Week"
+            "value": "Window"
           }
         }
       }
@@ -74,6 +74,83 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fable Weekly Burn"
+          }
+        }
+      }
+    },
+    "widget.largeContexts.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversations from the last 7 days whose context went above 200k tokens."
+          }
+        }
+      }
+    },
+    "widget.largeContexts.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Large Contexts"
+          }
+        }
+      }
+    },
+    "widget.largeContexts.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Contexts"
+          }
+        }
+      }
+    },
+    "widget.largeContexts.untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled"
+          }
+        }
+      }
+    },
+    "widget.sessionBurn.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This session against earlier ones, with where the last hour's pace ends."
+          }
+        }
+      }
+    },
+    "widget.sessionBurn.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5-Hour"
+          }
+        }
+      }
+    },
+    "widget.sessionBurn.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5-Hour Burn"
           }
         }
       }

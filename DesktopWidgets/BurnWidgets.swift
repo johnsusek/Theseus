@@ -25,6 +25,17 @@ struct FableBurnWidget: Widget {
   }
 }
 
+struct SessionBurnWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "SessionBurn", provider: SnapshotProvider()) { entry in
+      BurnEntryView(entry: entry, curve: entry.snapshot?.session, title: WidgetStrings.sessionTitle, shortTitle: WidgetStrings.sessionShort, missing: WidgetStrings.unavailable)
+    }
+    .configurationDisplayName(WidgetStrings.sessionTitle)
+    .description(WidgetStrings.sessionDescription)
+    .supportedFamilies([.systemSmall, .systemMedium])
+  }
+}
+
 /// The curve when there is one; `missing` when the snapshot has no such limit, and Stats Unavailable before any snapshot.
 private struct BurnEntryView: View {
   let entry: SnapshotEntry
@@ -37,7 +48,7 @@ private struct BurnEntryView: View {
   var body: some View {
     Group {
       if let curve {
-        BurnView(curve: curve, title: family == .systemSmall ? shortTitle : title, isMedium: family != .systemSmall, now: entry.date)
+        BurnView(curve: curve, title: family == .systemSmall ? shortTitle : title, isMedium: family != .systemSmall)
       } else {
         Label(String(localized: entry.snapshot == nil ? WidgetStrings.unavailable : missing), systemImage: "chart.xyaxis.line").font(.callout).foregroundStyle(.secondary)
       }

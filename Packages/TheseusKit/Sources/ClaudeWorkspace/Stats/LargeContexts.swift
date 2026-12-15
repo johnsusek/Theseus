@@ -1,0 +1,142 @@
+import Foundation
+import StatsSnapshot
+
+/// Finds the conversations of the last 7 days whose replies went above 200k tokens of context, reading only what each transcript
+/// gained since the last scan. Subagent transcripts are left out, since their context is not the conversation's.
+public struct LargeContextScanner: Sendable {
+  private struct FileState: Sendable {
+    var size: Int
+    var modified: Date
+    var offset = 0
+    /// Each large reply's date and context.
+    var replies: [(date: Date, context: Int)] = []
+    var summary: TranscriptSummary?
+  }
+
+  private struct Row: Decodable {
+    struct Message: Decodable {
+      struct Usage: Decodable {
+        let input_tokens: Int?
+        let cache_read_input_tokens: Int?
+        let cache_creation_input_tokens: Int?
+      }
+
+      let usage: Usage?
+    }
+
+    let type: String?
+    let isSidechain: Bool?
+    let timestamp: String?
+    let message: Message?
+  }
+
+  public static let threshold = 200_000
+  public static let span: TimeInterval = 7 * 86400
+
+  private let projectsDirectory: URL
+  private var files: [String: FileState] = [:]
+
+  public init(projectsDirectory: URL = Workspace.configDirectory.appending(path: "projects")) {
+    self.projectsDirectory = projectsDirectory
+  }
+
+  /// Newest first; `titles` are the names set in the app, which win over the transcript's own.
+  public mutating func scan(titles: [String: String], now: Date = .now) -> [LargeContext] {
+    let since = now.addingTimeInterval(-Self.span)
+    let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+    var seen: Set<String> = []
+    var projects: [URL] = []
+    let directory = projectsDirectory
+
+    do {
+      projects = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    } catch {
+      log.error("Large contexts: cannot read \(directory.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+
+    for project in projects {
+      let transcripts: [URL]
+
+      do {
+        transcripts = try FileManager.default.contentsOfDirectory(at: project, includingPropertiesForKeys: keys).filter { $0.pathExtension == "jsonl" }
+      } catch {
+        continue
+      }
+
+      for file in transcripts {
+        do {
+          let values = try file.resourceValues(forKeys: Set(keys))
+          guard let modified = values.contentModificationDate, let size = values.fileSize, modified >= since else { continue }
+
+          seen.insert(file.path)
+          var state = files[file.path] ?? FileState(size: 0, modified: .distantPast)
+
+          if state.size == size && state.modified == modified { continue }
+
+          // A file that shrank was rewritten, so it is read again from the start.
+          if size < state.offset { state = FileState(size: 0, modified: .distantPast) }
+
+          try read(file, into: &state)
+          state.replies.removeAll { $0.date < since }
+          state.size = size
+          state.modified = modified
+
+          if !state.replies.isEmpty { state.summary = try TranscriptSummary.read(file) }
+
+          files[file.path] = state
+        } catch {
+          log.error("Large contexts: \(file.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+        }
+      }
+    }
+
+    files = files.filter { seen.contains($0.key) }
+
+    return files.compactMap { path, state in
+      let recent = state.replies.filter { $0.date >= since }
+      guard let summary = state.summary, let peak = recent.map(\.context).max(), let last = recent.map(\.date).max() else { return nil }
+
+      let id = URL(filePath: path).deletingPathExtension().lastPathComponent
+      let directory = Workspace.worktree(of: summary.workingDirectory)?.project ?? summary.workingDirectory
+      let named = (titles[id] ?? summary.customTitle ?? summary.lastPrompt)?.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) }
+      return LargeContext(id: id, title: named ?? "", project: directory.lastPathComponent, peak: peak, lastReply: last)
+    }
+    .sorted { $0.lastReply > $1.lastReply }
+  }
+
+  /// Folds the whole lines added since `state.offset`; a line still being written waits for the next scan.
+  private func read(_ file: URL, into state: inout FileState) throws {
+    let handle = try FileHandle(forReadingFrom: file)
+    defer {
+      do {
+        try handle.close()
+      } catch {
+        log.error("Large contexts: \(file.path, privacy: .public) not closed: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    try handle.seek(toOffset: UInt64(state.offset))
+    guard let data = try handle.readToEnd(), let end = data.lastIndex(of: 0x0A) else { return }
+
+    let decoder = JSONDecoder()
+    let marker = Data("\"usage\"".utf8)
+
+    for line in data[..<end].split(separator: 0x0A) where line.range(of: marker) != nil {
+      let row: Row
+
+      do {
+        row = try decoder.decode(Row.self, from: line)
+      } catch {
+        continue
+      }
+
+      guard row.type == "assistant", row.isSidechain != true, let usage = row.message?.usage, let date = TranscriptStats.timestamp(row.timestamp) else { continue }
+
+      let context = (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)
+
+      if context > Self.threshold { state.replies.append((date, context)) }
+    }
+
+    state.offset += end + 1 - data.startIndex
+  }
+}

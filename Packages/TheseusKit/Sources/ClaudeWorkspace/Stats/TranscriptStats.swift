@@ -330,7 +330,7 @@ enum TranscriptStats {
     return rest.split(whereSeparator: \.isWhitespace).prefix(2).joined(separator: " ")
   }
 
-  private static func timestamp(_ value: Any?) -> Date? {
+  static func timestamp(_ value: Any?) -> Date? {
     guard let text = value as? String else { return nil }
 
     for format in [Date.ISO8601FormatStyle(includingFractionalSeconds: true), .iso8601] {

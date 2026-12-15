@@ -21,7 +21,7 @@ struct BurnChart: View {
 
   private var current: BurnCurve.Window? { curve.windows.last { $0.isCurrent } }
   private var earlier: [BurnCurve.Window] { curve.windows.filter { !$0.isCurrent } }
-  private var start: Date { (current ?? curve.windows.last).map { $0.resets.addingTimeInterval(-7 * 86400) } ?? .now }
+  private var start: Date { (current ?? curve.windows.last)?.start ?? .now }
   private var seriesTitle: String { String(localized: .statsChartWindow) }
   private var currentTitle: String { String(localized: .statsChartCurrent) }
   private var earlierTitle: String { String(localized: .statsChartEarlier) }

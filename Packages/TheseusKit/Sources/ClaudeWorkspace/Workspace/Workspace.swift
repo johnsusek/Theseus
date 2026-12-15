@@ -66,6 +66,14 @@ public final class Workspace {
 
   public func session(_ id: String) -> Session? { sessionsById[id] }
 
+  /// The titles set through `rename`, by session id, from `records.json` in `recordsDirectory`; empty before the first record is saved.
+  nonisolated public static func titles(in recordsDirectory: URL) throws -> [String: String] {
+    let url = recordsDirectory.appending(path: "records.json")
+    guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
+
+    return try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: url)).compactMapValues(\.title)
+  }
+
   /// Rescans the transcripts and reloads `records.json`. Session objects keep their identity across reloads.
   public func reload() async throws {
     records = FileManager.default.fileExists(atPath: recordsURL.path) ? try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: recordsURL)) : [:]
