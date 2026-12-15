@@ -40,7 +40,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
   var listedSessions: [Session] {
     let commands = projectState.commands
-    return sidebarLayout(conversationRoots, style: commands.style, query: commands.query, now: .now).orderedSessions
+    return sidebarLayout(conversationRoots, drafts: draftSessions, style: commands.style, query: commands.query, now: .now).orderedSessions
   }
   var panel: BottomPanel { split.slot.panel }
   private var isClosed = false
@@ -442,7 +442,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// Conversation > Switch Conversation… and the breadcrumb's session: the sessions as the sidebar sorts and groups them, a check on
   /// the one on screen, then New Conversation.
   @objc func switchSession(_ sender: Any?) {
-    let layout = sidebarLayout(conversationRoots, style: projectState.commands.style, query: "", now: .now)
+    let layout = sidebarLayout(conversationRoots, drafts: draftSessions, style: projectState.commands.style, query: "", now: .now)
     let slots = layout.sections.contains { $0.sessions.contains { StatusMark($0) != nil } } ? 1 : 0
     let menu = NSMenu()
 
@@ -565,7 +565,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     case .sessions:
       let style = container.commands.style
       let query = container.commands.query
-      let layout = sidebarLayout(conversationRoots, style: style, query: query, now: .now)
+      let layout = sidebarLayout(conversationRoots, drafts: draftSessions, style: style, query: query, now: .now)
       container.sessions.show(layout, style: style, query: query)
     case .memories: container.memories.refreshCells()
     default: break
@@ -578,6 +578,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let roots = app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []
     return roots.filter { !runSessions.contains($0.id) }
   }
+
+  /// This window's conversations that have not sent a prompt, which the sidebar lists as New Conversation.
+  private var draftSessions: [Session] { conversations.filter(\.isBlank).compactMap(\.session) }
 
   /// Shows the Files sidebar with `url` selected, opening the folders that hold it.
   func revealInSidebar(_ url: URL) {

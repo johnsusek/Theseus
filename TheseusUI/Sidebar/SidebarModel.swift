@@ -155,17 +155,17 @@ package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) ->
   }
 }
 
-/// The sessions a sidebar lists: any with a transcript or a turn, archived ones only when the style asks, and every waiting or running one.
-/// With a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its eligible ancestors in the list.
+/// The sessions a sidebar lists: any with a transcript or a turn, the window's `drafts` that have neither yet, archived ones only when the
+/// style asks, and every waiting or running one. With a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its eligible ancestors in the list.
 @MainActor
-package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current) -> SidebarLayout {
+package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
 
   func includes(_ session: Session) -> Bool {
     let status = SidebarStatus(session)
 
-    guard listsSession(session, archived: style.showsArchived) || status == .waiting || status == .working else { return false }
+    guard listsSession(session, archived: style.showsArchived) || drafts.contains(where: { $0 === session }) || status == .waiting || status == .working else { return false }
 
     let id = ObjectIdentifier(session)
     let shown = session.children.filter(includes).sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
