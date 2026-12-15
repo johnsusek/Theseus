@@ -158,7 +158,7 @@ extension UserScope {
     for status in unmatched where status["scope"]?.string == "claudeai" {
       guard let name = status["name"]?.string else { continue }
 
-      var server = Server(name: name, source: .claudeAI, kind: .http, command: "", arguments: [], address: status["urlHost"]?.string ?? "", environmentKeys: [], headerKeys: [], definedIn: nil)
+      var server = Server(name: name, source: .claudeAI, kind: .http, command: "", arguments: [], address: status["config"]?["url"]?.string ?? "", environmentKeys: [], headerKeys: [], definedIn: nil)
       server.fill(from: status)
 
       if usage != nil {

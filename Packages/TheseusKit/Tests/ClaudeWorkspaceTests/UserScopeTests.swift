@@ -244,6 +244,7 @@ struct UserScopeTests {
     #expect(servers["tool-server"]?.status == "connected")
     #expect(servers["claude.ai Docs"]?.source == .claudeAI)
     #expect(servers["claude.ai Docs"]?.definedIn == nil)
+    #expect(servers["claude.ai Docs"]?.address == "https://docs.example.com/mcp")
     #expect(servers["claude.ai Docs"]?.tokens == 60)
     #expect(servers["claude.ai Docs"]?.deferredTokens == 70)
     #expect(servers["claude.ai Calendar"]?.status == "needs-auth")

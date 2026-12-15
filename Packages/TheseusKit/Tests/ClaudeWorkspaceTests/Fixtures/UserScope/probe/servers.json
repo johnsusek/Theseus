@@ -22,7 +22,6 @@
       "name": "remote",
       "status": "failed",
       "transport": "http",
-      "urlHost": "example.com",
       "scope": "user",
       "source": "user",
       "error": "Connection refused"
@@ -46,6 +45,10 @@
     {
       "name": "claude.ai Docs",
       "status": "connected",
+      "config": {
+        "type": "claudeai-proxy",
+        "url": "https://docs.example.com/mcp"
+      },
       "transport": "claudeai-proxy",
       "scope": "claudeai",
       "source": "claudeai",
