@@ -28,21 +28,6 @@ struct StatsLine: Identifiable {
 }
 
 enum StatsTables {
-  /// An Activity page's tables.
-  static func activity(_ page: StatsPage, report: StatsReport, period: StatsPeriod) -> [StatsTable] {
-    let kinds: [StatsBreakdown.Kind] = switch page {
-    case .projects: [.projects, .apps]
-    case .models: [.models, .efforts]
-    case .tools: [.tools, .mcpServers, .skills, .agentTypes, .askedCommands]
-    case .hours: [.hours]
-    default: []
-    }
-
-    guard page != .summary else { return Stat.Group.allCases.map { stats(report, group: $0) } }
-
-    return (report.breakdowns[period] ?? []).filter { kinds.contains($0.kind) && !$0.rows.isEmpty }.map(breakdown)
-  }
-
   static func pace(_ usage: PlanUsage?, now: Date) -> StatsTable {
     let meter = PlanMeter(usage)
     let columns = [String(localized: .statsPaceUsed), String(localized: .statsPaceResets), String(localized: .statsPaceElapsed), String(localized: .statsPaceProjection)]

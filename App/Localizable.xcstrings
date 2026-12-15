@@ -5996,6 +5996,17 @@
         }
       }
     },
+    "stats.page.rateValues": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Values"
+          }
+        }
+      }
+    },
     "stats.page.spending": {
       "extractionState": "manual",
       "localizations": {
@@ -6025,6 +6036,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waste"
+          }
+        }
+      }
+    },
+    "stats.page.wasteKinds": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By Kind"
           }
         }
       }

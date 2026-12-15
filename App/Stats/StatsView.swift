@@ -3,7 +3,7 @@ import ClaudeWorkspace
 import SwiftUI
 import WidgetViews
 
-/// The Stats window: a sidebar of Quota and Activity pages, and the picked page as one list of charts and tables.
+/// The Stats window: a sidebar of pages, and the picked page's charts or its one table.
 struct StatsView: View {
   let model: StatsModel
   let workspace: Workspace
@@ -11,18 +11,19 @@ struct StatsView: View {
   @AppStorage("StatsPage") private var page: StatsPage = .overview
   @State private var selection = Set<String>()
 
-  private static let valueWidth: CGFloat = 92
-  private static let historyWidth: CGFloat = 132
-
   var body: some View {
     NavigationSplitView {
       List(selection: Binding(get: { page }, set: { if let picked = $0 { page = picked } })) {
         Section(String(localized: .statsSectionQuota)) {
-          ForEach(StatsPage.allCases.filter(\.isQuota)) { item in Label(String(localized: item.title), systemImage: item.symbol).tag(item) }
+          OutlineGroup(StatsPage.quotaCharts, children: \.children) { item in label(item) }
+        }
+
+        Section(String(localized: .statsPageSummary)) {
+          ForEach(StatsPage.summary) { item in label(item) }
         }
 
         Section(String(localized: .statsSectionActivity)) {
-          ForEach(StatsPage.allCases.filter { !$0.isQuota }) { item in Label(String(localized: item.title), systemImage: item.symbol).tag(item) }
+          ForEach(StatsPage.activity) { item in label(item) }
         }
       }
       .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 260)
@@ -51,56 +52,100 @@ struct StatsView: View {
     .frame(minWidth: 760, minHeight: 480)
   }
 
-  private var tables: [StatsTable] {
-    guard let report = model.report else { return page == .overview ? [StatsTables.pace(workspace.planUsage, now: .now)] : [] }
+  private func label(_ item: StatsPage) -> some View { Label(String(localized: item.title), systemImage: item.symbol).tag(item) }
 
-    guard page.isQuota else { return StatsTables.activity(page, report: report, period: model.period) }
+  private var isLoading: Bool { model.report == nil || (page.isQuota && model.quota == nil) }
 
-    guard let quota = model.quota else { return [] }
+  /// The page's one table, nil on a chart page or while its data is missing.
+  private var table: StatsTable? {
+    if page == .pace { return StatsTables.pace(workspace.planUsage, now: .now) }
+
+    if let group = page.group { return model.report.map { StatsTables.stats($0, group: group) } }
+
+    if let kind = page.breakdown { return model.report?.breakdowns[model.period]?.first { $0.kind == kind && !$0.rows.isEmpty }.map(StatsTables.breakdown) }
+
+    guard let quota = model.quota else { return nil }
 
     let period = quota.periods[model.period]
-    let title = { (id: String) in workspace.session(id)?.title }
 
     switch page {
-    case .overview: return [StatsTables.pace(workspace.planUsage, now: .now)]
-    case .windows: return quota.weeks.isEmpty ? [] : [StatsTables.weeks(quota.weeks)]
-    case .waste: return quota.rate.isReady ? [StatsTables.waste(period?.waste ?? [:])] : []
-    case .rate: return [StatsTables.rate(quota.rate, period: period)]
-    case .spending:
-      guard quota.rate.isReady, let period else { return [] }
-
-      return [
-        StatsTables.shares("models", title: String(localized: .statsBreakdownModels), period.models) { String(localized: QuotaStyle.title(ModelFamily(rawValue: $0.name) ?? .other)) },
-        StatsTables.shares("projects", title: String(localized: .statsBreakdownProjects), period.projects),
-        StatsTables.shares("conversations", title: String(localized: .statsConversations), period.conversations, name: { share in share.detail.flatMap(title) ?? URL(filePath: share.name).lastPathComponent }, opens: true),
-        StatsTables.turns(period.turns, title: title),
-        StatsTables.shares("agentTypes", title: String(localized: .statsBreakdownAgentTypes), period.agentTypes),
-        StatsTables.shares("skills", title: String(localized: .statsBreakdownSkills), period.skills)
-      ].filter { !$0.lines.isEmpty }
-    default: return []
+    case .weeks: return quota.weeks.isEmpty ? nil : StatsTables.weeks(quota.weeks)
+    case .wasteKinds: return quota.rate.isReady ? StatsTables.waste(period?.waste ?? [:]) : nil
+    case .rateValues: return StatsTables.rate(quota.rate, period: period)
+    default: break
     }
+
+    guard quota.rate.isReady, let period else { return nil }
+
+    let title = { (id: String) in workspace.session(id)?.title }
+    let shares: StatsTable? = switch page {
+    case .spendingModels: StatsTables.shares("models", title: String(localized: .statsBreakdownModels), period.models) { String(localized: QuotaStyle.title(ModelFamily(rawValue: $0.name) ?? .other)) }
+    case .spendingProjects: StatsTables.shares("projects", title: String(localized: .statsBreakdownProjects), period.projects)
+    case .conversations: StatsTables.shares("conversations", title: String(localized: .statsConversations), period.conversations, name: { share in share.detail.flatMap(title) ?? URL(filePath: share.name).lastPathComponent }, opens: true)
+    case .turns: StatsTables.turns(period.turns, title: title)
+    case .spendingAgentTypes: StatsTables.shares("agentTypes", title: String(localized: .statsBreakdownAgentTypes), period.agentTypes)
+    case .spendingSkills: StatsTables.shares("skills", title: String(localized: .statsBreakdownSkills), period.skills)
+    default: nil
+    }
+    return shares?.lines.isEmpty == false ? shares : nil
   }
 
-  private var detail: some View {
-    let tables = tables
+  @ViewBuilder private var detail: some View {
+    Group {
+      if page.isChart {
+        List {
+          charts
 
-    return List(selection: $selection) {
-      if page == .overview { tableSections(tables) }
-
-      if page.isQuota { charts }
-
-      if page != .overview { tableSections(tables) }
-
-      if model.report == nil || (page.isQuota && model.quota == nil) { scanning }
+          if model.quota == nil { scanning }
+        }
+        .listStyle(.inset)
+      } else if let table {
+        tableView(table)
+      } else if isLoading {
+        scanning.frame(maxWidth: 360).frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else {
+        ChartPlaceholder(text: emptyText).frame(maxHeight: .infinity)
+      }
     }
-    .listStyle(.inset(alternatesRowBackgrounds: true))
     .navigationTitle(String(localized: page.title))
+  }
+
+  /// Why a table page has nothing to list.
+  private var emptyText: String {
+    if page.needsRate, let quota = model.quota, let missing = rateMissing(quota.rate) { return missing }
+
+    return String(localized: .statsEmptyReadings)
+  }
+
+  private func tableView(_ table: StatsTable) -> some View {
+    // A table with history keeps its last column title for the sparklines.
+    let values = table.hasHistory ? Array(table.columns.dropLast()) : table.columns
+    let hasBars = table.lines.contains { $0.bar != nil }
+
+    return Table(table.lines, selection: $selection) {
+      TableColumn(table.title) { line in Text(line.name).help(line.help ?? "") }
+
+      TableColumnForEach(values.indices, id: \.self) { index in
+        TableColumn(values[index]) { line in Text(line.cells.indices.contains(index) ? line.cells[index] : "").monospacedDigit() }
+          .alignment(.numeric)
+      }
+
+      if table.hasHistory {
+        TableColumn(table.columns.last ?? "") { line in Sparkline(values: line.history ?? []).frame(height: 14).opacity(line.history == nil ? 0 : 1) }
+          .width(ideal: 132)
+      }
+
+      if hasBars {
+        TableColumn(String()) { line in Gauge(value: line.bar ?? 0) {}.gaugeStyle(.linearCapacity).labelsHidden() }
+          .width(ideal: 132)
+      }
+    }
     .onCopyCommand {
-      let lines = tables.flatMap(\.lines).filter { selection.contains($0.id) }.map(\.copyText)
+      let lines = table.lines.filter { selection.contains($0.id) }.map(\.copyText)
       return lines.isEmpty ? [] : [NSItemProvider(object: lines.joined(separator: "\n") as NSString)]
     }
     .contextMenu(forSelectionType: String.self) { _ in } primaryAction: { ids in
-      guard let id = tables.flatMap(\.lines).first(where: { ids.contains($0.id) })?.session, let session = workspace.session(id) else { return }
+      guard let id = table.lines.first(where: { ids.contains($0.id) })?.session, let session = workspace.session(id) else { return }
 
       openSession(session)
     }
@@ -160,55 +205,10 @@ struct StatsView: View {
     Section {
       content()
         .padding(.vertical, 8)
-        .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-        .selectionDisabled()
     } header: {
       Text(title).font(.subheadline.bold())
     }
-  }
-
-  private func tableSections(_ tables: [StatsTable]) -> some View {
-    ForEach(tables) { table in
-      Section {
-        ForEach(table.lines) { line in row(line, table: table).tag(line.id) }
-      } header: {
-        header(table)
-      }
-    }
-  }
-
-  private func header(_ table: StatsTable) -> some View {
-    HStack(spacing: 8) {
-      Text(table.title).frame(maxWidth: .infinity, alignment: .leading)
-
-      ForEach(Array(table.columns.enumerated()), id: \.offset) { index, column in
-        Text(column).frame(width: table.hasHistory && index == table.columns.count - 1 ? Self.historyWidth : Self.valueWidth, alignment: .trailing)
-      }
-
-      if table.lines.contains(where: { $0.bar != nil }) { Spacer().frame(width: Self.historyWidth) }
-    }
-    .font(.subheadline.bold())
-    .lineLimit(1)
-  }
-
-  private func row(_ line: StatsLine, table: StatsTable) -> some View {
-    HStack(spacing: 8) {
-      Text(line.name).frame(maxWidth: .infinity, alignment: .leading).help(line.help ?? "")
-
-      ForEach(Array(line.cells.enumerated()), id: \.offset) { _, cell in
-        Text(cell).monospacedDigit().frame(width: Self.valueWidth, alignment: .trailing)
-      }
-
-      if table.hasHistory {
-        Sparkline(values: line.history ?? []).frame(width: Self.historyWidth - 12, height: 14).padding(.leading, 12).opacity(line.history == nil ? 0 : 1)
-      }
-
-      if table.lines.contains(where: { $0.bar != nil }) {
-        Gauge(value: line.bar ?? 0) {}.gaugeStyle(.linearCapacity).labelsHidden().frame(width: Self.historyWidth - 12).padding(.leading, 12)
-      }
-    }
-    .lineLimit(1)
   }
 
   private var scanning: some View {
@@ -224,6 +224,5 @@ struct StatsView: View {
       }
     }
     .padding(.vertical, 8)
-    .selectionDisabled()
   }
 }
