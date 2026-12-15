@@ -122,7 +122,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
       sidebar.changed = paths
 
-      if sidebar.changedOnly { sidebar.reloadFiltered() } else { sidebar.refreshCells() }
+      // Reloading rows would end a rename in progress, and the rename's own change reloads them after.
+      if sidebar.changedOnly, sidebar.renaming == nil { sidebar.reloadFiltered() } else { sidebar.refreshCells() }
     }
     outline.registerForDraggedTypes([.fileURL] + DroppedContent.pasteboardTypes)
     outline.setDraggingSourceOperationMask([.copy, .link, .generic], forLocal: false)
@@ -287,27 +288,32 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
       let found = await gitIgnoredPaths(root: root)
       let read = ignoreRules(root: root)
-      guard !Task.isCancelled, let self, found != ignored || read != rules else { return }
+      guard !Task.isCancelled, let self else { return }
 
-      ignored = found
-      rules = read
-      refreshCells()
+      if found != ignored || read != rules {
+        ignored = found
+        rules = read
+        refreshCells()
+      }
 
-      if !query.isEmpty { find(query) }
+      // A name search walks the disk once, so items added since need a new walk. A rename ends with a change that comes back here.
+      if !query.isEmpty, renaming == nil { find(query) }
     }
   }
 
   private var isFiltered: Bool { changedOnly || matches != nil }
 
   /// The listed items the tree shows: all of them, or with a filter on, the changed or matching files and the folders holding them.
+  /// An item just made or renamed shows through a filter until it has been selected and named.
   private func visible(_ path: String) -> [FileNode] {
-    var nodes = listings[path] ?? []
+    let nodes = listings[path] ?? []
+    guard isFiltered else { return nodes }
 
-    if changedOnly { nodes = nodes.filter { changed[$0.path] != nil } }
+    return nodes.filter { node in
+      if node === renaming || node.path == pendingSelection?.path { return true }
 
-    if let matches { nodes = nodes.filter { matches.contains($0.path) } }
-
-    return nodes
+      return (!changedOnly || changed[node.path] != nil) && matches?.contains(node.path) != false
+    }
   }
 
   /// Walks the project, leaving out git-ignored items that `.ignore` does not bring back, for names containing `query` shortly after the last keystroke.
@@ -488,13 +494,14 @@ final class FileCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("FileCell is built in code") }
 
   func show(name: String, icon: NSImage, dimmed: Bool, change: FileChange?) {
+    mark.show(change.map { Mark.dot($0.color, label: $0.title) })
+    imageView?.image = icon
+    imageView?.alphaValue = dimmed ? 0.5 : 1
+    // A name being edited keeps what the user typed.
     guard textField?.currentEditor() == nil else { return }
 
     textField?.stringValue = name
     textField?.textColor = dimmed ? .tertiaryLabelColor : .labelColor
-    imageView?.image = icon
-    imageView?.alphaValue = dimmed ? 0.5 : 1
-    mark.show(change.map { Mark.dot($0.color, label: $0.title) })
   }
 }
 
