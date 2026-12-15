@@ -136,6 +136,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
     ]),
     menu(.menuView, [
       item(.menuViewShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "1", [.control]),
+      item(.menuViewFullHeightSidebar, #selector(ProjectSplitController.toggleFullHeightSidebar(_:))),
       .separator(),
       item(SidebarSection.sessionsTitle, #selector(ProjectSplitController.showSidebarKind(_:)), "1", tag: SidebarKind.sessions.rawValue),
       item(.sidebarFiles, #selector(ProjectSplitController.showSidebarKind(_:)), "2", tag: SidebarKind.files.rawValue),

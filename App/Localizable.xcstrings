@@ -3499,6 +3499,17 @@
         }
       }
     },
+    "toolbar.sidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidebar"
+          }
+        }
+      }
+    },
     "toolbar.session": {
       "extractionState": "manual",
       "localizations": {
@@ -5189,6 +5200,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "User"
+          }
+        }
+      }
+    },
+    "menu.view.fullHeightSidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full-Height Sidebar"
           }
         }
       }

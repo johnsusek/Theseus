@@ -64,7 +64,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let state = ProjectWindowState(project: project, servers: servers, discovery: isQuick ? nil : app.files(in: project))
     split = ProjectSplitController(state: state, servers: servers)
     let quickWindow = isQuick ? QuickWindow() : nil
-    let window = quickWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+    let window = quickWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: ProjectWindowController.styleMask, backing: .buffered, defer: false)
     super.init(window: window)
 
     window.isReleasedWhenClosed = false
@@ -637,6 +637,22 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   func windowDidResignMain(_ notification: Notification) {
     chrome?.showViewerLayout()
+  }
+
+  private static var styleMask: NSWindow.StyleMask {
+    let mask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
+    return ProjectSplitController.hasFullHeightSidebar ? mask.union(.fullSizeContentView) : mask
+  }
+
+  /// View > Full-Height Sidebar: the window's content runs under the toolbar only while the sidebar runs full height.
+  func applySidebarLayout() {
+    guard !isQuick, let window, let chrome else { return }
+
+    let frame = window.frame
+    window.styleMask = Self.styleMask
+    window.setFrame(frame, display: true)
+    split.layOutSidebar()
+    chrome.installToolbar()
   }
 
   /// What a relaunch needs to open the window again as it is now.

@@ -17,17 +17,25 @@ extension NSToolbarItem.Identifier {
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
   static let search = NSToolbarItem.Identifier("search")
   static let statusSessions = NSToolbarItem.Identifier("statusSessions")
+  static let sidebarSeparator = NSToolbarItem.Identifier("sidebarSeparator")
+  static let sidebarToggle = NSToolbarItem.Identifier("sidebarToggle")
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
-/// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
-/// edge, stands in for the hidden window title, with Back and Forward before it; the Project and Session breadcrumbs can join from Customize Toolbar. The sidebar's section holds the system sidebar toggle, so the sidebar runs full
-/// height; New Conversation and the sidebar's sort menu live in its bottom
+/// items in step and saves the order Customize Toolbar leaves, one order for each View > Full-Height Sidebar layout. The breadcrumb
+/// stands in for the hidden window title, with Back and Forward before it; the Project and Session breadcrumbs can join from Customize
+/// Toolbar. A full-height sidebar's toolbar section holds the system sidebar toggle. Otherwise the toolbar runs the full width of the
+/// window, with the sidebar below it and the sidebar toggle after the window buttons; a separator tracks the sidebar's divider so items
+/// before it stay over the sidebar. New Conversation and the sidebar's sort menu live in its bottom
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let defaultItems: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator, .sessionBack, .sessionForward, .nextNeedingAttention, .statusSessions, .space, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNextUnsaved, .viewerNewTab, .flexibleSpace, .viewerToggle]
-  private let toolbar: NSToolbar
+  private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .nextNeedingAttention, .statusSessions, .space, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNextUnsaved, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private var defaultItems: [NSToolbarItem.Identifier] {
+    ProjectSplitController.hasFullHeightSidebar ? [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator] + Self.contentItems : [.sidebarToggle, .sidebarSeparator] + Self.contentItems
+  }
+  private unowned let window: NSWindow
+  private var toolbar = NSToolbar()
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
   let sessionCrumb = TitleBreadcrumb(project: false)
@@ -45,15 +53,22 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     self.servers = servers
     self.split = split
     self.host = host
-    toolbar = NSToolbar(identifier: "ProjectToolbar")
+    self.window = window
     super.init()
     backMenu.delegate = self
     forwardMenu.delegate = self
+    window.titleVisibility = .hidden
+    installToolbar()
+  }
+
+  /// Builds the toolbar for the current View > Full-Height Sidebar layout.
+  func installToolbar() {
+    window.toolbar = nil
+    toolbar = NSToolbar(identifier: ProjectSplitController.hasFullHeightSidebar ? "ProjectToolbar" : "ProjectWindowToolbar")
     toolbar.delegate = self
     toolbar.autosavesConfiguration = true
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar
-    window.titleVisibility = .hidden
   }
 
   /// Edit > Find > Search All Projects: shows the toolbar and its search field when either is hidden, then types into the field.
@@ -72,7 +87,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
   // MARK: Toolbar
 
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { defaultItems }
 
   /// AppKit builds the sidebar button, so its tooltip gains the shortcut here.
   func toolbarWillAddItem(_ notification: Notification) {
@@ -82,7 +97,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    Self.defaultItems + [.newConversation, .uncommitted, .servers, .projectPicker, .sessionPicker, .sidebarOrder, .space]
+    defaultItems + [.newConversation, .uncommitted, .servers, .projectPicker, .sessionPicker, .sidebarOrder, .space]
   }
 
   private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
@@ -114,6 +129,12 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.target = host
       item.action = isBack ? #selector(ProjectWindowController.goBack(_:)) : #selector(ProjectWindowController.goForward(_:))
       return item
+    }
+
+    if itemIdentifier == .sidebarSeparator {
+      guard split.splitViewItems.count > 1 else { return nil }
+
+      return NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: split.splitView, dividerIndex: 0)
     }
 
     if itemIdentifier == .viewerTrackingSeparator {
@@ -162,6 +183,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     let buttons: [NSToolbarItem.Identifier: (String, String, Selector)] = [
       .newConversation: (String(localized: .conversationNew), "plus", #selector(ProjectWindowController.newConversation(_:))),
+      // AppKit's own toggle only works in a full-height sidebar's toolbar section.
+      .sidebarToggle: (String(localized: .toolbarSidebar), "sidebar.left", #selector(NSSplitViewController.toggleSidebar(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),
       .viewerToggle: (String(localized: .toolbarViewer), "inset.filled.righthalf.rectangle", #selector(Viewer.toggleViewer(_:)))
     ]

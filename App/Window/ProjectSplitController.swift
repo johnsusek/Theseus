@@ -8,6 +8,9 @@ final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
   private static let placedSidebarKey = "PlacedSidebar"
+  private static let fullHeightSidebarKey = "FullHeightSidebar"
+  /// View > Full-Height Sidebar: the sidebar runs up beside the window buttons, or the toolbar runs the full width above it.
+  static var hasFullHeightSidebar: Bool { UserDefaults.standard.bool(forKey: fullHeightSidebarKey) }
   let state: ProjectWindowState
   var viewSettings: ProjectViewSettings { state.viewSettings }
   var container: SidebarContainer? { state.container }
@@ -28,14 +31,14 @@ final class ProjectSplitController: NSSplitViewController {
     content.canCollapseFromWindowResize = false
 
     if let sidebarItem {
-      // Fits the toolbar's sidebar section (window buttons, toggle, and the optional sort and filter), which AppKit otherwise sends to
-      // the overflow menu when the sidebar collapses.
+      // Fits the full-height sidebar's toolbar section (window buttons, toggle, and the optional sort menu), which AppKit
+      // otherwise sends to the overflow menu when the sidebar collapses.
       sidebarItem.minimumThickness = 220
       sidebarItem.maximumThickness = 440
       // The slot's Viewer collapses for a narrow window on its own; the holding priority gives a wider window to the slot.
       sidebarItem.canCollapseFromWindowResize = false
       sidebarItem.holdingPriority = .defaultLow + 10
-      sidebarItem.allowsFullHeightLayout = true
+      sidebarItem.allowsFullHeightLayout = Self.hasFullHeightSidebar
       sidebarItem.automaticallyAdjustsSafeAreaInsets = false
       content.automaticallyAdjustsSafeAreaInsets = false
       addSplitViewItem(sidebarItem)
@@ -73,6 +76,15 @@ final class ProjectSplitController: NSSplitViewController {
     sidebarItem.animator().isCollapsed = !shows
     container?.setShown(shows)
   }
+
+  /// View > Full-Height Sidebar, for every project window.
+  @objc func toggleFullHeightSidebar(_ sender: Any?) {
+    UserDefaults.standard.set(!Self.hasFullHeightSidebar, forKey: Self.fullHeightSidebarKey)
+    NSApp.windows.compactMap { $0.windowController as? ProjectWindowController }.forEach { $0.applySidebarLayout() }
+  }
+
+  /// Matches the sidebar to View > Full-Height Sidebar.
+  func layOutSidebar() { sidebarItem?.allowsFullHeightLayout = Self.hasFullHeightSidebar }
 
   func shows(_ kind: SidebarKind) -> Bool { isSidebarShown && container?.kind == kind }
 
@@ -132,12 +144,17 @@ final class ProjectSplitController: NSSplitViewController {
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-    let sidebarActions = [#selector(toggleSidebar(_:)), #selector(showSidebarKind(_:)), #selector(showUncommitted(_:)), #selector(toggleChangedFiles(_:))]
+    let sidebarActions = [#selector(toggleSidebar(_:)), #selector(toggleFullHeightSidebar(_:)), #selector(showSidebarKind(_:)), #selector(showUncommitted(_:)), #selector(toggleChangedFiles(_:))]
 
     if sidebarItem == nil, let action = item.action, sidebarActions.contains(action) { return false }
 
     if item.action == #selector(showTranscriptLevel(_:)) {
       (item as? NSMenuItem)?.state = item.tag == viewSettings.transcriptLevel.rawValue ? .on : .off
+      return true
+    }
+
+    if item.action == #selector(toggleFullHeightSidebar(_:)) {
+      (item as? NSMenuItem)?.state = Self.hasFullHeightSidebar ? .on : .off
       return true
     }
 
