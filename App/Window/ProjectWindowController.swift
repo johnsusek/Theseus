@@ -224,7 +224,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     previous?.viewer.place()
     conversation.viewer.place()
     app.saveWindows()
-    conversation.windowActiveChanged()
     conversation.markReadIfShown()
 
     if !keepsFocus { window?.makeFirstResponder(conversation.focusView) }
@@ -617,13 +616,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   func windowDidBecomeMain(_ notification: Notification) {
     app.saveWindows()
-    current?.windowActiveChanged()
     current?.markReadIfShown()
     chrome?.showViewerLayout()
   }
 
   func windowDidResignMain(_ notification: Notification) {
-    current?.windowActiveChanged()
     chrome?.showViewerLayout()
   }
 

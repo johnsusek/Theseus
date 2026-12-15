@@ -662,11 +662,6 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
-  func windowActiveChanged() {
-    content.prompt.windowActiveChanged()
-    content.transcript.windowActiveChanged()
-  }
-
   /// A web link shows its page in the Viewer and a path link its file; a folder opens in Finder. Command-click opens the link in its
   /// default app instead.
   private func openLink(_ link: Any) -> Bool {

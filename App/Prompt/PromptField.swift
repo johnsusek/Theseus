@@ -174,8 +174,6 @@ final class PromptField: NSView, NSTextViewDelegate {
     updateSend()
   }
 
-  func windowActiveChanged() { bar.windowActiveChanged() }
-
   private func updateSend() { bar.showSend(stops: stops, canSend: !isLocked && !isDraftEmpty) }
 
   @objc private func pressSend() {

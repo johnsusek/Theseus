@@ -187,8 +187,8 @@ public struct TranscriptText {
   }
 
   /// Renders again the elements whose text in `storage` has `key`, such as tables laid out for a column width that changed.
-  public mutating func rerender(having key: NSAttributedString.Key, in storage: NSMutableAttributedString, render: (TranscriptElement) -> NSAttributedString) -> [NSRange] {
-    var written: [NSRange] = []
+  public mutating func rerender(having key: NSAttributedString.Key, in storage: NSMutableAttributedString, render: (TranscriptElement) -> NSAttributedString) {
+    var changed = false
 
     // From the end back, so the elements still to visit keep their offsets.
     for index in entries.indices.reversed() {
@@ -216,15 +216,12 @@ public struct TranscriptText {
       let replacement = text.attributedSubstring(from: NSRange(location: shared, length: text.length - shared))
 
       storage.replaceCharacters(in: change, with: replacement)
-      written = written.map { NSRange(location: $0.location + replacement.length - change.length, length: $0.length) }
-      written.append(NSRange(location: change.location, length: replacement.length))
+      changed = true
       entries[index].length = piece.length
       entries[index].terminator = piece.attributedSubstring(from: NSRange(location: piece.length - 1, length: 1))
     }
 
-    if !written.isEmpty { updateOffsets(from: 0) }
-
-    return written
+    if changed { updateOffsets(from: 0) }
   }
 
   /// The first element of a turn that renders something.

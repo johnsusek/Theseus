@@ -1,16 +1,8 @@
 import AppKit
 import TheseusRenderer
 
-/// Whether the transcript's window is main. Colored decorations draw gray when it is not.
-/// Only touched on the main thread, where AppKit lays out and draws text.
-final class DecorationState: @unchecked Sendable {
-  var isActive = true
-}
-
 /// Gives every paragraph that carries a `Decoration` a fragment that draws it.
 final class TranscriptLayoutDelegate: NSObject, NSTextLayoutManagerDelegate {
-  let state = DecorationState()
-
   func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: any NSTextLocation, in textElement: NSTextElement) -> NSTextLayoutFragment {
     guard let text = (textElement as? NSTextParagraph)?.attributedString, text.length > 0 else { return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange) }
 
@@ -25,7 +17,7 @@ final class TranscriptLayoutDelegate: NSObject, NSTextLayoutManagerDelegate {
     guard decoration != nil || hasCode else { return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange) }
 
     let style = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
-    return DecoratedFragment(textElement: textElement, decoration: decoration ?? .empty, headIndent: style?.headIndent ?? 0, appearance: state)
+    return DecoratedFragment(textElement: textElement, decoration: decoration ?? .empty, headIndent: style?.headIndent ?? 0)
   }
 }
 
@@ -34,12 +26,10 @@ final class TranscriptLayoutDelegate: NSObject, NSTextLayoutManagerDelegate {
 final class DecoratedFragment: NSTextLayoutFragment {
   private let decoration: Decoration
   private let headIndent: CGFloat
-  private let appearance: DecorationState
 
-  init(textElement: NSTextElement, decoration: Decoration, headIndent: CGFloat, appearance: DecorationState) {
+  init(textElement: NSTextElement, decoration: Decoration, headIndent: CGFloat) {
     self.decoration = decoration
     self.headIndent = headIndent
-    self.appearance = appearance
     super.init(textElement: textElement, range: textElement.elementRange)
   }
 
@@ -130,9 +120,9 @@ final class DecoratedFragment: NSTextLayoutFragment {
     context.clip()
 
     if let tint = tints[fill] {
-      context.setFillColor(appearance.isActive ? tint.withAlphaComponent(0.16).cgColor : NSColor.quaternarySystemFill.cgColor)
+      context.setFillColor(tint.withAlphaComponent(0.16).cgColor)
       context.fill(slice)
-      context.setFillColor(appearance.isActive ? tint.cgColor : NSColor.secondaryLabelColor.cgColor)
+      context.setFillColor(tint.cgColor)
       context.fill(CGRect(x: slice.minX, y: slice.minY, width: 3, height: slice.height))
     } else {
       context.setFillColor(NSColor.tertiarySystemFill.cgColor)

@@ -501,7 +501,7 @@ public struct TranscriptRenderer {
     guard added > 0 || removed > 0 else { return NSAttributedString() }
 
     let result = NSMutableAttributedString(string: "  ", attributes: [.font: TranscriptStyle.digits])
-    result.append(lineDeltaText(added: added, removed: removed, font: TranscriptStyle.digits, isActive: true))
+    result.append(lineDeltaText(added: added, removed: removed, font: TranscriptStyle.digits))
     return result
   }
 

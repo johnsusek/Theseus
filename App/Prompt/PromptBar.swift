@@ -195,9 +195,6 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     menu.items = [title] + menuItems(kind)
   }
 
-  /// Only the main window's Bypass has color.
-  func windowActiveChanged() { showPicks() }
-
   /// Send while there is a draft to send, Stop while a turn runs and the draft is empty.
   func showSend(stops: Bool, canSend: Bool) {
     let label = String(localized: stops ? .promptStop : .promptSend)
@@ -236,7 +233,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private func showPicks() {
     let picks = picks ?? PromptPicks()
     let label = NSColor.secondaryLabelColor
-    let color = picks.isBypass && window?.isMainWindow == true ? NSColor.systemRed : label
+    let color = picks.isBypass ? NSColor.systemRed : label
 
     title(mode, picks.mode, color: color)
     title(model, picks.model, color: pulsing.contains(model) ? .controlAccentColor : label)

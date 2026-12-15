@@ -2,22 +2,17 @@ import AppKit
 import ClaudeEngine
 
 /// An AskUserQuestion request in the transcript: the questions with their options, then Skip and Answer.
-final class QuestionCardView: NSView, CardContent, ActiveAppearing {
+final class QuestionCardView: NSView, CardContent {
   private let form: QuestionForm
   private let formWidth: NSLayoutConstraint
   private var formTop = NSLayoutConstraint()
 
-  var isActive: Bool {
-    didSet { needsDisplay = true }
-  }
-
   override var isFlipped: Bool { true }
 
-  init(questions: [UserQuestion], state: QuestionFormState, isActive: Bool, leave: @escaping () -> Void, decide: @escaping ([String: String]?) -> Void) {
+  init(questions: [UserQuestion], state: QuestionFormState, leave: @escaping () -> Void, decide: @escaping ([String: String]?) -> Void) {
     form = QuestionForm(questions, answersOnReturn: false, state: state, decide: decide)
     form.onLeave = leave
     formWidth = form.widthAnchor.constraint(equalToConstant: form.width)
-    self.isActive = isActive
     super.init(frame: .zero)
     addSubview(form)
     formTop = form.topAnchor.constraint(equalTo: topAnchor)
@@ -56,12 +51,12 @@ final class QuestionCardView: NSView, CardContent, ActiveAppearing {
     super.layout()
   }
 
-  /// An accent-colored wash and border, gray in an inactive window.
+  /// An accent-colored wash and border.
   override func draw(_ dirtyRect: NSRect) {
     let outline = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
-    (isActive ? NSColor.controlAccentColor.withAlphaComponent(0.06) : .quaternarySystemFill).setFill()
+    NSColor.controlAccentColor.withAlphaComponent(0.06).setFill()
     outline.fill()
-    (isActive ? NSColor.controlAccentColor.withAlphaComponent(0.5) : .separatorColor).setStroke()
+    NSColor.controlAccentColor.withAlphaComponent(0.5).setStroke()
     outline.stroke()
   }
 }

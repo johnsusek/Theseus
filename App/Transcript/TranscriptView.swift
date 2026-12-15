@@ -113,8 +113,6 @@ final class TranscriptView: NSView {
     }
   }
 
-  private var isActive: Bool { layoutDelegate.state.isActive }
-
   init() {
     super.init(frame: .zero)
     textView.isEditable = false
@@ -152,7 +150,7 @@ final class TranscriptView: NSView {
 
     renderer.card = { [unowned self] element in card(for: element) }
     renderer.mark = { [unowned self] in
-      ViewAttachment(size: NSSize(width: 18, height: 14)) { [state = layoutDelegate.state] in StatusMarkView(isActive: state.isActive) }
+      ViewAttachment(size: NSSize(width: 18, height: 14)) { StatusMarkView() }
     }
     renderer.clock = { since, chevron in ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
     renderer.thumbnail = { [unowned self] thumbnail, size in
@@ -204,11 +202,6 @@ final class TranscriptView: NSView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("TranscriptView is built in code") }
-
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
-    windowActiveChanged()
-  }
 
   /// The text sits in a centered column at most `TranscriptStyle.columnWidth` wide, at least `TranscriptStyle.columnMargin` from the edges of what a legacy scroller leaves.
   /// Its first item starts `topGap` below the toolbar, while the scroller still reaches the toolbar.
@@ -318,32 +311,6 @@ final class TranscriptView: NSView {
   /// Moves focus into the oldest question's card. Returns false when no question card is shown.
   func focusQuestion() -> Bool { views(QuestionCardView.self).first?.focus() ?? false }
 
-  /// Colored marks are for the main window: diff tints, line counts, running and failed marks, and the cards' orange.
-  func windowActiveChanged() {
-    let isActive = window?.isMainWindow ?? false
-    guard isActive != layoutDelegate.state.isActive, let content = textView.textContentStorage, let storage = content.textStorage else { return }
-
-    layoutDelegate.state.isActive = isActive
-    content.performEditingTransaction { tint(storage, in: NSRange(location: 0, length: storage.length)) }
-    refresh(textView)
-  }
-
-  /// Fragments draw into views of their own, which redraw only when told to.
-  private func refresh(_ view: NSView) {
-    (view as? any ActiveAppearing)?.isActive = isActive
-    view.needsDisplay = true
-
-    for child in view.subviews { refresh(child) }
-  }
-
-  private func tint(_ storage: NSTextStorage, in range: NSRange) {
-    storage.enumerateAttribute(.activeTint, in: range) { value, subrange, _ in
-      guard let color = value as? NSColor else { return }
-
-      storage.addAttribute(.foregroundColor, value: isActive ? color : NSColor.secondaryLabelColor, range: subrange)
-    }
-  }
-
   // MARK: Text
 
   /// Rebuilds the elements and replaces the text of those that changed. Text above a change is not touched, so a selection there stays.
@@ -359,10 +326,6 @@ final class TranscriptView: NSView {
 
     content.performEditingTransaction {
       written = text.update(to: elements, from: start, in: storage) { renderer.attributedString(for: $0) }
-
-      if !isActive {
-        for range in written { tint(storage, in: range) }
-      }
     }
 
     if written.isEmpty, !keepsPosition { return }
@@ -401,11 +364,7 @@ final class TranscriptView: NSView {
     renderer.columnWidth = width
 
     content.performEditingTransaction {
-      let written = text.rerender(having: .fitsColumn, in: storage) { renderer.attributedString(for: $0) }
-
-      if !isActive {
-        for range in written { tint(storage, in: range) }
-      }
+      text.rerender(having: .fitsColumn, in: storage) { renderer.attributedString(for: $0) }
 
       storage.enumerateAttribute(.bubbleWidth, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
         guard let textWidth = value as? CGFloat else { return }
@@ -460,7 +419,7 @@ final class TranscriptView: NSView {
         questionStates[requestId] = state
 
         return ViewAttachment { [unowned self] in
-          QuestionCardView(questions: request.questions, state: state, isActive: isActive, leave: { [unowned self] in onLeaveCard() }) { [unowned self] answers in
+          QuestionCardView(questions: request.questions, state: state, leave: { [unowned self] in onLeaveCard() }) { [unowned self] answers in
             onDecision(request, answers.map { .answer($0, to: request) } ?? .deny(message: "The user declined to answer."))
           }
         }
@@ -473,7 +432,7 @@ final class TranscriptView: NSView {
 
       return ViewAttachment { [unowned self] in
         // A plan is read in full before it is approved, so it gets more room than a command or a diff.
-        PermissionCardView(prompt: prompt, body: body, bodyLimit: prompt.isPlan ? 360 : 320, layoutDelegate: layoutDelegate, state: state, isActive: isActive) { [unowned self] allow in answer(request, allow: allow) }
+        PermissionCardView(prompt: prompt, body: body, bodyLimit: prompt.isPlan ? 360 : 320, layoutDelegate: layoutDelegate, state: state) { [unowned self] allow in answer(request, allow: allow) }
       }
     default:
       return NSTextAttachment()

@@ -6,12 +6,6 @@ import TheseusCore
 import UniformTypeIdentifiers
 import TheseusRenderer
 
-/// A view in the transcript whose colors follow whether its window is main.
-@MainActor
-protocol ActiveAppearing: NSView {
-  var isActive: Bool { get set }
-}
-
 /// A card's content: it says how tall it is at the column's width.
 @MainActor
 protocol CardContent: NSView {
@@ -72,17 +66,12 @@ private struct Unchecked<Value>: @unchecked Sendable {
 }
 
 /// The moving ellipsis on a running tool call or turn.
-final class StatusMarkView: NSImageView, ActiveAppearing {
-  var isActive: Bool {
-    didSet { contentTintColor = isActive ? .systemOrange : .secondaryLabelColor }
-  }
-
-  init(isActive: Bool) {
-    self.isActive = isActive
+final class StatusMarkView: NSImageView {
+  init() {
     super.init(frame: .zero)
     image = NSImage(systemSymbolName: "ellipsis", accessibilityDescription: "Running")?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular))
     imageScaling = .scaleNone
-    contentTintColor = isActive ? .systemOrange : .secondaryLabelColor
+    contentTintColor = .systemOrange
     toolTip = "Running"
 
     if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { addSymbolEffect(.variableColor.iterative, options: .repeating) }

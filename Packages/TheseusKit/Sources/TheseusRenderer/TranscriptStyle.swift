@@ -8,7 +8,6 @@ public extension NSAttributedString.Key {
   /// The id a click on the paragraph opens or closes.
   static let toggle = NSAttributedString.Key("Theseus.toggle")
   /// The color a run has in the main window. Other windows show it gray.
-  static let activeTint = NSAttributedString.Key("Theseus.activeTint")
   /// The width of a prompt's widest line, which sets where its bubble starts.
   static let bubbleWidth = NSAttributedString.Key("Theseus.bubbleWidth")
   /// On text laid out for the column's width, such as a table's rows, which is rendered again when the width changes.
@@ -281,19 +280,15 @@ public enum TranscriptStyle {
 }
 
 /// "+18 -4" in green and red, or "+0" for a change with no lines, such as a new empty file.
-/// Outside the main window both are gray, and on a selected row both take the row's text color.
-/// The colored runs carry `.activeTint`, so the transcript can gray them when its window stops being main.
 @MainActor
-func lineDeltaText(added: Int, removed: Int, font: NSFont, isActive: Bool, isEmphasized: Bool = false) -> NSAttributedString {
+func lineDeltaText(added: Int, removed: Int, font: NSFont) -> NSAttributedString {
   let result = NSMutableAttributedString()
-  let isColored = isActive && !isEmphasized
-  let plain = isEmphasized ? NSColor.alternateSelectedControlTextColor : .secondaryLabelColor
 
-  if added > 0 || removed == 0 { result.append(NSAttributedString(string: "+\(added)", attributes: [.font: font, .foregroundColor: isColored ? NSColor.systemGreen : plain, .activeTint: NSColor.systemGreen])) }
+  if added > 0 || removed == 0 { result.append(NSAttributedString(string: "+\(added)", attributes: [.font: font, .foregroundColor: NSColor.systemGreen])) }
 
   if added > 0, removed > 0 { result.append(NSAttributedString(string: " ", attributes: [.font: font])) }
 
-  if removed > 0 { result.append(NSAttributedString(string: "-\(removed)", attributes: [.font: font, .foregroundColor: isColored ? NSColor.systemRed : plain, .activeTint: NSColor.systemRed])) }
+  if removed > 0 { result.append(NSAttributedString(string: "-\(removed)", attributes: [.font: font, .foregroundColor: NSColor.systemRed])) }
 
   return result
 }
