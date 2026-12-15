@@ -3653,6 +3653,17 @@
         }
       }
     },
+    "transcript.scrollToBottom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll to Bottom"
+          }
+        }
+      }
+    },
     "transcript.sendNow": {
       "extractionState": "manual",
       "localizations": {

@@ -11,8 +11,13 @@ final class TranscriptScrollView: NSScrollView {
   private let textView: TranscriptTextView
   private let clip = TranscriptClipView()
   private(set) var isPinned = true {
-    didSet { clip.holdsPlace = isPinned }
+    didSet {
+      clip.holdsPlace = isPinned
+      showJumpButton()
+    }
   }
+  /// Floats over the bottom right corner while the reader is scrolled up, as in Xcode's console.
+  private let jumpButton = NSButton(image: NSImage(systemSymbolName: "chevron.down", accessibilityDescription: String(localized: .transcriptScrollToBottom)) ?? NSImage(), target: nil, action: nil)
   private var isScrollingToBottom = false
   private var glide: CADisplayLink?
   private var glideTime: CFTimeInterval = 0
@@ -31,6 +36,14 @@ final class TranscriptScrollView: NSScrollView {
     automaticallyAdjustsContentInsets = false
     autoresizingMask = [.width, .height]
     clip.postsBoundsChangedNotifications = true
+    jumpButton.bezelStyle = .glass
+    jumpButton.borderShape = .circle
+    jumpButton.controlSize = .extraLarge
+    jumpButton.toolTip = String(localized: .transcriptScrollToBottom)
+    jumpButton.target = self
+    jumpButton.action = #selector(jumpToBottom(_:))
+    jumpButton.isHidden = true
+    addSubview(jumpButton)
 
     NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: clip)
     NotificationCenter.default.addObserver(self, selector: #selector(documentResized), name: NSView.frameDidChangeNotification, object: textView)
@@ -38,6 +51,14 @@ final class TranscriptScrollView: NSScrollView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("TranscriptScrollView is built in code") }
+
+  /// The scroll view lays out its own parts by frame, so the button sits by frame above the bottom inset.
+  override func tile() {
+    super.tile()
+    let size = jumpButton.fittingSize
+    let y = isFlipped ? bounds.height - contentInsets.bottom - 12 - size.height : contentInsets.bottom + 12
+    jumpButton.frame = NSRect(origin: NSPoint(x: bounds.width - 20 - size.width, y: y), size: size)
+  }
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
@@ -56,6 +77,7 @@ final class TranscriptScrollView: NSScrollView {
 
   func setBottomInset(_ inset: CGFloat) {
     contentInsets.bottom = inset
+    tile()
 
     if isPinned { scrollToBottom() }
   }
@@ -103,6 +125,16 @@ final class TranscriptScrollView: NSScrollView {
   func followBottom() {
     isPinned = true
     scrollToBottom()
+  }
+
+  @objc private func jumpToBottom(_ sender: Any?) { followBottom() }
+
+  /// Shown only while more than a few lines sit below the view.
+  private func showJumpButton() {
+    let hidden = isPinned || clip.bottomOrigin - clip.bounds.minY < 60
+    guard jumpButton.isHidden != hidden else { return }
+
+    jumpButton.isHidden = hidden
   }
 
   func reveal(_ top: CGFloat) {
@@ -195,6 +227,8 @@ final class TranscriptScrollView: NSScrollView {
     } else if !isScrollingToBottom {
       isPinned = glide == nil ? clip.isAtBottom : clip.bounds.minY >= glideOrigin - 1
     }
+
+    showJumpButton()
   }
 }
 
