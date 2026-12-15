@@ -1,3 +1,4 @@
+import ClaudeWorkspace
 import Foundation
 import TheseusCore
 
@@ -55,7 +56,6 @@ struct Memory: Equatable {
   }
 
   private static func read(_ url: URL) -> Memory {
-    var fields: [String: String] = [:]
     var text = ""
 
     do {
@@ -65,24 +65,7 @@ struct Memory: Equatable {
       log.error("Could not read the memory \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
 
-    let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-
-    if lines.first == "---" {
-      for line in lines.dropFirst() {
-        if line == "---" { break }
-
-        let parts = line.split(separator: ":", maxSplits: 1)
-
-        guard parts.count == 2 else { continue }
-
-        var value = parts[1].trimmingCharacters(in: .whitespaces)
-
-        if value.count > 1, value.hasPrefix("\""), value.hasSuffix("\"") { value = String(value.dropFirst().dropLast()).replacingOccurrences(of: "\\\"", with: "\"") }
-
-        fields[parts[0].trimmingCharacters(in: .whitespaces)] = value
-      }
-    }
-
+    let fields = frontmatter(of: text)
     var modified = Date.distantPast
 
     do {
