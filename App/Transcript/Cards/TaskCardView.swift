@@ -1,7 +1,7 @@
 import AppKit
 import TheseusCore
 
-/// The task list in a bordered card: done, in progress with a spinner, waiting on agents or sessions, and not started.
+/// The task list in a bordered card: done, in progress with a moving mark, waiting on agents or sessions, and not started.
 /// A waiting step says under it how many of its agents still run, and a step handed to a session names it: "engine-images · Done".
 final class TaskCardView: RoundedFrame, CardContent {
   private static let padding = 12.0
@@ -28,12 +28,7 @@ final class TaskCardView: RoundedFrame, CardContent {
       label.isSelectable = true
 
       if step.state == .running {
-        let spinner = NSProgressIndicator()
-        spinner.style = .spinning
-        spinner.controlSize = .small
-        spinner.startAnimation(nil)
-        spinner.setAccessibilityLabel(String(localized: .tasksInProgress))
-        icon = spinner
+        icon = MarkView(Mark(symbol: "progress.indicator", tint: .labelColor, motion: .continuous, label: String(localized: .tasksInProgress)))
       } else {
         let symbols: [PlanStep.State: (String, String)] = [.done: ("checkmark.circle.fill", String(localized: .tasksDone)), .waiting: ("ellipsis.circle", String(localized: .tasksWaiting)), .pending: ("circle.dashed", String(localized: .tasksNotStarted))]
         let (symbol, description) = symbols[step.state] ?? ("circle.dashed", String(localized: .tasksNotStarted))
@@ -45,9 +40,7 @@ final class TaskCardView: RoundedFrame, CardContent {
       }
 
       if let (name, isWorking) = step.session {
-        let dot = NSImageView()
-        dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular))
-        dot.contentTintColor = isWorking ? .controlAccentColor : .systemGreen
+        let dot = MarkView(.dot(isWorking ? .controlAccentColor : .systemGreen, label: nil))
         let text = NSMutableAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
         text.append(NSAttributedString(string: " \u{B7} " + String(localized: isWorking ? .tasksWorking : .tasksDone), attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor]))
         let field = NSTextField(labelWithAttributedString: text)

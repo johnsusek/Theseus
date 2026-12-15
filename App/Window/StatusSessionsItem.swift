@@ -2,7 +2,7 @@ import AppKit
 import ClaudeWorkspace
 import TheseusCore
 
-/// A toolbar pull-down listing every project's conversations that show a status dot or were active in the last 15 minutes,
+/// A toolbar pull-down listing every project's conversations that show a status mark or were active in the last 15 minutes,
 /// grouped by project, with the count of those that need attention badged on its symbol.
 @MainActor
 final class StatusSessionsItem: NSObject, NSMenuDelegate {
@@ -82,12 +82,13 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
     }
 
     menu.items = [NSMenuItem()] + groups.flatMap { group in
-      [NSMenuItem.sectionHeader(title: group.name)] + group.sessions.map { session, mark in
+      [NSMenuItem.sectionHeader(title: group.name)] + group.sessions.map { session, _ in
         let item = NSMenuItem(title: session.rowTitle, action: #selector(showSession(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = session
-        item.toolTip = mark?.title
-        item.image = statusStrip(mark.map { [$0] } ?? [], slots: 1)
+        let shown = SessionMark(session)?.mark
+        item.toolTip = shown?.label
+        item.image = menuStatusImage(shown, slots: 1)
 
         // macOS 27 hides menu item images unless asked to show them.
         if #available(macOS 27, *) { item.preferredImageVisibility = .visible }

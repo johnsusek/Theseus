@@ -106,6 +106,43 @@ struct SessionStatusTests {
     #expect(!agent.shouldStayAwake)
   }
 
+  @Test func workingMarkCountsAgentsBeforeTheTaskList() throws {
+    let session = sessions([("a", 1)])[0]
+    session.owner = SessionOwner(pid: 1, status: "busy", entrypoint: "cli")
+    session.transcript = try transcript([prompt("Go")])
+    #expect(SessionMark(session) == .streaming)
+
+    let plan: JSONValue = ["items": [["content": "Read", "status": "completed"], ["content": "Write", "status": "in_progress"], ["content": "Test", "status": "pending"]]]
+    let planned = [prompt("Go"), call("p1", "mcp__ccd_turn__update_plan", plan), returned("p1", "Plan shown")]
+    session.transcript = try transcript(planned)
+    #expect(SessionMark(session) == .tasks(done: 1, total: 3))
+    #expect(SessionMark(session)?.fraction == 1.0 / 3)
+
+    let launch = { (id: String) in [call(id, "Agent", ["description": "Scan"]), returned(id, "launched", output: ["status": "async_launched", "agentId": .string("x" + id)])] }
+    let launched = planned + launch("a1") + launch("a2")
+    session.transcript = try transcript(launched)
+    #expect(SessionMark(session) == .agents(done: 0, total: 2))
+
+    let first: JSONValue = ["type": "system", "subtype": "task_notification", "task_id": "xa1", "tool_use_id": "a1", "status": "completed"]
+    session.transcript = try transcript(launched + [first])
+    #expect(SessionMark(session) == .agents(done: 1, total: 2))
+    #expect(SessionMark(session)?.status == .running)
+
+    session.owner = SessionOwner(pid: 1, status: "waiting", entrypoint: "cli")
+    #expect(SessionMark(session) == .waiting)
+  }
+
+  @Test func finishedTaskListReadsAsStreaming() throws {
+    let session = sessions([("a", 1)])[0]
+    session.owner = SessionOwner(pid: 1, status: "busy", entrypoint: "cli")
+    let plan: JSONValue = ["items": [["content": "Read", "status": "completed"]]]
+    session.transcript = try transcript([prompt("Go"), call("p1", "mcp__ccd_turn__update_plan", plan), returned("p1", "Plan shown")])
+
+    #expect(SessionMark(session) == .streaming)
+    session.owner = nil
+    #expect(SessionMark(session) == nil)
+  }
+
   @Test func localPermissionWaitCountsAsActivity() async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let projects = root.appending(path: "projects")

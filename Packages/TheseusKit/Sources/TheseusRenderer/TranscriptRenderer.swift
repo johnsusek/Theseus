@@ -2,6 +2,12 @@ import AppKit
 import ClaudeEngine
 import TheseusCore
 
+/// What a running mark in the transcript marks: the running turn, a turn that has ended while background agents run on, a tool
+/// call, or a subagent.
+public enum RunningMark {
+  case turn, agentsTurn, tool, agent
+}
+
 /// Turns one element into the attributed text the transcript holds for it.
 @MainActor
 public struct TranscriptRenderer {
@@ -9,8 +15,8 @@ public struct TranscriptRenderer {
   public var columnWidth: CGFloat
   /// Makes the view attachment for a task list or a permission request.
   public var card: (TranscriptElement) -> NSTextAttachment = { _ in NSTextAttachment() }
-  /// The moving ellipsis of something running.
-  public var mark: () -> NSTextAttachment = { NSTextAttachment() }
+  /// The moving mark of something running.
+  public var mark: (RunningMark) -> NSTextAttachment = { _ in NSTextAttachment() }
   /// The running turn's timer, with a chevron after it when it heads a group that is open (true) or closed (false).
   public var clock: (Date, Bool?) -> NSTextAttachment = { _, _ in NSTextAttachment() }
   public var thumbnail: (Thumbnail, NSSize) -> NSTextAttachment = { _, _ in NSTextAttachment() }
@@ -93,7 +99,7 @@ public struct TranscriptRenderer {
     case .reply(let text), .thought(let text):
       return Markdown.paragraphs(text, style: MarkdownStyle(font: TranscriptStyle.font, lineSpacing: TranscriptStyle.lineSpacing, width: columnWidth))
     case .activity(let text, let since):
-      let content = NSMutableAttributedString(attachment: mark())
+      let content = NSMutableAttributedString(attachment: mark(.turn))
       content.append(NSAttributedString(string: " \(text)  ", attributes: secondary))
       content.append(NSAttributedString(attachment: clock(since, nil)))
       return [line(content)]
@@ -104,7 +110,7 @@ public struct TranscriptRenderer {
 
       // The clock is last on the line, so it draws the chevron after its own changing width.
       if let activity = group.activity {
-        content.append(NSAttributedString(attachment: mark()))
+        content.append(NSAttributedString(attachment: mark(.turn)))
         content.append(NSAttributedString(string: " \(activity.text)  ", attributes: secondary))
         content.append(NSAttributedString(attachment: clock(activity.since, group.isExpanded)))
         return [line(content, toggle: group.id)]
@@ -160,7 +166,9 @@ public struct TranscriptRenderer {
     case .review(let card):
       return review(card, inset: inset)
     case .status(let text):
-      return [line(NSAttributedString(string: text, attributes: secondary))]
+      let content = NSMutableAttributedString(attachment: mark(.agentsTurn))
+      content.append(NSAttributedString(string: " " + text, attributes: secondary))
+      return [line(content)]
     case .ask(let text, let isExpanded):
       let content = NSMutableAttributedString(attributedString: TranscriptStyle.text(text))
       content.append(chevron(isOpen: isExpanded))
@@ -305,7 +313,7 @@ public struct TranscriptRenderer {
     let content = NSMutableAttributedString()
 
     if row.state == .running || row.state == .waiting {
-      content.append(NSAttributedString(attachment: mark()))
+      content.append(NSAttributedString(attachment: mark(row.agent == nil ? .tool : .agent)))
       content.append(NSAttributedString(string: " ", attributes: secondary))
     }
 

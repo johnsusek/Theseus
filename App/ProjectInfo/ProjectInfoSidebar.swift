@@ -149,16 +149,16 @@ final class ProjectInfoSidebar: NSViewController, NSOutlineViewDataSource, NSOut
 
     var sections = [header(.projectInfoProject, folder)]
 
-    if let failure = listing.failure { sections.append(InfoRow(failure, symbol: "exclamationmark.triangle.fill", tint: .systemYellow)) }
+    if let failure = listing.failure { sections.append(InfoRow(failure, mark: Mark(symbol: "exclamationmark.triangle.fill", tint: .systemYellow))) }
 
     guard let session = listing.session else { return listing.failure == nil ? sections + [InfoRow(String(localized: .projectInfoNoSession), isDimmed: true)] : sections }
 
-    let instructions = session.instructions.map { InfoRow(shortPath($0), symbol: "doc.text", toolTip: $0, file: URL(filePath: $0), isPath: true) }
+    let instructions = session.instructions.map { InfoRow(shortPath($0), mark: Mark(symbol: "doc.text"), toolTip: $0, file: URL(filePath: $0), isPath: true) }
     var servers = listing.servers.map { server in
       let style = serverStatusStyle(server.status)
-      return InfoRow(server.name, trailing: style.title, symbol: style.symbol, tint: style.tint, toolTip: server.error)
+      return InfoRow(server.name, trailing: style.title, mark: style.mark, toolTip: server.error)
     }
-    if let failure = listing.serverFailure { servers.append(InfoRow(failure, symbol: "exclamationmark.triangle.fill", tint: .systemYellow)) }
+    if let failure = listing.serverFailure { servers.append(InfoRow(failure, mark: Mark(symbol: "exclamationmark.triangle.fill", tint: .systemYellow))) }
 
     let skills = session.skills.map { InfoRow($0.name, file: $0.path.map { URL(filePath: $0) }) }
     let commands = session.commands.map { InfoRow($0.name, toolTip: $0.description, file: definition("commands", $0.name)) }
@@ -166,7 +166,7 @@ final class ProjectInfoSidebar: NSViewController, NSOutlineViewDataSource, NSOut
     let plugins = facts.plugins.map { InfoRow(String($0.id.prefix { $0 != "@" }), toolTip: $0.id, file: $0.settings) }
     let hooks = session.hooks.map { InfoRow([$0.event, $0.matcher].filter { !$0.isEmpty }.joined(separator: " "), toolTip: $0.displayText, file: settingsFile($0.source)) }
     let rules = { (behavior: String) in session.permissions.rules.filter { $0.behavior == behavior }.map { InfoRow($0.rule, file: self.settingsFile($0.source), isDimmed: $0.notInEffect == true) } }
-    let directories = session.permissions.workspaceDirectories.map { InfoRow(shortPath($0.path), symbol: "folder", toolTip: $0.path, isPath: true) }
+    let directories = session.permissions.workspaceDirectories.map { InfoRow(shortPath($0.path), mark: Mark(symbol: "folder"), toolTip: $0.path, isPath: true) }
     return sections + [
       header(.projectInfoInstructions, instructions.isEmpty ? [InfoRow(none, isDimmed: true)] : instructions),
       header(.projectInfoMcpServers, servers.isEmpty ? [InfoRow(none, isDimmed: true)] : servers),

@@ -450,13 +450,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       if let title = section.title { menu.addItem(.sectionHeader(title: title)) }
 
       for session in section.sessions {
-        let mark = StatusMark(session)
+        let mark = SessionMark(session)?.mark
         let item = menu.addItem(withTitle: session.rowTitle, action: #selector(showPickedSession(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = session
         item.state = session === current?.session ? .on : .off
-        item.toolTip = mark?.title
-        item.image = statusStrip(mark.map { [$0] } ?? [], slots: slots)
+        item.toolTip = mark?.label
+        item.image = menuStatusImage(mark, slots: slots)
 
         // macOS 27 hides menu item images unless asked to show them.
         if #available(macOS 27, *), item.image != nil { item.preferredImageVisibility = .visible }

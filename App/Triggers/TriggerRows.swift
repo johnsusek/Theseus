@@ -43,7 +43,7 @@ func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> S
 /// A trigger's row: a symbol for its event, its name, and its state on a second line.
 final class TriggerCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("TriggerCell")
-  private let symbol = NSImageView()
+  private let symbol = MarkView()
   private let name = NSTextField(labelWithString: "")
   private let state = NSTextField(labelWithString: "")
 
@@ -78,16 +78,23 @@ final class TriggerCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("TriggerCell is built in code") }
 
   func show(_ item: TriggerItem, agentOn: Bool) {
-    let symbolName: String
+    let isArmed = item.state == .approved && agentOn
+    var mark = Mark(symbol: "bolt", tint: isArmed ? .controlAccentColor : .tertiaryLabelColor)
 
     switch item.file?.event {
-    case .schedule: symbolName = "clock"
-    case .file: symbolName = "folder"
-    case .manual, nil: symbolName = "bolt"
+    case .schedule: mark.symbol = "clock"
+    case .file: mark.symbol = "folder"
+    case .manual, nil: break
     }
 
-    symbol.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
-    symbol.contentTintColor = item.state == .approved && agentOn ? .controlAccentColor : .tertiaryLabelColor
+    // An armed schedule's clock fills its ring as its next run nears.
+    if isArmed, let next = item.next, let since = item.since, next > since {
+      mark.symbol = "clock.circle"
+      mark.draws = true
+      mark.value = min(max(Date.now.timeIntervalSince(since) / next.timeIntervalSince(since), 0), 1)
+    }
+
+    symbol.show(mark)
     name.stringValue = item.name
     state.stringValue = triggerStateText(item, agentOn: agentOn)
     toolTip = item.path

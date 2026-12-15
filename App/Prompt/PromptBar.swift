@@ -72,7 +72,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
       let tooltip = context.tooltip()
       meter.isHidden = context.max == 0
-      meter.image = usageRing(context.fraction, side: Self.side, color: .secondaryLabelColor, label: tooltip)
+      meter.image = Mark(symbol: "circle", value: context.fraction, draws: true, size: 17, label: tooltip).image
       meter.toolTip = tooltip
       meter.setAccessibilityValue(tooltip)
     }

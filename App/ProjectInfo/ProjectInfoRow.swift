@@ -5,8 +5,7 @@ final class InfoRow {
   let title: String
   let caption: String?
   let trailing: String?
-  let symbol: String?
-  let tint: NSColor
+  let mark: Mark?
   let toolTip: String?
   /// Shown in the Viewer on a click.
   let file: URL?
@@ -18,12 +17,11 @@ final class InfoRow {
   /// The titles from its section down, so a rebuilt list finds the row again.
   var key = ""
 
-  init(_ title: String, caption: String? = nil, trailing: String? = nil, symbol: String? = nil, tint: NSColor = .secondaryLabelColor, toolTip: String? = nil, file: URL? = nil, isDimmed: Bool = false, isPath: Bool = false, children: [InfoRow] = []) {
+  init(_ title: String, caption: String? = nil, trailing: String? = nil, mark: Mark? = nil, toolTip: String? = nil, file: URL? = nil, isDimmed: Bool = false, isPath: Bool = false, children: [InfoRow] = []) {
     self.title = title
     self.caption = caption
     self.trailing = trailing
-    self.symbol = symbol
-    self.tint = tint
+    self.mark = mark
     self.toolTip = toolTip
     self.file = file
     self.isDimmed = isDimmed
@@ -35,7 +33,7 @@ final class InfoRow {
 /// An Info row's cell: a symbol, the title under an optional caption, and a count or status at the trailing edge.
 final class InfoCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("InfoCell")
-  private let symbol = NSImageView()
+  private let symbol = MarkView()
   private let caption = cellLabel(.secondaryLabelColor)
   private let title = cellLabel()
   private let trailing = cellLabel(.secondaryLabelColor)
@@ -69,9 +67,7 @@ final class InfoCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("InfoCell is built in code") }
 
   func show(_ row: InfoRow) {
-    symbol.image = row.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-    symbol.contentTintColor = row.tint
-    symbol.isHidden = row.symbol == nil
+    symbol.show(row.mark)
     caption.stringValue = row.caption ?? ""
     caption.isHidden = row.caption == nil
     title.stringValue = row.title

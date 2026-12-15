@@ -149,8 +149,10 @@ final class TranscriptView: NSView {
     }
 
     renderer.card = { [unowned self] element in card(for: element) }
-    renderer.mark = { [unowned self] in
-      ViewAttachment(size: NSSize(width: 18, height: 14)) { StatusMarkView() }
+    renderer.mark = { running in
+      let mark = running.mark
+      let size = mark.image?.size ?? .zero
+      return ViewAttachment(size: NSSize(width: max(ceil(size.width), 18), height: max(ceil(size.height), 14))) { MarkView(mark) }
     }
     renderer.clock = { since, chevron in ViewAttachment(size: ClockView.size) { ClockView(since: since, chevron: chevron) } }
     renderer.thumbnail = { [unowned self] thumbnail, size in

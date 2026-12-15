@@ -199,7 +199,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   private func configure(_ view: NSView, _ column: HistoryColumn, _ item: Any) {
     if let day = item as? HistoryDay {
       switch column {
-      case .title: (view as? NameCellView)?.show(title: dayTitle(day.day, now: .now), symbol: "clock")
+      case .title: (view as? NameCellView)?.show(title: dayTitle(day.day, now: .now), mark: Mark(symbol: "clock"))
       case .status: (view as? ActivityCellView)?.show(day.sessions.count == 1 ? String(localized: .historySessionsOne) : String(localized: .historySessionsMany(count: day.sessions.count)), request: nil)
       default: (view as? NSTableCellView)?.textField?.stringValue = ""
       }
@@ -210,7 +210,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
 
     switch column {
     case .title:
-      (view as? NameCellView)?.show(title: session.rowTitle, status: StatusMark(session), isDimmed: session.isArchived)
+      (view as? NameCellView)?.show(title: session.rowTitle, mark: SessionMark(session)?.mark, isDimmed: session.isArchived)
     case .project:
       (view as? NSTableCellView)?.textField?.stringValue = projectTitle(of: session)
     case .status:

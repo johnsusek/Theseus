@@ -24,7 +24,7 @@ final class SidebarHeaderCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("SidebarHeaderCell is built in code") }
 }
 
-/// A session's row. The style picks its parts: the title after its status dot, with a worktree symbol beside it, then the
+/// A session's row. The style picks its parts: the title after its status mark, with a worktree symbol beside it, then the
 /// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height.
 final class SidebarCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
@@ -35,7 +35,7 @@ final class SidebarCell: NSTableCellView {
     return cache
   }()
   let title = sidebarLabel()
-  private let dot = StatusDot()
+  private let mark = MarkView()
   private let worktree = NSImageView()
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
@@ -67,7 +67,7 @@ final class SidebarCell: NSTableCellView {
     prompt.maximumNumberOfLines = 1
     prompt.lineBreakMode = .byTruncatingTail
 
-    for view in [title, dot, worktree, prompt, preview] { addSubview(view) }
+    for view in [title, mark, worktree, prompt, preview] { addSubview(view) }
   }
 
   @available(*, unavailable)
@@ -156,11 +156,11 @@ final class SidebarCell: NSTableCellView {
     let trailing = bounds.width - 4
     var top = Self.top(style, size)
     let titleRight = trailing - (worktree.isHidden ? 0 : 15)
-    let dotWidth = dot.isHidden ? 0 : dot.intrinsicContentSize.width
-    let titleLeft = dot.isHidden ? leading : leading + dotWidth + 4
+    let markWidth = mark.isHidden ? 0 : mark.intrinsicContentSize.width
+    let titleLeft = mark.isHidden ? leading : leading + markWidth + 4
     let titleWidth = isRenaming ? titleRight - titleLeft : min(ceil(title.fittingSize.width), titleRight - titleLeft)
 
-    dot.frame = NSRect(x: leading, y: top, width: dotWidth, height: lineHeight)
+    mark.frame = NSRect(x: leading, y: top, width: markWidth, height: lineHeight)
     title.frame = NSRect(x: titleLeft, y: top, width: max(0, titleWidth), height: lineHeight)
     worktree.frame = NSRect(x: title.frame.maxX + 3, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
     top += title.frame.height + 2
@@ -198,7 +198,7 @@ final class SidebarCell: NSTableCellView {
     needsLayout = true
   }
 
-  /// The title after its status dot.
+  /// The title after its status mark.
   private func showTitle() {
     guard let session else { return }
 
@@ -206,23 +206,10 @@ final class SidebarCell: NSTableCellView {
     title.font = style.responseLines > 0 ? .boldSystemFont(ofSize: points) : .systemFont(ofSize: points)
     title.textColor = session.isArchived && !isRenaming ? .secondaryLabelColor : .labelColor
     title.stringValue = session.rowTitle
-    // A dot that comes or goes moves the title.
+    // A mark that comes or goes moves the title.
     needsLayout = true
 
-    if isRenaming { return dot.show(nil, label: nil) }
-
-    let status = SidebarStatus(session)
-    let isFailedAgent = status == .idle && session.agent != nil && session.rowStatus == .failed
-    let color: NSColor?
-
-    switch status {
-    case .waiting: color = StatusMark.waiting.color
-    case .working: color = StatusMark.running.color
-    case .idle where isFailedAgent: color = StatusMark.failed.color
-    case .unread, .idle: color = session.isUnread ? StatusMark.unread.color : nil
-    }
-
-    dot.show(color, label: isFailedAgent ? String(localized: .statusFailed) : status.title, pulses: status == .working)
+    mark.show(isRenaming ? nil : SessionMark(session)?.mark)
   }
 }
 

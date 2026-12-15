@@ -19,6 +19,8 @@ struct TriggerItem: Equatable {
   /// Newest first.
   var runs: [TriggerRun]
   var next: Date?
+  /// When the wait for `next` began: the last scheduled run, or the approval when no scheduled run came after it.
+  var since: Date?
 }
 
 /// Theseus's side of triggers: it registers the agent, lists each project's trigger files with their state and runs, and writes the
@@ -108,7 +110,8 @@ final class Triggers {
 
     if case .schedule(let schedule) = read.file.event { next = schedule.next(after: .now) }
 
-    return TriggerItem(path: path, name: read.file.name, file: read.file, state: state, runs: runs, next: next)
+    let since = [entry?.approvedAt, runs.compactMap(\.scheduledFor).max()].compactMap(\.self).max()
+    return TriggerItem(path: path, name: read.file.name, file: read.file, state: state, runs: runs, next: next, since: since)
   }
 
   /// Posts a notification for each readable trigger file in the project that is unapproved and not announced before. Clicking it

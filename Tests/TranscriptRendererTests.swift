@@ -137,10 +137,10 @@ struct TranscriptRendererTests {
   }
 
   @Test func runningRowsCarryAMarkAndFailedRowsSaySo() {
-    var marks = 0
+    var marks: [RunningMark] = []
     var renderer = TranscriptRenderer()
     renderer.mark = {
-      marks += 1
+      marks.append($0)
       return NSTextAttachment()
     }
 
@@ -149,11 +149,13 @@ struct TranscriptRendererTests {
     let failed = renderer.attributedString(for: TranscriptElement(id: "t3", kind: .tool(ToolRow(id: "t3", verb: "Build the app", target: "", state: .failed))))
     let denied = renderer.attributedString(for: TranscriptElement(id: "t5", kind: .tool(ToolRow(id: "t5", verb: "Could not run", target: "rm", note: "Denied", state: .notDone))))
     let stopped = renderer.attributedString(for: TranscriptElement(id: "t4", kind: .tool(ToolRow(id: "t4", verb: "Running", target: "sleep 600", state: .stopped))))
+    _ = renderer.attributedString(for: TranscriptElement(id: "t7", kind: .tool(ToolRow(id: "t7", verb: "Scanning", target: "", state: .running, agent: "t7"))))
+    _ = renderer.attributedString(for: TranscriptElement(id: "working", kind: .status("1 subagent working")))
 
     let done = renderer.attributedString(for: TranscriptElement(id: "t6", kind: .tool(ToolRow(id: "t6", verb: "List the project folder", target: ""))))
     let check = done.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment
 
-    #expect(marks == 2)
+    #expect(marks == [.tool, .tool, .agent, .agentsTurn])
     // A finished row reads as written, after a checkmark.
     #expect(done.string.replacingOccurrences(of: "\u{FFFC}", with: "@") == "@ List the project folder  @\n")
     #expect(check === (TranscriptStyle.symbol("checkmark", pointSize: 11, weight: .medium).attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment))

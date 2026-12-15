@@ -65,20 +65,19 @@ private struct Unchecked<Value>: @unchecked Sendable {
   let value: Value
 }
 
-/// The moving ellipsis on a running tool call or turn.
-final class StatusMarkView: NSImageView {
-  init() {
-    super.init(frame: .zero)
-    image = NSImage(systemSymbolName: "ellipsis", accessibilityDescription: "Running")?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .regular))
-    imageScaling = .scaleNone
-    contentTintColor = .systemOrange
-    toolTip = "Running"
+/// The running marks, orange like a running call's: an ellipsis on the turn, which sweeps every two seconds while only background agents
+/// run, braces on a tool call and a spinner on a subagent.
+extension RunningMark {
+  var mark: Mark {
+    let label = StatusMark.running.title
 
-    if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { addSymbolEffect(.variableColor.iterative, options: .repeating) }
+    switch self {
+    case .turn: return Mark(symbol: "ellipsis", tint: .systemOrange, motion: .continuous, label: label)
+    case .agentsTurn: return Mark(symbol: "ellipsis", tint: .systemOrange, motion: .periodic, label: label)
+    case .tool: return Mark(symbol: "ellipsis.curlybraces", tint: .systemOrange, motion: .continuous, label: label)
+    case .agent: return Mark(symbol: "progress.indicator", tint: .systemOrange, motion: .continuous, label: label)
+    }
   }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("StatusMarkView is built in code") }
 }
 
 /// The running turn's timer, which counts up by itself so the transcript's text does not change every second.

@@ -30,52 +30,21 @@ final class TextCellView: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("TextCellView is built in code") }
 }
 
-/// A session's status mark, or a group's symbol, in a fixed slot so titles beside it line up.
-private final class RowStatusMark: NSView {
-  private let mark = StatusDot()
-
-  init() {
-    super.init(frame: .zero)
-    translatesAutoresizingMaskIntoConstraints = false
-    mark.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(mark)
-
-    NSLayoutConstraint.activate([
-      widthAnchor.constraint(equalToConstant: 20),
-      heightAnchor.constraint(equalToConstant: 16),
-      mark.centerXAnchor.constraint(equalTo: centerXAnchor),
-      mark.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("RowStatusMark is built in code") }
-
-  /// A session passes its mark; a group passes a symbol instead.
-  func show(_ status: StatusMark?, symbol: String? = nil) {
-    guard let status else {
-      if let symbol { mark.show(.secondaryLabelColor, label: nil, symbol: symbol) } else { mark.show(nil, label: nil) }
-      return
-    }
-
-    mark.show(status.color, label: status.title, symbol: status.symbol)
-  }
-}
-
-/// The Name column: a session's status mark or a group's symbol, then the title.
+/// The Name column: a session's status mark or a group's symbol, centered in a fixed slot so the titles line up, then the title.
 final class NameCellView: NSTableCellView {
-  private let mark = RowStatusMark()
+  private let mark = MarkView()
 
   init() {
     super.init(frame: .zero)
     let label = cellLabel()
 
     textField = label
+    mark.translatesAutoresizingMaskIntoConstraints = false
     addSubview(mark)
     addSubview(label)
 
     NSLayoutConstraint.activate([
-      mark.leadingAnchor.constraint(equalTo: leadingAnchor),
+      mark.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 10),
       mark.centerYAnchor.constraint(equalTo: centerYAnchor),
       label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24),
       label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
@@ -86,12 +55,12 @@ final class NameCellView: NSTableCellView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("NameCellView is built in code") }
 
-  /// A session's row passes its mark; a group's passes its symbol.
-  func show(title: String, status: StatusMark? = nil, symbol: String? = nil, isDimmed: Bool = false) {
+  /// A session's row passes its status mark; a group's passes its symbol as a mark.
+  func show(title: String, mark: Mark? = nil, isDimmed: Bool = false) {
     textField?.stringValue = title
     textField?.textColor = isDimmed ? .secondaryLabelColor : .labelColor
     toolTip = tooltipText(title)
-    mark.show(status, symbol: symbol)
+    self.mark.show(mark)
   }
 }
 

@@ -453,7 +453,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 /// A file row: icon, name, and a dot colored by how git sees the file or what changed inside the folder.
 final class FileCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("FileCell")
-  private let mark = StatusDot()
+  private let mark = MarkView()
 
   init() {
     super.init(frame: .zero)
@@ -494,7 +494,7 @@ final class FileCell: NSTableCellView {
     textField?.textColor = dimmed ? .tertiaryLabelColor : .labelColor
     imageView?.image = icon
     imageView?.alphaValue = dimmed ? 0.5 : 1
-    mark.show(change?.color, label: change?.title)
+    mark.show(change.map { Mark.dot($0.color, label: $0.title) })
   }
 }
 

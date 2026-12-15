@@ -90,12 +90,10 @@ final class OrganizerTable: NSObject, NSTableViewDataSource, NSTableViewDelegate
 
     let identifier = NSUserInterfaceItemIdentifier("text")
     let cell = tableView.makeView(withIdentifier: identifier, owner: nil) as? OrganizerTextCell ?? OrganizerTextCell()
-    let style: (symbol: String, tint: NSColor, title: String?)? = if case .status(let status?) = value { serverStatusStyle(status) } else { nil }
+    let mark: Mark? = if case .status(let status?) = value { serverStatusStyle(status).mark } else { nil }
 
     cell.identifier = identifier
-    cell.symbol.image = style.flatMap { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) }
-    cell.symbol.contentTintColor = style?.tint
-    cell.symbol.isHidden = style == nil
+    cell.symbol.show(mark)
     cell.textField?.stringValue = value.text
     cell.textField?.alignment = column.isTrailing ? .right : .left
     return cell
@@ -110,7 +108,7 @@ final class OrganizerTable: NSObject, NSTableViewDataSource, NSTableViewDelegate
 
 /// A text cell, led by a status symbol in the Status column.
 private final class OrganizerTextCell: NSTableCellView {
-  let symbol = NSImageView()
+  let symbol = MarkView()
 
   init() {
     super.init(frame: .zero)

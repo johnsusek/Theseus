@@ -113,3 +113,75 @@ extension Session {
     }
   }
 }
+
+/// The mark a session shows wherever it is listed: its status, and for a working session what it works on and how far it has come.
+public enum SessionMark: Equatable {
+  case waiting, failed, unread
+  /// Working with nothing to count.
+  case streaming
+  /// Working through a task list, steps done of all its steps.
+  case tasks(done: Int, total: Int)
+  /// Waiting on background agents, finished of those started since the first turn that started one still running.
+  case agents(done: Int, total: Int)
+
+  /// Nil when the session is finished and read, or closed. Waiting on you comes first, then agents, then a task list.
+  @MainActor
+  public init?(_ session: Session) {
+    switch StatusMark(session) {
+    case nil: return nil
+    case .waiting: self = .waiting
+    case .failed: self = .failed
+    case .unread: self = .unread
+    case .running:
+      if let agents = session.agentCounts {
+        self = .agents(done: agents.done, total: agents.total)
+      } else if let steps = session.stepCounts {
+        self = .tasks(done: steps.done, total: steps.total)
+      } else {
+        self = .streaming
+      }
+    }
+  }
+
+  public var status: StatusMark {
+    switch self {
+    case .waiting: .waiting
+    case .failed: .failed
+    case .unread: .unread
+    case .streaming, .tasks, .agents: .running
+    }
+  }
+
+  /// The share of the counted work done.
+  public var fraction: Double? {
+    switch self {
+    case .tasks(let done, let total), .agents(let done, let total): Double(done) / Double(total)
+    default: nil
+    }
+  }
+}
+
+extension Session {
+  /// The session's own background agents started from the first turn that started one still running, nil when none runs.
+  fileprivate var agentCounts: (done: Int, total: Int)? {
+    guard agent == nil else { return nil }
+
+    let agents = Dictionary(transcript.tasks.filter { $0.kind == .agent && $0.parentId == nil && $0.isBackground }.map { ($0.id, $0) }) { first, _ in first }
+    let launched = transcript.turns.map { $0.toolCallIds.compactMap { agents[$0] } }
+    guard let first = launched.firstIndex(where: { $0.contains { $0.status.isActive } }) else { return nil }
+
+    let started = launched[first...].joined()
+    return (started.count { !$0.status.isActive }, started.count)
+  }
+
+  /// The task list's steps while some are left: the desktop app's plan, else the CLI's task list.
+  fileprivate var stepCounts: (done: Int, total: Int)? {
+    guard agent == nil else { return nil }
+
+    // Reading the plan reads every prompt, so a transcript without a plan call skips it.
+    let plan = transcript.toolCalls.contains { $0.name == planToolName } ? transcriptPlan(transcript).steps.map { $0.status == .completed } : []
+    let steps = plan.isEmpty ? (live?.taskList.tasks ?? TaskList(transcript).tasks).map { $0.status == .completed } : plan
+    let done = steps.count { $0 }
+    return done < steps.count ? (done, steps.count) : nil
+  }
+}

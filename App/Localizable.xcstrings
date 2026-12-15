@@ -7540,6 +7540,28 @@
           }
         }
       }
+    },
+    "mark.tasksDone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(done)@ of %(total)@ steps done"
+          }
+        }
+      }
+    },
+    "mark.agentsFinished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(done)@ of %(total)@ agents finished"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

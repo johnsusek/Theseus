@@ -1,31 +1,27 @@
 import AppKit
 import TheseusCore
 
-/// A project's status strip: its marks, one per slot, in an image `slots` slots wide, so every item of one menu has the same width
-/// and the names line up. Nil when no item of the menu has a mark.
+/// A menu item's status mark, in an image `slots` marks wide, so every item of one menu has the same width and the names line up. Nil
+/// when no item of the menu has a mark.
 @MainActor
-func statusStrip(_ marks: [StatusMark], slots: Int) -> NSImage? {
+func menuStatusImage(_ mark: Mark?, slots: Int) -> NSImage? {
   guard slots > 0 else { return nil }
 
-  let slot = 10.0
-  let image = NSImage(size: NSSize(width: Double(slots) * slot, height: 12), flipped: false) { rect in
+  let slot = 16.0
+  let image = NSImage(size: NSSize(width: Double(slots) * slot, height: slot), flipped: false) { rect in
     // Drawn when the menu draws, so the colors follow its appearance.
-    for (index, mark) in marks.enumerated() {
-      let configuration = NSImage.SymbolConfiguration(pointSize: statusDotSize, weight: .regular).applying(NSImage.SymbolConfiguration(paletteColors: [mark.color]))
-      guard let symbol = NSImage(systemSymbolName: mark.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { continue }
+    guard let symbol = mark?.image else { return true }
 
-      let size = symbol.size
-      symbol.draw(in: NSRect(x: Double(index) * slot + (slot - size.width) / 2, y: (rect.height - size.height) / 2, width: size.width, height: size.height))
-    }
-
+    let size = symbol.size
+    symbol.draw(in: NSRect(x: (slot - size.width) / 2, y: (rect.height - size.height) / 2, width: size.width, height: size.height))
     return true
   }
 
-  image.accessibilityDescription = marks.map(\.title).joined(separator: ", ")
+  image.accessibilityDescription = mark?.label
   return image
 }
 
-/// Items for each group of projects, separated: the name after an orange dot when sessions need input, and a check on `current`. Each item carries its folder. A menu that lists other marked rows too passes the `slots` they share.
+/// Items for each group of projects, separated: the name after the waiting mark when sessions need input, and a check on `current`. Each item carries its folder. A menu that lists other marked rows too passes the `slots` they share.
 @MainActor
 func projectItems(_ groups: [[ProjectEntry]], current: URL?, action: Selector, target: AnyObject?, slots shared: Int? = nil) -> [NSMenuItem] {
   let slots = shared ?? (groups.joined().contains { $0.waiting > 0 } ? 1 : 0)
@@ -39,7 +35,7 @@ func projectItems(_ groups: [[ProjectEntry]], current: URL?, action: Selector, t
       item.target = target
       item.representedObject = entry.path
       item.toolTip = entry.path.path
-      item.image = statusStrip(entry.waiting > 0 ? [.waiting] : [], slots: slots)
+      item.image = menuStatusImage(entry.waiting > 0 ? StatusMark.waiting.mark : nil, slots: slots)
       item.state = entry.path.path == current?.path ? .on : .off
 
       // macOS 27 hides menu item images unless asked to show them.
