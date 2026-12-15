@@ -3,7 +3,7 @@ import ClaudeWorkspace
 import TheseusCore
 
 /// A toolbar pull-down listing every project's conversations that show a status dot or were active in the last 15 minutes,
-/// grouped by project, with the count of those with a status badged on its symbol.
+/// grouped by project, with the count of those that need attention badged on its symbol.
 @MainActor
 final class StatusSessionsItem: NSObject, NSMenuDelegate {
   typealias Group = (name: String, sessions: [(session: Session, mark: StatusMark?)])
@@ -48,9 +48,19 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
   }
 
   private func showCount() {
-    let count = host.app.statusBadge.count
+    let badge = host.app.statusBadge
+    let count = badge.count
     let summary = String(localized: .toolbarStatusSessionsCount(count: count))
-    item.image = NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: summary)
+    let symbol = NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: summary)
+    item.image = symbol
+
+    // The left bubble is the palette's secondary layer: accent when a conversation finished unread, gray while one runs.
+    if badge.isDone {
+      item.image = symbol?.withSymbolConfiguration(.init(paletteColors: [.labelColor, .controlAccentColor]))
+    } else if badge.isRunning {
+      item.image = symbol?.withSymbolConfiguration(.init(paletteColors: [.labelColor, .secondaryLabelColor]))
+    }
+
     item.badge = count > 0 ? .count(count) : nil
     item.toolTip = count == 0 ? item.label : summary
   }

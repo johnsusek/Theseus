@@ -5584,7 +5584,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(count)lld Active Conversations"
+            "value": "%(count)lld Need Attention"
           }
         }
       }
