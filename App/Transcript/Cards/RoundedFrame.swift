@@ -17,6 +17,16 @@ class RoundedFrame: NSView {
 
   required init?(coder: NSCoder) { nil }
 
+  /// The text puts a card at a line's fractional y. A button cell snaps its glyph to the pixel grid but not its title, so the
+  /// content moves onto the grid to keep each glyph on its title's line.
+  override func layout() {
+    let offset = backingAlignedRect(bounds, options: .alignAllEdgesNearest).minY - bounds.minY
+
+    if bounds.minY != -offset { setBoundsOrigin(NSPoint(x: 0, y: -offset)) }
+
+    super.layout()
+  }
+
   override var wantsUpdateLayer: Bool { true }
 
   override func updateLayer() {
