@@ -205,11 +205,7 @@ struct StatsView: View {
       }
 
       if table.lines.contains(where: { $0.bar != nil }) {
-        Capsule().fill(.quaternary).overlay(alignment: .leading) {
-          GeometryReader { geometry in Capsule().fill(.tint).frame(width: geometry.size.width * (line.bar ?? 0)) }
-        }
-        .frame(width: Self.historyWidth - 12, height: 6)
-        .padding(.leading, 12)
+        Gauge(value: line.bar ?? 0) {}.gaugeStyle(.linearCapacity).labelsHidden().frame(width: Self.historyWidth - 12).padding(.leading, 12)
       }
     }
     .lineLimit(1)

@@ -98,10 +98,11 @@ final class MeterListController: NSViewController {
       column.spacing = 8
 
       if let fraction = row.fraction {
-        let bar = MeterBar()
-        bar.fraction = fraction
-        bar.color = row.level.color
-        bar.marker = row.projected
+        let bar = NSLevelIndicator()
+        bar.levelIndicatorStyle = .continuousCapacity
+        bar.maxValue = 1
+        bar.doubleValue = min(fraction, 1)
+        bar.fillColor = row.level.color
         bar.setAccessibilityLabel(row.title)
         bar.setAccessibilityValue(row.value)
         column.addArrangedSubview(bar)
@@ -150,36 +151,6 @@ final class MeterListController: NSViewController {
   }
 
   @objc private func runAction() { action?.run() }
-}
-
-/// A thin capsule filled from the leading edge to `fraction` in `color`, over a faint track, with an optional dot at `marker`.
-final class MeterBar: NSView {
-  private static let dot = 7.0
-  var fraction = 0.0
-  var color = NSColor.controlAccentColor
-  var marker: Double?
-
-  override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: marker == nil ? 5 : Self.dot) }
-
-  override func draw(_ dirtyRect: NSRect) {
-    let track = NSRect(x: 0, y: bounds.midY - 2.5, width: bounds.width, height: 5)
-    let radius = track.height / 2
-    NSColor.quaternaryLabelColor.setFill()
-    NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius).fill()
-
-    if fraction > 0 {
-      var filled = track
-      filled.size.width = max(track.height, track.width * min(fraction, 1))
-      color.setFill()
-      NSBezierPath(roundedRect: filled, xRadius: radius, yRadius: radius).fill()
-    }
-
-    guard let marker else { return }
-
-    let x = min(max(bounds.width * marker, Self.dot / 2), bounds.width - Self.dot / 2)
-    NSColor.secondaryLabelColor.setFill()
-    NSBezierPath(ovalIn: NSRect(x: x - Self.dot / 2, y: bounds.midY - Self.dot / 2, width: Self.dot, height: Self.dot)).fill()
-  }
 }
 
 /// A popover that one control opens, which a second click on that control closes. The transient popover lets a mouse-down on the
