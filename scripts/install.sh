@@ -31,12 +31,16 @@ fi
 
 rm -rf "$installed"
 ditto "$app" "$installed"
-# Keep Xcode's cached bundle and remove its widget registration if Xcode added one.
-/usr/bin/pluginkit -a "$installed/$widget"
-registered_widgets="$(/usr/bin/pluginkit -mADvv -i net.johnsolo.Theseus.widgets)"
 
-if grep -Fq "Path = $app/$widget" <<<"$registered_widgets"; then
-  /usr/bin/pluginkit -r "$app/$widget"
-fi
+# Every build, worktree and scratchpad copy registers itself, and the widget gallery and Dock icons pick from them at random, so only the installed copy stays registered.
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+"$lsregister" -dump | sed -nE 's/^path: +(.*\/Theseus\.app) \(0x[0-9a-f]+\)$/\1/p' | sort -u | grep -vxF "$installed" | while read -r stale; do
+  "$lsregister" -u "$stale" 2>/dev/null || true
+done
+/usr/bin/pluginkit -mADvv -i net.johnsolo.Theseus.widgets | sed -nE 's/^ *Path = (.*)$/\1/p' | grep -v "^$installed/" | while read -r stale; do
+  /usr/bin/pluginkit -r "$stale" || true
+done
+"$lsregister" -f "$installed"
+/usr/bin/pluginkit -a "$installed/$widget"
 
 echo "installed $installed"
