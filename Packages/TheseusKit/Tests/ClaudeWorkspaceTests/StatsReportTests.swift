@@ -120,7 +120,7 @@ import Testing
 
   @Test func reportPeriodsAndBreakdowns() throws {
     let today = Date(timeIntervalSince1970: 1_796_000_000)
-    let keys = SnapshotBuilder.dayKeys(84, endingAt: today, calendar: calendar)
+    let keys = ReportBuilder.dayKeys(84, endingAt: today, calendar: calendar)
     var day = DayStats()
     day.turns = 2
     day.prompts = 1

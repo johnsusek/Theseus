@@ -1,101 +1,79 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "widget.efficiency.cacheHits": {
+    "widget.axis.hours": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cache Hits"
+            "value": "Hours"
           }
         }
       }
     },
-    "widget.efficiency.description": {
+    "widget.axis.percent": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cache hits, tool failures, permission prompts and turn times over the last 7 days."
+            "value": "Percent"
           }
         }
       }
     },
-    "widget.efficiency.medianTurn": {
+    "widget.axis.week": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Median Turn"
+            "value": "Week"
           }
         }
       }
     },
-    "widget.efficiency.mostAsked": {
+    "widget.burn.full": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Most Asked"
+            "value": "100%% %(time)@"
           }
         }
       }
     },
-    "widget.efficiency.noneAsked": {
+    "widget.fableBurn.description": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None"
+            "value": "The Fable limit this week against earlier weeks, with where the last day's pace ends."
           }
         }
       }
     },
-    "widget.efficiency.permissionPrompts": {
+    "widget.fableBurn.none": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permission Prompts"
+            "value": "No Fable Limit"
           }
         }
       }
     },
-    "widget.efficiency.title": {
+    "widget.fableBurn.title": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Efficiency"
-          }
-        }
-      }
-    },
-    "widget.efficiency.toolFailures": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tool Failures"
-          }
-        }
-      }
-    },
-    "widget.noValue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "–"
+            "value": "Fable Weekly Burn"
           }
         }
       }
@@ -107,6 +85,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stats Unavailable"
+          }
+        }
+      }
+    },
+    "widget.weeklyBurn.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This week against earlier weeks, with where the last day's pace ends."
+          }
+        }
+      }
+    },
+    "widget.weeklyBurn.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly"
+          }
+        }
+      }
+    },
+    "widget.weeklyBurn.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly Burn"
           }
         }
       }

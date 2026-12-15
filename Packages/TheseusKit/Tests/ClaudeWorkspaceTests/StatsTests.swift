@@ -1,5 +1,4 @@
 import Foundation
-import StatsSnapshot
 import Testing
 @testable import ClaudeWorkspace
 
@@ -106,7 +105,7 @@ import Testing
 
     try lines([prompt("2026-12-01T10:00:00Z"), reply("2026-12-01T10:00:15Z", id: "msg_1")]).write(to: transcript)
     try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: transcript.path)
-    let snapshot = await StatsCollector(folder: cache, projectsDirectory: projects).snapshot(now: now, calendar: calendar)
+    let report = await StatsCollector(folder: cache, projectsDirectory: projects).report(now: now, calendar: calendar)
     let files = try FileManager.default.contentsOfDirectory(at: cache.appending(path: "files"), includingPropertiesForKeys: nil)
     let file = try #require(files.first)
     let record = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
@@ -116,45 +115,20 @@ import Testing
     #expect(record["turns"] == nil)
 
     try FileManager.default.removeItem(at: transcript)
-    let reloaded = await StatsCollector(folder: cache, projectsDirectory: projects).snapshot(now: now, calendar: calendar)
-    #expect(snapshot.efficiency?.tiles.first { $0.kind == .medianTurn }?.value == 15)
-    #expect(reloaded.efficiency?.tiles.first { $0.kind == .medianTurn }?.value == 15)
-  }
-
-  @Test func efficiencyUsesSevenDaysAndFourteenDaySeries() throws {
-    let today = Date(timeIntervalSince1970: 1_796_000_000)
-    let keys = SnapshotBuilder.dayKeys(14, endingAt: today, calendar: calendar)
-    var recent = DayStats()
-    recent.toolResults = 10
-    recent.toolErrors = 1
-    recent.turnSeconds = [10, 30, 20]
-    recent.askedCommands = ["git push": 2, "Write": 3]
-    recent.permissionPrompts = 5
-    var old = DayStats()
-    old.toolResults = 10
-    old.toolErrors = 10
-    let section = SnapshotBuilder.efficiency([keys[13]: recent, keys[0]: old], today: today, calendar: calendar)
-    let failures = section.tiles.first { $0.kind == .toolFailures }
-    #expect(failures?.value == 0.1)
-    #expect(failures?.series.count == 14)
-    #expect(failures?.series.first == 1)
-    #expect(failures?.series[1] == nil)
-    #expect(section.tiles.first { $0.kind == .medianTurn }?.value == 20)
-    #expect(section.tiles.first { $0.kind == .cacheHits }?.value == nil)
-    #expect(section.mostAsked == [AskedCommand(command: "Write", count: 3), AskedCommand(command: "git push", count: 2)])
+    let reloaded = await StatsCollector(folder: cache, projectsDirectory: projects).report(now: now, calendar: calendar)
+    #expect(report.rows.first { $0.stat == .medianTurn }?.values[.today] == 15)
+    #expect(reloaded.rows.first { $0.stat == .medianTurn }?.values[.today] == 15)
   }
 
   /// Times a full scan of the real transcripts; runs only with STATS_PROBE set.
   @Test(.enabled(if: ProcessInfo.processInfo.environment["STATS_PROBE"] != nil)) func probeRealTranscripts() async throws {
     let folder = URL(filePath: ProcessInfo.processInfo.environment["STATS_PROBE"]!)
     let start = Date.now
-    let snapshot = await StatsCollector(folder: folder).snapshot()
+    _ = await StatsCollector(folder: folder).report()
     let first = Date.now.timeIntervalSince(start)
     let again = Date.now
-    _ = await StatsCollector(folder: folder).snapshot()
-    print("probe: first \(first)s, cached \(Date.now.timeIntervalSince(again))s")
-    print(String(data: try JSONEncoder().encode(snapshot), encoding: .utf8)!)
     let report = await StatsCollector(folder: folder).report()
+    print("probe: first \(first)s, cached \(Date.now.timeIntervalSince(again))s")
 
     for row in report.rows { print("probe: \(row.stat) \(row.values.sorted { $0.key.days < $1.key.days }.map(\.value))") }
 

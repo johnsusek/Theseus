@@ -1,5 +1,6 @@
 import Charts
 import ClaudeWorkspace
+import StatsSnapshot
 import SwiftUI
 
 /// A chart's place when it has nothing to draw yet.

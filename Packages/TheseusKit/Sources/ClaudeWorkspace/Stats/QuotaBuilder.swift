@@ -1,4 +1,5 @@
 import Foundation
+import StatsSnapshot
 
 /// One transcript's slices and turns, with what files them.
 struct QuotaSource: Sendable {
@@ -191,19 +192,28 @@ enum QuotaBuilder {
     return coefficients
   }
 
+  /// The last five windows, the current one held at its latest reading until now, and a forecast at the rate of the last 24 hours (or
+  /// of the window so far, when it is younger), so nights and idle stretches count without knowing anyone's working hours.
   static func burn(_ windows: [Window], limit: LimitID, now: Date) -> BurnCurve {
     let shown = windows.suffix(5).map { window in
-      BurnCurve.Window(resets: window.resets, points: [BurnCurve.Point(hours: 0, percent: 0)] + window.lines.map { BurnCurve.Point(hours: $0.at.timeIntervalSince(window.start) / 3600, percent: $0.percent) }, isCurrent: window.resets > now)
+      let isCurrent = window.resets > now
+      var points = [BurnCurve.Point(hours: 0, percent: 0)] + window.lines.map { BurnCurve.Point(hours: $0.at.timeIntervalSince(window.start) / 3600, percent: $0.percent) }
+
+      if isCurrent { points.append(BurnCurve.Point(hours: now.timeIntervalSince(window.start) / 3600, percent: window.final)) }
+
+      return BurnCurve.Window(resets: window.resets, points: points, isCurrent: isCurrent)
     }
 
-    guard let current = windows.last, current.resets > now, let latest = current.lines.last else { return BurnCurve(limit: limit, windows: shown, projection: [], runsOut: nil) }
+    guard let current = windows.last, current.resets > now, now > current.start else { return BurnCurve(limit: limit, windows: shown, projection: [], runsOut: nil) }
 
-    let elapsed = latest.at.timeIntervalSince(current.start) / 3600
+    let since = max(current.start, now.addingTimeInterval(-86400))
+    let before = current.lines.last { $0.at <= since }?.percent ?? 0
+    let rate = max(current.final - before, 0) / (now.timeIntervalSince(since) / 3600)
+    let elapsed = now.timeIntervalSince(current.start) / 3600
     let total = current.length / 3600
-    let pace = elapsed > 0 ? latest.percent / elapsed : 0
-    let full = pace > 0 ? elapsed + (100 - latest.percent) / pace : .infinity
+    let full = rate > 0 ? elapsed + max(100 - current.final, 0) / rate : .infinity
     let end = min(full, total)
-    let projection = [BurnCurve.Point(hours: elapsed, percent: latest.percent), BurnCurve.Point(hours: end, percent: min(latest.percent + pace * (end - elapsed), 100))]
+    let projection = [BurnCurve.Point(hours: elapsed, percent: current.final), BurnCurve.Point(hours: end, percent: min(current.final + rate * (end - elapsed), 100))]
     return BurnCurve(limit: limit, windows: shown, projection: projection, runsOut: full < total ? current.start.addingTimeInterval(full * 3600) : nil)
   }
 

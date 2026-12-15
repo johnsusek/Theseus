@@ -1,4 +1,5 @@
 import Foundation
+import StatsSnapshot
 
 /// The model lines a plan limit can price differently, in the fixed order charts color them.
 public enum ModelFamily: String, CaseIterable, Sendable {
@@ -7,15 +8,6 @@ public enum ModelFamily: String, CaseIterable, Sendable {
   public init(model: String) {
     if model.contains("fable") || model.contains("mythos") { self = .fable } else if model.contains("opus") { self = .opus } else if model.contains("sonnet") { self = .sonnet } else if model.contains("haiku") { self = .haiku } else { self = .other }
   }
-}
-
-/// A plan limit: `weekly_all`, or `weekly_scoped` with its model's name.
-public struct LimitID: Hashable, Sendable {
-  public var kind: String
-  public var scope: String?
-
-  public static let weekly = LimitID(kind: "weekly_all")
-  public static let session = LimitID(kind: "session")
 }
 
 /// What the Stats window's quota pages draw, from the usage history and the transcripts' 5-minute slices.
@@ -33,31 +25,6 @@ public struct QuotaReport: Sendable, Equatable {
   public var periods: [StatsPeriod: QuotaPeriod]
   /// The local days the daily series and the 5-hour strip cover, oldest first.
   public var days: [Date]
-}
-
-public struct BurnCurve: Sendable, Equatable, Identifiable {
-  public struct Point: Sendable, Equatable {
-    public var hours: Double
-    public var percent: Double
-  }
-
-  public struct Window: Sendable, Equatable, Identifiable {
-    public var resets: Date
-    public var points: [Point]
-    public var isCurrent: Bool
-
-    public var id: Date { resets }
-  }
-
-  public var limit: LimitID
-  /// Oldest first; the current window, when there is one, is last.
-  public var windows: [Window]
-  /// From the latest reading to where the current pace reaches 100% or the reset, whichever is first.
-  public var projection: [Point]
-  /// When the current pace reaches 100%, if that is before the reset.
-  public var runsOut: Date?
-
-  public var id: String { limit.kind + (limit.scope ?? "") }
 }
 
 /// Plan points spent per working hour over a span.

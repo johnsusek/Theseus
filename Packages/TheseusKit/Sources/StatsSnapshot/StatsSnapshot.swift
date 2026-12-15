@@ -3,11 +3,15 @@ import Foundation
 /// What the desktop widgets draw. The agent writes it to `stats.json` in the app group container and the widget extension only reads it.
 public struct StatsSnapshot: Codable, Sendable, Equatable {
   public var writtenAt: Date
-  public var efficiency: EfficiencySection?
+  /// The weekly limit over all models; nil until the usage history has a reading of it.
+  public var weekly: BurnCurve?
+  /// The weekly limit scoped to Fable; nil when the plan has none.
+  public var fable: BurnCurve?
 
-  public init(writtenAt: Date, efficiency: EfficiencySection? = nil) {
+  public init(writtenAt: Date, weekly: BurnCurve?, fable: BurnCurve?) {
     self.writtenAt = writtenAt
-    self.efficiency = efficiency
+    self.weekly = weekly
+    self.fable = fable
   }
 
   /// The group the agent and the widget extension share. It starts with the team id, so it needs no provisioning profile.
@@ -16,9 +20,6 @@ public struct StatsSnapshot: Codable, Sendable, Equatable {
   public static var container: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) }
 
   public static func file(in container: URL) -> URL { container.appending(path: "stats.json") }
-
-  /// The file a widget touches each time the system asks it for a timeline, so the agent collects only for widgets that are placed.
-  public static func placedMarker(_ kind: WidgetKind, in container: URL) -> URL { container.appending(path: "placed/\(kind.rawValue)") }
 
   public static func read(from url: URL) throws -> StatsSnapshot {
     let decoder = JSONDecoder()
@@ -34,46 +35,67 @@ public struct StatsSnapshot: Codable, Sendable, Equatable {
   }
 }
 
-public enum WidgetKind: String, Codable, Sendable, CaseIterable {
-  case efficiency = "Efficiency"
-}
+/// A plan limit: `weekly_all`, or `weekly_scoped` with its model's name.
+public struct LimitID: Hashable, Codable, Sendable {
+  public var kind: String
+  public var scope: String?
 
-public struct EfficiencySection: Codable, Sendable, Equatable {
-  public var tiles: [EfficiencyTile]
-  /// The commands the user was asked to approve most over the last 7 days, most asked first.
-  public var mostAsked: [AskedCommand]
-
-  public init(tiles: [EfficiencyTile], mostAsked: [AskedCommand]) {
-    self.tiles = tiles
-    self.mostAsked = mostAsked
-  }
-}
-
-public struct EfficiencyTile: Codable, Sendable, Equatable {
-  public enum Kind: String, Codable, Sendable, CaseIterable {
-    case cacheHits, toolFailures, permissionPrompts, medianTurn
-  }
-
-  public var kind: Kind
-  /// The value over the last 7 days: a fraction for cache hits and tool failures, a count for permission prompts, seconds for the
-  /// median turn. Nil when those days have nothing to measure.
-  public var value: Double?
-  /// One value per day for the last 14 days, oldest first, nil for a day with nothing to measure.
-  public var series: [Double?]
-
-  public init(kind: Kind, value: Double?, series: [Double?]) {
+  public init(kind: String, scope: String? = nil) {
     self.kind = kind
-    self.value = value
-    self.series = series
+    self.scope = scope
   }
+
+  public static let weekly = LimitID(kind: "weekly_all")
+  public static let session = LimitID(kind: "session")
 }
 
-public struct AskedCommand: Codable, Sendable, Equatable {
-  public var command: String
-  public var count: Int
+/// A weekly limit's percent against hours into each of its recent windows, with the current window's forecast.
+public struct BurnCurve: Codable, Sendable, Equatable, Identifiable {
+  public struct Point: Codable, Sendable, Equatable {
+    public var hours: Double
+    public var percent: Double
 
-  public init(command: String, count: Int) {
-    self.command = command
-    self.count = count
+    public init(hours: Double, percent: Double) {
+      self.hours = hours
+      self.percent = percent
+    }
   }
+
+  public struct Window: Codable, Sendable, Equatable, Identifiable {
+    public var resets: Date
+    /// The current window's points run to the time the curve was built, holding the latest reading.
+    public var points: [Point]
+    public var isCurrent: Bool
+
+    public init(resets: Date, points: [Point], isCurrent: Bool) {
+      self.resets = resets
+      self.points = points
+      self.isCurrent = isCurrent
+    }
+
+    public var id: Date { resets }
+    public var start: Date { resets.addingTimeInterval(-BurnCurve.length) }
+  }
+
+  public static let length: TimeInterval = 7 * 86400
+  public static let hours = length / 3600
+
+  public var limit: LimitID
+  /// Oldest first; the current window, when there is one, is last.
+  public var windows: [Window]
+  /// From now to where the last 24 hours' rate reaches 100% or the reset, whichever is first.
+  public var projection: [Point]
+  /// When the last 24 hours' rate reaches 100%, if that is before the reset.
+  public var runsOut: Date?
+
+  public init(limit: LimitID, windows: [Window], projection: [Point], runsOut: Date?) {
+    self.limit = limit
+    self.windows = windows
+    self.projection = projection
+    self.runsOut = runsOut
+  }
+
+  public var id: String { limit.kind + (limit.scope ?? "") }
+  public var current: Window? { windows.last { $0.isCurrent } }
+  public var percent: Double { current?.points.last?.percent ?? 0 }
 }

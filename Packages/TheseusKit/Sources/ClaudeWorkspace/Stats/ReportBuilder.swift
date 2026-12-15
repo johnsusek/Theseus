@@ -6,7 +6,7 @@ enum ReportBuilder {
 
   /// `projects` maps a project's path to its days, keyed `yyyy-MM-dd`.
   static func report(_ projects: [String: [String: DayStats]], today: Date, calendar: Calendar) -> StatsReport {
-    let keys = SnapshotBuilder.dayKeys(historyDays, endingAt: today, calendar: calendar)
+    let keys = dayKeys(historyDays, endingAt: today, calendar: calendar)
     var merged: [String: DayStats] = [:]
 
     for days in projects.values {
@@ -57,7 +57,7 @@ enum ReportBuilder {
     case .cacheHits: return ratio(tokens.cacheRead, tokens.input + tokens.cacheRead + tokens.cacheWrite)
     case .toolFailures: return ratio(day.toolErrors, day.toolResults)
     case .permissionPrompts: return Double(day.permissionPrompts)
-    case .medianTurn: return SnapshotBuilder.median(day.turnSeconds)
+    case .medianTurn: return median(day.turnSeconds)
     case .turns: return Double(day.turns)
     case .sessions: return Double(day.sessions.values.reduce(0, +))
     case .outputTokens: return Double(tokens.output)
@@ -146,5 +146,19 @@ enum ReportBuilder {
       return leftValue == rightValue ? left.name < right.name : leftValue > rightValue
     }
     return StatsBreakdown(kind: breakdown.kind, rows: limit.map { Array(rows.prefix($0)) } ?? rows)
+  }
+
+  static func median(_ values: [Double]) -> Double? {
+    guard !values.isEmpty else { return nil }
+
+    let sorted = values.sorted()
+    let middle = sorted.count / 2
+    return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
+  }
+
+  /// The keys of `count` days ending with the day of `date`, oldest first.
+  static func dayKeys(_ count: Int, endingAt date: Date, calendar: Calendar) -> [String] {
+    let today = calendar.startOfDay(for: date)
+    return (0..<count).reversed().compactMap { offset in calendar.date(byAdding: .day, value: -offset, to: today).map { DayStats.key($0, calendar: calendar) } }
   }
 }

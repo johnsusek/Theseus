@@ -1,9 +1,8 @@
 import CryptoKit
 import Foundation
-import StatsSnapshot
 
 /// Keeps per-day counters for every transcript under the CLI's projects folder, folding the lines a file gained when its size or
-/// modification date changed, and builds the widgets' snapshot and the Stats window's report from them. Each transcript's counters are saved in
+/// modification date changed, and builds the Stats window's reports from them. Each transcript's counters are saved in
 /// `folder/files`, so a relaunch rescans nothing that has not changed, and a transcript deleted since still counts. The agent and the
 /// app each run one over the same folder; a record the other process already wrote is used instead of refolding.
 public actor StatsCollector {
@@ -29,23 +28,6 @@ public actor StatsCollector {
     self.projectsDirectory = projectsDirectory
   }
 
-  /// Refolds the transcripts changed since the last call and builds the widgets' snapshot.
-  public func snapshot(now: Date = .now, calendar: Calendar = .current) -> StatsSnapshot {
-    update(now: now, calendar: calendar, progress: nil)
-    let keys = SnapshotBuilder.dayKeys(14, endingAt: now, calendar: calendar)
-    var merged: [String: DayStats] = [:]
-
-    for record in records.values {
-      let days = record.state.reportDays
-
-      for key in keys {
-        if let day = days[key] { merged[key, default: DayStats()].add(day) }
-      }
-    }
-
-    return StatsSnapshot(writtenAt: now, efficiency: SnapshotBuilder.efficiency(merged, today: now, calendar: calendar))
-  }
-
   /// Refolds the transcripts changed since the last call and builds the Stats window's report. `progress` hears files done of files to refold.
   public func report(now: Date = .now, calendar: Calendar = .current, progress: (@Sendable (Int, Int) -> Void)? = nil) -> StatsReport {
     update(now: now, calendar: calendar, progress: progress)
@@ -59,7 +41,7 @@ public actor StatsCollector {
   }
 
   private func buildReport(now: Date, calendar: Calendar) -> StatsReport {
-    let keys = Set(SnapshotBuilder.dayKeys(ReportBuilder.historyDays, endingAt: now, calendar: calendar))
+    let keys = Set(ReportBuilder.dayKeys(ReportBuilder.historyDays, endingAt: now, calendar: calendar))
     var projects: [String: [String: DayStats]] = [:]
 
     for record in records.values {
