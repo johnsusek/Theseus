@@ -1,9 +1,9 @@
 import AppKit
 import TheseusCore
 
-/// The sidebar's Search list: every result of the toolbar field's query, a conversation's matching turns under it with their snippets,
+/// The sidebar's Search list: every result of its field's query, which the toolbar field shares, a conversation's matching turns under it with their snippets,
 /// in this project or all projects. Option-clicking a disclosure triangle opens or closes every conversation.
-final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate {
+final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate {
   /// An outline row: a project's header, a result, or one matching turn of a conversation.
   private final class Item {
     enum Kind {
@@ -23,8 +23,7 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
   var run: SearchRun?
   private var presented: (found: SearchRun.Found, scope: SearchRun.Scope, project: String)?
-  /// Puts the keyboard in the toolbar's search field.
-  var onFocusField: () -> Void = {}
+  let field = NSSearchField()
   let outline = SearchOutlineView()
   private let scope = NSSegmentedControl(labels: [String(localized: .searchThisProject), String(localized: .searchAllProjects)], trackingMode: .selectOne, target: nil, action: nil)
   private let indexing = NSTextField(labelWithString: "")
@@ -46,6 +45,11 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     outline.onReturn = { [unowned self] in open(row: outline.selectedRow) }
 
     let scroll = outline.sidebarScrollView()
+    field.placeholderString = String(localized: .searchPlaceholder)
+    field.sendsSearchStringImmediately = true
+    field.delegate = self
+    field.target = self
+    field.action = #selector(queryChanged(_:))
     scope.target = self
     scope.action = #selector(pickScope(_:))
     scope.controlSize = .small
@@ -62,22 +66,25 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
     let root = NSView()
 
-    for view in [scope, indexing, indexingBar, scroll, empty] as [NSView] {
+    for view in [field, scope, scroll, indexing, indexingBar, empty] as [NSView] {
       view.translatesAutoresizingMaskIntoConstraints = false
       root.addSubview(view)
     }
 
     NSLayoutConstraint.activate([
-      scope.topAnchor.constraint(equalTo: root.topAnchor),
+      field.topAnchor.constraint(equalTo: root.topAnchor),
+      field.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
+      field.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
+      scope.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 8),
       scope.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
       scope.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
-      indexing.topAnchor.constraint(equalTo: scope.bottomAnchor, constant: 6),
+      scroll.topAnchor.constraint(equalTo: scope.bottomAnchor, constant: 4),
+      scroll.bottomAnchor.constraint(equalTo: indexing.topAnchor, constant: -4),
+      indexing.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -8),
       indexing.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
       indexingBar.leadingAnchor.constraint(equalTo: indexing.trailingAnchor, constant: 8),
       indexingBar.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
       indexingBar.centerYAnchor.constraint(equalTo: indexing.centerYAnchor),
-      scroll.topAnchor.constraint(equalTo: indexing.bottomAnchor, constant: 4),
-      scroll.bottomAnchor.constraint(equalTo: root.bottomAnchor),
       scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
       scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
       empty.centerYAnchor.constraint(equalTo: root.centerYAnchor),
@@ -92,6 +99,27 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
     keepCurrent(activation) { [weak self] _ in self?.follow(run) }
     keepCurrent(activation) { [weak self] _ in self?.showIndexing(run.progress) }
+    keepCurrent(activation) { [weak self] _ in
+      guard let self, field.stringValue != run.typed, field.currentEditor() == nil else { return }
+
+      field.stringValue = run.typed
+    }
+  }
+
+  @objc private func queryChanged(_ sender: NSSearchField) { run?.search(sender.stringValue) }
+
+  /// Down and Return move from the field into the results.
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+    guard [#selector(NSResponder.moveDown(_:)), #selector(NSResponder.insertNewline(_:))].contains(commandSelector), outline.numberOfRows > 0 else { return false }
+
+    focusList()
+    return true
+  }
+
+  /// Puts the keyboard in the field with its text selected, for Edit > Find > Search All Projects.
+  func focusField() {
+    view.window?.makeFirstResponder(field)
+    field.currentEditor()?.selectAll(nil)
   }
 
   private func showIndexing(_ progress: SearchProgress) {
@@ -131,10 +159,14 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     empty.isHidden = !items.isEmpty || state.found.typed.isEmpty
   }
 
-  /// Puts the keyboard in the list with a result selected, or in the toolbar's field while nothing is typed.
+  /// Puts the keyboard in the list with a result selected, or in the field while nothing is typed.
   func focus() {
-    guard run?.typed.isEmpty == false else { return onFocusField() }
+    guard run?.typed.isEmpty == false else { return focusField() }
 
+    focusList()
+  }
+
+  private func focusList() {
     view.window?.makeFirstResponder(outline)
     guard outline.selectedRow < 0, let first = (0..<outline.numberOfRows).first(where: { outline.isSelectable(row: $0) }) else { return }
 

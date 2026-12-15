@@ -71,17 +71,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     window.toolbar = toolbar
   }
 
-  /// Edit > Find > Search All Projects: shows the toolbar and its search field when either is hidden, then types into the field.
-  func focusSearch() {
-    toolbar.isVisible = true
-
-    if !toolbar.items.contains(where: { $0.itemIdentifier == .search }) {
-      toolbar.insertItem(withItemIdentifier: .search, at: toolbar.items.count)
-    }
-
-    search.focus()
-  }
-
   /// A long press on Back or Forward lists the conversations in that direction.
   func menuNeedsUpdate(_ menu: NSMenu) { menu.items = host.historyItems(forward: menu === forwardMenu) }
 

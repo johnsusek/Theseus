@@ -149,7 +149,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       container.triggers.show(triggers, agentOn: app.triggers.agentStatus == .enabled)
     }
     container.search.run = searchRun
-    container.search.onFocusField = { [unowned self] in chrome?.focusSearch() }
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.info.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
@@ -586,7 +585,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     files?.reveal(url)
   }
 
-  @objc func searchAllProjects(_ sender: Any?) { chrome?.focusSearch() }
+  @objc func searchAllProjects(_ sender: Any?) {
+    split.showSidebar(.search)
+    split.container?.search.focusField()
+  }
 
   func showSessionsList() { split.showSidebar(.sessions) }
 

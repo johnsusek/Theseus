@@ -40,10 +40,14 @@ final class SearchField: NSObject, NSSearchFieldDelegate, NSTextSuggestionsDeleg
       let response = field.response()
       field.respond?(response)
     }
-  }
+    // The Search list's field shares the query.
+    keepCurrent(self) { field in
+      let searchField = field.item.searchField
+      guard searchField.stringValue != field.run.typed, searchField.currentEditor() == nil else { return }
 
-  /// Puts the keyboard in the field, for Edit > Find > Search All Projects and View > Search.
-  func focus() { item.beginSearchInteraction() }
+      searchField.stringValue = field.run.typed
+    }
+  }
 
   @objc private func queryChanged(_ sender: NSSearchField) { run.search(sender.stringValue) }
 
