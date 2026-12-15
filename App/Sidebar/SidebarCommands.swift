@@ -306,7 +306,11 @@ extension ProjectWindowController: NSToolbarItemValidation {
     case #selector(goForward(_:)): return canGoForward
     case #selector(showNextNeedingAttention(_:)):
       let hasNext = nextNeedingAttention != nil
-      item.image = NSImage(systemSymbolName: hasNext ? "tray.badge" : "tray", accessibilityDescription: item.label)
+      let hosts = NSApp.orderedWindows.compactMap { $0.windowController as? ProjectWindowController }
+      let waiting = hosts.contains { $0.listedSessions.contains { $0.activityState == .waiting } }
+      let palette = NSImage.SymbolConfiguration(paletteColors: [waiting ? .systemOrange : .systemBlue, .labelColor])
+      let badge = NSImage(systemSymbolName: "tray.badge", accessibilityDescription: item.label)?.withSymbolConfiguration(palette)
+      item.image = hasNext ? badge : NSImage(systemSymbolName: "tray", accessibilityDescription: item.label)
       return hasNext
     default: return true
     }
