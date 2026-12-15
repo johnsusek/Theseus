@@ -26,8 +26,6 @@ final class ViewerContent: NSView {
     super.init(frame: .zero)
 
     for view in [file, home, placeholder] as [NSView] {
-      view.frame = bounds
-      view.autoresizingMask = [.width, .height]
       view.isHidden = true
       addSubview(view)
     }
@@ -52,24 +50,37 @@ final class ViewerContent: NSView {
     fit(page)
   }
 
+  /// The area below the toolbar, which reaches over the top of the view unless the find bar sits between them. Pages and files fill
+  /// the view and scroll under the toolbar.
+  private var belowToolbar: NSRect { NSRect(x: 0, y: 0, width: bounds.width, height: max(bounds.height - safeAreaInsets.top, 0)) }
+
   override func layout() {
     super.layout()
+
+    file.frame = bounds
+
+    for view in [home, placeholder] as [NSView] { view.frame = belowToolbar }
 
     for page in pages { fit(page) }
   }
 
-  /// A page fills the area, or shows its emulated viewport at the top, centered and scaled down when it is larger than the area.
+  /// A page fills the view and scrolls under the toolbar, or shows its emulated viewport below the toolbar, centered and scaled down
+  /// when it is larger than the area.
   private func fit(_ page: LivePage) {
-    guard let viewport = page.viewport, bounds.width > 0, bounds.height > 0 else {
+    let area = belowToolbar
+
+    guard let viewport = page.viewport, area.width > 0, area.height > 0 else {
       page.webView.frame = bounds
+      page.webView.obscuredContentInsets = NSEdgeInsets(top: safeAreaInsets.top, left: 0, bottom: 0, right: 0)
       page.webView.pageZoom = 1
       return
     }
 
-    let scale = min(1, bounds.width / viewport.width, bounds.height / viewport.height)
+    let scale = min(1, area.width / viewport.width, area.height / viewport.height)
     let size = NSSize(width: (viewport.width * scale).rounded(), height: (viewport.height * scale).rounded())
 
-    page.webView.frame = NSRect(x: ((bounds.width - size.width) / 2).rounded(), y: isFlipped ? 0 : bounds.height - size.height, width: size.width, height: size.height)
+    page.webView.frame = NSRect(x: ((area.width - size.width) / 2).rounded(), y: area.height - size.height, width: size.width, height: size.height)
+    page.webView.obscuredContentInsets = NSEdgeInsets()
     page.webView.pageZoom = scale
   }
 

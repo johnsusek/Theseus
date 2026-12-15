@@ -109,6 +109,9 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
   var menuItems: () -> [NSMenuItem] = { [] }
   var onLink: (String, Bool) -> Void = { _, _ in }
   private var focusWatch: NSKeyValueObservation?
+  var topInset: CGFloat = 0 {
+    didSet { needsLayout = true }
+  }
 
   /// The engine keeps its text view private, so Find and focus look it up in the hosted view tree.
   var editingText: NSTextView? {
@@ -136,6 +139,8 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
       onLink: { [weak self] target, external in self?.onLink(target, external) }
     ))
     hosting.sizingOptions = []
+    // The engine's scroll view reaches under the toolbar and takes `topInset` as its own.
+    hosting.safeAreaRegions = []
     addSubview(hosting)
     setAccessibilityLabel(String(localized: .Components.viewerFile))
   }
@@ -145,7 +150,13 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
 
   override func layout() {
     super.layout()
-    subviews.forEach { $0.frame = bounds }
+    // The engine makes its scroll view while the hosting view lays out.
+    for view in subviews {
+      view.frame = bounds
+      view.layoutSubtreeIfNeeded()
+    }
+
+    editingText?.enclosingScrollView?.setTopInset(topInset)
   }
 
   /// The engine's text view has no find bar and disables Find, so it gets AppKit's bar when it takes the keyboard. The engine builds

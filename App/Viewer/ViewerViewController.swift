@@ -21,6 +21,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   /// The web view `finder` searches. The finder does not retain its client, so it is cleared before the page goes.
   private weak var findPage: WKWebView?
   private var findBarHeight: NSLayoutConstraint?
+  /// A page scrolls under the toolbar, so the column starts at the top of the view unless the find bar shows.
+  private lazy var columnUnderToolbar = column.topAnchor.constraint(equalTo: view.topAnchor)
+  private lazy var columnBelowToolbar = column.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
   private var isConfirmingDrafts = false
 
   override func loadView() {
@@ -35,7 +38,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     NSLayoutConstraint.activate([
       view.widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
       view.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
-      column.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+      columnUnderToolbar,
       column.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       column.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       column.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -335,6 +338,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     didSet {
       oldValue?.removeFromSuperview()
       findBarHeight = findBarView?.heightAnchor.constraint(equalToConstant: findBarView?.frame.height ?? 0)
+      placeColumn()
     }
   }
 
@@ -343,11 +347,22 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     @objc(isFindBarVisible) get { findBarView?.superview != nil }
     @objc(setFindBarVisible:) set {
       guard let findBarView, newValue != isFindBarVisible else { return }
-      guard newValue else { return findBarView.removeFromSuperview() }
 
-      column.insertArrangedSubview(findBarView, at: 0)
-      NSLayoutConstraint.activate([findBarView.widthAnchor.constraint(equalTo: column.widthAnchor), findBarHeight!])
+      if newValue {
+        column.insertArrangedSubview(findBarView, at: 0)
+        NSLayoutConstraint.activate([findBarView.widthAnchor.constraint(equalTo: column.widthAnchor), findBarHeight!])
+      } else {
+        findBarView.removeFromSuperview()
+      }
+
+      placeColumn()
     }
+  }
+
+  private func placeColumn() {
+    let (off, on) = isFindBarVisible ? (columnUnderToolbar, columnBelowToolbar) : (columnBelowToolbar, columnUnderToolbar)
+    off.isActive = false
+    on.isActive = true
   }
 
   func findBarViewDidChangeHeight() { findBarHeight?.constant = findBarView?.frame.height ?? 0 }

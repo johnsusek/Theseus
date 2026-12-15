@@ -5,11 +5,31 @@ import TheseusCore
 @MainActor protocol ViewerEditorView: NSView {
   var onEdit: (String) -> Void { get set }
   var editingText: NSTextView? { get }
+  /// The height of what covers the editor's top, such as a toolbar, which its text scrolls under.
+  var topInset: CGFloat { get set }
   func reload(_ text: String)
 }
 
 extension ViewerSourceView: ViewerEditorView {
   var editingText: NSTextView? { textView }
+  var topInset: CGFloat {
+    get { contentInsets.top }
+    set { setTopInset(newValue) }
+  }
+}
+
+extension NSScrollView {
+  /// Insets the content for what covers the top, keeping a document that showed its start showing it.
+  func setTopInset(_ inset: CGFloat) {
+    guard inset != contentInsets.top else { return }
+
+    let showedStart = contentView.bounds.minY <= -contentInsets.top
+    contentInsets.top = inset
+    guard showedStart else { return }
+
+    contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: -inset))
+    reflectScrolledClipView(contentView)
+  }
 }
 
 /// One file's draft and the editor that shows it.
@@ -246,7 +266,7 @@ package final class ViewerFileView: NSView {
         let screenRect = textView.firstRect(forCharacterRange: selection, actualRange: nil)
         let rect = textView.convert(window.convertFromScreen(screenRect), from: nil)
         let clip = scroll.contentView
-        let top = min(max(rect.midY - clip.bounds.height / 2, 0), max(textView.frame.height - clip.bounds.height, 0))
+        let top = min(max(rect.midY - clip.bounds.height / 2, -scroll.contentInsets.top), max(textView.frame.height - clip.bounds.height, 0))
         clip.scroll(to: NSPoint(x: clip.bounds.minX, y: top))
         scroll.reflectScrolledClipView(clip)
       }
@@ -332,23 +352,31 @@ package final class ViewerFileView: NSView {
     needsLayout = true
   }
 
-  /// Quick Look draws to its edges, so it gets a margin; Markdown has its own. The view may still be zero-sized when a file first shows,
-  /// where `insetBy` would give a null rect, so the margin is clamped.
+  /// An editor fills the view and its text scrolls under the toolbar, unless the conflict note sits below the toolbar. Quick Look draws
+  /// to its edges, so it gets a margin; Markdown has its own. The view may still be zero-sized when a file first shows, where `insetBy`
+  /// would give a null rect, so the margin is clamped.
   package override func layout() {
     super.layout()
 
     guard let shown else { return }
-    var area = bounds
+    var belowToolbar = NSRect(x: 0, y: 0, width: bounds.width, height: max(bounds.height - safeAreaInsets.top, 0))
 
     if !conflict.isHidden {
       let labelWidth = max(bounds.width - 24, 0)
       let labelHeight = conflict.sizeThatFits(NSSize(width: labelWidth, height: CGFloat.greatestFiniteMagnitude)).height
-      area.size.height = max(bounds.height - labelHeight - 12, 0)
-      conflict.frame = NSRect(x: 12, y: area.maxY + 6, width: labelWidth, height: labelHeight)
+      conflict.frame = NSRect(x: 12, y: belowToolbar.maxY - labelHeight - 6, width: labelWidth, height: labelHeight)
+      belowToolbar.size.height = max(belowToolbar.height - labelHeight - 12, 0)
+    }
+
+    if var editor = shown as? any ViewerEditorView {
+      let underToolbar = conflict.isHidden
+      editor.frame = underToolbar ? bounds : belowToolbar
+      editor.topInset = underToolbar ? safeAreaInsets.top : 0
+      return
     }
 
     let margin = shown === quickLook ? 16.0 : 0
-    shown.frame = NSRect(x: margin, y: margin, width: max(area.width - margin * 2, 0), height: max(area.height - margin * 2, 0))
+    shown.frame = NSRect(x: margin, y: margin, width: max(belowToolbar.width - margin * 2, 0), height: max(belowToolbar.height - margin * 2, 0))
   }
 
   package func stop() {

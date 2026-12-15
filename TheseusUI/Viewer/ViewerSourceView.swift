@@ -22,6 +22,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     super.init(frame: .zero)
 
     hasVerticalScroller = true
+    automaticallyAdjustsContentInsets = false
     documentView = textView
     textView.isEditable = false
     textView.isRichText = false
@@ -55,7 +56,7 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
 
   func show(_ text: String, language: String?, keepingScroll: Bool) {
     self.language = language
-    let origin = keepingScroll ? contentView.bounds.origin : .zero
+    let origin = keepingScroll ? contentView.bounds.origin : NSPoint(x: 0, y: -contentInsets.top)
     let selection = keepingScroll ? textView.selectedRange() : NSRange(location: 0, length: 0)
 
     updatingStorage = true
