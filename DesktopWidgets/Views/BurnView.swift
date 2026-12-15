@@ -42,6 +42,24 @@ private struct BurnChart: View {
 
   private var start: Date { (curve.current ?? curve.windows.last)?.start ?? .now }
 
+  /// Hours from the window's start to each local midnight (weekly) or top of the hour (session) inside it.
+  private var marks: [Double] {
+    let calendar = Calendar.current
+    let unit: Calendar.Component = curve.isWeekly ? .day : .hour
+    guard let first = calendar.dateInterval(of: unit, for: start)?.end else { return [] }
+
+    var dates: [Date] = []
+    var date = first
+
+    while date.timeIntervalSince(start) < curve.hours * 3600 {
+      dates.append(date)
+      guard let next = calendar.date(byAdding: unit, value: 1, to: date) else { break }
+      date = next
+    }
+
+    return dates.map { $0.timeIntervalSince(start) / 3600 }
+  }
+
   var body: some View {
     let hours = String(localized: .Widgets.widgetAxisHours)
     let percent = String(localized: .Widgets.widgetAxisPercent)
@@ -97,8 +115,8 @@ private struct BurnChart: View {
     .chartYScale(domain: 0...115)
     .chartXAxis {
       if showAxes {
-        // One mark per day of a week, labeled with its weekday, or per hour of a session, labeled with its clock hour.
-        AxisMarks(values: Array(stride(from: 0.0, to: curve.hours, by: curve.isWeekly ? 24 : 1))) { value in
+        // A mark at each local midnight of a week, labeled with its weekday, or at each clock hour of a session.
+        AxisMarks(values: marks) { value in
           AxisGridLine()
           AxisValueLabel { Text(start.addingTimeInterval((value.as(Double.self) ?? 0) * 3600).formatted(curve.isWeekly ? .dateTime.weekday(.abbreviated) : .dateTime.hour())) }
         }
