@@ -19,7 +19,7 @@ final class ProjectWindowState {
   init(project: URL, servers: WindowServers, discovery: ProjectFiles?) {
     self.project = project
     viewSettings = ProjectViewSettings.of(project)
-    commands = SessionListCommands(sidebar: viewSettings)
+    commands = SessionListCommands()
     guard let discovery else {
       container = nil
       return

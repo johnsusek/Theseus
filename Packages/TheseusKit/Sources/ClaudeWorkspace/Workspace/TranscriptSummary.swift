@@ -11,7 +11,6 @@ struct TranscriptSummary: Sendable {
   let updatedAt: Date
   let customTitle: String?
   let lastPrompt: String?
-  let lastMessageAt: Date?
   /// The newest `wrap_up` recap in the tail, else the newest reply.
   let closing: String?
 
@@ -62,7 +61,7 @@ struct TranscriptSummary: Sendable {
 
     guard let head = try firstLine(in: handle, where: { $0.cwd != nil }), let cwd = head.cwd else { return nil }
     var offset = try handle.seekToEnd()
-    var length = UInt64(chunkSize)
+    let length = UInt64(chunkSize)
     var partial = Data()
     let decoder = JSONDecoder()
 
@@ -87,15 +86,6 @@ struct TranscriptSummary: Sendable {
       } catch {
         return nil
       }
-    }
-
-    let visibleTypes: Set = ["user", "assistant", "attachment"]
-    var lastMessageAt = lines.lazy.filter { visibleTypes.contains($0.line.type ?? "") && ($0.line.isSidechain != true || $0.line.type == "attachment") }.compactMap { date(of: $0.data) }.first
-
-    // A subagent file contains sidechain messages. Its displayed transcript comes from the parent's Agent call.
-    while !isAgent, lastMessageAt == nil, offset > 0 {
-      length = min(length * 2, offset)
-      lastMessageAt = try readLines().lazy.compactMap { date(of: $0) }.first
     }
 
     let tail = lines.map(\.line)
@@ -131,31 +121,8 @@ struct TranscriptSummary: Sendable {
       customTitle: tail.first { $0.type == "custom-title" }?.customTitle ?? sidecarTitle(of: url),
       // A process that quit before its first reply wrote no `last-prompt` line, and only the first prompt names the session.
       lastPrompt: isAgent ? head.message?.content : tail.first { $0.type == "last-prompt" }?.lastPrompt ?? head.message?.content,
-      lastMessageAt: lastMessageAt,
       closing: closing(of: replies)
     )
-  }
-
-  private static func date(of data: Data) -> Date? {
-    let raw: JSONValue
-
-    do {
-      raw = try JSONValue(parsing: data)
-    } catch {
-      return nil
-    }
-
-    guard isVisibleTranscriptMessage(raw), let timestamp = raw["timestamp"]?.string else { return nil }
-
-    for format in [Date.ISO8601FormatStyle(includingFractionalSeconds: true), Date.ISO8601FormatStyle()] {
-      do {
-        return try format.parse(timestamp)
-      } catch {
-        continue
-      }
-    }
-
-    return nil
   }
 
   /// The newest `wrap_up` recap, Theseus's or the desktop app's, else the newest reply text. `contents` runs newest first.

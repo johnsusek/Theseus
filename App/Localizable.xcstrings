@@ -1816,17 +1816,6 @@
         }
       }
     },
-    "menu.view.lastMessage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last Message"
-          }
-        }
-      }
-    },
     "menu.view.lastResponse": {
       "extractionState": "manual",
       "localizations": {
@@ -3165,72 +3154,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could Not Mark Conversations as Read"
-          }
-        }
-      }
-    },
-    "sidebar.messageAge.anyTime": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Any Time"
-          }
-        }
-      }
-    },
-    "sidebar.messageAge.custom": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom…"
-          }
-        }
-      }
-    },
-    "sidebar.messageAge.customValue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom (%(age)@)…"
-          }
-        }
-      }
-    },
-    "sidebar.messageAge.hours": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hours"
-          }
-        }
-      }
-    },
-    "sidebar.messageAge.prompt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Conversations From the Last"
-          }
-        }
-      }
-    },
-    "sidebar.messageAge.show": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show"
           }
         }
       }

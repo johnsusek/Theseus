@@ -132,3 +132,9 @@ extension Transcript {
     return HistoryEntry(message: try Message.decode(frame, from: parentToolUseId == nil ? data : try frame.encoded()), opensTurn: opensTurn)
   }
 }
+
+/// A prompt the user sent mid-turn. The CLI sets `humanTurn` only on some of them, and none from 2.1.327 carry an origin,
+/// so the human is whoever sent a prompt-mode command that no peer, coordinator or task claims.
+func isQueuedHumanPrompt(_ queued: JSONValue) -> Bool {
+  queued["commandMode"]?.string == "prompt" && (queued["origin"]?["kind"]?.string ?? "human") == "human"
+}

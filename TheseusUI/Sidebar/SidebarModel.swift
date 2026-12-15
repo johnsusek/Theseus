@@ -54,19 +54,6 @@ package struct SidebarStyle: Codable, Equatable {
     }
   }
 
-  /// The message ages the menus list, in hours; Custom… takes any other.
-  package static let messageAges = [1, 2, 4, 8, 24, 48]
-
-  package static func messageAgeTitle(_ hours: Int) -> String {
-    if hours == 1 { return String(localized: .Components.sidebarMessageAgeLastHour) }
-
-    if hours == 24 { return String(localized: .Components.sidebarMessageAgeLastDay) }
-
-    if hours % 24 == 0 { return String(localized: .Components.sidebarMessageAgeLastDays(days: hours / 24)) }
-
-    return String(localized: .Components.sidebarMessageAgeLastHours(hours: hours))
-  }
-
   package static let standard = SidebarStyle()
 
   package var grouping = Grouping.none
@@ -75,8 +62,6 @@ package struct SidebarStyle: Codable, Equatable {
   /// Lines of the last response, none to leave it out; rows that show it also get a bold title and separators.
   package var responseLines = 2
   package var showsArchived = false
-  /// Hours since a session's last message, nil for any time.
-  package var messageAge: Int?
 
   /// One title per row, sized like Finder and Safari's sidebars.
   package var titleOnly: Bool { !showsPrompt && responseLines == 0 }
@@ -171,27 +156,22 @@ package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) ->
 }
 
 /// The sessions a sidebar lists: any with a transcript or a turn, archived ones only when the style asks, and every waiting or running one.
-/// With a message age or a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its
-/// eligible ancestors in the list. A session with no message yet, such as a subagent that has not replied, is dated by its start.
-/// Pinned sessions and the subsessions of a session within the message age skip it, and a `query` searches every session regardless of it.
+/// With a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its eligible ancestors in the list.
 @MainActor
 package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
-  let cutoff = query.isEmpty ? style.messageAge.map { now.addingTimeInterval(-Double($0) * 3600) } : nil
 
-  func includes(_ session: Session, underRecent: Bool) -> Bool {
+  func includes(_ session: Session) -> Bool {
     let status = SidebarStatus(session)
 
     guard listsSession(session, archived: style.showsArchived) || status == .waiting || status == .working else { return false }
 
     let id = ObjectIdentifier(session)
-    let recent = underRecent || session.isPinned || cutoff.map { start in (session.lastMessageAt ?? session.createdAt).map { $0 >= start } ?? false } ?? true
-    let shown = session.children.filter { includes($0, underRecent: recent) }.sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
+    let shown = session.children.filter(includes).sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
     let found = query.isEmpty || session.rowTitle.localizedStandardContains(query) || session.lastPrompt?.localizedStandardContains(query) == true
-    let matches = recent && found
 
-    if !matches {
+    if !found {
       guard let childStatus = shown.compactMap({ groups[ObjectIdentifier($0)] }).min(by: { $0.rawValue < $1.rawValue }) else { return false }
 
       groups[id] = childStatus
@@ -204,7 +184,7 @@ package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: Strin
     return true
   }
 
-  let shown = sidebarOrder(roots.filter { includes($0, underRecent: false) }, style.order)
+  let shown = sidebarOrder(roots.filter(includes), style.order)
   let pinned = shown.filter(\.isPinned)
   let rest = shown.filter { !$0.isPinned }
   var sections = [SidebarSection(title: String(localized: .Components.sidebarSectionPinned), sessions: pinned)]
@@ -216,7 +196,7 @@ package func sidebarLayout(_ roots: [Session], style: SidebarStyle, query: Strin
     let today = calendar.startOfDay(for: now)
     let hours = [1, 2, 4, 8]
     let starts = hours.map { now.addingTimeInterval(Double(-$0) * 3600) } + [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
-    let titles = hours.map(SidebarStyle.messageAgeTitle) + [String(localized: .Components.dateToday), String(localized: .Components.dateYesterday), String(localized: .Components.sidebarSectionPreviousWeek), String(localized: .Components.sidebarSectionOlder)]
+    let titles = [String(localized: .Components.sidebarSectionLastHour)] + hours.dropFirst().map { String(localized: .Components.sidebarSectionLastHours(hours: $0)) } + [String(localized: .Components.dateToday), String(localized: .Components.dateYesterday), String(localized: .Components.sidebarSectionPreviousWeek), String(localized: .Components.sidebarSectionOlder)]
 
     for (index, title) in titles.enumerated() {
       sections.append(SidebarSection(title: title, sessions: rest.filter { session in starts.firstIndex { session.lastActive >= $0 } == index }))

@@ -6,8 +6,6 @@ import TheseusUI
 /// A project's sidebar filters and transcript level, shared by its windows and remembered across launches.
 @MainActor @Observable
 final class ProjectViewSettings {
-  /// Hours since a session's last message, nil for any time.
-  var messageAge: Int? { didSet { save() } }
   var changedFilesOnly = false { didSet { save() } }
   var transcriptLevel = TranscriptLevel.normal { didSet { save() } }
   @ObservationIgnored private let key: String
@@ -24,17 +22,12 @@ final class ProjectViewSettings {
   private init(project: URL) {
     key = "ProjectViewSettings \(project.path)"
     let stored = UserDefaults.standard.dictionary(forKey: key) ?? [:]
-    messageAge = stored["messageAge"] as? Int
     changedFilesOnly = stored["changedFilesOnly"] as? Bool ?? false
     transcriptLevel = (stored["transcriptLevel"] as? Int).flatMap(TranscriptLevel.init) ?? .normal
   }
 
   private func save() {
-    var stored: [String: Any] = ["changedFilesOnly": changedFilesOnly, "transcriptLevel": transcriptLevel.rawValue]
-
-    if let messageAge { stored["messageAge"] = messageAge }
-
-    UserDefaults.standard.set(stored, forKey: key)
+    UserDefaults.standard.set(["changedFilesOnly": changedFilesOnly, "transcriptLevel": transcriptLevel.rawValue], forKey: key)
   }
 }
 
@@ -272,7 +265,7 @@ final class SidebarContainer: NSViewController {
     switch kind {
     case .sessions:
       filterBar.setNew(title: String(localized: .conversationNew), action: #selector(ProjectWindowController.newConversation(_:)), target: nil)
-      filterBar.show(query: commands.query, sortMenu: SidebarMenu.order.menu(commands)) { [unowned self] in filterState() }
+      filterBar.show(query: commands.query, sortMenu: SidebarMenu.order.menu(commands)) { nil }
     case .files:
       files.activate()
       filterBar.setNew(title: String(localized: .filesNewFile), action: #selector(FileSidebar.newFile(_:)), target: files)
@@ -313,7 +306,4 @@ final class SidebarContainer: NSViewController {
     memories.query = ""
     artifacts.query = ""
   }
-
-  /// The sessions filter menu, by message age, and whether it is on. Read inside `keepCurrent`, so a caller follows the setting.
-  func filterState() -> (menu: NSMenu, isOn: Bool) { (SidebarMenu.messageAge.menu(commands), commands.style.messageAge != nil) }
 }

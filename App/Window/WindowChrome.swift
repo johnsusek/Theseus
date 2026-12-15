@@ -15,7 +15,6 @@ extension NSToolbarItem.Identifier {
   static let sessionForward = NSToolbarItem.Identifier("sessionForward")
   static let nextNeedingAttention = NSToolbarItem.Identifier("nextNeedingAttention")
   static let sidebarOrder = NSToolbarItem.Identifier("sidebarOrder")
-  static let sidebarFilter = NSToolbarItem.Identifier("sidebarFilter")
   static let search = NSToolbarItem.Identifier("search")
   static let statusSessions = NSToolbarItem.Identifier("statusSessions")
 }
@@ -23,7 +22,7 @@ extension NSToolbarItem.Identifier {
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
 /// items in step and saves the order Customize Toolbar leaves. The breadcrumb, an ordinary item that starts at the content's left
 /// edge, stands in for the hidden window title, with Back and Forward before it; the Project and Session breadcrumbs can join from Customize Toolbar. The sidebar's section holds the system sidebar toggle, so the sidebar runs full
-/// height; New Conversation and the sidebar's sort and filter menus live in its bottom
+/// height; New Conversation and the sidebar's sort menu live in its bottom
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
@@ -57,16 +56,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     window.titleVisibility = .hidden
   }
 
-  /// The sessions filter menu. Its symbol fills while a filter is on.
-  private func showFilter(_ item: NSMenuToolbarItem) {
-    guard let state = split.container?.filterState() else { return }
-
-    item.label = state.menu.title
-    item.toolTip = state.menu.title
-    item.image = NSImage(systemSymbolName: state.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle", accessibilityDescription: state.menu.title)
-    item.menu = state.menu
-  }
-
   /// Edit > Find > Search All Projects: shows the toolbar and its search field when either is hidden, then types into the field.
   func focusSearch() {
     toolbar.isVisible = true
@@ -93,7 +82,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    Self.defaultItems + [.newConversation, .uncommitted, .servers, .projectPicker, .sessionPicker, .sidebarOrder, .sidebarFilter, .space]
+    Self.defaultItems + [.newConversation, .uncommitted, .servers, .projectPicker, .sessionPicker, .sidebarOrder, .space]
   }
 
   private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
@@ -155,25 +144,19 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     if itemIdentifier == .statusSessions { return flag ? statusSessions.item : StatusSessionsItem(identifier: itemIdentifier, host: host).item }
 
-    if itemIdentifier == .sidebarOrder || itemIdentifier == .sidebarFilter {
+    if itemIdentifier == .sidebarOrder {
       let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
+      let title = String(localized: .sidebarSortAndGroup)
       item.showsIndicator = false
+      item.label = title
+      item.toolTip = title
+      item.image = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: title)
+      // Follows the project on screen, whose list the menu sorts.
+      keepCurrent(item) { [weak split] item in
+        guard let commands = split?.container?.commands else { return }
 
-      if itemIdentifier == .sidebarFilter {
-        keepCurrent(item) { [weak self] in self?.showFilter($0) }
-      } else {
-        let title = String(localized: .sidebarSortAndGroup)
-        item.label = title
-        item.toolTip = title
-        item.image = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: title)
-        // Follows the project on screen, whose list the menu sorts.
-        keepCurrent(item) { [weak split] item in
-          guard let commands = split?.container?.commands else { return }
-
-          item.menu = SidebarMenu.order.menu(commands)
-        }
+        item.menu = SidebarMenu.order.menu(commands)
       }
-
       return item
     }
 

@@ -6,11 +6,10 @@ import TheseusCore
 import TheseusUI
 
 enum SidebarMenu: CaseIterable {
-  case messageAge, grouping, order
+  case grouping, order
 
   var title: String {
     switch self {
-    case .messageAge: String(localized: .menuViewLastMessage)
     case .grouping: String(localized: .menuViewGroupBy)
     case .order: String(localized: .menuViewSortBy)
     }
@@ -40,10 +39,6 @@ func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> 
   }
 
   switch kind {
-  case .messageAge:
-    let action = #selector(SessionListCommands.changeSidebarMessageAge(_:))
-    let custom = item(String(localized: .sidebarMessageAgeCustom), #selector(SessionListCommands.customSidebarMessageAge(_:)), 0)
-    return [item(String(localized: .sidebarMessageAgeAnyTime), action, 0), .separator()] + SidebarStyle.messageAges.map { item(SidebarStyle.messageAgeTitle($0), action, $0) } + [.separator(), custom]
   case .grouping:
     return SidebarStyle.Grouping.allCases.map { item($0.title, #selector(SessionListCommands.groupSidebar(_:)), $0.rawValue) }
   case .order:
@@ -51,31 +46,16 @@ func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> 
   }
 }
 
-/// Sort, grouping, filter and row commands for a project window's sidebar, whose filter and message age are its own and the rest
-/// shared by every window. They apply while a project window is in front.
+/// Sort, grouping, filter and row commands for a project window's sidebar, whose filter is its own and the rest shared
+/// by every window. They apply while a project window is in front.
 @MainActor @Observable
 final class SessionListCommands: NSObject, NSMenuItemValidation {
-  private let viewSettings: ProjectViewSettings
-
   var query = ""
 
-  /// The shared style with the window's message age.
   var style: SidebarStyle {
-    get {
-      var style = SidebarSettings.shared.style
-      style.messageAge = viewSettings.messageAge
-      return style
-    }
-    set {
-      var shared = newValue
-      shared.messageAge = nil
-      viewSettings.messageAge = newValue.messageAge
-
-      if shared != SidebarSettings.shared.style { SidebarSettings.shared.style = shared }
-    }
+    get { SidebarSettings.shared.style }
+    set { if newValue != SidebarSettings.shared.style { SidebarSettings.shared.style = newValue } }
   }
-
-  init(sidebar viewSettings: ProjectViewSettings) { self.viewSettings = viewSettings }
 
   @objc func sortSidebar(_ sender: NSMenuItem) {
     guard let order = SidebarStyle.Order(rawValue: sender.tag) else { return }
@@ -91,30 +71,6 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
 
   @objc func showResponseLines(_ sender: NSMenuItem) { style.responseLines = sender.tag }
 
-  @objc func changeSidebarMessageAge(_ sender: NSMenuItem) { style.messageAge = sender.tag == 0 ? nil : sender.tag }
-
-  /// A sheet on the project window asking for hours.
-  @objc func customSidebarMessageAge(_ sender: Any?) {
-    guard let window = NSApp.mainWindow else { return }
-
-    let alert = NSAlert()
-    let field = NSTextField(string: style.messageAge.map(String.init) ?? "")
-
-    field.frame = NSRect(x: 0, y: 0, width: 80, height: 22)
-    field.placeholderString = String(localized: .sidebarMessageAgeHours)
-    alert.messageText = String(localized: .sidebarMessageAgePrompt)
-    alert.accessoryView = field
-    alert.addButton(withTitle: String(localized: .sidebarMessageAgeShow))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    alert.window.initialFirstResponder = field
-
-    alert.beginSheetModal(for: window) { [self] response in
-      guard response == .alertFirstButtonReturn, let hours = Int(field.stringValue.trimmingCharacters(in: .whitespaces)), hours > 0 else { return }
-
-      style.messageAge = hours
-    }
-  }
-
   @objc func toggleLastPrompt(_ sender: Any?) { style.showsPrompt.toggle() }
 
   @objc func toggleArchivedSessions(_ sender: Any?) { style.showsArchived.toggle() }
@@ -127,11 +83,6 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     case #selector(groupSidebar(_:)):
       menuItem.state = menuItem.tag == style.grouping.rawValue ? .on : .off
     case #selector(showResponseLines(_:)): menuItem.state = menuItem.tag == style.responseLines ? .on : .off
-    case #selector(changeSidebarMessageAge(_:)): menuItem.state = menuItem.tag == (style.messageAge ?? 0) ? .on : .off
-    case #selector(customSidebarMessageAge(_:)):
-      let custom = style.messageAge.flatMap { SidebarStyle.messageAges.contains($0) ? nil : $0 }
-      menuItem.state = custom == nil ? .off : .on
-      menuItem.title = custom.map { String(localized: .sidebarMessageAgeCustomValue(age: SidebarStyle.messageAgeTitle($0))) } ?? String(localized: .sidebarMessageAgeCustom)
     case #selector(toggleLastPrompt(_:)): menuItem.title = String(localized: style.showsPrompt ? .menuViewHideLastPrompt : .menuViewShowLastPrompt)
     case #selector(toggleFilterBar(_:)): menuItem.title = String(localized: SidebarSettings.shared.showsFilterBar ? .menuViewHideFilterBar : .menuViewShowFilterBar)
     case #selector(toggleArchivedSessions(_:)): menuItem.title = String(localized: style.showsArchived ? .menuViewHideArchivedSessions : .menuViewShowArchivedSessions)

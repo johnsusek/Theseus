@@ -199,50 +199,6 @@
         }
       }
     },
-    "sidebar.messageAge.lastDay": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last Day"
-          }
-        }
-      }
-    },
-    "sidebar.messageAge.lastDays": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last %(days)lld Days"
-          }
-        }
-      }
-    },
-    "sidebar.messageAge.lastHour": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last Hour"
-          }
-        }
-      }
-    },
-    "sidebar.messageAge.lastHours": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last %(hours)lld Hours"
-          }
-        }
-      }
-    },
     "sidebar.order.attention": {
       "extractionState": "manual",
       "localizations": {
@@ -448,6 +404,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change on Disk"
+          }
+        }
+      }
+    },
+    "sidebar.section.lastHour": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last Hour"
+          }
+        }
+      }
+    },
+    "sidebar.section.lastHours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last %(hours)lld Hours"
           }
         }
       }

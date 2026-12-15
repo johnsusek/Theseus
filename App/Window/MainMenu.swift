@@ -148,7 +148,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       .separator(),
       menu(.menuViewSortBy, sidebarMenuItems(.order, nil)),
       menu(.menuViewGroupBy, sidebarMenuItems(.grouping, nil)),
-      menu(.menuViewLastMessage, sidebarMenuItems(.messageAge, nil)),
       menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(SessionListCommands.showResponseLines(_:)), tag: $0) }),
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:))),
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),
