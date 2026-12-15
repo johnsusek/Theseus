@@ -156,6 +156,16 @@ import Testing
     #expect(burn.runsOut == start.addingTimeInterval(120 * 3600))
   }
 
+  @Test func resetsASecondApartAreOneWindow() throws {
+    let resets = Date(timeIntervalSince1970: 1_797_604_800)
+    let lines = [
+      UsageHistory.Line(at: resets.addingTimeInterval(-100 * 3600), kind: "weekly_all", percent: 10, resetsAt: resets),
+      UsageHistory.Line(at: resets.addingTimeInterval(-90 * 3600), kind: "weekly_all", percent: 12, resetsAt: resets.addingTimeInterval(1))
+    ]
+
+    #expect(QuotaBuilder.group(lines).map(\.lines.count) == [2])
+  }
+
   @Test func weeksCountLockoutAndFullSessions() throws {
     let start = Date(timeIntervalSince1970: 1_797_000_000)
     let resets = start.addingTimeInterval(7 * 86400)

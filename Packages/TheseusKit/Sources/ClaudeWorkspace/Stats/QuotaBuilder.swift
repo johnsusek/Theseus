@@ -127,7 +127,10 @@ enum QuotaBuilder {
     var windows: [String: Window] = [:]
 
     for line in lines.sorted(by: { $0.at < $1.at }) {
-      guard let resets = line.resetsAt else { continue }
+      guard let reported = line.resetsAt else { continue }
+
+      // One window's resets can differ by a second between readings, so they round to the minute.
+      let resets = Date(timeIntervalSince1970: (reported.timeIntervalSince1970 / 60).rounded() * 60)
 
       let length: TimeInterval = line.kind == "session" ? 5 * 3600 : 7 * 86400
       windows["\(line.key)@\(resets.timeIntervalSince1970)", default: Window(limit: LimitID(kind: line.kind, scope: line.scope), resets: resets, length: length, lines: [])].lines.append(line)
