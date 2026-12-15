@@ -29,15 +29,18 @@ final class OrganizerProbe {
         probe.contextUsage = try await session.request("get_context_usage", ["detail": "summary"])
         update(probe)
 
-        // Servers connect in the background; give up on a slow one after 30 seconds and keep what came back.
-        let deadline = ContinuousClock.now + .seconds(30)
+        // Servers connect in the background; give up on a slow one after 30 seconds and keep what came back. claude.ai connectors
+        // are fetched first, so the list starts out empty; an empty list counts as final only after 5 seconds.
+        let start = ContinuousClock.now
 
         while true {
           probe.servers = try await session.request("mcp_status")["mcpServers"]
           update(probe)
-          guard probe.servers?.array?.contains(where: { $0["status"]?.string == "pending" }) == true, ContinuousClock.now < deadline else { break }
+          let servers = probe.servers?.array ?? []
+          let waiting = servers.isEmpty ? ContinuousClock.now < start + .seconds(5) : servers.contains { $0["status"]?.string == "pending" }
+          guard waiting, ContinuousClock.now < start + .seconds(30) else { break }
 
-          try await Task.sleep(for: .seconds(2))
+          try await Task.sleep(for: .seconds(servers.isEmpty ? 0.5 : 2))
         }
 
         // The MCP categories appear only once servers have connected.
