@@ -147,6 +147,7 @@ struct UserScopeTests {
 
     #expect(fields == ["name": "quoted \"one\"", "description": "", "tools": "", "model": "it's"])
     #expect(frontmatter(of: "name: no fence\n").isEmpty)
+    #expect(frontmatter(of: "---\nname: memo\nmetadata:\n  type: project\n  - skipped\n---\n") == ["name": "memo", "metadata": "", "metadata.type": "project"])
   }
 
   // MARK: Disk checks

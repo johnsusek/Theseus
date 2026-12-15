@@ -75,6 +75,6 @@ struct Memory: Equatable {
       log.error("Could not read the memory's date \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
 
-    return Memory(url: url, name: fields["name"] ?? url.deletingPathExtension().lastPathComponent, summary: fields["description"] ?? "", type: fields["type"] ?? "", modified: modified, origin: fields["originSessionId"])
+    return Memory(url: url, name: fields["name"] ?? url.deletingPathExtension().lastPathComponent, summary: fields["description"] ?? "", type: fields["metadata.type"] ?? fields["type"] ?? "", modified: modified, origin: fields["metadata.originSessionId"] ?? fields["originSessionId"])
   }
 }
