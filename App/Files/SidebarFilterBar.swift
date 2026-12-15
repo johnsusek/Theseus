@@ -8,8 +8,8 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   /// Commands typed in the field, such as `moveDown:`; true when the list handled one.
   var onCommand: (Selector) -> Bool = { _ in false }
   let field = NSSearchField()
-  private let filterButton = TabStopPopUp(frame: .zero, pullsDown: true)
-  private let sortButton = TabStopPopUp(frame: .zero, pullsDown: true)
+  private let filterButton = NSPopUpButton(frame: .zero, pullsDown: true)
+  private let sortButton = NSPopUpButton(frame: .zero, pullsDown: true)
   private var newButton: NSButton?
   /// The filter menu for the list on screen, and whether a filter is on; nil for a list with no filter.
   private var filterState: () -> (menu: NSMenu, isOn: Bool)? = { nil }
@@ -22,9 +22,6 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     field.sendsSearchStringImmediately = true
     field.placeholderString = String(localized: .sidebarFilter)
     field.controlSize = .large
-    // The + button matches the field's height, and without these the two meet halfway and the field shrinks.
-    field.setContentHuggingPriority(.required, for: .vertical)
-    field.setContentCompressionResistancePriority(.required, for: .vertical)
     field.target = self
     field.action = #selector(queryChanged(_:))
     field.delegate = self
@@ -51,19 +48,13 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
     ])
     guard let title, let action else { return }
 
-    let newButton = TabStopButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: title) ?? NSImage(), target: target, action: action)
+    let newButton = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: title) ?? NSImage(), target: target, action: action)
     self.newButton = newButton
     newButton.bezelStyle = .circular
-    newButton.showsBorderOnlyWhileMouseInside = false
     newButton.controlSize = .large
     newButton.toolTip = title
-    newButton.translatesAutoresizingMaskIntoConstraints = false
     row.insertArrangedSubview(newButton, at: 0)
     row.setCustomSpacing(8, after: newButton)
-    NSLayoutConstraint.activate([
-      newButton.heightAnchor.constraint(equalTo: field.heightAnchor),
-      newButton.widthAnchor.constraint(equalTo: newButton.heightAnchor)
-    ])
   }
 
   @available(*, unavailable)
@@ -130,39 +121,4 @@ final class SidebarFilterBar: NSView, NSSearchFieldDelegate {
   @objc private func queryChanged(_ sender: NSSearchField) { onQuery(sender.stringValue) }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool { onCommand(commandSelector) }
-}
-
-/// The bar's + button takes Tab from its field even while keyboard navigation is off in System Settings. The circular bezel
-/// does not change on hover, so the button darkens its circle itself.
-private final class TabStopButton: SymbolButton {
-  override var acceptsFirstResponder: Bool { isEnabled }
-  override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
-
-  private var isHovered = false {
-    didSet { if isHovered != oldValue { needsDisplay = true } }
-  }
-
-  private lazy var hoverArea = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self)
-
-  override func updateTrackingAreas() {
-    super.updateTrackingAreas()
-    if !trackingAreas.contains(hoverArea) { addTrackingArea(hoverArea) }
-  }
-
-  override func mouseEntered(with event: NSEvent) { isHovered = true }
-
-  override func mouseExited(with event: NSEvent) { isHovered = false }
-
-  override func draw(_ dirtyRect: NSRect) {
-    super.draw(dirtyRect)
-    guard isHovered, isEnabled, !isHighlighted else { return }
-
-    NSColor.quaternarySystemFill.setFill()
-    NSBezierPath(ovalIn: bounds.insetBy(dx: 0.5, dy: 0.5)).fill()
-  }
-}
-
-private final class TabStopPopUp: NSPopUpButton {
-  override var acceptsFirstResponder: Bool { isEnabled }
-  override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
 }

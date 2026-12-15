@@ -6,7 +6,6 @@ import TheseusRenderer
 @MainActor
 private func symbolButton(_ symbol: String, label: String, target: AnyObject, action: Selector) -> NSButton {
   let button = SymbolButton(symbol: symbol, label: label, target: target, action: action)
-  button.contentTintColor = .secondaryLabelColor
   button.frame.size = NSSize(width: 22, height: 18)
   return button
 }

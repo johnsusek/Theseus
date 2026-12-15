@@ -109,6 +109,5 @@ final class PanelRowView: NSTableRowView {
 func panelButton(_ symbol: String, _ title: String, target: AnyObject?, action: Selector) -> NSButton {
   let button = SymbolButton(symbol: symbol, label: title, target: target, action: action)
   button.controlSize = .small
-  button.contentTintColor = .secondaryLabelColor
   return button
 }

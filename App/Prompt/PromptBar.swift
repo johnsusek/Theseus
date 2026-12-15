@@ -15,18 +15,20 @@ struct PromptPicks: Equatable {
 /// ring, the plan usage gauge and Send or Stop at the trailing edge.
 final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   static let height = 32.0
-  let attach = PromptCircleButton()
-  /// Starts a new conversation in a git worktree of its own. Tinted while on.
-  let worktree = PromptCircleButton()
-  let send = PromptCircleButton(filled: true)
+  /// The round buttons' diameter, which the meter images fill.
+  static let side = 28.0
+  let attach = PromptBar.circleButton()
+  /// Starts a new conversation in a git worktree of its own. Pressed in while on.
+  let worktree = PromptBar.circleButton()
+  let send = PromptBar.circleButton(.glass)
   /// How full the context is. A click opens its popover.
-  let meter = PromptCircleButton()
+  let meter = PromptBar.circleButton()
   /// The plan limits drawn by `planGauge`. A click opens their popover.
-  let usage = PromptCircleButton()
+  let usage = PromptBar.circleButton()
   private let mode = PromptBar.pullDown(.mode, label: .conversationSettingsPermissions)
   private let model = PromptBar.pullDown(.model, label: .menuConversationModel)
   private let effort = PromptBar.pullDown(.effort, label: .menuConversationEffort)
-  private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript, popUp: PromptCirclePullDown(frame: .zero, pullsDown: true))
+  private let transcript = PromptBar.pullDown(.transcript, label: .menuViewTranscript, popUp: PromptBar.circle(NSPopUpButton(frame: .zero, pullsDown: true)))
   /// Shows only while fast mode is on, which the Model pull-down turns on and off.
   private let fast = NSImageView()
   /// The items each pull-down lists after its title item.
@@ -59,8 +61,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   var usesWorktree: Bool? {
     didSet {
       worktree.isHidden = usesWorktree == nil
-      worktree.contentTintColor = usesWorktree == true ? .controlAccentColor : .secondaryLabelColor
-      worktree.setAccessibilityValue(usesWorktree == true)
+      worktree.state = usesWorktree == true ? .on : .off
     }
   }
 
@@ -71,7 +72,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
       let tooltip = context.tooltip()
       meter.isHidden = context.max == 0
-      meter.image = usageRing(context.fraction, side: PromptCircleButton.diameter, color: .secondaryLabelColor, label: tooltip)
+      meter.image = usageRing(context.fraction, side: Self.side, color: .secondaryLabelColor, label: tooltip)
       meter.toolTip = tooltip
       meter.setAccessibilityValue(tooltip)
     }
@@ -85,7 +86,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private func showPlan() {
     let label = plan.summary ?? String(localized: .promptPlanUsage)
     usage.isHidden = plan.limits.isEmpty
-    usage.image = planGauge(plan, side: PromptCircleButton.diameter, label: label, colored: GeneralSettings.shared.usageThresholdColors)
+    usage.image = planGauge(plan, side: Self.side, label: label, colored: GeneralSettings.shared.usageThresholdColors)
     usage.toolTip = label
     usage.setAccessibilityValue(label)
   }
@@ -95,11 +96,10 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     let small = NSImage.SymbolConfiguration(pointSize: NSFont.smallSystemFontSize + 2, weight: .medium)
 
     attach.image = NSImage(systemSymbolName: "paperclip", accessibilityDescription: String(localized: .promptAttach))?.withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
-    attach.contentTintColor = .labelColor
     attach.toolTip = String(localized: .promptAttach)
     worktree.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: String(localized: .promptWorktree))?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
     worktree.toolTip = String(localized: .promptWorktree)
-    worktree.setAccessibilityRole(.checkBox)
+    worktree.setButtonType(.pushOnPushOff)
     worktree.isHidden = true
     fast.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: String(localized: .menuConversationFastMode))?.withSymbolConfiguration(small)
     fast.contentTintColor = .controlAccentColor
@@ -113,12 +113,14 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     usage.menu?.addItem(withTitle: String(localized: .promptThresholdColors), action: #selector(toggleThresholdColors), keyEquivalent: "").target = self
     NotificationCenter.default.addObserver(self, selector: #selector(thresholdColorsChanged), name: .usageThresholdColorsChanged, object: nil)
 
-    for button in [meter, usage] { button.contentTintColor = .secondaryLabelColor }
-
     for popUp in [mode, model, effort, transcript] { popUp.menu?.delegate = self }
 
     transcript.itemArray.first?.image = NSImage(systemSymbolName: "text.line.3.summary", accessibilityDescription: String(localized: .menuViewTranscript))?.withSymbolConfiguration(small)
     (transcript.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
+    transcript.isBordered = true
+    transcript.bezelStyle = .accessoryBarAction
+    transcript.showsBorderOnlyWhileMouseInside = true
+    transcript.borderShape = .circle
     transcript.imagePosition = .imageOnly
     transcript.contentTintColor = .secondaryLabelColor
 
@@ -150,6 +152,21 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("PromptBar is built in code") }
+
+  /// A round symbol button whose accessory bar bezel shows on hover; a `.glass` one shows its circle at rest.
+  private static func circleButton(_ bezel: NSButton.BezelStyle = .accessoryBarAction) -> NSButton {
+    let button = SymbolButton()
+    button.bezelStyle = bezel
+    button.showsBorderOnlyWhileMouseInside = bezel == .accessoryBarAction
+    button.borderShape = .circle
+    return circle(button)
+  }
+
+  private static func circle<Button: NSButton>(_ button: Button) -> Button {
+    button.translatesAutoresizingMaskIntoConstraints = false
+    NSLayoutConstraint.activate([button.widthAnchor.constraint(equalToConstant: side), button.heightAnchor.constraint(equalToConstant: side)])
+    return button
+  }
 
   /// A borderless pull-down whose title is its menu's first item.
   private static func pullDown(_ kind: SessionMenu, label: LocalizedStringResource, popUp: NSPopUpButton = NSPopUpButton(frame: .zero, pullsDown: true)) -> NSPopUpButton {
@@ -187,7 +204,6 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     let symbol = NSImage.SymbolConfiguration(pointSize: stops ? 11 : 14, weight: .medium)
     send.image = NSImage(systemSymbolName: stops ? "stop.fill" : "arrow.up", accessibilityDescription: label)?.withSymbolConfiguration(symbol)
     send.isEnabled = stops || canSend
-    send.contentTintColor = send.isEnabled ? .labelColor : .tertiaryLabelColor
     send.toolTip = stops ? withShortcut(label, #selector(ConversationController.stopSession(_:))) : label
   }
 

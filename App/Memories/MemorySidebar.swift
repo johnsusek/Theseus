@@ -290,7 +290,7 @@ private final class MemoryCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("MemoryCell")
   var onOrigin: () -> Void = {}
   private let symbol = NSImageView()
-  private let originButton = SymbolButton()
+  private let originButton = NSButton(image: NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: String(localized: .memoriesOpenConversation)) ?? NSImage(), target: nil, action: nil)
   private let name = NSTextField(labelWithString: "")
   private let summary = NSTextField(labelWithString: "")
 
@@ -310,7 +310,7 @@ private final class MemoryCell: NSTableCellView {
     text.orientation = .vertical
     text.alignment = .leading
     text.spacing = 1
-    tintOrigin()
+    originButton.isBordered = false
     originButton.target = self
     originButton.action = #selector(openOrigin(_:))
     originButton.setContentHuggingPriority(.required, for: .horizontal)
@@ -331,16 +331,6 @@ private final class MemoryCell: NSTableCellView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("MemoryCell is built in code") }
-
-  override var backgroundStyle: NSView.BackgroundStyle {
-    didSet { tintOrigin() }
-  }
-
-  /// The accessory bar bezel ignores contentTintColor, so the color goes in the symbol, white on a selected row.
-  private func tintOrigin() {
-    let color: NSColor = backgroundStyle == .emphasized ? .alternateSelectedControlTextColor : .secondaryLabelColor
-    originButton.image = NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: String(localized: .memoriesOpenConversation))?.withSymbolConfiguration(.init(paletteColors: [color]))
-  }
 
   @objc private func openOrigin(_ sender: Any?) { onOrigin() }
 

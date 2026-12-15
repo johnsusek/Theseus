@@ -10,7 +10,7 @@ final class NextStepCardView: NSView, CardContent {
   private let recap: NSTextField
   private let ask: NSTextField?
   /// The recommended answer first.
-  private let buttons: [ReplyButton]
+  private let buttons: [NSButton]
   private let closeButton = SymbolButton()
   private let reply: (String) -> Void
   private let close: () -> Void
@@ -28,7 +28,7 @@ final class NextStepCardView: NSView, CardContent {
   init(step: NextStep, canReply: Bool, reply: @escaping (String) -> Void, close: @escaping () -> Void) {
     recap = NSTextField(wrappingLabelWithString: step.recap)
     ask = step.ask.map { NSTextField(wrappingLabelWithString: $0) }
-    buttons = step.ask != nil ? step.actions.map(ReplyButton.init) : []
+    buttons = step.ask != nil ? step.actions.map { NSButton(title: $0, target: nil, action: nil) } : []
     self.reply = reply
     self.close = close
     self.canReply = canReply
@@ -40,11 +40,11 @@ final class NextStepCardView: NSView, CardContent {
     ask?.font = NSFont.systemFont(ofSize: 13)
     ask?.isSelectable = true
     closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: .cardClose))?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 11, weight: .medium))
-    closeButton.contentTintColor = .secondaryLabelColor
     closeButton.target = self
     closeButton.action = #selector(closed)
 
     for button in buttons {
+      button.controlSize = .small
       button.target = self
       button.action = #selector(pressed(_:))
     }
@@ -110,45 +110,5 @@ final class NextStepCardView: NSView, CardContent {
     let border = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12)
     NSColor.separatorColor.setStroke()
     border.stroke()
-  }
-}
-
-/// A small flat gray rounded button with its title in the text color: a reply that reads as a choice, not as the default button Return would press.
-final class ReplyButton: NSButton {
-  private static let font = NSFont.systemFont(ofSize: NSFont.systemFontSize(for: .small))
-
-  init(title: String) {
-    super.init(frame: .zero)
-    self.title = title
-    isBordered = false
-    setButtonType(.momentaryChange)
-    retitle()
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("ReplyButton is built in code") }
-
-  override var intrinsicContentSize: NSSize { NSSize(width: ceil(attributedTitle.size().width) + 20, height: 22) }
-
-  override var fittingSize: NSSize { intrinsicContentSize }
-
-  override var isHighlighted: Bool {
-    didSet { needsDisplay = true }
-  }
-
-  override var isEnabled: Bool {
-    didSet { retitle() }
-  }
-
-  /// A borderless button draws its title in the accent color when it is pressed, and fades it when disabled, so the title sets its own color.
-  private func retitle() {
-    attributedTitle = NSAttributedString(string: title, attributes: [.font: Self.font, .foregroundColor: isEnabled ? NSColor.labelColor : NSColor.tertiaryLabelColor])
-    attributedAlternateTitle = attributedTitle
-  }
-
-  override func draw(_ dirtyRect: NSRect) {
-    (isHighlighted ? NSColor.systemFill : NSColor.tertiarySystemFill).setFill()
-    NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5).fill()
-    super.draw(dirtyRect)
   }
 }
