@@ -3,7 +3,7 @@ import StatsSnapshot
 import SwiftUI
 
 /// A limit's burn: the small size shows the chart under its title with the run-out time, the medium adds axes, the percent
-/// used beside the current line's end and the forecast's end in the top right.
+/// used beside the current line's end and the forecast's value at its end.
 package struct BurnView: View {
   let curve: BurnCurve
   let title: LocalizedStringResource
@@ -20,11 +20,7 @@ package struct BurnView: View {
   package var body: some View {
     if isMedium {
       VStack(alignment: .leading, spacing: 8) {
-        HStack(alignment: .firstTextBaseline) {
-          Text(title).font(.headline.weight(.semibold))
-          Spacer()
-          Forecast(curve: curve, runsOut: runsOut)
-        }
+        Text(title).font(.headline.weight(.semibold))
         BurnChart(curve: curve, runsOut: runsOut, showAxes: true)
       }
     } else {
@@ -34,20 +30,6 @@ package struct BurnView: View {
 
         if let runsOut { Text(.Widgets.widgetBurnFull(time: runsOut)).font(.caption.weight(.semibold)).foregroundStyle(.orange).lineLimit(1) }
       }
-    }
-  }
-}
-
-/// Where the forecast ends: the run-out time in orange, or the percent expected at the reset.
-private struct Forecast: View {
-  let curve: BurnCurve
-  let runsOut: String?
-
-  var body: some View {
-    if let runsOut {
-      Text(runsOut).font(.headline).foregroundStyle(.orange).lineLimit(1)
-    } else if let end = curve.projection.last {
-      Text(end.percent / 100, format: .percent.precision(.fractionLength(0))).font(.title2.bold().monospacedDigit())
     }
   }
 }
@@ -92,10 +74,23 @@ private struct BurnChart: View {
           }
       }
 
-      if runsOut != nil, let end = curve.projection.last {
+      // Where the forecast ends: an orange dot with the run-out time, or the percent expected at the reset.
+      if let end = curve.projection.last {
         PointMark(x: .value(hours, end.hours), y: .value(percent, end.percent))
-          .foregroundStyle(Color.orange)
-          .symbolSize(30)
+          .foregroundStyle(runsOut == nil ? Color.accentColor.opacity(0.5) : Color.orange)
+          .symbolSize(runsOut == nil ? 0 : 30)
+          .annotation(position: .top, alignment: .trailing, spacing: 2) {
+            if showAxes {
+              Group {
+                if let runsOut {
+                  Text(runsOut).foregroundStyle(.orange)
+                } else {
+                  Text(end.percent / 100, format: .percent.precision(.fractionLength(0))).foregroundStyle(Color.accentColor.opacity(0.7))
+                }
+              }
+              .font(.caption2.weight(.semibold).monospacedDigit())
+            }
+          }
       }
     }
     .chartXScale(domain: 0...curve.hours)
