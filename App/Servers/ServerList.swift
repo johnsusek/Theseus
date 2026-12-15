@@ -45,37 +45,3 @@ struct ServerListRow: Equatable, Identifiable {
     ending = state == .failed || state == .done ? run?.menuStatus(now: .now) : nil
   }
 }
-
-/// A toolbar image of how many servers run: a green dot and the count, a hollow gray dot alone when none run, or a red warning in
-/// place of the dot while a failure is unseen. Drawn when shown, so its colors follow the appearance.
-@MainActor
-func serverCountImage(_ activity: ServerActivity, label: String) -> NSImage {
-  let count = (activity.runningCount > 0 ? "\(activity.runningCount)" : "") as NSString
-  let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
-  let textSize = count.size(withAttributes: [.font: font])
-  let markWidth = activity.needsAttention ? 15.0 : 8.0
-  let size = NSSize(width: ceil(markWidth + (count.length > 0 ? 4 + textSize.width : 0)), height: 18)
-
-  let image = NSImage(size: size, flipped: false) { rect in
-    let mark = NSRect(x: 0, y: (rect.height - markWidth) / 2, width: markWidth, height: markWidth)
-
-    if activity.needsAttention {
-      let warning = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(paletteColors: [.systemRed]))
-      warning?.draw(in: mark)
-    } else if activity.runningCount > 0 {
-      NSColor.systemGreen.setFill()
-      NSBezierPath(ovalIn: mark).fill()
-    } else {
-      let ring = NSBezierPath(ovalIn: mark.insetBy(dx: 0.75, dy: 0.75))
-      ring.lineWidth = 1.5
-      NSColor.tertiaryLabelColor.setStroke()
-      ring.stroke()
-    }
-
-    count.draw(at: NSPoint(x: markWidth + 4, y: (rect.height - textSize.height) / 2), withAttributes: [.font: font, .foregroundColor: NSColor.labelColor])
-    return true
-  }
-
-  image.accessibilityDescription = label
-  return image
-}

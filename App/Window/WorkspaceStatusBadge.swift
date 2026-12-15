@@ -2,14 +2,10 @@ import ClaudeWorkspace
 import Observation
 import TheseusCore
 
+/// How many conversations across the workspace show a status mark, subagents and archived ones left out.
 @MainActor @Observable
 final class WorkspaceStatusBadge {
-  struct Summary: Equatable {
-    var count = 0
-    var highest: StatusMark?
-  }
-
-  private(set) var summary = Summary()
+  private(set) var count = 0
   private unowned let workspace: Workspace
 
   init(workspace: Workspace) {
@@ -18,18 +14,10 @@ final class WorkspaceStatusBadge {
   }
 
   private func refresh() {
-    var next = Summary()
-
-    for project in workspace.projects {
-      for session in project.sessions where !session.isArchived && session.agent == nil {
-        guard let mark = StatusMark(session) else { continue }
-
-        next.count += 1
-
-        if mark.rawValue < next.highest?.rawValue ?? StatusMark.allCases.count { next.highest = mark }
-      }
+    let next = workspace.projects.reduce(0) { total, project in
+      total + project.sessions.filter { !$0.isArchived && $0.agent == nil && StatusMark($0) != nil }.count
     }
 
-    if summary != next { summary = next }
+    if count != next { count = next }
   }
 }

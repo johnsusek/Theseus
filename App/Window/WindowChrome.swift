@@ -1,4 +1,5 @@
-import AppKit
+// The macOS 27 SDK declares NSItemBadge.indicator a static var, which Swift 6 refuses without @preconcurrency.
+@preconcurrency import AppKit
 import TheseusCore
 
 extension NSToolbarItem.Identifier {
@@ -207,8 +208,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     viewerToggle.image = NSImage(systemSymbolName: isStacked ? "inset.filled.tophalf.rectangle" : "inset.filled.righthalf.rectangle", accessibilityDescription: viewerToggle.label)
   }
 
-  /// How many of the project's servers and tasks run, pulling down the Servers menu's items. A failure nobody has seen puts a red
-  /// warning in place of the dot until this or the Servers menu opens. Hidden while the project has no launch.json or tasks.json.
+  /// How many of the project's servers and tasks run, badged on the Run symbol, pulling down the Servers menu's items. A failure
+  /// nobody has seen badges an indicator in place of the count until this or the Servers menu opens. Hidden while the project has no launch.json or tasks.json.
   private func serversItem() -> NSToolbarItem {
     let item = NSMenuToolbarItem(itemIdentifier: .servers)
     let title = String(localized: .sidebarRun)
@@ -219,7 +220,14 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       guard let servers else { return }
 
       let activity = servers.activity
-      item.image = serverCountImage(activity, label: String(localized: .serverRunningCount(count: activity.runningCount)))
+      item.image = NSImage(systemSymbolName: "play", accessibilityDescription: String(localized: .serverRunningCount(count: activity.runningCount)))
+
+      if activity.needsAttention {
+        item.badge = .indicator
+      } else {
+        item.badge = activity.runningCount > 0 ? .count(activity.runningCount) : nil
+      }
+
       item.toolTip = activity.status ?? title
       item.isHidden = servers.offer == PreviewServers.Offer()
     }
@@ -237,7 +245,8 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       let count = files.git.paths.count
       let summary = count == 1 ? String(localized: .toolbarUncommittedOne) : String(localized: .toolbarUncommittedMany(count: count))
       item.isHidden = count == 0
-      item.image = countImage(count, symbol: "text.document", label: summary)
+      item.image = NSImage(systemSymbolName: "text.document", accessibilityDescription: summary)
+      item.badge = .count(count)
       item.toolTip = summary
     }
     return item
@@ -261,26 +270,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     }
     return item
   }
-}
-
-/// `symbol` followed by `count`.
-@MainActor
-func countImage(_ count: Int, symbol name: String, label: String) -> NSImage {
-  let text = "\(count)" as NSString
-  let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
-  let textSize = text.size(withAttributes: [.font: font])
-  let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .regular).applying(.init(paletteColors: [.labelColor])))
-  let symbolSize = symbol?.size ?? .zero
-  let size = NSSize(width: ceil(symbolSize.width + 4 + textSize.width), height: 18)
-
-  let image = NSImage(size: size, flipped: false) { rect in
-    symbol?.draw(in: NSRect(x: 0, y: (rect.height - symbolSize.height) / 2, width: symbolSize.width, height: symbolSize.height))
-    text.draw(at: NSPoint(x: symbolSize.width + 4, y: (rect.height - textSize.height) / 2), withAttributes: [.font: font, .foregroundColor: NSColor.labelColor])
-    return true
-  }
-
-  image.accessibilityDescription = label
-  return image
 }
 
 /// Back or Forward, enabled only while its target says there is somewhere to go, since an NSMenuToolbarItem stays enabled for its menu.
