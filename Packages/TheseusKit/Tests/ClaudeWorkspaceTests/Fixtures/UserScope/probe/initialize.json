@@ -1,0 +1,77 @@
+{
+  "commands": [
+    {
+      "name": "writer",
+      "description": "Writes prose. (user)",
+      "argumentHint": ""
+    },
+    {
+      "name": "simplify",
+      "description": "Simplifies the changed code.",
+      "argumentHint": ""
+    }
+  ],
+  "agents": [
+    {
+      "name": "Explore",
+      "description": "Searches the code.",
+      "model": "haiku"
+    },
+    {
+      "name": "tester",
+      "description": "Runs the tests.",
+      "model": "sonnet"
+    },
+    {
+      "name": "tool:helper",
+      "description": "Helps.",
+      "model": "haiku"
+    }
+  ],
+  "output_style": "Concise",
+  "available_output_styles": [
+    "default",
+    "Proactive",
+    "Concise",
+    "Explanatory",
+    "Learning"
+  ],
+  "models": [
+    {
+      "value": "default",
+      "resolvedModel": "claude-opus-5-5",
+      "displayName": "Default (recommended)",
+      "description": "Opus 5.5 \u00b7 Best for everyday, complex tasks",
+      "supportsEffort": true,
+      "supportedEffortLevels": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "supportsAdaptiveThinking": true,
+      "supportsFastMode": true,
+      "supportsAutoMode": true,
+      "supportsThinkingOff": false
+    }
+  ],
+  "account": {
+    "email": "person@example.com",
+    "organization": "Example",
+    "subscriptionType": "max",
+    "apiProvider": "firstParty"
+  },
+  "pid": 1,
+  "claude_code_version": "2.1.327",
+  "current_permission_mode": "default",
+  "hook_on_failure_supported": true,
+  "hooks_when_unanswered_kept": 0,
+  "other_hook_ask_outranks_host": true,
+  "feedback_mode": {
+    "kind": "post"
+  },
+  "analytics_disabled": false,
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required"
+}

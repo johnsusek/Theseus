@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "plugins": {
+    "tool@market": [{"scope": "user", "installPath": "{config}/plugins/cache/market/tool", "version": "1.2.0", "gitCommitSha": "aaa111"}],
+    "off@market": [{"scope": "user", "installPath": "{config}/plugins/cache/market/off", "version": "0.1.0"}],
+    "project@market": [{"scope": "project", "installPath": "{config}/plugins/cache/market/project", "version": "2.0.0"}]
+  }
+}

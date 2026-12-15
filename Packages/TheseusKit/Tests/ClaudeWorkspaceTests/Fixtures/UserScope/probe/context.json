@@ -1,0 +1,164 @@
+{
+  "categories": [
+    {
+      "id": "system_prompt",
+      "name": "System prompt",
+      "tokens": 3048,
+      "color": "promptBorder",
+      "kind": "used"
+    },
+    {
+      "id": "system_tools",
+      "name": "System tools",
+      "tokens": 16058,
+      "color": "inactive",
+      "kind": "used"
+    },
+    {
+      "id": "mcp_tools",
+      "name": "MCP tools",
+      "tokens": 2545,
+      "color": "cyan_FOR_SUBAGENTS_ONLY",
+      "kind": "used"
+    },
+    {
+      "id": "mcp_instructions",
+      "name": "MCP server instructions",
+      "tokens": 3004,
+      "color": "green_FOR_SUBAGENTS_ONLY",
+      "kind": "used"
+    },
+    {
+      "id": "mcp_tools_deferred",
+      "name": "MCP tools (deferred)",
+      "tokens": 22353,
+      "color": "inactive",
+      "isDeferred": true,
+      "kind": "deferred"
+    },
+    {
+      "id": "system_tools_deferred",
+      "name": "System tools (deferred)",
+      "tokens": 25329,
+      "color": "inactive",
+      "isDeferred": true,
+      "kind": "deferred"
+    },
+    {
+      "id": "memory_files",
+      "name": "Memory files",
+      "tokens": 5768,
+      "color": "claude",
+      "kind": "used"
+    },
+    {
+      "id": "skills",
+      "name": "Skills",
+      "tokens": 6556,
+      "color": "warning",
+      "kind": "used"
+    },
+    {
+      "id": "autocompact_buffer",
+      "name": "Autocompact buffer",
+      "tokens": 33000,
+      "color": "inactive",
+      "kind": "buffer"
+    },
+    {
+      "id": "free_space",
+      "name": "Free space",
+      "tokens": 330021,
+      "color": "promptBorder",
+      "kind": "free"
+    }
+  ],
+  "totalTokens": 36979,
+  "maxTokens": 400000,
+  "rawMaxTokens": 400000,
+  "percentage": 9,
+  "model": "claude-opus-5-5",
+  "memoryFiles": [
+    {
+      "path": "{config}/CLAUDE.md",
+      "type": "User",
+      "tokens": 120
+    },
+    {
+      "path": "{config}/rules/swift.md",
+      "type": "User",
+      "tokens": 30
+    },
+    {
+      "path": "{config}/extra/IMPORTED.md",
+      "type": "User",
+      "tokens": 15
+    }
+  ],
+  "mcpTools": [
+    {
+      "name": "mcp__local__run",
+      "serverName": "local",
+      "tokens": 100,
+      "isLoaded": true
+    },
+    {
+      "name": "mcp__local__list",
+      "serverName": "local",
+      "tokens": 50,
+      "isLoaded": false
+    },
+    {
+      "name": "mcp__claude_ai_Docs__read",
+      "serverName": "claude_ai_Docs",
+      "tokens": 70,
+      "isLoaded": false
+    }
+  ],
+  "mcpInstructions": [
+    {
+      "serverName": "local",
+      "tokens": 200
+    },
+    {
+      "serverName": "claude.ai Docs",
+      "tokens": 60
+    }
+  ],
+  "skills": {
+    "totalSkills": 4,
+    "includedSkills": 4,
+    "tokens": 131,
+    "skillFrontmatter": [
+      {
+        "name": "writer",
+        "source": "userSettings",
+        "path": "{config}/skills/writer/SKILL.md",
+        "tokens": 40
+      },
+      {
+        "name": "linked",
+        "source": "userSettings",
+        "path": "{config}/skills/linked/SKILL.md",
+        "tokens": 25
+      },
+      {
+        "name": "tool:draw",
+        "source": "plugin",
+        "path": "{config}/plugins/cache/market/tool/skills/draw/SKILL.md",
+        "tokens": 20
+      },
+      {
+        "name": "pdf",
+        "source": "syncedSkills",
+        "path": "{config}/skills/synced/account/pdf/SKILL.md",
+        "tokens": 30
+      },
+      {
+        "name": "simplify",
+        "source": "built-in",
+        "tokens": 16
+      }
+    ]
+  }
+}

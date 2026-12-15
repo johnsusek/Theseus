@@ -1,0 +1,1 @@
+{"description": "Tool hooks", "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "tool-start"}]}]}}

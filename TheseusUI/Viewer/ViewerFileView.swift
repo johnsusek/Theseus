@@ -44,6 +44,8 @@ package final class ViewerFileView: NSView {
   package var onDraftChange: () -> Void = {}
   package var onOpenLink: (String, URL, Bool) -> Void = { _, _, _ in }
   package var menuItems: () -> [NSMenuItem] = { [] }
+  /// Off, every file shows read-only, as files the user cannot write do.
+  package var isEditable = true
   private let quickLook = ViewerQuickLookView()
   private lazy var readOnlySource = sourceView()
   private var editors: [String: ViewerFileEditor] = [:]
@@ -287,7 +289,7 @@ package final class ViewerFileView: NSView {
     do {
       let draft = try ViewerFileDraft(contentsOf: url)
 
-      if draft.isWritable { return openEditor(for: draft) }
+      if isEditable, draft.isWritable { return openEditor(for: draft) }
 
       readOnlySource.show(draft.text, language: Self.language(of: url), keepingScroll: keepingScroll && shown === readOnlySource)
       display(readOnlySource)

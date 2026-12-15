@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "local": {"type": "stdio", "command": "npx", "args": ["-y", "server"], "env": {"TOKEN": "secret"}},
+    "broken": {"type": "stdio", "command": "/nonexistent/server"},
+    "remote": {"type": "http", "url": "https://example.com/mcp", "headers": {"Authorization": "Bearer secret"}}
+  },
+  "skillUsage": {
+    "writer": {"usageCount": 3, "lastUsedAt": 1797000000000},
+    "anthropic-skills:pdf": {"usageCount": 2, "lastUsedAt": 1797000000000},
+    "tool:draw": {"usageCount": 1, "lastUsedAt": 1797000000000}
+  },
+  "pluginUsage": {"tool@market": {"usageCount": 5, "lastUsedAt": 1797000000000}}
+}

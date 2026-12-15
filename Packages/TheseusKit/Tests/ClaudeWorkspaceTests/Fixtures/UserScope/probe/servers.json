@@ -1,0 +1,67 @@
+{
+  "mcpServers": [
+    {
+      "name": "local",
+      "status": "connected",
+      "transport": "stdio",
+      "scope": "user",
+      "source": "user",
+      "tools": [
+        {
+          "name": "run",
+          "annotations": {
+            "readOnly": true
+          }
+        },
+        {
+          "name": "list"
+        }
+      ]
+    },
+    {
+      "name": "remote",
+      "status": "failed",
+      "transport": "http",
+      "urlHost": "example.com",
+      "scope": "user",
+      "source": "user",
+      "error": "Connection refused"
+    },
+    {
+      "name": "broken",
+      "status": "failed",
+      "transport": "stdio",
+      "scope": "user",
+      "source": "user",
+      "error": "spawn /nonexistent/server ENOENT"
+    },
+    {
+      "name": "plugin:tool:tool-server",
+      "status": "connected",
+      "transport": "stdio",
+      "scope": "dynamic",
+      "source": "plugin",
+      "tools": []
+    },
+    {
+      "name": "claude.ai Docs",
+      "status": "connected",
+      "transport": "claudeai-proxy",
+      "scope": "claudeai",
+      "source": "claudeai",
+      "tools": [
+        {
+          "name": "read"
+        }
+      ]
+    },
+    {
+      "name": "claude.ai Calendar",
+      "status": "needs-auth",
+      "transport": "claudeai-proxy",
+      "sessionProxied": true,
+      "scope": "claudeai",
+      "source": "claudeai"
+    }
+  ]
+}

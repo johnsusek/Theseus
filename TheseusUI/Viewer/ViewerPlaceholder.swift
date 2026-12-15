@@ -39,8 +39,10 @@ package final class ViewerPlaceholder: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ViewerPlaceholder is built in code") }
 
-  package func show(symbol name: String, title text: String, detail more: String = "") {
-    symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+  /// With no symbol only the line and the detail show.
+  package func show(symbol name: String?, title text: String, detail more: String = "") {
+    symbol.image = name.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+    symbol.isHidden = name == nil
     title.stringValue = text
     detail.stringValue = more
     detail.isHidden = more.isEmpty

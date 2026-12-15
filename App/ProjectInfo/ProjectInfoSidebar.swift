@@ -155,14 +155,8 @@ final class ProjectInfoSidebar: NSViewController, NSOutlineViewDataSource, NSOut
 
     let instructions = session.instructions.map { InfoRow(shortPath($0), symbol: "doc.text", toolTip: $0, file: URL(filePath: $0), isPath: true) }
     var servers = listing.servers.map { server in
-      let (symbol, tint, status): (String, NSColor, String?) = switch server.status {
-      case "connected": ("checkmark.circle.fill", .systemGreen, nil)
-      case "needs-auth": ("exclamationmark.circle.fill", .systemOrange, String(localized: .projectInfoStatusNeedsAuth))
-      case "pending": ("circle.dotted", .secondaryLabelColor, String(localized: .projectInfoStatusPending))
-      case "disabled": ("minus.circle", .secondaryLabelColor, String(localized: .projectInfoStatusDisabled))
-      default: ("xmark.circle.fill", .systemRed, String(localized: .projectInfoStatusFailed))
-      }
-      return InfoRow(server.name, trailing: status, symbol: symbol, tint: tint, toolTip: server.error)
+      let style = serverStatusStyle(server.status)
+      return InfoRow(server.name, trailing: style.title, symbol: style.symbol, tint: style.tint, toolTip: server.error)
     }
     if let failure = listing.serverFailure { servers.append(InfoRow(failure, symbol: "exclamationmark.triangle.fill", tint: .systemYellow)) }
 
