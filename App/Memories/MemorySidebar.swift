@@ -1,5 +1,6 @@
 import AppKit
 import ClaudeWorkspace
+import FolderKit
 import TheseusCore
 import TheseusUI
 
@@ -50,6 +51,7 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   private var collapsed: Set<String> = []
   private var isReloading = false
   private var watch: Task<Void, Never>?
+  private let undoStack = UndoManager()
 
   init(project: URL, projects: URL) {
     folder = Memory.folder(of: project, in: projects)
@@ -137,10 +139,84 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     switch menuItem.action {
     case #selector(sortBy(_:)): menuItem.state = menuItem.tag == order.rawValue ? .on : .off
     case #selector(groupBy(_:)): menuItem.state = menuItem.tag == grouping.rawValue ? .on : .off
+    case #selector(moveFilesToTrash(_:)): return target(menuItem) != nil
+    case #selector(undo(_:)):
+      menuItem.title = undoStack.undoMenuItemTitle
+      return undoStack.canUndo
+    case #selector(redo(_:)):
+      menuItem.title = undoStack.redoMenuItemTitle
+      return undoStack.canRedo
     default: break
     }
 
     return true
+  }
+
+  @objc func undo(_ sender: Any?) { undoStack.undo() }
+
+  @objc func redo(_ sender: Any?) { undoStack.redo() }
+
+  /// The context menu's memory, else the selected one.
+  private func target(_ sender: Any?) -> URL? {
+    if let url = (sender as? NSMenuItem)?.representedObject as? URL { return url }
+
+    guard outline.selectedRow >= 0 else { return nil }
+
+    return (outline.item(atRow: outline.selectedRow) as? MemoryRow)?.memory.url
+  }
+
+  /// Moves the memory to the Trash and drops its line from the MEMORY.md index; undo puts both back.
+  @objc func moveFilesToTrash(_ sender: Any?) {
+    guard let url = target(sender) else { return }
+
+    let index = folder.appending(path: "MEMORY.md")
+    var indexText: String?
+
+    do {
+      indexText = try String(contentsOf: index, encoding: .utf8)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Could not read the memory index \(index.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+
+    var trashed: NSURL?
+
+    do {
+      try FileManager.default.trashItem(at: url, resultingItemURL: &trashed)
+    } catch {
+      _ = presentError(error)
+      return
+    }
+
+    FileOperations.didRemove([url])
+
+    if let indexText {
+      let link = "](\(url.lastPathComponent))"
+      let kept = indexText.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.contains(link) }.joined(separator: "\n")
+      write(kept, to: index)
+    }
+
+    guard let trashed = trashed as URL? else { return }
+
+    undoStack.registerUndo(withTarget: self) { sidebar in
+      do {
+        try FileManager.default.moveItem(at: trashed, to: url)
+      } catch {
+        _ = sidebar.presentError(error)
+        return
+      }
+
+      if let indexText { sidebar.write(indexText, to: index) }
+    }
+    undoStack.setActionName(String(localized: .filesMoveToTrash))
+  }
+
+  private func write(_ text: String, to url: URL) {
+    do {
+      try text.write(to: url, atomically: true, encoding: .utf8)
+    } catch {
+      log.error("Could not write the memory index \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
   }
 
   private func show(_ memories: [Memory]) {
@@ -217,11 +293,18 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
 
-    guard outline.clickedRow >= 0, let row = outline.item(atRow: outline.clickedRow) as? MemoryRow, let origin = originSession(row.memory) else { return }
+    guard outline.clickedRow >= 0, let row = outline.item(atRow: outline.clickedRow) as? MemoryRow else { return }
 
-    let item = menu.addItem(withTitle: String(localized: .memoriesOpenConversation), action: #selector(openConversation(_:)), keyEquivalent: "")
-    item.target = self
-    item.representedObject = origin
+    if let origin = originSession(row.memory) {
+      let item = menu.addItem(withTitle: String(localized: .memoriesOpenConversation), action: #selector(openConversation(_:)), keyEquivalent: "")
+      item.target = self
+      item.representedObject = origin
+      menu.addItem(.separator())
+    }
+
+    let trash = menu.addItem(withTitle: String(localized: .filesMoveToTrash), action: #selector(moveFilesToTrash(_:)), keyEquivalent: "")
+    trash.target = self
+    trash.representedObject = row.memory.url
   }
 
   @objc private func openConversation(_ sender: NSMenuItem) {
