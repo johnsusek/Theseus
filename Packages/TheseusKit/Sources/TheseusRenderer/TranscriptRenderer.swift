@@ -482,7 +482,7 @@ public struct TranscriptRenderer {
     return [paragraph]
   }
 
-  /// Images on lines under a row, wrapping at the column's edge.
+  /// Images on lines under a row, against the column's right edge and wrapping there.
   private func inlineImages(_ thumbnails: [Thumbnail], inset: CGFloat) -> Paragraph {
     let gap = NSAttributedString(string: " ", attributes: secondary)
     let content = NSMutableAttributedString()
@@ -493,7 +493,9 @@ public struct TranscriptRenderer {
       content.append(NSAttributedString(attachment: self.thumbnail(thumbnail, TranscriptStyle.inlineImageSize(thumbnail, width: columnWidth - inset - 1))))
     }
 
-    return Paragraph(content: content, base: [.paragraphStyle: TranscriptStyle.paragraph(before: 6, after: 6, indent: inset, lineSpacing: 6), .font: TranscriptStyle.font, .fitsColumn: true])
+    var paragraph = Paragraph(content: content, base: [.paragraphStyle: TranscriptStyle.paragraph(before: 6, after: 6, indent: inset, lineSpacing: 6), .font: TranscriptStyle.font, .fitsColumn: true])
+    paragraph.restyle { $0.alignment = .right }
+    return paragraph
   }
 
   /// The width `count` thumbnails and the spaces between them take at a row's right edge.
