@@ -53,7 +53,10 @@ extension ConversationController {
           return restore(prompt)
         }
 
-        if session.live?.isRunning != true { try await ensureTrusted() }
+        if session.live?.isRunning != true {
+          guard FileManager.default.fileExists(atPath: folder.path) else { throw FolderMissing(path: folder.path) }
+          try await ensureTrusted()
+        }
 
         let live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch)
 
@@ -107,4 +110,10 @@ extension ConversationController {
     content.prompt.attachments = prompt.attachments + content.prompt.attachments
     refresh()
   }
+}
+
+/// A conversation's folder that was moved or deleted, which the CLI cannot start in.
+private struct FolderMissing: LocalizedError {
+  let path: String
+  var errorDescription: String? { String(localized: .conversationFolderMissing(path: (path as NSString).abbreviatingWithTildeInPath)) }
 }

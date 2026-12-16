@@ -397,6 +397,17 @@
         }
       }
     },
+    "conversation.folderMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ no longer exists."
+          }
+        }
+      }
+    },
     "conversation.sendFailed": {
       "extractionState": "manual",
       "localizations": {
