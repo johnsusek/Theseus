@@ -2,9 +2,10 @@ import AppKit
 import TheseusRenderer
 
 /// The conversation with the Viewer's panel at its right, above the bottom panel. The Viewer opens wide enough for a transcript-width
-/// column and its margins, and the window grows and shrinks with it so the conversation keeps its width; a window too narrow for both
-/// hides the Viewer and brings it back as it widens. Narrowing the window takes from a conversation wider than its transcript's column
-/// before the Viewer. Stacked, the Viewer sits above the conversation at half the height and the window keeps its size.
+/// column and its margins, and the window grows and shrinks with it so the conversation keeps its width; a window that can't grow
+/// enough splits evenly instead, and one too narrow for both hides the Viewer and brings it back as it widens. Resizing the window
+/// resizes both panes in proportion, and double-clicking the divider splits them evenly. Stacked, the Viewer sits above the
+/// conversation at half the height and the window keeps its size.
 final class ViewerSplit: NSSplitViewController {
   /// Holds the conversation on screen.
   let holder = NSView()
@@ -16,10 +17,6 @@ final class ViewerSplit: NSSplitViewController {
   private var hasAppeared = false
   /// The width the Viewer opens at: a transcript-width column and its margins.
   private let preferredWidth = TranscriptStyle.columnWidth + 2 * TranscriptStyle.columnMargin
-  /// Set while this class moves the divider, so its own move during a live resize doesn't count as the window narrowing.
-  private var isPlacing = false
-  /// The Viewer's width after the last resize, which a narrowing window gives back while the conversation has room to spare.
-  private var lastViewerWidth = 0.0
   /// The Viewer above the conversation instead of at its right.
   var isStacked = false {
     didSet {
@@ -35,8 +32,6 @@ final class ViewerSplit: NSSplitViewController {
     conversationItem = NSSplitViewItem(viewController: conversation)
     viewerItem = NSSplitViewItem(viewController: panel)
     super.init(nibName: nil, bundle: nil)
-    // A wider window widens the Viewer before the conversation.
-    conversationItem.holdingPriority = .defaultLow + 5
     conversationItem.canCollapseFromWindowResize = false
     conversationItem.addTopAlignedAccessoryViewController(jumpBar)
     viewerItem.canCollapse = true
@@ -100,11 +95,14 @@ final class ViewerSplit: NSSplitViewController {
     splitView.setPosition((splitView.bounds.height - splitView.dividerThickness) / 2, ofDividerAt: 0)
   }
 
+  private func placeEvenly() {
+    if isStacked { return placeStacked() }
+
+    place(conversationWidth: (splitView.bounds.width - splitView.dividerThickness) / 2)
+  }
+
   /// Moves the divider so the conversation is `conversationWidth` wide, short of squeezing the Viewer under its minimum.
   private func place(conversationWidth: Double) {
-    isPlacing = true
-    defer { isPlacing = false }
-
     let limit = splitView.bounds.width - splitView.dividerThickness - viewerItem.minimumThickness
     splitView.setPosition(max(conversationItem.minimumThickness, min(conversationWidth, limit)), ofDividerAt: 0)
   }
@@ -133,10 +131,11 @@ final class ViewerSplit: NSSplitViewController {
 
     splitView.layoutSubtreeIfNeeded()
 
-    // A window that could not grow enough, as at the screen's width or in full screen, takes the rest from a conversation wider than
-    // its transcript's column.
+    // A window that could not grow enough, as at the screen's width or in full screen, splits evenly.
     let room = splitView.bounds.width - splitView.dividerThickness - preferredWidth
-    place(conversationWidth: max(min(width, room), min(width, preferredWidth)))
+    if room < width { return placeEvenly() }
+
+    place(conversationWidth: width)
   }
 
   /// Empties the panel even while a narrow window has collapsed it, so widening the window doesn't bring back what was closed.
@@ -168,21 +167,11 @@ final class ViewerSplit: NSSplitViewController {
     super.splitViewDidResizeSubviews(notification)
 
     if panel.toolbar.isShown == viewerItem.isCollapsed { panel.toolbar.isShown = !viewerItem.isCollapsed }
-
-    if !isPlacing, !isStacked, !viewerItem.isCollapsed, view.window?.inLiveResize == true { keepViewerWhileNarrowing() }
-
-    lastViewerWidth = panel.view.frame.width
   }
 
-  /// The window's resize squeezes the Viewer first; while the conversation is wider than the transcript's column and its margins, the
-  /// divider moves left to hand the Viewer back the width it lost.
-  private func keepViewerWhileNarrowing() {
-    let width = panel.view.frame.width
-    let spare = holder.frame.width - preferredWidth
-    guard width < lastViewerWidth, spare > 0 else { return }
-
-    isPlacing = true
-    defer { isPlacing = false }
-    splitView.setPosition(splitView.bounds.width - min(lastViewerWidth, width + spare) - splitView.dividerThickness, ofDividerAt: 0)
+  /// A double-click on the divider splits the panes evenly instead of collapsing the Viewer.
+  override func splitView(_ splitView: NSSplitView, shouldCollapseSubview subview: NSView, forDoubleClickOnDividerAt dividerIndex: Int) -> Bool {
+    placeEvenly()
+    return false
   }
 }
