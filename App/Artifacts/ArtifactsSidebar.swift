@@ -19,7 +19,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
   private let discovery: ProjectFiles
   private var project: URL { discovery.project }
   private let empty = NSTextField(labelWithString: String(localized: .artifactsEmpty))
-  /// Nil until the first search ends.
+  /// Nil until the first search finishes.
   private var all: [LocalArtifact]?
   private var rows: [ArtifactRow] = []
   /// The folder to select once the search finds it.
