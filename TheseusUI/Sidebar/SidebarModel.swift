@@ -120,6 +120,7 @@ package func storeSetting(_ value: some Encodable, _ key: String) {
 /// A run of sidebar rows under an optional header.
 package struct SidebarSection {
   package static var sessionsTitle: LocalizedStringResource { .Components.sidebarSessions }
+  package static var archiveTitle: LocalizedStringResource { .Components.sidebarSectionArchive }
   package let title: String?
   package let sessions: [Session]
 }
@@ -208,7 +209,7 @@ package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: Si
     }
   }
 
-  sections.append(SidebarSection(title: String(localized: .Components.sidebarSectionArchive), sessions: archived))
+  sections.append(SidebarSection(title: String(localized: SidebarSection.archiveTitle), sessions: archived))
   return SidebarLayout(sections: sections.filter { !$0.sessions.isEmpty }, children: children)
 }
 

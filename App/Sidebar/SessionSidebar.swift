@@ -37,8 +37,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var headers: [String: SidebarHeader] = [:]
   /// Parents the user opened, by session id; every other parent stays closed when the rows are rebuilt.
   private var expanded: Set<String> = []
-  /// Section titles the user closed.
-  private var collapsedSections: Set<String> = []
+  /// Section titles the user closed; Archive starts closed.
+  private var collapsedSections: Set<String> = [String(localized: SidebarSection.archiveTitle)]
   private var isReloading = false
   /// The filter text the rows were last built for. Rows a new filter adds or drops appear at once; others animate.
   private var builtQuery = ""
