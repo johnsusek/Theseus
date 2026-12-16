@@ -473,7 +473,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// The sessions as the sidebar sorts and groups them, each with its status mark, then New Conversation;
   /// `shown` is the one on screen.
   private func sessionMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
-    let layout = sidebarLayout(conversationRoots, drafts: draftSessions, style: projectState.commands.style, query: "", now: .now)
+    let layout = sidebarLayout(conversationRoots.filter { !$0.isArchived }, drafts: draftSessions, style: projectState.commands.style, query: "", now: .now)
     var items: [NSMenuItem] = []
 
     for section in layout.sections {
