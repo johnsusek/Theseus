@@ -24,6 +24,11 @@ final class TitleBreadcrumb: NSView {
       row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
       row.bottomAnchor.constraint(equalTo: bottomAnchor)
     ])
+    guard !showsSession else { return }
+
+    // The Project item alone stretches to fill the toolbar space it sits in, such as a full-height sidebar's section.
+    project.alignment = .left
+    project.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
   }
 
   @available(*, unavailable)

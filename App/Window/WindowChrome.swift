@@ -103,6 +103,12 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       item.view = crumb
       item.paletteLabel = title
       item.visibilityPriority = .high
+
+      if itemIdentifier == .projectPicker {
+        item.minSize = NSSize(width: 120, height: 28)
+        item.maxSize = NSSize(width: 10_000, height: 28)
+      }
+
       return item
     }
 
