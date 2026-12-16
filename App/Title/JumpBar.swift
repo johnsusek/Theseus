@@ -8,7 +8,7 @@ let conversationSymbol = "bubble.left.and.bubble.right"
 final class JumpBar: NSSplitViewItemAccessoryViewController {
   let project = JumpBar.segment()
   let session = JumpBar.segment()
-  private let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil) ?? NSImage())
+  private let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.compact.right", accessibilityDescription: nil) ?? NSImage())
   /// The items of `segment`'s menu, and the one to open over the button.
   var fill: (_ segment: NSPopUpButton) -> (items: [NSMenuItem], shown: NSMenuItem?) = { _ in ([], nil) }
 
@@ -34,7 +34,7 @@ final class JumpBar: NSSplitViewItemAccessoryViewController {
   }
 
   override func loadView() {
-    chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+    chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
     chevron.contentTintColor = .secondaryLabelColor
     session.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
     session.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
@@ -49,7 +49,9 @@ final class JumpBar: NSSplitViewItemAccessoryViewController {
     row.spacing = 0
     row.detachesHiddenViews = false
     // As in Xcode, the chevron sits where the project's pop-up arrows show on hover, and gives way to them.
-    row.setCustomSpacing(-15, after: project)
+    // The gap after the chevron keeps the project's hover bezel clear of the conversation's icon.
+    row.setCustomSpacing(-16, after: project)
+    row.setCustomSpacing(4, after: chevron)
     project.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
     let separator = NSBox()
     separator.boxType = .separator
@@ -91,9 +93,15 @@ final class JumpBar: NSSplitViewItemAccessoryViewController {
 
     for (segment, label, picture) in shown {
       let item = NSMenuItem(title: label, action: nil, keyEquivalent: "")
-      let image = picture?.copy() as? NSImage
-      image?.size = NSSize(width: 14, height: 14)
-      item.image = image
+      // Trailing transparent space widens the gap between the icon and the title to Xcode's.
+      item.image = picture.map { source in
+        let image = NSImage(size: NSSize(width: 17.5, height: 14), flipped: false) { _ in
+          source.draw(in: NSRect(x: 0, y: 0, width: 14, height: 14))
+          return true
+        }
+        image.isTemplate = source.isTemplate
+        return image
+      }
       (segment.cell as? NSPopUpButtonCell)?.menuItem = item
     }
   }
