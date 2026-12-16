@@ -595,6 +595,17 @@
         }
       }
     },
+    "files.notWatching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not updating. Close and reopen the folder to try again."
+          }
+        }
+      }
+    },
     "files.moveToTrash": {
       "extractionState": "manual",
       "localizations": {

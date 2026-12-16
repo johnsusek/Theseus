@@ -1,5 +1,9 @@
 import CoreServices
 import Foundation
+import Synchronization
+
+/// Tree streams started and not yet released. FSEvents refuses new streams once a process holds about 300, folder listings included.
+public let openTreeStreams = Mutex(0)
 
 /// Yields once when live and again after any change anywhere under `directory`, `.git` included, so a commit or a stage counts. A
 /// burst collapses into one pending change; ending the iteration releases the stream.
@@ -83,7 +87,7 @@ private final class TreeWatch: @unchecked Sendable {
 
     let flags = kFSEventStreamCreateFlagNoDefer | (subtree == nil ? 0 : kFSEventStreamCreateFlagFileEvents)
     guard let stream = FSEventStreamCreate(nil, callback, &context, [root.path] as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.5, FSEventStreamCreateFlags(flags)) else {
-      log.error("Could not create a file watcher for \(root.path)")
+      log.error("Could not create a file watcher for \(root.path, privacy: .public), \(openTreeStreams.withLock { $0 }) tree streams open")
       return
     }
 
@@ -91,11 +95,16 @@ private final class TreeWatch: @unchecked Sendable {
     guard FSEventStreamStart(stream) else {
       FSEventStreamInvalidate(stream)
       FSEventStreamRelease(stream)
-      log.error("Could not start the file watcher for \(root.path)")
+      log.error("Could not start the file watcher for \(root.path, privacy: .public), \(openTreeStreams.withLock { $0 }) tree streams open")
       return
     }
 
     self.stream = stream
+    let count = openTreeStreams.withLock { count in
+      count += 1
+      return count
+    }
+    log.debug("Watching \(root.path, privacy: .public), \(count) tree streams open")
   }
 
   func stop() {
@@ -106,5 +115,6 @@ private final class TreeWatch: @unchecked Sendable {
     FSEventStreamInvalidate(stream)
     FSEventStreamRelease(stream)
     self.stream = nil
+    openTreeStreams.withLock { $0 -= 1 }
   }
 }

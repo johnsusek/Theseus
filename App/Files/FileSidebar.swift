@@ -35,6 +35,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private(set) var listings: [String: [FileNode]] = [:]
   private var watchedPaths: Set<String> = []
   private var watchers: [String: Task<Void, Never>] = [:]
+  /// Folders FSEvents would not watch, listed once and marked until a later expand watches them.
+  private var unwatched: Set<String> = []
   /// Files git has changes to and the folders holding them.
   private var changed: [String: FileChange] = [:]
   private var changedOnly = false
@@ -154,14 +156,24 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     guard watchers[path] == nil else { return }
 
     let folder = URL(filePath: path, directoryHint: .isDirectory)
+    log.debug("Files list watches \(path, privacy: .public), \(FolderWatcher.openStreams.withLock { $0 }) folder streams open")
     watchers[path] = Task { [weak self] in
       guard !Task.isCancelled else { return }
 
-      for await _ in FolderWatcher.changes(in: folder) {
-        let entries = await Task.detached { DirectoryEntry.enumerate(directory: folder, order: ListingOrder(), showsHiddenFiles: true) }.value
+      do {
+        for try await _ in FolderWatcher.changes(in: folder) {
+          let entries = await Task.detached { DirectoryEntry.enumerate(directory: folder, order: ListingOrder(), showsHiddenFiles: true) }.value
+          guard !Task.isCancelled, let self else { return }
+
+          apply(entries, to: path)
+        }
+      } catch {
         guard !Task.isCancelled, let self else { return }
 
-        apply(entries, to: path)
+        log.error("Files list is not watching \(path, privacy: .public): \(String(describing: error), privacy: .public), \(FolderWatcher.openStreams.withLock { $0 }) folder streams open")
+        watchers[path] = nil
+        unwatched.insert(path)
+        refreshCells()
       }
     }
   }
@@ -212,6 +224,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private func forget(_ path: String) {
     for listed in watchedPaths where listed == path || listed.hasPrefix(path + "/") {
       watchedPaths.remove(listed)
+      unwatched.remove(listed)
       watchers.removeValue(forKey: listed)?.cancel()
       listings[listed] = nil
     }
@@ -393,7 +406,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
   private func show(_ node: FileNode, in cell: FileCell) {
     let dimmed = node.entry.isHidden || node.name.hasPrefix(".") || isIgnored(node.path, isFolder: node.isFolder, in: ignored, rules: rules, root: rootPath)
-    cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path])
+    cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path], unwatched: unwatched.contains(node.path))
   }
 
   // MARK: Outline
@@ -417,6 +430,9 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
   func outlineViewItemDidExpand(_ notification: Notification) {
     guard let node = notification.userInfo?["NSObject"] as? FileNode else { return }
+
+    // A folder whose watch failed tries again each time it opens.
+    if unwatched.remove(node.path) != nil { refreshCells() }
 
     watch(node.path)
     guard !isFiltered, !isReloading else { return }
@@ -493,8 +509,13 @@ final class FileCell: NSTableCellView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("FileCell is built in code") }
 
-  func show(name: String, icon: NSImage, dimmed: Bool, change: FileChange?) {
-    mark.show(change.map { Mark.dot($0.color, label: $0.title) })
+  func show(name: String, icon: NSImage, dimmed: Bool, change: FileChange?, unwatched: Bool) {
+    if unwatched {
+      mark.show(Mark(symbol: "exclamationmark.triangle.fill", tint: .systemYellow, size: 11, label: String(localized: .filesNotWatching)))
+    } else {
+      mark.show(change.map { Mark.dot($0.color, label: $0.title) })
+    }
+
     imageView?.image = icon
     imageView?.alphaValue = dimmed ? 0.5 : 1
     // A name being edited keeps what the user typed.
