@@ -64,7 +64,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     self.isQuick = isQuick
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
-    let state = ProjectWindowState(project: project, servers: servers, discovery: isQuick ? nil : app.files(in: project))
+    let state = ProjectWindowState(project: project, servers: servers, discovery: isQuick ? nil : app.files(in: project), pins: app.linkStore)
     split = ProjectSplitController(state: state, servers: servers)
     let quickWindow = isQuick ? QuickWindow() : nil
     let window = quickWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: ProjectWindowController.styleMask, backing: .buffered, defer: false)
@@ -156,6 +156,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
     container.search.run = searchRun
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
+    container.files.actions.pinProject = project
+    container.files.actions.pinTarget = self
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.info.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.info.live = { [unowned self] in current?.session?.live ?? app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.sessions.compactMap(\.live).first }
@@ -656,7 +658,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// Registers the artifact so its address resolves, then shows its page.
-  private func showArtifact(_ folder: URL) {
+  func showArtifact(_ folder: URL) {
     do {
       current?.showInViewer(.page(try app.localArtifacts.open(folder).url.absoluteString))
     } catch {

@@ -9,7 +9,7 @@ extension FileSidebar: NSMenuItemValidation {
   /// and selecting where an item lands.
   func connectActions() {
     actions.window = { [weak self] in self?.view.window }
-    actions.selection = { [weak self] in self?.selectedNodes.map(\.url) ?? [] }
+    actions.selection = { [weak self] in self?.selectedURLs ?? [] }
     actions.open = { [weak self] urls in self?.openItems(urls) }
     actions.quickLook = { [weak self] urls in
       guard let self else { return }
@@ -40,11 +40,11 @@ extension FileSidebar: NSMenuItemValidation {
   /// Takes a snapshot of the clicked items because a relisting on disk can move rows while the menu is open.
   func menuNeedsUpdate(_ menu: NSMenu) {
     let clicked = outline.clickedRow
-    var nodes = selectedNodes
+    var urls = selectedURLs
 
-    if clicked >= 0, !outline.selectedRowIndexes.contains(clicked) { nodes = node(at: clicked).map { [$0] } ?? [] }
+    if clicked >= 0, !outline.selectedRowIndexes.contains(clicked) { urls = url(at: clicked).map { [$0] } ?? [] }
 
-    menu.items = actions.menuItems(for: nodes.map(\.url))
+    menu.items = actions.menuItems(for: urls)
   }
 
   /// Whether a row's name is being edited, when the field editor should get Cmd-Z and Cmd-Delete instead of the tree.
@@ -143,7 +143,7 @@ extension FileSidebar: NSMenuItemValidation {
 
   // MARK: Drag and drop
 
-  func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? { (item as? FileNode)?.url as NSURL? }
+  func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? { ((item as? FileNode)?.url ?? (item as? PinnedFileRow)?.url) as NSURL? }
 
   /// Drops land in a folder: on a folder row, or in the folder holding the row or gap under the pointer.
   func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {

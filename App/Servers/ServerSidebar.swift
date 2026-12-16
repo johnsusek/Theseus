@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// A server's or task's sidebar row. One object per job, so the outline sees the same item across reloads.
 private final class ServerItem {
@@ -8,25 +9,41 @@ private final class ServerItem {
   init(_ row: ServerListRow) { self.row = row }
 }
 
-/// The sidebar's Run list: the launch.json servers and the tasks.json tasks under their own headers, a line saying there are
-/// none, or a button that says why a file can't be read. A double-click or Return opens a running server's page and
-/// starts anything else; the context menu has the rest.
-final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
+/// The sidebar's Run list: the pinned servers and tasks, then the launch.json servers and the tasks.json tasks, under their own headers,
+/// a line saying there are none, or a button that says why a file can't be read. A double-click or Return opens a running server's page
+/// and starts anything else; the context menu has the rest.
+final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, LinkSource {
   let outline = ReturnOutlineView()
   private unowned let servers: WindowServers
+  private let pins: LinkStore
   private let empty = NSTextField(labelWithString: String(localized: .sidebarRunNone))
   private let problem = NSButton(title: String(localized: .serverProblemMenu), target: nil, action: nil)
   private let serversHeader = SidebarHeader(String(localized: .sidebarServers))
   private let tasksHeader = SidebarHeader(String(localized: .serverTasks))
-  private lazy var top: [SidebarHeader] = [serversHeader, tasksHeader]
+  private let pinnedHeader = SidebarHeader(String(localized: SidebarSection.pinnedTitle))
+  /// The headers with rows under them.
+  private var top: [SidebarHeader] = []
   private var nested: [ObjectIdentifier: [ServerItem]] = [:]
   private var items: [PreviewServers.JobID: ServerItem] = [:]
   private var shown: [ServerListRow] = []
+  private var pinnedIds: [String] = []
 
-  init(servers: WindowServers) {
+  init(servers: WindowServers, pins: LinkStore) {
     self.servers = servers
+    self.pins = pins
     super.init(nibName: nil, bundle: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.pinsChanged, object: nil)
   }
+
+  @objc private func pinsChanged() {
+    if isViewLoaded, !view.isHidden { refresh() }
+  }
+
+  private func link(_ row: ServerListRow) -> ItemLink? {
+    servers.project.map { ItemLink(row.isTask ? .task : .server, project: $0, key: row.name, title: row.name) }
+  }
+
+  var selectedLinks: [ItemLink] { outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? ServerItem).flatMap { link($0.row) } } }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ServerSidebar is built in code") }
@@ -41,7 +58,7 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     outline.target = self
     outline.doubleAction = #selector(activateClicked)
     outline.onReturn = { [unowned self] in
-      if let item = selectedItem { activate(item.row) }
+      if let item = selectedItem { servers.activate(item.row.job) }
     }
     menu.delegate = self
     outline.menu = menu
@@ -78,13 +95,15 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   private func refresh() {
     let broken = servers.offer.problem != nil
     let rows = broken ? [] : servers.entries.map(ServerListRow.init)
+    let pinned = servers.project.map { pins.pins(in: $0).filter { $0.kind == .server || $0.kind == .task }.map { ($0.kind == .task ? "task/" : "server/") + $0.key } } ?? []
 
     problem.isHidden = !broken
     empty.isHidden = broken || !rows.isEmpty
 
-    guard rows != shown else { return }
+    guard rows != shown || pinned != pinnedIds else { return }
 
     shown = rows
+    pinnedIds = pinned
 
     let selected = selectedItem?.row.job
     var fresh: [PreviewServers.JobID: ServerItem] = [:]
@@ -97,16 +116,18 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
     items = fresh
 
-    let all = rows.compactMap { fresh[$0.job] }
+    let split = pinnedFirst(rows.compactMap { fresh[$0.job] }, pinned: pinned) { $0.row.id }
 
-    nested = [ObjectIdentifier(serversHeader): all.filter { !$0.row.isTask }, ObjectIdentifier(tasksHeader): all.filter(\.row.isTask)]
+    nested = [ObjectIdentifier(pinnedHeader): split.pinned, ObjectIdentifier(serversHeader): split.rest.filter { !$0.row.isTask }, ObjectIdentifier(tasksHeader): split.rest.filter(\.row.isTask)]
+    top = [pinnedHeader, serversHeader, tasksHeader].filter { nested[ObjectIdentifier($0)]?.isEmpty == false }
 
     outline.reloadData()
     outline.expandItem(nil, expandChildren: true)
 
-    if let item = selected.flatMap({ fresh[$0] }), outline.row(forItem: item) >= 0 {
-      outline.selectRowIndexes([outline.row(forItem: item)], byExtendingSelection: false)
-    }
+    // A reload keeps the selected row's index, which may now be a header's.
+    guard let item = selected.flatMap({ fresh[$0] }), outline.row(forItem: item) >= 0 else { return outline.deselectAll(nil) }
+
+    outline.selectRowIndexes([outline.row(forItem: item)], byExtendingSelection: false)
   }
 
   private var selectedItem: ServerItem? { outline.selectedRow < 0 ? nil : outline.item(atRow: outline.selectedRow) as? ServerItem }
@@ -117,16 +138,7 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   // MARK: Actions
 
   @objc private func activateClicked() {
-    if outline.clickedRow >= 0, let item = outline.item(atRow: outline.clickedRow) as? ServerItem { activate(item.row) }
-  }
-
-  /// Opens a running server's page, shows a running task's log, and starts anything that is not running.
-  private func activate(_ row: ServerListRow) {
-    guard row.isRunning else { return servers.toggle(row.job) }
-
-    if row.isTask { return showLog(row) }
-
-    if let server = servers.run(row.job) { servers.openPage(server) }
+    if outline.clickedRow >= 0, let item = outline.item(atRow: outline.clickedRow) as? ServerItem { servers.activate(item.row.job) }
   }
 
   private func showLog(_ row: ServerListRow) { servers.panel?.showLog(row.job) }
@@ -154,6 +166,11 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
       menu.addItem(.separator())
       add(.serverShowLog, #selector(showClickedLog))
     }
+
+    guard let link = link(row) else { return }
+
+    menu.addItem(.separator())
+    menu.addItem(pinMenuItem([link]))
   }
 
   @objc private func toggle() {

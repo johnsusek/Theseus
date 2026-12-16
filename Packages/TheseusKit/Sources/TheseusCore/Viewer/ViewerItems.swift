@@ -113,15 +113,29 @@ public struct ViewerServer: Equatable {
   }
 }
 
-/// What the start page lists: what the conversation keeps, the project's servers, the tabs open in its other conversations, and the
-/// images.
+/// A pinned file, artifact, trigger, server or task the start page lists first.
+public struct ViewerPin: Equatable {
+  public var link: ItemLink
+  /// A pinned server's page and state, for its icon.
+  public var server: ViewerServer?
+
+  public init(link: ItemLink, server: ViewerServer? = nil) {
+    self.link = link
+    self.server = server
+  }
+}
+
+/// What the start page lists: the project's pins, what the conversation keeps, the project's other servers, the tabs open in its
+/// other conversations, and the images.
 public struct ViewerHomeContent: Equatable {
+  public var pinned: [ViewerPin] = []
   public var kept: [ViewerItem] = []
   public var servers: [ViewerServer] = []
   public var elsewhere: [ViewerItem] = []
   public var images: [ViewerImage] = []
 
-  public init(kept: [ViewerItem] = [], servers: [ViewerServer] = [], elsewhere: [ViewerItem] = [], images: [ViewerImage] = []) {
+  public init(pinned: [ViewerPin] = [], kept: [ViewerItem] = [], servers: [ViewerServer] = [], elsewhere: [ViewerItem] = [], images: [ViewerImage] = []) {
+    self.pinned = pinned
     self.kept = kept
     self.servers = servers
     self.elsewhere = elsewhere

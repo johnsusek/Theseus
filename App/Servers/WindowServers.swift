@@ -79,6 +79,15 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
   // MARK: Running
 
+  /// Opens a running server's page, shows a running task's log, and starts anything that is not running.
+  func activate(_ job: PreviewServers.JobID) {
+    guard let run = run(job), run.isRunning else { return toggle(job) }
+
+    if job.isTask { return panel?.showLog(job) ?? () }
+
+    openPage(run)
+  }
+
   func toggle(_ job: PreviewServers.JobID) {
     if let run = run(job), run.isRunning { return runner.stop(run) }
 

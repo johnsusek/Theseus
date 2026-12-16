@@ -16,7 +16,7 @@ final class ProjectWindowState {
   var drafts: [ConversationController] = []
   var conversations: [ConversationController] { history.unique + drafts }
 
-  init(project: URL, servers: WindowServers, discovery: ProjectFiles?) {
+  init(project: URL, servers: WindowServers, discovery: ProjectFiles?, pins: LinkStore) {
     self.project = project
     viewSettings = ProjectViewSettings.of(project)
     commands = SessionListCommands()
@@ -26,7 +26,7 @@ final class ProjectWindowState {
     }
 
     let git = UncommittedFiles(root: project)
-    let files = FileSidebar(root: project, viewSettings: viewSettings, git: git)
-    container = SidebarContainer(sessions: SessionSidebar(), files: files, triggers: TriggerSidebar(), memories: MemorySidebar(project: project, projects: Workspace.configDirectory.appending(path: "projects")), artifacts: ArtifactsSidebar(discovery: discovery), servers: ServerSidebar(servers: servers), info: ProjectInfoSidebar(project: project), commands: commands)
+    let files = FileSidebar(root: project, viewSettings: viewSettings, git: git, pins: pins)
+    container = SidebarContainer(sessions: SessionSidebar(), files: files, triggers: TriggerSidebar(project: project, pins: pins), memories: MemorySidebar(project: project, projects: Workspace.configDirectory.appending(path: "projects")), artifacts: ArtifactsSidebar(discovery: discovery, pins: pins), servers: ServerSidebar(servers: servers, pins: pins), info: ProjectInfoSidebar(project: project), commands: commands)
   }
 }

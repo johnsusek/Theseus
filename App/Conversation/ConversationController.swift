@@ -152,6 +152,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   func connectSidebar(to actions: FileActions) {
     actions.revealInSidebar = { [unowned self] url in host.revealInSidebar(url) }
     actions.sidebarHolds = { [unowned self] url in host.files?.holds(url) == true }
+    actions.pinProject = host.project
+    actions.pinTarget = host
   }
 
   /// A conversation keeps its draft under its session's id once it has sent a prompt; before that, under its project's.

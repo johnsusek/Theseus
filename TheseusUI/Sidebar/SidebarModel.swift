@@ -121,6 +121,7 @@ package func storeSetting(_ value: some Encodable, _ key: String) {
 package struct SidebarSection {
   package static var sessionsTitle: LocalizedStringResource { .Components.sidebarSessions }
   package static var archiveTitle: LocalizedStringResource { .Components.sidebarSectionArchive }
+  package static var pinnedTitle: LocalizedStringResource { .Components.sidebarSectionPinned }
   package let title: String?
   package let sessions: [Session]
 }
@@ -189,7 +190,7 @@ package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: Si
   let shown = listed.filter { !$0.isArchived }
   let pinned = shown.filter(\.isPinned)
   let rest = shown.filter { !$0.isPinned }
-  var sections = [SidebarSection(title: String(localized: .Components.sidebarSectionPinned), sessions: pinned)]
+  var sections = [SidebarSection(title: String(localized: SidebarSection.pinnedTitle), sessions: pinned)]
 
   switch style.grouping {
   case .none:

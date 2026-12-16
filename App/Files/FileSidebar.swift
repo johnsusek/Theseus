@@ -19,15 +19,30 @@ final class FileNode {
   }
 }
 
+/// A pinned file or folder's row in the Pinned group. It is its own object because the outline knows an item by identity, and a
+/// `FileNode` already has its place in the tree.
+@MainActor
+final class PinnedFileRow {
+  let url: URL
+  var path: String { url.path }
+
+  init(_ url: URL) { self.url = url }
+}
+
 /// The project's files as an outline. Folders list when first expanded and follow their changes on disk; expanded folders are
 /// remembered per project, and filtering leaves them as they were. Selecting a file shows it in the Viewer, Return or a double-click opens it
 /// and Space shows the selection in Quick Look, which follows the selection. Files git has changes to carry a dot, as do the folders holding them, and
-/// git-ignored and hidden items are dimmed.
-final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
+/// git-ignored and hidden items are dimmed. With pins, the tree goes under a Files group below a Pinned group holding a row per pinned
+/// file or folder, which the filters narrow as they do the tree.
+final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate, LinkSource {
   let root: URL
   let rootPath: String
   let viewSettings: ProjectViewSettings
   let git: UncommittedFiles
+  private let pins: LinkStore
+  private var pinnedRows: [PinnedFileRow] = []
+  private let pinnedHeader = SidebarHeader(String(localized: SidebarSection.pinnedTitle))
+  private let filesHeader = SidebarHeader(String(localized: .sidebarFiles))
   let outline = FileOutlineView()
   let panelControl = QuickLook()
   let actions = FileActions()
@@ -68,12 +83,14 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     set { UserDefaults.standard.set(newValue.sorted(), forKey: expandedKey) }
   }
 
-  init(root: URL, viewSettings: ProjectViewSettings, git: UncommittedFiles) {
+  init(root: URL, viewSettings: ProjectViewSettings, git: UncommittedFiles, pins: LinkStore) {
     self.viewSettings = viewSettings
     self.git = git
+    self.pins = pins
     self.root = root.standardizedFileURL
     rootPath = self.root.path
     super.init(nibName: nil, bundle: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(refreshPins), name: LinkStore.pinsChanged, object: nil)
   }
 
   @available(*, unavailable)
@@ -98,10 +115,10 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
       beginRename(node)
     }
-    outline.onOpen = { [unowned self] in openItems(selectedNodes.map(\.url)) }
+    outline.onOpen = { [unowned self] in openItems(selectedURLs) }
     outline.onSpace = { [unowned self] in panelControl.toggle(from: outline) }
     outline.onCancel = { [unowned self] in panelControl.close() }
-    panelControl.items = { [unowned self] in selectedNodes.map { $0.url as NSURL } }
+    panelControl.items = { [unowned self] in selectedURLs.map { $0 as NSURL } }
     panelControl.sourceFrame = { [unowned self] item in
       let row = item.previewItemURL.flatMap { node(forPath: $0.path) }.map(outline.row(forItem:)) ?? -1
       guard row >= 0, let window = outline.window else { return nil }
@@ -141,13 +158,58 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
     isActive = true
     watch(rootPath)
+    refreshPins()
   }
+
+  // MARK: Pins
+
+  /// The pinned rows the filters let through; with none, the tree is the outline's top level.
+  private var shownPins: [PinnedFileRow] {
+    guard isFiltered else { return pinnedRows }
+
+    return pinnedRows.filter { (!changedOnly || changed[$0.path] != nil) && matches?.contains($0.path) != false }
+  }
+
+  /// The outline item whose children are the project folder's: the Files group while pins show, else the top level.
+  private var rootItem: AnyObject? { shownPins.isEmpty ? nil : filesHeader }
+
+  /// Lists the project's pinned files and folders anew when they changed, keeping each row's object.
+  @objc private func refreshPins() {
+    guard isActive else { return }
+
+    let urls = pins.pins(in: root).filter { $0.kind == .file }.map { URL(filePath: $0.key) }
+    guard urls.map(\.path) != pinnedRows.map(\.path) else { return }
+
+    let old = Dictionary(pinnedRows.map { ($0.path, $0) }) { first, _ in first }
+    pinnedRows = urls.map { old[$0.path] ?? PinnedFileRow($0) }
+    reloadFiltered()
+  }
+
+  private func expandHeaders() {
+    for header in [pinnedHeader, filesHeader] where outline.row(forItem: header) >= 0 { outline.expandItem(header) }
+  }
+
+  var selectedLinks: [ItemLink] { selectedURLs.map { .file($0, project: root) } }
 
   // MARK: Listing
 
   func node(at row: Int) -> FileNode? { outline.item(atRow: row) as? FileNode }
   var selectedNodes: [FileNode] { outline.selectedRowIndexes.compactMap(node(at:)) }
+  /// The selected tree and pinned rows' items.
+  var selectedURLs: [URL] { outline.selectedRowIndexes.compactMap(url(at:)) }
+  func url(at row: Int) -> URL? { node(at: row)?.url ?? (outline.item(atRow: row) as? PinnedFileRow)?.url }
   func folderPath(of item: Any?) -> String { (item as? FileNode)?.path ?? rootPath }
+
+  /// An outline item's rows: the groups at the top while pins show, the pinned rows, or a folder's shown items.
+  private func children(of item: Any?) -> [AnyObject] {
+    if item == nil, !shownPins.isEmpty { return [pinnedHeader, filesHeader] }
+
+    if item as? SidebarHeader === pinnedHeader { return shownPins }
+
+    if item is PinnedFileRow { return [] }
+
+    return visible(folderPath(of: item))
+  }
   func node(forPath path: String) -> FileNode? { listings[(path as NSString).deletingLastPathComponent]?.first { $0.path == path } }
 
   /// Lists `path` now and again on every change to it, until the folder goes away.
@@ -195,10 +257,10 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     // The first listing of a folder appears at once; later changes to an open folder animate.
     let isFirst = listings[path] == nil
     let before = visible(path)
-    let item = path == rootPath ? nil : node(forPath: path)
+    let item = path == rootPath ? rootItem : node(forPath: path)
     isReloading = true
 
-    if !isFirst, path == rootPath || item.map(outline.isItemExpanded) == true {
+    if !isFirst, path == rootPath || (item as? FileNode).map(outline.isItemExpanded) == true {
       let children = { [unowned self] (folder: AnyObject?) -> [AnyObject] in visible((folder as? FileNode)?.path ?? rootPath) }
       outline.animateChildren(of: item, oldChildren: { $0 === item ? before : children($0) }, newChildren: children) { listings[path] = fresh }
       refreshCells()
@@ -206,6 +268,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       listings[path] = fresh
       outline.reloadItem(item, reloadChildren: true)
     }
+
+    expandHeaders()
 
     let remembered = expanded
 
@@ -218,6 +282,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     selectPending(in: fresh)
     continueReveal()
     scheduleIgnoreRefresh()
+    // A pinned item may have come or gone with this change.
+    refreshPins()
   }
 
   /// Stops following a folder that went away, and everything listed under it.
@@ -361,9 +427,11 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.reloadData()
 
     if isFiltered {
+      expandHeaders()
       expandShown(in: rootPath)
     } else {
       outline.collapseItem(nil, collapseChildren: true)
+      expandHeaders()
       expandRemembered(in: rootPath, remembered: expanded)
     }
 
@@ -398,9 +466,11 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     guard isViewLoaded else { return }
 
     for row in 0..<outline.numberOfRows {
-      guard let node = node(at: row), let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? FileCell else { continue }
+      guard let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? FileCell else { continue }
 
-      show(node, in: cell)
+      if let node = node(at: row) { show(node, in: cell) }
+
+      if let pinned = outline.item(atRow: row) as? PinnedFileRow { show(pinned, in: cell) }
     }
   }
 
@@ -409,24 +479,54 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path], unwatched: unwatched.contains(node.path))
   }
 
+  /// A pinned row: its name, then its folder relative to the project in the secondary color.
+  private func show(_ pinned: PinnedFileRow, in cell: FileCell) {
+    let folder = pinned.url.deletingLastPathComponent().path
+    let place = folder == rootPath ? nil : folder.hasPrefix(rootPath + "/") ? String(folder.dropFirst(rootPath.count + 1)) : (folder as NSString).abbreviatingWithTildeInPath
+
+    cell.show(name: pinned.url.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: pinned.path), dimmed: false, change: changed[pinned.path], unwatched: false, detail: place)
+    cell.toolTip = pinned.path
+  }
+
   // MARK: Outline
 
-  func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { visible(folderPath(of: item)).count }
+  func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { children(of: item).count }
 
-  func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { visible(folderPath(of: item))[index] }
+  func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { children(of: item)[index] }
 
-  func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { (item as? FileNode)?.isFolder ?? false }
+  func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { item is SidebarHeader || (item as? FileNode)?.isFolder == true }
+
+  func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
+
+  func outlineView(_ outlineView: NSOutlineView, shouldShowOutlineCellForItem item: Any) -> Bool { !(item is SidebarHeader) }
+
+  func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
+    IndexSet(indexes.filter { !(outlineView.item(atRow: $0) is SidebarHeader) })
+  }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-    guard let node = item as? FileNode else { return nil }
+    if let header = item as? SidebarHeader {
+      let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
+      cell.textField?.stringValue = header.title
+      return cell
+    }
 
     let cell = outlineView.makeView(withIdentifier: FileCell.identifier, owner: nil) as? FileCell ?? FileCell()
+
+    if let pinned = item as? PinnedFileRow {
+      show(pinned, in: cell)
+      return cell
+    }
+
+    guard let node = item as? FileNode else { return nil }
+
     show(node, in: cell)
+    cell.toolTip = nil
     cell.textField?.delegate = self
     return cell
   }
 
-  func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? FileNode)?.name }
+  func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? FileNode)?.name ?? (item as? PinnedFileRow)?.url.lastPathComponent }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
     guard let node = notification.userInfo?["NSObject"] as? FileNode else { return }
@@ -451,16 +551,28 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
     panelControl.refresh()
 
-    let nodes = selectedNodes
-    guard nodes.count == 1, let node = nodes.first, !node.isFolder else { return }
+    let rows = outline.selectedRowIndexes
+    guard rows.count == 1, let row = rows.first else { return }
+
+    // A pinned folder shows where it is in the tree.
+    if let pinned = outline.item(atRow: row) as? PinnedFileRow {
+      return isFolder(pinned.url) ? reveal(pinned.url) : onSelect(pinned.url)
+    }
+
+    guard let node = node(at: row), !node.isFolder else { return }
 
     onSelect(node.url)
   }
 
-  @objc private func openClicked(_ sender: Any?) {
-    guard let node = node(at: outline.clickedRow) else { return }
+  private func isFolder(_ url: URL) -> Bool {
+    var isDirectory: ObjCBool = false
+    return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
+  }
 
-    openItems([node.url])
+  @objc private func openClicked(_ sender: Any?) {
+    guard let url = url(at: outline.clickedRow) else { return }
+
+    openItems([url])
   }
 
   // MARK: Quick Look
@@ -476,6 +588,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 final class FileCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("FileCell")
   private let mark = MarkView()
+  private let detail = NSTextField(labelWithString: "")
 
   init() {
     super.init(frame: .zero)
@@ -485,10 +598,13 @@ final class FileCell: NSTableCellView {
     name.lineBreakMode = .byTruncatingMiddle
     name.cell?.isScrollable = false
     name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    detail.textColor = .secondaryLabelColor
+    detail.lineBreakMode = .byTruncatingHead
+    detail.setContentCompressionResistancePriority(.fittingSizeCompression, for: .horizontal)
     imageView = icon
     textField = name
 
-    for view in [icon, name, mark] as [NSView] {
+    for view in [icon, name, detail, mark] as [NSView] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -500,7 +616,9 @@ final class FileCell: NSTableCellView {
       icon.heightAnchor.constraint(equalToConstant: 16),
       name.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 5),
       name.centerYAnchor.constraint(equalTo: centerYAnchor),
-      mark.leadingAnchor.constraint(greaterThanOrEqualTo: name.trailingAnchor, constant: 4),
+      detail.leadingAnchor.constraint(equalTo: name.trailingAnchor, constant: 5),
+      detail.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
+      mark.leadingAnchor.constraint(greaterThanOrEqualTo: detail.trailingAnchor, constant: 4),
       mark.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
       mark.centerYAnchor.constraint(equalTo: centerYAnchor)
     ])
@@ -509,7 +627,8 @@ final class FileCell: NSTableCellView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("FileCell is built in code") }
 
-  func show(name: String, icon: NSImage, dimmed: Bool, change: FileChange?, unwatched: Bool) {
+  /// `detail` follows the name in the secondary color.
+  func show(name: String, icon: NSImage, dimmed: Bool, change: FileChange?, unwatched: Bool, detail: String? = nil) {
     if unwatched {
       mark.show(Mark(symbol: "exclamationmark.triangle.fill", tint: .systemYellow, size: 11, label: String(localized: .filesNotWatching)))
     } else {
@@ -523,8 +642,8 @@ final class FileCell: NSTableCellView {
 
     textField?.stringValue = name
     textField?.textColor = dimmed ? .tertiaryLabelColor : .labelColor
-  }
-}
+    self.detail.stringValue = detail ?? ""
+  }}
 
 /// The file tree's outline, Finder-style: Return renames, Cmd-Down opens, Space toggles Quick Look and Escape closes it.
 final class FileOutlineView: NSOutlineView {

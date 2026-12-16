@@ -4,12 +4,13 @@ import Quartz
 import TheseusCore
 import TheseusUI
 
-/// The start page: the project's servers, what the transcript showed and linked to, the tabs open in the project's other
+/// The start page: the project's pins and servers, what the transcript showed and linked to, the tabs open in the project's other
 /// conversations, and the images its tools returned and its prompts attached, as icons with one line under them in a section each,
 /// sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double click opens the item
 /// in a tab, Return opens every selected one, and Space shows the selected files and images in Quick Look, which follows the selection.
 final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
   private enum Entry {
+    case pin(ViewerPin)
     case item(ViewerItem)
     case server(ViewerServer)
     case image(ViewerImage)
@@ -27,6 +28,8 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   var onServer: (String) -> Void = { _ in }
   var menuForItem: (String) -> NSMenu? = { _ in nil }
   var menuForServer: (String) -> NSMenu? = { _ in nil }
+  var onPin: (ItemLink) -> Void = { _ in }
+  var menuForPin: (ItemLink) -> NSMenu? = { _ in nil }
   let collection = ViewerCollectionView()
   private let scroll = NSScrollView()
   private let placeholder = ViewerPlaceholder()
@@ -70,6 +73,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     panelControl.onKey = { [unowned self] event in collection.keyDown(with: event) }
     collection.menuForItem = { [unowned self] index in
       switch entry(at: index) {
+      case .pin(let pin): return menuForPin(pin.link)
       case .item(let item): return menuForItem(item.id)
       case .server(let server): return menuForServer(server.name)
       case .image: return imageMenu(at: index)
@@ -114,6 +118,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     self.content = content
     version = thumbnails.version
     sections = [
+      (String(localized: SidebarSection.pinnedTitle), content.pinned.map(Entry.pin)),
       (String(localized: .viewerHomeServers), content.servers.map(Entry.server)),
       (String(localized: .viewerHomeFromClaude), content.kept.filter(\.isFromClaude).map(Entry.item)),
       (String(localized: .viewerHomeLinked), content.kept.filter { $0.origin == .linked }.map(Entry.item)),
@@ -152,6 +157,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   /// What tells an entry apart from the others across reloads.
   private func key(of entry: Entry) -> String {
     switch entry {
+    case .pin(let pin): "pin/" + pin.link.id
     case .item(let item): "item/" + item.id
     case .server(let server): "server/" + server.name
     case .image(let image): "image/" + image.id
@@ -191,6 +197,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   private func open(_ entry: Entry) {
     switch entry {
+    case .pin(let pin): onPin(pin.link)
     case .item(let item): onChoose(item.id)
     case .server(let server): onServer(server.name)
     case .image(let image):
@@ -241,6 +248,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   /// What Quick Look shows for an entry: a file or an image, not a page.
   private func preview(of entry: Entry) -> (any QLPreviewItem)? {
     switch entry {
+    case .pin(let pin): pin.link.kind == .file ? URL(filePath: pin.link.key) as NSURL : nil
     case .item(let item): item.kind == .file ? URL(filePath: item.address) as NSURL : nil
     case .server: nil
     case .image(let image): ImagePreview(image.thumbnail, name: image.name)
@@ -288,6 +296,25 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
 
   private func configure(_ cell: ViewerIconItem, at index: IndexPath) {
     switch entry(at: index) {
+    case .pin(let pin):
+      guard let thumbnails else { return }
+
+      let link = pin.link
+
+      if let server = pin.server { return cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }
+
+      guard link.kind != .file else {
+        let file = ViewerItem(id: ViewerItems.fileId(URL(filePath: link.key)), kind: .file, origin: .opened, address: link.key)
+        return cell.show(name: file.label, icon: thumbnails.icon(for: file, width: settings.iconSize), toolTip: link.key, settings: settings)
+      }
+
+      let symbol = switch link.kind {
+      case .artifact: SidebarKind.artifacts.symbol
+      case .trigger: SidebarKind.triggers.symbol
+      default: SidebarKind.run.symbol
+      }
+      let card = ViewerItem(id: "pin:" + link.id, kind: .page, origin: .opened, address: link.key)
+      cell.show(name: link.title, icon: thumbnails.icon(for: card, width: settings.iconSize, placeholder: symbol), toolTip: link.key, settings: settings)
     case .item(let item):
       if let thumbnails { cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize), symbol: item.origin.symbol, toolTip: item.address, settings: settings) }
     case .server(let server):

@@ -92,6 +92,13 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       menu.items = viewer?.serverMenuItems(name) ?? []
       return menu
     }
+    content.home.onPin = { [unowned self] link in viewer?.openPin(link) }
+    content.home.menuForPin = { [unowned self] link in
+      let menu = NSMenu()
+
+      menu.items = viewer?.pinMenuItems(link) ?? []
+      return menu
+    }
 
     refresh()
   }
@@ -397,6 +404,21 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     guard findPage != nil, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
 
     return finder.validateAction(action)
+  }
+}
+
+/// Pin acts on the selected tab's file or artifact; a web page or the start page gives it nothing.
+extension ViewerViewController: LinkSource {
+  var selectedLinks: [ItemLink] {
+    guard let viewer, let item = viewer.selected else { return [] }
+
+    let host = viewer.conversation.host
+
+    if let url = item.fileURL { return [.file(url, project: host.project)] }
+
+    guard let address = URL(string: item.address), address.scheme == LocalArtifact.scheme, let folder = address.host().flatMap(host.app.localArtifacts.folder(id:)) else { return [] }
+
+    return [ItemLink(.artifact, project: host.project, key: folder.path, title: item.label)]
   }
 }
 

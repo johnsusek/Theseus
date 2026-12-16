@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var statusBadge = WorkspaceStatusBadge(workspace: workspace)
   private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
   private(set) lazy var viewerStore = ViewerStore(directory: workspace.recordsURL.deletingLastPathComponent())
+  private(set) lazy var linkStore = LinkStore(directory: workspace.recordsURL.deletingLastPathComponent())
   private(set) lazy var requestNotifications = RequestNotifications(workspace: workspace)
   let localArtifacts = LocalArtifacts()
   let triggers = Triggers()

@@ -243,6 +243,35 @@ extension Viewer: NSMenuItemValidation {
     Task { await servers.start(.server(name)) }
   }
 
+  /// Opens a pin from the start page: a file in a tab, a folder in the Files list, an artifact's page, a server as its icon does, a task
+  /// as the Run list does, and a trigger in the Triggers list.
+  func openPin(_ link: ItemLink) {
+    let host = conversation.host
+    let url = URL(filePath: link.key)
+
+    switch link.kind {
+    case .file:
+      var isFolder: ObjCBool = false
+
+      if FileManager.default.fileExists(atPath: link.key, isDirectory: &isFolder), isFolder.boolValue { return host.revealInSidebar(url) }
+
+      show(.file(url))
+    case .artifact: host.showArtifact(url)
+    case .server: openServer(link.key)
+    case .task: host.servers.activate(.task(link.key))
+    case .trigger: host.revealTrigger(link.key)
+    }
+  }
+
+  /// A pin's menu on the start page: a file's or server's own menu, then Unpin.
+  func pinMenuItems(_ link: ItemLink) -> [NSMenuItem] {
+    switch link.kind {
+    case .file: return fileActions.menuItems(for: [URL(filePath: link.key)])
+    case .server: return serverMenuItems(link.key) + [.separator(), pinMenuItem([link], target: conversation.host)]
+    case .artifact, .task, .trigger: return [pinMenuItem([link], target: conversation.host)]
+    }
+  }
+
   /// A server's menu on the start page: Open Page, Stop and Restart while it runs, Start while it does not, and Show Log once it has run.
   func serverMenuItems(_ name: String) -> [NSMenuItem] {
     let servers = conversation.host.servers

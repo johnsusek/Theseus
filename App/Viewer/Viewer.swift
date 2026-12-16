@@ -62,16 +62,27 @@ final class Viewer: NSObject {
     conversation.connectSidebar(to: fileActions)
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
     NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
+    NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: LinkStore.pinsChanged, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(filesRemoved(_:)), name: FileOperations.itemsRemoved, object: nil)
     syncPins()
     openOnPinned()
   }
 
-  /// What the start page lists.
+  /// What the start page lists. A pinned server lists only among the pins.
   var home: ViewerHomeContent {
     let images = itemHistory.images(in: currentTranscript)
+    let servers = servers
+    let tasks = Set(conversation.host.servers.entries.filter(\.id.isTask).map(\.name))
+    let pinned = conversation.app.linkStore.pins(in: conversation.project).compactMap { link -> ViewerPin? in
+      switch link.kind {
+      case .server: servers.first { $0.name == link.key }.map { ViewerPin(link: link, server: $0) }
+      case .task: tasks.contains(link.key) ? ViewerPin(link: link) : nil
+      case .file, .artifact, .trigger: ViewerPin(link: link)
+      }
+    }
+    let pinnedServers = Set(pinned.compactMap(\.server?.name))
 
-    return ViewerHomeContent(kept: kept, servers: servers, elsewhere: elsewhere, images: images)
+    return ViewerHomeContent(pinned: pinned, kept: kept, servers: servers.filter { !pinnedServers.contains($0.name) }, elsewhere: elsewhere, images: images)
   }
 
   /// What the transcript showed and what the user opened, resolved when the start page or an item needs it.

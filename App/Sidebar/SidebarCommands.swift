@@ -46,6 +46,21 @@ func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> 
   }
 }
 
+/// A list or view whose selection Pin acts on, found by walking the responder chain from the window's first responder.
+@MainActor
+protocol LinkSource: AnyObject {
+  var selectedLinks: [ItemLink] { get }
+}
+
+/// A Pin or Unpin item for `links`, which the window's validation titles.
+@MainActor
+func pinMenuItem(_ links: [ItemLink], target: AnyObject? = nil) -> NSMenuItem {
+  let item = NSMenuItem(title: String(localized: .menuConversationPin), action: #selector(ProjectWindowController.togglePinned(_:)), keyEquivalent: "")
+  item.target = target
+  item.representedObject = links
+  return item
+}
+
 /// Sort, grouping, filter and row commands for a project window's sidebar, whose filter is its own and the rest shared
 /// by every window. They apply while a project window is in front.
 @MainActor @Observable
@@ -141,8 +156,30 @@ extension ProjectWindowController: NSMenuItemValidation {
     }
   }
 
-  /// Conversation > Pin and the sidebar's context menu.
+  /// The things Pin acts on other than conversations: a context menu's, or the selection of the list or Viewer that has the keyboard.
+  /// Nil when neither does, so Pin acts on conversations.
+  private func commandLinks(_ sender: Any?) -> [ItemLink]? {
+    let represented = (sender as? NSMenuItem)?.representedObject
+
+    if let links = represented as? [ItemLink] { return links }
+
+    if represented is [Session] { return nil }
+
+    var responder = window?.firstResponder
+
+    while let next = responder {
+      if let source = next as? LinkSource { return source.selectedLinks }
+
+      responder = next.nextResponder
+    }
+
+    return nil
+  }
+
+  /// Conversation > Pin and the lists' context menus: pins conversations, or the files, artifacts, triggers, servers and tasks selected.
   @objc func togglePinned(_ sender: Any?) {
+    if let links = commandLinks(sender) { return app.linkStore.togglePin(links) }
+
     toggleFlag(sender, \.isPinned, failure: String(localized: .sidebarPinFailed), set: app.workspace.setPinned)
   }
 
@@ -250,6 +287,11 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(newWindow(_:)): return !app.isSingleWindow
     case #selector(markSessionsRead(_:)): return commandSessions(menuItem).contains(where: \.isUnread)
     case #selector(togglePinned(_:)):
+      if let links = commandLinks(menuItem) {
+        menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(app.linkStore.isPinned) ? .menuConversationUnpin : .menuConversationPin)
+        return !links.isEmpty
+      }
+
       let sessions = commandSessions(menuItem)
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? String(localized: .menuConversationUnpin) : String(localized: .menuConversationPin)
       return !sessions.isEmpty

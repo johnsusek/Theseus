@@ -1,0 +1,92 @@
+import Foundation
+
+/// A thing in a project that can be pinned: a file or folder, an artifact, a trigger, a launch.json server or a tasks.json task.
+public struct ItemLink: Codable, Equatable, Sendable {
+  public enum Kind: String, Codable, Sendable { case file, artifact, trigger, server, task }
+
+  public var kind: Kind
+  /// The project folder's path.
+  public var project: String
+  /// The absolute path of a file, an artifact's folder or a trigger file; the name of a server or task.
+  public var key: String
+  /// The thing's name when the link was made, shown where the thing itself can't be read.
+  public var title: String
+  /// For a file, artifact or trigger: URL bookmark data, so the link follows a move or rename.
+  public var fileBookmark: Data?
+
+  /// Two links are the same link when their ids match.
+  public var id: String { "\(kind.rawValue)|\(project)|\(key)" }
+  public var isFileBacked: Bool { kind == .file || kind == .artifact || kind == .trigger }
+
+  public init(_ kind: Kind, project: URL, key: String, title: String) {
+    self.kind = kind
+    self.project = project.standardizedFileURL.path
+    self.key = key
+    self.title = title
+    guard isFileBacked else { return }
+
+    self.key = URL(filePath: key).standardizedFileURL.path
+    fileBookmark = Self.bookmark(self.key)
+  }
+
+  /// A file's link, titled with its name.
+  public static func file(_ url: URL, project: URL) -> ItemLink { ItemLink(.file, project: project, key: url.path, title: url.lastPathComponent) }
+
+  private static func bookmark(_ path: String) -> Data? {
+    do {
+      return try URL(filePath: path).bookmarkData()
+    } catch {
+      log.debug("No bookmark for \(path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
+  /// Whether `path` is inside a Trash folder, where bookmark data follows a trashed file.
+  static func isTrashed(_ path: String) -> Bool { path.split(separator: "/").contains { $0 == ".Trash" || $0 == ".Trashes" } }
+
+  /// Where a file-backed link's thing is now, and the link to keep when that moved or its bookmark data went stale. The bookmark's
+  /// path wins; when it doesn't resolve, or resolves into the Trash, the stored path stands, so a file a branch switch removed is found
+  /// again when it comes back. Nil when nothing is at that path or it is in the Trash.
+  public func locate() -> (path: String?, updated: ItemLink?) {
+    guard isFileBacked else { return (key, nil) }
+
+    if let fileBookmark {
+      var isStale = false
+
+      do {
+        let path = try URL(resolvingBookmarkData: fileBookmark, options: [.withoutUI, .withoutMounting], bookmarkDataIsStale: &isStale).standardizedFileURL.path
+
+        if !Self.isTrashed(path), FileManager.default.fileExists(atPath: path) {
+          // Bookmark data resolves to the real path, so a key through a symlink only moved when the real paths differ.
+          let isSame = URL(filePath: path).resolvingSymlinksInPath().path == URL(filePath: key).resolvingSymlinksInPath().path
+          var updated = self
+
+          guard !isSame else {
+            guard isStale else { return (key, nil) }
+
+            updated.fileBookmark = Self.bookmark(key)
+            return (key, updated)
+          }
+
+          updated.key = path
+          updated.fileBookmark = Self.bookmark(path)
+          return (path, updated)
+        }
+      } catch {
+        log.debug("Bookmark for \(key, privacy: .public) did not resolve: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    guard !Self.isTrashed(key), FileManager.default.fileExists(atPath: key) else { return (nil, nil) }
+
+    return (key, nil)
+  }
+}
+
+/// Splits `items` into the pinned ones, in the order `pinned` lists their keys, and the rest in their own order.
+public func pinnedFirst<Item>(_ items: [Item], pinned: [String], key: (Item) -> String) -> (pinned: [Item], rest: [Item]) {
+  let keys = Set(pinned)
+  let found = Dictionary(items.map { (key($0), $0) }) { first, _ in first }
+
+  return (pinned.compactMap { found[$0] }, items.filter { !keys.contains(key($0)) })
+}

@@ -1,5 +1,6 @@
 import AppKit
 import FolderKit
+import TheseusCore
 
 /// The commands on files, shared by the file tree and the Viewer's thumbnails: one context menu, and the work behind it.
 /// The context menu acts on the items it was opened on; the menu bar acts on `selection`. Renames, new files and folders, duplicates
@@ -38,9 +39,20 @@ final class FileActions: NSObject, NSMenuItemValidation {
   /// An item landed at a URL after a rename, a new file or folder, or an undo. A moved item comes with where it was; a new item has nil
   /// and its name should be edited next.
   var onPlace: (URL, URL?) -> Void = { _, _ in }
+  /// The project whose pins the menu's Pin adds to; nil leaves Pin out.
+  var pinProject: URL?
+  /// The project window, which titles Pin and carries it out.
+  weak var pinTarget: AnyObject?
 
-  /// The context menu's items for `urls`, only the commands in `kept` when given.
+  /// The context menu's items for `urls`, only the commands in `kept` when given, then Pin.
   func menuItems(for urls: [URL], keeping kept: Set<Selector>? = nil) -> [NSMenuItem] {
+    let items = commandItems(for: urls, keeping: kept)
+    guard let pinProject, kept == nil || kept?.contains(#selector(ProjectWindowController.togglePinned(_:))) == true else { return items }
+
+    return items + [.separator(), pinMenuItem(urls.map { .file($0, project: pinProject) }, target: pinTarget)]
+  }
+
+  private func commandItems(for urls: [URL], keeping kept: Set<Selector>?) -> [NSMenuItem] {
     let entries = Self.contextItems.filter { entry in
       guard let action = entry?.1 else { return true }
 

@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// An artifact's sidebar row; the outline takes objects as items.
 private final class ArtifactRow {
@@ -8,8 +9,9 @@ private final class ArtifactRow {
   init(_ artifact: LocalArtifact) { self.artifact = artifact }
 }
 
-/// A project window's artifacts list: the folders in the project with an `artifact.webmanifest`, narrowed by the filter text. Picking a row shows the artifact in the Viewer.
-final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate {
+/// A project window's artifacts list: the folders in the project with an `artifact.webmanifest`, narrowed by the filter text, the pinned
+/// ones first under their own header. Picking a row shows the artifact in the Viewer.
+final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, LinkSource {
   var onSelect: (LocalArtifact) -> Void = { _ in }
   /// Text from the filter field; only artifacts whose name or folder contains it list.
   var query = "" {
@@ -17,18 +19,38 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
   }
   let outline = NSOutlineView()
   private let discovery: ProjectFiles
+  private let pins: LinkStore
   private var project: URL { discovery.project }
   private let empty = NSTextField(labelWithString: String(localized: .artifactsEmpty))
   /// Nil until the first search finishes.
   private var all: [LocalArtifact]?
-  private var rows: [ArtifactRow] = []
+  /// Artifact rows, under headers while something is pinned.
+  private var rows: [AnyObject] = []
+  private let pinnedHeader = SidebarHeader(String(localized: SidebarSection.pinnedTitle))
+  private let artifactsHeader = SidebarHeader(String(localized: .sidebarArtifacts))
   /// The folder to select once the search finds it.
   private var pending: String?
   private var isReloading = false
 
-  init(discovery: ProjectFiles) {
+  init(discovery: ProjectFiles, pins: LinkStore) {
     self.discovery = discovery
+    self.pins = pins
     super.init(nibName: nil, bundle: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.pinsChanged, object: nil)
+  }
+
+  @objc private func pinsChanged() { relist() }
+
+  private func link(_ artifact: LocalArtifact) -> ItemLink { ItemLink(.artifact, project: project, key: artifact.folder.path, title: artifact.manifest.name) }
+
+  var selectedLinks: [ItemLink] { outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? ArtifactRow).map { link($0.artifact) } } }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    menu.removeAllItems()
+
+    guard let artifact = (outline.item(atRow: outline.clickedRow) as? ArtifactRow)?.artifact else { return }
+
+    menu.addItem(pinMenuItem([link(artifact)]))
   }
 
   @available(*, unavailable)
@@ -38,6 +60,8 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     outline.configureSidebar(column: "artifact", for: self, label: String(localized: .sidebarArtifacts))
     outline.backgroundColor = .clear
     outline.rowSizeStyle = .default
+    outline.menu = NSMenu()
+    outline.menu?.delegate = self
     empty.textColor = .secondaryLabelColor
     empty.alignment = .center
     empty.isHidden = all?.isEmpty != true
@@ -86,15 +110,25 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     let selected = pending ?? (outline.item(atRow: outline.selectedRow) as? ArtifactRow)?.artifact.folder.path
 
     empty.isHidden = all?.isEmpty != true
-    rows = artifacts(all ?? [], matching: query).map(ArtifactRow.init)
+
+    let pinned = pins.pins(in: project).filter { $0.kind == .artifact }.map(\.key)
+    let split = pinnedFirst(artifacts(all ?? [], matching: query), pinned: pinned) { $0.folder.standardizedFileURL.path }
+    let rest = split.rest.map(ArtifactRow.init)
+
+    let restHeader: [AnyObject] = rest.isEmpty ? [] : [artifactsHeader]
+
+    rows = split.pinned.isEmpty ? rest : [pinnedHeader] + split.pinned.map(ArtifactRow.init) + restHeader + rest
     isReloading = true
     outline.reloadData()
 
-    if let index = rows.firstIndex(where: { $0.artifact.folder.path == selected }) {
+    if let selected, let index = rows.firstIndex(where: { ($0 as? ArtifactRow)?.artifact.folder.path == selected }) {
       outline.selectRowIndexes([index], byExtendingSelection: false)
       outline.scrollRowToVisible(index)
 
       pending = nil
+    } else {
+      // A reload keeps the selected row's index, which may now be a header's.
+      outline.deselectAll(nil)
     }
 
     isReloading = false
@@ -108,11 +142,23 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
   func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { false }
 
-  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { outlineView.rowHeight + 12 }
+  func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
+
+  func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
+    IndexSet(indexes.filter { outlineView.item(atRow: $0) is ArtifactRow })
+  }
+
+  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { item is SidebarHeader ? 26 : outlineView.rowHeight + 12 }
 
   func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? ArtifactRow)?.artifact.manifest.name }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+    if let header = item as? SidebarHeader {
+      let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
+      cell.textField?.stringValue = header.title
+      return cell
+    }
+
     guard let artifact = (item as? ArtifactRow)?.artifact else { return nil }
 
     let identifier = NSUserInterfaceItemIdentifier("artifact")
