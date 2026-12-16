@@ -503,11 +503,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   var recentProjects: [ProjectEntry] { TheseusCore.recentProjects(workspace.projects, open: openProjects) { FileManager.default.fileExists(atPath: $0.path) } }
 
-  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = projectItems([recentProjects], current: nil, action: #selector(openRecentProject(_:)), target: self) }
+  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = projectItems([recentProjects], action: #selector(openRecentProject(_:)), target: self) }
 
   func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
     let menu = NSMenu()
-    menu.items = projectItems([recentProjects], current: nil, action: #selector(showProject(_:)), target: self)
+    menu.items = projectItems([recentProjects], action: #selector(showProject(_:)), target: self)
     return menu
   }
 

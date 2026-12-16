@@ -9,6 +9,7 @@ final class ViewerSplit: NSSplitViewController {
   /// Holds the conversation on screen.
   let holder = NSView()
   let panel = ViewerPanel()
+  let jumpBar = JumpBar()
   private let conversation = NSViewController()
   private let conversationItem: NSSplitViewItem
   private let viewerItem: NSSplitViewItem
@@ -37,6 +38,7 @@ final class ViewerSplit: NSSplitViewController {
     // A wider window widens the Viewer before the conversation.
     conversationItem.holdingPriority = .defaultLow + 5
     conversationItem.canCollapseFromWindowResize = false
+    conversationItem.addTopAlignedAccessoryViewController(jumpBar)
     viewerItem.canCollapse = true
     viewerItem.canCollapseFromWindowResize = true
     viewerItem.isCollapsed = true

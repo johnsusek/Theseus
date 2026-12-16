@@ -78,6 +78,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.delegate = self
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
+    let jumpBar = split.slot.viewerSplit.jumpBar
+    jumpBar.fill = { [unowned self, unowned jumpBar] segment in segment === jumpBar.project ? projectMenu() : sessionMenu() }
 
     if let container = state.container {
       wireLists(container)
@@ -428,58 +430,73 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// Project > Switch Project… and the breadcrumb's project: every project under Today, Yesterday, Previous 7 Days and Older by last activity, a check on this one, then Open Folder.
+  /// Project > Switch Project… opens the jump bar's project; the toolbar breadcrumb's project opens the same menu from itself.
   @objc func switchProject(_ sender: Any?) {
+    guard let segment = sender as? BreadcrumbSegment else { return split.slot.viewerSplit.jumpBar.project.performClick(nil) }
+
+    popUp(projectMenu(), at: segment)
+  }
+
+  /// Every project under Today, Yesterday, Previous 7 Days and Older by last activity, then Open Folder; `shown` is this project's.
+  private func projectMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
     let entries = projectEntries(app.workspace.projects, open: app.openProjects, query: "") { FileManager.default.fileExists(atPath: $0.path) }
-    let slots = entries.contains { $0.waiting > 0 } ? 1 : 0
     let calendar = Calendar.current
     let today = calendar.startOfDay(for: .now)
     let starts = [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
     let titles = [String(localized: .projectSectionToday), String(localized: .projectSectionYesterday), String(localized: .projectSectionPreviousWeek), String(localized: .projectSectionOlder)]
-    let menu = NSMenu()
+    var items: [NSMenuItem] = []
 
     for (index, title) in titles.enumerated() {
       let group = entries.filter { entry in starts.firstIndex { entry.lastActive >= $0 } == index }
       guard !group.isEmpty else { continue }
 
-      menu.addItem(.sectionHeader(title: title))
-      projectItems([group], current: project, action: #selector(AppDelegate.showProject(_:)), target: app, slots: slots).forEach(menu.addItem)
+      items.append(.sectionHeader(title: title))
+      items += projectItems([group], action: #selector(AppDelegate.showProject(_:)), target: app)
     }
 
-    if !menu.items.isEmpty { menu.addItem(.separator()) }
+    if !items.isEmpty { items.append(.separator()) }
 
-    menu.addItem(withTitle: String(localized: .projectOpen), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "").target = app
-    popUp(menu, from: sender, else: split.slot.viewerSplit.jumpBar.crumb.project)
+    let open = NSMenuItem(title: String(localized: .projectOpen), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "")
+    open.target = app
+    return (items + [open], items.first { ($0.representedObject as? URL)?.path == project.path })
   }
 
-  /// Conversation > Switch Conversation… and the breadcrumb's session: the sessions as the sidebar sorts and groups them, a check on
-  /// the one on screen, then New Conversation.
+  /// Conversation > Switch Conversation… opens the jump bar's conversation; the toolbar breadcrumb's session opens the same menu from itself.
   @objc func switchSession(_ sender: Any?) {
+    guard let segment = sender as? BreadcrumbSegment else { return split.slot.viewerSplit.jumpBar.session.performClick(nil) }
+
+    popUp(sessionMenu(), at: segment)
+  }
+
+  /// The sessions as the sidebar sorts and groups them, each with its status mark or else the conversation icon, then New Conversation;
+  /// `shown` is the one on screen.
+  private func sessionMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
     let layout = sidebarLayout(conversationRoots, drafts: draftSessions, style: projectState.commands.style, query: "", now: .now)
-    let slots = layout.sections.contains { $0.sessions.contains { StatusMark($0) != nil } } ? 1 : 0
-    let menu = NSMenu()
+    var items: [NSMenuItem] = []
 
     for section in layout.sections {
-      if let title = section.title { menu.addItem(.sectionHeader(title: title)) }
+      if let title = section.title { items.append(.sectionHeader(title: title)) }
 
       for session in section.sessions {
         let mark = SessionMark(session)?.mark
-        let item = menu.addItem(withTitle: session.rowTitle, action: #selector(showPickedSession(_:)), keyEquivalent: "")
+        let item = NSMenuItem(title: session.rowTitle, action: #selector(showPickedSession(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = session
-        item.state = session === current?.session ? .on : .off
         item.toolTip = mark?.label
-        item.image = menuStatusImage(mark, slots: slots)
+        item.image = mark?.image ?? NSImage(systemSymbolName: conversationSymbol, accessibilityDescription: nil)
 
         // macOS 27 hides menu item images unless asked to show them.
-        if #available(macOS 27, *), item.image != nil { item.preferredImageVisibility = .visible }
+        if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
+
+        items.append(item)
       }
     }
 
-    if !menu.items.isEmpty { menu.addItem(.separator()) }
+    if !items.isEmpty { items.append(.separator()) }
 
-    menu.addItem(withTitle: String(localized: .conversationNew), action: #selector(newConversation(_:)), keyEquivalent: "").target = self
-    popUp(menu, from: sender, else: split.slot.viewerSplit.jumpBar.crumb.session)
+    let new = NSMenuItem(title: String(localized: .conversationNew), action: #selector(newConversation(_:)), keyEquivalent: "")
+    new.target = self
+    return (items + [new], items.first { $0.representedObject as? Session === current?.session })
   }
 
   @objc private func showPickedSession(_ sender: NSMenuItem) {
@@ -488,17 +505,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     app.showConversation(session, in: self)
   }
 
-  /// Pulls `menu` down from the segment that was clicked, else from `fallback` in the jump bar, else from the top middle of the window.
-  private func popUp(_ menu: NSMenu, from sender: Any?, else fallback: BreadcrumbSegment) {
-    guard let window, let content = window.contentView else { return }
-
-    guard let segment = [sender as? BreadcrumbSegment, fallback].compactMap({ $0 }).first(where: { $0.window === window && !$0.isHiddenOrHasHiddenAncestor }) else {
-      menu.popUp(positioning: nil, at: NSPoint(x: content.bounds.midX, y: window.contentLayoutRect.maxY), in: content)
-      return
-    }
-
+  /// Opens `menu` from a toolbar breadcrumb segment with its `shown` item over the segment's icon.
+  private func popUp(_ menu: (items: [NSMenuItem], shown: NSMenuItem?), at segment: BreadcrumbSegment) {
+    let popUp = NSMenu()
+    popUp.items = menu.items
+    // The menu's item starts about 11 points left of its icon and is about 22 points tall.
+    let top = segment.isFlipped ? segment.bounds.midY - 11 : segment.bounds.midY + 11
     segment.isOpen = true
-    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: segment.isFlipped ? segment.bounds.maxY + 4 : -4), in: segment)
+    popUp.popUp(positioning: menu.shown, at: NSPoint(x: -11, y: top), in: segment)
     segment.isOpen = false
   }
 
@@ -566,7 +580,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let icon = folderIcon(project)
 
-    for crumb in (chrome?.crumbs ?? []) + [split.slot.viewerSplit.jumpBar.crumb] { crumb.show(project: projectName, icon: icon, session: conversation) }
+    for crumb in chrome?.crumbs ?? [] { crumb.show(project: projectName, icon: icon, session: conversation) }
+
+    split.slot.viewerSplit.jumpBar.show(project: projectName, icon: icon, session: conversation)
 
     if window?.title != conversation { window?.title = conversation }
   }
