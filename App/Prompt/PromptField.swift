@@ -1,16 +1,19 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
-/// The prompt, in a glass container: a text view that grows from one line to eight, over the row of the conversation's picks and
-/// its Send or Stop button.
-final class PromptField: NSView, NSTextViewDelegate {
-  let textView = PromptTextView(usingTextLayoutManager: true)
+/// The prompt, in a glass container: a Markdown editor that grows from one line to eight, over the row of the conversation's picks and
+/// its Send or Stop button. Return sends; Shift-Return and Option-Return insert a newline.
+final class PromptField: NSView {
+  let editor = PromptEditor()
   /// Files and images dropped or pasted into the draft, sent with it.
   let attachmentStrip = PromptAttachmentStrip()
   let bar = PromptBar()
   var onSend: () -> Void = {}
   var onStop: () -> Void = {}
   var onDraftChange: (String) -> Void = { _ in }
+  /// Tab in an empty draft moves into a question Claude asked. Returns whether it did.
+  var onTabOut: () -> Bool = { false }
   static let cornerRadius = 20.0
 
   /// A turn is running, so an empty draft turns Send into Stop.
@@ -27,7 +30,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     didSet {
       guard isLocked != oldValue else { return }
 
-      textView.isEditable = !isLocked
+      editor.isEditable = !isLocked
       bar.attach.isEnabled = !isLocked
       updateSend()
     }
@@ -45,46 +48,53 @@ final class PromptField: NSView, NSTextViewDelegate {
     }
   }
 
+  /// The text the prompt takes the keyboard in.
+  var textView: NSTextView {
+    guard let textView = editor.textView else { fatalError("The prompt's editor built no text view") }
+
+    return textView
+  }
+
   var draft: String {
-    get { textView.string }
-    set {
-      textView.string = newValue
-      clearTypingUndo()
-      textView.didChangeText()
-    }
+    get { editor.text }
+    set { editor.replace(NSRange(location: 0, length: (editor.text as NSString).length), with: newValue, caret: (newValue as NSString).length) }
   }
 
   /// Drops the draft's first `length` characters and leaves the caret in the text it was in.
   func consumePrefix(_ length: Int) {
-    let text = textView.string
+    let text = editor.text
     let prefix = NSRange(text.startIndex..<text.index(text.startIndex, offsetBy: min(length, text.count)), in: text)
-    let caret = max(textView.selectedRange().location - prefix.length, 0)
-    textView.textStorage?.replaceCharacters(in: prefix, with: "")
-    clearTypingUndo()
-    textView.setSelectedRange(NSRange(location: caret, length: 0))
-    textView.didChangeText()
+    editor.replace(prefix, with: "", caret: max(textView.selectedRange().location - prefix.length, 0))
   }
 
-  /// The prompt shares the window's undo stack, so only its own edits go; window commands like Archive stay undoable.
-  private func clearTypingUndo() {
-    guard let undo = textView.undoManager, let storage = textView.textStorage else { return }
-
-    undo.removeAllActions(withTarget: storage)
-    undo.removeAllActions(withTarget: textView)
+  var placeholder = "" {
+    didSet { showPlaceholder() }
   }
 
-  private static let font = NSFont.systemFont(ofSize: 14)
-  private static let lineHeight = ceil(font.ascender - font.descender + font.leading)
+  /// The CLI's guess at the next prompt, shown in place of the placeholder. Tab in an empty draft takes it.
+  var suggestion: String? {
+    didSet { showPlaceholder() }
+  }
+
+  private func showPlaceholder() {
+    let text = suggestion ?? placeholder
+    let style = NSMutableParagraphStyle()
+    style.lineBreakMode = .byTruncatingTail
+    editor.placeholder = NSAttributedString(string: text, attributes: [.font: PromptEditor.font, .foregroundColor: NSColor.placeholderTextColor, .paragraphStyle: style])
+    textView.setAccessibilityPlaceholderValue(text)
+  }
+
+  /// One line of text, with the editor's extra line spacing.
+  private static let lineHeight = ceil(PromptEditor.font.ascender - PromptEditor.font.descender + PromptEditor.font.leading) + 4
   private static let oneLineHeight = 30.0
   private static let padding = 6.0
   /// The field's height with one line of draft.
   static let restingHeight = oneLineHeight + padding * 2 + PromptBar.height
-  private let scrollView = NSScrollView()
   private lazy var height = heightAnchor.constraint(equalToConstant: Self.restingHeight)
-  private lazy var textAtTop = scrollView.topAnchor.constraint(equalTo: scrollView.superview!.topAnchor, constant: Self.padding)
-  private lazy var textBelowStrip = scrollView.topAnchor.constraint(equalTo: attachmentStrip.bottomAnchor, constant: Self.stripGap)
+  private lazy var textAtTop = editor.topAnchor.constraint(equalTo: editor.superview!.topAnchor, constant: Self.padding)
+  private lazy var textBelowStrip = editor.topAnchor.constraint(equalTo: attachmentStrip.bottomAnchor, constant: Self.stripGap)
   private static let stripGap = 4.0
-  private var isDraftEmpty: Bool { textView.string.allSatisfy(\.isWhitespace) && attachments.isEmpty }
+  private var isDraftEmpty: Bool { editor.text.allSatisfy(\.isWhitespace) && attachments.isEmpty }
   private var stops: Bool { isBusy && isDraftEmpty }
 
   init() {
@@ -92,33 +102,14 @@ final class PromptField: NSView, NSTextViewDelegate {
     let glass = NSGlassEffectView()
     let content = NSView()
 
-    textView.delegate = self
-    textView.font = Self.font
-    textView.isRichText = false
-    textView.allowsUndo = true
-    textView.writingToolsBehavior = .none
-    textView.drawsBackground = false
-    textView.textContainerInset = NSSize(width: 0, height: (Self.oneLineHeight - Self.lineHeight) / 2)
-    textView.isContinuousSpellCheckingEnabled = true
-    textView.isAutomaticSpellingCorrectionEnabled = false
-    textView.isAutomaticTextReplacementEnabled = NSSpellChecker.isAutomaticTextReplacementEnabled
-    textView.isAutomaticQuoteSubstitutionEnabled = NSSpellChecker.isAutomaticQuoteSubstitutionEnabled
-    textView.isAutomaticDashSubstitutionEnabled = NSSpellChecker.isAutomaticDashSubstitutionEnabled
-    textView.isVerticallyResizable = true
-    textView.isHorizontallyResizable = false
-    textView.autoresizingMask = [.width]
-    textView.textContainer?.widthTracksTextView = true
-    textView.onSubmit = { [unowned self] in if !isLocked { onSend() } }
-    // A file already attached, such as a tile dragged from the strip back onto the draft, is not attached twice.
-    textView.onAttach = { [unowned self] new in if !isLocked { attachments += new.filter { item in item.url == nil || !attachments.contains { $0.url == item.url } } } }
+    editor.onCommand = { [unowned self] command in perform(command) }
+    // Copied files, a copied image with no text, or long text become attachments, from Paste and Paste and Match Style alike.
+    editor.onPaste = { [unowned self] pasteboard in attach(PromptAttachment.read(from: pasteboard, textWins: true)) }
+    editor.onDropFiles = { [unowned self] urls in _ = attach(urls.map(PromptAttachment.init(url:))) }
+    editor.onChange = { [unowned self] in draftChanged() }
     attachmentStrip.onRemove = { [unowned self] id in attachments.removeAll { $0.id == id } }
     attachmentStrip.isHidden = true
     textView.setAccessibilityLabel(String(localized: .promptLabel))
-
-    scrollView.documentView = textView
-    scrollView.drawsBackground = false
-    scrollView.hasVerticalScroller = true
-    scrollView.autohidesScrollers = true
 
     bar.attach.target = self
     bar.attach.action = #selector(chooseAttachments)
@@ -130,7 +121,7 @@ final class PromptField: NSView, NSTextViewDelegate {
     glass.translatesAutoresizingMaskIntoConstraints = false
     addSubview(glass)
 
-    for view in [attachmentStrip, scrollView, bar] {
+    for view in [attachmentStrip, editor, bar] {
       view.translatesAutoresizingMaskIntoConstraints = false
       content.addSubview(view)
     }
@@ -146,18 +137,16 @@ final class PromptField: NSView, NSTextViewDelegate {
       attachmentStrip.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
       attachmentStrip.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
       attachmentStrip.heightAnchor.constraint(equalToConstant: PromptAttachmentStrip.tileSize),
-      scrollView.bottomAnchor.constraint(equalTo: bar.topAnchor),
-      scrollView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-      scrollView.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
+      editor.bottomAnchor.constraint(equalTo: bar.topAnchor),
+      editor.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
+      editor.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
       bar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
       bar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
       bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.padding)
     ])
 
     // The text rewraps when the field's width changes, which changes the height it needs.
-    NotificationCenter.default.addObserver(self, selector: #selector(fitHeight), name: NSView.frameDidChangeNotification, object: textView)
-    NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
-    NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.frameDidChangeNotification, object: scrollView.contentView)
+    NotificationCenter.default.addObserver(self, selector: #selector(fitHeight), name: NSView.frameDidChangeNotification, object: editor)
     updateSend()
   }
 
@@ -169,10 +158,42 @@ final class PromptField: NSView, NSTextViewDelegate {
     window?.makeFirstResponder(textView)
   }
 
-  func textDidChange(_ notification: Notification) {
-    onDraftChange(textView.string)
+  private func draftChanged() {
+    onDraftChange(editor.text)
     fitHeight()
     updateSend()
+  }
+
+  /// Return sends and Tab in an empty draft moves into a question or takes the suggestion. Shift-Return goes to the editor, which continues
+  /// a list; Option-Return arrives as `insertNewlineIgnoringFieldEditor`, a plain newline.
+  private func perform(_ command: Selector) -> Bool {
+    switch command {
+    case #selector(NSResponder.insertNewline(_:)):
+      if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { return false }
+
+      if !isLocked { onSend() }
+
+      return true
+    case #selector(NSResponder.insertTab(_:)):
+      guard editor.text.isEmpty else { return false }
+
+      if onTabOut() { return true }
+
+      guard let suggestion else { return false }
+
+      textView.insertText(suggestion, replacementRange: textView.selectedRange())
+      return true
+    default:
+      return false
+    }
+  }
+
+  /// A file already attached, such as a tile dragged from the strip back onto the draft, is not attached twice.
+  private func attach(_ new: [PromptAttachment]) -> Bool {
+    guard !new.isEmpty, !isLocked else { return false }
+
+    attachments += new.filter { item in item.url == nil || !attachments.contains { $0.url == item.url } }
+    return true
   }
 
   private func updateSend() { bar.showSend(stops: stops, canSend: !isLocked && !isDraftEmpty) }
@@ -199,28 +220,11 @@ final class PromptField: NSView, NSTextViewDelegate {
   }
 
   @objc private func fitHeight() {
-    guard let layout = textView.textLayoutManager else { return assertionFailure("The prompt fell back to TextKit 1") }
-
-    layout.ensureLayout(for: layout.documentRange)
-    let inset = textView.textContainerInset.height * 2
-    let text = min(max(layout.usageBoundsForTextContainer.height + inset, Self.oneLineHeight), Self.lineHeight * 8 + inset)
+    let inset = PromptEditor.inset * 2
+    let text = min(max(editor.contentHeight, Self.oneLineHeight), Self.lineHeight * 8 + inset)
     let strip = attachments.isEmpty ? 0 : 6 + PromptAttachmentStrip.tileSize + Self.stripGap
     let wanted = ceil(text) + Self.padding * 2 + PromptBar.height + strip
 
     if height.constant != wanted { height.constant = wanted }
-  }
-
-  /// The text view grows before the field does and scrolls the caret into view, which leaves the clip scrolled once the field catches up.
-  /// While the draft fits, the clip stays at the top. The text view's frame can stay taller than its text after the field shrinks, so
-  /// the text's own height decides.
-  @objc private func clipChanged() {
-    let clip = scrollView.contentView
-    guard clip.bounds.minY != 0, let layout = textView.textLayoutManager else { return }
-
-    layout.ensureLayout(for: layout.documentRange)
-    guard layout.usageBoundsForTextContainer.height + textView.textContainerInset.height * 2 <= clip.bounds.height + 0.5 else { return }
-
-    clip.scroll(to: .zero)
-    scrollView.reflectScrolledClipView(clip)
   }
 }

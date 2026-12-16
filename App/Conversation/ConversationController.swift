@@ -86,7 +86,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     project = host.project
     super.init()
 
-    content.prompt.textView.placeholder = String(localized: .conversationPlaceholderNew)
+    content.prompt.placeholder = String(localized: .conversationPlaceholderNew)
     content.prompt.onSend = { [unowned self] in send() }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in
@@ -284,7 +284,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private func loadHistory(_ session: Session) {
     display.isLoadingHistory = true
     content.transcript.isLoading = true
-    content.prompt.textView.placeholder = String(localized: .conversationPlaceholderReply)
+    content.prompt.placeholder = String(localized: .conversationPlaceholderReply)
     showPicks()
     historyLoading = Task { [weak self, workspace = app.workspace] in
       do {
@@ -418,15 +418,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.prompt.bar.usesWorktree = isBlank && !hasSent && session.agent == nil && canUseWorktree ? worktree != nil : nil
 
     if let agent = session.agent {
-      content.prompt.textView.placeholder = String(localized: .conversationPlaceholderAgent(type: agent.type ?? "general-purpose"))
+      content.prompt.placeholder = String(localized: .conversationPlaceholderAgent(type: agent.type ?? "general-purpose"))
     } else if owner != nil {
-      content.prompt.textView.placeholder = String(localized: .conversationPlaceholderRunningElsewhere)
+      content.prompt.placeholder = String(localized: .conversationPlaceholderRunningElsewhere)
     } else {
       let asks = requests.contains { RequestKind($0) == .question }
-      content.prompt.textView.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
+      content.prompt.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
     }
 
-    content.prompt.textView.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty ? live?.promptSuggestion : nil
+    content.prompt.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty ? live?.promptSuggestion : nil
 
     if let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
 
