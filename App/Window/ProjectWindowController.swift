@@ -52,6 +52,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// The model the conversation on screen runs, which decides the model-scoped plan limits the toolbar shows.
   private let shownModel = ShownModel()
   private var sidebarTicker: Timer?
+  /// When single-window mode hid the window, nil while it is on screen.
+  var hiddenAt: Date?
 
   private var frameName: String { isQuick ? "Quick Conversation" : "Project \(project.path)" }
   var projectName: String { project.lastPathComponent }
@@ -174,6 +176,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
       return window.makeKeyAndOrderFront(nil)
     }
+
+    if shownOther != nil { return bringForward() }
 
     let restored = window.setFrameUsingName(frameName)
     // The frontmost project window, whether or not the app is active: a folder opened from Finder arrives while it is not.

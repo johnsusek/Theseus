@@ -238,7 +238,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     Task {
       isSaveScheduled = false
-      let open = windows.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) }.map(\.saved)
+      // Single-window mode's hidden windows do not come back.
+      let open = windows.filter { $0.hiddenAt == nil }.sorted { ($0.window?.orderedIndex ?? 0) < ($1.window?.orderedIndex ?? 0) }.map(\.saved)
 
       do {
         UserDefaults.standard.set(try JSONEncoder().encode(open), forKey: Self.savedWindowsKey)
@@ -256,7 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     if let host = window(for: project) {
       host.newConversation(nil)
-      host.window?.makeKeyAndOrderFront(nil)
+      host.bringForward()
     } else {
       openWindow(for: project)
     }
@@ -376,7 +377,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         placed.append(frame.origin)
         host.window?.setFrame(frame, display: false)
 
-        host.window?.makeKeyAndOrderFront(nil)
+        // Single-window mode shows only the window that was in front.
+        if isSingleWindow, host !== restoring.last?.0 { host.hide() } else { host.window?.makeKeyAndOrderFront(nil) }
       }
 
       isRestoring = false
@@ -388,7 +390,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
     if let open = conversation(for: session) {
       open.host.show(open)
-      open.host.window?.makeKeyAndOrderFront(nil)
+      open.host.bringForward()
       return
     }
 
@@ -400,7 +402,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     host.show(ConversationController(app: self, host: host, session: session))
-    host.window?.makeKeyAndOrderFront(nil)
+    host.bringForward()
   }
 
   /// The sidebar's Open in New Window: a conversation open elsewhere moves to the new window, since a session has one conversation.
@@ -495,7 +497,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let project = url.standardizedFileURL
     guard let host = preferred?.project == project ? preferred : window(for: project) else { return openWindow(for: project) }
 
-    host.window?.makeKeyAndOrderFront(nil)
+    host.bringForward()
     return host
   }
 
@@ -565,7 +567,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
       if let project, let host = window(for: URL(filePath: project, directoryHint: .isDirectory)) {
         NSApp.activate()
-        return host.window?.makeKeyAndOrderFront(nil) ?? ()
+        return host.bringForward()
       }
 
       guard let id, let session = workspace.session(id) else { return }

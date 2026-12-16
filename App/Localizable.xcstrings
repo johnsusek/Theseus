@@ -2234,6 +2234,17 @@
         }
       }
     },
+    "menu.window.singleWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Single Window"
+          }
+        }
+      }
+    },
     "menu.window.zoom": {
       "extractionState": "manual",
       "localizations": {

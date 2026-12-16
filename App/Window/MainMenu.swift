@@ -252,6 +252,8 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
     item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
     item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
     .separator(),
+    item(.menuWindowSingleWindow, #selector(AppDelegate.toggleSingleWindow(_:))),
+    .separator(),
     item(.organizerMenu, #selector(AppDelegate.showOrganizer(_:)), "o", [.command, .option, .shift]),
     item(.menuWindowStats, #selector(AppDelegate.showStats(_:))),
     .separator(),
@@ -326,6 +328,8 @@ extension AppDelegate: NSMenuItemValidation {
     if menuItem.action == #selector(closeTabOrWindow(_:)) { return NSApp.keyWindow != nil }
 
     if menuItem.action == #selector(togglePauseAllTriggers(_:)) { menuItem.state = triggers.registry.pausedAll ? .on : .off }
+
+    if menuItem.action == #selector(toggleSingleWindow(_:)) { menuItem.state = isSingleWindow ? .on : .off }
 
     if menuItem.action == #selector(increaseImageSize(_:)) { return TranscriptSettings.shared.imageSize < TranscriptSettings.imageSizes.upperBound }
 

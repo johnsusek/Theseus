@@ -721,14 +721,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   func showTurn(_ turn: Int) {
     showsHistory = false
     content.transcript.showTurn(turn)
-    window?.makeKeyAndOrderFront(nil)
+    host.bringForward()
   }
 
   /// Shows a turn a search found, with `query` in the Find bar, once the history is read.
   func showFound(turn: Int, query: String?) {
     foundTurn = (turn, query)
     showsHistory = false
-    window?.makeKeyAndOrderFront(nil)
+    host.bringForward()
     showFoundTurn()
   }
 
