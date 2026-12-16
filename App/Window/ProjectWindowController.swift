@@ -11,6 +11,7 @@ import WebKit
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private static let stacksViewerKey = "StacksViewer"
   private static let showsViewerKey = "ShowsViewer"
+  private static let hidesJumpBarKey = "HidesJumpBar"
   var project: URL { projectState.project }
   unowned let app: AppDelegate
   let isQuick: Bool
@@ -79,6 +80,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     let jumpBar = split.slot.viewerSplit.jumpBar
+    jumpBar.isHidden = UserDefaults.standard.bool(forKey: Self.hidesJumpBarKey)
     jumpBar.fill = { [unowned self, unowned jumpBar] segment in segment === jumpBar.project ? projectMenu() : sessionMenu() }
 
     if let container = state.container {
@@ -697,6 +699,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     stacksViewer.toggle()
     UserDefaults.standard.set(stacksViewer, forKey: Self.stacksViewerKey)
     app.saveWindows()
+  }
+
+  /// View > Show Jump Bar, above the conversation. New windows take the last choice.
+  @objc func toggleJumpBar(_ sender: Any?) {
+    let jumpBar = split.slot.viewerSplit.jumpBar
+    jumpBar.animator().isHidden.toggle()
+    UserDefaults.standard.set(jumpBar.isHidden, forKey: Self.hidesJumpBarKey)
   }
 
   func windowDidMove(_ notification: Notification) {

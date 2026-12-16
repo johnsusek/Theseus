@@ -1794,6 +1794,17 @@
         }
       }
     },
+    "menu.view.hideJumpBar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Jump Bar"
+          }
+        }
+      }
+    },
     "menu.view.hideViewer": {
       "extractionState": "manual",
       "localizations": {
@@ -1878,6 +1889,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Bottom Panel"
+          }
+        }
+      }
+    },
+    "menu.view.showJumpBar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Jump Bar"
           }
         }
       }
