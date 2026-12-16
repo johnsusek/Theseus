@@ -217,6 +217,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     guard conversation !== previous else { return }
 
+    // A transcript still loading has nothing to picture, so the picture from its last time on screen stays.
+    if let previous, !previous.content.transcript.isLoading { previous.content.takePicture() }
+
     previous?.setShown(false)
 
     // While the list has focus, a session read there keeps its rank, so arrowing on does not reorder the rows underfoot.
@@ -351,7 +354,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// Follows a horizontal two-finger swipe over the conversation, when the system setting allows it and nothing under the pointer
-  /// scrolls sideways, and goes back or forward once the swipe completes. Over the Viewer the swipe is the Viewer's.
+  /// scrolls sideways, and goes back or forward once the swipe completes. The conversation slides with the swipe, off the one Back
+  /// goes to or under the one Forward brings in, unless the system reduces motion. Over the Viewer the swipe is the Viewer's.
   private func trackSwipe(_ event: NSEvent, over hit: NSView) -> Bool {
     guard event.phase == .began, NSEvent.isSwipeTrackingFromScrollEventsEnabled, abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else { return false }
 
@@ -373,11 +377,23 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     guard let current, hit.isDescendant(of: current.content), canGoBack || canGoForward, !scrollsSideways(current.content) else { return false }
 
-    event.trackSwipeEvent(options: [.lockDirection, .clampGestureAmount], dampenAmountThresholdMin: canGoForward ? -1 : 0, max: canGoBack ? 1 : 0) { [weak self] amount, _, isComplete, _ in
-      guard isComplete else { return }
+    let slides = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
+    event.trackSwipeEvent(options: [.lockDirection, .clampGestureAmount], dampenAmountThresholdMin: canGoForward ? -1 : 0, max: canGoBack ? 1 : 0) { [weak self] amount, _, isComplete, _ in
       MainActor.assumeIsolated {
-        if amount >= 1 { self?.goBack(nil) } else if amount <= -1 { self?.goForward(nil) }
+        guard let self else { return }
+
+        let history = self.projectState.history
+        let positions = amount > 0 ? history.back : history.forward
+
+        if slides, amount != 0, let position = positions.first { self.split.slot.beginSwipe(to: history.entries[position].content, isBack: amount > 0) }
+
+        self.split.slot.swipe(amount)
+        guard isComplete else { return }
+
+        self.split.slot.endSwipe(keepsPicture: abs(amount) >= 1)
+
+        if amount >= 1 { self.goBack(nil) } else if amount <= -1 { self.goForward(nil) }
       }
     }
 

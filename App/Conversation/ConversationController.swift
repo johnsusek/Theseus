@@ -256,7 +256,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     if isShown {
       historyRelease?.cancel()
       historyRelease = nil
-      guard let session else { return }
+      guard let session else { return content.hidePicture() }
 
       app.workspace.retainHistory(session)
 
@@ -266,6 +266,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         refresh()
       }
     } else {
+      content.hidePicture()
       historyLoading?.cancel()
       historyLoading = nil
       display.isLoadingHistory = false
@@ -393,6 +394,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     content.transcript.show(input, requests: requests, projectName: project.lastPathComponent)
+    content.hidePicture()
     renderedTranscriptRevision = session.transcriptRevision
     showFoundTurn()
 

@@ -13,6 +13,10 @@ final class ConversationView: NSView {
   /// How far the prompt field sits above the bottom edge.
   static let promptMargin = 8.0
   private let dropRing = DropRing()
+  /// The conversation as it last showed, compressed. A swipe shows it while the transcript is released.
+  private var picture: (data: Data, size: NSSize)?
+  private let pictureBox = NSBox()
+  private let pictureView = NSImageView()
   var showsHistory: Bool {
     get { !historyPage.isHidden }
     set {
@@ -30,10 +34,18 @@ final class ConversationView: NSView {
     backdrop.borderWidth = 0
     backdrop.fillColor = .windowBackgroundColor
     dropRing.isHidden = true
+    pictureBox.boxType = .custom
+    pictureBox.borderWidth = 0
+    pictureBox.fillColor = .windowBackgroundColor
+    pictureBox.contentViewMargins = .zero
+    pictureBox.contentView = pictureView
+    pictureBox.isHidden = true
+    pictureView.imageScaling = .scaleNone
+    pictureView.imageAlignment = .alignTopLeft
     showsHistory = false
     registerForDraggedTypes([.fileURL, .png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier)])
 
-    for view in [transcript, prompt, backdrop, historyPage, dropRing] {
+    for view in [transcript, prompt, backdrop, historyPage, dropRing, pictureBox] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -59,12 +71,44 @@ final class ConversationView: NSView {
       dropRing.topAnchor.constraint(equalTo: prompt.topAnchor, constant: -DropRing.outset),
       dropRing.leadingAnchor.constraint(equalTo: prompt.leadingAnchor, constant: -DropRing.outset),
       dropRing.trailingAnchor.constraint(equalTo: prompt.trailingAnchor, constant: DropRing.outset),
-      dropRing.bottomAnchor.constraint(equalTo: prompt.bottomAnchor, constant: DropRing.outset)
+      dropRing.bottomAnchor.constraint(equalTo: prompt.bottomAnchor, constant: DropRing.outset),
+      pictureBox.topAnchor.constraint(equalTo: topAnchor),
+      pictureBox.bottomAnchor.constraint(equalTo: bottomAnchor),
+      pictureBox.leadingAnchor.constraint(equalTo: leadingAnchor),
+      pictureBox.trailingAnchor.constraint(equalTo: trailingAnchor)
     ])
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ConversationView is built in code") }
+
+  /// Keeps a picture of the conversation as it shows now.
+  func takePicture() {
+    guard window != nil, !bounds.isEmpty, let bitmap = bitmapImageRepForCachingDisplay(in: bounds) else { return }
+
+    cacheDisplay(in: bounds, to: bitmap)
+
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      let fill = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) ?? .white
+      guard let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.9, .fallbackBackgroundColor: fill]) else { return }
+
+      picture = (data, bounds.size)
+    }
+  }
+
+  /// Puts the kept picture over the conversation, at the size it was taken, until `hidePicture()`.
+  func showPicture() {
+    guard let picture, let image = NSImage(data: picture.data) else { return }
+
+    image.size = picture.size
+    pictureView.image = image
+    pictureBox.isHidden = false
+  }
+
+  func hidePicture() {
+    pictureBox.isHidden = true
+    pictureView.image = nil
+  }
 
   private var takesDrops: Bool { !prompt.isHidden && !prompt.isLocked && !showsHistory }
 

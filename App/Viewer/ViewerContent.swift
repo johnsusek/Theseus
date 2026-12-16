@@ -19,8 +19,8 @@ final class ViewerContent: NSView {
   var menuItems: () -> [NSMenuItem] = { [] }
   private let placeholder = ViewerPlaceholder()
   private var pages: [LivePage] = []
-  /// The view a swipe slides, and its layer's background before the swipe.
-  private var swiping: (view: NSView, background: CGColor?)?
+  /// The view a swipe slides.
+  private var swiping: SwipeSlide?
 
   init() {
     super.init(frame: .zero)
@@ -108,21 +108,11 @@ final class ViewerContent: NSView {
     for view in subviews where view.isHidden != (view !== shown) { view.isHidden = view !== shown }
   }
 
-  /// Starts a swipe of the view showing, over the start page when the swipe goes back to it. The view gets an opaque background and
-  /// a shadow for the swipe, since Markdown and images draw none and what it reveals would show through.
+  /// Starts a swipe of the view showing, over the start page when the swipe goes back to it.
   func beginSwipe(revealing behind: Showing?) {
     guard let shown = subviews.last(where: { !$0.isHidden }) else { return }
 
-    shown.wantsLayer = true
-    guard let layer = shown.layer else { return }
-
-    swiping = (shown, layer.backgroundColor)
-    effectiveAppearance.performAsCurrentDrawingAppearance { layer.backgroundColor = NSColor.windowBackgroundColor.cgColor }
-    layer.shadowColor = .black
-    layer.shadowOpacity = 0.25
-    layer.shadowRadius = 4
-    layer.shadowOffset = .zero
-    layer.shadowPath = CGPath(rect: layer.bounds, transform: nil)
+    swiping = SwipeSlide(shown)
     guard case .home(let content, let thumbnails) = behind else { return }
 
     home.show(content, thumbnails: thumbnails)
@@ -130,25 +120,13 @@ final class ViewerContent: NSView {
     home.isHidden = false
   }
 
-  /// Slides the swiped view by `amount` of the area's width, right for Back. It moves by its layer's transform, since a web view
-  /// whose frame moves keeps drawing where it was until the gesture ends.
-  func swipe(_ amount: CGFloat) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    swiping?.view.layer?.setAffineTransform(CGAffineTransform(translationX: amount * bounds.width, y: 0))
-    CATransaction.commit()
-  }
+  /// Slides the swiped view by `amount` of the area's width, right for Back.
+  func swipe(_ amount: CGFloat) { swiping?.move(by: amount * bounds.width) }
 
   func endSwipe() {
     guard let swiping else { return }
 
-    if let layer = swiping.view.layer {
-      layer.setAffineTransform(.identity)
-      layer.backgroundColor = swiping.background
-      layer.shadowOpacity = 0
-      layer.shadowPath = nil
-    }
-
+    swiping.end()
     self.swiping = nil
 
     if swiping.view !== home { home.isHidden = true }
