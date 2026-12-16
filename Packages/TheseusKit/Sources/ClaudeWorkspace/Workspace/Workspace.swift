@@ -634,7 +634,7 @@ public final class Workspace {
     var folders: [URL] = []
 
     do {
-      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
     } catch CocoaError.fileReadNoSuchFile {
     } catch {
       log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
@@ -656,7 +656,7 @@ public final class Workspace {
     var folders: [URL] = []
 
     do {
-      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
     } catch CocoaError.fileReadNoSuchFile {
     } catch {
       log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
@@ -669,11 +669,11 @@ public final class Workspace {
   /// The readable transcripts, their subagents, the ones that failed to read, and the id of every transcript file, readable or not.
   private static func scan(_ directory: URL) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>) {
     let files = FileManager.default
-    let transcripts = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).flatMap { folder in
-      // The projects folder can hold files such as .DS_Store, which list nothing.
+    let transcripts = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles).flatMap { folder in
       do {
         return try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "jsonl" }
       } catch {
+        log.error("Project \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
         return []
       }
     }
