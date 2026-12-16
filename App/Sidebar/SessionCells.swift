@@ -134,11 +134,11 @@ final class SidebarCell: NSTableCellView {
     return (session.lastPrompt ?? session.firstPrompt)?.promptLines.joined(separator: " ") ?? ""
   }
 
-  /// A row's height: its lines of text with 9 points above and below.
-  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, _ session: Session) -> Double {
+  /// A row's height: every line the style shows with 9 points above and below, so a row with less text keeps the same height.
+  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
     if style.titleOnly { return sidebarMetrics(size).rowHeight }
 
-    let counts = lineCounts(style, session).filter { $0 > 0 }
+    let counts = [1, style.showsPrompt ? 1 : 0, style.responseLines].filter { $0 > 0 }
     return 18 + Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
   }
 

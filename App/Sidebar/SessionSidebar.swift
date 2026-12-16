@@ -143,19 +143,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.selectRowIndexes(visibleSelection, byExtendingSelection: false)
   }
 
-  /// Shows the visible sessions' current state in their cells and fixes the heights of rows whose text changed.
+  /// Shows the visible sessions' current state in their cells.
   private func refreshCells(style: SidebarStyle, size: NSTableView.RowSizeStyle) {
-    var resized = IndexSet()
-
     for row in 0..<outline.numberOfRows {
       guard let session = outline.item(atRow: row) as? Session else { continue }
 
-      if outline.rect(ofRow: row).height - outline.intercellSpacing.height != SidebarCell.height(style, size, session) { resized.insert(row) }
-
       (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCell)?.show(session, style: style, size: size)
     }
-
-    if !resized.isEmpty { outline.noteHeightOfRows(withIndexesChanged: resized) }
   }
 
   /// Opens every header among `items` except the ones the user closed, and the conversations the user opened.
@@ -320,9 +314,9 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
-    guard let session = item as? Session else { return 26 }
+    guard item is Session else { return 26 }
 
-    return SidebarCell.height(style, rowSize, session)
+    return SidebarCell.height(style, rowSize)
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
