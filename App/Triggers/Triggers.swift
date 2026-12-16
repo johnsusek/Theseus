@@ -61,6 +61,11 @@ final class Triggers {
     Task { [store] in
       for await _ in treeChanges(in: store.folder) { reload() }
     }
+
+    // Login Items approval happens in System Settings, so read the status again on coming back.
+    Task { [agent] in
+      for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification) { agentStatus = agent.status }
+    }
   }
 
   private func reload() {
