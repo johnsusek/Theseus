@@ -11,6 +11,7 @@ import WebKit
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private static let stacksViewerKey = "StacksViewer"
   private static let showsViewerKey = "ShowsViewer"
+  private static let showsActivityKey = "ShowsActivity"
   private static let hidesJumpBarKey = "HidesJumpBar"
   var project: URL { projectState.project }
   unowned let app: AppDelegate
@@ -37,6 +38,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var showsViewer = UserDefaults.standard.bool(forKey: ProjectWindowController.showsViewerKey) {
     didSet { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
   }
+  /// The Activity panel shows in this window, for whichever conversation is on screen. A new window starts as the last one set it.
+  private(set) var showsActivity = false
+  var activity: ActivityPanel { split.slot.viewerSplit.activity.panel }
   var files: FileSidebar? { split.container?.files }
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
   var listedSessions: [Session] {
@@ -78,6 +82,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
     window.contentViewController = split
     stacksViewer = UserDefaults.standard.bool(forKey: Self.stacksViewerKey)
+
+    if UserDefaults.standard.bool(forKey: Self.showsActivityKey) { setShowsActivity(true, resizing: false) }
+
     window.delegate = self
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
@@ -237,6 +244,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     split.slot.show(conversation.content)
     observeChrome(for: conversation)
+
+    // The panel empties at once, and fills when the conversation's history is in.
+    if showsActivity { conversation.feedActivity() }
+
     conversation.setShown(true)
     previous?.viewer.place()
     conversation.viewer.place()
@@ -554,14 +565,33 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   func closeTerminals() { panel.closeTerminals() }
 
+  /// View > Show Activity.
+  @objc func toggleActivity(_ sender: Any?) {
+    setShowsActivity(!showsActivity)
+    UserDefaults.standard.set(showsActivity, forKey: Self.showsActivityKey)
+    app.saveWindows()
+  }
+
+  /// Opens or closes the Activity panel, listing the conversation on screen while it shows. The quick conversation has none.
+  /// `resizing` false keeps the window's frame, for a window that takes a saved or matched frame next.
+  func setShowsActivity(_ shown: Bool, resizing: Bool = true) {
+    guard !isQuick, shown != showsActivity else { return }
+
+    showsActivity = shown
+    split.slot.viewerSplit.showActivity(shown, resizing: resizing)
+
+    if shown { current?.feedActivity() } else { activity.suspend() }
+  }
+
   /// The panes show_pane and close_pane name. The Viewer is the conversation's own; the others belong to the window.
   enum Pane: String, CaseIterable {
-    case viewer, bottomPanel = "bottom_panel", files, changedFiles = "changed_files", sidebar
+    case viewer, activity, bottomPanel = "bottom_panel", files, changedFiles = "changed_files", sidebar
   }
 
   func isShown(_ pane: Pane, for conversation: ConversationController) -> Bool {
     switch pane {
     case .viewer: conversation.viewer.wantsShown
+    case .activity: showsActivity
     case .bottomPanel: panel.isShown
     case .files: split.shows(.files)
     case .changedFiles: split.shows(.files) && split.viewSettings.changedFilesOnly
@@ -575,6 +605,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     switch pane {
     case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
+    case .activity: setShowsActivity(shown)
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
     case .files: shown ? split.showSidebar(.files) : split.toggleSidebar(nil)
     case .changedFiles: shown ? split.showUncommitted(nil) : split.toggleSidebar(nil)
@@ -681,6 +712,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     app.saveWindows()
     current?.markReadIfShown()
     chrome?.showViewerLayout()
+
+    if showsActivity { activity.rebuild() }
   }
 
   func windowDidResignMain(_ notification: Notification) {
@@ -704,7 +737,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// What a relaunch needs to open the window again as it is now.
-  var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero, stacksViewer: stacksViewer) }
+  var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero, stacksViewer: stacksViewer, showsActivity: showsActivity) }
 
   /// View > Viewer Above Conversation. New windows take the last choice.
   @objc func toggleViewerStacking(_ sender: Any?) {

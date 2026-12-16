@@ -122,8 +122,8 @@ final class ViewerIconItem: NSCollectionViewItem {
     field.currentEditor()?.selectedRange = NSRange(location: 0, length: ((name as NSString).deletingPathExtension as NSString).length)
   }
 
-  func show(name: String, icon: NSImage, symbol: String? = nil, toolTip: String, settings: FolderIconViewSettings) {
-    cell.configure(name: name, icon: icon, iconViewSettings: settings, selectionStyle: .icon, symbol: symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) })
+  func show(name: String, icon: NSImage, toolTip: String, settings: FolderIconViewSettings) {
+    cell.configure(name: name, icon: icon, iconViewSettings: settings, selectionStyle: .icon)
     cell.toolTip = toolTip
     cell.setAccessibilityElement(true)
     cell.setAccessibilityRole(.button)

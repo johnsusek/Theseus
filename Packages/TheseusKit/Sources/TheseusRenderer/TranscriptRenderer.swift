@@ -173,9 +173,30 @@ public struct TranscriptRenderer {
       let content = NSMutableAttributedString(attributedString: TranscriptStyle.text(text))
       content.append(chevron(isOpen: isExpanded))
       return [line(content, toggle: element.id)]
+    case .heading(let text, let date):
+      return [heading(text, date: date, turn: element.turn)]
+    case .attachments(let images, let files):
+      return [promptAttachments(images, files: files)]
     case .tasks, .permission, .nextStep, .footer, .page, .widget, .sendNow:
       return [line(NSAttributedString(attachment: card(element)))]
     }
+  }
+
+  /// "2:14 PM  Add the Activity panel", cut to one line, as a link that shows the turn in the conversation.
+  private func heading(_ text: String, date: Date?, turn: Int?) -> Paragraph {
+    let time = date.map { $0.formatted(Calendar.current.isDateInToday($0) ? .dateTime.hour().minute() : .dateTime.month(.abbreviated).day().hour().minute()) }
+    let content = NSMutableAttributedString(string: [time, text].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  "), attributes: secondary)
+    let textRange = NSRange(location: content.length - (text as NSString).length, length: (text as NSString).length)
+
+    if let time { content.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: NSRange(location: 0, length: (time as NSString).length)) }
+
+    fitTarget(content, target: textRange, width: columnWidth - 1)
+
+    if let turn, let link = URL(string: "\(turnLinkScheme):\(turn)") { content.addAttribute(.link, value: link, range: NSRange(location: 0, length: content.length)) }
+
+    var paragraph = line(content)
+    paragraph.base[.fitsColumn] = true
+    return paragraph
   }
 
   private func line(_ content: NSAttributedString, indent: CGFloat = 0, toggle: String? = nil) -> Paragraph {
@@ -333,6 +354,10 @@ public struct TranscriptRenderer {
     if !row.target.isEmpty { content.addAttribute(.kern, value: targetGap, range: NSRange(location: content.length - (row.target as NSString).length - 1, length: 1)) }
 
     let targetEnd = content.length
+
+    if let link = row.link, !row.target.isEmpty {
+      content.addAttributes([.link: link, .underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: NSColor.tertiaryLabelColor], range: NSRange(location: verbEnd + 1, length: targetEnd - verbEnd - 1))
+    }
 
     if !row.note.isEmpty { content.append(NSAttributedString(string: "  " + row.note, attributes: secondary)) }
 

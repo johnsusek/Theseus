@@ -27,18 +27,8 @@ public struct ViewerItem: Equatable, Identifiable {
   public enum Origin {
     case preview, showFile, sendFile, linked, browser, opened, elsewhere, server
 
-    /// The start page lists what the transcript showed under From Claude.
+    /// What the transcript showed, which outranks a link or the user's opening.
     public var isFromClaude: Bool { [.preview, .showFile, .sendFile].contains(self) }
-
-    /// The SF Symbol before the name of an item from Claude on the start page.
-    public var symbol: String? {
-      switch self {
-      case .preview: "play"
-      case .showFile: "eye"
-      case .sendFile: "paperplane"
-      default: nil
-      }
-    }
   }
 
   public let id: String
@@ -84,16 +74,6 @@ public struct ViewerItem: Equatable, Identifiable {
   }
 }
 
-/// An image a tool call returned or a prompt attached, which the start page lists by its kind and Quick Look shows.
-public struct ViewerImage: Equatable, Identifiable {
-  public var thumbnail: Thumbnail
-  public var name: String
-  public var isAttached: Bool
-
-  /// The transcript thumbnail's id.
-  public var id: String { thumbnail.id }
-}
-
 /// A launch.json server the start page lists by its configuration's name, which a double click starts or opens.
 public struct ViewerServer: Equatable {
   public var name: String
@@ -125,21 +105,16 @@ public struct ViewerPin: Equatable {
   }
 }
 
-/// What the start page lists: the project's pins, what the conversation keeps, the project's other servers, the tabs open in its
-/// other conversations, and the images.
+/// What the start page lists: the project's pins, the project's other servers, and the tabs open in its other conversations.
 public struct ViewerHomeContent: Equatable {
   public var pinned: [ViewerPin] = []
-  public var kept: [ViewerItem] = []
   public var servers: [ViewerServer] = []
   public var elsewhere: [ViewerItem] = []
-  public var images: [ViewerImage] = []
 
-  public init(pinned: [ViewerPin] = [], kept: [ViewerItem] = [], servers: [ViewerServer] = [], elsewhere: [ViewerItem] = [], images: [ViewerImage] = []) {
+  public init(pinned: [ViewerPin] = [], servers: [ViewerServer] = [], elsewhere: [ViewerItem] = []) {
     self.pinned = pinned
-    self.kept = kept
     self.servers = servers
     self.elsewhere = elsewhere
-    self.images = images
   }
 }
 
@@ -260,43 +235,6 @@ public enum ViewerItems {
     if let place { kept.remove(at: place) }
   }
 
-  /// The images in a transcript's main thread, in order: each turn's prompt images, and each call's returned images. A
-  /// `preview_start` call's picture is its page's.
-  public static func images(in transcript: Transcript) -> [ViewerImage] {
-    var images: [ViewerImage] = []
-
-    func add(_ blocks: [ContentBlock], id: String, name: String, isAttached: Bool) {
-      for (index, block) in blocks.enumerated() {
-        guard case .image(.base64(let data, _)) = block else { continue }
-
-        images.append(ViewerImage(thumbnail: Thumbnail(id: "\(id)/\(index)", data: data), name: name, isAttached: isAttached))
-      }
-    }
-
-    let attached = String(localized: .viewerHomeAttachedImage)
-
-    for turn in transcript.turns {
-      if let prompt = turn.prompt { add(prompt, id: "\(turn.id)/prompt", name: attached, isAttached: true) }
-
-      for (index, item) in turn.items.enumerated() {
-        switch item.content {
-        case .prompt(let blocks, _, _):
-          add(blocks, id: "\(turn.id)/\(index)", name: attached, isAttached: true)
-        case .toolCall(let id):
-          guard let call = transcript.toolCall(id), call.name != previewToolName, let result = call.result else { continue }
-          guard result.contains(where: { if case .image = $0 { true } else { false } }) else { continue }
-
-          let names = phraseNames(call.name, input: call.input)
-          let target = toolTarget(call.name, input: call.input)
-          add(result, id: id, name: target.isEmpty ? toolSummary(names.map { ($0, "") }) : target, isAttached: false)
-        default:
-          break
-        }
-      }
-    }
-
-    return images
-  }
 
   private static func file(_ path: String, in folder: URL, origin: ViewerItem.Origin, turn: Int?) -> ViewerItem {
     let url = FilePaths.resolve(path, in: folder)

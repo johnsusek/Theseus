@@ -70,7 +70,6 @@ final class Viewer: NSObject {
 
   /// What the start page lists. A pinned server lists only among the pins.
   var home: ViewerHomeContent {
-    let images = itemHistory.images(in: currentTranscript)
     let servers = servers
     let tasks = Set(conversation.host.servers.entries.filter(\.id.isTask).map(\.name))
     let pinned = conversation.app.linkStore.pins(in: conversation.project).compactMap { link -> ViewerPin? in
@@ -82,7 +81,7 @@ final class Viewer: NSObject {
     }
     let pinnedServers = Set(pinned.compactMap(\.server?.name))
 
-    return ViewerHomeContent(pinned: pinned, kept: kept, servers: servers.filter { !pinnedServers.contains($0.name) }, elsewhere: elsewhere, images: images)
+    return ViewerHomeContent(pinned: pinned, servers: servers.filter { !pinnedServers.contains($0.name) }, elsewhere: elsewhere)
   }
 
   /// What the transcript showed and what the user opened, resolved when the start page or an item needs it.

@@ -28,6 +28,10 @@ extension TranscriptBuilder {
     let isLive: Bool
     let outcomes: [String: String]
     let handedBack: Set<String>
+    /// In Activity, the turn that first links each file, by its standardized path.
+    var firstLinks: [String: Int] = [:]
+    /// In Activity, the files the conversation edited, showed or sent, which it lists as those and not as links.
+    var touched: Set<String> = []
     var layout = TurnLayout()
   }
 
@@ -42,7 +46,7 @@ extension TranscriptBuilder {
     private let runs: [Int: [ShellRun]]
     private let attached: Set<Int>
 
-    init(_ input: TranscriptInput) {
+    init(_ input: TranscriptInput, scope: TranscriptScope) {
       let transcript = input.transcript
       let turns = transcript.turns
       let agents = Dictionary(transcript.tasks.map { ($0.id, $0) }) { first, _ in first }
@@ -91,7 +95,11 @@ extension TranscriptBuilder {
       let shownInCard = tasks.contains { $0.state == .waiting }
       let currentStep = plan.steps.firstIndex { $0.status == .inProgress }
 
-      context = Context(transcript: transcript, pending: input.pending, agents: agents, folder: input.folder, attachedPaths: input.attachedPaths, isLive: input.isLive, outcomes: outcomes, handedBack: handedBack)
+      var context = Context(transcript: transcript, pending: input.pending, agents: agents, folder: input.folder, attachedPaths: input.attachedPaths, isLive: input.isLive, outcomes: outcomes, handedBack: handedBack)
+
+      if scope == .activity { (context.firstLinks, context.touched) = Self.files(of: transcript, folder: input.folder) }
+
+      self.context = context
       self.isLastRunning = isLastRunning
       self.tasks = tasks
       self.runs = runs
@@ -103,6 +111,40 @@ extension TranscriptBuilder {
       working = isLastRunning || !input.isLive ? 0 : agents.values.count { task in
         task.kind == .agent && task.parentId == nil && task.status.isActive && !(shownInCard && currentStep != nil && plan.agentSteps[task.id] == currentStep)
       }
+    }
+
+    /// The turn that first links each file in a reply, and the files the conversation's own finished calls edited, showed or sent.
+    private static func files(of transcript: Transcript, folder: URL?) -> (firstLinks: [String: Int], touched: Set<String>) {
+      let base = folder ?? URL(filePath: "/")
+      var firstLinks: [String: Int] = [:]
+      var touched: Set<String> = []
+
+      for turn in transcript.turns {
+        for item in turn.items {
+          switch item.content {
+          case .text(let text):
+            for url in ViewerItems.linkedFiles(in: text, folder: base) where firstLinks[url.standardizedFileURL.path] == nil { firstLinks[url.standardizedFileURL.path] = turn.id }
+          case .toolCall(let id):
+            guard let call = transcript.toolCall(id), call.status == .completed else { break }
+
+            var paths: [String] = []
+
+            if call.name == ViewerItems.sendFileToolName {
+              paths = (call.input["files"]?.array ?? []).compactMap(\.string)
+            } else if call.name == ViewerItems.showFileToolName, let path = call.input["path"]?.string {
+              paths = [path]
+            } else if patchLines(call.output)?.isEmpty == false, let path = toolPath(call.name, input: call.input) {
+              paths = [path]
+            }
+
+            for path in paths { touched.insert(FilePaths.resolve(path, in: base).path) }
+          default:
+            break
+          }
+        }
+      }
+
+      return (firstLinks, touched)
     }
 
     func layout(for turn: Turn, next: Turn?, previousMode: PermissionMode?) -> TurnLayout {

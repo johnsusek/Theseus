@@ -62,6 +62,14 @@ final class TranscriptView: NSView {
     }
   }
 
+  /// Set once, before anything is shown: the whole conversation, or only what it did.
+  var scope: TranscriptScope {
+    get { builder.scope }
+    set { builder.scope = newValue }
+  }
+
+  var isEmpty: Bool { text.isEmpty }
+
   /// The kind of the oldest unanswered request, which Conversation > Allow and Deny answer.
   var oldestRequestKind: RequestKind? { requests.first.map(RequestKind.init) }
 
@@ -291,6 +299,21 @@ final class TranscriptView: NSView {
     hoverPrompt(nil)
     content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
     hoverCode()
+  }
+
+  /// Forgets the conversation shown, with its open rows and place, for another one.
+  func reset() {
+    suspend()
+    suspendedScroll = nil
+    let scope = builder.scope
+    builder = TranscriptBuilder()
+    builder.scope = scope
+  }
+
+  /// Builds every turn again, so rows that name files catch up with files since deleted.
+  func rebuild() {
+    builder.discardCache()
+    update(keepsPosition: true)
   }
 
   /// Conversation > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
@@ -624,6 +647,7 @@ final class TranscriptView: NSView {
 
   /// Pins the view to the bottom again, for a prompt the user just sent.
   func followBottom() { scrollView.followBottom() }
+  var isPinned: Bool { scrollView.isPinned }
 
   /// Where an element's text is in the text view.
   private func frame(of id: String) -> CGRect? { text.range(of: id, in: textView.textStorage?.length ?? 0).flatMap { frame(of: $0) } }

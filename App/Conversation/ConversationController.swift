@@ -96,19 +96,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       showPicks()
     }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
-    content.transcript.onLink = { [unowned self] link in openLink(link) }
+    wire(content.transcript)
     content.transcript.onReply = { [unowned self] text in send(text) }
-    content.transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
-    content.transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
-    content.transcript.fileOfLink = { [unowned self] link in
-      if let url = link as? URL, [sessionLinkScheme, toggleScheme].contains(url.scheme) { return nil }
-
-      guard let target = FilePaths.target(ofLink: link, in: folder) else { return nil }
-
-      return FileManager.default.fileExists(atPath: target.path) ? target : FilePaths.inSubfolder(target, of: folder) ?? target
-    }
-    content.transcript.fileActions.window = { [unowned self] in window }
-    connectSidebar(to: content.transcript.fileActions)
     content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
@@ -147,6 +136,25 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     content.prompt.draft = Drafts.text(for: draftId)
+  }
+
+  /// Links, file rows and page cards in this conversation's transcript, or in the Activity panel while it lists this conversation,
+  /// open here.
+  func wire(_ transcript: TranscriptView) {
+    transcript.onLink = { [unowned self] link in openLink(link) }
+    transcript.onOpenPage = { [unowned self] address in showInViewer(.page(address)) }
+    transcript.onOpenFile = { [unowned self] path in showInViewer(.file(FilePaths.resolve(path, in: folder))) }
+    transcript.fileOfLink = { [unowned self] link in file(ofLink: link) }
+    transcript.fileActions.window = { [unowned self] in window }
+    connectSidebar(to: transcript.fileActions)
+  }
+
+  private func file(ofLink link: Any) -> URL? {
+    if let url = link as? URL, [sessionLinkScheme, toggleScheme, turnLinkScheme].contains(url.scheme) { return nil }
+
+    guard let target = FilePaths.target(ofLink: link, in: folder) else { return nil }
+
+    return FileManager.default.fileExists(atPath: target.path) ? target : FilePaths.inSubfolder(target, of: folder) ?? target
   }
 
   func connectSidebar(to actions: FileActions) {
@@ -362,6 +370,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
+  /// Lists what this conversation did in its window's Activity panel, while the panel shows and this is the conversation on screen.
+  func feedActivity() {
+    guard host.showsActivity, host.current === self else { return }
+
+    let input = TranscriptInput(transcript: display.isLoadingHistory ? Transcript() : session?.transcript ?? Transcript(), folder: folder, attachedPaths: app.attachedPaths.all)
+    host.activity.show(input, projectName: project.lastPathComponent, from: self)
+  }
+
   /// Updates the transcript and prompt after a change to the visible session.
   func refresh() {
     guard !isClosed, display.isShown, !display.isLoadingHistory, let session else { return }
@@ -396,6 +412,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     content.transcript.show(input, requests: requests, projectName: project.lastPathComponent)
+    feedActivity()
     content.hidePicture()
     renderedTranscriptRevision = session.transcriptRevision
     showFoundTurn()
@@ -688,6 +705,12 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return true
     }
 
+    if let url = link as? URL, url.scheme == turnLinkScheme {
+      if let turn = Int(url.absoluteString.dropFirst(turnLinkScheme.count + 1)) { showTurn(turn) }
+
+      return true
+    }
+
     guard let target = FilePaths.target(ofLink: link, in: folder) else {
       guard let web = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else { return false }
 
@@ -695,7 +718,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return true
     }
 
-    let url = content.transcript.fileOfLink(link) ?? target
+    let url = file(ofLink: link) ?? target
     ViewerLink.file(url, line: FilePaths.line(ofLink: link)).open(externally: isCommand, show: showInViewer, missing: showMissingLink)
 
     return true

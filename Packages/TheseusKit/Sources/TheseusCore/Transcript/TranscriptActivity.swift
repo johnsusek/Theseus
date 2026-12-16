@@ -1,0 +1,154 @@
+import ClaudeEngine
+import ClaudeWorkspace
+import Foundation
+
+extension TranscriptBuilder {
+  /// What a turn did, in the order it did it, under a heading: files attached to its prompts, edits with their diffs, commands, images
+  /// its calls returned, files it sent or showed, pages it opened, and files its replies linked. A turn that did none of these has no
+  /// elements at all. Calls with no result yet, and calls that failed or were refused, are left out.
+  func buildActivityTurn(_ turn: Turn, context: Context) -> BuiltTurn {
+    var built = BuiltTurn()
+    // Commands with nothing listed between them fold into one group.
+    var commands: [Entry] = []
+    var linked: Set<String> = []
+    let folder = context.folder ?? URL(filePath: "/")
+
+    func add(_ elements: () -> Void) {
+      let start = built.elements.count
+      elements()
+
+      if start < built.elements.count { built.elements[start].spacing = 10 }
+    }
+
+    func flush() {
+      guard !commands.isEmpty else { return }
+
+      let run = commands
+      commands = []
+      add {
+        if run.count > 1 { return group(run, live: nil, into: &built, context: context) }
+
+        single(run[0], into: &built, context: context)
+      }
+    }
+
+    func attachments(_ blocks: [ContentBlock], id: String, paths: [String]) {
+      let images = thumbnails(blocks, id: id)
+      let files = paths.map { FilePaths.resolve($0, in: folder) }
+      guard !images.isEmpty || !files.isEmpty else { return }
+
+      flush()
+      add { built.elements.append(TranscriptElement(id: "\(id)/attachments", kind: .attachments(images: images, files: files))) }
+    }
+
+    if let run = ShellRun(prompt: turn.prompt?.text) {
+      add { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output))) }
+    } else if let prompt = turn.prompt, turn.handback == nil, turn.origin != "task_notification" {
+      attachments(prompt, id: "\(turn.id)/prompt", paths: attachedPaths(of: turn, context: context))
+    }
+
+    for (index, item) in turn.items.enumerated() {
+      switch item.content {
+      case .text(let text):
+        for url in ViewerItems.linkedFiles(in: text, folder: folder) {
+          let path = url.standardizedFileURL.path
+          guard context.firstLinks[path] == turn.id, !context.touched.contains(path), !linked.contains(path), fileExists(url) else { continue }
+
+          linked.insert(path)
+          built.linked.append(path)
+          flush()
+          let row = ToolRow(id: "\(turn.id)/linked:\(path)", verb: linkedVerb, target: url.lastPathComponent, opens: false, tooltip: path, copy: CopySource(title: "Copy Path", text: path), file: path)
+          add { built.elements.append(TranscriptElement(id: row.id, kind: .tool(row))) }
+        }
+      case .prompt(let blocks, let origin, let handback):
+        guard handback == nil, origin != "task_notification" else { break }
+
+        attachments(blocks, id: "\(turn.id)/\(index)", paths: context.attachedPaths[String(item.id.prefix { $0 != "#" })] ?? [])
+      case .toolCall(let id):
+        guard let call = context.transcript.toolCall(id) else { break }
+        guard call.result != nil else {
+          built.openCallIds.append(id)
+          break
+        }
+        guard call.status == .completed else { break }
+
+        let entry = Entry.tool(id: id, name: call.name, input: call.input, call: call)
+
+        if call.name == "Bash" || call.name == terminalRun {
+          commands.append(entry)
+          continue
+        }
+
+        if let patch = patchLines(call.output), !patch.isEmpty {
+          flush()
+          add { edit(call, patch: patch, into: &built, folder: folder, context: context) }
+        } else if call.name == ViewerItems.sendFileToolName {
+          flush()
+          add { single(.sentFile(id: id, call: call), into: &built, context: context) }
+        } else if call.name == previewToolName, let page = PageCard(id: id, call: call) {
+          flush()
+          add { built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page))) }
+        } else if call.name == ViewerItems.showFileToolName {
+          flush()
+          add { single(entry, into: &built, context: context) }
+        } else if !thumbnails(call.result ?? [], id: id).isEmpty {
+          flush()
+          // The image shows at the row's edge, so the call's input stays closed until asked for.
+          var row = row(id: id, name: call.name, input: call.input, call: call, context: context)
+          row.isExpanded = row.opens && toggled.contains(id)
+          add { built.elements.append(TranscriptElement(id: id, kind: .tool(row))) }
+
+          let detail = row.isExpanded ? toolDetail(id: id, name: call.name, input: call.input, call: call) : []
+
+          if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
+        }
+      default:
+        break
+      }
+    }
+
+    flush()
+    guard !built.elements.isEmpty else { return built }
+
+    built.elements.insert(TranscriptElement(id: "\(turn.id)/heading", kind: .heading(heading(of: turn, context: context), date: turn.startedAt), spacing: 30), at: 0)
+
+    for index in built.elements.indices { built.elements[index].turn = turn.id }
+
+    return built
+  }
+
+  /// An edit as a card: its row, which says "deleted" for a file that is gone and otherwise links the file at its first changed line, and
+  /// its diff under it while open, which it is until the user closes it.
+  private func edit(_ call: ToolCall, patch: [String], into built: inout BuiltTurn, folder: URL, context: Context) {
+    var row = row(id: call.id, name: call.name, input: call.input, call: call, context: context)
+    row.isExpanded = !toggled.contains(call.id)
+
+    if let path = toolPath(call.name, input: call.input).map({ FilePaths.resolve($0, in: folder) }) {
+      let line = call.output?["structuredPatch"]?.array?.first?["newStart"]?.int ?? 1
+
+      if fileExists(path) { row.link = URL(filePath: path.path + ":\(line)") } else { row.note = deletedNote }
+    }
+
+    let detail = row.isExpanded ? toolDetail(id: call.id, name: call.name, input: call.input, call: call) : []
+    built.elements.append(TranscriptElement(id: call.id, kind: .tool(row), box: BoxSlot(isFirst: true, isLast: detail.isEmpty)))
+
+    if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(call.id)/detail", kind: .detail(detail), spacing: 0, box: BoxSlot(isLast: true))) }
+  }
+
+  /// The first line of the turn's prompt, the command a user ran, or how a turn something else started reads.
+  private func heading(of turn: Turn, context: Context) -> String {
+    if let run = ShellRun(prompt: turn.prompt?.text) { return run.command ?? oneLine(run.output, limit: 120) }
+
+    guard let prompt = turn.prompt?.text else { return "" }
+
+    switch promptKind(prompt, images: [], paths: attachedPaths(of: turn, context: context), origin: turn.origin, id: "", folder: context.folder) {
+    case .prompt(let text, _, _, _, _)?:
+      return text.split(whereSeparator: \.isNewline).first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+    case .notice(_, let text, _, _)?:
+      return text
+    default:
+      let row = messages(id: "", text: prompt, handback: turn.handback, context: context).first?.row
+      return row.map { [$0.verb, $0.target].filter { !$0.isEmpty }.joined(separator: " ") } ?? ""
+    }
+  }
+}

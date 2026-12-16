@@ -73,6 +73,10 @@ public enum SearchText {
       return URL(filePath: sent.path).lastPathComponent
     case .nextStep(let step):
       return [step.recap, step.ask].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+    case .heading(let text, _):
+      return text
+    case .attachments(_, let files):
+      return files.map(\.lastPathComponent).joined(separator: "\n")
     case .detail, .footer, .activity, .status, .permission, .tasks, .image, .widget, .sendNow:
       return nil
     }

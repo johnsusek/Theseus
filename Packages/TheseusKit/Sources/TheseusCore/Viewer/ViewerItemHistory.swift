@@ -1,14 +1,12 @@
 import ClaudeWorkspace
 import Foundation
 
-/// Entries a conversation keeps even after their pages unload, and the start page's transcript content.
+/// Entries a conversation keeps even after their pages unload.
 public struct ViewerItemHistory {
   public private(set) var opened: [ViewerEntry] = []
   private var places: [String: ViewerEntry] = [:]
   private var keptItems: [ViewerItem] = []
-  private var imageItems: [ViewerImage] = []
   private var keptNeedsUpdate = true
-  private var imagesNeedUpdate = true
 
   public init() {}
 
@@ -16,10 +14,7 @@ public struct ViewerItemHistory {
 
   public mutating func setPlace(_ entry: ViewerEntry) { places[entry.id] = entry }
 
-  public mutating func invalidateTranscript() {
-    keptNeedsUpdate = true
-    imagesNeedUpdate = true
-  }
+  public mutating func invalidateTranscript() { keptNeedsUpdate = true }
 
   public mutating func restoreOpened(_ saved: [ViewerEntry]) {
     let savedIds = Set(saved.map(\.id))
@@ -34,15 +29,6 @@ public struct ViewerItemHistory {
     }
 
     return keptItems
-  }
-
-  public mutating func images(in transcript: @autoclosure () -> Transcript?) -> [ViewerImage] {
-    if imagesNeedUpdate, let transcript = transcript() {
-      imageItems = ViewerItems.images(in: transcript)
-      imagesNeedUpdate = false
-    }
-
-    return imageItems
   }
 
   public mutating func item(_ id: String, in transcript: @autoclosure () -> Transcript?, folder: @autoclosure () -> URL) -> ViewerItem? {

@@ -4,16 +4,15 @@ import Quartz
 import TheseusCore
 import TheseusUI
 
-/// The start page: the project's pins and servers, what the transcript showed and linked to, the tabs open in the project's other
-/// conversations, and the images its tools returned and its prompts attached, as icons with one line under them in a section each,
-/// sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double click opens the item
-/// in a tab, Return opens every selected one, and Space shows the selected files and images in Quick Look, which follows the selection.
+/// The start page: the project's pins and servers and the tabs open in the project's other conversations, as icons with one line
+/// under them in a section each, sized by the slider at the bottom right. Icons select like Finder's, a marquee included; a double
+/// click opens the item in a tab, Return opens every selected one, and Space shows the selected files in Quick Look, which follows the
+/// selection.
 final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
   private enum Entry {
     case pin(ViewerPin)
     case item(ViewerItem)
     case server(ViewerServer)
-    case image(ViewerImage)
   }
 
   private static let inset = 12.0
@@ -22,8 +21,6 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   private(set) var settings = FolderIconViewSettings(iconSize: ViewerHomeSettings.shared.iconSize, iconSpacing: 25, textSize: 11)
 
   var onChoose: (String) -> Void = { _ in }
-  /// An image's file, to open in a tab.
-  var onOpenImage: (URL) -> Void = { _ in }
   /// A server by its name, to open its page or start it.
   var onServer: (String) -> Void = { _ in }
   var menuForItem: (String) -> NSMenu? = { _ in nil }
@@ -76,7 +73,6 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       case .pin(let pin): return menuForPin(pin.link)
       case .item(let item): return menuForItem(item.id)
       case .server(let server): return menuForServer(server.name)
-      case .image: return imageMenu(at: index)
       }
     }
     scroll.documentView = collection
@@ -120,11 +116,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     sections = [
       (String(localized: SidebarSection.pinnedTitle), content.pinned.map(Entry.pin)),
       (String(localized: .viewerHomeServers), content.servers.map(Entry.server)),
-      (String(localized: .viewerHomeFromClaude), content.kept.filter(\.isFromClaude).map(Entry.item)),
-      (String(localized: .viewerHomeLinked), content.kept.filter { $0.origin == .linked }.map(Entry.item)),
-      (String(localized: .viewerHomeAttached), content.images.filter(\.isAttached).map(Entry.image)),
-      (String(localized: .viewerHomeElsewhere), content.elsewhere.map(Entry.item)),
-      (String(localized: .viewerHomeToolResults), content.images.filter { !$0.isAttached }.map(Entry.image))
+      (String(localized: .viewerHomeElsewhere), content.elsewhere.map(Entry.item))
     ].filter { !$0.entries.isEmpty }
     collection.reloadData()
     placeholder.isHidden = !sections.isEmpty
@@ -160,19 +152,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     case .pin(let pin): "pin/" + pin.link.id
     case .item(let item): "item/" + item.id
     case .server(let server): "server/" + server.name
-    case .image(let image): "image/" + image.id
     }
-  }
-
-  /// Where an image's icon is now. A menu carries the image's id, since the sections can change while the menu is open.
-  private func indexPath(ofImage id: String) -> IndexPath? {
-    for (section, listed) in sections.enumerated() {
-      let item = listed.entries.firstIndex { entry in if case .image(let image) = entry { image.id == id } else { false } }
-
-      if let item { return IndexPath(item: item, section: section) }
-    }
-
-    return nil
   }
 
   @objc private func sliderMoved(_ sender: NSSlider) {
@@ -200,58 +180,15 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     case .pin(let pin): onPin(pin.link)
     case .item(let item): onChoose(item.id)
     case .server(let server): onServer(server.name)
-    case .image(let image):
-      guard let url = ImagePreview(image.thumbnail, name: image.name).previewItemURL else { return NSSound.beep() }
-
-      onOpenImage(url)
     }
   }
 
-  /// An image's menu, whose items carry the image's id.
-  private func imageMenu(at index: IndexPath) -> NSMenu? {
-    guard case .image(let image) = entry(at: index) else { return nil }
-
-    let menu = NSMenu()
-
-    menu.items = [(LocalizedStringResource.viewerImageOpen, #selector(openImage(_:))), (.viewerImageQuickLook, #selector(quickLookImage(_:))), (.viewerImageCopy, #selector(copyImage(_:)))].map { title, action in
-      let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
-
-      entry.target = self
-      entry.representedObject = image.id
-      return entry
-    }
-    return menu
-  }
-
-  @objc private func openImage(_ sender: NSMenuItem) {
-    guard let index = (sender.representedObject as? String).flatMap(indexPath(ofImage:)) else { return }
-
-    open(entry(at: index))
-  }
-
-  /// Quick Look over the selection when the image is in it, or over the image alone.
-  @objc private func quickLookImage(_ sender: NSMenuItem) {
-    guard let index = (sender.representedObject as? String).flatMap(indexPath(ofImage:)) else { return }
-
-    if !collection.selectionIndexPaths.contains(index) { collection.selectionIndexPaths = [index] }
-
-    panelControl.show(from: collection)
-  }
-
-  @objc private func copyImage(_ sender: NSMenuItem) {
-    guard let index = (sender.representedObject as? String).flatMap(indexPath(ofImage:)), case .image(let image) = entry(at: index), let picture = NSImage(data: image.thumbnail.data) else { return }
-
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.writeObjects([picture])
-  }
-
-  /// What Quick Look shows for an entry: a file or an image, not a page.
+  /// What Quick Look shows for an entry: a file, not a page.
   private func preview(of entry: Entry) -> (any QLPreviewItem)? {
     switch entry {
     case .pin(let pin): pin.link.kind == .file ? URL(filePath: pin.link.key) as NSURL : nil
     case .item(let item): item.kind == .file ? URL(filePath: item.address) as NSURL : nil
     case .server: nil
-    case .image(let image): ImagePreview(image.thumbnail, name: image.name)
     }
   }
 
@@ -316,11 +253,9 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       let card = ViewerItem(id: "pin:" + link.id, kind: .page, origin: .opened, address: link.key)
       cell.show(name: link.title, icon: thumbnails.icon(for: card, width: settings.iconSize, placeholder: symbol), toolTip: link.key, settings: settings)
     case .item(let item):
-      if let thumbnails { cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize), symbol: item.origin.symbol, toolTip: item.address, settings: settings) }
+      if let thumbnails { cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize), toolTip: item.address, settings: settings) }
     case .server(let server):
       if let thumbnails { cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }
-    case .image(let image):
-      if let icon = thumbnails?.icon(for: image) { cell.show(name: image.name, icon: icon, toolTip: image.name, settings: settings) }
     }
   }
 

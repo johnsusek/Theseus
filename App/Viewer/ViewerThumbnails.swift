@@ -13,8 +13,6 @@ final class ViewerThumbnails {
   private var snapshots: [String: NSImage] = [:]
   private var pictures: [String: (source: String, image: NSImage)] = [:]
   private var files: [String: NSImage] = [:]
-  /// Where each image's file was written for Quick Look, by image id.
-  private var imagePaths: [String: String] = [:]
   private var requested: Set<String> = []
 
   /// The picture as an icon `width` wide for the start page: a file's thumbnail as Quick Look made it, or a card with the
@@ -46,13 +44,6 @@ final class ViewerThumbnails {
       outline.stroke()
       return true
     }
-  }
-
-  /// The image as Quick Look draws it in Finder, the bare image until that arrives or when its file could not be written.
-  func icon(for image: ViewerImage) -> NSImage? {
-    if imagePaths[image.id] == nil { imagePaths[image.id] = image.thumbnail.previewURL(named: image.name)?.path }
-
-    return imagePaths[image.id].flatMap(fileImage) ?? NSImage(data: image.thumbnail.data)
   }
 
   /// Nil while there is none, which draws as a symbol.

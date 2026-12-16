@@ -880,17 +880,6 @@
           }
         }
       }
-    },
-    "viewer.home.attachedImage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attached Image"
-          }
-        }
-      }
     }
   },
   "version": "1.0"

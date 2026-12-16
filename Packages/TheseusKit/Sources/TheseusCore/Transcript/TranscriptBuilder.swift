@@ -11,6 +11,15 @@ public struct TranscriptBuilder {
       cache = [:]
     }
   }
+  /// Changing it forgets the rows the user opened or closed.
+  public var scope = TranscriptScope.conversation {
+    didSet {
+      toggled = []
+      cache = [:]
+    }
+  }
+  /// Whether a file an Activity entry names still exists, read when its turn is built.
+  public var fileExists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
   /// Rows and groups the user opened or closed against what the level shows, and the prompts' `<details>` blocks and recaps they opened.
   public var toggled: Set<String> = [] { didSet { cache = [:] } }
   /// Tool calls whose capped output is shown in full, and long prompts shown in full.
@@ -64,6 +73,8 @@ public struct TranscriptBuilder {
     var findingOutcomes: [String: String?] = [:]
     /// The turn's last group shows the activity, so the activity line is left out.
     var showsActivity = false
+    /// The linked files an Activity turn lists, which a later edit, show or send takes off.
+    var linked: [String] = []
   }
 
   private struct Tail {
@@ -86,7 +97,7 @@ public struct TranscriptBuilder {
 
   public mutating func elements(for input: TranscriptInput) -> [TranscriptElement] {
     let turns = input.transcript.turns
-    let analysis = Analysis(input)
+    let analysis = Analysis(input, scope: scope)
     let today = calendar.startOfDay(for: .now)
     var context = analysis.context
     var elements: [TranscriptElement] = []
@@ -145,6 +156,13 @@ public struct TranscriptBuilder {
       showsActivity = built.showsActivity
     }
 
+    // Activity lists only what turns did, never the prompts, lines and cards under them.
+    if scope == .activity {
+      if tail.prefixCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
+
+      return elements
+    }
+
     // Stream events can outrun the frame that opens their turn.
     if tail.running == nil, input.isLive, !input.streaming.isEmpty {
       context.layout = TurnLayout(isRunning: true)
@@ -195,6 +213,7 @@ public struct TranscriptBuilder {
     cached.built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) } == cached.agents
       && cached.built.openCallIds.allSatisfy { context.transcript.toolCall($0)?.result == nil }
       && cached.built.findingOutcomes.allSatisfy { context.outcomes[$0.key] == $0.value }
+      && cached.built.linked.allSatisfy { !context.touched.contains($0) }
   }
 
   public init() {}

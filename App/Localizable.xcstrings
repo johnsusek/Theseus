@@ -12,6 +12,17 @@
         }
       }
     },
+    "activity.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Activity"
+          }
+        }
+      }
+    },
     "artifacts.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -1816,6 +1827,17 @@
         }
       }
     },
+    "menu.view.hideActivity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Activity"
+          }
+        }
+      }
+    },
     "menu.view.hideViewer": {
       "extractionState": "manual",
       "localizations": {
@@ -1889,6 +1911,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "New Terminal"
+          }
+        }
+      }
+    },
+    "menu.view.showActivity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Activity"
           }
         }
       }
@@ -3455,6 +3488,17 @@
         }
       }
     },
+    "toolbar.activity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity"
+          }
+        }
+      }
+    },
     "toolbar.bottomPanel": {
       "extractionState": "manual",
       "localizations": {
@@ -4137,39 +4181,6 @@
         }
       }
     },
-    "viewer.home.attached": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attached"
-          }
-        }
-      }
-    },
-    "viewer.home.fromClaude": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From Claude"
-          }
-        }
-      }
-    },
-    "viewer.home.toolResults": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tool Results"
-          }
-        }
-      }
-    },
     "viewer.iconSize": {
       "extractionState": "manual",
       "localizations": {
@@ -4177,39 +4188,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Icon Size"
-          }
-        }
-      }
-    },
-    "viewer.image.copy": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy"
-          }
-        }
-      }
-    },
-    "viewer.image.open": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open"
-          }
-        }
-      }
-    },
-    "viewer.image.quickLook": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick Look"
           }
         }
       }
@@ -4408,17 +4386,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Servers"
-          }
-        }
-      }
-    },
-    "viewer.home.linked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linked"
           }
         }
       }

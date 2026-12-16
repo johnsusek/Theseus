@@ -45,12 +45,18 @@ extension TranscriptBuilder {
     return opensAtLevel != toggled.contains(id)
   }
 
+  /// The turn's prompt is its first echoed message, and its attached files' paths are kept under that message's uuid.
+  func attachedPaths(of turn: Turn, context: Context) -> [String] {
+    context.transcript.messages[turn.messageRange].first { $0.raw["isReplay"]?.bool == true }?.uuid.flatMap { context.attachedPaths[$0] } ?? []
+  }
+
   func buildTurn(_ turn: Turn, streaming: [StreamingMessage.Block], context: Context) -> BuiltTurn {
+    if scope == .activity { return buildActivityTurn(turn, context: context) }
+
     var promptElement: TranscriptElement?
     // A subagent's message that opens the turn folds with the turn's first calls.
     var leading: [Entry] = []
-    // The turn's prompt is its first echoed message, and its attached files' paths are kept under that message's uuid.
-    let paths = context.transcript.messages[turn.messageRange].first { $0.raw["isReplay"]?.bool == true }?.uuid.flatMap { context.attachedPaths[$0] } ?? []
+    let paths = attachedPaths(of: turn, context: context)
 
     if let run = ShellRun(prompt: turn.prompt?.text) {
       if !context.layout.isAttached { promptElement = TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22) }
@@ -106,7 +112,7 @@ extension TranscriptBuilder {
     blocks(entries(turnId: "tail", items: [], streaming: streaming, limits: [], context: context), context: context).elements
   }
 
-  private func promptKind(_ prompt: String, images: [Thumbnail], paths: [String], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
+  func promptKind(_ prompt: String, images: [Thumbnail], paths: [String], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
     var prompt = prompt.unwrappedPrompt
@@ -364,7 +370,7 @@ extension TranscriptBuilder {
     }
   }
 
-  private func single(_ entry: Entry, into built: inout BuiltTurn, context: Context) {
+  func single(_ entry: Entry, into built: inout BuiltTurn, context: Context) {
     switch entry {
     case .reply(let id, let text):
       var rest = text[...]
@@ -426,7 +432,7 @@ extension TranscriptBuilder {
       let title = (call.input["title"]?.string ?? "").replacingOccurrences(of: "_", with: " ")
       built.elements.append(TranscriptElement(id: "\(id)/widget", kind: .widget(Widget(id: id, title: title, code: call.input["widget_code"]?.string ?? ""))))
     case .sentFile(let id, let call):
-      if let caption = call.input["caption"]?.string, !caption.allSatisfy(\.isWhitespace) { built.elements.append(TranscriptElement(id: "\(id)/caption", kind: .reply(caption))) }
+      if scope == .conversation, let caption = call.input["caption"]?.string, !caption.allSatisfy(\.isWhitespace) { built.elements.append(TranscriptElement(id: "\(id)/caption", kind: .reply(caption))) }
 
       for (index, file) in SentFileShowing.files(of: call, in: context.folder).enumerated() {
         let sent = SentFile(id: "\(id)/\(index)", path: file.url.path)

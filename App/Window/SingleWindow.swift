@@ -40,7 +40,7 @@ extension ProjectWindowController {
     shown.hide()
   }
 
-  /// Comes forward where `other` is, with its sidebar, Viewer and bottom panel shown or hidden as there and at the same sizes. A bottom
+  /// Comes forward where `other` is, with its sidebar, Viewer, Activity panel and bottom panel shown or hidden as there and at the same sizes. A bottom
   /// panel with no rows stays hidden, since showing it would open a terminal.
   func take(placeOf other: ProjectWindowController) {
     guard let window, let frame = other.window?.frame else { return }
@@ -50,6 +50,8 @@ extension ProjectWindowController {
     }
 
     if stacksViewer != other.stacksViewer { stacksViewer = other.stacksViewer }
+
+    setShowsActivity(other.showsActivity, resizing: false)
 
     if panel.isShown != other.panel.isShown, panel.isShown || !panel.rows.list.isEmpty { panel.toggle(in: current?.folder ?? project) }
 

@@ -24,6 +24,10 @@ public struct ToolPhrase: Equatable, Sendable {
   }
 }
 
+/// An Activity row's verb for a file a reply linked to, and its note for a file that is gone.
+let linkedVerb = "Linked"
+let deletedNote = "deleted"
+
 private let editPhrase = ToolPhrase("Edited", "Editing", "Could not edit", "edited a file", "edited %d files")
 private let searchPhrase = ToolPhrase("Searched for", "Searching for", "Could not search for", "ran a search", "ran %d searches")
 private let agentPhrase = ToolPhrase("Ran subagent", "Running subagent", "Could not run subagent", "ran a subagent", "ran %d subagents")

@@ -31,6 +31,8 @@ public struct ToolRow: Equatable {
   public var file: String?
   /// Images the call returned, drawn small at the row's right edge.
   public var thumbnails: [Thumbnail] = []
+  /// A link on the target, such as an edited file at its first changed line, which a click opens instead of toggling the row.
+  public var link: URL?
 
   public init(id: String, verb: String, target: String, note: String = "", added: Int = 0, removed: Int = 0, state: State = State.completed, isExpanded: Bool = false, opens: Bool = true, agent: String? = nil, tooltip: String = "", copy: CopySource? = nil, file: String? = nil, thumbnails: [Thumbnail] = []) {
     self.id = id
@@ -185,6 +187,10 @@ public struct TranscriptElement: Equatable, Identifiable {
     case footer(TurnFooter)
     /// Under the prompts queued behind the running turn: a button that stops the turn so they run now.
     case sendNow
+    /// An Activity turn's one-line heading: its prompt's first line and when it started. A click shows the turn in the conversation.
+    case heading(String, date: Date?)
+    /// The images and files attached to a prompt, without its text.
+    case attachments(images: [Thumbnail], files: [URL])
   }
 
   public let id: String
@@ -405,4 +411,9 @@ public struct Activity: Equatable {
 /// How much of each turn's tool calls a transcript opens: Verbose opens every row that has rows of its own, Everything opens every row and shows durations.
 public enum TranscriptLevel: Int {
   case normal, verbose, everything
+}
+
+/// What a builder lists: the whole conversation, or only what it did (edits, commands, images, files shown and linked) for the Activity panel.
+public enum TranscriptScope {
+  case conversation, activity
 }

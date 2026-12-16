@@ -78,7 +78,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     finder.isIncrementalSearchingEnabled = true
     finder.incrementalSearchingShouldDimContentView = true
     content.home.onChoose = { [unowned self] id in viewer?.present(id) }
-    content.home.onOpenImage = { [unowned self] url in viewer?.show(.file(url)) }
     content.home.onServer = { [unowned self] name in viewer?.openServer(name) }
     content.home.menuForItem = { [unowned self] id in
       let menu = NSMenu()

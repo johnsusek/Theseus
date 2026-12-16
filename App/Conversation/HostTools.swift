@@ -230,7 +230,7 @@ enum HostTools {
         try app.workspace.setArchived(target, false)
         return "Restored \(target.rowTitle)."
       },
-      tool("show_pane", "Opens a pane of this conversation's window without taking the keyboard: the Viewer, the bottom panel of servers and terminals, the files sidebar or it narrowed to changed files, or the sessions sidebar.", pane) { [weak app] call, session in
+      tool("show_pane", "Opens a pane of this conversation's window without taking the keyboard: the Viewer, the Activity panel listing what this conversation changed and ran, the bottom panel of servers and terminals, the files sidebar or it narrowed to changed files, or the sessions sidebar.", pane) { [weak app] call, session in
         try setPane(call, session, shown: true, app: app)
       },
       tool("close_pane", "Closes a pane of this conversation's window.", pane) { [weak app] call, session in

@@ -107,6 +107,9 @@ public struct TranscriptText {
 
   private var entries: [Entry] = []
 
+  /// No element has any text.
+  public var isEmpty: Bool { entries.allSatisfy { $0.length == 0 } }
+
   /// Changes `storage` to hold `fresh`, rendering only the elements that changed, and returns the ranges it wrote.
   /// `render` gives an element's text ended by a newline. Text that an edit shares with what is already there is not
   /// written again, so a streaming reply rewrites only its tail and an element in front of an appended one is not touched.

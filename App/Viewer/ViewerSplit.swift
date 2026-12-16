@@ -4,13 +4,15 @@ import TheseusRenderer
 /// The conversation with the Viewer's panel at its right, above the bottom panel. The Viewer opens wide enough for a transcript-width
 /// column and its margins, and the window grows and shrinks with it so the conversation keeps its width; a window too narrow for both
 /// hides the Viewer and brings it back as it widens. Narrowing the window takes from a conversation wider than its transcript's column
-/// before the Viewer. Stacked, the Viewer sits above the conversation at half the height and the window keeps its size.
+/// before the Viewer. Stacked, the Viewer sits above the conversation at half the height and the window keeps its size. The
+/// conversation's item holds the conversation and the Activity panel, which counts as part of the conversation in all of this.
 final class ViewerSplit: NSSplitViewController {
   /// Holds the conversation on screen.
   let holder = NSView()
   let panel = ViewerPanel()
   let jumpBar = JumpBar()
-  private let conversation = NSViewController()
+  /// The conversation and the Activity panel, as the conversation's item.
+  let activity: ActivitySplit
   private let conversationItem: NSSplitViewItem
   private let viewerItem: NSSplitViewItem
   private var hasAppeared = false
@@ -31,8 +33,8 @@ final class ViewerSplit: NSSplitViewController {
   }
 
   init() {
-    conversation.view = holder
-    conversationItem = NSSplitViewItem(viewController: conversation)
+    activity = ActivitySplit(holder: holder)
+    conversationItem = NSSplitViewItem(viewController: activity)
     viewerItem = NSSplitViewItem(viewController: panel)
     super.init(nibName: nil, bundle: nil)
     // A wider window widens the Viewer before the conversation.
@@ -65,9 +67,47 @@ final class ViewerSplit: NSSplitViewController {
     place(conversationWidth: splitView.bounds.width - preferredWidth - splitView.dividerThickness)
   }
 
-  private func fitThickness() {
-    conversationItem.minimumThickness = isStacked ? 200 : 420
-    viewerItem.minimumThickness = isStacked ? 160 : 320
+  /// Beside an open Viewer, the conversation's item keeps room for the Activity panel too, so a narrowing window hides the Viewer
+  /// first; once the Viewer is hidden, the panel can go next. `viewerOpen` true counts a Viewer about to open.
+  private func fitThickness(viewerOpen: Bool? = nil) {
+    let keepsActivity = !isStacked && activity.isOpen && (viewerOpen ?? !viewerItem.isCollapsed)
+    let conversation = (isStacked ? 200 : 420) + (keepsActivity ? activity.minimumWidth : 0)
+    let viewer = isStacked ? 160.0 : 320
+
+    if conversationItem.minimumThickness != conversation { conversationItem.minimumThickness = conversation }
+
+    if viewerItem.minimumThickness != viewer { viewerItem.minimumThickness = viewer }
+  }
+
+  /// The Activity panel's width and its divider's while it is open.
+  private var activityWidth: Double { activity.isOpen ? activity.openWidth : 0 }
+
+  /// Opens or closes the Activity panel. Opening widens the window to its right by the panel's width, as far as its screen allows, and
+  /// takes what it could not from the Viewer down to its minimum, then from the conversation; closing gives that width back.
+  /// `resizing` false keeps the window's frame, for a window that takes a saved or matched frame next.
+  func showActivity(_ shown: Bool, resizing: Bool = true) {
+    guard activity.isOpen != shown else { return }
+
+    let frame = view.window?.frame
+    let width = activity.view.frame.width
+    let delta = activity.openWidth
+    let besideViewer = !isStacked && !viewerItem.isCollapsed
+
+    if !shown {
+      activity.setOpen(false)
+      fitThickness()
+    }
+
+    if resizing, let frame { resize(from: frame, by: shown ? delta : -delta) }
+
+    splitView.layoutSubtreeIfNeeded()
+
+    if resizing, besideViewer { place(conversationWidth: shown ? width + delta : width - delta) }
+
+    guard shown else { return }
+
+    activity.setOpen(true)
+    fitThickness()
   }
 
   /// Puts the items in the order and direction `isStacked` asks for, keeping the Viewer open or closed. Switching to stacked gives
@@ -98,6 +138,14 @@ final class ViewerSplit: NSSplitViewController {
   /// Moves the divider to where `other`'s is when both show the Viewer the same way. A window that has not appeared yet keeps it there
   /// rather than going back to the preferred width when it does.
   func matchDivider(of other: ViewerSplit) {
+    // An open panel takes a new width only as it expands.
+    if other.activity.isOpen {
+      activity.setOpen(false)
+      activity.setOpen(true, width: other.activity.panel.view.frame.width)
+    }
+
+    fitThickness()
+
     guard !viewerItem.isCollapsed, !other.viewerItem.isCollapsed, isStacked == other.isStacked else { return }
 
     hasAppeared = true
@@ -136,6 +184,8 @@ final class ViewerSplit: NSSplitViewController {
     let frame = view.window?.frame
     let width = holder.frame.width
 
+    // Room for the Activity panel first, so the opening Viewer doesn't squeeze it shut.
+    fitThickness(viewerOpen: true)
     viewerItem.isCollapsed = false
 
     if isStacked {
@@ -150,7 +200,7 @@ final class ViewerSplit: NSSplitViewController {
     // A window that could not grow enough, as at the screen's width or in full screen, takes the rest from a conversation wider than
     // its transcript's column.
     let room = splitView.bounds.width - splitView.dividerThickness - preferredWidth
-    place(conversationWidth: max(min(width, room), min(width, preferredWidth)))
+    place(conversationWidth: max(min(width + activityWidth, room), min(width, preferredWidth) + activityWidth))
   }
 
   /// Empties the panel even while a narrow window has collapsed it, so widening the window doesn't bring back what was closed.
@@ -182,6 +232,8 @@ final class ViewerSplit: NSSplitViewController {
     super.splitViewDidResizeSubviews(notification)
 
     if panel.toolbar.isShown == viewerItem.isCollapsed { panel.toolbar.isShown = !viewerItem.isCollapsed }
+
+    fitThickness()
 
     if !isPlacing, !isStacked, !viewerItem.isCollapsed, view.window?.inLiveResize == true { keepViewerWhileNarrowing() }
 

@@ -176,6 +176,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       .separator(),
       item(.menuViewShowBottomPanel, #selector(ProjectWindowController.toggleBottomPanel(_:)), "`", [.control]),
       item(.menuViewShowViewer, #selector(Viewer.toggleViewer(_:)), "2", [.control]),
+      item(.menuViewShowActivity, #selector(ProjectWindowController.toggleActivity(_:)), "3", [.control]),
       item(.menuViewViewerAboveConversation, #selector(ProjectWindowController.toggleViewerStacking(_:))),
       .separator(),
       item(.menuViewShowJumpBar, #selector(ProjectWindowController.toggleJumpBar(_:))),

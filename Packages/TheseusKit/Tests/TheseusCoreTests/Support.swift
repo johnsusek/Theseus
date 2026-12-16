@@ -82,6 +82,8 @@ extension TranscriptElement {
     case .nextStep(let step): "next(\(step.recap) | \(step.ask ?? "") \(step.actions))"
     // The date's wording follows the year the test runs in, so only the duration is compared here.
     case .sendNow: "sendNow"
+    case .heading(let text, _): "heading(\(text))"
+    case .attachments(let images, let files): "attachments(\(([images.isEmpty ? "" : "+\(images.count) images"] + files.map { "+" + $0.lastPathComponent }).filter { !$0.isEmpty }.joined(separator: " ")))"
     case .footer(let footer): "footer(\(footer.text.components(separatedBy: " \u{B7} ").last ?? ""))"
     }
   }
