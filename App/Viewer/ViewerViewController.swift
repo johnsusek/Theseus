@@ -211,7 +211,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
   // MARK: File editing
 
-  /// Saving updates the drafts. Discarding leaves them in place until the caller closes the tabs or their window.
+  /// Saving or discarding updates the drafts, which other conversations' Viewers share, so none of them asks about the same edits again.
   func confirmClosingFileDrafts(_ files: [URL]? = nil, in window: NSWindow?) async -> Bool {
     let urls = files ?? fileView.dirtyDraftURLs
     guard let first = urls.first else { return true }
@@ -238,6 +238,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
       return true
     case .alertThirdButtonReturn:
+      for url in urls { fileView.discardDraft(at: url) }
+
       return true
     case NSApplication.ModalResponse(NSApplication.ModalResponse.alertThirdButtonReturn.rawValue + 1):
       guard let viewer else { return false }

@@ -38,13 +38,24 @@ public final class ViewerFileDraft {
     func matches(_ other: Snapshot) -> Bool { destination == other.destination && identity == other.identity && bytes == other.bytes }
   }
 
+  private struct Held {
+    weak var draft: ViewerFileDraft?
+  }
+
+  private static var held: [String: Held] = [:]
   private static let bom = Data([0xEF, 0xBB, 0xBF])
   private static let sampleLimit = 4096
   /// The largest file the editor takes, since it reads the whole file on the main thread. A larger one is unsupported, which the
   /// Viewer shows with Quick Look.
   public static let sizeLimit: off_t = 4 << 20
   public let url: URL
-  public var text: String
+  public var text: String {
+    didSet { revision += 1 }
+  }
+  /// Counts changes to `text`, so an editor can tell whether it shows the latest.
+  public private(set) var revision = 0
+  /// The last save or disk read found a version on disk that the unsaved edits could not take in.
+  public var hasConflict = false
   private var baseline: Snapshot
 
   // String equality ignores differences between canonically equivalent Unicode sequences. Saving must preserve the bytes.
@@ -62,6 +73,33 @@ public final class ViewerFileDraft {
     self.url = url
     baseline = snapshot
     text = snapshot.text
+  }
+
+  /// The one draft for the file at `url`, shared by every editor that has it open. A draft without edits first reads the disk again.
+  public static func shared(at url: URL) throws -> ViewerFileDraft {
+    let key = url.standardizedFileURL.path
+
+    if let draft = held[key]?.draft {
+      guard !draft.isDirty else { return draft }
+
+      do {
+        try draft.refreshFromDisk()
+        return draft
+      } catch {
+        // The file can no longer be edited; a fresh read says why.
+      }
+    }
+
+    let draft = try ViewerFileDraft(contentsOf: url)
+    held = held.filter { $0.value.draft != nil }
+    held[key] = Held(draft: draft)
+    return draft
+  }
+
+  /// Drops the unsaved edits.
+  public func revert() {
+    text = baseline.text
+    hasConflict = false
   }
 
   /// Replaces the file only while it still matches the version loaded in the editor.
@@ -101,17 +139,23 @@ public final class ViewerFileDraft {
     }
 
     baseline = Snapshot(destination: destination, identity: savedIdentity, bytes: bytes, text: text)
+    hasConflict = false
   }
 
   /// Takes a disk change into the draft, merging it with unsaved edits when the two touch different lines.
   @discardableResult
   public func refreshFromDisk() throws -> Bool {
     let current = try currentSnapshot()
-    guard !baseline.matches(current) else { return false }
+    guard !baseline.matches(current) else {
+      hasConflict = false
+      return false
+    }
+
     guard let merged = isDirty ? mergeText(base: baseline.text, ours: text, theirs: current.text) : current.text else { throw Failure.changedOnDisk }
 
     baseline = current
     text = merged
+    hasConflict = false
     return true
   }
 

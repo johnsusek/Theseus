@@ -87,6 +87,27 @@ struct ViewerFileDraftTests {
     }
   }
 
+  @Test func sharesOneDraftPerFileSoEditsFromEitherHolderSave() throws {
+    try withFolder { folder in
+      let file = folder.appending(path: "NOTES.md")
+      try Data("# Tasks\n\n- one\n".utf8).write(to: file)
+      let first = try ViewerFileDraft.shared(at: file)
+      let second = try ViewerFileDraft.shared(at: folder.appending(path: "./NOTES.md"))
+      #expect(first === second)
+
+      first.text = "# Tasks\n\n- one, edited\n"
+      try first.save()
+      second.text += "- two\n"
+      try second.save()
+      #expect(try Data(contentsOf: file) == Data("# Tasks\n\n- one, edited\n- two\n".utf8))
+
+      second.text += "- three\n"
+      first.revert()
+      #expect(!second.isDirty)
+      #expect(second.text == "# Tasks\n\n- one, edited\n- two\n")
+    }
+  }
+
   @Test func mergesAnExternalWriteToOtherLinesIntoADraft() throws {
     try withFolder { folder in
       let file = folder.appending(path: "notes.md")

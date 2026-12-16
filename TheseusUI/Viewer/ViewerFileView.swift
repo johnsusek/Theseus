@@ -32,17 +32,19 @@ extension NSScrollView {
   }
 }
 
-/// One file's draft and the editor that shows it.
+/// One file's draft and the editor that shows it. Other Viewers can share the draft, so the editor notes which of its changes it shows.
 @MainActor final class ViewerFileEditor {
   let draft: ViewerFileDraft
   private(set) var view: any ViewerEditorView
   /// A Markdown file's other editor, styled or source, kept with its undo history while `view` shows.
   private var other: (any ViewerEditorView)?
-  var hasConflict = false
+  var shownRevision: Int
+  var shownState = (dirty: false, conflict: false)
 
   init(draft: ViewerFileDraft, view: any ViewerEditorView) {
     self.draft = draft
     self.view = view
+    shownRevision = draft.revision
   }
 
   /// Shows the other editor, made by `make` the first time, brought up to the draft's text.
@@ -58,6 +60,8 @@ extension NSScrollView {
 /// Shows the selected file and keeps each open editor's draft, selection and undo history.
 package final class ViewerFileView: NSView {
   private static let markdownExtensions: Set = ["md", "markdown", "mdown", "mkd"]
+  /// Posted with a shared draft as its object whenever a Viewer changes it.
+  private static let sharedDraftChanged = Notification.Name("ViewerFileView.sharedDraftChanged")
 
   private var url: URL?
   package var onChange: (URL) -> Void = { _ in }
@@ -96,9 +100,47 @@ package final class ViewerFileView: NSView {
     return editor.draft.url
   }
 
+  package override init(frame: NSRect) {
+    super.init(frame: frame)
+    NotificationCenter.default.addObserver(self, selector: #selector(sharedDraftChanged(_:)), name: Self.sharedDraftChanged, object: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("ViewerFileView is built in code") }
+
   private func draftChanged() {
     updateConflict()
     onDraftChange()
+  }
+
+  private func publish(_ draft: ViewerFileDraft) {
+    NotificationCenter.default.post(name: Self.sharedDraftChanged, object: draft)
+  }
+
+  @objc private func sharedDraftChanged(_ notification: Notification) {
+    guard let draft = notification.object as? ViewerFileDraft, let editor = editors[editorKey(for: draft.url)], editor.draft === draft else { return }
+
+    if editor === self.editor, window != nil, !isHiddenOrHasHiddenAncestor { sync(editor) }
+
+    let state = (dirty: draft.isDirty, conflict: draft.hasConflict)
+    guard state != editor.shownState else { return }
+
+    editor.shownState = state
+    draftChanged()
+  }
+
+  /// Brings the editor's text up to the draft, which another Viewer may have changed while this one was not on screen.
+  private func sync(_ editor: ViewerFileEditor) {
+    guard editor.shownRevision != editor.draft.revision else { return }
+
+    editor.view.reload(editor.draft.text)
+    editor.shownRevision = editor.draft.revision
+  }
+
+  package override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+
+    if window != nil, let editor { sync(editor) }
   }
 
   package func dirtyDraftURLs(at urls: some Sequence<URL>) -> [URL] {
@@ -134,7 +176,11 @@ package final class ViewerFileView: NSView {
 
   /// Shows `url`, and follows it on disk. A file already showing stays as it is.
   package func show(_ url: URL) {
-    guard url != self.url || isMissing != !FileManager.default.fileExists(atPath: url.path) else { return }
+    guard url != self.url || isMissing != !FileManager.default.fileExists(atPath: url.path) else {
+      if let editor { sync(editor) }
+
+      return
+    }
 
     reloading?.cancel()
     self.url = url
@@ -146,12 +192,18 @@ package final class ViewerFileView: NSView {
   package func reload(discardingDraft: Bool = false) {
     guard let url else { return }
 
-    if discardingDraft { removeEditor(at: url) }
+    if discardingDraft { discardDraft(at: url) }
 
     load(keepingScroll: true)
     watchFile()
+  }
 
-    if discardingDraft { onDraftChange() }
+  /// Drops the file's unsaved edits in every Viewer that shares its draft.
+  package func discardDraft(at url: URL) {
+    guard let editor = editors[editorKey(for: url)], editor.draft.isDirty else { return }
+
+    editor.draft.revert()
+    publish(editor.draft)
   }
 
   private func openEditor(for draft: ViewerFileDraft) {
@@ -163,6 +215,7 @@ package final class ViewerFileView: NSView {
     editors[editorKey(for: url)] = editor
 
     display(editor.view)
+    publish(draft)
   }
 
   private func editorView(for draft: ViewerFileDraft, source: Bool) -> any ViewerEditorView {
@@ -185,10 +238,9 @@ package final class ViewerFileView: NSView {
     view.onEdit = { [weak self, weak editor] text in
       guard let self, let editor else { return }
 
-      let wasDirty = editor.draft.isDirty
       editor.draft.text = text
-
-      if editor.draft.isDirty != wasDirty { draftChanged() }
+      editor.shownRevision = editor.draft.revision
+      publish(editor.draft)
     }
   }
 
@@ -216,20 +268,19 @@ package final class ViewerFileView: NSView {
       try editor.draft.save()
     } catch {
       if (error as? ViewerFileDraft.Failure) == .changedOnDisk {
-        editor.hasConflict = true
-        draftChanged()
+        editor.draft.hasConflict = true
+        publish(editor.draft)
       }
 
       throw error
     }
 
-    editor.hasConflict = false
     editor.view.editingText?.breakUndoCoalescing()
 
     if editor === self.editor { watchFile() }
 
     onChange(editor.draft.url)
-    draftChanged()
+    publish(editor.draft)
   }
 
   package func closeDraft(at url: URL) {
@@ -283,14 +334,15 @@ package final class ViewerFileView: NSView {
 
     if let editor {
       do {
-        if try editor.draft.refreshFromDisk() { editor.view.reload(editor.draft.text) }
-
-        editor.hasConflict = false
+        try editor.draft.refreshFromDisk()
+        sync(editor)
 
         if !editor.draft.isDirty, !editor.draft.isWritable { removeEditor(at: url) }
       } catch {
-        if editor.draft.isDirty { editor.hasConflict = true } else { removeEditor(at: url) }
+        if editor.draft.isDirty { editor.draft.hasConflict = true } else { removeEditor(at: url) }
       }
+
+      publish(editor.draft)
     }
 
     present(url, keepingScroll: keepingScroll)
@@ -298,7 +350,10 @@ package final class ViewerFileView: NSView {
   }
 
   private func present(_ url: URL, keepingScroll: Bool) {
-    if let editor { return display(editor.view) }
+    if let editor {
+      sync(editor)
+      return display(editor.view)
+    }
 
     if isMissing {
       log.error("The Viewer's file \(url.path, privacy: .public) is gone")
@@ -307,7 +362,7 @@ package final class ViewerFileView: NSView {
     }
 
     do {
-      let draft = try ViewerFileDraft(contentsOf: url)
+      let draft = try ViewerFileDraft.shared(at: url)
 
       if isEditable, draft.isWritable { return openEditor(for: draft) }
 
@@ -348,7 +403,7 @@ package final class ViewerFileView: NSView {
   }
 
   private func updateConflict() {
-    conflict.isHidden = editor?.hasConflict != true || editor?.draft.isDirty != true
+    conflict.isHidden = editor?.draft.hasConflict != true || editor?.draft.isDirty != true
     needsLayout = true
   }
 
