@@ -8,9 +8,9 @@ final class TitleBreadcrumb: NSView {
 
   init(project showsProject: Bool = true, session showsSession: Bool = true) {
     super.init(frame: .zero)
-    let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil) ?? NSImage())
-    chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
-    chevron.contentTintColor = .tertiaryLabelColor
+    let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.compact.right", accessibilityDescription: nil) ?? NSImage())
+    chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+    chevron.contentTintColor = .secondaryLabelColor
     session.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
     session.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
 
@@ -55,7 +55,7 @@ final class BreadcrumbSegment: NSButton {
     showsBorderOnlyWhileMouseInside = true
     imagePosition = .imageLeading
     imageHugsTitle = true
-    font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+    font = .systemFont(ofSize: NSFont.systemFontSize)
     lineBreakMode = .byTruncatingTail
     self.action = action
   }
@@ -73,8 +73,16 @@ final class BreadcrumbSegment: NSButton {
   func show(_ name: String, icon image: NSImage?) {
     if title != name { title = name }
 
-    let icon = image?.copy() as? NSImage
-    icon?.size = NSSize(width: 16, height: 16)
-    self.image = icon
+    self.image = image.map { titledIcon($0, side: 16) }
   }
+}
+
+/// `source` drawn `side` points square with transparent space after it, so the gap to a button's title matches a menu item's.
+func titledIcon(_ source: NSImage, side: CGFloat) -> NSImage {
+  let icon = NSImage(size: NSSize(width: side + 3, height: side), flipped: false) { _ in
+    source.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+    return true
+  }
+  icon.isTemplate = source.isTemplate
+  return icon
 }

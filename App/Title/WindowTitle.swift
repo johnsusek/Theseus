@@ -13,7 +13,6 @@ final class WindowTitle: NSView {
 
     for label in [title, subtitle] {
       label.lineBreakMode = .byTruncatingTail
-      label.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
       label.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
     }
 

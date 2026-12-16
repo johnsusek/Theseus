@@ -470,7 +470,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     popUp(sessionMenu(), at: segment)
   }
 
-  /// The sessions as the sidebar sorts and groups them, each with its status mark or else the conversation icon, then New Conversation;
+  /// The sessions as the sidebar sorts and groups them, each with its status mark, then New Conversation;
   /// `shown` is the one on screen.
   private func sessionMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
     let layout = sidebarLayout(conversationRoots, drafts: draftSessions, style: projectState.commands.style, query: "", now: .now)
@@ -480,12 +480,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       if let title = section.title { items.append(.sectionHeader(title: title)) }
 
       for session in section.sessions {
-        let mark = SessionMark(session)?.mark
+        var mark = SessionMark(session)?.mark
+        if mark?.size == Mark.dotSize { mark?.size = 5 }
+
         let item = NSMenuItem(title: session.rowTitle, action: #selector(showPickedSession(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = session
         item.toolTip = mark?.label
-        item.image = mark?.image ?? NSImage(systemSymbolName: conversationSymbol, accessibilityDescription: nil)
+        item.image = mark?.image
 
         // macOS 27 hides menu item images unless asked to show them.
         if #available(macOS 27, *) { item.preferredImageVisibility = .visible }

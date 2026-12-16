@@ -117,6 +117,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     if itemIdentifier == .windowTitle {
       let item = NSToolbarItem(itemIdentifier: itemIdentifier)
       item.view = title
+      item.isBordered = false
       item.paletteLabel = String(localized: .toolbarWindowTitle)
       item.visibilityPriority = .high
       return item
