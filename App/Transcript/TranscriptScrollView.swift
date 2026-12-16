@@ -122,9 +122,18 @@ final class TranscriptScrollView: NSScrollView {
     }
   }
 
+  /// TextKit 2 estimates the height of text it has not laid out, so the end moves down once the last screen is laid out.
+  /// Scroll and lay out again until the end holds still.
   func followBottom() {
     isPinned = true
-    scrollToBottom()
+    endGlide()
+
+    for _ in 0..<8 {
+      guard abs(clip.bounds.minY - clip.bottomOrigin) > 0.5 else { return }
+
+      scrollClip(to: clip.bottomOrigin)
+      textView.textLayoutManager?.textViewportLayoutController.layoutViewport()
+    }
   }
 
   @objc private func jumpToBottom(_ sender: Any?) { followBottom() }
