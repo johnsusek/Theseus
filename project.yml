@@ -29,7 +29,7 @@ packages:
     exactVersion: 0.5.0
   TabKit:
     url: https://github.com/johnsusek/TabKit
-    exactVersion: 0.3.3
+    exactVersion: 0.3.4
   MarkdownEngine:
     url: https://github.com/johnsusek/swift-markdown-engine
     exactVersion: 0.16.0-theseus.3
