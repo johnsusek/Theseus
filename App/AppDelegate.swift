@@ -25,7 +25,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   #endif
   private(set) lazy var search = Search(app: self)
   private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
-  private(set) var windows: [ProjectWindowController] = [] { didSet { saveWindows() } }
+  private(set) var windows: [ProjectWindowController] = [] {
+    didSet {
+      saveWindows()
+      let open = Set(openProjects.map { $0.standardizedFileURL.path })
+
+      for (path, files) in projectFiles { files.setWatched(open.contains(path)) }
+    }
+  }
   /// The quick conversation's window, kept for the app's life once made, so it comes back as it was left.
   private var quick: ProjectWindowController?
   var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }

@@ -29,38 +29,63 @@ struct ProjectTrigger: Equatable, Sendable {
 }
 
 /// The file discoveries shared by a project's sidebars and Spotlight. Nil means the first scan is pending.
+///
+/// Only a project with a window follows its files live, since FSEvents gives a process 512 streams and the workspace can hold
+/// hundreds of projects. Any other project lists what its last `scan(stamp:)` found.
 @MainActor @Observable
 final class ProjectFiles {
   let project: URL
   private(set) var artifacts: [LocalArtifact]?
   private(set) var triggers: [ProjectTrigger]?
-  @ObservationIgnored private var artifactWatch: Task<Void, Never>?
-  @ObservationIgnored private var triggerWatch: Task<Void, Never>?
+  @ObservationIgnored private var watches: [Task<Void, Never>] = []
+  @ObservationIgnored private var scannedFor: Date?
 
-  init(project: URL) {
-    self.project = project
+  init(project: URL) { self.project = project }
 
-    artifactWatch = Task(priority: .utility) { [weak self] in
-      for await _ in artifactChanges(in: project) {
-        let found = await Task.detached { findArtifacts(in: [project]) }.value
-        guard let self, !Task.isCancelled else { return }
+  isolated deinit {
+    watches.forEach { $0.cancel() }
+  }
 
-        if artifacts != found { artifacts = found }
+  func setWatched(_ watched: Bool) {
+    guard watched == watches.isEmpty else { return }
+
+    watches.forEach { $0.cancel() }
+    watches = []
+    guard watched else { return }
+
+    let project = project
+    watches = [
+      Task(priority: .utility) { [weak self] in
+        for await _ in artifactChanges(in: project) { await self?.scanArtifacts() }
+      },
+      Task(priority: .utility) { [weak self] in
+        for await _ in treeChanges(in: project, matching: TriggerFile.folder(in: project)) { await self?.scanTriggers() }
       }
-    }
+    ]
+  }
 
-    triggerWatch = Task(priority: .utility) { [weak self] in
-      for await _ in treeChanges(in: project, matching: TriggerFile.folder(in: project)) {
-        let found = await Task.detached { TriggerFile.files(in: project).map(ProjectTrigger.init) }.value
-        guard let self, !Task.isCancelled else { return }
+  /// Scans an unwatched project again when `stamp`, the last time one of its sessions changed, is new.
+  func scan(stamp: Date) {
+    guard watches.isEmpty, scannedFor != stamp else { return }
 
-        if triggers != found { triggers = found }
-      }
+    scannedFor = stamp
+    Task(priority: .utility) {
+      await scanArtifacts()
+      await scanTriggers()
     }
   }
 
-  isolated deinit {
-    artifactWatch?.cancel()
-    triggerWatch?.cancel()
+  private func scanArtifacts() async {
+    let project = project
+    let found = await Task.detached { findArtifacts(in: [project]) }.value
+
+    if artifacts != found { artifacts = found }
+  }
+
+  private func scanTriggers() async {
+    let project = project
+    let found = await Task.detached { TriggerFile.files(in: project).map(ProjectTrigger.init) }.value
+
+    if triggers != found { triggers = found }
   }
 }

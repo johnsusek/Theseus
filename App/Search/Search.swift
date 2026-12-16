@@ -75,6 +75,9 @@ final class Search {
       guard let self else { return }
 
       scheduled = nil
+
+      for project in app.workspace.projects { app.files(in: project.path).scan(stamp: project.sessions.map(\.updatedAt).max() ?? .distantPast) }
+
       await indexer.update(sources(), artifacts: artifacts, triggers: triggers)
     }
   }

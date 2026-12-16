@@ -2,7 +2,7 @@ import CoreServices
 import Foundation
 import Synchronization
 
-/// Tree streams started and not yet released. FSEvents refuses new streams once a process holds about 300, folder listings included.
+/// Tree streams started and not yet released. FSEvents refuses new streams once a process holds 512, folder listings included.
 public let openTreeStreams = Mutex(0)
 
 /// Yields once when live and again after any change anywhere under `directory`, `.git` included, so a commit or a stage counts. A
