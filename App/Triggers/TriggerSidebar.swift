@@ -89,7 +89,15 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     }
 
     if animates {
-      outline.animateChildren(of: nil, oldChildren: { ($0 as? TriggerRow).map { oldRuns[ObjectIdentifier($0)] ?? [] } ?? oldRows }, newChildren: { [unowned self] in ($0 as? TriggerRow).map(runChildren) ?? rows }, update: update)
+      outline.animateChildren(of: nil, oldChildren: { item in
+        guard let item else { return oldRows }
+
+        return (item as? TriggerRow).map { oldRuns[ObjectIdentifier($0)] ?? [] } ?? []
+      }, newChildren: { [unowned self] item in
+        guard let item else { return rows }
+
+        return (item as? TriggerRow).map(runChildren) ?? []
+      }, update: update)
       refreshCells()
     } else {
       update()
