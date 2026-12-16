@@ -256,20 +256,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     guard wasCurrent else { return }
 
     // The entry before the removed one is now current but not yet on screen.
-    guard let current, isListed(current) else { return leave() }
+    guard let current else { return leave() }
 
     present(current)
   }
 
-  /// Shows the nearest listed conversation behind the one on screen, else ahead of it, else the blank one.
+  /// Shows the nearest conversation behind the one on screen, else ahead of it, else the blank one.
   func leave() {
-    guard let position = projectState.history.back(isListed).first ?? projectState.history.forward(isListed).first else { return newConversation(nil) }
+    guard let position = projectState.history.back.first ?? projectState.history.forward.first else { return newConversation(nil) }
 
     go(to: position)
   }
-
-  /// The sidebar lists the conversation's session, or it has none yet. Back and Forward pass over the rest.
-  private func isListed(_ conversation: ConversationController) -> Bool { conversation.session?.isArchived != true || SidebarSettings.shared.style.showsArchived }
 
   private func go(to position: Int) {
     projectState.history.move(to: position)
@@ -277,16 +274,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if let current { present(current) }
   }
 
-  var canGoBack: Bool { !projectState.history.back(isListed).isEmpty }
-  var canGoForward: Bool { !projectState.history.forward(isListed).isEmpty }
+  var canGoBack: Bool { !projectState.history.back.isEmpty }
+  var canGoForward: Bool { !projectState.history.forward.isEmpty }
 
   /// Conversation > Back and the toolbar's Back. Cmd-[ reaches a web page instead while it has focus.
   @objc func goBack(_ sender: Any?) {
-    if let position = projectState.history.back(isListed).first { go(to: position) }
+    if let position = projectState.history.back.first { go(to: position) }
   }
 
   @objc func goForward(_ sender: Any?) {
-    if let position = projectState.history.forward(isListed).first { go(to: position) }
+    if let position = projectState.history.forward.first { go(to: position) }
   }
 
   /// An item of the Back or Forward button's menu.
@@ -294,7 +291,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// The conversations a press on Back or Forward lists, nearest first.
   func historyItems(forward: Bool) -> [NSMenuItem] {
-    let positions = forward ? projectState.history.forward(isListed) : projectState.history.back(isListed)
+    let positions = forward ? projectState.history.forward : projectState.history.back
 
     return positions.map { position in
       let item = NSMenuItem(title: projectState.history.entries[position].conversationTitle, action: #selector(goToHistoryEntry(_:)), keyEquivalent: "")
@@ -436,7 +433,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if !menu.items.isEmpty { menu.addItem(.separator()) }
 
     menu.addItem(withTitle: String(localized: .projectOpen), action: #selector(AppDelegate.openProject(_:)), keyEquivalent: "").target = app
-    popUp(menu, at: chrome?.crumbs.map(\.project))
+    popUp(menu, from: sender, else: split.slot.viewerSplit.jumpBar.crumb.project)
   }
 
   /// Conversation > Switch Conversation… and the breadcrumb's session: the sessions as the sidebar sorts and groups them, a check on
@@ -466,7 +463,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if !menu.items.isEmpty { menu.addItem(.separator()) }
 
     menu.addItem(withTitle: String(localized: .conversationNew), action: #selector(newConversation(_:)), keyEquivalent: "").target = self
-    popUp(menu, at: chrome?.crumbs.map(\.session))
+    popUp(menu, from: sender, else: split.slot.viewerSplit.jumpBar.crumb.session)
   }
 
   @objc private func showPickedSession(_ sender: NSMenuItem) {
@@ -475,11 +472,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     app.showConversation(session, in: self)
   }
 
-  /// Pulls `menu` down from the first of `segments` in the toolbar, or from the top middle of the window while none is on screen.
-  private func popUp(_ menu: NSMenu, at segments: [BreadcrumbSegment]?) {
+  /// Pulls `menu` down from the segment that was clicked, else from `fallback` in the jump bar, else from the top middle of the window.
+  private func popUp(_ menu: NSMenu, from sender: Any?, else fallback: BreadcrumbSegment) {
     guard let window, let content = window.contentView else { return }
 
-    guard let segment = segments?.first(where: { $0.window === window }), window.toolbar?.isVisible == true else {
+    guard let segment = [sender as? BreadcrumbSegment, fallback].compactMap({ $0 }).first(where: { $0.window === window && !$0.isHiddenOrHasHiddenAncestor }) else {
       menu.popUp(positioning: nil, at: NSPoint(x: content.bounds.midX, y: window.contentLayoutRect.maxY), in: content)
       return
     }
@@ -548,12 +545,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing.
   func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer) }
 
-  /// The breadcrumbs name the project and the conversation on screen; the hidden window title names the conversation for the Window menu.
+  /// The jump bar and the toolbar's breadcrumbs name the project and the conversation on screen; the hidden window title names the conversation for the Window menu.
   private func retitle() {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let icon = folderIcon(project)
 
-    for crumb in chrome?.crumbs ?? [] { crumb.show(project: projectName, icon: icon, session: conversation) }
+    for crumb in (chrome?.crumbs ?? []) + [split.slot.viewerSplit.jumpBar.crumb] { crumb.show(project: projectName, icon: icon, session: conversation) }
 
     if window?.title != conversation { window?.title = conversation }
   }

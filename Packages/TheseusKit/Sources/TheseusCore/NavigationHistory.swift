@@ -22,11 +22,11 @@ public struct NavigationHistory<Entry: AnyObject> {
     index = entries.count - 1
   }
 
-  /// Positions behind the current entry that `isShown` keeps, nearest first, each entry once and never the current one.
-  public func back(_ isShown: (Entry) -> Bool) -> [Int] { positions(Array((0..<max(index, 0)).reversed()), isShown) }
+  /// Positions behind the current entry, nearest first, each entry once and never the current one.
+  public var back: [Int] { positions(Array((0..<max(index, 0)).reversed())) }
 
-  /// Positions ahead of the current entry that `isShown` keeps, nearest first, each entry once and never the current one.
-  public func forward(_ isShown: (Entry) -> Bool) -> [Int] { positions(Array((index + 1)..<max(entries.count, index + 1)), isShown) }
+  /// Positions ahead of the current entry, nearest first, each entry once and never the current one.
+  public var forward: [Int] { positions(Array((index + 1)..<max(entries.count, index + 1))) }
 
   public mutating func move(to position: Int) {
     guard entries.indices.contains(position) else { return }
@@ -49,7 +49,7 @@ public struct NavigationHistory<Entry: AnyObject> {
     index = position
   }
 
-  private func positions(_ candidates: [Int], _ isShown: (Entry) -> Bool) -> [Int] {
+  private func positions(_ candidates: [Int]) -> [Int] {
     var seen: [Entry] = current.map { [$0] } ?? []
 
     return candidates.filter { position in
@@ -58,7 +58,7 @@ public struct NavigationHistory<Entry: AnyObject> {
       guard !seen.contains(where: { $0 === entry }) else { return false }
 
       seen.append(entry)
-      return isShown(entry)
+      return true
     }
   }
 

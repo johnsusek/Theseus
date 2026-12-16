@@ -61,7 +61,6 @@ package struct SidebarStyle: Codable, Equatable {
   package var showsPrompt = true
   /// Lines of the last response, none to leave it out; rows that show it also get a bold title and separators.
   package var responseLines = 2
-  package var showsArchived = false
 
   /// One title per row, sized like Finder and Safari's sidebars.
   package var titleOnly: Bool { !showsPrompt && responseLines == 0 }
@@ -155,8 +154,8 @@ package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) ->
   }
 }
 
-/// The sessions a sidebar lists: any with a transcript or a turn, the window's `drafts` that have neither yet, archived ones only when the
-/// style asks, and every waiting or running one. With a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its eligible ancestors in the list.
+/// The sessions a sidebar lists: any with a transcript or a turn, the window's `drafts` that have neither yet, and every waiting or
+/// running one. Archived sessions list last, under their own header. With a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its eligible ancestors in the list.
 @MainActor
 package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
@@ -165,7 +164,7 @@ package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: Si
   func includes(_ session: Session) -> Bool {
     let status = SidebarStatus(session)
 
-    guard listsSession(session, archived: style.showsArchived) || drafts.contains(where: { $0 === session }) || status == .waiting || status == .working else { return false }
+    guard listsSession(session, archived: true) || drafts.contains(where: { $0 === session }) || status == .waiting || status == .working else { return false }
 
     let id = ObjectIdentifier(session)
     let shown = session.children.filter(includes).sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
@@ -184,7 +183,9 @@ package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: Si
     return true
   }
 
-  let shown = sidebarOrder(roots.filter(includes), style.order)
+  let listed = sidebarOrder(roots.filter(includes), style.order)
+  let archived = listed.filter(\.isArchived)
+  let shown = listed.filter { !$0.isArchived }
   let pinned = shown.filter(\.isPinned)
   let rest = shown.filter { !$0.isPinned }
   var sections = [SidebarSection(title: String(localized: .Components.sidebarSectionPinned), sessions: pinned)]
@@ -207,6 +208,7 @@ package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: Si
     }
   }
 
+  sections.append(SidebarSection(title: String(localized: .Components.sidebarSectionArchive), sessions: archived))
   return SidebarLayout(sections: sections.filter { !$0.sessions.isEmpty }, children: children)
 }
 

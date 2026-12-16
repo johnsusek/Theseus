@@ -153,7 +153,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:))),
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),
       item(.filesChangedOnly, #selector(ProjectSplitController.toggleChangedFiles(_:))),
-      item(.menuViewShowArchivedSessions, #selector(SessionListCommands.toggleArchivedSessions(_:))),
       .separator(),
       menu(.menuViewTranscript, [
         item(.menuViewTranscriptNormal, #selector(ProjectSplitController.showTranscriptLevel(_:)), tag: TranscriptLevel.normal.rawValue),

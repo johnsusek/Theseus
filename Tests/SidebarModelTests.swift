@@ -63,15 +63,11 @@ struct SidebarModelTests {
     #expect(layout(roots, style) == ["Waiting: waiting", "Working: working", "Idle: read unread"])
   }
 
-  @Test func archivedShowOnlyWhenAsked() {
-    var style = SidebarStyle()
+  @Test func archivedListLastUnderTheirOwnHeader() {
     let roots = sessions([("a", 5), ("b", 10)])
     roots[0].isArchived = true
 
-    #expect(layout(roots, style) == ["-: b"])
-
-    style.showsArchived = true
-    #expect(layout(roots, style) == ["-: a b"])
+    #expect(layout(roots, SidebarStyle()) == ["-: b", "Archive: a"])
   }
 
   @Test func archivedActiveSessionsStillShow() {
@@ -82,7 +78,7 @@ struct SidebarModelTests {
     roots[2].turnEndedAt = now
     let style = SidebarStyle(grouping: .status)
 
-    #expect(layout(roots, style) == ["Waiting: waiting", "Working: working"])
+    #expect(layout(roots, style) == ["Archive: waiting working"])
     #expect(SidebarStatus(roots[2]) == .idle)
   }
 
@@ -104,7 +100,7 @@ struct SidebarModelTests {
   }
 
   @Test func stylesRoundTripThroughJSON() throws {
-    let style = SidebarStyle(grouping: .status, order: .title, showsPrompt: false, responseLines: 0, showsArchived: true)
+    let style = SidebarStyle(grouping: .status, order: .title, showsPrompt: false, responseLines: 0)
     let data = try JSONEncoder().encode(style)
 
     #expect(try JSONDecoder().decode(SidebarStyle.self, from: data) == style)

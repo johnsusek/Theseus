@@ -3,7 +3,6 @@ import TheseusCore
 
 final class Visit {
   let name: String
-  var isHidden = false
 
   init(_ name: String) { self.name = name }
 }
@@ -11,7 +10,6 @@ final class Visit {
 @MainActor
 struct NavigationHistoryTests {
   let pages = ["a", "b", "c", "d"].map(Visit.init)
-  let shown: (Visit) -> Bool = { !$0.isHidden }
 
   private func history(_ visits: [Int]) -> NavigationHistory<Visit> {
     var history = NavigationHistory<Visit>()
@@ -30,7 +28,7 @@ struct NavigationHistoryTests {
 
     #expect(history.entries.map(\.name) == ["a", "d"])
     #expect(history.current === pages[3])
-    #expect(history.forward(shown).isEmpty)
+    #expect(history.forward.isEmpty)
   }
 
   @Test func visitingTheCurrentEntryChangesNothing() {
@@ -43,22 +41,21 @@ struct NavigationHistoryTests {
   @Test func backListsNearestFirstOnceEach() {
     let history = history([0, 1, 0, 2, 1, 3])
 
-    #expect(names(history, history.back(shown)) == ["b", "c", "a"])
+    #expect(names(history, history.back) == ["b", "c", "a"])
   }
 
-  @Test func backSkipsHiddenAndTheCurrentEntry() {
-    pages[1].isHidden = true
+  @Test func backSkipsTheCurrentEntry() {
     let history = history([0, 1, 2, 1, 0])
 
-    #expect(names(history, history.back(shown)) == ["c"])
+    #expect(names(history, history.back) == ["b", "c"])
   }
 
   @Test func forwardListsWhatIsAhead() {
     var history = history([0, 1, 2, 3])
     history.move(to: 1)
 
-    #expect(names(history, history.forward(shown)) == ["c", "d"])
-    #expect(names(history, history.back(shown)) == ["a"])
+    #expect(names(history, history.forward) == ["c", "d"])
+    #expect(names(history, history.back) == ["a"])
   }
 
   @Test func removingTheCurrentEntryFallsBack() {
@@ -83,7 +80,7 @@ struct NavigationHistoryTests {
     history.remove(pages[0])
 
     #expect(history.current == nil)
-    #expect(names(history, history.forward(shown)) == ["b"])
+    #expect(names(history, history.forward) == ["b"])
   }
 
   @Test func uniqueKeepsFirstVisitOrder() {

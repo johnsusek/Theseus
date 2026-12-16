@@ -204,7 +204,6 @@ final class SidebarCell: NSTableCellView {
 
     let points = style.textPoints(size)
     title.font = style.responseLines > 0 ? .boldSystemFont(ofSize: points) : .systemFont(ofSize: points)
-    title.textColor = session.isArchived && !isRenaming ? .secondaryLabelColor : .labelColor
     title.stringValue = session.rowTitle
     // A mark that comes or goes moves the title.
     needsLayout = true

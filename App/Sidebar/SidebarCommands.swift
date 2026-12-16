@@ -73,8 +73,6 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
 
   @objc func toggleLastPrompt(_ sender: Any?) { style.showsPrompt.toggle() }
 
-  @objc func toggleArchivedSessions(_ sender: Any?) { style.showsArchived.toggle() }
-
   @objc func toggleFilterBar(_ sender: Any?) { SidebarSettings.shared.showsFilterBar.toggle() }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -85,7 +83,6 @@ final class SessionListCommands: NSObject, NSMenuItemValidation {
     case #selector(showResponseLines(_:)): menuItem.state = menuItem.tag == style.responseLines ? .on : .off
     case #selector(toggleLastPrompt(_:)): menuItem.title = String(localized: style.showsPrompt ? .menuViewHideLastPrompt : .menuViewShowLastPrompt)
     case #selector(toggleFilterBar(_:)): menuItem.title = String(localized: SidebarSettings.shared.showsFilterBar ? .menuViewHideFilterBar : .menuViewShowFilterBar)
-    case #selector(toggleArchivedSessions(_:)): menuItem.title = String(localized: style.showsArchived ? .menuViewHideArchivedSessions : .menuViewShowArchivedSessions)
     default: break
     }
 
@@ -152,49 +149,20 @@ extension ProjectWindowController: NSMenuItemValidation {
   /// Conversation > Archive and the sidebar's context menu.
   @objc func toggleArchived(_ sender: Any?) {
     let sessions = commandSessions(sender)
-    let shown = current?.session
-    let listed = listedSessions
-    let index = listed.firstIndex { $0 === shown } ?? 0
-    // A subsession leaves the list with the session it is under.
-    let remaining = { (session: Session) in
-      var ancestor: Session? = session
-
-      while let checked = ancestor {
-        if sessions.contains(where: { $0 === checked }) { return false }
-
-        ancestor = checked.parent
-      }
-
-      return true
-    }
-    let next = listed[index...].first(where: remaining) ?? listed[..<index].last(where: remaining)
     let archiving = sessions.contains { !$0.isArchived }
     let targets = sessions.filter { $0.isArchived != archiving }
 
     toggleFlag(sender, \.isArchived, failure: String(localized: .sidebarArchiveFailed), set: app.workspace.setArchived)
 
-    // When this archived the conversation on screen, the sidebar no longer lists it, so like Mail the window moves to the
-    // session below it, or above it when it was last, or goes back.
-    let movesOff = shown.map { shown in sessions.contains { $0 === shown } && shown.isArchived && !SidebarSettings.shared.style.showsArchived } ?? false
-    registerArchiveUndo(targets.filter { $0.isArchived == archiving }, archiving: archiving, returnTo: movesOff ? shown : nil)
+    let changed = targets.filter { $0.isArchived == archiving }
 
-    guard movesOff else { return }
-    guard let next else { return leave() }
-
-    app.showConversation(next, in: self)
-  }
-
-  /// Undo flips the sessions back and, when archiving moved the window off the conversation on screen, shows it again; that
-  /// flip registers the redo.
-  private func registerArchiveUndo(_ changed: [Session], archiving: Bool, returnTo shown: Session?) {
     guard !changed.isEmpty, let undo = window?.undoManager else { return }
 
+    // Undo flips the sessions back, which registers the redo.
     undo.registerUndo(withTarget: self) { host in
       let item = NSMenuItem()
       item.representedObject = changed
       host.toggleArchived(item)
-
-      if let shown { host.app.showConversation(shown, in: host) }
     }
     // While undoing or redoing, the stack carries the original name over, so Redo reads "Redo Archive".
     guard !undo.isUndoing, !undo.isRedoing else { return }

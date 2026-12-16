@@ -1739,17 +1739,6 @@
         }
       }
     },
-    "menu.view.hideArchivedSessions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide Archived Conversations"
-          }
-        }
-      }
-    },
     "menu.view.hideBottomPanel": {
       "extractionState": "manual",
       "localizations": {
@@ -1867,17 +1856,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "New Terminal"
-          }
-        }
-      }
-    },
-    "menu.view.showArchivedSessions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Archived Conversations"
           }
         }
       }
