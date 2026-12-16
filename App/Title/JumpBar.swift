@@ -33,7 +33,7 @@ final class JumpBar: NSSplitViewItemAccessoryViewController {
   }
 
   override func loadView() {
-    chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+    chevron.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize(for: .small), weight: .regular)
     chevron.contentTintColor = .secondaryLabelColor
     session.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
     session.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
