@@ -3598,6 +3598,17 @@
         }
       }
     },
+    "toolbar.windowTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title"
+          }
+        }
+      }
+    },
     "toolbar.viewer": {
       "extractionState": "manual",
       "localizations": {
