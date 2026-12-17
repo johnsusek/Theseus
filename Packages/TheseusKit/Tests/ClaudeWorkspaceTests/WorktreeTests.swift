@@ -35,8 +35,25 @@ struct WorktreeTests {
     #expect(probe.lockReason?.contains("pid 999999") == true)
     #expect(!probe.isInUse)
 
-    try await probe.remove(from: repository, deletingBranch: true)
+    try await probe.removeIfUntouched(from: repository)
     #expect(try await ClaudeWorktree.list(in: repository).isEmpty)
-    await #expect(throws: EngineError.self) { try await probe.remove(from: repository, deletingBranch: false) }
+    await #expect(throws: (any Error).self) { try await probe.removeIfUntouched(from: repository) }
+  }
+
+  @Test(arguments: ["touch untracked", "echo changed > tracked", "echo new > added && git add added", "git -c user.name=t -c user.email=t@t commit -q --allow-empty -m work"])
+  func keepsAWorktreeWithWork(_ change: String) async throws {
+    let repository = FileManager.default.temporaryDirectory.appending(path: "repo-\(UUID().uuidString)").resolvingSymlinksInPath()
+    try FileManager.default.createDirectory(at: repository, withIntermediateDirectories: true)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: repository) } }
+    try git("init -q && touch tracked && git add tracked && git -c user.name=t -c user.email=t@t commit -q -m init", in: repository)
+    try git("worktree add -q .claude/worktrees/probe -b worktree-probe", in: repository)
+    let tree = repository.appending(path: ".claude/worktrees/probe")
+    // The helper puts `git` in front, so a harmless git command leads the change.
+    try git("status -s && " + change, in: tree)
+
+    let probe = try #require(try await ClaudeWorktree.list(in: repository).first)
+    await #expect(throws: ClaudeWorktree.Kept.self) { try await probe.removeIfUntouched(from: repository) }
+    #expect(FileManager.default.fileExists(atPath: tree.path))
+    #expect(try await ClaudeWorktree.list(in: repository).count == 1)
   }
 }

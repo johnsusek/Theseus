@@ -474,6 +474,28 @@
         }
       }
     },
+    "conversation.worktreeKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worktree Kept"
+          }
+        }
+      }
+    },
+    "conversation.worktreeKeptDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It has changes, new commits or a running process, so it stays at %(path)@."
+          }
+        }
+      }
+    },
     "conversationSettings.otherModels": {
       "extractionState": "manual",
       "localizations": {

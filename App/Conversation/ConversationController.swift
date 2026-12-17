@@ -472,14 +472,25 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
-  /// Also removes the worktree the blank session started in, with its branch.
+  /// Also removes the worktree the blank session started in, with its branch, unless removing it would lose work.
   private func discard(_ session: Session) {
     Task { [worktree, project] in
       do {
         try await app.workspace.close(session)
         guard let worktree, let made = try await ClaudeWorktree.list(in: project).first(where: { $0.name == worktree }) else { return }
 
-        try await made.remove(from: project, deletingBranch: true)
+        try await made.removeIfUntouched(from: project)
+      } catch let kept as ClaudeWorktree.Kept {
+        let alert = NSAlert()
+        alert.messageText = String(localized: .conversationWorktreeKept)
+        alert.informativeText = String(localized: .conversationWorktreeKeptDetail(path: kept.path.path))
+
+        guard !isClosed, let window else {
+          alert.runModal()
+          return
+        }
+
+        _ = await alert.beginSheetModal(for: window)
       } catch {
         log.error("Could not discard a blank session: \(error.localizedDescription)")
       }

@@ -33,11 +33,26 @@ public struct ClaudeWorktree: Sendable, Hashable {
     }
   }
 
-  /// Removes the worktree, even when locked or dirty, and optionally its branch.
-  public func remove(from repository: URL, deletingBranch: Bool) async throws {
-    _ = try await runCommand(Self.git, ["worktree", "remove", "--force", "--force", path.path], in: repository)
+  /// Thrown when a worktree has something to lose, so it stays at `path`.
+  public struct Kept: Error {
+    public let path: URL
+  }
 
-    guard deletingBranch, let branch else { return }
+  /// Removes the worktree and its branch only when nothing would be lost: it sits under the repository's `.claude/worktrees/`, no live
+  /// process holds its lock, it has no changed or untracked files, and its branch is checked out with no commit that another ref lacks.
+  public func removeIfUntouched(from repository: URL) async throws {
+    let expected = repository.appending(path: ".claude/worktrees/\(name)").resolvingSymlinksInPath().path
+    guard path.resolvingSymlinksInPath().path == expected, !isInUse, let branch else { throw Kept(path: path) }
+
+    let status = try await runCommand(Self.git, ["status", "--porcelain", "--untracked-files=all"], in: path)
+    // Commits on the branch that no other branch, tag or the main checkout's HEAD reaches.
+    let unique = try await runCommand(Self.git, ["rev-list", "refs/heads/\(branch)", "--not", "--single-worktree", "--exclude=refs/heads/\(branch)", "--all"], in: repository)
+    guard status.isEmpty, unique.isEmpty else { throw Kept(path: path) }
+
+    if lockReason != nil { _ = try await runCommand(Self.git, ["worktree", "unlock", path.path], in: repository) }
+
+    // Without --force, git itself refuses a tree that changed since the checks.
+    _ = try await runCommand(Self.git, ["worktree", "remove", path.path], in: repository)
     _ = try await runCommand(Self.git, ["branch", "-D", branch], in: repository)
   }
 
