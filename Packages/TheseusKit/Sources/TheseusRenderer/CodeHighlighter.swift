@@ -52,18 +52,32 @@ public final class CodeHighlighter {
     guard let language, !language.isEmpty else { return colored }
 
     let runs = transcript.runs(lines.joined(separator: "\n"), language: language)
-    var start = 0
+    var starts: [Int] = []
+    var offset = 0
 
     for line in colored {
-      let range = NSRange(location: start, length: line.length)
+      starts.append(offset)
+      offset += line.length + 1
+    }
 
-      for run in runs {
-        let overlap = NSIntersectionRange(run.range, range)
+    // Each run colors the lines it reaches, from the last line starting at or before it, found by halving.
+    for run in runs {
+      var lower = 0
+      var upper = starts.count - 1
 
-        if overlap.length > 0 { line.addAttribute(.foregroundColor, value: run.color, range: NSRange(location: overlap.location - start, length: overlap.length)) }
+      while lower < upper {
+        let middle = (lower + upper + 1) / 2
+
+        if starts[middle] <= run.range.location { lower = middle } else { upper = middle - 1 }
       }
 
-      start += line.length + 1
+      for index in lower..<colored.count {
+        guard starts[index] < NSMaxRange(run.range) else { break }
+
+        let overlap = NSIntersectionRange(run.range, NSRange(location: starts[index], length: colored[index].length))
+
+        if overlap.length > 0 { colored[index].addAttribute(.foregroundColor, value: run.color, range: NSRange(location: overlap.location - starts[index], length: overlap.length)) }
+      }
     }
 
     return colored
