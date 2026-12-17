@@ -13,8 +13,10 @@ public enum RunningMark {
 public struct TranscriptRenderer {
   /// The text container's width, which decides where prompt bubbles start and how wide tables can be.
   public var columnWidth: CGFloat
-  /// Draws the images tool calls returned in a grid under their rows at View > Image Size, as the Activity panel does.
-  public var tiles = false
+  /// Where the transcript shows. The Activity panel draws the images tool calls returned in a grid under their rows at View > Image Size,
+  /// and ends long diff lines at the column's edge with an ellipsis instead of wrapping them.
+  public var scope = TranscriptScope.conversation
+  private var tiles: Bool { scope == .activity }
   /// Makes the view attachment for a task list or a permission request.
   public var card: (TranscriptElement) -> NSTextAttachment = { _ in NSTextAttachment() }
   /// The moving mark of something running.
@@ -558,13 +560,18 @@ public struct TranscriptRenderer {
         added = Markdown.codeLines(text, language: "bash", left: inset, right: inset, before: before)
       case .output(let text, let language):
         added = codeLines(text.components(separatedBy: "\n"), language: language, inset: inset, color: .labelColor)
-      case .diff(let lines, let file):
+      case .diff(let lines, let file, let link, let plus, let minus):
         added = diffLines(lines, language: file.flatMap(codeLanguage(ofFile:)), inset: inset)
 
         // The file's name heads its patch, with the patch's usual gap under it.
         if let file, !added.isEmpty {
+          let header = NSMutableAttributedString(attributedString: TranscriptStyle.text(file, font: NSFont.systemFont(ofSize: 13)))
+
+          if let link { header.addAttributes([.link: link, .underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: NSColor.tertiaryLabelColor], range: NSRange(location: 0, length: header.length)) }
+
+          header.append(delta(added: plus, removed: minus))
           added[0].restyle { $0.paragraphSpacingBefore += 8 }
-          added.insert(line(TranscriptStyle.text(file, font: NSFont.systemFont(ofSize: 13)), indent: inset), at: 0)
+          added.insert(line(header, indent: inset), at: 0)
         }
       case .report(let text):
         added = Markdown.paragraphs(text, style: MarkdownStyle(font: NSFont.systemFont(ofSize: 13), color: .secondaryLabelColor, lineSpacing: 3, left: inset, right: inset, width: columnWidth))
@@ -645,6 +652,8 @@ public struct TranscriptRenderer {
       let content = NSMutableAttributedString()
       let color = row.isGap ? NSColor.tertiaryLabelColor : .labelColor
       style.firstLineHeadIndent = start
+
+      if scope == .activity { style.lineBreakMode = .byTruncatingTail }
 
       if gutter > 0 {
         style.tabStops = [NSTextTab(textAlignment: .right, location: start + gutter - 12), NSTextTab(textAlignment: .left, location: start + gutter)]

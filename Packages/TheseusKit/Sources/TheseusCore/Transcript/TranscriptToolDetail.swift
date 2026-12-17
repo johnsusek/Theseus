@@ -47,7 +47,10 @@ extension TranscriptBuilder {
     // The words the CLI gives Claude for a call that was refused or stopped are for Claude; the row already says what happened.
     if call.halt != nil { return blocks + (EnglishMarkers.refusalComment(result).map { [.report($0)] } ?? []) }
 
-    let patch = call.isError ? [] : patchLines(call.output) ?? []
+    var patch = call.isError ? [] : patchLines(call.output) ?? []
+
+    // The Activity panel shows each change with one unchanged line around it.
+    if scope == .activity { patch = trimmed(patch, context: 1) }
 
     if !patch.isEmpty {
       let shown = capped(patch, id: id)
@@ -60,6 +63,53 @@ extension TranscriptBuilder {
     }
 
     return blocks
+  }
+
+  /// `patch` with only the unchanged lines within `context` of a change in the same hunk. Each run of kept lines gets its own hunk header,
+  /// so the diff shows a gap where lines were left out.
+  private func trimmed(_ patch: [String], context: Int) -> [String] {
+    var lines: [(text: String, hunk: Int, old: Int, new: Int)] = []
+    var hunk = 0
+    var old = 1
+    var new = 1
+
+    for line in patch {
+      if let match = line.prefixMatch(of: /@@ -(\d+)(?:,\d+)? \+(\d+)/) {
+        hunk += 1
+        old = Int(match.1) ?? 1
+        new = Int(match.2) ?? 1
+        continue
+      }
+
+      lines.append((line, hunk, old, new))
+
+      if !line.hasPrefix("+") && !line.hasPrefix("\\") { old += 1 }
+
+      if !line.hasPrefix("-") && !line.hasPrefix("\\") { new += 1 }
+    }
+
+    let changes = lines.indices.filter { lines[$0].text.hasPrefix("+") || lines[$0].text.hasPrefix("-") }
+    // A new file's lines are all changes and have no header to number them from.
+    guard hunk > 0, !changes.isEmpty else { return patch }
+
+    var keep = Set<Int>()
+
+    for index in changes {
+      for near in max(0, index - context)...min(lines.count - 1, index + context) where lines[near].hunk == lines[index].hunk { keep.insert(near) }
+    }
+
+    var runs: [[Int]] = []
+
+    for index in keep.sorted() {
+      if let last = runs.last?.last, last == index - 1, lines[last].hunk == lines[index].hunk { runs[runs.count - 1].append(index) } else { runs.append([index]) }
+    }
+
+    return runs.flatMap { run in
+      let body = run.map { lines[$0].text }
+      let oldCount = body.filter { !$0.hasPrefix("+") && !$0.hasPrefix("\\") }.count
+      let newCount = body.filter { !$0.hasPrefix("-") && !$0.hasPrefix("\\") }.count
+      return ["@@ -\(lines[run[0]].old),\(oldCount) +\(lines[run[0]].new),\(newCount) @@"] + body
+    }
   }
 
   /// A tool's input in full, up to the most lines and line length an unfolded output shows, so a huge heredoc or argument cannot stall the render.

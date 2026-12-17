@@ -16,6 +16,7 @@ public struct TranscriptBuilder {
     didSet {
       toggled = []
       cache = [:]
+      calls.details = [:]
     }
   }
   /// Whether a file an Activity entry names still exists, read when its turn is built.

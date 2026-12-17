@@ -24,25 +24,42 @@ struct TranscriptActivityTests {
     return shapes(transcript, builder: &builder)
   }
 
-  @Test func editsAreOpenCardsWithTheirDiffs() throws {
+  /// The file name, link and line counts heading each edit's diff in `transcript`.
+  func diffHeaders(_ transcript: Transcript, exists: @escaping (URL) -> Bool = { _ in true }) -> [(file: String?, link: String?, added: Int, removed: Int)] {
+    var builder = activity(exists: exists)
+    return builder.elements(for: TranscriptInput(transcript: transcript, folder: folder)).compactMap { element in
+      guard case .detail(let blocks) = element.kind, case .diff(_, let file, let link, let added, let removed)? = blocks.first else { return nil }
+
+      return (file, link?.path, added, removed)
+    }
+  }
+
+  @Test func editsAreTheirDiffsUnderTheFileName() throws {
     let transcript = try transcript([
       prompt("Fix it\nwith care"),
       call("t1", "Edit", ["file_path": "/work/app/A.swift"]), returned("t1", "done", output: ["structuredPatch": patch]),
       call("t2", "Write", ["file_path": "/work/app/B.swift"]), returned("t2", "done", output: ["type": "create", "structuredPatch": [], "content": "one\ntwo\n"]),
       finished()
     ])
-    var builder = activity()
-    let elements = builder.elements(for: TranscriptInput(transcript: transcript, folder: folder))
+    let headers = diffHeaders(transcript)
 
-    #expect(elements.map(\.shape) == ["heading(Fix it)", "tool(Edited A.swift)", "detail", "tool(Created B.swift)", "detail"])
-    #expect(elements[1].box == BoxSlot(isFirst: true) && elements[2].box == BoxSlot(isLast: true))
+    #expect(shapes(transcript) == ["heading(Fix it)", "detail", "detail"])
+    #expect(headers.map(\.file) == ["A.swift", "B.swift"])
+    #expect(headers[0].link == "/work/app/A.swift:4" && headers[0].added == 2 && headers[0].removed == 1)
+  }
 
-    guard case .tool(let row) = elements[1].kind else { return }
+  @Test func anEditToTheFileJustEditedLeavesOutItsName() throws {
+    let transcript = try transcript([
+      prompt("Fix"),
+      call("t1", "Edit", ["file_path": "/work/app/A.swift"]), returned("t1", "done", output: ["structuredPatch": patch]),
+      call("t2", "Edit", ["file_path": "/work/app/A.swift"]), returned("t2", "done", output: ["structuredPatch": patch]),
+      call("t3", "Edit", ["file_path": "/work/app/B.swift"]), returned("t3", "done", output: ["structuredPatch": patch]),
+      call("t4", "Bash", ["command": "make"]), returned("t4", "ok"),
+      call("t5", "Edit", ["file_path": "/work/app/B.swift"]), returned("t5", "done", output: ["structuredPatch": patch]),
+      finished()
+    ])
 
-    #expect(row.link?.path == "/work/app/A.swift:4")
-
-    builder.toggle("t1")
-    #expect(shapes(transcript, builder: &builder) == ["heading(Fix it)", "tool(Edited A.swift)", "tool(Created B.swift)", "detail"])
+    #expect(diffHeaders(transcript).map(\.file) == ["A.swift", nil, "B.swift", "B.swift"])
   }
 
   @Test func failedDeniedAndUnfinishedCallsAreLeftOut() throws {
@@ -83,25 +100,35 @@ struct TranscriptActivityTests {
       finished()
     ])
 
-    #expect(shapes(transcript) == ["heading(Build)", "group(Ran 3 commands)", "tool(Edited A.swift)", "detail", "tool(Ran a command)"])
+    #expect(shapes(transcript) == ["heading(Build)", "group(Ran 3 commands)", "detail", "tool(Ran a command)"])
   }
 
-  @Test func anEditedFileThatIsGoneSaysSo() throws {
+  @Test func diffsKeepOneUnchangedLineAroundEachChange() throws {
+    let long: JSONValue = [["oldStart": 10, "oldLines": 8, "newStart": 10, "newLines": 9, "lines": [" a", " b", " c", "-old", "+new", " d", " e", " f", "+g"]]]
+    let transcript = try transcript([prompt("Fix"), call("t1", "Edit", ["file_path": "/work/app/A.swift"]), returned("t1", "done", output: ["structuredPatch": long]), finished()])
+    var builder = activity()
+    let blocks = builder.elements(for: TranscriptInput(transcript: transcript, folder: folder)).compactMap { element -> [DetailBlock]? in
+      if case .detail(let blocks) = element.kind { blocks } else { nil }
+    }
+
+    guard case .diff(let lines, _, _, _, _)? = blocks.first?.first else {
+      Issue.record("No diff")
+      return
+    }
+
+    #expect(lines == ["@@ -12,3 +12,3 @@", " c", "-old", "+new", " d", "@@ -16,1 +16,2 @@", " f", "+g"])
+  }
+
+  @Test func anEditedFileThatIsGoneHasNoLink() throws {
     let transcript = try transcript([
       prompt("Make a scratch file"),
       call("t1", "Write", ["file_path": "/work/app/Scratch.swift"]), returned("t1", "done", output: ["type": "create", "structuredPatch": [], "content": "x\n"]),
       finished()
     ])
-    var builder = activity { $0.lastPathComponent != "Scratch.swift" }
-    let elements = builder.elements(for: TranscriptInput(transcript: transcript, folder: folder))
+    let headers = diffHeaders(transcript) { $0.lastPathComponent != "Scratch.swift" }
 
-    guard case .tool(let row)? = elements.first(where: { $0.id == "t1" })?.kind else {
-      Issue.record("No edit row")
-      return
-    }
-
-    #expect(row.note == "deleted")
-    #expect(row.link == nil)
+    #expect(headers.map(\.file) == ["Scratch.swift"])
+    #expect(headers.first?.link == nil)
   }
 
   @Test func aLinkedFileIsListedOnceAndNotWhenTheConversationTouchedIt() throws {
@@ -110,7 +137,7 @@ struct TranscriptActivityTests {
       prompt("Again", at: "10:05:00"), said("Still [Notes](notes.md)."), call("t1", "Edit", ["file_path": "/work/app/A.swift"]), returned("t1", "done", output: ["structuredPatch": patch]), finished()
     ])
 
-    #expect(shapes(transcript) == ["heading(Explain)", "tool(Linked notes.md)", "heading(Again)", "tool(Edited A.swift)", "detail"])
+    #expect(shapes(transcript) == ["heading(Explain)", "tool(Linked notes.md)", "heading(Again)", "detail"])
   }
 
   @Test func aLaterEditTakesALinkOffAnEarlierTurn() throws {
@@ -120,7 +147,7 @@ struct TranscriptActivityTests {
     #expect(shapes(try transcript(first), builder: &builder) == ["heading(Explain)", "tool(Linked A.swift)"])
 
     let edited = first + [prompt("Fix", at: "10:05:00"), call("t1", "Edit", ["file_path": "/work/app/A.swift"]), returned("t1", "done", output: ["structuredPatch": patch]), finished()]
-    #expect(shapes(try transcript(edited), builder: &builder) == ["heading(Fix)", "tool(Edited A.swift)", "detail"])
+    #expect(shapes(try transcript(edited), builder: &builder) == ["heading(Fix)", "detail"])
   }
 
   @Test func aPromptWithAnImageGetsAHeadingAndItsAttachments() throws {

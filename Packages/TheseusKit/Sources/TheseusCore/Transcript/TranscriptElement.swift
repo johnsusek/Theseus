@@ -125,7 +125,8 @@ public enum DetailBlock: Equatable {
   /// Monospaced lines, colored as `language`.
   case output(String, language: String? = nil)
   /// Patch lines, each starting with a space, `+` or `-`, under the name of the `file` they change and colored as its language.
-  case diff([String], file: String? = nil)
+  /// The name links to `link` and is followed by the `added` and `removed` line counts when they are not zero.
+  case diff([String], file: String? = nil, link: URL? = nil, added: Int = 0, removed: Int = 0)
   /// Markdown, for an agent's report.
   case report(String)
   /// A line that shows the rest of a capped output when clicked.

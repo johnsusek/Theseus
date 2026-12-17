@@ -67,7 +67,7 @@ final class TranscriptView: NSView {
     get { builder.scope }
     set {
       builder.scope = newValue
-      renderer.tiles = newValue == .activity
+      renderer.scope = newValue
     }
   }
 
@@ -388,7 +388,7 @@ final class TranscriptView: NSView {
 
   /// Renders every element again at the sizes View > Font Size and, in the Activity panel, View > Image Size set.
   private func restyle(_ fontSize: Double, imageSize: Int) {
-    guard fontSize != self.fontSize || (renderer.tiles && imageSize != self.imageSize), let content = textView.textContentStorage, let storage = content.textStorage else { return }
+    guard fontSize != self.fontSize || (scope == .activity && imageSize != self.imageSize), let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
     self.fontSize = fontSize
     self.imageSize = imageSize

@@ -13,6 +13,8 @@ extension TranscriptBuilder {
     // Calls that returned images fold into one group, with every image in its grid, until a reply or another call comes between them.
     var images: [Entry] = []
     var linked: Set<String> = []
+    // The file the last edit changed and the element count after it, so an edit to the same file with nothing listed between leaves out its name.
+    var lastEdit: (path: URL, count: Int)?
     let folder = context.folder ?? URL(filePath: "/")
 
     func add(_ elements: () -> Void) {
@@ -107,7 +109,10 @@ extension TranscriptBuilder {
 
         if let patch = patchLines(call.output), !patch.isEmpty {
           flush()
-          add { edit(call, patch: patch, into: &built, folder: folder, context: context) }
+          let path = toolPath(call.name, input: call.input).map { FilePaths.resolve($0, in: folder).standardizedFileURL }
+          let continues = path != nil && lastEdit?.path == path && lastEdit?.count == built.elements.count
+          add { edit(call, path: path, continues: continues, into: &built, context: context) }
+          lastEdit = path.map { ($0, built.elements.count) }
         } else if call.name == ViewerItems.sendFileToolName {
           flush()
           add { single(.sentFile(id: id, call: call), into: &built, context: context) }
@@ -140,22 +145,19 @@ extension TranscriptBuilder {
     return built
   }
 
-  /// An edit as a card: its row, which says "deleted" for a file that is gone and otherwise links the file at its first changed line, and
-  /// its diff under it while open, which it is until the user closes it.
-  private func edit(_ call: ToolCall, patch: [String], into built: inout BuiltTurn, folder: URL, context: Context) {
-    var row = row(id: call.id, name: call.name, input: call.input, call: call, context: context)
-    row.isExpanded = !toggled.contains(call.id)
+  /// An edit's diff under the file's name, which links the file at its first changed line while it exists and gives the lines added and
+  /// removed. An edit that `continues` the one just before it, to the same file, leaves the name out.
+  private func edit(_ call: ToolCall, path: URL?, continues: Bool, into built: inout BuiltTurn, context: Context) {
+    let row = row(id: call.id, name: call.name, input: call.input, call: call, context: context)
+    let line = call.output?["structuredPatch"]?.array?.first?["newStart"]?.int ?? 1
+    let link = path.flatMap { fileExists($0) ? URL(filePath: $0.path + ":\(line)") : nil }
+    let detail = toolDetail(id: call.id, name: call.name, input: call.input, call: call).map { block -> DetailBlock in
+      guard case .diff(let lines, let file, _, _, _) = block else { return block }
 
-    if let path = toolPath(call.name, input: call.input).map({ FilePaths.resolve($0, in: folder) }) {
-      let line = call.output?["structuredPatch"]?.array?.first?["newStart"]?.int ?? 1
-
-      if fileExists(path) { row.link = URL(filePath: path.path + ":\(line)") } else { row.note = deletedNote }
+      return .diff(lines, file: continues ? nil : file, link: link, added: row.added, removed: row.removed)
     }
 
-    let detail = row.isExpanded ? toolDetail(id: call.id, name: call.name, input: call.input, call: call) : []
-    built.elements.append(TranscriptElement(id: call.id, kind: .tool(row), box: BoxSlot(isFirst: true, isLast: detail.isEmpty)))
-
-    if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(call.id)/detail", kind: .detail(detail), spacing: 0, box: BoxSlot(isLast: true))) }
+    built.elements.append(TranscriptElement(id: call.id, kind: .detail(detail)))
   }
 
   /// The first line of the turn's prompt, the command a user ran, or how a turn something else started reads.
