@@ -113,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Task { [workspace] in
       let directory = workspace.desktopSessionsDirectory
 
-      for await _ in treeChanges(in: directory.deletingLastPathComponent().deletingLastPathComponent(), matching: directory) {
+      for await _ in treeChanges(in: directory, matching: directory) {
         await workspace.readDesktop()
       }
     }
