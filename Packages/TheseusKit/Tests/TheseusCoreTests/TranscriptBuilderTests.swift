@@ -399,6 +399,21 @@ struct TranscriptBuilderTests {
     #expect(details()[2] == [.command("$ seq 40"), .output(output, language: "output"), .less(id: "t3/more")])
   }
 
+  @Test func keptRowsFollowTheirCallsResult() throws {
+    let running = [prompt("Go"), call("t1", "Bash", ["command": "seq 2"])]
+    var builder = makeBuilder()
+    builder.level = .everything
+
+    func details(_ frames: [JSONValue]) throws -> [[DetailBlock]] {
+      builder.elements(for: TranscriptInput(transcript: try transcript(frames), isLive: true)).compactMap { element in
+        if case .detail(let blocks) = element.kind { blocks } else { nil }
+      }
+    }
+
+    #expect(try details(running) == [[.command("$ seq 2")]])
+    #expect(try details(running + [returned("t1", "1\n2")]) == [[.command("$ seq 2"), .output("1\n2", language: "output")]])
+  }
+
   @Test func streamedBlocksKeepTheirPlaceWhenTheirFrameArrives() throws {
     let frames = [prompt("Go"), said("First.")]
     var builder = makeBuilder()

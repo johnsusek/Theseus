@@ -8,6 +8,19 @@ extension TranscriptBuilder {
 
   /// What an expanded row shows: Bash's command and output, an edit's patch, anything else's result text.
   func toolDetail(id: String, name: String, input: JSONValue, call: ToolCall?) -> [DetailBlock] {
+    // A streaming call's input still grows, so only a call with its frame is kept.
+    guard let call else { return buildDetail(id: id, name: name, input: input, call: nil) }
+
+    let key = CallCache.DetailKey(call: CallCache.CallState(call), isUnfolded: unfolded.contains(id))
+
+    if let kept = calls.details[id], kept.key == key { return kept.detail }
+
+    let detail = buildDetail(id: id, name: name, input: input, call: call)
+    calls.details[id] = (key, detail)
+    return detail
+  }
+
+  private func buildDetail(id: String, name: String, input: JSONValue, call: ToolCall?) -> [DetailBlock] {
     var blocks: [DetailBlock] = []
     // The CLI's display leaves out the sandbox's report of denied access, which is for Claude.
     var result = call?.result.map { $0.text.replacing(/<sandbox_violations>[\s\S]*?<\/sandbox_violations>/, with: "").trimmingCharacters(in: .newlines).unwrappingOutput } ?? ""

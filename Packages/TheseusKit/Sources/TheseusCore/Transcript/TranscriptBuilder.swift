@@ -31,13 +31,17 @@ public struct TranscriptBuilder {
 
   private var cache: [Int: CachedTurn] = [:]
   private var tail: Tail?
+  /// Built rows and details by call, so the running turn, rebuilt every frame, redoes only calls whose state moved.
+  let calls = CallCache()
 
   public mutating func discardCache() {
     cache = [:]
     tail = nil
+    calls.rows = [:]
+    calls.details = [:]
   }
 
-  private struct AgentState: Equatable {
+  struct AgentState: Equatable {
     var status: ClaudeTask.Status
     /// A background agent runs on only while the session's process does.
     var isLive: Bool
@@ -204,7 +208,7 @@ public struct TranscriptBuilder {
     return elements
   }
 
-  private func agentState(_ task: ClaudeTask?, isLive: Bool) -> AgentState? {
+  func agentState(_ task: ClaudeTask?, isLive: Bool) -> AgentState? {
     task.map { AgentState(status: $0.status, isLive: isLive, usage: $0.usage, summary: $0.summary) }
   }
 

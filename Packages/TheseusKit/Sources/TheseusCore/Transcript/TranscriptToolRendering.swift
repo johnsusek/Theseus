@@ -182,6 +182,19 @@ extension TranscriptBuilder {
   }
 
   func row(id: String, name: String, input: JSONValue, call: ToolCall?, context: Context) -> ToolRow {
+    guard let call else { return buildRow(id: id, name: name, input: input, call: nil, context: context) }
+
+    let isPending = context.pending.contains { $0.toolUseId == id }
+    let key = CallCache.RowKey(call: CallCache.CallState(call), level: level, isOpen: isOpen(id), isPending: isPending, isRunning: context.layout.isRunning, agent: agentState(context.agents[id], isLive: context.isLive))
+
+    if let kept = calls.rows[id], kept.key == key { return kept.row }
+
+    let row = buildRow(id: id, name: name, input: input, call: call, context: context)
+    calls.rows[id] = (key, row)
+    return row
+  }
+
+  private func buildRow(id: String, name: String, input: JSONValue, call: ToolCall?, context: Context) -> ToolRow {
     let names = phraseNames(name, input: input)
     let phrase = toolPhrase(for: names.count == 1 ? names[0] : name)
     var target = toolTarget(name, input: input)
