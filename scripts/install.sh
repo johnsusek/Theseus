@@ -43,4 +43,13 @@ done
 "$lsregister" -f "$installed"
 /usr/bin/pluginkit -a "$installed/$widget"
 
+# launchd keeps the trigger agent running from the old binary, so restart it onto the new one. Before Theseus first registers it there is nothing to restart.
+agent="gui/$(id -u)/net.johnsolo.Theseus.agent"
+
+if launchctl print "$agent" >/dev/null 2>&1; then
+  launchctl kickstart -k "$agent"
+else
+  echo "trigger agent not registered yet, launch Theseus to register it"
+fi
+
 echo "installed $installed"
