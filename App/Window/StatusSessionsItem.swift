@@ -51,10 +51,11 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
     let badge = host.app.statusBadge
     let count = badge.count
     let summary = String(localized: .toolbarStatusSessionsCount(count: count))
-    let symbol = NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: summary)
+    let active = badge.isDone || badge.isRunning
+    let symbol = NSImage(systemSymbolName: active ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right", accessibilityDescription: summary)
     item.image = symbol
 
-    // The left bubble is the palette's secondary layer: accent when a conversation finished unread, gray while one runs.
+    // Filled while a conversation runs or finished unread. The left bubble is the palette's secondary layer: accent when unread, gray while running.
     if badge.isDone {
       item.image = symbol?.withSymbolConfiguration(.init(paletteColors: [.labelColor, .controlAccentColor]))
     } else if badge.isRunning {
