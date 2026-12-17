@@ -8,7 +8,7 @@ import Foundation
 public final class Workspace {
   /// In no particular order.
   public private(set) var projects: [Project] = []
-  /// Transcripts that failed to read on the last `reload`.
+  /// Transcripts that failed to read, and project folders that failed to list, on the last `reload`.
   public private(set) var unreadable: [URL] = []
   /// The account's plan limits, as the live session that read them last reported.
   public private(set) var planUsage: PlanUsage?
@@ -83,8 +83,8 @@ public final class Workspace {
   public func reload() async throws {
     records = FileManager.default.fileExists(atPath: recordsURL.path) ? try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: recordsURL)) : [:]
     let known = Set(sessionsById.keys)
-    let (summaries, agents, unreadable, onDisk) = try await Self.scan(projectsDirectory)
-    self.unreadable = unreadable
+    let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory)
+    self.unreadable = unreadable + unlisted
     // Ownership reconciliation can add a session whose transcript appeared after the scan listed the folders; it stays, with its record.
     let added = Set(sessionsById.keys).subtracting(known)
 
@@ -100,13 +100,19 @@ public final class Workspace {
       apply(found)
     }
 
-    // A session started here has no transcript until its first turn, so live ones stay until `close` drops them.
-    sessionsById = sessionsById.filter { seen.contains($0.key) || added.contains($0.key) || $0.value.live != nil }
+    // A session started here has no transcript until its first turn, so live ones stay until `close` drops them. Sessions in a folder
+    // that failed to list stay too, since their transcripts may still be there.
+    let folders = Set(unlisted.map(\.standardizedFileURL))
+    sessionsById = sessionsById.filter { entry in
+      let inUnlisted = entry.value.transcriptFile.map { folders.contains($0.deletingLastPathComponent().standardizedFileURL) } ?? false
+      return seen.contains(entry.key) || added.contains(entry.key) || entry.value.live != nil || inUnlisted
+    }
 
     // A session that was given settings and then never ran, in an app that quit without closing it, left a record and no transcript.
+    // Records are pruned only after a scan that listed every folder, or a read failure would drop them for good.
     let kept = records.filter { onDisk.contains($0.key) || seen.contains($0.key) || added.contains($0.key) || sessionsById[$0.key]?.live != nil }
 
-    if kept.count < records.count {
+    if unlisted.isEmpty, kept.count < records.count {
       records = kept
       try save()
     }
@@ -687,15 +693,22 @@ public final class Workspace {
   }
 
   @concurrent
-  /// The readable transcripts, their subagents, the ones that failed to read, and the id of every transcript file, readable or not.
-  private static func scan(_ directory: URL) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>) {
+  /// The readable transcripts, their subagents, the ones that failed to read, the id of every transcript file, readable or not, and the
+  /// project folders that failed to list.
+  private static func scan(_ directory: URL) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>, [URL]) {
     let files = FileManager.default
-    let transcripts = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles).flatMap { folder in
+    var unlisted: [URL] = []
+    var transcripts: [URL] = []
+
+    for folder in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) {
+      var isFolder: ObjCBool = false
+      guard files.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else { continue }
+
       do {
-        return try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "jsonl" }
+        transcripts += try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "jsonl" }
       } catch {
         log.error("Project \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-        return []
+        unlisted.append(folder)
       }
     }
 
@@ -720,7 +733,7 @@ public final class Workspace {
         }
       }
 
-      return (summaries, agents, unreadable, Set(transcripts.map { $0.deletingPathExtension().lastPathComponent }))
+      return (summaries, agents, unreadable, Set(transcripts.map { $0.deletingPathExtension().lastPathComponent }), unlisted)
     }
   }
 }

@@ -465,6 +465,30 @@ struct WorkspaceTests {
     #expect(third.session("a")?.isPinned == false)
   }
 
+  @Test func recordsSurviveAFolderThatFailsToList() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    let folder = projectsDirectory.appending(path: "-tmp-repo")
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let session = try #require(workspace.session("a"))
+    try workspace.rename(session, to: "Mine")
+    try workspace.setPinned(session, true)
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
+    try await workspace.reload()
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+    #expect(workspace.unreadable.map(\.lastPathComponent) == ["-tmp-repo"])
+
+    let restored = try makeWorkspace()
+    try await restored.reload()
+    let reloaded = try #require(restored.session("a"))
+    #expect(reloaded.title == "Mine")
+    #expect(reloaded.isPinned)
+    #expect(restored.unreadable.isEmpty)
+  }
+
   @Test func subsessionLinksToParentAndRuns() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
