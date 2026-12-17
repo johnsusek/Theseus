@@ -170,31 +170,28 @@ final class SidebarContainer: NSViewController {
     keepCurrent(self) { $0.followTriggers() }
   }
 
-  /// Draws `kind`'s segment symbol, filled and tinted as given; no color keeps the plain template look.
-  private func mark(_ kind: SidebarKind, filled: Bool, color: NSColor?) {
-    var image = NSImage(systemSymbolName: filled ? kind.symbol + ".fill" : kind.symbol, accessibilityDescription: kind.title)
+  /// Draws `kind`'s segment symbol tinted as given; no color keeps the plain template look.
+  private func mark(_ kind: SidebarKind, color: NSColor?) {
+    var image = NSImage(systemSymbolName: kind.symbol, accessibilityDescription: kind.title)
 
     if let color { image = image?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [color])) }
 
     picker.setImage(image, forSegment: kind.rawValue)
   }
 
-  /// Run is green while the project has servers or tasks, filled while one is running.
+  /// Run is green while the project has servers or tasks.
   private func followServers() {
-    let entries = servers.servers.entries
-    mark(.run, filled: entries.contains(where: \.isRunning), color: entries.isEmpty ? nil : .systemGreen)
+    mark(.run, color: servers.servers.entries.isEmpty ? nil : .systemGreen)
   }
 
-  /// Files is filled teal while git has any change in the project.
+  /// Files is teal while git has any change in the project.
   private func followFiles() {
-    let changed = !files.git.paths.isEmpty
-    mark(.files, filled: changed, color: changed ? .systemTeal : nil)
+    mark(.files, color: files.git.paths.isEmpty ? nil : .systemTeal)
   }
 
-  /// Triggers is yellow while the project has any, filled while one is approved and on a schedule.
+  /// Triggers is yellow while the project has any.
   private func followTriggers() {
-    let items = triggerItems()
-    mark(.triggers, filled: items.contains { $0.state == .approved && $0.next != nil }, color: items.isEmpty ? nil : .systemYellow)
+    mark(.triggers, color: triggerItems().isEmpty ? nil : .systemYellow)
   }
 
   private func list(for kind: SidebarKind) -> NSViewController {
