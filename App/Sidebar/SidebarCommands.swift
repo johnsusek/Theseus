@@ -184,7 +184,7 @@ extension ProjectWindowController: NSMenuItemValidation {
 
   /// Conversation > Pin and the lists' context menus: pins conversations, or the files, artifacts, triggers, servers and tasks selected.
   @objc func togglePinned(_ sender: Any?) {
-    if let links = commandLinks(sender) { return app.linkStore.togglePin(links) }
+    if let links = commandLinks(sender) { return perform(String(localized: .sidebarPinFailed)) { try app.linkStore.togglePin(links) } }
 
     toggleFlag(sender, \.isPinned, failure: String(localized: .sidebarPinFailed), set: app.workspace.setPinned)
   }

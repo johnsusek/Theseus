@@ -43,7 +43,12 @@ public final class LinkStore {
     // A move found while reading is saved quietly; the lists reading it already show the new place.
     if moved {
       pins[key] = links
-      save()
+
+      do {
+        try save(pins)
+      } catch {
+        log.error("Could not save the pins to \(self.file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      }
     }
 
     return present
@@ -51,35 +56,32 @@ public final class LinkStore {
 
   public func isPinned(_ link: ItemLink) -> Bool { pins[link.project]?.contains { $0.id == link.id } == true }
 
-  /// Pins every link, or unpins them all when each is pinned already.
-  public func togglePin(_ links: [ItemLink]) {
+  /// Pins every link, or unpins them all when each is pinned already. The change is kept only once it is saved.
+  public func togglePin(_ links: [ItemLink]) throws {
     guard !links.isEmpty else { return }
 
     let pinning = !links.allSatisfy(isPinned)
+    var proposed = pins
 
     for link in links {
-      var listed = pins[link.project] ?? []
+      var listed = proposed[link.project] ?? []
 
       if pinning, !listed.contains(where: { $0.id == link.id }) { listed.append(link) }
 
       if !pinning { listed.removeAll { $0.id == link.id } }
 
-      pins[link.project] = listed.isEmpty ? nil : listed
+      proposed[link.project] = listed.isEmpty ? nil : listed
     }
 
-    save()
+    try save(proposed)
+    pins = proposed
     NotificationCenter.default.post(name: Self.pinsChanged, object: self)
   }
 
-  private func save() {
+  private func save(_ proposed: [String: [ItemLink]]) throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-
-    do {
-      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try encoder.encode(pins).write(to: file, options: .atomic)
-    } catch {
-      log.error("Could not save the pins to \(self.file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-    }
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try encoder.encode(proposed).write(to: file, options: .atomic)
   }
 }
