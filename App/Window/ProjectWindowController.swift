@@ -13,6 +13,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private static let showsViewerKey = "ShowsViewer"
   private static let showsActivityKey = "ShowsActivity"
   private static let hidesJumpBarKey = "HidesJumpBar"
+  private static let hidesHistoryBarKey = "HidesHistoryBar"
   var project: URL { projectState.project }
   unowned let app: AppDelegate
   let isQuick: Bool
@@ -101,6 +102,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let jumpBar = split.slot.viewerSplit.jumpBar
     jumpBar.isHidden = UserDefaults.standard.bool(forKey: Self.hidesJumpBarKey)
     jumpBar.fill = { [unowned self, unowned jumpBar] segment in segment === jumpBar.project ? projectMenu() : sessionMenu() }
+    let historyBar = split.slot.viewerSplit.historyBar
+    historyBar.isHidden = UserDefaults.standard.bool(forKey: Self.hidesHistoryBarKey)
+    historyBar.onPick = { [unowned self] session in app.showConversation(session, in: self) }
+    historyBar.menuItems = { [unowned self] session in conversationMenuItems([session]) }
 
     if let container = state.container {
       wireLists(container)
@@ -642,6 +647,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     chrome?.title.show(title: conversation, subtitle: projectName)
     split.slot.viewerSplit.jumpBar.show(project: projectName, icon: icon, session: conversation)
 
+    // The session on screen moves to the front; deleted sessions drop out.
+    let session = current?.session
+    var recent = projectState.recent.filter { $0 !== session && app.workspace.session($0.id) === $0 }
+    if let session { recent.insert(session, at: 0) }
+    projectState.recent = Array(recent.prefix(30))
+    split.slot.viewerSplit.historyBar.show(projectState.recent, current: session)
+
     if window?.title != conversation { window?.title = conversation }
 
     if window?.subtitle != projectName { window?.subtitle = projectName }
@@ -776,6 +788,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let jumpBar = split.slot.viewerSplit.jumpBar
     jumpBar.animator().isHidden.toggle()
     UserDefaults.standard.set(jumpBar.isHidden, forKey: Self.hidesJumpBarKey)
+  }
+
+  /// View > Show History Bar, under the jump bar. New windows take the last choice.
+  @objc func toggleHistoryBar(_ sender: Any?) {
+    let historyBar = split.slot.viewerSplit.historyBar
+    historyBar.animator().isHidden.toggle()
+    UserDefaults.standard.set(historyBar.isHidden, forKey: Self.hidesHistoryBarKey)
   }
 
   func windowDidChangeOcclusionState(_ notification: Notification) {

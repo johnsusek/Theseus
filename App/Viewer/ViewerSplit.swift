@@ -8,6 +8,7 @@ final class ViewerSplit: NSSplitViewController {
   let holder = NSView()
   let panel = ViewerPanel()
   let jumpBar = JumpBar()
+  let historyBar = HistoryBar()
   /// The conversation and the Activity panel, as the conversation's item.
   let activity: ActivitySplit
   private let conversationItem: NSSplitViewItem
@@ -32,9 +33,10 @@ final class ViewerSplit: NSSplitViewController {
     super.init(nibName: nil, bundle: nil)
     conversationItem.canCollapseFromWindowResize = false
     conversationItem.addTopAlignedAccessoryViewController(jumpBar)
+    conversationItem.addTopAlignedAccessoryViewController(historyBar)
     viewerItem.minimumThickness = 320
-    // Above the Activity inspector's 261, so dragging the Activity divider resizes the panel instead of sliding the Viewer's.
-    viewerItem.holdingPriority = .defaultLow + 12
+    // Above the Activity panel's, so dragging the Activity divider resizes the panel instead of sliding the Viewer's.
+    viewerItem.holdingPriority = .defaultLow + 20
     viewerItem.canCollapse = true
     viewerItem.canCollapseFromWindowResize = true
     viewerItem.isCollapsed = true

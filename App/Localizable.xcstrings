@@ -1849,6 +1849,17 @@
         }
       }
     },
+    "menu.view.hideHistoryBar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide History Bar"
+          }
+        }
+      }
+    },
     "menu.view.hideActivity": {
       "extractionState": "manual",
       "localizations": {
@@ -1966,6 +1977,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Jump Bar"
+          }
+        }
+      }
+    },
+    "menu.view.showHistoryBar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show History Bar"
           }
         }
       }

@@ -379,36 +379,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       return
     }
 
-    let selected = outline.isRowSelected(row) ? selectedSessions : [session]
-    let openItem = menu.addItem(withTitle: String(localized: .menuConversationOpenInNewWindow), action: #selector(ProjectWindowController.openInNewWindow(_:)), keyEquivalent: "")
-    openItem.target = commandTarget
-    openItem.representedObject = selected
-    menu.addItem(.separator())
-
-    for (title, action) in [
-      (String(localized: .menuConversationMarkAsRead), #selector(ProjectWindowController.markSessionsRead(_:))),
-      (String(localized: .menuConversationPin), #selector(ProjectWindowController.togglePinned(_:))),
-      (String(localized: .menuConversationRename), #selector(ProjectWindowController.renameSession(_:))),
-      (String(localized: .menuConversationArchive), #selector(ProjectWindowController.toggleArchived(_:)))
-    ] {
-      let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
-      item.target = commandTarget
-      item.representedObject = selected
-      item.showMenuBarShortcut()
-    }
-
-    if let folderItems = host?.folderMenuItems(selected), !folderItems.isEmpty {
-      let move = menu.addItem(withTitle: String(localized: .menuConversationMoveToFolder), action: nil, keyEquivalent: "")
-      move.submenu = NSMenu()
-      move.submenu?.items = folderItems
-    }
-
-    guard selected.contains(where: { $0.agent != nil }) else { return }
-
-    menu.addItem(.separator())
-    let stop = menu.addItem(withTitle: String(localized: .agentsStop), action: #selector(ProjectWindowController.stopAgents(_:)), keyEquivalent: "")
-    stop.target = commandTarget
-    stop.representedObject = selected
+    menu.items = host?.conversationMenuItems(outline.isRowSelected(row) ? selectedSessions : [session]) ?? []
   }
 
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {

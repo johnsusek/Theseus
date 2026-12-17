@@ -403,6 +403,41 @@ extension ProjectWindowController: NSMenuItemValidation {
     return items + [.separator(), new]
   }
 
+  /// A conversation context menu's items for `sessions`, shared by the sidebar and the history bar.
+  func conversationMenuItems(_ sessions: [Session]) -> [NSMenuItem] {
+    let item = { (title: String, action: Selector) in
+      let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+      item.target = self
+      item.representedObject = sessions
+      return item
+    }
+    var items = [item(String(localized: .menuConversationOpenInNewWindow), #selector(openInNewWindow(_:))), .separator()]
+
+    for (title, action) in [
+      (String(localized: .menuConversationMarkAsRead), #selector(markSessionsRead(_:))),
+      (String(localized: .menuConversationPin), #selector(togglePinned(_:))),
+      (String(localized: .menuConversationRename), #selector(renameSession(_:))),
+      (String(localized: .menuConversationArchive), #selector(toggleArchived(_:)))
+    ] {
+      let row = item(title, action)
+      row.showMenuBarShortcut()
+      items.append(row)
+    }
+
+    let folderItems = folderMenuItems(sessions)
+
+    if !folderItems.isEmpty {
+      let move = NSMenuItem(title: String(localized: .menuConversationMoveToFolder), action: nil, keyEquivalent: "")
+      move.submenu = NSMenu()
+      move.submenu?.items = folderItems
+      items.append(move)
+    }
+
+    guard sessions.contains(where: { $0.agent != nil }) else { return items }
+
+    return items + [.separator(), item(String(localized: .agentsStop), #selector(stopAgents(_:)))]
+  }
+
   /// Stops the selected running subagents owned by this app.
   @objc func stopAgents(_ sender: Any?) {
     let agents = stoppableAgents(commandSessions(sender))
@@ -469,6 +504,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       menuItem.title = String(localized: showsActivity ? .menuViewHideActivity : .menuViewShowActivity)
       return !isQuick
     case #selector(toggleJumpBar(_:)): menuItem.title = String(localized: split.slot.viewerSplit.jumpBar.isHidden ? .menuViewShowJumpBar : .menuViewHideJumpBar)
+    case #selector(toggleHistoryBar(_:)): menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
     case #selector(openInNewWindow(_:)):
       let sessions = commandSessions(menuItem)
       menuItem.title = String(localized: sessions.count > 1 ? .menuConversationOpenInNewWindows : .menuConversationOpenInNewWindow)

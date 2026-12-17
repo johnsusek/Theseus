@@ -15,6 +15,9 @@ final class ProjectWindowState {
   /// Conversations that left the forward history with unsaved Viewer edits.
   var drafts: [ConversationController] = []
   var conversations: [ConversationController] { history.unique + drafts }
+  /// The sessions the window has shown, most recently on screen first, for the history bar.
+  /// Ignored, because the jump bar's observer writes it while it watches the window's state.
+  @ObservationIgnored var recent: [Session] = []
 
   init(project: URL, servers: WindowServers, discovery: ProjectFiles?, pins: LinkStore) {
     self.project = project
