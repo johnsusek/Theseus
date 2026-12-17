@@ -566,7 +566,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     content.subtitle = server.project.lastPathComponent
     content.body = server.menuStatus(now: .now) ?? ""
     content.sound = .default
-    content.userInfo = ["project": server.project.path]
+    content.userInfo = ["project": server.project.path, "server": server.job.name, "isTask": server.job.isTask]
 
     Task {
       let center = UNUserNotificationCenter.current()
@@ -585,6 +585,8 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     let id = userInfo["session"] as? String
     let project = userInfo["project"] as? String
     let trigger = userInfo["trigger"] as? String
+    let server = userInfo["server"] as? String
+    let isTask = userInfo["isTask"] as? Bool ?? false
     let action = response.actionIdentifier
     let reply = (response as? UNTextInputNotificationResponse)?.userText
 
@@ -601,9 +603,14 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         return showProject(at: URL(filePath: project, directoryHint: .isDirectory)).approveTrigger(at: trigger)
       }
 
-      if let project, let host = window(for: URL(filePath: project, directoryHint: .isDirectory)) {
+      // A server's window may have closed since, so the project opens again on the run that failed.
+      if let project {
         NSApp.activate()
-        return host.bringForward()
+        let host = showProject(at: URL(filePath: project, directoryHint: .isDirectory))
+
+        if let server { host.servers.panel?.showLog(isTask ? .task(server) : .server(server)) }
+
+        return
       }
 
       guard let id, let session = workspace.session(id) else { return }
