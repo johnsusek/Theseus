@@ -279,6 +279,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     keepCurrent(item) { [weak host] item in
       guard let host else { return }
 
+      _ = WindowOrder.shared.revision
       let listed = NSApp.orderedWindows.compactMap { $0.windowController as? ProjectWindowController }.map(\.listedSessions)
       let hasNext = listed.contains { $0.contains { $0.activityState == .waiting || $0.isUnread } }
       let waiting = listed.contains { $0.contains { $0.activityState == .waiting } }
