@@ -1,7 +1,6 @@
 import AppKit
-import QuartzCore
 
-/// Manages the transcript's position while the text grows and the reader scrolls.
+/// Manages the transcript's position while the text grows, the column changes width and the reader scrolls.
 final class TranscriptScrollView: NSScrollView {
   /// The reader's place: following the end, or at a line, named by its first character, with the view's top `below` that line's.
   enum Position {
@@ -12,19 +11,12 @@ final class TranscriptScrollView: NSScrollView {
   private let textView: TranscriptTextView
   private let clip = TranscriptClipView()
   private(set) var isPinned = true {
-    didSet {
-      clip.holdsPlace = isPinned
-      showJumpButton()
-    }
+    didSet { showJumpButton() }
   }
   /// Floats over the bottom right corner while the reader is scrolled up, as in Xcode's console.
   private let jumpButton = NSButton(image: NSImage(systemSymbolName: "chevron.down", accessibilityDescription: String(localized: .transcriptScrollToBottom)) ?? NSImage(), target: nil, action: nil)
   /// While the view scrolls itself to the end or to a kept place, which is not the reader scrolling.
   private var isPlacing = false
-  private var glide: CADisplayLink?
-  private var glideTime: CFTimeInterval = 0
-  /// A move above the last origin while gliding means the reader scrolled up.
-  private var glideOrigin: CGFloat = 0
   private var clipSize = NSSize.zero
   var onDocumentResize: () -> Void = {}
 
@@ -62,10 +54,10 @@ final class TranscriptScrollView: NSScrollView {
     jumpButton.frame = NSRect(origin: NSPoint(x: bounds.width - 20 - size.width, y: y), size: size)
   }
 
-  override func viewDidMoveToWindow() {
-    super.viewDidMoveToWindow()
+  override func setFrameSize(_ newSize: NSSize) {
+    guard newSize.width != frame.width else { return super.setFrameSize(newSize) }
 
-    if window == nil { endGlide() }
+    keepingReadingLine { super.setFrameSize(newSize) }
   }
 
   // Closing Find leaves a caret in place of the selected match.
@@ -84,51 +76,48 @@ final class TranscriptScrollView: NSScrollView {
     if isPinned { scrollToBottom() }
   }
 
-  func suspendPosition() -> Position {
-    endGlide()
-    guard !isPinned, let layout = textView.textLayoutManager, let content = textView.textContentStorage,
-          let start = layout.textViewportLayoutController.viewportRange?.location, let fragment = layout.textLayoutFragment(for: start) else { return .end }
+  /// The line at the top of the view, below the toolbar, or the end while following it.
+  var position: Position {
+    guard !isPinned, let layout = textView.textLayoutManager, let content = textView.textContentStorage else { return .end }
 
-    let offset = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
-    return .line(offset: offset, below: clip.bounds.minY - textView.textContainerOrigin.y - fragment.layoutFragmentFrame.minY)
+    let top = clip.bounds.minY + contentInsets.top - textView.textContainerOrigin.y
+    guard let fragment = layout.textLayoutFragment(for: CGPoint(x: 0, y: max(0, top))) else { return .end }
+
+    let frame = fragment.layoutFragmentFrame
+    let line = fragment.textLineFragments.first { frame.minY + $0.typographicBounds.maxY > top } ?? fragment.textLineFragments.last
+    let start = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location) + (line?.characterRange.location ?? 0)
+    return .line(offset: start, below: top - frame.minY - (line?.typographicBounds.minY ?? 0))
   }
 
-  /// TextKit 2 only estimates where text it has not laid out sits and how tall the document is, so a place kept as a distance from
-  /// the top comes back wrong. The line is found by its character and scrolled to, and laid out there, until it holds still.
   func restorePosition(_ position: Position) {
-    guard case .line(let offset, let below) = position, let layout = textView.textLayoutManager, let content = textView.textContentStorage,
-          let location = content.location(content.documentRange.location, offsetBy: offset) else { return followBottom() }
+    guard case .line(let offset, let below) = position else { return followBottom() }
 
-    endGlide()
     isPinned = false
-
-    for _ in 0..<8 {
-      var top: CGFloat?
-      layout.enumerateTextLayoutFragments(from: location, options: .ensuresLayout) { fragment in
-        top = fragment.layoutFragmentFrame.minY
-        return false
-      }
-      guard let top else { return followBottom() }
-
-      let origin = clip.constrainBoundsRect(NSRect(x: clip.bounds.minX, y: top + textView.textContainerOrigin.y + below, width: clip.bounds.width, height: clip.bounds.height)).minY
-      guard abs(clip.bounds.minY - origin) > 0.5 else { break }
-
-      scrollClip(to: origin)
-      layout.textViewportLayoutController.layoutViewport()
-    }
+    guard showLine(at: offset, below: below) else { return followBottom() }
 
     isPinned = clip.isAtBottom
   }
 
-  /// A click that changes the text holds the row in place after any current glide lands.
-  func beginPreservingPosition() {
-    if glide != nil {
-      endGlide()
-      scrollToBottom()
-    }
+  func keepingReadingLine(_ change: () -> Void) { keepingReadingLine(change, anchor: { $0 }, find: { $0 }) }
 
-    isPinned = false
+  /// Runs a change to the column's width and puts the line that was at the top back there once the text has wrapped again.
+  /// For a change that also edits the text, `anchor` names the line's first character in a way the edit keeps, and `find` turns that back into a character.
+  /// While the text wraps, TextKit 2 estimates it shorter and the clip moves up to the estimated end, which is not the reader scrolling there.
+  func keepingReadingLine<Anchor>(_ change: () -> Void, anchor: (Int) -> Anchor?, find: (Anchor) -> Int?) {
+    var kept: (anchor: Anchor, below: CGFloat)?
+
+    if case .line(let offset, let below) = position, let anchor = anchor(offset) { kept = (anchor, below) }
+
+    isPlacing = true
+    change()
+    isPlacing = false
+    guard let kept, let offset = find(kept.anchor) else { return }
+
+    showLine(at: offset, below: kept.below)
   }
+
+  /// A click that changes the text holds the row in place.
+  func beginPreservingPosition() { isPinned = false }
 
   func endPreservingPosition() {
     isPinned = clip.isAtBottom
@@ -140,7 +129,7 @@ final class TranscriptScrollView: NSScrollView {
     if wasEmpty {
       followBottom()
     } else {
-      follow()
+      scrollToBottom()
     }
   }
 
@@ -148,7 +137,6 @@ final class TranscriptScrollView: NSScrollView {
   /// Scroll and lay out again until the end holds still.
   func followBottom() {
     isPinned = true
-    endGlide()
 
     for _ in 0..<8 {
       guard abs(clip.bounds.minY - clip.bottomOrigin) > 0.5 else { return }
@@ -180,7 +168,35 @@ final class TranscriptScrollView: NSScrollView {
   @objc private func documentResized() {
     onDocumentResize()
 
-    if isPinned { follow() }
+    if isPinned { scrollToBottom() }
+  }
+
+  /// TextKit 2 only estimates where text it has not laid out sits and how tall the document is, so a place kept as a distance from
+  /// the top comes back wrong. The line is found by its character and scrolled to, and laid out there, until it holds still.
+  /// Returns false when the text has no such character.
+  @discardableResult private func showLine(at offset: Int, below: CGFloat) -> Bool {
+    guard let layout = textView.textLayoutManager, let content = textView.textContentStorage,
+          let location = content.location(content.documentRange.location, offsetBy: offset) else { return false }
+
+    for _ in 0..<8 {
+      var lineTop: CGFloat?
+      layout.enumerateTextLayoutFragments(from: location, options: .ensuresLayout) { fragment in
+        let within = offset - content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
+        let line = fragment.textLineFragments.last { $0.characterRange.location <= within }
+        lineTop = fragment.layoutFragmentFrame.minY + (line?.typographicBounds.minY ?? 0)
+        return false
+      }
+      guard let lineTop else { return false }
+
+      let proposed = NSRect(x: clip.bounds.minX, y: lineTop + below + textView.textContainerOrigin.y - contentInsets.top, width: clip.bounds.width, height: clip.bounds.height)
+      let origin = clip.constrainBoundsRect(proposed).minY
+      guard abs(clip.bounds.minY - origin) > 0.5 else { break }
+
+      scrollClip(to: origin)
+      layout.textViewportLayoutController.layoutViewport()
+    }
+
+    return true
   }
 
   private func scrollToBottom() {
@@ -205,68 +221,22 @@ final class TranscriptScrollView: NSScrollView {
     Task { [weak self] in self?.textView.textLayoutManager?.textViewportLayoutController.layoutViewport() }
   }
 
-  /// Glides the pinned view down to text added at the end. A long way, such as a session just shown, jumps.
-  private func follow() {
-    guard window != nil, !inLiveResize, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, clip.bottomOrigin - clip.bounds.minY < clip.bounds.height else {
-      endGlide()
-      return scrollToBottom()
-    }
-
-    guard glide == nil else { return }
-
-    glideTime = CACurrentMediaTime()
-    glideOrigin = clip.bounds.minY
-    glide = displayLink(target: self, selector: #selector(glideStep))
-    glide?.add(to: .main, forMode: .common)
-  }
-
-  /// Each frame covers part of the way left to the bottom, which keeps moving while text arrives, so the text slides up rather than stepping a line at a time.
-  @objc private func glideStep(_ link: CADisplayLink) {
-    guard isPinned else { return endGlide() }
-
-    let elapsed = link.timestamp - glideTime
-    let remaining = clip.bottomOrigin - clip.bounds.minY
-    glideTime = link.timestamp
-
-    if abs(remaining) > 0.5 {
-      let step = remaining < 0 ? remaining : remaining * (1 - exp(-elapsed / Self.glidePace))
-      glideOrigin = abs(remaining - step) < 0.5 ? clip.bottomOrigin : clip.bounds.minY + step
-      scrollClip(to: glideOrigin)
-    }
-
-    if abs(clip.bottomOrigin - clip.bounds.minY) <= 0.5 { endGlide() }
-  }
-
-  private func endGlide() {
-    guard let glide else { return }
-
-    glide.invalidate()
-    self.glide = nil
-    layoutViewportLater()
-  }
-
-  /// Seconds for the glide to cover about two thirds of the way left.
-  private static let glidePace = 0.12
-
-  /// A resize keeps the pin; any other move of the clip is a scroll, which sets it.
-  /// While gliding the view is short of the bottom on purpose, so only a move up lets go.
+  /// A resize keeps the pin; any other move of the clip is the reader scrolling, which sets it.
   @objc private func clipChanged() {
     if clip.bounds.size != clipSize {
       clipSize = clip.bounds.size
 
       if isPinned { scrollToBottom() }
     } else if !isPlacing {
-      isPinned = glide == nil ? clip.isAtBottom : clip.bounds.minY >= glideOrigin - 1
+      isPinned = clip.isAtBottom
     }
 
     showJumpButton()
   }
 }
 
-/// A short document rests against the clip's bottom. While following new text, the clip can hold its place during a glide.
+/// A short document rests against the clip's bottom.
 private final class TranscriptClipView: NSClipView {
-  var holdsPlace = true
-
   /// The end of the text, including its insets. The document frame fills the clip even when the text is shorter.
   private var documentBottom: CGFloat? {
     guard let textView = documentView as? TranscriptTextView else { return nil }
@@ -284,8 +254,7 @@ private final class TranscriptClipView: NSClipView {
     guard let documentBottom else { return rect }
 
     let bottom = documentBottom - rect.height
-    let top = min(-contentInsets.top, bottom, holdsPlace ? bounds.minY : .infinity)
-    rect.origin.y = min(max(proposedBounds.minY, top), bottom)
+    rect.origin.y = min(max(proposedBounds.minY, min(-contentInsets.top, bottom)), bottom)
     return rect
   }
 }

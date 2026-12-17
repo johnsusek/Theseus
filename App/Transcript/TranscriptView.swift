@@ -235,7 +235,7 @@ final class TranscriptView: NSView {
 
     let inset = NSSize(width: max(TranscriptStyle.columnMargin, floor((scrollView.contentSize.width - TranscriptStyle.columnWidth) / 2)), height: 20)
 
-    if textView.textContainerInset != inset { textView.textContainerInset = inset }
+    if textView.textContainerInset != inset { scrollView.keepingReadingLine { textView.textContainerInset = inset } }
 
     guard inLiveResize else { return fitColumn() }
 
@@ -302,7 +302,7 @@ final class TranscriptView: NSView {
   func suspend() {
     guard suspendedScroll == nil, let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
-    suspendedScroll = (scrollView.suspendPosition(), textView.selectedRanges)
+    suspendedScroll = (scrollView.position, textView.selectedRanges)
     input = TranscriptInput()
     builder.discardCache()
     text = TranscriptText()
@@ -376,7 +376,6 @@ final class TranscriptView: NSView {
     // The prompt can move or go; the next pointer move puts the buttons back.
     hoverPrompt(nil)
 
-    // A conversation just shown starts at its bottom; only text added to one already shown glides in.
     if keepsPosition {
       scrollView.endPreservingPosition()
     } else {
@@ -405,22 +404,29 @@ final class TranscriptView: NSView {
 
     renderer.columnWidth = width
 
-    content.performEditingTransaction {
-      text.rerender(having: .fitsColumn, in: storage) { renderer.attributedString(for: $0) }
+    // Tables render again at new lengths, so the line at the top is kept by its element rather than its place in the whole text.
+    scrollView.keepingReadingLine {
+      content.performEditingTransaction {
+        text.rerender(having: .fitsColumn, in: storage) { renderer.attributedString(for: $0) }
 
-      storage.enumerateAttribute(.bubbleWidth, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-        guard let textWidth = value as? CGFloat else { return }
+        storage.enumerateAttribute(.bubbleWidth, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+          guard let textWidth = value as? CGFloat else { return }
 
-        let indent = TranscriptStyle.bubbleIndent(textWidth: textWidth, columnWidth: width)
+          let indent = TranscriptStyle.bubbleIndent(textWidth: textWidth, columnWidth: width)
 
-        storage.enumerateAttribute(.paragraphStyle, in: range) { style, subrange, _ in
-          guard let style = (style as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle, style.headIndent != indent else { return }
+          storage.enumerateAttribute(.paragraphStyle, in: range) { style, subrange, _ in
+            guard let style = (style as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle, style.headIndent != indent else { return }
 
-          style.headIndent = indent
-          style.firstLineHeadIndent = indent
-          storage.addAttribute(.paragraphStyle, value: style, range: subrange)
+            style.headIndent = indent
+            style.firstLineHeadIndent = indent
+            storage.addAttribute(.paragraphStyle, value: style, range: subrange)
+          }
         }
       }
+    } anchor: { offset in
+      text.element(at: offset).flatMap { element in text.range(of: element.id, in: storage.length).map { (id: element.id, within: offset - $0.location) } }
+    } find: { anchor in
+      text.range(of: anchor.id, in: storage.length).map { $0.location + min(anchor.within, max($0.length - 1, 0)) }
     }
 
     hoverCode()
