@@ -148,7 +148,8 @@ public final class PreviewServers {
   @ObservationIgnored private var starting: [StartKey: Task<Run, any Error>] = [:]
   /// Callers waiting on another caller's startup, which keeps that startup going when its first caller is cancelled.
   @ObservationIgnored private var joiners: [StartKey: Int] = [:]
-  @ObservationIgnored private var watchers: [URL: [Task<Void, Never>]] = [:]
+  /// Each watched project's file watches and how many windows show it.
+  @ObservationIgnored private var watchers: [URL: (consumers: Int, tasks: [Task<Void, Never>])] = [:]
   @ObservationIgnored private let logs = FileManager.default.temporaryDirectory.appending(path: "Theseus-previews")
   /// Where each run of Theseus records the process groups it started.
   @ObservationIgnored private let records: URL
@@ -184,13 +185,17 @@ public final class PreviewServers {
     }
   }
 
-  /// Keeps `offers` current for the project, picking up edits by hand, by pulls and by the agent.
+  /// Keeps `offers` current for the project, picking up edits by hand, by pulls and by the agent, until each `watch` has its `unwatch`.
   public func watch(_ project: URL) {
     let key = project.standardizedFileURL
-    guard watchers[key] == nil else { return }
+
+    if watchers[key] != nil {
+      watchers[key]?.consumers += 1
+      return
+    }
 
     offers[key] = Self.offer(in: key)
-    watchers[key] = [Self.file(in: key), Self.tasksFile(in: key)].map { file in
+    let tasks = [Self.file(in: key), Self.tasksFile(in: key)].map { file in
       Task { [weak self] in
         for await _ in treeChanges(in: file.deletingLastPathComponent(), matching: file) {
           guard let self else { return }
@@ -200,6 +205,23 @@ public final class PreviewServers {
         }
       }
     }
+    watchers[key] = (1, tasks)
+  }
+
+  /// One consumer of the project left; the last one ends its file watches and drops its offer.
+  public func unwatch(_ project: URL) {
+    let key = project.standardizedFileURL
+    guard let watcher = watchers[key] else { return }
+
+    if watcher.consumers > 1 {
+      watchers[key]?.consumers -= 1
+      return
+    }
+
+    for task in watcher.tasks { task.cancel() }
+
+    watchers[key] = nil
+    offers[key] = nil
   }
 
   /// A project with neither file offers nothing, and that is no problem.

@@ -58,6 +58,33 @@ import TheseusCore
     #expect(configurations[0].directory(in: folder).path == folder.appending(path: "site").resolvingSymlinksInPath().path)
   }
 
+  @Test func theLastUnwatchReleasesTheProjectsStreams() async throws {
+    let folder = try project(#"{"version": "0.0.1", "configurations": [{"name": "dev", "runtimeExecutable": "npm"}]}"#)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let runner = PreviewServers(records: records())
+    let before = openTreeStreams.withLock { $0 }
+
+    runner.watch(folder)
+    runner.watch(folder)
+    try await waitFor { openTreeStreams.withLock { $0 } == before + 2 }
+
+    runner.unwatch(folder)
+    #expect(runner.offers[folder.standardizedFileURL] != nil)
+
+    runner.unwatch(folder)
+    #expect(runner.offers[folder.standardizedFileURL] == nil)
+    try await waitFor { openTreeStreams.withLock { $0 } == before }
+  }
+
+  private func waitFor(_ condition: () -> Bool, limit: Duration = .seconds(5)) async throws {
+    let deadline = ContinuousClock.now + limit
+
+    while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(50)) }
+
+    #expect(condition())
+  }
+
   @Test func namesTheFileWhenItIsMissingOrBroken() throws {
     let missing = FileManager.default.temporaryDirectory.appending(path: "PreviewServerTests-none")
 

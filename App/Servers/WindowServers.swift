@@ -71,8 +71,18 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
     let key = project.standardizedFileURL
     guard key != self.project else { return }
 
+    if let previous = self.project { runner.unwatch(previous) }
+
     self.project = key
     runner.watch(key)
+  }
+
+  /// The window closed, so its project no longer needs watching for it.
+  func close() {
+    guard let project else { return }
+
+    runner.unwatch(project)
+    self.project = nil
   }
 
   func run(_ job: PreviewServers.JobID) -> PreviewServers.Run? { project.flatMap { runner.run(job, in: $0) } }

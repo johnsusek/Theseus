@@ -811,6 +811,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     for conversation in conversations { conversation.close() }
 
     app.closed(self)
+    servers.close()
     projectState.history = NavigationHistory()
     projectState.drafts.removeAll()
 
