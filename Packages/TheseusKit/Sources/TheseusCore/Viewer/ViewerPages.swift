@@ -51,9 +51,9 @@ public final class ViewerPages<Page: ViewerPage> {
     return true
   }
 
-  public func coolingCandidates(shown: Page?) -> [Page] {
+  public func coolingCandidates(shown: Page?, limit: Int = ViewerCooling.limit) -> [Page] {
     let pages = loaded.map { ViewerCooling.Page(id: $0.id, lastUsed: $0.lastUsed) }
-    let ids = ViewerCooling.pagesToCool(pages, shown: shown?.id, driven: driven)
+    let ids = ViewerCooling.pagesToCool(pages, shown: shown?.id, driven: driven, limit: limit)
 
     return ids.compactMap { page(withId: $0) }
   }

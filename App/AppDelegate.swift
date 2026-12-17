@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var linkStore = LinkStore(directory: workspace.recordsURL.deletingLastPathComponent())
   private(set) lazy var requestNotifications = RequestNotifications(workspace: workspace)
   let localArtifacts = LocalArtifacts()
+  let nativeBuilds = NativeArtifactBuilds()
   let triggers = Triggers()
   private var projectFiles: [String: ProjectFiles] = [:]
   #if DEBUG

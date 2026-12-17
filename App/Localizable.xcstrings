@@ -7540,6 +7540,72 @@
           }
         }
       }
+    },
+    "nativeArtifact.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artifact"
+          }
+        }
+      }
+    },
+    "nativeArtifact.buildFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build Failed"
+          }
+        }
+      }
+    },
+    "nativeArtifact.quit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Artifact Quit"
+          }
+        }
+      }
+    },
+    "nativeArtifact.cannotBuild": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Artifact Cannot Be Built"
+          }
+        }
+      }
+    },
+    "nativeArtifact.cannotRun": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Artifact Cannot Run"
+          }
+        }
+      }
+    },
+    "nativeArtifact.restart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

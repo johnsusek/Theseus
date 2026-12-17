@@ -145,6 +145,8 @@ extension Viewer: NSMenuItemValidation {
   @objc func reloadViewerPage(_ sender: Any?) {
     if isOnScreen, let selected, selected.kind == .file { return reload(selected.id) }
 
+    if let native = shownNative { return native.restart() }
+
     guard let webView = shownPage?.webView else {
       if let selected, selected.kind == .page { present(selected.id) }
 
@@ -190,6 +192,15 @@ extension Viewer: NSMenuItemValidation {
     }
 
     return entries + [.separator()] + menuItems(for: page.itemId)
+  }
+
+  /// A native artifact's context menu: Reload, then its item's menu.
+  func menuItems(for page: NativePage) -> [NSMenuItem] {
+    let reload = NSMenuItem(title: String(localized: .menuViewerReloadPage), action: #selector(reloadViewerPage(_:)), keyEquivalent: "")
+
+    reload.target = self
+    reload.showMenuBarShortcut()
+    return [reload, .separator()] + menuItems(for: page.itemId)
   }
 
   /// An item's context menu, the same on its tab, on its icon on the start page and on the item showing. A file's starts with the

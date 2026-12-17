@@ -7,6 +7,8 @@ import TheseusUI
 final class ViewerContent: NSView {
   enum Showing {
     case page(LivePage)
+    /// A native artifact, drawn by its helper.
+    case native(NativePage)
     /// A page that has gone cold while its Viewer is off screen. It loads again when the Viewer shows.
     case cold(ViewerItem)
     case file(URL)
@@ -19,6 +21,7 @@ final class ViewerContent: NSView {
   var menuItems: () -> [NSMenuItem] = { [] }
   private let placeholder = ViewerPlaceholder()
   private var pages: [LivePage] = []
+  private var natives: [NativePage] = []
   /// The view a swipe slides.
   private var swiping: SwipeSlide?
 
@@ -62,6 +65,8 @@ final class ViewerContent: NSView {
     for view in [home, placeholder] as [NSView] { view.frame = belowToolbar }
 
     for page in pages { fit(page) }
+
+    for native in natives { native.view.frame = belowToolbar }
   }
 
   /// A page fills the view and scrolls under the toolbar, or shows its emulated viewport below the toolbar, centered and scaled down
@@ -89,12 +94,27 @@ final class ViewerContent: NSView {
     page.webView.removeFromSuperview()
   }
 
+  /// A native artifact cannot draw under the toolbar, so its view starts below it.
+  func add(_ page: NativePage) {
+    natives.append(page)
+    page.view.isHidden = true
+    page.view.frame = belowToolbar
+    addSubview(page.view, positioned: .below, relativeTo: nil)
+  }
+
+  func remove(_ page: NativePage) {
+    natives.removeAll { $0 === page }
+    page.view.removeFromSuperview()
+  }
+
   func show(_ showing: Showing) {
     var shown: NSView = placeholder
 
     switch showing {
     case .page(let page):
       shown = page.webView
+    case .native(let page):
+      shown = page.view
     case .cold(let item):
       placeholder.show(symbol: "globe", title: item.label, detail: item.address)
     case .file(let url):

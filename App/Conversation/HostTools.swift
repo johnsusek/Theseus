@@ -68,13 +68,15 @@ enum HostTools {
         conversation.showInViewer(.file(url))
         return "Shown \(url.path) in the Viewer."
       },
-      tool("show_artifact", "Shows a folder as a local artifact in the Viewer at a stable artifact:// address; the folder needs an index.html, gets an artifact.webmanifest web app manifest naming it, and its pages read and write top-level JSON files through GET and PUT /_data/<name>.json and hear about file changes from the event stream /_data/events.", path) { [weak app] call, session in
+      tool("show_artifact", "Shows a folder as a local artifact in the Viewer at a stable artifact:// address and gives it an artifact.webmanifest web app manifest naming it: a web artifact has an index.html, whose pages read and write top-level JSON files through GET and PUT /_data/<name>.json and hear about file changes from the event stream /_data/events, and a native artifact has Swift files instead, one declaring `struct ArtifactView: View`, which are compiled against the macOS SDK alone, run live in the tab and built again on every save.", path) { [weak app] call, session in
         let folder = try existingFile(call, session)
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
         let artifact = try app.localArtifacts.open(folder)
         conversation.showInViewer(.page(artifact.url.absoluteString))
-        return "Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer."
+        let native = conversation.viewer.shownNative.map { " It is a native artifact, running in tab \($0.id)." } ?? ""
+
+        return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.\(native)")
       },
       tool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.") { [weak app] _, session in
         guard let viewer = app?.conversation(for: session)?.viewer else { throw ToolFailure("This conversation's window is closed.") }

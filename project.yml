@@ -130,8 +130,15 @@ targets:
         copy:
           destination: executables
       - target: TheseusWidgets
+      - target: ArtifactHost
+        embed: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
       - package: TheseusKit
         product: Triggers
+      - package: TheseusKit
+        product: ArtifactWire
       - package: SwiftTerm
         product: SwiftTerm
       - package: FolderKit
@@ -196,6 +203,27 @@ targets:
       base:
         PRODUCT_NAME: TheseusAgent
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.agent
+        SKIP_INSTALL: YES
+  # Runs one native artifact for a Viewer tab. It lives in Theseus.app/Contents/Helpers and is the only process that loads artifact code.
+  ArtifactHost:
+    type: tool
+    platform: macOS
+    sources:
+      - path: ArtifactHost
+        excludes:
+          - "*.entitlements"
+    dependencies:
+      - package: TheseusKit
+        product: ArtifactWire
+    # The builds it loads are signed ad hoc by the linker, which library validation refuses.
+    entitlements:
+      path: ArtifactHost/ArtifactHost.entitlements
+      properties:
+        com.apple.security.cs.disable-library-validation: true
+    settings:
+      base:
+        PRODUCT_NAME: ArtifactHost
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.artifact-host
         SKIP_INSTALL: YES
   WidgetViews:
     type: library.static

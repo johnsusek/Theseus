@@ -16,6 +16,7 @@ enum BrowserTools {
     - Clicks and keys reach the page as real input. Every action replies with what it changed on the page, so read the page again only when that is not enough.
     - There is no hover. An alert, confirm or prompt the page raises during a tool call is dismissed and named in the reply.
     - Put steps you can predict into one browser_batch.
+    - A native artifact is a folder of Swift files, one declaring `struct ArtifactView: View`, which show_artifact opens as a tab that runs the SwiftUI view live; it is compiled against the macOS SDK alone and built again on every save. These tools work on its tab: read_page, find and get_page_text read its accessibility elements, screenshot and zoom draw it, and clicks, keys, scrolls and form_input reach it as input, with coordinates in its points. A tool called right after an edit waits for the build, and its reply starts with the compiler's errors when the build failed. navigate, javascript_tool, read_network_requests and file_upload are for web tabs only.
     """
 
   enum Tool: String, CaseIterable {
@@ -40,6 +41,9 @@ enum BrowserTools {
     case tabsClose = "tabs_close"
     case browserBatch = "browser_batch"
   }
+
+  /// The tools that act on one tab, which a native artifact's tab answers in its own way.
+  static let tabTools: Set<Tool> = [.navigate, .readPage, .find, .getPageText, .computer, .formInput, .javascriptTool, .readConsoleMessages, .readNetworkRequests, .resizeWindow, .fileUpload]
 
   private struct Definition {
     var description: String

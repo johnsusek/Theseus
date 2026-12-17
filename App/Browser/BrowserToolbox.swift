@@ -34,6 +34,12 @@ final class BrowserToolbox {
       throw ToolFailure("The browser has no tool named \(name).")
     }
 
+    // A native artifact's tab takes the tools that act on a tab itself.
+    if BrowserTools.tabTools.contains(tool), let native = viewer.nativeTab(tabId) {
+      viewer.drive(native)
+      return try await native.run(tool, input)
+    }
+
     switch tool {
     case .previewStart:
       return try await startPreview(input, in: conversation, servers: app.previewServers)
@@ -67,7 +73,8 @@ final class BrowserToolbox {
     case .browserBatch:
       return try await batch(input["actions"]?.array ?? [])
     case .tabsContext:
-      let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" }
+      let natives = viewer.nativePages.loaded.map { "\($0.id)\($0 === viewer.shownNative ? " (in front)" : "")  \($0.artifact.manifest.name)  \($0.artifact.url.absoluteString) (native artifact)" }
+      let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + natives
       return HostToolResult("The Viewer is \(viewer.isOnScreen ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case .tabsCreate:
       let tab = viewer.openPage(isUsers: false)
@@ -78,11 +85,13 @@ final class BrowserToolbox {
 
       return HostToolResult("Opened tab \(tab.id). " + (try await load(address, in: tab, viewer: viewer)))
     case .tabsSelect:
-      viewer.bring(try viewer.livePages.page(tabId))
+      if let native = tabId.flatMap(viewer.nativePages.page(withId:)) { viewer.present(native.itemId) } else { viewer.bring(try viewer.livePages.page(tabId)) }
+
       viewer.show()
       return "Tab \(tabId ?? "") is in front."
     case .tabsClose:
-      viewer.close(try viewer.livePages.page(tabId))
+      if let native = tabId.flatMap(viewer.nativePages.page(withId:)) { viewer.closeTab(native.itemId) } else { viewer.close(try viewer.livePages.page(tabId)) }
+
       return "Closed tab \(tabId ?? "")."
     case .navigate:
       // The Viewer comes on screen with its first tab; after that the user decides whether it shows.

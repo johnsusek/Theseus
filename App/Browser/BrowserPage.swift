@@ -77,20 +77,24 @@ extension LivePage {
 
     let snapshot = try await webView.takeSnapshot(configuration: configuration)
     let fitted = min(scale, Self.widestPicture / max(snapshot.size.width, 1))
-    let size = NSSize(width: (snapshot.size.width * fitted).rounded(), height: (snapshot.size.height * fitted).rounded())
 
+    return (try Self.png(snapshot, at: NSSize(width: (snapshot.size.width * fitted).rounded(), height: (snapshot.size.height * fitted).rounded())), snapshot.size, fitted)
+  }
+
+  /// A picture drawn at `size`, one pixel per point, as the PNG a tool hands the model.
+  static func png(_ picture: NSImage, at size: NSSize) throws -> HostToolImage {
     guard size.width >= 1, size.height >= 1,
           let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-          let context = NSGraphicsContext(bitmapImageRep: bitmap) else { throw ToolFailure("The page has no size to draw.") }
+          let context = NSGraphicsContext(bitmapImageRep: bitmap) else { throw ToolFailure("There is nothing with a size to draw.") }
 
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = context
-    snapshot.draw(in: NSRect(origin: .zero, size: size))
+    picture.draw(in: NSRect(origin: .zero, size: size))
     NSGraphicsContext.restoreGraphicsState()
 
     guard let data = bitmap.representation(using: .png, properties: [:]) else { throw ToolFailure("The picture could not be made a PNG.") }
 
-    return (HostToolImage(data: data, mimeType: "image/png"), snapshot.size, fitted)
+    return HostToolImage(data: data, mimeType: "image/png")
   }
 }
 

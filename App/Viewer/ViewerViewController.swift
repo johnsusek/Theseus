@@ -113,6 +113,13 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     content.remove(page)
   }
 
+  func add(_ page: NativePage) {
+    loadViewIfNeeded()
+    content.add(page)
+  }
+
+  func remove(_ page: NativePage) { content.remove(page) }
+
   func stop() { content.file.stop() }
 
   /// Starts a swipe of what shows, with the start page under it when `toHome`.
@@ -193,6 +200,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     if let url = selected.fileURL { return .file(url) }
 
     if let page = viewer.shownPage { return .page(page) }
+
+    if let native = viewer.shownNative { return .native(native) }
 
     return .cold(selected)
   }
@@ -324,7 +333,13 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   func focusContent() {
     guard let viewer else { return }
 
-    if let page = viewer.shownPage { view.window?.makeFirstResponder(page.webView) } else if viewer.selected?.kind == .file { view.window?.makeFirstResponder(content.file.focusView) }
+    if let page = viewer.shownPage {
+      view.window?.makeFirstResponder(page.webView)
+    } else if let native = viewer.shownNative {
+      view.window?.makeFirstResponder(native.view)
+    } else if viewer.selected?.kind == .file {
+      view.window?.makeFirstResponder(content.file.focusView)
+    }
   }
 
   // MARK: Find
