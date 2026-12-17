@@ -18,23 +18,9 @@ final class TitleBreadcrumb: NSView {
     row.spacing = 0
     row.translatesAutoresizingMaskIntoConstraints = false
     addSubview(row)
-    NSLayoutConstraint.activate([row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor)])
-
-    // The combined breadcrumb keeps a minimum width and centers its row inside it.
-    if showsProject && showsSession {
-      NSLayoutConstraint.activate([
-        widthAnchor.constraint(greaterThanOrEqualToConstant: 320),
-        row.centerXAnchor.constraint(equalTo: centerXAnchor),
-        row.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 6),
-        row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -6)
-      ])
-      let hug = widthAnchor.constraint(equalTo: row.widthAnchor, constant: 12)
-      hug.priority = .defaultLow
-      hug.isActive = true
-      return
-    }
-
     NSLayoutConstraint.activate([
+      row.topAnchor.constraint(equalTo: topAnchor),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor),
       row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
       row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6)
     ])
