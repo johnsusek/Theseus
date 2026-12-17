@@ -30,8 +30,11 @@ final class NativeNotice: NSVisualEffectView, NSTextViewDelegate {
     scroll.drawsBackground = false
     scroll.hasVerticalScroller = true
 
-    let column = NSStackView(views: [title, scroll, restart])
+    // Restart sits beside the heading, since the text below fills the tab's height.
+    let heading = NSStackView(views: [title, NSView(), restart])
+    let column = NSStackView(views: [heading, scroll])
 
+    heading.orientation = .horizontal
     column.orientation = .vertical
     column.alignment = .leading
     column.spacing = 10
@@ -45,7 +48,7 @@ final class NativeNotice: NSVisualEffectView, NSTextViewDelegate {
     bottom.priority = .defaultHigh
     NSLayoutConstraint.activate([
       column.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20), trailing, column.topAnchor.constraint(equalTo: topAnchor, constant: 20), bottom,
-      scroll.widthAnchor.constraint(equalTo: column.widthAnchor)
+      heading.widthAnchor.constraint(equalTo: column.widthAnchor), scroll.widthAnchor.constraint(equalTo: column.widthAnchor)
     ])
   }
 
