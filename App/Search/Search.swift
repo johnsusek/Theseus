@@ -23,10 +23,15 @@ final class Search {
   func start() {
     Task { [indexer] in await indexer.setUp { Task { @MainActor [weak self] in self?.schedule() } } }
 
-    // A turn's last message moves `updatedAt` as it ends. `activityState` is left out, since a subagent's reads its root's whole transcript.
+    // A turn here moves `updatedAt` at most twice a minute, so a short turn is caught by its root process going idle. `activityState` is
+    // left out, since a subagent's reads its root's whole transcript.
     keepCurrent(self) { search in
       // A session started here gets its `transcriptFile` after its first turn may already have ended.
-      for session in search.app.workspace.projects.flatMap(\.sessions) { _ = (session.updatedAt, session.title, session.transcriptFile) }
+      for session in search.app.workspace.projects.flatMap(\.sessions) {
+        _ = (session.updatedAt, session.title, session.transcriptFile)
+
+        if session.agent == nil { _ = session.live?.state }
+      }
 
       search.schedule()
     }
