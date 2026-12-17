@@ -530,6 +530,23 @@ struct WorkspaceTests {
     #expect(reloaded.session("b")?.isPinned == true)
   }
 
+  @Test func discoversATranscriptNoProcessRegistered() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    await workspace.discoverTranscripts()
+    try writeTranscript("b", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    try writeTranscript("c", folder: "-tmp-other", lines: [message(cwd: "/tmp/other")], age: 0)
+    await workspace.readOwners()
+    #expect(workspace.session("b") == nil)
+
+    await workspace.discoverTranscripts()
+    #expect(workspace.session("b") != nil)
+    #expect(Set(workspace.projects.flatMap(\.sessions).map(\.id)) == ["a", "b", "c"])
+  }
+
   @Test func subsessionLinksToParentAndRuns() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")

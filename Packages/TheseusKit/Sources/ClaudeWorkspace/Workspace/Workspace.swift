@@ -46,6 +46,8 @@ public final class Workspace {
   /// Sessions whose process stopped since subagents were last read. They are read once more, since the CLI marks its last agents
   /// finished as it exits.
   @ObservationIgnored private var stoppedSinceAgentRead: Set<String> = []
+  /// Each project folder's date when `discoverTranscripts` last listed it.
+  @ObservationIgnored private var folderStamps: [URL: Date] = [:]
 
   private struct Record: Codable {
     var parentId: String?
@@ -676,6 +678,73 @@ public final class Workspace {
   }
 
 
+
+  /// Adds the sessions whose transcripts appeared since the last scan with no process registered for them, such as a short `claude -p`
+  /// run that came and went between two reads. Only a project folder whose date moved, as it does when it gains a file, is listed.
+  public func discoverTranscripts() async {
+    // Transcripts the last reload could not read are not tried again on every change.
+    let known = Set(sessionsById.keys).union(unreadable.map { $0.deletingPathExtension().lastPathComponent })
+    let (found, stamps) = await Self.unknownTranscripts(in: projectsDirectory, since: folderStamps, known: known)
+    var added = false
+
+    for (folder, files) in found {
+      var complete = true
+
+      for file in files {
+        // A transcript just created can have no complete line yet; its folder is listed again next time.
+        guard let summary = await Self.summary(of: file) else {
+          complete = false
+          continue
+        }
+
+        if sessionsById[summary.id] == nil {
+          apply(summary)
+          added = true
+        }
+      }
+
+      if complete { folderStamps[folder] = stamps[folder] }
+    }
+
+    for (folder, stamp) in stamps where found[folder] == nil { folderStamps[folder] = stamp }
+
+    if added { rebuild() }
+  }
+
+  /// The transcripts, by folder, of sessions not in `known`, in the project folders whose dates differ from `stamps`, and every folder's
+  /// date.
+  @concurrent
+  private static func unknownTranscripts(in directory: URL, since stamps: [URL: Date], known: Set<String>) async -> ([URL: [URL]], [URL: Date]) {
+    let files = FileManager.default
+    var found: [URL: [URL]] = [:]
+    var dates: [URL: Date] = [:]
+    var folders: [URL] = []
+
+    do {
+      folders = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey], options: .skipsHiddenFiles)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+    }
+
+    for folder in folders {
+      do {
+        let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey])
+        guard values.isDirectory == true, let date = values.contentModificationDate else { continue }
+
+        dates[folder] = date
+        guard stamps[folder] != date else { continue }
+
+        let unknown = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "jsonl" && !known.contains($0.deletingPathExtension().lastPathComponent) }
+
+        if !unknown.isEmpty { found[folder] = unknown }
+      } catch {
+        log.error("Project \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    return (found, dates)
+  }
 
   /// The summaries of the given sessions' transcripts, for those that have one yet.
   @concurrent
