@@ -130,7 +130,7 @@ public struct LargeContextScanner: Sendable {
         continue
       }
 
-      guard row.type == "assistant", row.isSidechain != true, let usage = row.message?.usage, let date = TranscriptStats.timestamp(row.timestamp) else { continue }
+      guard row.type == "assistant", row.isSidechain != true, let usage = row.message?.usage, let text = row.timestamp, let date = Self.date(text) else { continue }
 
       let context = (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)
 
@@ -138,5 +138,17 @@ public struct LargeContextScanner: Sendable {
     }
 
     state.offset += end + 1 - data.startIndex
+  }
+
+  private static func date(_ text: String) -> Date? {
+    for format in [Date.ISO8601FormatStyle(includingFractionalSeconds: true), .iso8601] {
+      do {
+        return try Date(text, strategy: format)
+      } catch {
+        continue
+      }
+    }
+
+    return nil
   }
 }

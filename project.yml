@@ -104,15 +104,6 @@ targets:
         script: |
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
           cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
-      - &widgetResources
-        name: Copy Widgets localization
-        inputFiles:
-          - $(CONFIGURATION_TEMP_DIR)/WidgetViews.build/en.lproj/Widgets.strings
-        outputFiles:
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/en.lproj/Widgets.strings
-        script: |
-          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
-          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
       # The agent runs inside the app bundle and resolves its table there.
       - name: Copy Agent localization
         inputFiles:
@@ -124,7 +115,6 @@ targets:
           cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
     dependencies:
       - target: TheseusUI
-      - target: WidgetViews
       - target: TheseusAgent
         embed: true
         copy:
@@ -159,11 +149,6 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
           NSAllowsLocalNetworking: true
-        # A click on a burn widget opens theseus://stats.
-        CFBundleURLTypes:
-          - CFBundleURLName: net.johnsolo.Theseus
-            CFBundleURLSchemes:
-              - theseus
         CFBundleDocumentTypes:
           - CFBundleTypeName: Folder
             CFBundleTypeRole: Viewer
@@ -251,7 +236,15 @@ targets:
           - Views
           - Widgets.xcstrings
     postCompileScripts:
-      - *widgetResources
+      - &widgetResources
+        name: Copy Widgets localization
+        inputFiles:
+          - $(CONFIGURATION_TEMP_DIR)/WidgetViews.build/en.lproj/Widgets.strings
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/en.lproj/Widgets.strings
+        script: |
+          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
     dependencies:
       - target: WidgetViews
       - package: TheseusKit

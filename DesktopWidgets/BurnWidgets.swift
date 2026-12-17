@@ -54,6 +54,5 @@ private struct BurnEntryView: View {
       }
     }
     .containerBackground(.fill.tertiary, for: .widget)
-    .widgetURL(URL(string: "theseus://stats"))
   }
 }

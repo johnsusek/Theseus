@@ -252,8 +252,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
     .separator(),
     item(.menuWindowSingleWindow, #selector(AppDelegate.toggleSingleWindow(_:))),
     .separator(),
-    item(.menuWindowStats, #selector(AppDelegate.showStats(_:))),
-    .separator(),
     item(.menuWindowBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
   ]
 
