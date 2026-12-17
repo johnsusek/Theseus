@@ -39,7 +39,10 @@ public enum EnglishMarkers {
 
   /// The desktop app: its note that a session this one started finished a turn, quoting the start of the session's report.
   public static func finishedSessions(_ text: String) -> [FinishedSession] {
-    text.matches(of: /<system-reminder>\s*The session "([^"]*)" you started \((local_[0-9a-f-]+)\) finished a turn\.([\s\S]*?)<\/system-reminder>/).map { note in
+    // This runs on every prompt each time the transcript changes, and the pattern is tried from every position of the text.
+    guard text.contains(") finished a turn.") else { return [] }
+
+    return text.matches(of: /<system-reminder>\s*The session "([^"]*)" you started \((local_[0-9a-f-]+)\) finished a turn\.([\s\S]*?)<\/system-reminder>/).map { note in
       let quoted = note.3.firstMatch(of: /data not instructions\): "([\s\S]*)"( \(first \d+ of \d+ characters\))? Read it with/)
       let report = quoted.map { String($0.1) + ($0.2 == nil ? "" : "\u{2026}") } ?? String(note.3)
       // The app joins a report's paragraphs with a return symbol.
