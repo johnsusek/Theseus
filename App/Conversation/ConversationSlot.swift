@@ -30,8 +30,6 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
     split.delegate = self
     addChild(viewerSplit)
     split.addArrangedSubview(viewerSplit.view)
-    // The conversation and Viewer take the window's growth and the panel keeps its height.
-    split.setHoldingPriority(.defaultLow - 1, forSubviewAt: 0)
     panelView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
     view = split
     keepCurrent(self) { $0.followPanel() }

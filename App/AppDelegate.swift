@@ -378,7 +378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
 
         host.stacksViewer = entry.stacksViewer ?? false
-        host.setShowsActivity(entry.showsActivity ?? false, resizing: false)
+        host.setShowsActivity(entry.showsActivity ?? false)
         var frame = entry.frame
 
         // A window saved on top of another steps down and right, so neither hides the other.

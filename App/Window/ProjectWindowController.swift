@@ -81,9 +81,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     // A content view controller sizes the window to its view, so the view starts at the window's size.
     split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
     window.contentViewController = split
+    window.contentMinSize.width = split.minimumWidth
     stacksViewer = UserDefaults.standard.bool(forKey: Self.stacksViewerKey)
 
-    if UserDefaults.standard.bool(forKey: Self.showsActivityKey) { setShowsActivity(true, resizing: false) }
+    if UserDefaults.standard.bool(forKey: Self.showsActivityKey) { setShowsActivity(true) }
 
     window.delegate = self
     servers.window = window
@@ -569,12 +570,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// Opens or closes the Activity panel, listing the conversation on screen while it shows. The quick conversation has none.
-  /// `resizing` false keeps the window's frame, for a window that takes a saved or matched frame next.
-  func setShowsActivity(_ shown: Bool, resizing: Bool = true) {
+  func setShowsActivity(_ shown: Bool) {
     guard !isQuick, shown != showsActivity else { return }
 
     showsActivity = shown
-    split.slot.viewerSplit.showActivity(shown, resizing: resizing)
+    split.slot.viewerSplit.activity.panelItem.isCollapsed = !shown
 
     if shown { current?.feedActivity() } else { activity.suspend() }
   }

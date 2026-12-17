@@ -2,12 +2,10 @@ import AppKit
 import TheseusCore
 
 /// A project window's content: the sidebar of sessions, files and the other lists, and a slot that holds the conversation on screen
-/// and the Viewer over the bottom panel. Showing or hiding the sidebar is remembered for every window. A window too narrow for
-/// everything hides the Viewer, and widening brings it back; the sidebar and the conversation stay. The quick conversation has no sidebar.
+/// and the Viewer over the bottom panel. Showing or hiding the sidebar is remembered for every window. The quick conversation has no sidebar.
 final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
-  private static let placedSidebarKey = "PlacedSidebar"
   private static let fullHeightSidebarKey = "FullHeightSidebar"
   /// View > Full-Height Sidebar: the sidebar runs up beside the window buttons, or the toolbar runs the full width above it.
   static var hasFullHeightSidebar: Bool { UserDefaults.standard.bool(forKey: fullHeightSidebarKey) }
@@ -17,8 +15,8 @@ final class ProjectSplitController: NSSplitViewController {
   let slot: ConversationSlot
   private let sidebarItem: NSSplitViewItem?
   var isSidebarShown: Bool { sidebarItem?.isCollapsed == false }
-  /// The first window's sidebar starts 300 points wide once the split view has a width; later ones take the last width set.
-  private var placesSidebar = !UserDefaults.standard.bool(forKey: ProjectSplitController.placedSidebarKey)
+  /// The sidebar and the conversation at their minimums, which is all that's left once the Viewer and Activity panel collapse.
+  var minimumWidth: Double { (sidebarItem.map { max(0, $0.minimumThickness) + splitView.dividerThickness } ?? 0) + ActivitySplit.conversationMinimum }
   /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it goes back to sessions.
   private var filteredByUncommitted = false
 
@@ -31,13 +29,7 @@ final class ProjectSplitController: NSSplitViewController {
     content.canCollapseFromWindowResize = false
 
     if let sidebarItem {
-      // Fits the full-height sidebar's toolbar section (window buttons, toggle, and the optional sort menu), which AppKit
-      // otherwise sends to the overflow menu when the sidebar collapses.
-      sidebarItem.minimumThickness = 220
-      sidebarItem.maximumThickness = 440
-      // The slot's Viewer collapses for a narrow window on its own; the holding priority gives a wider window to the slot.
       sidebarItem.canCollapseFromWindowResize = false
-      sidebarItem.holdingPriority = .defaultLow + 10
       sidebarItem.allowsFullHeightLayout = Self.hasFullHeightSidebar
       sidebarItem.automaticallyAdjustsSafeAreaInsets = false
       content.automaticallyAdjustsSafeAreaInsets = false
@@ -58,15 +50,6 @@ final class ProjectSplitController: NSSplitViewController {
     sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
   }
 
-  override func viewDidLayout() {
-    super.viewDidLayout()
-    guard sidebarItem != nil, placesSidebar, splitView.bounds.width > 0 else { return }
-
-    placesSidebar = false
-    UserDefaults.standard.set(true, forKey: Self.placedSidebarKey)
-    splitView.setPosition(300, ofDividerAt: 0)
-  }
-
   /// View > Show Sidebar and the toolbar's sidebar button.
   override func toggleSidebar(_ sender: Any?) {
     guard let sidebarItem else { return }
@@ -83,16 +66,12 @@ final class ProjectSplitController: NSSplitViewController {
     NSApp.windows.compactMap { $0.windowController as? ProjectWindowController }.forEach { $0.applySidebarLayout() }
   }
 
-  /// Shows or hides the sidebar as `other` does, at its width.
+  /// Shows or hides the sidebar as `other` does.
   func matchSidebar(of other: ProjectSplitController) {
     guard let sidebarItem, let otherItem = other.sidebarItem else { return }
 
     sidebarItem.isCollapsed = otherItem.isCollapsed
     container?.setShown(!otherItem.isCollapsed)
-    guard !otherItem.isCollapsed else { return }
-
-    splitView.layoutSubtreeIfNeeded()
-    splitView.setPosition(otherItem.viewController.view.frame.width, ofDividerAt: 0)
   }
 
   /// Matches the sidebar to View > Full-Height Sidebar.

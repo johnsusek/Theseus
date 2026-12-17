@@ -18,6 +18,8 @@ final class ActivityPanel: NSViewController {
     transcript.textView.setAccessibilityLabel(String(localized: .toolbarActivity))
     empty.textColor = .secondaryLabelColor
     empty.alignment = .center
+    // Pinned edge to edge, the label's hugging would tie the split items' holding priority and pull the panel back after a drag.
+    empty.setContentHuggingPriority(.init(1), for: .horizontal)
 
     let root = NSView()
 
