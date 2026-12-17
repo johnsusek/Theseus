@@ -69,7 +69,7 @@ enum BrowserTools {
     case .previewLogs:
       return Definition(description: "Returns the end of a dev server's output.", properties: [
         "serverId": ["type": "string"],
-        "lines": ["type": "integer", "description": "How many lines, 50 when left out."],
+        "lines": ["type": "integer", "minimum": 0, "description": "How many lines, 50 when left out."],
         "level": ["type": "string", "enum": ["all", "error"], "description": "error keeps only lines containing error, exception, failed or fatal."],
         "search": ["type": "string", "description": "Keeps only lines containing this text."]
       ], optional: ["lines", "level", "search"])
@@ -80,15 +80,15 @@ enum BrowserTools {
     case .readPage:
       return Definition(description: "Returns the page as an indented tree of its elements, each with a [ref=N] the other tools act on.", properties: [
         "filter": ["type": "string", "enum": ["all", "interactive"], "description": "interactive keeps only what can be clicked or typed into; all, the default, keeps the whole tree."],
-        "depth": ["type": "integer", "description": "How many levels to descend."],
+        "depth": ["type": "integer", "minimum": 0, "description": "How many levels to descend."],
         "ref_id": ["type": "string", "description": "Reads only this element and what is inside it."],
-        "max_chars": ["type": "integer", "description": "Where to cut the text, 50000 when left out."], "tabId": tabId
+        "max_chars": ["type": "integer", "minimum": 0, "description": "Where to cut the text, 50000 when left out."], "tabId": tabId
       ], optional: ["filter", "depth", "ref_id", "max_chars", "tabId"])
     case .find:
       return Definition(description: "Lists up to 20 visible elements whose accessible name contains the query, with their refs.", properties: ["query": ["type": "string"], "tabId": tabId], optional: ["tabId"])
     case .getPageText:
       return Definition(description: "Returns the page's readable text, its main content first.", properties: [
-        "max_chars": ["type": "integer", "description": "Where to cut the text, 50000 when left out."], "tabId": tabId
+        "max_chars": ["type": "integer", "minimum": 0, "description": "Where to cut the text, 50000 when left out."], "tabId": tabId
       ], optional: ["max_chars", "tabId"])
     case .computer:
       return Definition(description: "Clicks, types, presses keys, scrolls, drags, waits or takes a screenshot in a tab's page.", properties: [
@@ -97,7 +97,7 @@ enum BrowserTools {
         "coordinate": coordinate,
         "text": ["type": "string", "description": "For type, the text. For key, presses separated by spaces, each a key name or character with modifiers in front, such as Enter, cmd+a or shift+ArrowLeft."],
         "modifiers": ["type": "string", "description": "Keys held during a click, joined with +, from cmd, ctrl, alt and shift."],
-        "repeat": ["type": "integer", "description": "For key, how many times to press the sequence."],
+        "repeat": ["type": "integer", "minimum": 0, "description": "For key, how many times to press the sequence."],
         "scroll_direction": ["type": "string", "enum": ["up", "down", "left", "right"]],
         "scroll_amount": ["type": "integer", "description": "Wheel ticks of 100 px, 3 when left out."],
         "start_coordinate": ["type": "array", "items": ["type": "number"], "description": "For left_click_drag, where the drag starts; coordinate is where it ends."],
@@ -114,13 +114,13 @@ enum BrowserTools {
       ], optional: ["action", "tabId"])
     case .readConsoleMessages:
       return Definition(description: "Returns the page's console messages and uncaught errors, oldest first.", properties: [
-        "limit": ["type": "integer", "description": "The newest this many, 50 when left out."],
+        "limit": ["type": "integer", "minimum": 0, "description": "The newest this many, 50 when left out."],
         "onlyErrors": ["type": "boolean"],
         "pattern": ["type": "string", "description": "A regular expression the text must match, ignoring case."], "tabId": tabId
       ], optional: ["limit", "onlyErrors", "pattern", "tabId"])
     case .readNetworkRequests:
       return Definition(description: "Lists the requests the page made, or returns one fetch or XMLHttpRequest call's bodies when given its requestId.", properties: [
-        "limit": ["type": "integer", "description": "The newest this many, 50 when left out."],
+        "limit": ["type": "integer", "minimum": 0, "description": "The newest this many, 50 when left out."],
         "urlPattern": ["type": "string", "description": "Text the URL must contain."],
         "requestId": ["type": "string", "description": "A requestId from the list."], "tabId": tabId
       ], optional: ["limit", "urlPattern", "requestId", "tabId"])

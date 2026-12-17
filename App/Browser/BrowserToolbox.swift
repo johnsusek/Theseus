@@ -34,6 +34,11 @@ final class BrowserToolbox {
       throw ToolFailure("The browser has no tool named \(name).")
     }
 
+    // Counts go to prefix and suffix, which trap on a negative one.
+    for key in ["max_chars", "limit", "lines", "depth", "repeat"] where (input[key]?.int ?? 0) < 0 {
+      throw ToolFailure("\(key) must be 0 or more.")
+    }
+
     // A native artifact's tab takes the tools that act on a tab itself.
     if BrowserTools.tabTools.contains(tool), let native = viewer.nativeTab(tabId) {
       viewer.drive(native)
