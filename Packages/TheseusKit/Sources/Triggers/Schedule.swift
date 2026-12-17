@@ -141,7 +141,8 @@ public struct Cron: Equatable, Sendable {
 
         span = low...high
       } else {
-        guard let value = Int(pieces[0]) else { return nil }
+        // Checked before building the span, since `60...59` traps.
+        guard let value = Int(pieces[0]), range.contains(value) else { return nil }
 
         span = value...(pieces.count == 2 ? range.upperBound : value)
       }

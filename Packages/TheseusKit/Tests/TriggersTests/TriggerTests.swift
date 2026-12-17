@@ -72,6 +72,11 @@ import Triggers
     #expect(throws: TriggerFile.Problem.badValue(key: "day", value: "someday")) { try Schedule(["every": "week", "at": "9:00", "day": "someday"]) }
   }
 
+  @Test(arguments: ["60/5 * * * *", "* 24/2 * * *", "* * 32/3 * *", "* * 0/3 * *", "* * * 13/2 *", "* * * 0/2 *", "* * * * 8/2", "-1/5 * * * *"])
+  func rejectsAnOutOfRangeSteppedStart(_ expression: String) {
+    #expect(Cron(expression) == nil)
+  }
+
   @Test func findsTheNextCronTime() {
     let weekdays = Cron("30 7 * * 1-5")!
 
