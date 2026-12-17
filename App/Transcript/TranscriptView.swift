@@ -189,19 +189,19 @@ final class TranscriptView: NSView {
         }
       }
     }
-    renderer.promptImage = { images, index in
+    renderer.promptImage = { [unowned self] images, index in
       let size = TranscriptStyle.promptImageSize(images[index])
       return ViewAttachment(size: size) { [unowned self] in ThumbnailView(images[index], size: size) { [unowned self] in textView.quickLook(images.map { ImagePreview($0) }, at: index) } }
     }
     renderer.promptFile = { url in
       ViewAttachment(size: NSSize(width: TranscriptStyle.promptFileSide, height: TranscriptStyle.promptFileSide)) { AttachmentTile(url: url, imageData: nil, side: TranscriptStyle.promptFileSide) }
     }
-    renderer.picture = { image, width in
+    renderer.picture = { [unowned self] image, width in
       let size = SentImageView.size(of: image, columnWidth: width)
       return ViewAttachment(size: size) { [unowned self] in SentImageView(image, size: size) { [unowned self] in textView.quickLook([URL(filePath: $0) as NSURL], at: 0) } }
     }
 
-    renderer.sentFile = { file in
+    renderer.sentFile = { [unowned self] file in
       ViewAttachment(size: SentFileView.size) { [unowned self] in SentFileView(file) { [unowned self] in fileActions.menuItems(for: [$0], keeping: Self.fileCommands) } }
     }
 
