@@ -182,7 +182,7 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     guard row >= 0, let item = (outline.item(atRow: row) as? TriggerRow)?.item else { return }
 
-    let isApproved = item.state == .approved || item.state == .paused
+    let isApproved = item.state.canRun
     var entries: [(LocalizedStringResource, Selector)] = [(isApproved ? .triggerMenuRevoke : .triggerMenuApprove, isApproved ? #selector(ProjectWindowController.revokeTrigger(_:)) : #selector(ProjectWindowController.approveTrigger(_:)))]
 
     if item.state.canRun {

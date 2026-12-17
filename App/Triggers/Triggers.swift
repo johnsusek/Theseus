@@ -8,7 +8,8 @@ import UserNotifications
 /// A trigger file as a project's sidebar lists it.
 struct TriggerItem: Equatable {
   enum State: Equatable {
-    case unapproved, edited, approved, paused
+    /// `paused` is the trigger's own pause; `pausedAll` is an active trigger held by Pause All.
+    case unapproved, edited, approved, paused, pausedAll
     case problem(TriggerFile.Problem)
   }
 
@@ -104,8 +105,10 @@ final class Triggers {
     if let entry {
       if entry.hash != read.hash {
         state = .edited
+      } else if entry.paused {
+        state = .paused
       } else {
-        state = entry.paused || registry.pausedAll ? .paused : .approved
+        state = registry.pausedAll ? .pausedAll : .approved
       }
     } else {
       state = .unapproved
@@ -182,5 +185,5 @@ final class Triggers {
 }
 
 extension TriggerItem.State {
-  var canRun: Bool { self == .approved || self == .paused }
+  var canRun: Bool { self == .approved || self == .paused || self == .pausedAll }
 }

@@ -4093,6 +4093,17 @@
         }
       }
     },
+    "trigger.state.pausedAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Triggers Paused"
+          }
+        }
+      }
+    },
     "trigger.state.unapproved": {
       "extractionState": "manual",
       "localizations": {

@@ -25,6 +25,7 @@ func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> S
   case .unapproved: return String(localized: .triggerStateUnapproved)
   case .edited: return String(localized: .triggerStateEdited)
   case .paused: return String(localized: .triggerStatePaused)
+  case .pausedAll: return String(localized: .triggerStatePausedAll)
   case .approved: break
   }
 
