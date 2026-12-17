@@ -245,11 +245,19 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
     switch await draftResponse(to: alert, in: window) {
     case .alertFirstButtonReturn:
-      do {
-        for url in urls { try fileView.saveDraft(at: url) }
-      } catch {
-        showError(error, as: String(localized: .viewerSaveFileFailed), on: window)
-        return false
+      for url in urls {
+        do {
+          try fileView.saveDraft(at: url)
+        } catch {
+          // Quit and Save All ask with no window, so the failing draft comes forward and the error names it.
+          reveal(url)
+          let alert = NSAlert()
+          alert.alertStyle = .warning
+          alert.messageText = String(localized: .viewerSaveNamedFileFailed(name: url.lastPathComponent))
+          alert.informativeText = error.localizedDescription
+          _ = await draftResponse(to: alert, in: viewer?.conversation.window ?? window)
+          return false
+        }
       }
 
       return true

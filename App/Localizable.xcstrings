@@ -4456,6 +4456,17 @@
         }
       }
     },
+    "viewer.saveNamedFileFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t Save “%(name)@”"
+          }
+        }
+      }
+    },
     "viewer.tab.reload": {
       "extractionState": "manual",
       "localizations": {
