@@ -20,6 +20,7 @@ struct TriggerItem: Equatable {
   /// Newest first.
   var runs: [TriggerRun]
   var runLogError: String?
+  var registryError: String?
   var next: Date?
   /// When the wait for `next` began: the last scheduled run, or the approval when no scheduled run came after it.
   var since: Date?
@@ -30,7 +31,8 @@ struct TriggerItem: Equatable {
 @MainActor @Observable
 final class Triggers {
   let store: TriggerStore
-  private(set) var registry: TriggerRegistry
+  private(set) var registry = TriggerRegistry()
+  private(set) var registryError: String?
   private(set) var agentStatus = SMAppService.Status.notRegistered
   /// Bumped when the registry or a run log changes on disk.
   private var revision = 0
@@ -41,7 +43,7 @@ final class Triggers {
 
   init(store: TriggerStore = .standard) {
     self.store = store
-    registry = store.readRegistry()
+    reload()
   }
 
   /// Registers the agent, which macOS may hold for approval in Login Items, and follows the shared folder.
@@ -71,7 +73,13 @@ final class Triggers {
   }
 
   private func reload() {
-    registry = store.readRegistry()
+    do {
+      registry = try store.readRegistry()
+      registryError = nil
+    } catch {
+      registryError = "\(store.registryFile.path): \(error.localizedDescription)"
+      log.error("Trigger registry not read: \(self.registryError ?? "", privacy: .public)")
+    }
     agentStatus = agent.status
     revision += 1
   }
@@ -109,7 +117,7 @@ final class Triggers {
     switch definition.contents {
     case .success(let contents): read = contents
     case .failure(let problem):
-      return TriggerItem(path: path, name: definition.name, state: .problem(problem), runs: runs)
+      return TriggerItem(path: path, name: definition.name, state: .problem(problem), runs: runs, registryError: registryError)
     }
 
     let state: TriggerItem.State
@@ -131,12 +139,14 @@ final class Triggers {
     if runLogError == nil, case .schedule(let schedule) = read.file.event { next = schedule.next(after: .now) }
 
     let since = [entry?.approvedAt, runs.compactMap(\.scheduledFor).max()].compactMap(\.self).max()
-    return TriggerItem(path: path, name: read.file.name, file: read.file, state: state, runs: runs, runLogError: runLogError, next: next, since: since)
+    return TriggerItem(path: path, name: read.file.name, file: read.file, state: state, runs: runs, runLogError: runLogError, registryError: registryError, next: next, since: since)
   }
 
   /// Posts a notification for each readable trigger file in the project that is unapproved and not announced before. Clicking it
   /// opens the approval sheet.
   func announceNew(in files: ProjectFiles) {
+    guard registryError == nil else { return }
+
     let fresh = (files.triggers ?? []).filter { $0.file != nil && registry.triggers[$0.path] == nil && !noticed.contains($0.path) }
     guard !fresh.isEmpty else { return }
 
@@ -184,13 +194,11 @@ final class Triggers {
   }
 
   private func change(_ edit: (inout TriggerRegistry) -> Void) {
-    var updated = store.readRegistry()
-    edit(&updated)
-
     do {
-      try store.writeRegistry(updated)
+      try store.updateRegistry(edit)
       reload()
     } catch {
+      reload()
       NSAlert(error: error).runModal()
     }
   }

@@ -140,24 +140,65 @@ import Triggers
 
   @Test func storeKeepsRegistryRunsAndRequests() throws {
     let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)", directoryHint: .isDirectory))
-    var registry = TriggerRegistry()
-    registry.triggers[path] = TriggerRegistry.Entry(hash: "abc", approvedAt: Date(timeIntervalSince1970: 1_800_000_000))
-    try store.writeRegistry(registry)
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let (path, hash) = try makeApprovedTrigger(in: store)
+    let registry = try store.readRegistry()
     let run = TriggerRun(cause: .request, started: Date(timeIntervalSince1970: 1_800_000_000), outcome: .succeeded, session: "s1")
     try store.writeRuns([run], for: path)
     try store.requestRun(path)
 
-    #expect(store.readRegistry() == registry)
+    #expect(registry.triggers[path]?.hash == hash)
     #expect(try store.readRuns(path) == [run])
     let waiting = store.waitingRequests()
-    #expect(waiting.map(\.request) == [TriggerRequest(path: path)])
+    #expect(waiting.map(\.request) == [TriggerRequest(path: path, hash: hash)])
 
-    // A request stays until it is finished, and keeps the hash it was bound to.
     let file = try #require(waiting.first?.file)
-    try store.bindRequest(file, to: "abc")
-    #expect(store.waitingRequests().map(\.request) == [TriggerRequest(path: path, hash: "abc")])
+    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+    #expect(store.waitingRequests().isEmpty)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    #expect(store.waitingRequests().first?.file == file)
+
+    try Data((TriggerFile.template + "\nEdited").utf8).write(to: URL(filePath: path))
+    #expect(throws: TriggerRequest.ApprovalRequired.self) { try store.requestRun(path) }
+    let later = try TriggerFile.read(URL(filePath: path)).hash
+    try store.updateRegistry { $0.triggers[path]?.hash = later }
+    #expect(TriggerStore(folder: store.folder).waitingRequests().first?.request.hash == hash)
+
     store.finishRequest(file)
     #expect(store.waitingRequests().isEmpty)
+  }
+
+  @Test func damagedRegistryBlocksApprovalAndPausingUntilRepaired() throws {
+    let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID())"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    #expect(try store.readRegistry() == TriggerRegistry())
+    let (path, _) = try makeApprovedTrigger(in: store)
+    try store.updateRegistry {
+      $0.pausedAll = true
+      $0.triggers["another"] = .init(hash: "another", approvedAt: .now)
+    }
+    let saved = try Data(contentsOf: store.registryFile)
+    let damaged = saved + Data([0xFF])
+    try damaged.write(to: store.registryFile)
+
+    #expect(throws: DecodingError.self) { try store.updateRegistry { $0.triggers[path]?.hash = "new" } }
+    #expect(throws: DecodingError.self) { try store.updateRegistry { $0.pausedAll = false } }
+    #expect(try Data(contentsOf: store.registryFile) == damaged)
+
+    try saved.write(to: store.registryFile)
+    let registry = try store.readRegistry()
+    #expect(registry.pausedAll)
+    #expect(Set(registry.triggers.keys) == [path, "another"])
+  }
+
+  private func makeApprovedTrigger(in store: TriggerStore) throws -> (String, String) {
+    let folder = TriggerFile.folder(in: store.folder)
+    let file = folder.appending(path: "test.md")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(TriggerFile.template.utf8).write(to: file)
+    let hash = try TriggerFile.read(file).hash
+    try store.updateRegistry { $0.triggers[file.path] = .init(hash: hash, approvedAt: .now) }
+    return (file.path, hash)
   }
 
   @Test func unreadableRunLogBlocksRecordingAndKeepsItsBytes() throws {
@@ -175,8 +216,9 @@ import Triggers
 
   @Test func recordingKeepsARequestReceiptUntilCleanupSucceeds() throws {
     let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)"))
-    try store.requestRun(path)
     defer { try? FileManager.default.removeItem(at: store.folder) }
+    let (path, _) = try makeApprovedTrigger(in: store)
+    try store.requestRun(path)
     let request = try #require(store.waitingRequests().first?.file)
     let id = try #require(UUID(uuidString: request.deletingPathExtension().lastPathComponent))
     let started = Date(timeIntervalSince1970: 1_800_000_000)

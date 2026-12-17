@@ -18,6 +18,8 @@ final class TriggerRunRow {
 /// What a trigger row says under its name: a problem, its approval, or when it next runs.
 @MainActor
 func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> String {
+  if let error = item.registryError { return error }
+
   if let error = item.runLogError { return error }
 
   if item.runs.first?.outcome == .running { return TriggerRun.Outcome.running.title }
@@ -81,7 +83,7 @@ final class TriggerCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("TriggerCell is built in code") }
 
   func show(_ item: TriggerItem, agentOn: Bool) {
-    let isArmed = item.state == .approved && agentOn
+    let isArmed = item.registryError == nil && item.state == .approved && agentOn
     var mark = Mark(symbol: "bolt", tint: isArmed ? .controlAccentColor : .tertiaryLabelColor)
 
     switch item.file?.event {
@@ -100,7 +102,7 @@ final class TriggerCell: NSTableCellView {
     symbol.show(mark)
     name.stringValue = item.name
     state.stringValue = triggerStateText(item, agentOn: agentOn)
-    toolTip = item.path
+    toolTip = item.registryError ?? item.path
   }
 }
 

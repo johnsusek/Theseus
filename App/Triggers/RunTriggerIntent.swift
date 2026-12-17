@@ -15,8 +15,8 @@ struct TriggerEntity: AppEntity {
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)", subtitle: "\(project)") }
 
   /// Every approved trigger whose file still reads.
-  static func approved() -> [TriggerEntity] {
-    TriggerStore.standard.readRegistry().triggers.keys.sorted().compactMap { path in
+  static func approved() throws -> [TriggerEntity] {
+    try TriggerStore.standard.readRegistry().triggers.keys.sorted().compactMap { path in
       do {
         let file = try TriggerFile.read(URL(filePath: path)).file
         return TriggerEntity(id: path, name: file.name, project: file.project.lastPathComponent)
@@ -31,9 +31,9 @@ struct TriggerEntity: AppEntity {
 }
 
 struct TriggerQuery: EntityQuery {
-  func entities(for identifiers: [String]) async throws -> [TriggerEntity] { TriggerEntity.approved().filter { identifiers.contains($0.id) } }
+  func entities(for identifiers: [String]) async throws -> [TriggerEntity] { try TriggerEntity.approved().filter { identifiers.contains($0.id) } }
 
-  func suggestedEntities() async throws -> [TriggerEntity] { TriggerEntity.approved() }
+  func suggestedEntities() async throws -> [TriggerEntity] { try TriggerEntity.approved() }
 }
 
 /// Asks the agent to run a trigger now; Theseus need not stay open for the run.

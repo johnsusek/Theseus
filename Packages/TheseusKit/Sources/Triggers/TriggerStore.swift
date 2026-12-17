@@ -14,9 +14,13 @@ public struct TriggerStore: Sendable {
   /// A trigger's run log, named by a hash of its file's path.
   public func runsFile(_ path: String) -> URL { runsFolder.appending(path: TriggerFile.hash(Data(path.utf8)).prefix(16) + ".json") }
 
-  public func readRegistry() -> TriggerRegistry { read(registryFile) ?? TriggerRegistry() }
+  public func readRegistry() throws -> TriggerRegistry { try decode(registryFile) ?? TriggerRegistry() }
 
-  public func writeRegistry(_ registry: TriggerRegistry) throws { try write(registry, to: registryFile) }
+  public func updateRegistry(_ edit: (inout TriggerRegistry) -> Void) throws {
+    var registry = try readRegistry()
+    edit(&registry)
+    try write(registry, to: registryFile)
+  }
 
   public func readRuns(_ path: String) throws -> [TriggerRun] { try decode(runsFile(path)) ?? [] }
 
@@ -50,11 +54,14 @@ public struct TriggerStore: Sendable {
 
   /// Asks the agent to run the trigger at `path` now.
   public func requestRun(_ path: String) throws {
-    try write(TriggerRequest(path: path), to: requestsFolder.appending(path: UUID().uuidString + ".json"))
+    let registry = try readRegistry()
+    let read = try TriggerFile.read(URL(filePath: path))
+    guard registry.triggers[path]?.hash == read.hash else { throw TriggerRequest.ApprovalRequired() }
+
+    try write(TriggerRequest(path: path, hash: read.hash), to: requestsFolder.appending(path: UUID().uuidString + ".json"))
   }
 
-  /// Every waiting request, oldest first, with its file. A request stays until `finishRequest` removes it, once the agent has recorded
-  /// the run it started, so an agent that stops first finds it again.
+  /// Every readable request, oldest first, with its file. The agent removes it after recording a final outcome.
   public func waitingRequests() -> [(file: URL, request: TriggerRequest)] {
     let files: [URL]
 
@@ -77,21 +84,23 @@ public struct TriggerStore: Sendable {
     }
 
     return dated.sorted { $0.1 < $1.1 }.compactMap { file, _ in
-      guard let request: TriggerRequest = read(file) else {
-        finishRequest(file)
+      do {
+        guard let request: TriggerRequest = try decode(file) else { return nil }
+        let name = file.deletingPathExtension().lastPathComponent
+        guard UUID(uuidString: name)?.uuidString == name else {
+          log.error("Invalid run request filename: \(file.path, privacy: .public)")
+          return nil
+        }
+
+        return (file, request)
+      } catch let error as DecodingError {
+        log.error("Malformed run request \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        return nil
+      } catch {
+        log.error("Run request \(file.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
         return nil
       }
-
-      return (file, request)
     }
-  }
-
-  /// Ties a request waiting behind a run to the trigger version approved now, so it never runs a version approved later.
-  public func bindRequest(_ file: URL, to hash: String) throws {
-    guard var request: TriggerRequest = try decode(file) else { throw CocoaError(.fileReadNoSuchFile) }
-
-    request.hash = hash
-    try write(request, to: file)
   }
 
   public func finishRequest(_ file: URL) {
@@ -101,15 +110,6 @@ public struct TriggerStore: Sendable {
       return
     } catch {
       log.error("Request \(file.path, privacy: .public) not removed: \(error.localizedDescription, privacy: .public)")
-    }
-  }
-
-  private func read<Value: Decodable>(_ url: URL) -> Value? {
-    do {
-      return try decode(url)
-    } catch {
-      log.error("Trigger store \(url.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-      return nil
     }
   }
 
@@ -162,11 +162,14 @@ public struct TriggerRegistry: Codable, Equatable, Sendable {
 }
 
 public struct TriggerRequest: Codable, Equatable, Sendable {
-  public var path: String
-  /// The approved hash of the trigger when the agent took the request, set once it waits behind a run.
-  public var hash: String?
+  public struct ApprovalRequired: LocalizedError {
+    public var errorDescription: String? { String(localized: "Approve the current trigger before running it.") }
+  }
 
-  public init(path: String, hash: String? = nil) {
+  public let path: String
+  public let hash: String
+
+  public init(path: String, hash: String) {
     self.path = path
     self.hash = hash
   }
