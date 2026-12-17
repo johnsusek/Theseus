@@ -1,6 +1,7 @@
 {
   "version": "2.0.0",
   "tasks": [
-    {"label": "install", "type": "process", "command": "${workspaceFolder}/scripts/install.sh"}
+    {"label": "install", "type": "process", "command": "${workspaceFolder}/scripts/install.sh"},
+    {"label": "log", "type": "process", "command": "${workspaceFolder}/scripts/log.sh"}
   ]
 }
