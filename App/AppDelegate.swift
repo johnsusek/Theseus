@@ -123,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     _ = firstScan
+    viewerStore.reloadUnreadableFiles()
     restoreWindows()
     resumeQuitTurns()
     Task { await reportUnreadableWorkspaceFiles() }
@@ -363,6 +364,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.messageText = String(localized: .foldersUnreadable)
         alert.informativeText = String(localized: .foldersUnreadableDetail(error: problem.localizedDescription))
       }
+      alert.addButton(withTitle: String(localized: .commonOk))
+      alert.addButton(withTitle: String(localized: .recordsShowInFinder))
+
+      if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+    }
+
+    for (file, error) in viewerStore.readErrors.sorted(by: { $0.key.path < $1.key.path }) {
+      let alert = NSAlert()
+      alert.messageText = String(localized: "Viewer State Is Unreadable")
+      alert.informativeText = file.path + "\n" + error.localizedDescription + "\n\n" + String(localized: "Reopen Theseus after repairing the file.")
       alert.addButton(withTitle: String(localized: .commonOk))
       alert.addButton(withTitle: String(localized: .recordsShowInFinder))
 

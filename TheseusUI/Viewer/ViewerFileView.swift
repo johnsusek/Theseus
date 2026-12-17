@@ -193,17 +193,23 @@ package final class ViewerFileView: NSView {
     reloading?.cancel()
     self.url = url
     readOnlySource.diffBase = nil
-    load(keepingScroll: false)
+    let hasEditor = editor != nil
+    isMissing = !FileManager.default.fileExists(atPath: url.path)
+    present(url, keepingScroll: false)
+    updateConflict()
     watchFile()
+    if hasEditor { refresh(keepingScroll: false) }
   }
 
   package func reload(discardingDraft: Bool = false) {
     guard let url else { return }
 
-    if discardingDraft { discardDraft(at: url) }
+    if discardingDraft {
+      discardDraft(at: url)
+      if let editor { sync(editor) }
+    }
 
-    load(keepingScroll: true)
-    watchFile()
+    refresh(keepingScroll: true)
   }
 
   /// Drops the file's unsaved edits in every Viewer that shares its draft.
@@ -351,18 +357,21 @@ package final class ViewerFileView: NSView {
   }
 
   /// Reads a disk change into a clean draft. Local edits survive even if the path disappears.
-  private func load(keepingScroll: Bool) {
-    guard let url else { return }
+  private func load(_ url: URL, keepingScroll: Bool) async {
 
     isMissing = !FileManager.default.fileExists(atPath: url.path)
 
     if let editor {
       do {
-        try editor.draft.refreshFromDisk()
+        try await editor.draft.refreshFromDisk()
+        guard self.url == url, !Task.isCancelled else { return }
+
         sync(editor)
 
         if !editor.draft.isDirty, !editor.draft.isWritable { removeEditor(at: url) }
       } catch {
+        guard self.url == url, !Task.isCancelled else { return }
+
         if editor.draft.isDirty { editor.draft.hasConflict = true } else { removeEditor(at: url) }
       }
 
@@ -490,20 +499,26 @@ package final class ViewerFileView: NSView {
   }
 
   /// Waits for a burst of writes to settle before reading the file again.
-  private func fileChanged() {
+  private func fileChanged() { refresh(keepingScroll: true, fromWatcher: true) }
+
+  private func refresh(keepingScroll: Bool, fromWatcher: Bool = false) {
     reloading?.cancel()
     reloading = Task { [weak self] in
-      do {
-        try await Task.sleep(for: .milliseconds(150))
-      } catch {
-        return
+      if fromWatcher {
+        do {
+          try await Task.sleep(for: .milliseconds(150))
+        } catch {
+          return
+        }
       }
 
       guard let self, !Task.isCancelled, let url else { return }
 
-      load(keepingScroll: true)
-      onChange(url)
       watchFile()
+      await load(url, keepingScroll: keepingScroll)
+      guard !Task.isCancelled, self.url == url else { return }
+
+      if fromWatcher { onChange(url) }
     }
   }
 }

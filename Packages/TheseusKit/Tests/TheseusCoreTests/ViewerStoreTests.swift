@@ -47,4 +47,46 @@ struct ViewerStoreTests {
     #expect(reloaded["first"] == ViewerState(opened: [tab], tabs: [tab], selection: tab.id))
     #expect(reloaded["second"]?.tabs == [tab])
   }
+
+  @Test(arguments: ["viewer-tabs.json", "viewer-pins.json"])
+  func damagedStateBlocksOnlyItsOwnWrites(_ name: String) async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let firstProject = folder.appending(path: "firstProject")
+    let secondProject = folder.appending(path: "secondProject")
+    let entry = ViewerEntry(id: "docs", address: "https://example.com")
+    let state = ViewerState(tabs: [entry])
+    let store = ViewerStore(directory: folder)
+    store["first"] = state
+    store.pin(entry, in: firstProject)
+    await store.flush()
+
+    let file = folder.appending(path: name)
+    let valid = try Data(contentsOf: file)
+    let damaged = valid + Data([0xFF])
+    try damaged.write(to: file)
+
+    let reopened = ViewerStore(directory: folder)
+    #expect(reopened.readErrors[file] != nil)
+    reopened["second"] = state
+    reopened.pin(entry, in: secondProject)
+    await reopened.flush()
+    #expect(try Data(contentsOf: file) == damaged)
+    #expect((reopened["second"] != nil) == (name == "viewer-pins.json"))
+    #expect((!reopened.pinned(in: secondProject).isEmpty) == (name == "viewer-tabs.json"))
+
+    try valid.write(to: file)
+    reopened.reloadUnreadableFiles()
+    #expect(reopened.readErrors.isEmpty)
+    reopened["second"] = state
+    reopened.pin(entry, in: secondProject)
+    await reopened.flush()
+
+    let repaired = ViewerStore(directory: folder)
+    #expect(repaired["first"] == state)
+    #expect(repaired["second"] == state)
+    #expect(repaired.pinned(in: firstProject) == [entry])
+    #expect(repaired.pinned(in: secondProject) == [entry])
+  }
 }

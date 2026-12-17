@@ -5,8 +5,8 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct ViewerFileDraftTests {
-  @Test func savesExactUTF8WithTheOriginalBOMLineEndingsAndMode() throws {
-    try withFolder { folder in
+  @Test func savesExactUTF8WithTheOriginalBOMLineEndingsAndMode() async throws {
+    try await withAsyncFolder { folder in
       let file = folder.appending(path: "script.sh")
       let bom = Data([0xEF, 0xBB, 0xBF])
       let original = "#!/bin/sh\r\nprintf 'café'\n"
@@ -25,7 +25,7 @@ struct ViewerFileDraftTests {
       #expect(try Data(contentsOf: file) == bom + Data(edited.utf8))
       let permissions = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
       #expect(permissions == 0o754)
-      #expect(try !draft.refreshFromDisk())
+      #expect(try await !draft.refreshFromDisk())
     }
   }
 
@@ -60,15 +60,15 @@ struct ViewerFileDraftTests {
     }
   }
 
-  @Test func savesAgainAfterGrowingPastTheLimit() throws {
-    try withFolder { folder in
+  @Test func savesAgainAfterGrowingPastTheLimit() async throws {
+    try await withAsyncFolder { folder in
       let file = folder.appending(path: "notes.txt")
       try Data("small".utf8).write(to: file)
 
       let draft = try ViewerFileDraft(contentsOf: file)
       draft.text = String(repeating: "a", count: Int(ViewerFileDraft.sizeLimit) + 1)
       try draft.save()
-      #expect(try !draft.refreshFromDisk())
+      #expect(try await !draft.refreshFromDisk())
 
       draft.text = "smaller"
       try draft.save()
@@ -86,14 +86,14 @@ struct ViewerFileDraftTests {
     }
   }
 
-  @Test func refreshesAnUntouchedDraftThenSavesAgainstTheNewVersion() throws {
-    try withFolder { folder in
+  @Test func refreshesAnUntouchedDraftThenSavesAgainstTheNewVersion() async throws {
+    try await withAsyncFolder { folder in
       let file = folder.appending(path: "README.md")
       try Data("# Original\r\n".utf8).write(to: file)
       let draft = try ViewerFileDraft(contentsOf: file)
       try Data("# From disk\r\n".utf8).write(to: file, options: .atomic)
 
-      #expect(try draft.refreshFromDisk())
+      #expect(try await draft.refreshFromDisk())
       #expect(draft.text == "# From disk\r\n")
       #expect(!draft.isDirty)
 
@@ -124,8 +124,8 @@ struct ViewerFileDraftTests {
     }
   }
 
-  @Test func keepsADraftInConflictWhenAnotherFileTakesItsPath() throws {
-    try withFolder { folder in
+  @Test func keepsADraftInConflictWhenAnotherFileTakesItsPath() async throws {
+    try await withAsyncFolder { folder in
       let file = folder.appending(path: "notes.md")
       let replacement = folder.appending(path: "replacement.md")
       try Data("same\n".utf8).write(to: file)
@@ -135,7 +135,7 @@ struct ViewerFileDraftTests {
       try FileManager.default.moveItem(at: file, to: folder.appending(path: "moved.md"))
       try FileManager.default.moveItem(at: replacement, to: file)
 
-      #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try draft.refreshFromDisk() }
+      await #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try await draft.refreshFromDisk() }
     }
   }
 
@@ -200,20 +200,46 @@ struct ViewerFileDraftTests {
     }
   }
 
-  @Test func mergesAnExternalWriteToOtherLinesIntoADraft() throws {
-    try withFolder { folder in
+  @Test func mergesAnExternalWriteToOtherLinesIntoADraft() async throws {
+    try await withAsyncFolder { folder in
       let file = folder.appending(path: "notes.md")
       try Data("# Title\n\nfirst\n\nsecond\n".utf8).write(to: file)
       let draft = try ViewerFileDraft(contentsOf: file)
       draft.text = "# Title\n\nfirst, edited here\n\nsecond\n"
       try Data("# Title\n\nfirst\n\nsecond\nthird from agent\n".utf8).write(to: file, options: .atomic)
 
-      #expect(try draft.refreshFromDisk())
+      #expect(try await draft.refreshFromDisk())
       #expect(draft.text == "# Title\n\nfirst, edited here\n\nsecond\nthird from agent\n")
       #expect(draft.isDirty)
 
       try draft.save()
       #expect(try Data(contentsOf: file) == Data("# Title\n\nfirst, edited here\n\nsecond\nthird from agent\n".utf8))
+    }
+  }
+
+  @Test func secondEditSurvivesAnEightThousandLineExternalRewrite() async throws {
+    try await withAsyncFolder { folder in
+      let file = folder.appending(path: "notes.txt")
+      let base = (1...8_000).map { "old line \($0)\n" }.joined()
+      let theirs = base.replacingOccurrences(of: "old line", with: "new line")
+      try Data(base.utf8).write(to: file)
+      let draft = try ViewerFileDraft(contentsOf: file)
+      draft.text = "first local edit\n" + base
+      try Data(theirs.utf8).write(to: file)
+      var comparisons = 0
+
+      await #expect(throws: ViewerFileDraft.Failure.changedOnDisk) {
+        try await draft.refreshFromDisk { base, ours, theirs in
+          comparisons += 1
+          if comparisons == 1 { draft.text += "second local edit\n" }
+
+          return await Task.detached { mergeText(base: base, ours: ours, theirs: theirs) }.value
+        }
+      }
+
+      #expect(comparisons == 2)
+      #expect(draft.text.hasSuffix("second local edit\n"))
+      #expect(try String(contentsOf: file, encoding: .utf8) == theirs)
     }
   }
 
@@ -237,15 +263,15 @@ struct ViewerFileDraftTests {
     #expect(unicode.utf8.elementsEqual("cafe\u{301}\ntwo\nTHREE\n".utf8))
   }
 
-  @Test func keepsBothVersionsWhenAnExternalWriteConflictsWithADraft() throws {
-    try withFolder { folder in
+  @Test func keepsBothVersionsWhenAnExternalWriteConflictsWithADraft() async throws {
+    try await withAsyncFolder { folder in
       let file = folder.appending(path: "notes.txt")
       try Data("original".utf8).write(to: file)
       let draft = try ViewerFileDraft(contentsOf: file)
       draft.text = "local"
       try Data("external".utf8).write(to: file)
 
-      #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try draft.refreshFromDisk() }
+      await #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try await draft.refreshFromDisk() }
       #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try draft.save() }
       #expect(draft.isDirty)
       #expect(draft.text == "local")
@@ -296,8 +322,8 @@ struct ViewerFileDraftTests {
     }
   }
 
-  @Test func refreshKeepsADirtyDraftOnItsFileWhenTheSymlinkMoves() throws {
-    try withFolder { folder in
+  @Test func refreshKeepsADirtyDraftOnItsFileWhenTheSymlinkMoves() async throws {
+    try await withAsyncFolder { folder in
       let first = folder.appending(path: "first.txt")
       let second = folder.appending(path: "second.txt")
       let link = folder.appending(path: "linked.txt")
@@ -309,7 +335,7 @@ struct ViewerFileDraftTests {
       draft.text = "edited"
       try FileManager.default.removeItem(at: link)
       try FileManager.default.createSymbolicLink(at: link, withDestinationURL: second)
-      #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try draft.refreshFromDisk() }
+      await #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try await draft.refreshFromDisk() }
       #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try draft.save() }
       #expect(try Data(contentsOf: first) == Data("same".utf8))
       #expect(try Data(contentsOf: second) == Data("same".utf8))
@@ -330,6 +356,14 @@ struct ViewerFileDraftTests {
       try draft.save()
       #expect(try Data(contentsOf: file) == Data(decomposed.utf8))
     }
+  }
+
+  private func withAsyncFolder(_ use: (URL) async throws -> Void) async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "ViewerFileDraftTests-\(UUID())")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    try await use(folder)
   }
 
   private func withFolder(_ use: (URL) throws -> Void) throws {

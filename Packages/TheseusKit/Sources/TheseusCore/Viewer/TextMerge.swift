@@ -5,8 +5,9 @@ import Foundation
 /// between canonically equivalent spellings still counts as a change.
 public func mergeText(base: String, ours: String, theirs: String) -> String? {
   let baseLines = byteLines(base)
-  let ourHunks = hunks(from: baseLines, to: byteLines(ours))
-  let theirHunks = hunks(from: baseLines, to: byteLines(theirs))
+  guard let ourHunks = hunks(from: baseLines, to: byteLines(ours)),
+        let theirHunks = hunks(from: baseLines, to: byteLines(theirs)) else { return nil }
+
   var merged: [UInt8] = []
   var position = 0
   var ourIndex = 0
@@ -63,29 +64,35 @@ private func byteLines(_ text: String) -> [[UInt8]] {
 }
 
 /// The runs of `base` lines that `lines` replaces, in order.
-private func hunks(from base: [[UInt8]], to lines: [[UInt8]]) -> [LineHunk] {
-  let difference = lines.difference(from: base)
+private func hunks(from base: [[UInt8]], to lines: [[UInt8]]) -> [LineHunk]? {
+  let prefix = zip(base, lines).prefix { $0 == $1 }.count
+  let suffix = zip(base[prefix...].reversed(), lines[prefix...].reversed()).prefix { $0 == $1 }.count
+  let old = base[prefix..<(base.count - suffix)]
+  let new = lines[prefix..<(lines.count - suffix)]
+  guard new.count <= 1_048_576 / max(1, old.count) || old.isEmpty else { return nil }
+
+  let difference = new.difference(from: old)
   var removed = Set<Int>()
   var inserted = Set<Int>()
 
   for change in difference {
     switch change {
-    case .remove(let offset, _, _): removed.insert(offset)
-    case .insert(let offset, _, _): inserted.insert(offset)
+    case .remove(let offset, _, _): removed.insert(offset + prefix)
+    case .insert(let offset, _, _): inserted.insert(offset + prefix)
     }
   }
 
   var result: [LineHunk] = []
-  var baseIndex = 0
-  var lineIndex = 0
+  var baseIndex = prefix
+  var lineIndex = prefix
 
-  while baseIndex < base.count || lineIndex < lines.count {
+  while baseIndex < old.endIndex || lineIndex < new.endIndex {
     let baseStart = baseIndex
     let lineStart = lineIndex
 
-    while baseIndex < base.count, removed.contains(baseIndex) { baseIndex += 1 }
+    while baseIndex < old.endIndex, removed.contains(baseIndex) { baseIndex += 1 }
 
-    while lineIndex < lines.count, inserted.contains(lineIndex) { lineIndex += 1 }
+    while lineIndex < new.endIndex, inserted.contains(lineIndex) { lineIndex += 1 }
 
     if baseIndex == baseStart, lineIndex == lineStart {
       baseIndex += 1

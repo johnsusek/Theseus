@@ -38,17 +38,32 @@ public func lineChanges(of text: String, from base: String) -> [(range: NSRange,
   var removed = Set<Int>()
   var inserted = Set<Int>()
 
-  if oldMiddle.count + newMiddle.count <= 1024 {
-    for step in newMiddle.difference(from: oldMiddle) {
-      switch step {
-      case .remove(let offset, _, _): removed.insert(offset + prefix)
-      case .insert(let offset, _, _): inserted.insert(offset + prefix)
+  func compare(_ oldSpan: ArraySlice<Substring>, _ newSpan: ArraySlice<Substring>) {
+    if oldSpan.count + newSpan.count <= 1024 {
+      for step in newSpan.difference(from: oldSpan) {
+        switch step {
+        case .remove(let offset, _, _): removed.insert(offset + oldSpan.startIndex)
+        case .insert(let offset, _, _): inserted.insert(offset + newSpan.startIndex)
+        }
       }
+    } else if Set(oldSpan).isDisjoint(with: newSpan) {
+      removed.formUnion(oldSpan.indices)
+      inserted.formUnion(newSpan.indices)
     }
+  }
+
+  if oldMiddle.count == newMiddle.count, oldMiddle.count + newMiddle.count > 1024 {
+    var start = prefix
+
+    for index in oldMiddle.indices where oldMiddle[index] == newMiddle[index] {
+      if start < index { compare(oldMiddle[start..<index], newMiddle[start..<index]) }
+
+      start = index + 1
+    }
+
+    compare(oldMiddle[start...], newMiddle[start...])
   } else {
-    // Bound the cost of a large rewrite by marking its changed span as one edit.
-    removed = Set(oldMiddle.indices)
-    inserted = Set(newMiddle.indices)
+    compare(oldMiddle, newMiddle)
   }
 
   var changes: [Int: LineChange] = [:]
@@ -56,6 +71,8 @@ public func lineChanges(of text: String, from base: String) -> [(range: NSRange,
   var newIndex = prefix
 
   while oldIndex < oldMiddle.endIndex || newIndex < newMiddle.endIndex {
+    guard oldIndex <= oldMiddle.endIndex, newIndex <= newMiddle.endIndex else { break }
+
     let removedStart = oldIndex
     let insertedStart = newIndex
 

@@ -111,7 +111,9 @@ public final class ViewerFileDraft {
       guard !draft.isDirty else { return draft }
 
       do {
-        try draft.refreshFromDisk()
+        let current = try draft.currentSnapshot()
+        if !draft.baseline.matches(current) { draft.accept(current, text: current.text) }
+        draft.hasConflict = false
         return draft
       } catch {
         // The file can no longer be edited; a fresh read says why.
@@ -225,24 +227,48 @@ public final class ViewerFileDraft {
 
   /// Takes a disk change into the draft, merging it with unsaved edits when the two touch different lines.
   @discardableResult
-  public func refreshFromDisk() throws -> Bool {
-    let current = try currentSnapshot()
-    guard !baseline.matches(current) else {
-      hasConflict = false
-      return false
+  public func refreshFromDisk() async throws -> Bool {
+    try await refreshFromDisk { base, ours, theirs in
+      await Task.detached(priority: .userInitiated) { mergeText(base: base, ours: ours, theirs: theirs) }.value
     }
+  }
 
-    // Edits belong to the file they were made in, so a path now resolving elsewhere, or holding another file while the edited one
-    // still exists elsewhere, is a conflict, not a new baseline. An atomic save leaves no old file behind, so it still merges.
-    let replaced = current.identity != baseline.identity && baseline.identity.exists
-    guard !isDirty || (current.destination == baseline.destination && !replaced) else { throw Failure.changedOnDisk }
+  @discardableResult
+  func refreshFromDisk(merging merge: (String, String, String) async -> String?) async throws -> Bool {
+    while true {
+      try Task.checkCancellation()
+      let current = try currentSnapshot()
 
-    guard let merged = isDirty ? mergeText(base: baseline.text, ours: text, theirs: current.text) : current.text else { throw Failure.changedOnDisk }
+      if baseline.matches(current) {
+        hasConflict = false
+        return false
+      }
 
-    baseline = current
-    text = merged
+      if !isDirty {
+        accept(current, text: current.text)
+        return true
+      }
+
+      // An atomic save replaces the inode. A move leaves the original inode elsewhere, and edits still belong to it.
+      let replaced = current.identity != baseline.identity && baseline.identity.exists
+      guard current.destination == baseline.destination, !replaced else { throw Failure.changedOnDisk }
+
+      let base = baseline
+      let revision = self.revision
+      let merged = await merge(base.text, text, current.text)
+      try Task.checkCancellation()
+      guard revision == self.revision, baseline.matches(base) else { continue }
+      guard try current.matches(currentSnapshot()), let merged else { throw Failure.changedOnDisk }
+
+      accept(current, text: merged)
+      return true
+    }
+  }
+
+  private func accept(_ snapshot: Snapshot, text: String) {
+    baseline = snapshot
+    self.text = text
     hasConflict = false
-    return true
   }
 
   /// A file this editor saved past `sizeLimit` stays editable here, so the limit grows to the last version it holds.

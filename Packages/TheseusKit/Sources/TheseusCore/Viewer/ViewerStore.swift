@@ -33,18 +33,21 @@ public final class ViewerStore {
   private var scheduledWrite: Task<Void, Never>?
   private var diskWrite: Task<Void, Never>?
   private var revision = 0
+  public private(set) var readErrors: [URL: any Error] = [:]
 
   public init(directory: URL) {
     file = directory.appending(path: "viewer-tabs.json")
     pinsFile = directory.appending(path: "viewer-pins.json")
-    states = read(file) ?? [:]
-    pins = read(pinsFile) ?? [:]
+    loadStates()
+    loadPins()
   }
 
   /// A project's pinned tabs in order, each where it was when pinned, for a Viewer that has not opened it yet.
   public func pinned(in project: URL) -> [ViewerEntry] { pins[project.path] ?? [] }
 
   public func pin(_ entry: ViewerEntry, in project: URL) {
+    guard readErrors[pinsFile] == nil else { return }
+
     let entries = pinned(in: project)
     guard !entry.address.isEmpty, !entries.contains(where: { $0.id == entry.id }) else { return }
 
@@ -52,11 +55,15 @@ public final class ViewerStore {
   }
 
   public func unpin(_ id: String, in project: URL) {
+    guard readErrors[pinsFile] == nil else { return }
+
     setPinned(pinned(in: project).filter { $0.id != id }, in: project)
   }
 
   /// Puts `entry` in the pin `id`'s place, as a renamed file's pin follows it.
   public func replacePin(_ id: String, with entry: ViewerEntry, in project: URL) {
+    guard readErrors[pinsFile] == nil else { return }
+
     var entries = pinned(in: project)
     guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
 
@@ -65,6 +72,8 @@ public final class ViewerStore {
   }
 
   public func movePin(_ id: String, to destination: Int, in project: URL) {
+    guard readErrors[pinsFile] == nil else { return }
+
     var entries = pinned(in: project)
     guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
 
@@ -81,13 +90,44 @@ public final class ViewerStore {
     NotificationCenter.default.post(name: Self.pinsChanged, object: self)
   }
 
-  private func read<Value: Decodable>(_ url: URL) -> Value? {
-    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+  /// Retries the files whose writes are blocked. Healthy stores can have newer state waiting to be saved.
+  public func reloadUnreadableFiles() {
+    if readErrors[file] != nil, loadStates() {
+      NotificationCenter.default.post(name: Self.tabsChanged, object: self)
+    }
 
+    if readErrors[pinsFile] != nil, loadPins() {
+      NotificationCenter.default.post(name: Self.pinsChanged, object: self)
+    }
+  }
+
+  @discardableResult
+  private func loadStates() -> Bool {
+    guard let loaded: [String: ViewerState] = read(file) else { return false }
+
+    states = loaded
+    return true
+  }
+
+  @discardableResult
+  private func loadPins() -> Bool {
+    guard let loaded: [String: [ViewerEntry]] = read(pinsFile) else { return false }
+
+    pins = loaded
+    return true
+  }
+
+  private func read<Value: Decodable>(_ url: URL) -> [String: Value]? {
     do {
-      return try JSONDecoder().decode(Value.self, from: Data(contentsOf: url))
+      let loaded = try JSONDecoder().decode([String: Value].self, from: Data(contentsOf: url))
+      readErrors[url] = nil
+      return loaded
+    } catch CocoaError.fileReadNoSuchFile {
+      readErrors[url] = nil
+      return [:]
     } catch {
-      log.error("Could not read the Viewer's tabs at \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      log.error("Could not read Viewer state at \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      readErrors[url] = error
       return nil
     }
   }
@@ -95,7 +135,7 @@ public final class ViewerStore {
   public subscript(session: String) -> ViewerState? {
     get { states[session] }
     set {
-      guard newValue != states[session] else { return }
+      guard readErrors[file] == nil, newValue != states[session] else { return }
 
       states[session] = newValue
       scheduleWrite(.states)
