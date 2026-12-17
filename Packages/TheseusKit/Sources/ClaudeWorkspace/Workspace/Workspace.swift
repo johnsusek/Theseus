@@ -43,8 +43,6 @@ public final class Workspace {
   /// Sessions whose process stopped since subagents were last read. They are read once more, since the CLI marks its last agents
   /// finished as it exits.
   @ObservationIgnored private var stoppedSinceAgentRead: Set<String> = []
-  /// The transcripts of sessions that have none in `transcriptFile` yet, such as ones started here, found by searching every project folder.
-  @ObservationIgnored private var foundTranscripts: [String: URL] = [:]
 
   private struct Record: Codable {
     var parentId: String?
@@ -396,11 +394,14 @@ public final class Workspace {
     let active = sessionsById.values.filter { $0.agent == nil && ($0.live?.isRunning == true || $0.owner != nil || stopped.contains($0.id)) }
     guard !active.isEmpty else { return }
 
-    let unfound = active.filter { $0.transcriptFile == nil && foundTranscripts[$0.id] == nil }.map(\.id)
+    // Sessions started here have no transcript until their first turn; publishing it as soon as it is found lets search index them.
+    let unfound = active.filter { $0.transcriptFile == nil }.map(\.id)
 
-    if !unfound.isEmpty { foundTranscripts.merge(await Self.transcripts(of: unfound, in: projectsDirectory)) { _, found in found } }
+    if !unfound.isEmpty {
+      for (id, file) in await Self.transcripts(of: unfound, in: projectsDirectory) where sessionsById[id]?.transcriptFile == nil { sessionsById[id]?.transcriptFile = file }
+    }
 
-    let folders = active.compactMap { session in (session.transcriptFile ?? foundTranscripts[session.id]).map { (id: session.id, folder: $0.deletingLastPathComponent()) } }
+    let folders = active.compactMap { session in session.transcriptFile.map { (id: session.id, folder: $0.deletingLastPathComponent()) } }
     let found = await Self.agents(of: folders, unchanged: agentStamps)
     guard !found.isEmpty else { return }
 

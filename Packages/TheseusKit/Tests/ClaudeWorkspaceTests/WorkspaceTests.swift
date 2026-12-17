@@ -512,6 +512,9 @@ struct WorkspaceTests {
 
     // The child's transcript appears once the CLI writes it; the link comes back from records.
     try writeTranscript(child.id, folder: "-repo", lines: [message(cwd: repo.path)], age: 0)
+    #expect(child.transcriptFile == nil)
+    await workspace.readOwners()
+    #expect(child.transcriptFile?.lastPathComponent == "\(child.id).jsonl")
     let fresh = try makeWorkspace()
     try await fresh.reload()
     #expect(fresh.session(child.id)?.parent?.id == "parent")
