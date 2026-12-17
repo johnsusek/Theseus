@@ -170,13 +170,15 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     guard let url = target(sender) else { return }
 
     let index = folder.appending(path: "MEMORY.md")
-    var indexText: String?
+    let removal: MemoryIndexRemoval?
 
     do {
-      indexText = try String(contentsOf: index, encoding: .utf8)
+      removal = try MemoryIndexRemoval(removing: url.lastPathComponent, from: String(contentsOf: index, encoding: .utf8))
     } catch CocoaError.fileReadNoSuchFile {
+      removal = nil
     } catch {
-      log.error("Could not read the memory index \(index.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      _ = presentError(error)
+      return
     }
 
     var trashed: NSURL?
@@ -190,11 +192,9 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
     FileOperations.didRemove([url])
 
-    if let indexText {
-      let link = "](\(url.lastPathComponent))"
-      let kept = indexText.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.contains(link) }.joined(separator: "\n")
-      write(kept, to: index)
-    }
+    var removedEntries: MemoryIndexRemoval?
+
+    if let removal, !removal.isEmpty, write(removal.text, to: index) { removedEntries = removal }
 
     guard let trashed = trashed as URL? else { return }
 
@@ -206,16 +206,32 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
         return
       }
 
-      if let indexText { sidebar.write(indexText, to: index) }
+      guard let removedEntries else { return }
+
+      do {
+        let current: String
+
+        do {
+          current = try String(contentsOf: index, encoding: .utf8)
+        } catch CocoaError.fileReadNoSuchFile {
+          current = ""
+        }
+
+        _ = sidebar.write(removedEntries.restoring(in: current), to: index)
+      } catch {
+        _ = sidebar.presentError(error)
+      }
     }
     undoStack.setActionName(String(localized: .filesMoveToTrash))
   }
 
-  private func write(_ text: String, to url: URL) {
+  private func write(_ text: String, to url: URL) -> Bool {
     do {
       try text.write(to: url, atomically: true, encoding: .utf8)
+      return true
     } catch {
-      log.error("Could not write the memory index \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      _ = presentError(error)
+      return false
     }
   }
 

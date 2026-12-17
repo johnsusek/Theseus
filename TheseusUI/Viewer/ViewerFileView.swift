@@ -100,6 +100,14 @@ package final class ViewerFileView: NSView {
     return editor.draft.url
   }
 
+  package func discardCheck(at url: URL) -> ViewerFileDraft.DiscardCheck? {
+    editors[editorKey(for: url)]?.draft.discardCheck
+  }
+
+  package func canDiscard(_ check: ViewerFileDraft.DiscardCheck, at url: URL) -> Bool {
+    check.matches(editors[editorKey(for: url)]?.draft)
+  }
+
   package override init(frame: NSRect) {
     super.init(frame: frame)
     NotificationCenter.default.addObserver(self, selector: #selector(sharedDraftChanged(_:)), name: Self.sharedDraftChanged, object: nil)

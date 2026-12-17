@@ -676,6 +676,67 @@ struct WorkspaceTests {
     for session in [source, fork, edit] { await session.live?.close() }
   }
 
+  @Test func onlyNewProcessesNeedLaunchAuthorization() async throws {
+    struct Denied: Error {}
+
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let repo = root.appending(path: "repo", directoryHint: .isDirectory)
+    let worktree = repo.appending(path: ".claude/worktrees/probe", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
+    try writeTranscript("old", folder: "-repo-probe", lines: [
+      ["type": "user", "uuid": "question", "cwd": .string(worktree.path), "message": ["role": "user", "content": "First"]],
+      ["type": "assistant", "uuid": "answer", "message": ["id": "reply", "model": "claude-test", "role": "assistant", "content": [["type": "text", "text": "Answer"]]]]
+    ], age: 0)
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let source = try #require(workspace.session("old"))
+    let existing = try await workspace.start(in: repo)
+    let live = try #require(existing.live)
+    var checked: [String] = []
+    workspace.authorizeLaunch = { directory in
+      checked.append(directory.path)
+      throw Denied()
+    }
+
+    await #expect(throws: Denied.self) { try await workspace.open(source) }
+    await #expect(throws: Denied.self) { try await workspace.fork(source, at: "answer") }
+    await #expect(throws: Denied.self) {
+      try await workspace.start(in: repo) { $0.workingDirectory = worktree }
+    }
+    #expect(source.live == nil)
+    #expect(workspace.projects.flatMap(\.sessions).count == 2)
+    #expect(try await workspace.open(existing) === live)
+    let scratch = try await workspace.start(in: workspace.scratchDirectory)
+    #expect(checked == Array(repeating: worktree.resolvingSymlinksInPath().path, count: 3))
+    try await workspace.close(existing)
+    try await workspace.close(scratch)
+  }
+
+  @Test func unreadableFolderFileSurvivesReloadAndFolderEdits() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let repo = root.appending(path: "repo")
+    try writeTranscript("old", folder: "-repo", lines: [message(cwd: repo.path)], age: 0)
+    let workspace = try makeWorkspace()
+    let project = workspace.project(at: repo)
+    let original = try workspace.createFolder(in: project, named: "Existing")
+    let valid = try Data(contentsOf: workspace.foldersURL)
+    let invalid = valid + Data("!".utf8)
+    try invalid.write(to: workspace.foldersURL)
+
+    let reopened = try makeWorkspace()
+    try await reopened.reload()
+    #expect(reopened.session("old") != nil)
+    #expect(reopened.foldersError != nil)
+    let reopenedProject = reopened.project(at: repo)
+    #expect(throws: (any Error).self) { try reopened.createFolder(in: reopenedProject, named: "New") }
+    #expect(try Data(contentsOf: reopened.foldersURL) == invalid)
+
+    try valid.write(to: reopened.foldersURL)
+    let added = try reopened.createFolder(in: reopenedProject, named: "New")
+    #expect(reopenedProject.folders == [original, added])
+    #expect(reopened.foldersError == nil)
+  }
+
   @Test func initiatedPromptLeavesLastPrompt() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")

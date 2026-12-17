@@ -19,6 +19,7 @@ struct TriggerItem: Equatable {
   var state: State
   /// Newest first.
   var runs: [TriggerRun]
+  var runLogError: String?
   var next: Date?
   /// When the wait for `next` began: the last scheduled run, or the approval when no scheduled run came after it.
   var since: Date?
@@ -90,7 +91,18 @@ final class Triggers {
 
   private func item(_ definition: ProjectTrigger) -> TriggerItem {
     let path = definition.path
-    let runs = Array(store.readRuns(path).reversed())
+    let runs: [TriggerRun]
+    let runLogError: String?
+
+    do {
+      runs = try Array(store.readRuns(path).reversed())
+      runLogError = nil
+    } catch {
+      log.error("Run log for \(path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      runs = []
+      runLogError = error.localizedDescription
+    }
+
     let entry = registry.triggers[path]
     let read: ProjectTrigger.Contents
 
@@ -116,10 +128,10 @@ final class Triggers {
 
     var next: Date?
 
-    if case .schedule(let schedule) = read.file.event { next = schedule.next(after: .now) }
+    if runLogError == nil, case .schedule(let schedule) = read.file.event { next = schedule.next(after: .now) }
 
     let since = [entry?.approvedAt, runs.compactMap(\.scheduledFor).max()].compactMap(\.self).max()
-    return TriggerItem(path: path, name: read.file.name, file: read.file, state: state, runs: runs, next: next, since: since)
+    return TriggerItem(path: path, name: read.file.name, file: read.file, state: state, runs: runs, runLogError: runLogError, next: next, since: since)
   }
 
   /// Posts a notification for each readable trigger file in the project that is unapproved and not announced before. Clicking it

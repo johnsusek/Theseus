@@ -513,9 +513,11 @@ final class Viewer: NSObject {
     guard id == selectedId else { return }
     guard let url = item(id)?.fileURL else { return present(id) }
     guard let draft = viewController.fileView.dirtyDraftURL(at: url) else { return viewController.reloadFile() }
+    guard let check = viewController.fileView.discardCheck(at: draft) else { return }
 
     Task { [weak self] in
       guard let self, await viewController.confirmReloadingFile(draft, in: conversation.window), !isClosed, id == selectedId else { return }
+      guard viewController.fileView.canDiscard(check, at: draft) else { return }
 
       viewController.reloadFile(discardingDraft: true)
     }

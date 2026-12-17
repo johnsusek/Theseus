@@ -5,32 +5,34 @@ import ClaudeWorkspace
 /// a status line) as soon as the process starts. Conversations waiting on the same folder share one sheet.
 @MainActor enum ProjectTrust {
   struct Declined: Error {}
+  struct Required: LocalizedError {
+    let folder: URL
+    var errorDescription: String? { String(localized: .trustRequired(path: (folder.path as NSString).abbreviatingWithTildeInPath)) }
+  }
 
-  private static var trusted: Set<String> = []
-  private static var asking: [String: Task<Bool, Never>] = [:]
+  private static var asking: [String: Task<Void, any Error>] = [:]
   /// The files whose commands the CLI and Theseus run, which the sheet names when the folder has them.
   private static let commandFiles = [".claude/settings.json", ".claude/settings.local.json", ".mcp.json", ".claude/launch.json"]
 
-  /// Returns once the folder is trusted, asking in `window` first if it is not, and throws `Declined` when the user cancels.
-  static func ensure(_ folder: URL, in window: NSWindow?) async throws {
-    let key = folder.standardizedFileURL.path
-    guard !trusted.contains(key) else { return }
+  static func require(_ folder: URL) throws {
+    guard try WorkspaceTrust.isTrusted(folder) else { throw Required(folder: folder) }
+  }
 
-    if try WorkspaceTrust.isTrusted(folder) {
-      trusted.insert(key)
-      return
+  static func confirm(_ folder: URL, in window: NSWindow?) async throws {
+    if try WorkspaceTrust.isTrusted(folder) { return }
+
+    let key = folder.path
+    if let question = asking[key] { return try await question.value }
+
+    let question = Task {
+      guard await ask(about: folder, in: window) else { throw Declined() }
+
+      try WorkspaceTrust.trust(folder)
     }
-
-    let question = asking[key] ?? Task { await ask(about: folder, in: window) }
     asking[key] = question
-    let accepted = await question.value
-    asking[key] = nil
-    guard accepted else { throw Declined() }
-    // Every conversation waiting on the sheet gets here; the first one writes the config.
-    guard !trusted.contains(key) else { return }
+    defer { asking[key] = nil }
 
-    try WorkspaceTrust.trust(folder)
-    trusted.insert(key)
+    try await question.value
   }
 
   private static func ask(about folder: URL, in window: NSWindow?) async -> Bool {

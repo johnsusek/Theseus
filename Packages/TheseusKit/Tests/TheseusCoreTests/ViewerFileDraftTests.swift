@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import TheseusCore
+@testable import TheseusCore
 import UniformTypeIdentifiers
 
 @MainActor
@@ -150,6 +150,53 @@ struct ViewerFileDraftTests {
       try draft.save()
 
       #expect(try Data(contentsOf: link) == Data("after\n".utf8))
+    }
+  }
+
+  @Test(arguments: [false, true])
+  func restoresBothHardLinksAfterAWriteFailure(_ partial: Bool) throws {
+    struct Interrupted: Error {}
+
+    try withFolder { folder in
+      let file = folder.appending(path: "notes.md")
+      let link = folder.appending(path: "link.md")
+      let original = Data("before\n".utf8)
+      try original.write(to: file)
+      try FileManager.default.linkItem(at: file, to: link)
+      let draft = try ViewerFileDraft(contentsOf: file)
+      draft.text = "different contents\n"
+
+      #expect(throws: Interrupted.self) {
+        try draft.save { handle, bytes in
+          if partial { try handle.write(contentsOf: bytes.prefix(2)) }
+
+          throw Interrupted()
+        }
+      }
+      #expect(try Data(contentsOf: file) == original)
+      #expect(try Data(contentsOf: link) == original)
+      #expect(draft.isDirty)
+      try draft.save()
+      #expect(try Data(contentsOf: link) == Data(draft.text.utf8))
+    }
+  }
+
+  @Test func discardCheckRejectsNewerEditsAndDifferentDrafts() throws {
+    try withFolder { folder in
+      let file = folder.appending(path: "notes.md")
+      try Data("before\n".utf8).write(to: file)
+      let first = try ViewerFileDraft.shared(at: file)
+      first.text = "first"
+      let check = first.discardCheck
+      let second = try ViewerFileDraft.shared(at: file)
+      #expect(check.matches(second))
+
+      let replacement = try ViewerFileDraft(contentsOf: file)
+      replacement.text = "replacement"
+      #expect(!check.matches(replacement))
+      second.text = "newer"
+      #expect(!check.matches(first))
+      #expect(first.text == "newer")
     }
   }
 

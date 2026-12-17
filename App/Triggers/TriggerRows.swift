@@ -18,6 +18,8 @@ final class TriggerRunRow {
 /// What a trigger row says under its name: a problem, its approval, or when it next runs.
 @MainActor
 func triggerStateText(_ item: TriggerItem, agentOn: Bool, now: Date = .now) -> String {
+  if let error = item.runLogError { return error }
+
   if item.runs.first?.outcome == .running { return TriggerRun.Outcome.running.title }
 
   switch item.state {

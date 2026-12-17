@@ -18,9 +18,35 @@ public struct TriggerStore: Sendable {
 
   public func writeRegistry(_ registry: TriggerRegistry) throws { try write(registry, to: registryFile) }
 
-  public func readRuns(_ path: String) -> [TriggerRun] { read(runsFile(path)) ?? [] }
+  public func readRuns(_ path: String) throws -> [TriggerRun] { try decode(runsFile(path)) ?? [] }
 
   public func writeRuns(_ runs: [TriggerRun], for path: String) throws { try write(runs, to: runsFile(path)) }
+
+  /// Upserts a run and keeps receipts for requests that still need to be removed.
+  public func recordRun(_ run: TriggerRun, for path: String) throws {
+    var runs = try readRuns(path)
+
+    if let index = runs.firstIndex(where: { $0.id == run.id }) {
+      runs[index] = run
+    } else {
+      runs.append(run)
+    }
+
+    try writeRuns(TriggerRun.trimmed(runs) { run in
+      guard run.cause == .request else { return false }
+
+      let request = requestsFolder.appending(path: run.id.uuidString + ".json")
+
+      do {
+        _ = try FileManager.default.attributesOfItem(atPath: request.path)
+        return true
+      } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+        return false
+      } catch {
+        return true
+      }
+    }, for: path)
+  }
 
   /// Asks the agent to run the trigger at `path` now.
   public func requestRun(_ path: String) throws {
@@ -62,7 +88,7 @@ public struct TriggerStore: Sendable {
 
   /// Ties a request waiting behind a run to the trigger version approved now, so it never runs a version approved later.
   public func bindRequest(_ file: URL, to hash: String) throws {
-    guard var request: TriggerRequest = read(file) else { return }
+    guard var request: TriggerRequest = try decode(file) else { throw CocoaError(.fileReadNoSuchFile) }
 
     request.hash = hash
     try write(request, to: file)
@@ -79,15 +105,21 @@ public struct TriggerStore: Sendable {
   }
 
   private func read<Value: Decodable>(_ url: URL) -> Value? {
+    do {
+      return try decode(url)
+    } catch {
+      log.error("Trigger store \(url.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
+  private func decode<Value: Decodable>(_ url: URL) throws -> Value? {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
 
     do {
       return try decoder.decode(Value.self, from: Data(contentsOf: url))
     } catch CocoaError.fileReadNoSuchFile {
-      return nil
-    } catch {
-      log.error("Trigger store \(url.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
       return nil
     }
   }
@@ -166,12 +198,10 @@ public struct TriggerRun: Codable, Equatable, Sendable {
 
   /// The newest `kept` runs, and the scheduled run with the latest time when it is older than those, since the schedule counts its
   /// missed times from it and a one-time trigger would otherwise fire again.
-  public static func trimmed(_ runs: [TriggerRun]) -> [TriggerRun] {
-    let recent = Array(runs.suffix(kept))
+  public static func trimmed(_ runs: [TriggerRun], keeping keep: (TriggerRun) -> Bool = { _ in false }) -> [TriggerRun] {
     let covering = runs.filter { $0.scheduledFor != nil }.max { ($0.scheduledFor ?? .distantPast) < ($1.scheduledFor ?? .distantPast) }
-    guard let covering, !recent.contains(where: { $0.id == covering.id }) else { return recent }
-
-    return [covering] + recent
+    let firstRecent = max(0, runs.count - kept)
+    return runs.prefix(firstRecent).filter { $0.id == covering?.id || keep($0) } + runs.suffix(kept)
   }
 
   public init(id: UUID = UUID(), cause: Cause, scheduledFor: Date? = nil, started: Date, ended: Date? = nil, outcome: Outcome, session: String? = nil, summary: String? = nil) {

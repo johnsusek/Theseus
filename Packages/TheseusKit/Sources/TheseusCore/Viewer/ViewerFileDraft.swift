@@ -5,6 +5,20 @@ import UniformTypeIdentifiers
 /// A Viewer edit and the exact version of the file it was based on.
 @MainActor
 public final class ViewerFileDraft {
+  public struct DiscardCheck {
+    private let draft: ViewerFileDraft
+    private let revision: Int
+
+    @MainActor init(_ draft: ViewerFileDraft) {
+      self.draft = draft
+      self.revision = draft.revision
+    }
+
+    @MainActor public func matches(_ current: ViewerFileDraft?) -> Bool {
+      current === draft && draft.revision == revision
+    }
+  }
+
   public enum Failure: LocalizedError, Equatable {
     case unsupported
     case readOnly
@@ -17,6 +31,12 @@ public final class ViewerFileDraft {
       case .changedOnDisk: String(localized: .viewerEditorChangedOnDisk)
       }
     }
+  }
+
+  struct RecoveryRequired: LocalizedError {
+    let backup: URL
+
+    var errorDescription: String? { String(localized: .viewerEditorRecoveryRequired(path: backup.path)) }
   }
 
   private struct Identity: Equatable {
@@ -61,6 +81,7 @@ public final class ViewerFileDraft {
   }
   /// Counts changes to `text`, so an editor can tell whether it shows the latest.
   public private(set) var revision = 0
+  public var discardCheck: DiscardCheck { DiscardCheck(self) }
   /// The last save or disk read found a version on disk that the unsaved edits could not take in.
   public var hasConflict = false
   private var baseline: Snapshot
@@ -121,6 +142,10 @@ public final class ViewerFileDraft {
 
   /// Replaces the file only while it still matches the version loaded in the editor.
   public func save() throws {
+    try save { handle, bytes in try handle.write(contentsOf: bytes) }
+  }
+
+  func save(writingHardLink write: (FileHandle, Data) throws -> Void) throws {
     guard isDirty else { return }
 
     let destination = baseline.destination
@@ -130,7 +155,12 @@ public final class ViewerFileDraft {
 
     let manager = FileManager.default
     let staging = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: destination, create: true)
-    defer { do { try manager.removeItem(at: staging) } catch { log.error("Staging folder not removed \(staging.path, privacy: .public): \(error.localizedDescription, privacy: .public)") } }
+    var keepStaging = false
+    defer {
+      if !keepStaging {
+        do { try manager.removeItem(at: staging) } catch { log.error("Staging folder not removed \(staging.path, privacy: .public): \(error.localizedDescription, privacy: .public)") }
+      }
+    }
 
     let replacement = staging.appending(path: "File")
     let bytes = baseline.bytes.starts(with: Self.bom) ? Self.bom + Data(text.utf8) : Data(text.utf8)
@@ -147,10 +177,33 @@ public final class ViewerFileDraft {
 
     // Replacing a file with other hard links would leave them with the old contents, so the edit is written into the same file.
     if try Self.status(at: destination).st_nlink > 1 {
+      let backup = staging.appending(path: "Original")
+      try current.bytes.write(to: backup, options: .withoutOverwriting)
       let handle = try FileHandle(forWritingTo: destination)
-      try handle.truncate(atOffset: 0)
-      try handle.write(contentsOf: bytes)
-      try handle.close()
+      defer { try? handle.close() }
+      var opened = stat()
+      guard fstat(handle.fileDescriptor, &opened) == 0, Identity(opened) == current.identity,
+            current.matches(try currentSnapshot()) else { throw Failure.changedOnDisk }
+
+      do {
+        try write(handle, bytes)
+        try handle.truncate(atOffset: UInt64(bytes.count))
+        try handle.synchronize()
+      } catch {
+        do {
+          try handle.seek(toOffset: 0)
+          try handle.write(contentsOf: current.bytes)
+          try handle.truncate(atOffset: UInt64(current.bytes.count))
+          try handle.synchronize()
+        } catch let recoveryError {
+          keepStaging = true
+          log.error("Original bytes at \(backup.path, privacy: .public) could not be restored: \(recoveryError.localizedDescription, privacy: .public)")
+          throw RecoveryRequired(backup: backup)
+        }
+
+        throw error
+      }
+
       baseline = Snapshot(destination: destination, identity: current.identity, bytes: bytes, text: text)
       hasConflict = false
       return

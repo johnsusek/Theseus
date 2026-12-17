@@ -188,11 +188,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     loggedIssues = 0
     generation += 1
     let starting = Task { [workspace = app.workspace, project, worktree, folderId] in
-      try await ensureTrusted()
-      return try await workspace.start(in: project, folderId: folderId, settings: .lastChosen) { options in
+      try await workspace.start(in: project, folderId: folderId, settings: .lastChosen, configure: { options in
         GeneralSettings.configureLaunch(&options)
         options.worktree = worktree.map { .named($0) }
-      }
+      }, authorize: confirmProjectTrust)
     }
     self.starting = starting
     startFailed = false
@@ -243,11 +242,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     return starting
   }
 
-  /// Theseus makes the Scratch folder itself, so only project folders ask.
-  func ensureTrusted() async throws {
-    guard project.standardizedFileURL != app.workspace.scratchDirectory else { return }
+  func confirmProjectTrust(_ folder: URL) async throws {
+    guard !isClosed else { throw ProjectTrust.Declined() }
 
-    try await ProjectTrust.ensure(project, in: window)
+    try await ProjectTrust.confirm(folder, in: window)
+    guard !isClosed else { throw ProjectTrust.Declined() }
   }
 
   /// Shows a conversation that already exists. Its history loads read-only, and the first send resumes it,
@@ -520,7 +519,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     Task {
       do {
-        let forked = try await app.workspace.fork(session, at: messageId, configure: GeneralSettings.configureLaunch)
+        let forked = try await app.workspace.fork(session, at: messageId, configure: GeneralSettings.configureLaunch, authorize: confirmProjectTrust)
         if let draft { Drafts.set(draft, for: forked.id) }
 
         // The window may have closed during the fork, which leaves `host` unusable.
@@ -528,6 +527,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
         app.showConversation(forked, in: host)
       } catch {
+        guard !(error is ProjectTrust.Declined) else { return }
+
         report(error, as: String(localized: .conversationForkFailed))
       }
     }

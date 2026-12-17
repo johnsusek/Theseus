@@ -148,7 +148,7 @@ import Triggers
     try store.requestRun(path)
 
     #expect(store.readRegistry() == registry)
-    #expect(store.readRuns(path) == [run])
+    #expect(try store.readRuns(path) == [run])
     let waiting = store.waitingRequests()
     #expect(waiting.map(\.request) == [TriggerRequest(path: path)])
 
@@ -158,5 +158,37 @@ import Triggers
     #expect(store.waitingRequests().map(\.request) == [TriggerRequest(path: path, hash: "abc")])
     store.finishRequest(file)
     #expect(store.waitingRequests().isEmpty)
+  }
+
+  @Test func unreadableRunLogBlocksRecordingAndKeepsItsBytes() throws {
+    let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)"))
+    try FileManager.default.createDirectory(at: store.runsFolder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    #expect(try store.readRuns(path).isEmpty)
+    let invalid = Data("broken log".utf8)
+    try invalid.write(to: store.runsFile(path))
+    let run = TriggerRun(cause: .schedule, scheduledFor: .now, started: .now, outcome: .running)
+
+    #expect(throws: DecodingError.self) { try store.recordRun(run, for: path) }
+    #expect(try Data(contentsOf: store.runsFile(path)) == invalid)
+  }
+
+  @Test func recordingKeepsARequestReceiptUntilCleanupSucceeds() throws {
+    let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)"))
+    try store.requestRun(path)
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let request = try #require(store.waitingRequests().first?.file)
+    let id = try #require(UUID(uuidString: request.deletingPathExtension().lastPathComponent))
+    let started = Date(timeIntervalSince1970: 1_800_000_000)
+    let receipt = TriggerRun(id: id, cause: .request, started: started, outcome: .running)
+    let newer = (0..<TriggerRun.kept).map { _ in TriggerRun(cause: .file, started: started, outcome: .succeeded) }
+    try store.writeRuns([receipt] + newer, for: path)
+
+    let restarted = TriggerStore(folder: store.folder)
+    try restarted.recordRun(TriggerRun(cause: .file, started: started, outcome: .succeeded), for: path)
+    #expect(try restarted.readRuns(path).first == receipt)
+    restarted.finishRequest(request)
+    try restarted.recordRun(TriggerRun(cause: .file, started: started, outcome: .succeeded), for: path)
+    #expect(try restarted.readRuns(path).allSatisfy { $0.id != id })
   }
 }

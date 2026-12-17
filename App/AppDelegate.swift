@@ -58,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"))) {
     self.workspace = workspace
     super.init()
+    workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned self] session in HostTools.servers(for: session, app: self) }
     workspace.appendSystemPrompt = HostTools.prompt
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
@@ -124,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     _ = firstScan
     restoreWindows()
     resumeQuitTurns()
-    Task { await reportUnreadableRecords() }
+    Task { await reportUnreadableWorkspaceFiles() }
 
     // A test run hosts its tests in the app, which must not write the real index.
     guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
@@ -348,18 +349,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  /// Saving records stays off while `records.json` is unreadable, so the user learns why their titles and pins stop sticking.
-  private func reportUnreadableRecords() async {
+  /// Reports unreadable workspace files whose writes are blocked.
+  private func reportUnreadableWorkspaceFiles() async {
     await firstScan.value
-    guard let error = workspace.recordsError else { return }
+    for (file, problem) in [(workspace.recordsURL, workspace.recordsError), (workspace.foldersURL, workspace.foldersError)] {
+      guard let problem else { continue }
 
-    let alert = NSAlert()
-    alert.messageText = String(localized: .recordsUnreadable)
-    alert.informativeText = String(localized: .recordsUnreadableDetail(error: error.localizedDescription))
-    alert.addButton(withTitle: String(localized: .commonOk))
-    alert.addButton(withTitle: String(localized: .recordsShowInFinder))
+      let alert = NSAlert()
+      if file == workspace.recordsURL {
+        alert.messageText = String(localized: .recordsUnreadable)
+        alert.informativeText = String(localized: .recordsUnreadableDetail(error: problem.localizedDescription))
+      } else {
+        alert.messageText = String(localized: .foldersUnreadable)
+        alert.informativeText = String(localized: .foldersUnreadableDetail(error: problem.localizedDescription))
+      }
+      alert.addButton(withTitle: String(localized: .commonOk))
+      alert.addButton(withTitle: String(localized: .recordsShowInFinder))
 
-    if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([workspace.recordsURL]) }
+      if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+    }
   }
 
   /// Opens the project windows that were open at quit, in their frames and front to back, once the scan has found their sessions. A

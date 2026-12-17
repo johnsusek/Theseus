@@ -230,6 +230,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   func confirmClosingFileDrafts(_ files: [URL]? = nil, in window: NSWindow?) async -> Bool {
     let urls = files ?? fileView.dirtyDraftURLs
     guard let first = urls.first else { return true }
+    let checks = urls.map { ($0, fileView.discardCheck(at: $0)) }
 
     let alert = NSAlert()
     alert.messageText = String(localized: urls.count == 1 ? .viewerUnsavedFile(name: first.lastPathComponent) : .viewerUnsavedFiles(count: urls.count))
@@ -253,21 +254,35 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
       return true
     case .alertThirdButtonReturn:
+      if let (url, _) = checks.first(where: { url, check in
+        guard let check else { return true }
+
+        return !fileView.canDiscard(check, at: url)
+      }) {
+        reveal(url)
+        return false
+      }
+
       for url in urls { fileView.discardDraft(at: url) }
 
       return true
     case NSApplication.ModalResponse(NSApplication.ModalResponse.alertThirdButtonReturn.rawValue + 1):
-      guard let viewer else { return false }
-
-      let conversation = viewer.conversation
-      conversation.host.show(conversation)
-      conversation.host.bringForward()
-      NSApp.activate()
-      viewer.show(.file(first))
+      reveal(first)
       return false
     default:
       return false
     }
+  }
+
+  /// Brings this Viewer's conversation forward with the file's tab selected.
+  private func reveal(_ url: URL) {
+    guard let viewer else { return }
+
+    let conversation = viewer.conversation
+    conversation.host.show(conversation)
+    conversation.host.bringForward()
+    NSApp.activate()
+    viewer.show(.file(url))
   }
 
   func confirmReloadingFile(_ url: URL, in window: NSWindow?) async -> Bool {

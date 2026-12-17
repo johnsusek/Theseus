@@ -56,4 +56,23 @@ struct WorktreeTests {
     #expect(FileManager.default.fileExists(atPath: tree.path))
     #expect(try await ClaudeWorktree.list(in: repository).count == 1)
   }
+
+  @Test func keepsIgnoredDraftBytes() async throws {
+    let repository = FileManager.default.temporaryDirectory.appending(path: "repo-\(UUID().uuidString)").resolvingSymlinksInPath()
+    try FileManager.default.createDirectory(at: repository, withIntermediateDirectories: true)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: repository) } }
+    try Data("notes/\n".utf8).write(to: repository.appending(path: ".gitignore"))
+    try git("init -q && git add .gitignore && git -c user.name=t -c user.email=t@t commit -q -m init", in: repository)
+    try git("worktree add -q .claude/worktrees/probe -b worktree-probe", in: repository)
+    let probe = try #require(try await ClaudeWorktree.list(in: repository).first)
+    let notes = probe.path.appending(path: "notes")
+    let draft = notes.appending(path: "draft.md")
+    let bytes = Data("Unsaved draft\n".utf8)
+    try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
+    try bytes.write(to: draft)
+
+    await #expect(throws: ClaudeWorktree.Kept.self) { try await probe.removeIfUntouched(from: repository) }
+    #expect(try Data(contentsOf: draft) == bytes)
+    #expect(try await ClaudeWorktree.list(in: repository).count == 1)
+  }
 }

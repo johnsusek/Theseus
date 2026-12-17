@@ -53,12 +53,11 @@ extension ConversationController {
           return restore(prompt)
         }
 
-        if session.live?.isRunning != true {
-          guard FileManager.default.fileExists(atPath: folder.path) else { throw FolderMissing(path: folder.path) }
-          try await ensureTrusted()
-        }
+        let live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch, authorize: { directory in
+          guard FileManager.default.fileExists(atPath: directory.path) else { throw FolderMissing(path: directory.path) }
 
-        let live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch)
+          try await self.confirmProjectTrust(directory)
+        })
 
         if let code {
           do {

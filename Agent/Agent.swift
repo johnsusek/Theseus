@@ -13,9 +13,7 @@ actor Agent {
   private var environment: [String: String] = [:]
   private var registry = TriggerRegistry()
   private var running: Set<String> = []
-  /// Requests made while their trigger's run was in progress, by trigger, which run once it ends: the request's file, kept until then,
-  /// and the trigger version approved when it came.
-  private var pendingRequests: [String: (file: URL, hash: String)] = [:]
+  private var unfinishedLogs: [String: TriggerRun] = [:]
   /// Changed paths waiting for a file trigger's next run, by trigger.
   private var pendingChanges: [String: Set<String>] = [:]
   private var settling: Set<String> = []
@@ -70,9 +68,7 @@ actor Agent {
   /// Runs left marked running by an agent that stopped mid-run.
   private func endStaleRuns() {
     for path in store.readRegistry().triggers.keys {
-      var runs = store.readRuns(path)
-
-      guard runs.contains(where: { $0.outcome == .running }) else { continue }
+      guard var runs = readRuns(path), runs.contains(where: { $0.outcome == .running }) else { continue }
 
       for index in runs.indices where runs[index].outcome == .running {
         runs[index].outcome = .failed
@@ -108,9 +104,27 @@ actor Agent {
   func tick() async {
     registry = store.readRegistry()
 
-    let waiting = Set(pendingRequests.values.map(\.file))
+    for (path, finished) in unfinishedLogs where record(finished, for: path) { unfinishedLogs[path] = nil }
 
-    for (requestFile, request) in store.waitingRequests() where !waiting.contains(requestFile) {
+    var queued: Set<String> = []
+
+    for (requestFile, request) in store.waitingRequests() {
+      let name = requestFile.deletingPathExtension().lastPathComponent
+      guard let id = UUID(uuidString: name), id.uuidString == name else {
+        log.error("Invalid run request filename: \(requestFile.path, privacy: .public)")
+        store.finishRequest(requestFile)
+        continue
+      }
+
+      guard let runs = readRuns(request.path) else { continue }
+
+      if runs.contains(where: { $0.id == id }) {
+        store.finishRequest(requestFile)
+        continue
+      }
+
+      guard unfinishedLogs[request.path] == nil else { continue }
+
       guard let file = armedFile(request.path), let hash = registry.triggers[request.path]?.hash else {
         log.error("Run request for \(request.path, privacy: .public) ignored: not approved or edited since")
         store.finishRequest(requestFile)
@@ -119,16 +133,18 @@ actor Agent {
 
       // A request an earlier agent tied to a version approved before this one never runs this one.
       if let bound = request.hash, bound != hash {
-        skipRequest(requestFile, for: file.path)
+        skipRequest(requestFile, id: id, for: file.path, summary: String(localized: .Agent.triggerRunRequestOutdated))
         continue
       }
 
       guard !running.contains(file.path) else {
         // Requests made during one run start one run after it.
-        if pendingRequests[file.path] != nil {
-          store.finishRequest(requestFile)
+        guard queued.insert(file.path).inserted else {
+          skipRequest(requestFile, id: id, for: file.path)
           continue
         }
+
+        guard request.hash == nil else { continue }
 
         do {
           try store.bindRequest(requestFile, to: hash)
@@ -136,12 +152,11 @@ actor Agent {
           log.error("Run request \(requestFile.path, privacy: .public) not bound: \(error.localizedDescription, privacy: .public)")
         }
 
-        pendingRequests[file.path] = (requestFile, hash)
         continue
       }
 
-      start(file, cause: .request)
-      store.finishRequest(requestFile)
+      let run = TriggerRun(id: id, cause: .request, started: .now, outcome: .running)
+      if start(file, run: run) { store.finishRequest(requestFile) }
     }
 
     var watched: [String: TriggerFile] = [:]
@@ -154,9 +169,10 @@ actor Agent {
 
       switch file.event {
       case .schedule(let schedule):
-        guard active, awake, !running.contains(path), let entry = registry.triggers[path] else { continue }
+        guard active, awake, !running.contains(path), unfinishedLogs[path] == nil, let entry = registry.triggers[path],
+              let runs = readRuns(path), let due = schedule.due(approvedAt: entry.approvedAt, runs: runs, now: .now) else { continue }
 
-        if let due = schedule.due(approvedAt: entry.approvedAt, runs: store.readRuns(path), now: .now) { start(file, cause: .schedule, scheduledFor: due) }
+        _ = start(file, run: TriggerRun(cause: .schedule, scheduledFor: due, started: .now, outcome: .running))
       case .file:
         if active { watched[path] = file }
       case .manual:
@@ -167,6 +183,8 @@ actor Agent {
     // A paused or no longer armed file trigger drops the changes it collected, so they cannot start a run once a run in progress ends.
     pendingChanges = pendingChanges.filter { watched[$0.key] != nil }
     watchFiles(watched)
+
+    for path in pendingChanges.keys { startPendingChanges(path) }
   }
 
   private func isActive(_ path: String) -> Bool { !registry.pausedAll && registry.triggers[path]?.paused == false }
@@ -207,20 +225,19 @@ actor Agent {
 
   /// Reads the registry again first, since a pause can land after the last tick read it.
   private func startPendingChanges(_ path: String) {
-    guard !running.contains(path) else { return }
+    guard !running.contains(path), !settling.contains(path), unfinishedLogs[path] == nil else { return }
 
     registry = store.readRegistry()
-    guard let changes = pendingChanges.removeValue(forKey: path), !changes.isEmpty, isActive(path), let file = armedFile(path), case .file = file.event else { return }
+    guard let changes = pendingChanges[path], !changes.isEmpty, isActive(path), let file = armedFile(path), case .file = file.event else { return }
 
-    start(file, cause: .file, event: "Changed paths:\n" + changes.sorted().joined(separator: "\n"))
+    let run = TriggerRun(cause: .file, started: .now, outcome: .running)
+    if start(file, run: run, event: "Changed paths:\n" + changes.sorted().joined(separator: "\n")) { pendingChanges[path] = nil }
   }
 
-  private func start(_ file: TriggerFile, cause: TriggerRun.Cause, scheduledFor: Date? = nil, event: String? = nil) {
-    guard !running.contains(file.path) else { return }
+  private func start(_ file: TriggerFile, run: TriggerRun, event: String? = nil) -> Bool {
+    guard !running.contains(file.path), record(run, for: file.path) else { return false }
 
     running.insert(file.path)
-    let run = TriggerRun(cause: cause, scheduledFor: scheduledFor, started: .now, outcome: .running)
-    record(run, for: file.path)
 
     Task {
       var assertion: IOPMAssertionID = 0
@@ -237,44 +254,37 @@ actor Agent {
       }
 
       finished.ended = .now
-      record(finished, for: file.path)
+      if !record(finished, for: file.path) { unfinishedLogs[file.path] = finished }
+
       running.remove(file.path)
       await notify(file, finished)
-
-      // A request made during the run starts now, if the trigger still has the version approved when it came. The changes collected
-      // meanwhile wait for that run in turn.
-      if !running.contains(file.path), let pending = pendingRequests.removeValue(forKey: file.path) {
-        registry = store.readRegistry()
-
-        guard let again = armedFile(file.path), registry.triggers[file.path]?.hash == pending.hash else { return skipRequest(pending.file, for: file.path) }
-
-        start(again, cause: .request)
-        return store.finishRequest(pending.file)
-      }
-
-      startPendingChanges(file.path)
-    }
-  }
-
-  /// Logs a skipped run for a request whose trigger was edited or approved again after it came, and drops the request.
-  private func skipRequest(_ requestFile: URL, for path: String) {
-    record(TriggerRun(cause: .request, started: .now, ended: .now, outcome: .skipped, summary: String(localized: .Agent.triggerRunRequestOutdated)), for: path)
-    store.finishRequest(requestFile)
-  }
-
-  private func record(_ run: TriggerRun, for path: String) {
-    var runs = store.readRuns(path)
-
-    if let index = runs.firstIndex(where: { $0.id == run.id }) {
-      runs[index] = run
-    } else {
-      runs.append(run)
+      await tick()
     }
 
+    return true
+  }
+
+  private func skipRequest(_ requestFile: URL, id: UUID, for path: String, summary: String? = nil) {
+    let run = TriggerRun(id: id, cause: .request, started: .now, ended: .now, outcome: .skipped, summary: summary)
+    if record(run, for: path) { store.finishRequest(requestFile) }
+  }
+
+  private func readRuns(_ path: String) -> [TriggerRun]? {
     do {
-      try store.writeRuns(TriggerRun.trimmed(runs), for: path)
+      return try store.readRuns(path)
+    } catch {
+      log.error("Run log for \(path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
+  private func record(_ run: TriggerRun, for path: String) -> Bool {
+    do {
+      try store.recordRun(run, for: path)
+      return true
     } catch {
       log.error("Run log for \(path, privacy: .public) not written: \(error.localizedDescription, privacy: .public)")
+      return false
     }
   }
 

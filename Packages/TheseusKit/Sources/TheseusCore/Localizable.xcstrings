@@ -848,6 +848,17 @@
         }
       }
     },
+    "viewer.editor.recoveryRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The save failed. The original file contents are at %(path)@."
+          }
+        }
+      }
+    },
     "viewer.editor.changedOnDisk": {
       "extractionState": "manual",
       "localizations": {

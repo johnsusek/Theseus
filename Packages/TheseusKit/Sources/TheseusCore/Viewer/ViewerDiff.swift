@@ -2,7 +2,7 @@ import Foundation
 import Subprocess
 
 /// How a line of a file differs from its last commit.
-public enum LineChange {
+public enum LineChange: Sendable {
   case added, changed, deleted
 }
 
@@ -27,23 +27,35 @@ public func committedText(of url: URL) async -> String? {
 
 /// Each changed line of `text` against `base`, as its UTF-16 range in `text`. A deletion marks the line that now follows it.
 public func lineChanges(of text: String, from base: String) -> [(range: NSRange, change: LineChange)] {
-  let old = base.isEmpty ? [] : base.split(separator: "\n", omittingEmptySubsequences: false)
-  let new = text.split(separator: "\n", omittingEmptySubsequences: false)
+  let old = base.isEmpty ? [] : base.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+  let new = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+  let prefix = zip(old, new).prefix { $0 == $1 }.count
+  let suffix = zip(old[prefix...].reversed(), new[prefix...].reversed()).prefix { $0 == $1 }.count
+  let oldMiddle = old[prefix..<(old.count - suffix)]
+  let newMiddle = new[prefix..<(new.count - suffix)]
+  guard !Task.isCancelled else { return [] }
+
   var removed = Set<Int>()
   var inserted = Set<Int>()
 
-  for step in new.difference(from: old) {
-    switch step {
-    case .remove(let offset, _, _): removed.insert(offset)
-    case .insert(let offset, _, _): inserted.insert(offset)
+  if oldMiddle.count + newMiddle.count <= 1024 {
+    for step in newMiddle.difference(from: oldMiddle) {
+      switch step {
+      case .remove(let offset, _, _): removed.insert(offset + prefix)
+      case .insert(let offset, _, _): inserted.insert(offset + prefix)
+      }
     }
+  } else {
+    // Bound the cost of a large rewrite by marking its changed span as one edit.
+    removed = Set(oldMiddle.indices)
+    inserted = Set(newMiddle.indices)
   }
 
   var changes: [Int: LineChange] = [:]
-  var oldIndex = 0
-  var newIndex = 0
+  var oldIndex = prefix
+  var newIndex = prefix
 
-  while oldIndex < old.count || newIndex < new.count {
+  while oldIndex < oldMiddle.endIndex || newIndex < newMiddle.endIndex {
     let removedStart = oldIndex
     let insertedStart = newIndex
 
@@ -73,7 +85,8 @@ public func lineChanges(of text: String, from base: String) -> [(range: NSRange,
 
     if let change = changes[index] { ranges.append((NSRange(location: location, length: length), change)) }
 
-    location += length + 1
+    location += length
+    if line.endIndex < text.endIndex { location += text[line.endIndex].utf16.count }
   }
 
   return ranges

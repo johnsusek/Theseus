@@ -7,6 +7,8 @@ import Foundation
 /// Subagents are sessions too, filed under the session or agent that started them.
 @MainActor @Observable
 public final class Workspace {
+  public typealias LaunchAuthorization = @MainActor (URL) async throws -> Void
+
   /// In no particular order.
   public private(set) var projects: [Project] = []
   /// Transcripts that failed to read, and project folders that failed to list, on the last `reload`.
@@ -14,6 +16,7 @@ public final class Workspace {
   /// Why `records.json` failed to decode on the last `reload`. While set, nothing writes the file, so the records in it survive for the
   /// user to repair.
   public private(set) var recordsError: (any Error)?
+  public private(set) var foldersError: (any Error)?
   /// The account's plan limits, as the live session that read them last reported.
   public private(set) var planUsage: PlanUsage?
 
@@ -29,6 +32,8 @@ public final class Workspace {
   @ObservationIgnored public let desktopSessionsDirectory: URL
   /// The CLI live sessions run. Nil finds `claude` on the login shell's PATH.
   @ObservationIgnored public let installation: ClaudeInstallation?
+  /// The host's default policy for launches without an interactive confirmation.
+  @ObservationIgnored public var authorizeLaunch: LaunchAuthorization = { _ in }
   /// The in-process MCP servers each live session serves to its CLI.
   @ObservationIgnored public var hostServers: @MainActor (Session) -> [HostServer] = { _ in [] }
   /// Added to every session's system prompt.
@@ -98,7 +103,7 @@ public final class Workspace {
       recordsError = error
     }
 
-    folders = FileManager.default.fileExists(atPath: foldersURL.path) ? try JSONDecoder().decode([String: [SessionFolder]].self, from: Data(contentsOf: foldersURL)) : [:]
+    loadFolders()
 
     let known = Set(sessionsById.keys)
     let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory)
@@ -167,7 +172,7 @@ public final class Workspace {
 
   /// Starts a new session in `directory`, as a subsession of `parent` when given, filed in the project folder `folderId`, with
   /// `settings` as its first picks.
-  public func start(in directory: URL, parent: Session? = nil, folderId: String? = nil, settings: SessionSettings = SessionSettings(), configure: (inout SessionOptions) -> Void = { _ in }) async throws -> Session {
+  public func start(in directory: URL, parent: Session? = nil, folderId: String? = nil, settings: SessionSettings = SessionSettings(), configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
     if directory.standardizedFileURL == scratchDirectory { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
 
     let session = Session(id: UUID().uuidString.lowercased(), workingDirectory: directory, updatedAt: .now)
@@ -175,6 +180,7 @@ public final class Workspace {
     session.settings = settings
     var options = launchOptions(for: session, configure)
     options.sessionId = session.id
+    options.workingDirectory = try await authorizedDirectory(options.workingDirectory, using: authorize)
 
     if parent != nil || folderId != nil || settings != SessionSettings() {
       try updateRecord(session.id) { $0 = Record(parentId: parent?.id, folderId: folderId, settings: settings) }
@@ -201,16 +207,16 @@ public final class Workspace {
   }
 
   /// Starts a new session holding `source`'s conversation up to and including the message `messageId`, with that history read.
-  public func fork(_ source: Session, at messageId: String, configure: (inout SessionOptions) -> Void = { _ in }) async throws -> Session {
+  public func fork(_ source: Session, at messageId: String, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
     guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: messageId) }
 
     let history = try await Self.history(of: file, through: messageId)
-    let session = try await start(in: source.workingDirectory, settings: source.settings) {
+    let session = try await start(in: source.workingDirectory, settings: source.settings, configure: {
       configure(&$0)
       $0.resume = file.deletingPathExtension().lastPathComponent
       $0.forkSession = true
       $0.resumeSessionAt = messageId
-    }
+    }, authorize: authorize)
     session.forkedFrom = source
     session.transcript = history
     session.live?.seedTasks()
@@ -237,7 +243,7 @@ public final class Workspace {
 
   /// Resumes a session's conversation in a new process, unless one is already running. A session another process has open is refused.
   @discardableResult
-  public func open(_ session: Session, configure: (inout SessionOptions) -> Void = { _ in }) async throws -> LiveSession {
+  public func open(_ session: Session, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> LiveSession {
     if let opening = session.opening { return try await opening.value }
     if let live = session.live, live.isRunning { return live }
 
@@ -248,6 +254,7 @@ public final class Workspace {
 
     let opening = Task {
       try await loadHistory(session)
+      options.workingDirectory = try await authorizedDirectory(options.workingDirectory, using: authorize)
 
       if let owner = session.owner { throw EngineError.openElsewhere(pid: owner.pid) }
 
@@ -268,6 +275,14 @@ public final class Workspace {
     defer { session.opening = nil }
 
     return try await opening.value
+  }
+
+  private func authorizedDirectory(_ directory: URL, using authorize: LaunchAuthorization?) async throws -> URL {
+    let actual = directory.resolvingSymlinksInPath().standardizedFileURL
+    let scratch = recordsURL.deletingLastPathComponent().resolvingSymlinksInPath().appending(path: scratchDirectory.lastPathComponent)
+    if actual.path != scratch.path { try await (authorize ?? authorizeLaunch)(actual) }
+
+    return actual
   }
 
   /// Reads the session's transcript from disk the first time it is called. `open` calls it before resuming.
@@ -611,7 +626,10 @@ public final class Workspace {
 
   /// Saves `folders.json` with the project's folders changed, and keeps the change only once the save succeeds.
   private func changeFolders(of project: Project, _ change: (inout [SessionFolder]) -> Void) throws {
-    var changed = project.folders
+    loadFolders()
+    if let foldersError { throw foldersError }
+
+    var changed = folders[project.path.path] ?? []
     change(&changed)
     var proposed = folders
     proposed[project.path.path] = changed.isEmpty ? nil : changed
@@ -621,6 +639,19 @@ public final class Workspace {
     try encoder.encode(proposed).write(to: foldersURL, options: .atomic)
     folders = proposed
     project.folders = changed
+  }
+
+  private func loadFolders() {
+    do {
+      folders = try JSONDecoder().decode([String: [SessionFolder]].self, from: Data(contentsOf: foldersURL))
+      foldersError = nil
+    } catch CocoaError.fileReadNoSuchFile {
+      folders = [:]
+      foldersError = nil
+    } catch {
+      log.error("Folders not read, saving is off: \(error.localizedDescription, privacy: .public)")
+      foldersError = error
+    }
   }
 
   /// `--resume` restores none of the session's settings, so every launch passes them again.

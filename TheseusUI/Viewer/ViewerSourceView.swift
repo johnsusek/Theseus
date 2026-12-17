@@ -43,7 +43,10 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
     textView.textContainer?.widthTracksTextView = true
     textView.backgroundColor = .textBackgroundColor
     textView.delegate = self
-    textView.onCompositionEnd = { [weak self] in self?.highlight() }
+    textView.onCompositionEnd = { [weak self] in
+      self?.highlight()
+      self?.markChanges()
+    }
     textView.setAccessibilityLabel(String(localized: .Components.viewerFile))
   }
 
@@ -125,10 +128,9 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
 
   private func markChanges(after delay: Duration = .zero) {
     marking?.cancel()
-    guard let diffBase, textView.string.utf8.count <= Self.largestHighlight else {
-      textView.lineMarks = []
-      return
-    }
+    textView.lineMarks = []
+    let text = textView.string
+    guard let diffBase, text.utf8.count <= Self.largestHighlight, diffBase.utf8.count <= Self.largestHighlight else { return }
 
     marking = Task { [weak self] in
       do {
@@ -137,9 +139,17 @@ final class ViewerSourceView: NSScrollView, NSTextViewDelegate {
         return
       }
 
-      guard let self, !Task.isCancelled else { return }
+      guard !Task.isCancelled else { return }
 
-      textView.lineMarks = lineChanges(of: textView.string, from: diffBase)
+      let comparison = Task.detached(priority: .userInitiated) { lineChanges(of: text, from: diffBase) }
+      let marks = await withTaskCancellationHandler {
+        await comparison.value
+      } onCancel: {
+        comparison.cancel()
+      }
+      guard let self, !Task.isCancelled, !textView.hasMarkedText() else { return }
+
+      textView.lineMarks = marks
     }
   }
 

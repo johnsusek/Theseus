@@ -156,6 +156,18 @@ import UserNotifications
         guard session.transcript.turns.last.map({ "\($0.id)" }) == turn, session.transcript.turns.last?.status != .running else { return }
 
         try await live.send(text)
+      } catch let error as ProjectTrust.Required {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: .conversationSendFailed)
+        content.subtitle = session.title ?? ""
+        content.body = error.localizedDescription
+        content.userInfo = ["session": session.id]
+
+        do {
+          try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        } catch {
+          log.error("Reply failure notification not posted: \(error.localizedDescription, privacy: .public)")
+        }
       } catch {
         log.error("Reply to \(session.id, privacy: .public) not sent: \(error.localizedDescription, privacy: .public)")
       }
