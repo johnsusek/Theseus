@@ -705,6 +705,17 @@
         }
       }
     },
+    "files.undoReplaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something else is at this location now, so it was left in place."
+          }
+        }
+      }
+    },
     "files.untitledFile": {
       "extractionState": "manual",
       "localizations": {

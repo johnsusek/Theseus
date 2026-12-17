@@ -119,7 +119,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
 
       guard !copies.isEmpty else { return }
 
-      undoStack.registerUndo(withTarget: self) { actions in actions.trash(copies, action: .filesDuplicate) }
+      let created = copies.map { ($0, ItemIdentity($0)) }
+      undoStack.registerUndo(withTarget: self) { actions in actions.trashCreated(created, action: .filesDuplicate) }
       undoStack.setActionName(String(localized: .filesDuplicate))
     }
   }
@@ -136,7 +137,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
     }
 
     onPlace(url, nil)
-    undoStack.registerUndo(withTarget: self) { actions in actions.trash([url], action: .filesNewFile) }
+    let created = [(url, ItemIdentity(url))]
+    undoStack.registerUndo(withTarget: self) { actions in actions.trashCreated(created, action: .filesNewFile) }
     undoStack.setActionName(String(localized: .filesNewFile))
   }
 
@@ -152,7 +154,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
     }
 
     onPlace(url, nil)
-    undoStack.registerUndo(withTarget: self) { actions in actions.trash([url], action: .filesNewFolder) }
+    let created = [(url, ItemIdentity(url))]
+    undoStack.registerUndo(withTarget: self) { actions in actions.trashCreated(created, action: .filesNewFolder) }
     undoStack.setActionName(String(localized: .filesNewFolder))
   }
 
@@ -220,8 +223,22 @@ final class FileActions: NSObject, NSMenuItemValidation {
       }
     }
 
-    undoStack.registerUndo(withTarget: self) { actions in actions.trash(restored, action: action) }
+    let created = restored.map { ($0, ItemIdentity($0)) }
+    undoStack.registerUndo(withTarget: self) { actions in actions.trashCreated(created, action: action) }
     undoStack.setActionName(String(localized: action))
+  }
+
+  /// Trashes items an earlier command made or put back, skipping any path that now holds something else.
+  private func trashCreated(_ items: [(url: URL, identity: ItemIdentity?)], action: LocalizedStringResource) {
+    let unchanged = items.filter { $0.identity != nil && ItemIdentity($0.url) == $0.identity }.map(\.url)
+    let replaced = items.map(\.url).filter { !unchanged.contains($0) }
+
+    if !replaced.isEmpty {
+      let error = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError, userInfo: [NSLocalizedDescriptionKey: String(localized: .filesUndoReplaced)])
+      showError(error, .moveToTrash, names: replaced.map(\.lastPathComponent))
+    }
+
+    trash(unchanged, action: action)
   }
 
   func showError(_ error: any Error, _ action: FileAction, names: [String]) { showError(error, title: action.failureTitle(names: names)) }
