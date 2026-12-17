@@ -662,7 +662,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     switch menuItem.action {
     case #selector(stopSession(_:)):
-      return isBusy
+      // As for the prompt's Stop: only this app's own process, not another owner's run or a subagent.
+      return isBusy && session?.live != nil && session?.owner == nil && session?.agent == nil
     case #selector(focusPrompt(_:)):
       return session?.agent == nil && !showsHistory
     case #selector(compactConversation(_:)):
