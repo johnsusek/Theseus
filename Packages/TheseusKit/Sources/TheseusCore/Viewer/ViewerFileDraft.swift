@@ -151,6 +151,9 @@ public final class ViewerFileDraft {
       return false
     }
 
+    // Edits belong to the file they were made in, so a path now resolving elsewhere is a conflict, not a new baseline.
+    guard !isDirty || current.destination == baseline.destination else { throw Failure.changedOnDisk }
+
     guard let merged = isDirty ? mergeText(base: baseline.text, ours: text, theirs: current.text) : current.text else { throw Failure.changedOnDisk }
 
     baseline = current

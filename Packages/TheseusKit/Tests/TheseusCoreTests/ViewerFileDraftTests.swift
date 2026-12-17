@@ -195,6 +195,27 @@ struct ViewerFileDraftTests {
     }
   }
 
+  @Test func refreshKeepsADirtyDraftOnItsFileWhenTheSymlinkMoves() throws {
+    try withFolder { folder in
+      let first = folder.appending(path: "first.txt")
+      let second = folder.appending(path: "second.txt")
+      let link = folder.appending(path: "linked.txt")
+      try Data("same".utf8).write(to: first)
+      try Data("same".utf8).write(to: second)
+      try FileManager.default.createSymbolicLink(at: link, withDestinationURL: first)
+      let draft = try ViewerFileDraft(contentsOf: link)
+
+      draft.text = "edited"
+      try FileManager.default.removeItem(at: link)
+      try FileManager.default.createSymbolicLink(at: link, withDestinationURL: second)
+      #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try draft.refreshFromDisk() }
+      #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try draft.save() }
+      #expect(try Data(contentsOf: first) == Data("same".utf8))
+      #expect(try Data(contentsOf: second) == Data("same".utf8))
+      #expect(draft.text == "edited")
+    }
+  }
+
   @Test func savesChangesToTheUnicodeRepresentation() throws {
     try withFolder { folder in
       let file = folder.appending(path: "notes.txt")
