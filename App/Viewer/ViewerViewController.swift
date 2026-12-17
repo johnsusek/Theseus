@@ -307,11 +307,30 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   /// Shows the file's icon on the start page in Quick Look.
   func quickLook(_ url: URL) { content.home.quickLook(ViewerItems.fileId(url)) }
 
-  /// Edits the file's name on its icon on the start page; with no icon showing there is nowhere to type it.
+  /// Edits the file's name on its icon on the start page, or in a sheet when no icon shows, such as from a file's tab.
   func beginRename(_ url: URL) {
-    guard let viewer, let cell = cell(for: url) else { return NSSound.beep() }
+    guard let viewer else { return }
 
-    cell.beginRename(url.lastPathComponent, settings: content.home.settings) { [weak viewer] name in viewer?.fileActions.rename(url, to: name) }
+    if let cell = cell(for: url) {
+      return cell.beginRename(url.lastPathComponent, settings: content.home.settings) { [weak viewer] name in viewer?.fileActions.rename(url, to: name) }
+    }
+
+    guard let window = view.window else { return NSSound.beep() }
+
+    let alert = NSAlert()
+    let field = NSTextField(string: url.lastPathComponent)
+
+    alert.messageText = String(localized: .filesRename)
+    alert.addButton(withTitle: String(localized: .filesRename))
+    alert.addButton(withTitle: String(localized: .commonCancel))
+    field.frame = NSRect(x: 0, y: 0, width: 260, height: 22)
+    alert.accessoryView = field
+    alert.window.initialFirstResponder = field
+    Task { [weak viewer] in
+      guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return }
+
+      viewer?.fileActions.rename(url, to: field.stringValue)
+    }
   }
 
   // MARK: Undo

@@ -203,7 +203,13 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
   /// Where an item's icon is while the start page shows, scrolled into view.
   private func indexPath(of id: String) -> IndexPath? {
     let index = sections.indices.lazy.compactMap { section in
-      self.sections[section].entries.firstIndex { entry in if case .item(let item) = entry { item.id == id } else { false } }.map { IndexPath(item: $0, section: section) }
+      self.sections[section].entries.firstIndex { entry in
+        switch entry {
+        case .item(let item): item.id == id
+        case .pin(let pin): pin.link.kind == .file && ViewerItems.fileId(URL(filePath: pin.link.key)) == id
+        case .server: false
+        }
+      }.map { IndexPath(item: $0, section: section) }
     }.first
     guard !isHiddenOrHasHiddenAncestor, let index else { return nil }
 
