@@ -1,6 +1,6 @@
 import AppKit
 
-/// How the Info list and the Organizer draw an MCP server's status: its mark and word. A connected server has no word, because the
+/// How the Info list draws an MCP server's status: its mark and word. A connected server has no word, because the
 /// green mark says it; a connecting one's waves move.
 func serverStatusStyle(_ status: String) -> (mark: Mark, title: String?) {
   switch status {
