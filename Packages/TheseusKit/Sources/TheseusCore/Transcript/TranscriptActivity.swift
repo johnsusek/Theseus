@@ -13,8 +13,9 @@ extension TranscriptBuilder {
     // Calls that returned images fold into one group, with every image in its grid, until a reply or another call comes between them.
     var images: [Entry] = []
     var linked: Set<String> = []
-    // The file the last edit changed and the element count after it, so an edit to the same file with nothing listed between leaves out its name.
-    var lastEdit: (path: URL, count: Int)?
+    // The file the last edit changed, the element count after it and the element naming the file, so an edit to the same file with
+    // nothing listed between leaves out its name and adds its lines to that element's counts.
+    var lastEdit: (path: URL, count: Int, header: Int)?
     let folder = context.folder ?? URL(filePath: "/")
 
     func add(_ elements: () -> Void) {
@@ -111,8 +112,12 @@ extension TranscriptBuilder {
           flush()
           let path = toolPath(call.name, input: call.input).map { FilePaths.resolve($0, in: folder).standardizedFileURL }
           let continues = path != nil && lastEdit?.path == path && lastEdit?.count == built.elements.count
+          let header = continues ? lastEdit?.header : nil
           add { edit(call, path: path, continues: continues, into: &built, context: context) }
-          lastEdit = path.map { ($0, built.elements.count) }
+
+          if let header { built.elements[header].kind = summed(built.elements[header].kind, with: built.elements[built.elements.count - 1].kind) }
+
+          lastEdit = path.map { ($0, built.elements.count, header ?? built.elements.count - 1) }
         } else if call.name == ViewerItems.sendFileToolName {
           flush()
           add { single(.sentFile(id: id, call: call), into: &built, context: context) }
@@ -158,6 +163,17 @@ extension TranscriptBuilder {
     }
 
     built.elements.append(TranscriptElement(id: call.id, kind: .detail(detail)))
+  }
+
+  /// The `header` edit's detail with the lines `next` added and removed counted in its diff.
+  private func summed(_ header: TranscriptElement.Kind, with next: TranscriptElement.Kind) -> TranscriptElement.Kind {
+    guard case .detail(var blocks) = header, case .detail(let nextBlocks) = next else { return header }
+    guard let index = blocks.firstIndex(where: { if case .diff = $0 { true } else { false } }) else { return header }
+    guard case .diff(let lines, let file, let link, let added, let removed) = blocks[index] else { return header }
+    guard case .diff(_, _, _, let moreAdded, let moreRemoved)? = nextBlocks.first(where: { if case .diff = $0 { true } else { false } }) else { return header }
+
+    blocks[index] = .diff(lines, file: file, link: link, added: added + moreAdded, removed: removed + moreRemoved)
+    return .detail(blocks)
   }
 
   /// The first line of the turn's prompt, the command a user ran, or how a turn something else started reads.

@@ -59,7 +59,10 @@ struct TranscriptActivityTests {
       finished()
     ])
 
-    #expect(diffHeaders(transcript).map(\.file) == ["A.swift", nil, "B.swift", "B.swift"])
+    let headers = diffHeaders(transcript)
+
+    #expect(headers.map(\.file) == ["A.swift", nil, "B.swift", "B.swift"])
+    #expect(headers.map(\.added) == [4, 2, 2, 2] && headers.map(\.removed) == [2, 1, 1, 1])
   }
 
   @Test func failedDeniedAndUnfinishedCallsAreLeftOut() throws {
