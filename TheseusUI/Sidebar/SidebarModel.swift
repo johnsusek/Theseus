@@ -117,13 +117,15 @@ package func storeSetting(_ value: some Encodable, _ key: String) {
   }
 }
 
-/// A run of sidebar rows under an optional header.
+/// A run of sidebar rows under an optional header, or a folder's sessions under the folder's row.
 package struct SidebarSection {
   package static var sessionsTitle: LocalizedStringResource { .Components.sidebarSessions }
   package static var archiveTitle: LocalizedStringResource { .Components.sidebarSectionArchive }
   package static var pinnedTitle: LocalizedStringResource { .Components.sidebarSectionPinned }
+  package static var foldersTitle: LocalizedStringResource { .Components.sidebarSectionFolders }
   package let title: String?
   package let sessions: [Session]
+  package var folder: SessionFolder?
 }
 
 package struct SidebarLayout {
@@ -158,8 +160,10 @@ package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) ->
 
 /// The sessions a sidebar lists: any with a transcript or a turn, the window's `drafts` that have neither yet, and every waiting or
 /// running one. Archived sessions list last, under their own header. With a `query`, only sessions that match it (by title or last prompt) list, and a matching subsession keeps its eligible ancestors in the list.
+/// `folders` follow Pinned, by name, each holding its unpinned sessions; the grouping splits only the sessions outside them. Empty
+/// folders list too, except while a query hides them.
 @MainActor
-package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current) -> SidebarLayout {
+package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], drafts: [Session] = [], style: SidebarStyle, query: String = "", now: Date, calendar: Calendar = .current) -> SidebarLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
   var groups: [ObjectIdentifier: SidebarStatus] = [:]
 
@@ -189,12 +193,18 @@ package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: Si
   let archived = listed.filter(\.isArchived)
   let shown = listed.filter { !$0.isArchived }
   let pinned = shown.filter(\.isPinned)
-  let rest = shown.filter { !$0.isPinned }
-  var sections = [SidebarSection(title: String(localized: SidebarSection.pinnedTitle), sessions: pinned)]
+  let filed = Set(folders.map(\.id))
+  let unpinned = shown.filter { !$0.isPinned }
+  let rest = unpinned.filter { $0.folderId.map(filed.contains) != true }
+  let named = folders.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+  let folderSections = named.map { folder in SidebarSection(title: folder.name, sessions: unpinned.filter { $0.folderId == folder.id }, folder: folder) }
+  let listedFolders = folderSections.filter { query.isEmpty || !$0.sessions.isEmpty }
+  var sections = [SidebarSection(title: String(localized: SidebarSection.pinnedTitle), sessions: pinned)] + listedFolders
 
   switch style.grouping {
   case .none:
-    sections.append(SidebarSection(title: pinned.isEmpty ? nil : String(localized: SidebarSection.sessionsTitle), sessions: rest))
+    let hasHeadersAbove = !pinned.isEmpty || !listedFolders.isEmpty
+    sections.append(SidebarSection(title: hasHeadersAbove ? String(localized: SidebarSection.sessionsTitle) : nil, sessions: rest))
   case .date:
     let today = calendar.startOfDay(for: now)
     let hours = [1, 2, 4, 8]
@@ -211,6 +221,6 @@ package func sidebarLayout(_ roots: [Session], drafts: [Session] = [], style: Si
   }
 
   sections.append(SidebarSection(title: String(localized: SidebarSection.archiveTitle), sessions: archived))
-  return SidebarLayout(sections: sections.filter { !$0.sessions.isEmpty }, children: children)
+  return SidebarLayout(sections: sections.filter { !$0.sessions.isEmpty || $0.folder != nil }, children: children)
 }
 

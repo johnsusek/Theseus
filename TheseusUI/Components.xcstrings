@@ -254,6 +254,17 @@
         }
       }
     },
+    "sidebar.section.folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folders"
+          }
+        }
+      }
+    },
     "sidebar.section.pinned": {
       "extractionState": "manual",
       "localizations": {

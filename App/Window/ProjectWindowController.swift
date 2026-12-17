@@ -45,7 +45,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
   var listedSessions: [Session] {
     let commands = projectState.commands
-    return sidebarLayout(conversationRoots, drafts: draftSessions, style: commands.style, query: commands.query, now: .now).orderedSessions
+    return sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: commands.style, query: commands.query, now: .now).orderedSessions
   }
   var panel: BottomPanel { split.slot.panel }
   private var isClosed = false
@@ -141,6 +141,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onBlur = { [unowned app] in SidebarSettings.shared.readInView.formIntersection(app.conversations.filter(\.isShown).compactMap { $0.session?.id }) }
     sidebar.commandTarget = self
     sidebar.onRename = { [unowned self] in commitRename($0, to: $1) }
+    sidebar.onRenameFolder = { [unowned self] in commitFolderRename($0, to: $1) }
+    sidebar.onFile = { [unowned self] in fileSessions($0, in: $1) }
     container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     container.triggers.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
@@ -164,7 +166,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.files.actions.pinTarget = self
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.info.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
-    container.info.live = { [unowned self] in current?.session?.live ?? app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.sessions.compactMap(\.live).first }
+    container.info.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
     container.memories.session = { [unowned self] id in app.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in app.showConversation(session, in: self) }
@@ -418,9 +420,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     return true
   }
 
-  /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus.
+  /// File > New Conversation: the window's blank conversation, made when it has none, with its prompt in focus. From a folder's context
+  /// menu it is filed in that folder.
   @objc func newConversation(_ sender: Any?) {
     let conversation = projectState.conversations.first(where: \.isBlank) ?? ConversationController(app: app, host: self, session: nil)
+    let folderId = ((sender as? NSMenuItem)?.representedObject as? SessionFolder)?.id
+    conversation.folderId = folderId
+
+    if let session = conversation.session, session.folderId != folderId {
+      perform(String(localized: .sidebarFolderFailed)) { try app.workspace.setFolder(folderId, for: [session]) }
+    }
 
     show(conversation)
     window?.makeFirstResponder(conversation.focusView)
@@ -487,10 +496,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// The sessions as the sidebar sorts and groups them, each with its status mark, then New Conversation;
   /// `shown` is the one on screen.
   private func sessionMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
-    let layout = sidebarLayout(conversationRoots.filter { !$0.isArchived }, drafts: draftSessions, style: projectState.commands.style, query: "", now: .now)
+    let layout = sidebarLayout(conversationRoots.filter { !$0.isArchived }, folders: folders, drafts: draftSessions, style: projectState.commands.style, query: "", now: .now)
     var items: [NSMenuItem] = []
 
-    for section in layout.sections {
+    for section in layout.sections where !section.sessions.isEmpty {
       if let title = section.title { items.append(.sectionHeader(title: title)) }
 
       for session in section.sessions {
@@ -642,14 +651,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if let container = split.container, projectState.sidebarKind == .triggers { container.triggers.refreshCells() }
   }
 
-  private func refreshSidebar() {
+  func refreshSidebar() {
     guard !isClosed, let container = split.container else { return }
 
     switch projectState.sidebarKind {
     case .sessions:
       let style = container.commands.style
       let query = container.commands.query
-      let layout = sidebarLayout(conversationRoots, drafts: draftSessions, style: style, query: query, now: .now)
+      let layout = sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: style, query: query, now: .now)
       container.sessions.show(layout, style: style, query: query)
     case .memories: container.memories.refreshCells()
     default: break
@@ -659,9 +668,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var conversationRoots: [Session] {
     let triggers = app.triggers.items(in: app.files(in: project))
     let runSessions = Set(triggers.filter { $0.file?.listRuns != true }.flatMap { $0.runs.compactMap(\.session) })
-    let roots = app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []
+    let roots = workspaceProject?.rootSessions ?? []
     return roots.filter { !runSessions.contains($0.id) }
   }
+
+  /// The workspace's record of this window's project, nil until the project has a session.
+  var workspaceProject: Project? { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path } }
+
+  var folders: [SessionFolder] { workspaceProject?.folders ?? [] }
 
   /// This window's conversations that have not sent a prompt, which the sidebar lists as New Conversation.
   private var draftSessions: [Session] { conversations.filter(\.isBlank).compactMap(\.session) }

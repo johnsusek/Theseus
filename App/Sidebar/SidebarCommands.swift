@@ -61,6 +61,12 @@ func pinMenuItem(_ links: [ItemLink], target: AnyObject? = nil) -> NSMenuItem {
   return item
 }
 
+/// A Move to Folder item's choice: the folder, nil for None, and the sessions a context menu took when it opened, nil for the selection.
+struct FolderMove {
+  let folderId: String?
+  let sessions: [Session]?
+}
+
 /// Sort, grouping, filter and row commands for a project window's sidebar, whose filter is its own and the rest shared
 /// by every window. They apply while a project window is in front.
 @MainActor @Observable
@@ -223,6 +229,111 @@ extension ProjectWindowController: NSMenuItemValidation {
     perform(String(localized: .sidebarRenameFailed)) { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
   }
 
+  // MARK: Folders
+
+  /// Project > New Folder and the sidebar's menu: adds an untitled folder and edits its name in its row.
+  @objc func newFolder(_ sender: Any?) { makeFolder(filing: []) }
+
+  /// Move to Folder > New Folder with Selection: files the sessions in a new folder, then edits its name.
+  @objc func newFolderWithSelection(_ sender: Any?) { makeFolder(filing: fileable(commandSessions(sender))) }
+
+  private func makeFolder(filing sessions: [Session]) {
+    guard let project = workspaceProject else { return NSSound.beep() }
+
+    perform(String(localized: .sidebarFolderFailed)) {
+      let folder = try app.workspace.createFolder(in: project, named: String(localized: .sidebarFolderUntitled))
+      try app.workspace.setFolder(folder.id, for: sessions)
+      showSessionsList()
+      refreshSidebar()
+      if sidebar?.beginRename(folder) != true { NSSound.beep() }
+    }
+  }
+
+  @objc func renameFolder(_ sender: NSMenuItem) {
+    guard let folder = sender.representedObject as? SessionFolder else { return }
+
+    showSessionsList()
+
+    if sidebar?.beginRename(folder) != true { NSSound.beep() }
+  }
+
+  func commitFolderRename(_ id: String, to name: String) {
+    guard let project = workspaceProject else { return }
+
+    perform(String(localized: .sidebarFolderFailed)) { try app.workspace.renameFolder(id, in: project, to: name) }
+  }
+
+  /// A folder's Delete Folder: its conversations go back to the list outside the folders.
+  @objc func deleteFolder(_ sender: NSMenuItem) {
+    guard let folder = sender.representedObject as? SessionFolder, let project = workspaceProject else { return }
+
+    perform(String(localized: .sidebarFolderFailed)) { try app.workspace.deleteFolder(folder.id, in: project) }
+  }
+
+  @objc func moveToFolder(_ sender: NSMenuItem) {
+    guard let move = sender.representedObject as? FolderMove else { return }
+
+    fileSessions(move.sessions ?? commandSessions(nil), in: move.folderId)
+  }
+
+  /// Files the project's top-level conversations among `sessions` in the folder, or takes them out of folders when nil. Undo puts each
+  /// back where it was.
+  func fileSessions(_ sessions: [Session], in folderId: String?) {
+    let moving = fileable(sessions).filter { $0.folderId != folderId }
+
+    guard !moving.isEmpty else { return }
+
+    restoreFolders(moving.map { ($0, folderId) })
+  }
+
+  private func restoreFolders(_ moves: [(Session, String?)]) {
+    let before = moves.map { ($0.0, $0.0.folderId) }
+
+    perform(String(localized: .sidebarFolderFailed)) {
+      for (session, folderId) in moves { try app.workspace.setFolder(folderId, for: [session]) }
+    }
+
+    guard let undo = window?.undoManager else { return }
+
+    undo.registerUndo(withTarget: self) { $0.restoreFolders(before) }
+
+    guard !undo.isUndoing, !undo.isRedoing else { return }
+
+    undo.setActionName(String(localized: .menuConversationMoveToFolder))
+  }
+
+  /// The sessions among `sessions` a folder can hold: this project's top-level conversations.
+  private func fileable(_ sessions: [Session]) -> [Session] {
+    let roots = Set((workspaceProject?.rootSessions ?? []).map(\.id))
+    return sessions.filter { roots.contains($0.id) }
+  }
+
+  /// Move to Folder's items for `sessions`, or for the command selection when nil: None, each folder by name, then New Folder with
+  /// Selection. Empty when none of them can go in a folder.
+  func folderMenuItems(_ sessions: [Session]?) -> [NSMenuItem] {
+    let targets = fileable(sessions ?? commandSessions(nil))
+
+    guard !targets.isEmpty else { return [] }
+
+    let current = Set(targets.map(\.folderId))
+    let named = folders.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    let entries = [(String(localized: .menuConversationMoveToFolderNone), nil)] + named.map { ($0.name, Optional($0.id)) }
+    var items = entries.map { title, folderId in
+      let item = NSMenuItem(title: title, action: #selector(moveToFolder(_:)), keyEquivalent: "")
+      item.target = self
+      item.representedObject = FolderMove(folderId: folderId, sessions: sessions)
+      item.state = current == [folderId] ? .on : .off
+      return item
+    }
+
+    if !named.isEmpty { items.insert(.separator(), at: 1) }
+
+    let new = NSMenuItem(title: String(localized: .menuConversationNewFolderWithSelection), action: #selector(newFolderWithSelection(_:)), keyEquivalent: "")
+    new.target = self
+    new.representedObject = sessions
+    return items + [.separator(), new]
+  }
+
   /// The sidebar's Stop: stops the running subagents among the sessions, which this app's own process runs.
   @objc func stopAgents(_ sender: Any?) {
     let agents = stoppableAgents(commandSessions(sender))
@@ -266,7 +377,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     }
   }
 
-  private func perform(_ failure: String, _ change: () throws -> Void) {
+  func perform(_ failure: String, _ change: () throws -> Void) {
     do {
       try change()
     } catch {
@@ -303,6 +414,8 @@ extension ProjectWindowController: NSMenuItemValidation {
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuConversationUnarchive) : String(localized: .menuConversationArchive)
       return !sessions.isEmpty
     case #selector(renameSession(_:)): return commandSessions(menuItem).count == 1
+    case #selector(newFolder(_:)): return workspaceProject != nil
+    case #selector(newFolderWithSelection(_:)): return !fileable(commandSessions(menuItem)).isEmpty
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward

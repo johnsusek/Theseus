@@ -82,6 +82,24 @@ struct SidebarModelTests {
     #expect(SidebarStatus(roots[2]) == .idle)
   }
 
+  @Test func foldersFollowPinnedByNameAndKeepTheirSessionsOutOfTheGrouping() {
+    let roots = sessions([("a", 5), ("b", 10), ("c", 15), ("d", 20), ("e", 25)])
+    let folders = [SessionFolder(id: "2", name: "Zeta"), SessionFolder(id: "1", name: "Alpha"), SessionFolder(id: "3", name: "Empty")]
+    roots[0].folderId = "1"
+    roots[1].folderId = "2"
+    roots[2].folderId = "1"
+    roots[2].isPinned = true
+    roots[3].folderId = "1"
+    roots[3].isArchived = true
+    roots[4].folderId = "gone"
+    let shown = sidebarLayout(roots, folders: folders, style: SidebarStyle(), now: now, calendar: calendar)
+
+    #expect(shown.sections.map { "\($0.folder?.id ?? "-") \($0.title ?? "-"): " + $0.sessions.map(\.id).joined(separator: " ") } == ["- Pinned: c", "1 Alpha: a", "3 Empty: ", "2 Zeta: b", "- Conversations: e", "- Archive: d"])
+
+    let found = sidebarLayout(roots, folders: folders, style: SidebarStyle(), query: "a", now: now, calendar: calendar)
+    #expect(found.sections.compactMap { $0.folder?.name } == ["Alpha"])
+  }
+
   @Test func sortsByTitle() {
     var style = SidebarStyle()
     style.order = .title

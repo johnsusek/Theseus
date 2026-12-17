@@ -10,13 +10,33 @@ final class SidebarHeader {
   init(_ title: String) { self.title = title }
 }
 
-/// A conversation window's sidebar, with subsessions under their parent. A plain click or Return opens a single selection.
+/// A folder's row. One object per folder id, so the outline sees the same item across reloads and renames.
+final class SidebarFolderItem {
+  var folder: SessionFolder
+
+  init(_ folder: SessionFolder) { self.folder = folder }
+}
+
+/// A conversation window's sidebar, with folders after Pinned and subsessions under their parent. A plain click or Return opens a
+/// single selection. Top-level conversations drag onto a folder to file them, or anywhere outside the folders to take them out.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
+  private static let sessionType = NSPasteboard.PasteboardType("net.johnsolo.theseus.session")
   var onOpen: (Session) -> Void = { _ in }
   /// A title typed in a row; empty goes back to the CLI's own.
   var onRename: (Session, String) -> Void = { _, _ in }
+  /// A folder id and the name typed in its row.
+  var onRenameFolder: (String, String) -> Void = { _, _ in }
+  /// Sessions dropped on a folder, by its id, or outside the folders, nil.
+  var onFile: ([Session], String?) -> Void = { _, _ in }
   /// The session whose title is being edited in its row; the rows hold still until the edit ends.
   private var renaming: Session?
+  /// The id of the folder whose name is being edited in its row.
+  private var renamingFolder: String?
+  private var folderItems: [String: SidebarFolderItem] = [:]
+  /// Folders the user closed, by id; this window's list keeps them closed.
+  private var collapsedFolders: Set<String> = []
+  /// The sessions being dragged from this list.
+  private var dragged: [Session] = []
   private var deferredLayout: (SidebarLayout, SidebarStyle, String)?
   /// The list lost keyboard focus, so rows it held in place may move.
   var onBlur: () -> Void = {}
@@ -32,8 +52,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var rowSize = NSTableView.RowSizeStyle.default
   /// The top-level rows: section headers, or sessions when the list has no headers.
   private var rows: [AnyObject] = []
-  /// The sessions under each header, and the subsessions under each session.
-  private var nested: [ObjectIdentifier: [Session]] = [:]
+  /// The rows under each header and folder, and the subsessions under each session.
+  private var nested: [ObjectIdentifier: [AnyObject]] = [:]
   private var headers: [String: SidebarHeader] = [:]
   /// Parents the user opened, by session id; every other parent stays closed when the rows are rebuilt.
   private var expanded: Set<String> = []
@@ -68,6 +88,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     }
     outline.menu = NSMenu()
     outline.menu?.delegate = self
+    outline.registerForDraggedTypes([Self.sessionType])
+    outline.setDraggingSourceOperationMask(.move, forLocal: true)
 
     let scroll = outline.sidebarScrollView()
     view = scroll
@@ -78,26 +100,39 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
   /// Rebuilds rows when the outline or style changes; otherwise it refreshes visible cells in place.
   func show(_ layout: SidebarLayout, style: SidebarStyle, query: String) {
-    guard renaming == nil else {
+    guard renaming == nil, renamingFolder == nil else {
       deferredLayout = (layout, style, query)
       return
     }
 
     deferredLayout = nil
     var rows: [AnyObject] = []
-    var nested = layout.children
+    var nested: [ObjectIdentifier: [AnyObject]] = layout.children.mapValues { $0 }
+    var folderRows: [AnyObject] = []
+    let foldersHeader = header(String(localized: SidebarSection.foldersTitle))
 
     for section in layout.sections {
+      if let folder = section.folder {
+        let item = folderItems[folder.id] ?? SidebarFolderItem(folder)
+        item.folder = folder
+        folderItems[folder.id] = item
+        if !section.sessions.isEmpty { nested[ObjectIdentifier(item)] = section.sessions }
+        if folderRows.isEmpty { rows.append(foldersHeader) }
+        folderRows.append(item)
+        continue
+      }
+
       guard let title = section.title else {
         rows += section.sessions as [AnyObject]
         continue
       }
 
-      let header = headers[title] ?? SidebarHeader(title)
-      headers[title] = header
-      nested[ObjectIdentifier(header)] = section.sessions
-      rows.append(header)
+      let sectionHeader = header(title)
+      nested[ObjectIdentifier(sectionHeader)] = section.sessions
+      rows.append(sectionHeader)
     }
+
+    if !folderRows.isEmpty { nested[ObjectIdentifier(foldersHeader)] = folderRows }
 
     let size = outline.effectiveRowSizeStyle
     let unchanged = style == self.style && size == rowSize && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
@@ -143,16 +178,29 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.selectRowIndexes(visibleSelection, byExtendingSelection: false)
   }
 
-  /// Shows the visible sessions' current state in their cells.
+  /// The header row for `title`, the same object on every rebuild.
+  private func header(_ title: String) -> SidebarHeader {
+    if let header = headers[title] { return header }
+
+    let header = SidebarHeader(title)
+    headers[title] = header
+    return header
+  }
+
+  /// Shows the visible sessions' current state, and folders' names, in their cells.
   private func refreshCells(style: SidebarStyle, size: NSTableView.RowSizeStyle) {
     for row in 0..<outline.numberOfRows {
+      let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false)
+
+      if let folder = outline.item(atRow: row) as? SidebarFolderItem { (cell as? SidebarFolderCell)?.show(folder.folder) }
+
       guard let session = outline.item(atRow: row) as? Session else { continue }
 
-      (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCell)?.show(session, style: style, size: size)
+      (cell as? SidebarCell)?.show(session, style: style, size: size)
     }
   }
 
-  /// Opens every header among `items` except the ones the user closed, and the conversations the user opened.
+  /// Opens every header and folder among `items` except the ones the user closed, and the conversations the user opened.
   private func expand(_ items: [AnyObject]) {
     for item in items {
       guard let shown = nested[ObjectIdentifier(item)] else { continue }
@@ -160,6 +208,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       if let session = item as? Session, !expanded.contains(session.id) { continue }
 
       if let header = item as? SidebarHeader, collapsedSections.contains(header.title) { continue }
+
+      if let folder = item as? SidebarFolderItem, collapsedFolders.contains(folder.folder.id) { continue }
 
       outline.expandItem(item)
       expand(shown)
@@ -216,26 +266,56 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     return true
   }
 
+  /// Edits the folder's name in its row, opening the Folders section first; false when the list doesn't show it.
+  func beginRename(_ folder: SessionFolder) -> Bool {
+    outline.expandItem(header(String(localized: SidebarSection.foldersTitle)))
+
+    guard let item = folderItems[folder.id] else { return false }
+
+    let row = outline.row(forItem: item)
+
+    guard row >= 0, let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarFolderCell else { return false }
+
+    outline.scrollRowToVisible(row)
+    cell.name.delegate = self
+    cell.isRenaming = true
+
+    guard view.window?.makeFirstResponder(cell.name) == true else {
+      cell.isRenaming = false
+      return false
+    }
+
+    renamingFolder = folder.id
+    cell.name.currentEditor()?.selectAll(nil)
+    return true
+  }
+
   func controlTextDidEndEditing(_ notification: Notification) {
-    guard let field = notification.object as? NSTextField, let cell = field.superview as? SidebarCell else { return }
+    guard let field = notification.object as? NSTextField else { return }
 
     let session = renaming
+    let folderId = renamingFolder
     let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
     renaming = nil
-    cell.isRenaming = false
+    renamingFolder = nil
+    (field.superview as? SidebarCell)?.isRenaming = false
+    (field.superview as? SidebarFolderCell)?.isRenaming = false
 
     // Return or Escape leaves the keyboard in the list; a click elsewhere keeps it where it went.
     if let window = view.window, window.firstResponder === field || (window.firstResponder as? NSText)?.delegate === field { window.makeFirstResponder(outline) }
 
     if let session, title != session.rowTitle { onRename(session, title) }
 
+    if let folderId, !title.isEmpty, title != folderItems[folderId]?.folder.name { onRenameFolder(folderId, title) }
+
     if let (layout, style, query) = deferredLayout { show(layout, style: style, query: query) }
   }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-    guard selector == #selector(cancelOperation(_:)), renaming != nil else { return false }
+    guard selector == #selector(cancelOperation(_:)), renaming != nil || renamingFolder != nil else { return false }
 
     renaming = nil
+    renamingFolder = nil
     view.window?.makeFirstResponder(outline)
     return true
   }
@@ -262,8 +342,26 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     let row = outline.clickedRow
+    let host = commandTarget as? ProjectWindowController
 
-    guard row >= 0, let session = outline.item(atRow: row) as? Session else { return }
+    if let folder = (row >= 0 ? outline.item(atRow: row) : nil) as? SidebarFolderItem {
+      for (title, action) in [
+        (String(localized: .conversationNew), #selector(ProjectWindowController.newConversation(_:))),
+        (String(localized: .menuConversationRename), #selector(ProjectWindowController.renameFolder(_:))),
+        (String(localized: .sidebarFolderDelete), #selector(ProjectWindowController.deleteFolder(_:)))
+      ] {
+        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+        item.target = host
+        item.representedObject = folder.folder
+      }
+
+      return
+    }
+
+    guard row >= 0, let session = outline.item(atRow: row) as? Session else {
+      menu.addItem(withTitle: String(localized: .menuProjectNewFolder), action: #selector(ProjectWindowController.newFolder(_:)), keyEquivalent: "").target = host
+      return
+    }
 
     let selected = outline.isRowSelected(row) ? selectedSessions : [session]
     let openItem = menu.addItem(withTitle: String(localized: .menuConversationOpenInNewWindow), action: #selector(ProjectWindowController.openInNewWindow(_:)), keyEquivalent: "")
@@ -281,6 +379,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       item.target = commandTarget
       item.representedObject = selected
       item.showMenuBarShortcut()
+    }
+
+    if let folderItems = host?.folderMenuItems(selected), !folderItems.isEmpty {
+      let move = menu.addItem(withTitle: String(localized: .menuConversationMoveToFolder), action: nil, keyEquivalent: "")
+      move.submenu = NSMenu()
+      move.submenu?.items = folderItems
     }
 
     guard selected.contains(where: { $0.agent != nil }) else { return }
@@ -309,11 +413,15 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
   func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
 
+  func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SidebarRowView() }
+
   func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
     IndexSet(indexes.filter { outlineView.item(atRow: $0) is Session })
   }
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
+    if item is SidebarFolderItem { return sidebarMetrics(rowSize).rowHeight }
+
     guard item is Session else { return 26 }
 
     return SidebarCell.height(style, rowSize)
@@ -323,6 +431,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if let header = item as? SidebarHeader {
       let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
       cell.textField?.stringValue = header.title
+      return cell
+    }
+
+    if let folder = item as? SidebarFolderItem {
+      let cell = outlineView.makeView(withIdentifier: SidebarFolderCell.identifier, owner: nil) as? SidebarFolderCell ?? SidebarFolderCell()
+      cell.show(folder.folder)
       return cell
     }
 
@@ -339,6 +453,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let item = notification.userInfo?["NSObject"]
     if let session = item as? Session { expanded.insert(session.id) }
     if let header = item as? SidebarHeader { collapsedSections.remove(header.title) }
+    if let folder = item as? SidebarFolderItem { collapsedFolders.remove(folder.folder.id) }
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
@@ -347,6 +462,46 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let item = notification.userInfo?["NSObject"]
     if let session = item as? Session { expanded.remove(session.id) }
     if let header = item as? SidebarHeader { collapsedSections.insert(header.title) }
+    if let folder = item as? SidebarFolderItem { collapsedFolders.insert(folder.folder.id) }
+  }
+
+  // MARK: Dragging into folders
+
+  func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
+    guard let session = item as? Session, !(outlineView.parent(forItem: session) is Session) else { return nil }
+
+    let writer = NSPasteboardItem()
+    writer.setString(session.id, forType: Self.sessionType)
+    return writer
+  }
+
+  func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession, willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]) {
+    dragged = draggedItems.compactMap { $0 as? Session }
+  }
+
+  func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+    dragged = []
+  }
+
+  /// A drop anywhere in a folder, on its row or among its sessions, lands on the folder; anywhere else takes sessions out of folders.
+  func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
+    guard info.draggingSource as? NSOutlineView === outline, !dragged.isEmpty else { return [] }
+
+    var target = item as AnyObject?
+
+    while let row = target, !(row is SidebarFolderItem) { target = outline.parent(forItem: row) as AnyObject? }
+
+    let folder = target as? SidebarFolderItem
+
+    guard dragged.contains(where: { $0.folderId != folder?.folder.id }) else { return [] }
+
+    outline.setDropItem(folder, dropChildIndex: NSOutlineViewDropOnItemIndex)
+    return .move
+  }
+
+  func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+    onFile(dragged, (item as? SidebarFolderItem)?.folder.id)
+    return true
   }
 }
 
@@ -358,6 +513,29 @@ private final class SidebarOutlineView: NSOutlineView {
   var titleLine: (top: Double, height: Double) = (0, 0)
 
   var isFocused: Bool { window?.firstResponder === self }
+
+  // A row's separator depends on the row below it, which inserts, removes, expands and collapses change.
+  override func endUpdates() {
+    super.endUpdates()
+    redrawSeparators()
+  }
+
+  override func reloadData() {
+    super.reloadData()
+    redrawSeparators()
+  }
+
+  override func expandItem(_ item: Any?, expandChildren: Bool) {
+    super.expandItem(item, expandChildren: expandChildren)
+    redrawSeparators()
+  }
+
+  override func collapseItem(_ item: Any?, collapseChildren: Bool) {
+    super.collapseItem(item, collapseChildren: collapseChildren)
+    redrawSeparators()
+  }
+
+  private func redrawSeparators() { enumerateAvailableRowViews { rowView, _ in rowView.needsDisplay = true } }
 
   override func selectAll(_ sender: Any?) {
     let sessions = IndexSet((0..<numberOfRows).filter { item(atRow: $0) is Session })
@@ -385,5 +563,18 @@ private final class SidebarOutlineView: NSOutlineView {
 
     frame.origin.y = rect(ofRow: row).minY + titleLine.top + (titleLine.height - frame.height) / 2
     return frame
+  }
+}
+
+/// A sidebar row that draws its separator only between two conversations, so a folder, like a section header, has none above or below.
+private final class SidebarRowView: NSTableRowView {
+  override func drawSeparator(in dirtyRect: NSRect) {
+    guard let outline = superview as? NSOutlineView else { return }
+
+    let row = outline.row(for: self)
+
+    guard row >= 0, row + 1 < outline.numberOfRows, outline.item(atRow: row) is Session, outline.item(atRow: row + 1) is Session else { return }
+
+    super.drawSeparator(in: dirtyRect)
   }
 }

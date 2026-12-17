@@ -2,7 +2,8 @@ import ClaudeEngine
 import Foundation
 
 /// Every project and session the CLI has on disk, plus what only this app knows about them:
-/// subsession links, titles set here, the archived and pinned flags and each session's settings, kept in `records.json`.
+/// subsession links, titles set here, the archived and pinned flags, folders and each session's settings, kept in `records.json`,
+/// and each project's folders, kept in `folders.json`.
 /// Subagents are sessions too, filed under the session or agent that started them.
 @MainActor @Observable
 public final class Workspace {
@@ -17,6 +18,7 @@ public final class Workspace {
   /// Where every running CLI registers itself as `<pid>.json`.
   @ObservationIgnored public let sessionsDirectory: URL
   @ObservationIgnored public let recordsURL: URL
+  @ObservationIgnored public let foldersURL: URL
   /// The Scratch project. Sessions run in any `scratch-<date>-<hex>` folder, such as the desktop app's "This computer" sessions, file
   /// under it, and `start(in:)` makes it on first use.
   @ObservationIgnored public let scratchDirectory: URL
@@ -34,6 +36,8 @@ public final class Workspace {
   @ObservationIgnored public var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   @ObservationIgnored private var sessionsById: [String: Session] = [:]
   @ObservationIgnored private var records: [String: Record] = [:]
+  /// Each project's folders, by project path.
+  @ObservationIgnored private var folders: [String: [SessionFolder]] = [:]
   @ObservationIgnored private var desktopSessions = DesktopSessions()
   @ObservationIgnored private var desktopMarks: [String: DesktopMarks] = [:]
   /// Each subagent's parent: the session, or the agent, whose Agent call started it.
@@ -49,6 +53,7 @@ public final class Workspace {
     var title: String?
     var isArchived = false
     var isPinned = false
+    var folderId: String?
     var settings: SessionSettings?
     var readAt: Date?
     var turnEndedAt: Date?
@@ -62,6 +67,7 @@ public final class Workspace {
     self.projectsDirectory = projectsDirectory ?? Self.configDirectory.appending(path: "projects")
     self.sessionsDirectory = sessionsDirectory ?? Self.configDirectory.appending(path: "sessions")
     self.recordsURL = recordsDirectory.appending(path: "records.json")
+    self.foldersURL = recordsDirectory.appending(path: "folders.json")
     self.scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
     self.desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
     self.installation = installation
@@ -77,9 +83,10 @@ public final class Workspace {
     return try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: url)).compactMapValues(\.title)
   }
 
-  /// Rescans the transcripts and reloads `records.json`. Session objects keep their identity across reloads.
+  /// Rescans the transcripts and reloads `records.json` and `folders.json`. Session objects keep their identity across reloads.
   public func reload() async throws {
     records = FileManager.default.fileExists(atPath: recordsURL.path) ? try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: recordsURL)) : [:]
+    folders = FileManager.default.fileExists(atPath: foldersURL.path) ? try JSONDecoder().decode([String: [SessionFolder]].self, from: Data(contentsOf: foldersURL)) : [:]
     let known = Set(sessionsById.keys)
     let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory)
     self.unreadable = unreadable + unlisted
@@ -141,8 +148,9 @@ public final class Workspace {
     agentStamps[found.summary.id] = found.stamp
   }
 
-  /// Starts a new session in `directory`, as a subsession of `parent` when given, with `settings` as its first picks.
-  public func start(in directory: URL, parent: Session? = nil, settings: SessionSettings = SessionSettings(), configure: (inout SessionOptions) -> Void = { _ in }) async throws -> Session {
+  /// Starts a new session in `directory`, as a subsession of `parent` when given, filed in the project folder `folderId`, with
+  /// `settings` as its first picks.
+  public func start(in directory: URL, parent: Session? = nil, folderId: String? = nil, settings: SessionSettings = SessionSettings(), configure: (inout SessionOptions) -> Void = { _ in }) async throws -> Session {
     if directory.standardizedFileURL == scratchDirectory { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
 
     let session = Session(id: UUID().uuidString.lowercased(), workingDirectory: directory, updatedAt: .now)
@@ -151,8 +159,8 @@ public final class Workspace {
     var options = launchOptions(for: session, configure)
     options.sessionId = session.id
 
-    if parent != nil || settings != SessionSettings() {
-      records[session.id] = Record(parentId: parent?.id, settings: settings)
+    if parent != nil || folderId != nil || settings != SessionSettings() {
+      records[session.id] = Record(parentId: parent?.id, folderId: folderId, settings: settings)
 
       do {
         try save()
@@ -512,6 +520,51 @@ public final class Workspace {
     try save()
   }
 
+  // MARK: Folders
+
+  /// Adds a folder to `project`, after its others.
+  @discardableResult
+  public func createFolder(in project: Project, named name: String) throws -> SessionFolder {
+    let folder = SessionFolder(id: UUID().uuidString.lowercased(), name: name)
+    try changeFolders(of: project) { $0.append(folder) }
+    return folder
+  }
+
+  public func renameFolder(_ id: String, in project: Project, to name: String) throws {
+    try changeFolders(of: project) { folders in
+      if let index = folders.firstIndex(where: { $0.id == id }) { folders[index].name = name }
+    }
+  }
+
+  /// Removes the folder from `project`; the sessions in it go back to being unfiled.
+  public func deleteFolder(_ id: String, in project: Project) throws {
+    try setFolder(nil, for: project.sessions.filter { $0.folderId == id })
+    try changeFolders(of: project) { $0.removeAll { $0.id == id } }
+  }
+
+  /// Files `sessions` in the folder `id`, or takes them out of their folder when nil.
+  public func setFolder(_ id: String?, for sessions: [Session]) throws {
+    guard !sessions.isEmpty else { return }
+
+    for session in sessions {
+      records[session.id, default: Record()].folderId = id
+      session.folderId = id
+    }
+
+    try save()
+  }
+
+  private func changeFolders(of project: Project, _ change: (inout [SessionFolder]) -> Void) throws {
+    var changed = project.folders
+    change(&changed)
+    project.folders = changed
+    folders[project.path.path] = changed.isEmpty ? nil : changed
+    try FileManager.default.createDirectory(at: foldersURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+    try encoder.encode(folders).write(to: foldersURL, options: .atomic)
+  }
+
   /// `--resume` restores none of the session's settings, so every launch passes them again.
   /// Fast mode has no flag; `LiveSession.start` turns it on.
   private func launchOptions(for session: Session, _ configure: (inout SessionOptions) -> Void) -> SessionOptions {
@@ -576,6 +629,7 @@ public final class Workspace {
       session.appTitle = record?.title
       session.isArchived = record?.isArchived ?? false
       session.isPinned = record?.isPinned ?? false
+      session.folderId = record?.folderId
       session.settings = record?.settings ?? SessionSettings()
       session.readAt = record?.readAt
       session.turnEndedAt = record?.turnEndedAt
@@ -608,6 +662,8 @@ public final class Workspace {
     let filed = grouped.map { path, sessions in
       let project = existing[path] ?? Project(path: path)
       if !Self.same(project.sessions, sessions) { project.sessions = sessions }
+      let projectFolders = folders[path.path] ?? []
+      if project.folders != projectFolders { project.folders = projectFolders }
       for session in sessions { session.project = project }
       return project
     }

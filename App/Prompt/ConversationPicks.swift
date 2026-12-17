@@ -115,6 +115,8 @@ extension ConversationController {
       return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
     case .favorites:
       return favoriteItems() + [.separator()] + favoriteEditItems()
+    case .folder:
+      return host.folderMenuItems(nil)
     case .transcript:
       guard let id = session?.id else { return [] }
 

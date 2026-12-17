@@ -465,6 +465,35 @@ struct WorkspaceTests {
     #expect(third.session("a")?.isPinned == false)
   }
 
+  @Test func foldersSurviveReloadAndDeletingOneUnfilesItsSessions() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    try writeTranscript("b", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+
+    let first = try makeWorkspace()
+    try await first.reload()
+    let project = try #require(first.session("a")?.project)
+    let docs = try first.createFolder(in: project, named: "Docs")
+    let bugs = try first.createFolder(in: project, named: "Bugs")
+    try first.renameFolder(bugs.id, in: project, to: "Fixes")
+    try first.setFolder(docs.id, for: [try #require(first.session("a")), try #require(first.session("b"))])
+
+    let second = try makeWorkspace()
+    try await second.reload()
+    let reloaded = try #require(second.session("a")?.project)
+    #expect(reloaded.folders.map(\.name) == ["Docs", "Fixes"])
+    #expect(second.session("b")?.folderId == docs.id)
+
+    try second.deleteFolder(docs.id, in: reloaded)
+    #expect(reloaded.folders.map(\.name) == ["Fixes"])
+    #expect(second.session("a")?.folderId == nil)
+
+    let third = try makeWorkspace()
+    try await third.reload()
+    #expect(third.session("b")?.folderId == nil)
+    #expect(third.session("b")?.project?.folders.map(\.id) == [bugs.id])
+  }
+
   @Test func recordsSurviveAFolderThatFailsToList() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)

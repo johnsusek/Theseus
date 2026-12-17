@@ -17,6 +17,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var startFailed = false
   /// The worktree a new conversation's process starts in, under `<repo>/.claude/worktrees/`.
   private var worktree: String?
+  /// The project folder a new conversation's session is filed in when it starts.
+  var folderId: String?
   /// Only a project in a git repository can start a conversation in a worktree.
   private lazy var canUseWorktree = project.standardizedFileURL != app.workspace.scratchDirectory && WorkspaceTrust.gitRoot(of: project) != nil
   /// The last send, so prompts reach the CLI in the order they were typed.
@@ -183,9 +185,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     loggedIssues = 0
     generation += 1
-    let starting = Task { [workspace = app.workspace, project, worktree] in
+    let starting = Task { [workspace = app.workspace, project, worktree, folderId] in
       try await ensureTrusted()
-      return try await workspace.start(in: project, settings: .lastChosen) { options in
+      return try await workspace.start(in: project, folderId: folderId, settings: .lastChosen) { options in
         GeneralSettings.configureLaunch(&options)
         options.worktree = worktree.map { .named($0) }
       }
