@@ -10,34 +10,55 @@ public enum FilePaths {
   /// The file a transcript link points at, or nil for a web or mail link, which opens as usual.
   /// A `:line` or `:line:column` suffix and a `#L12` fragment are dropped.
   public static func target(ofLink link: Any, in base: URL) -> URL? {
-    guard let string = (link as? URL)?.absoluteString ?? (link as? String) else { return nil }
+    guard let (path, isAbsolute, _) = parts(ofLink: link) else { return nil }
 
-    // A code span such as `/Users/me/App/Foo.swift:42` arrives as a file URL whose path still carries the suffix.
-    if let url = URL(string: string), url.isFileURL {
-      let path = withoutLocation(url.path)
-      return path.isEmpty ? nil : URL(filePath: path).standardizedFileURL
-    }
+    let file = withoutLineSuffix(path)
 
-    // `Package.swift:12` parses as a URL with the scheme `package.swift`, so only `scheme://` and `mailto:` links are web links.
-    guard !string.contains("://"), !string.lowercased().hasPrefix("mailto:") else { return nil }
+    if file.isEmpty { return nil }
 
-    let path = withoutLocation(string.removingPercentEncoding ?? string)
-    return path.isEmpty ? nil : resolve(path, in: base)
+    return isAbsolute ? URL(filePath: file).standardizedFileURL : resolve(file, in: base)
   }
 
   /// The line a transcript link names with a `:line` or `:line:column` suffix or a `#L12` fragment, or nil for none.
   public static func line(ofLink link: Any) -> Int? {
-    guard let string = (link as? URL)?.absoluteString ?? (link as? String) else { return nil }
+    guard let (path, _, fragment) = parts(ofLink: link) else { return nil }
 
-    let path = URL(string: string).flatMap { $0.isFileURL ? $0.path : nil } ?? string.removingPercentEncoding ?? string
-
-    if let hash = path.firstIndex(of: "#") {
-      let fragment = path[path.index(after: hash)...]
-      return fragment.hasPrefix("L") ? Int(fragment.dropFirst().prefix { $0.isNumber }) : nil
-    }
+    if let fragment { return fragment.hasPrefix("L") ? Int(fragment.dropFirst().prefix { $0.isNumber }) : nil }
 
     let numbers = path.split(separator: ":", omittingEmptySubsequences: false).dropFirst().reversed().prefix { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
     return numbers.last.flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+  }
+
+  /// A file link's decoded path and its fragment, which is split off before decoding so an escaped `%23` stays in the name. A code
+  /// span such as `/Users/me/App/Foo.swift#L12` arrives as a file URL whose path still carries its location, so a trailing `#L` and
+  /// digits in a path counts as the fragment too. Nil for a web or mail link.
+  private static func parts(ofLink link: Any) -> (path: String, isAbsolute: Bool, fragment: String?)? {
+    guard let string = (link as? URL)?.absoluteString ?? (link as? String) else { return nil }
+
+    var path: String
+    var fragment: String?
+    let isAbsolute: Bool
+
+    if let url = URL(string: string), url.isFileURL {
+      path = url.path
+      fragment = url.fragment
+      isAbsolute = true
+    } else {
+      // `Package.swift:12` parses as a URL with the scheme `package.swift`, so only `scheme://` and `mailto:` links are web links.
+      guard !string.contains("://"), !string.lowercased().hasPrefix("mailto:") else { return nil }
+
+      let pieces = string.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+      path = String(pieces[0]).removingPercentEncoding ?? String(pieces[0])
+      fragment = pieces.count > 1 ? String(pieces[1]) : nil
+      isAbsolute = false
+    }
+
+    if fragment == nil, let match = path.firstMatch(of: /#(L\d+)$/) {
+      fragment = String(match.1)
+      path = String(path[..<match.range.lowerBound])
+    }
+
+    return (path, isAbsolute, fragment)
   }
 
   /// A missing `url` under `base` found one folder down instead, as when the model writes a path relative to a subproject it changed
@@ -62,11 +83,9 @@ public enum FilePaths {
     return matches.count == 1 ? matches[0].standardizedFileURL : nil
   }
 
-  /// The path without a `#L12` fragment or a `:line` or `:line:column` suffix.
-  private static func withoutLocation(_ path: String) -> String {
+  /// The path without a `:line` or `:line:column` suffix.
+  private static func withoutLineSuffix(_ path: String) -> String {
     var path = path
-
-    if let hash = path.firstIndex(of: "#") { path = String(path[..<hash]) }
 
     while let colon = path.lastIndex(of: ":"), path[path.index(after: colon)...].allSatisfy(\.isNumber) {
       path = String(path[..<colon])

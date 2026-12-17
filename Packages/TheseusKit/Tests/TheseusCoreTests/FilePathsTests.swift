@@ -33,6 +33,17 @@ struct FilePathsTests {
     #expect(FilePaths.line(ofLink: URL(filePath: "/tmp/a.swift#L12")) == 12)
     #expect(FilePaths.line(ofLink: "README.md") == nil)
     #expect(FilePaths.line(ofLink: "notes/plan.md#usage") == nil)
+    #expect(FilePaths.line(ofLink: URL(string: "file:///tmp/Foo.swift#L12")!) == 12)
+    #expect(FilePaths.line(ofLink: "Foo.swift#L12") == 12)
+  }
+
+  @Test func escapedHashesStayInTheName() {
+    #expect(target(URL(string: "file:///tmp/project/a%23b.txt")!) == "/tmp/project/a#b.txt")
+    #expect(target(URL(string: "file:///tmp/project/a%23b.txt#L3")!) == "/tmp/project/a#b.txt")
+    #expect(FilePaths.line(ofLink: URL(string: "file:///tmp/project/a%23b.txt#L3")!) == 3)
+    #expect(target("a%23b.txt") == "/Users/me/project/a#b.txt")
+    #expect(target("a%23b.txt#L3") == "/Users/me/project/a#b.txt")
+    #expect(FilePaths.line(ofLink: "a%23b.txt") == nil)
   }
 
   @Test func webAndMailLinksAreLeftAlone() {
