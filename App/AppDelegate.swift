@@ -44,6 +44,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private static let savedWindowsKey = "OpenWindows"
   /// Sessions that were mid-turn at quit.
   private static let resumeKey = "ResumeAtLaunch"
+  /// Sessions that were waiting on a permission, question or plan approval at quit.
+  private static let resumeWaitingKey = "ResumeWaitingAtLaunch"
+  private static let resumeWorkingPrompt = "The app was quit while you were working. Please continue from where you left off."
+  private static let resumeWaitingPrompt = "The app was quit while your last request to the user (a permission, question or plan approval) was waiting. It was never answered, so nothing was approved. Make the same request again and wait for the answer."
   /// Set while the windows open at the last quit come back, so their half-restored state is not saved over the saved list.
   private var isRestoring = false
   private var isSaveScheduled = false
@@ -91,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     previewServers.onFailure = { [unowned self] server in announce(server) }
     previewServers.stopLeftovers()
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
-    workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session) }
+    workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
     triggers.start()
     requestNotifications.start()
 
@@ -179,10 +183,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// Closes every `claude` process and stops every dev server before the app exits, so none is orphaned. Quitting mid-turn asks first,
   /// then saves those sessions for the next launch to resume, as the desktop app does.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    let running = workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning)
-    let busy = running.filter { $0.state == .running }.compactMap(\.session)
-    let working = busy.map(\.id)
-    let engines = running.map(\.engine)
+    // A turn waiting on a permission, question or plan approval is in progress too.
+    let busy = runningLive().filter { $0.state != .idle }.compactMap(\.session)
 
     if let first = busy.first {
       let alert = NSAlert()
@@ -209,11 +211,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
       }
 
+      // Read only now: a turn may have finished, or started, while the alerts were open.
+      let running = runningLive()
+      let working = running.filter { $0.state == .running && $0.pendingPermissions.isEmpty }.compactMap(\.session).map(\.id)
+      let waiting = running.compactMap(\.session).filter(\.isWaitingInConversation).map(\.id)
       let sheet = showQuitSheet()
       async let servers: Void = previewServers.stopForQuit(grace: .seconds(1.5))
 
       await withTaskGroup(of: Void.self) { group in
-        for engine in engines {
+        for engine in running.map(\.engine) {
           group.addTask { await engine.close(timeout: .seconds(2)) }
         }
       }
@@ -221,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       await servers
       await viewerStore.flush()
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
+      UserDefaults.standard.set(waiting, forKey: Self.resumeWaitingKey)
       sender.reply(toApplicationShouldTerminate: true)
       // Kept until the reply, which exits the app.
       withExtendedLifetime(sheet) {}
@@ -228,6 +235,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     return .terminateLater
   }
+
+  private func runningLive() -> [LiveSession] { workspace.projects.flatMap(\.sessions).compactMap(\.live).filter(\.isRunning) }
 
   func applicationWillTerminate(_ notification: Notification) {
     for window in windows { window.closeTerminals() }
@@ -291,23 +300,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   /// Continues the turns that quitting cut off, with the prompt and origin the desktop app sends, so the transcript shows it as a notice.
+  /// A turn that was waiting on the user is told its request went unanswered, so Claude asks again rather than take a relaunch as consent.
   private func resumeQuitTurns() {
-    let ids = UserDefaults.standard.stringArray(forKey: Self.resumeKey) ?? []
+    let working = UserDefaults.standard.stringArray(forKey: Self.resumeKey) ?? []
+    let waiting = UserDefaults.standard.stringArray(forKey: Self.resumeWaitingKey) ?? []
     UserDefaults.standard.removeObject(forKey: Self.resumeKey)
-    guard !ids.isEmpty else { return }
+    UserDefaults.standard.removeObject(forKey: Self.resumeWaitingKey)
+    guard !working.isEmpty || !waiting.isEmpty else { return }
 
     Task {
       await firstScan.value
 
-      for session in ids.compactMap(workspace.session) { resumeCutOffTurn(session) }
+      for session in working.compactMap(workspace.session) { resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
+
+      for session in waiting.compactMap(workspace.session) { resumeCutOffTurn(session, prompt: Self.resumeWaitingPrompt) }
     }
   }
 
-  private func resumeCutOffTurn(_ session: Session) {
+  private func resumeCutOffTurn(_ session: Session, prompt: String) {
     Task {
       do {
         let live = try await workspace.open(session, configure: GeneralSettings.configureLaunch)
-        try await live.send("The app was quit while you were working. Please continue from where you left off.", initiator: .quitAutoResume)
+        try await live.send(prompt, initiator: .quitAutoResume)
       } catch {
         log.error("Could not resume \(session.id): \(error.localizedDescription)")
         let content = UNMutableNotificationContent()
