@@ -43,6 +43,7 @@ public final class LiveSession {
   public var modelInfo: InitializeInfo.Model? { initializeInfo?.models.model(applied: model, preferredValue: session?.settings.model) }
 
   @ObservationIgnored private var answers: [String: CheckedContinuation<PermissionDecision, Never>] = [:]
+  @ObservationIgnored private var attemptedStart = false
   @ObservationIgnored private var eventLoop: Task<Void, Never>?
   /// Writes the session's settings and turn end to the workspace's records.
   @ObservationIgnored private let saveRecord: @MainActor (Session) throws -> Void
@@ -76,6 +77,7 @@ public final class LiveSession {
   }
 
   func start() async throws {
+    attemptedStart = true
     let info = try await engine.start()
     initializeInfo = info
     permissionMode = info.currentPermissionMode
@@ -190,6 +192,9 @@ public final class LiveSession {
 
   public func close() async {
     await engine.close()
+
+    // A launch attempt finishes the stream even if the process fails to start.
+    if attemptedStart { await eventLoop?.value }
   }
 
   private func ask(_ request: PermissionRequest) async -> PermissionDecision {

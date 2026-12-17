@@ -287,6 +287,44 @@ struct WorkspaceTests {
     #expect(session.transcript.turns.isEmpty)
   }
 
+  @Test func subagentRecordsSurviveReadErrorsButArePrunedAfterDeletion() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let folder = "-tmp-repo"
+    let parent = "s"
+    let metadata = #"{"toolUseId":"call-1","description":"Original"}"#
+    let prompt: JSONValue = ["type": "user", "uuid": "agent-prompt", "isSidechain": true, "cwd": "/tmp/repo", "message": ["role": "user", "content": "Scan"]]
+    try writeTranscript(parent, folder: folder, lines: [message(cwd: "/tmp/repo")], age: 60)
+    try writeAgent("saved", of: parent, folder: folder, lines: [prompt], meta: metadata, age: 30)
+    let directory = projectsDirectory.appending(path: "\(folder)/\(parent)/subagents")
+    let sidecar = directory.appending(path: "agent-saved.meta.json")
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let agent = try #require(workspace.session("agent-saved"))
+    try workspace.rename(agent, to: "Mine")
+    try workspace.setPinned(agent, true)
+    let records = try Data(contentsOf: workspace.recordsURL)
+
+    try Data("malformed".utf8).write(to: sidecar)
+    try await workspace.reload()
+    #expect(workspace.unreadable.map(\.lastPathComponent) == [sidecar.lastPathComponent])
+    #expect(try Data(contentsOf: workspace.recordsURL) == records)
+
+    try Data(metadata.utf8).write(to: sidecar)
+    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: directory.path)
+    try await workspace.reload()
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+    #expect(workspace.unreadable.map(\.lastPathComponent) == [directory.lastPathComponent])
+    #expect(try Data(contentsOf: workspace.recordsURL) == records)
+
+    try await workspace.reload()
+    #expect(workspace.session("agent-saved")?.title == "Mine")
+    #expect(workspace.session("agent-saved")?.isPinned == true)
+    try FileManager.default.removeItem(at: directory.appending(path: "agent-saved.jsonl"))
+    try await workspace.reload()
+    #expect(workspace.session("agent-saved") == nil)
+    #expect(!String(decoding: try Data(contentsOf: workspace.recordsURL), as: UTF8.self).contains("agent-saved"))
+  }
+
   @Test func subagentOfAnOpenSessionAppearsAndFinishesRead() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let prompt: JSONValue = ["type": "user", "isSidechain": true, "cwd": "/tmp/repo", "message": ["role": "user", "content": "Scan it"]]

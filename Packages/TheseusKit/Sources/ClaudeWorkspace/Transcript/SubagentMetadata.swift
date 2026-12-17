@@ -14,11 +14,17 @@ struct SubagentMetadata: Decodable, Sendable {
     let file = sidecar(for: transcript)
 
     do {
-      return try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
-    } catch CocoaError.fileReadNoSuchFile {
-      return nil
+      return try load(from: file)
     } catch {
       log.error("Subagent meta \(file.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
+  static func load(from file: URL) throws -> SubagentMetadata? {
+    do {
+      return try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
+    } catch CocoaError.fileReadNoSuchFile {
       return nil
     }
   }

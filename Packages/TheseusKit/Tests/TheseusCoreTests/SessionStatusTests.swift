@@ -170,7 +170,22 @@ struct SessionStatusTests {
     #expect(session.shouldStayAwake)
 
     await live.close()
+    #expect(live.state == .idle)
+    #expect(live.pendingPermissions.isEmpty)
+    #expect(live.exit != nil)
     #expect(!session.shouldStayAwake)
+  }
+
+  @Test func closeReturnsAfterAProcessFailsToLaunch() async {
+    let session = sessions([("missing", 1)])[0]
+    var options = SessionOptions(workingDirectory: FileManager.default.temporaryDirectory)
+    options.installation = ClaudeInstallation(executable: options.workingDirectory.appending(path: UUID().uuidString), searchPath: "/usr/bin:/bin")
+    let live = LiveSession(options: options, session: session, hostServers: [], onPlanUsage: { _ in }, saveRecord: { _ in })
+    await #expect(throws: (any Error).self) { try await live.start() }
+
+    await live.close()
+    #expect(live.state == .idle)
+    #expect(live.exit?.failure != nil)
   }
 
   @Test func rowTitleIsTheFirstLine() {

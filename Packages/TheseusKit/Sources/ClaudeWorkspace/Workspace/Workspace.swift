@@ -127,7 +127,10 @@ public final class Workspace {
     // that failed to list stay too, since their transcripts may still be there.
     let folders = Set(unlisted.map(\.standardizedFileURL))
     sessionsById = sessionsById.filter { entry in
-      let inUnlisted = entry.value.transcriptFile.map { folders.contains($0.deletingLastPathComponent().standardizedFileURL) } ?? false
+      let inUnlisted = entry.value.transcriptFile.map { file in
+        let folder = file.deletingLastPathComponent().standardizedFileURL
+        return folders.contains(folder) || (entry.value.agent != nil && folders.contains(folder.deletingLastPathComponent().deletingLastPathComponent()))
+      } ?? false
       return seen.contains(entry.key) || added.contains(entry.key) || entry.value.live != nil || inUnlisted
     }
 
@@ -913,12 +916,19 @@ public final class Workspace {
   /// The subagents of the given sessions, each in its transcript's folder, whose transcript or meta changed since the dates in `unchanged`.
   @concurrent
   private static func agents(of sessions: [(id: String, folder: URL)], unchanged: [String: Date]) async -> [AgentSummary] {
-    sessions.flatMap { AgentSummary.read(of: $0.id, in: $0.folder, unchanged: unchanged) }
+    sessions.flatMap { session -> [AgentSummary] in
+      do {
+        return try AgentSummary.read(of: session.id, in: session.folder, unchanged: unchanged).summaries
+      } catch {
+        log.error("Subagents for \(session.id, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+        return []
+      }
+    }
   }
 
   @concurrent
   /// The readable transcripts, their subagents, the ones that failed to read, the id of every transcript file, readable or not, and the
-  /// project folders that failed to list.
+  /// folders that failed to list.
   private static func scan(_ directory: URL) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>, [URL]) {
     let files = FileManager.default
     var unlisted: [URL] = []
@@ -936,20 +946,30 @@ public final class Workspace {
       }
     }
 
-    return await withTaskGroup(of: (URL, Result<TranscriptSummary?, any Error>, [AgentSummary]).self) { group in
+    return await withTaskGroup(of: (URL, Result<TranscriptSummary?, any Error>, Result<AgentSummary.Scan, any Error>).self) { group in
       var summaries: [TranscriptSummary] = []
       var agents: [AgentSummary] = []
       var unreadable: [URL] = []
+      var onDisk = Set(transcripts.map { $0.deletingPathExtension().lastPathComponent })
 
       for file in transcripts {
         group.addTask {
-          let agents = AgentSummary.read(of: file.deletingPathExtension().lastPathComponent, in: file.deletingLastPathComponent(), unchanged: [:])
+          let agents = Result { try AgentSummary.read(of: file.deletingPathExtension().lastPathComponent, in: file.deletingLastPathComponent(), unchanged: [:]) }
           return (file, Result { try TranscriptSummary.read(file) }, agents)
         }
       }
 
       for await (file, result, found) in group {
-        agents += found
+        switch found {
+        case .success(let scan):
+          agents += scan.summaries
+          onDisk.formUnion(scan.ids)
+          unreadable += scan.unreadable
+        case .failure(let error):
+          let directory = AgentSummary.directory(of: file.deletingPathExtension().lastPathComponent, in: file.deletingLastPathComponent())
+          log.error("Subagents \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+          unlisted.append(directory)
+        }
 
         switch result {
         case .success(let summary): if let summary { summaries.append(summary) }
@@ -957,7 +977,7 @@ public final class Workspace {
         }
       }
 
-      return (summaries, agents, unreadable, Set(transcripts.map { $0.deletingPathExtension().lastPathComponent }), unlisted)
+      return (summaries, agents, unreadable, onDisk, unlisted)
     }
   }
 }
