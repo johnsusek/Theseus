@@ -18,6 +18,7 @@ final class TranscriptScrollView: NSScrollView {
   /// While the view scrolls itself to the end or to a kept place, which is not the reader scrolling.
   private var isPlacing = false
   private var clipSize = NSSize.zero
+  private var documentHeight = 0.0
   var onDocumentResize: () -> Void = {}
 
   init(textView: TranscriptTextView) {
@@ -221,13 +222,23 @@ final class TranscriptScrollView: NSScrollView {
     Task { [weak self] in self?.textView.textLayoutManager?.textViewportLayoutController.layoutViewport() }
   }
 
-  /// A resize keeps the pin; any other move of the clip is the reader scrolling, which sets it.
+  /// A split view takes the view out of the window to rearrange it, which moves the clip with no reader scrolling.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+
+    if window != nil, isPinned { scrollToBottom() }
+  }
+
+  /// A resize of the clip or the text keeps the pin, as does any move while out of the window; any other move of the clip is the reader scrolling, which sets it.
+  /// When TextKit 2 lays out text it had only estimated, the text view grows and AppKit holds the clip at its old point before
+  /// the frame observer can follow the end, which is not the reader scrolling up.
   @objc private func clipChanged() {
-    if clip.bounds.size != clipSize {
+    if clip.bounds.size != clipSize || textView.frame.height != documentHeight {
       clipSize = clip.bounds.size
+      documentHeight = textView.frame.height
 
       if isPinned { scrollToBottom() }
-    } else if !isPlacing {
+    } else if !isPlacing, window != nil {
       isPinned = clip.isAtBottom
     }
 
