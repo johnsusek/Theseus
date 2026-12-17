@@ -13,8 +13,15 @@ final class PanelOutput: NSView {
     let onlyErrors: Bool
   }
 
+  /// The log file's size and date when it was last read, so a log that did not change is not read again.
+  private struct LogStamp: Equatable {
+    let size: UInt64
+    let modified: Date
+  }
+
   private var logSelection: LogSelection?
   private var displayedLog: LogSelection?
+  private var shownStamp: LogStamp?
   private var readingLog: Task<Void, Never>?
   private var text: NSTextView { scroll.documentView as! NSTextView }
 
@@ -82,6 +89,18 @@ final class PanelOutput: NSView {
 
     guard let selection, let server, readingLog == nil else { return }
 
+    var stamp: LogStamp?
+
+    do {
+      let attributes = try FileManager.default.attributesOfItem(atPath: server.log.path)
+      stamp = LogStamp(size: attributes[.size] as? UInt64 ?? 0, modified: attributes[.modificationDate] as? Date ?? .distantPast)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Server log not read \(server.log.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+
+    guard selection != displayedLog || stamp != shownStamp else { return }
+
     readingLog = Task { [weak self, file = server.log, commandLine = server.commandLine] in
       var output = await PreviewServers.readLog(file, lines: 500, onlyErrors: selection.onlyErrors, search: nil)
       // The command stays the first line when the log's start is cut off or filtered out.
@@ -92,6 +111,7 @@ final class PanelOutput: NSView {
       readingLog = nil
       guard panel.isShown, panel.selectedServer?.id == selection.server, panel.onlyErrors == selection.onlyErrors else { return }
 
+      shownStamp = stamp
       show(output, for: selection)
     }
   }
