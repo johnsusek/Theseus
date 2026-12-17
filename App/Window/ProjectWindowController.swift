@@ -47,6 +47,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let commands = projectState.commands
     return sidebarLayout(conversationRoots, folders: folders, drafts: draftSessions, style: commands.style, query: commands.query, now: .now).orderedSessions
   }
+  /// Whether any project window's sidebar lists a session waiting for input or unread, and whether one is waiting, which Next
+  /// Needing Attention's toolbar item shows. Its observer sets it, so validation does not sort every sidebar again.
+  var attention = (hasNext: false, waiting: false)
   var panel: BottomPanel { split.slot.panel }
   private var isClosed = false
   private var isConfirmingClose = false

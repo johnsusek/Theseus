@@ -92,6 +92,8 @@ final class SidebarCell: NSTableCellView {
   private var style = SidebarStyle.standard
   private var size = NSTableView.RowSizeStyle.default
   private var session: Session?
+  /// Counts the sessions the cell has shown, which ends the mark observer of the one before.
+  private var markGeneration = 0
   /// While true the title is plain editable text across the row, and refreshes leave it alone.
   var isRenaming = false {
     didSet {
@@ -226,6 +228,7 @@ final class SidebarCell: NSTableCellView {
   }
 
   func show(_ session: Session, style: SidebarStyle, size: NSTableView.RowSizeStyle) {
+    let rebinds = self.session !== session
     self.style = style
     self.size = size
     self.session = session
@@ -244,12 +247,14 @@ final class SidebarCell: NSTableCellView {
     preview.lineBreakMode = style.responseLines == 1 ? .byTruncatingTail : .byWordWrapping
     preview.stringValue = text
     toolTip = [lastPrompt.isEmpty ? "" : "> " + tooltipText(lastPrompt), updatedText(session.lastActive, now: .now), tooltipText(text)].filter { !$0.isEmpty }.joined(separator: "\n\n")
-    showTitle()
+    showTitle(withMark: rebinds)
     needsLayout = true
+
+    if rebinds { followMark() }
   }
 
   /// The title after its status mark.
-  private func showTitle() {
+  private func showTitle(withMark: Bool = true) {
     guard let session else { return }
 
     let points = style.textPoints(size)
@@ -258,7 +263,25 @@ final class SidebarCell: NSTableCellView {
     // A mark that comes or goes moves the title.
     needsLayout = true
 
-    mark.show(isRenaming ? nil : SessionMark(session)?.mark)
+    if withMark { mark.show(isRenaming ? nil : SessionMark(session)?.mark) }
+  }
+
+  /// Keeps the mark current in an observer of its own, started outside the sidebar's, so a running session's new messages redraw
+  /// its mark without laying out the whole sidebar again. It ends once the cell shows another session.
+  private func followMark() {
+    markGeneration += 1
+    let generation = markGeneration
+
+    Task { @MainActor [weak self] in
+      guard let self else { return }
+
+      keepCurrent(self) { cell in
+        guard cell.markGeneration == generation, let session = cell.session else { return }
+
+        cell.mark.show(cell.isRenaming ? nil : SessionMark(session)?.mark)
+        cell.needsLayout = true
+      }
+    }
   }
 }
 

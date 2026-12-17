@@ -107,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // The Dock badge counts the sessions that need input.
     keepCurrent(self) { app in
-      let waiting = waitingCount(app.workspace.projects)
+      let waiting = app.statusBadge.waiting
       NSApp.dockTile.badgeLabel = waiting == 0 ? nil : "\(waiting)"
     }
 

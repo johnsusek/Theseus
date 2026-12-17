@@ -58,7 +58,6 @@ struct ProjectListTests {
     let entries = entries(projects).filter { $0.name != "doc" }
 
     #expect(entries.map { "\($0.name) \($0.waiting)" } == ["app 2", "lib 1"])
-    #expect(waitingCount(projects) == 3)
     #expect(entries.map(\.unread) == [0, 1])
   }
 

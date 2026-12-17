@@ -41,6 +41,7 @@ public final class Session: Identifiable {
   public internal(set) var transcript = Transcript() {
     didSet {
       transcriptRevision &+= 1
+      noteLastTurn()
 
       for child in children where child.historyLoad != nil {
         if let agent = child.agent { child.transcript = transcript.agentTranscript(agent.toolUseId) ?? Transcript() }
@@ -96,11 +97,15 @@ public final class Session: Identifiable {
   @ObservationIgnored var releasesHistory = false
   /// The transcript as it was when its summary was last read, for a session another process has open whose history is not read here.
   @ObservationIgnored var summaryStamp: HistoryStamp?
-  var unloadedHistory: (firstPrompt: String?, lastStatus: Turn.Status?, lastStartedAt: Date?)?
+  var unloadedHistory: (firstPrompt: String?, lastStatus: Turn.Status?, lastStartedAt: Date?)? {
+    didSet { noteLastTurn() }
+  }
+  /// The last turn's status and start, kept apart from `transcript` so lists that sort or mark by them do not run again on every
+  /// streamed frame.
+  public private(set) var lastTurnStatus: Turn.Status?
+  public private(set) var lastTurnStartedAt: Date?
 
   public var firstPrompt: String? { unloadedHistory?.firstPrompt ?? transcript.turns.lazy.compactMap { $0.prompt?.text }.first }
-  public var lastTurnStatus: Turn.Status? { transcript.turns.last?.status ?? unloadedHistory?.lastStatus }
-  public var lastTurnStartedAt: Date? { transcript.turns.last?.startedAt ?? unloadedHistory?.lastStartedAt }
 
   public var title: String? { appTitle ?? customTitle ?? lastPrompt }
 
@@ -137,5 +142,15 @@ public final class Session: Identifiable {
     self.id = id
     self.workingDirectory = workingDirectory
     self.updatedAt = updatedAt
+  }
+
+  private func noteLastTurn() {
+    let last = transcript.turns.last
+    let status = last?.status ?? unloadedHistory?.lastStatus
+    let started = last?.startedAt ?? unloadedHistory?.lastStartedAt
+
+    if lastTurnStatus != status { lastTurnStatus = status }
+
+    if lastTurnStartedAt != started { lastTurnStartedAt = started }
   }
 }

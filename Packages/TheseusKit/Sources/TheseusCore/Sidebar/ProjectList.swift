@@ -102,7 +102,3 @@ public func recentProjects(_ projects: [Project], open: [URL], exists: (URL) -> 
 
   return listed
 }
-
-/// Sessions needing input across `projects`, which the Dock badge shows.
-@MainActor
-public func waitingCount(_ projects: [Project]) -> Int { projects.reduce(0) { $0 + projectMarks($1.sessions).waiting } }
