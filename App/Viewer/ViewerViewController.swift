@@ -238,7 +238,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     alert.addButton(withTitle: String(localized: .viewerDiscardChanges)).hasDestructiveAction = true
 
     // The draft can sit in a conversation or tab that is not on screen, where the alert alone does not say which edit it means.
-    let isShown = viewer.map { $0.isOnScreen && $0.selected?.fileURL == first && NSApp.isActive && $0.conversation.window?.isVisible == true } ?? false
+    let isShown = viewer.map { $0.isVisible && $0.selected?.fileURL == first && NSApp.isActive && $0.conversation.window?.isVisible == true } ?? false
 
     if !isShown { alert.addButton(withTitle: String(localized: .viewerReviewChanges)) }
 

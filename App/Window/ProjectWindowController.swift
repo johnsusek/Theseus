@@ -586,7 +586,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   func isShown(_ pane: Pane, for conversation: ConversationController) -> Bool {
     switch pane {
-    case .viewer: conversation.viewer.wantsShown
+    case .viewer: conversation.viewer.isVisible
     case .activity: showsActivity
     case .bottomPanel: panel.isShown
     case .files: split.shows(.files)
@@ -611,6 +611,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// Brings the right panel in line with the conversation on screen: its Viewer while that is shown attached, or nothing.
   func placeViewer() { split.slot.viewerSplit.showViewer(current?.viewer) }
+
+  var isViewerExpanded: Bool { split.slot.viewerSplit.isViewerExpanded }
+
+  func expandViewer() { split.slot.viewerSplit.expandViewer() }
 
   /// The jump bar, the toolbar's breadcrumbs and its Title item name the project and the conversation on screen; the hidden window
   /// title names the conversation for the Window menu, and its subtitle the project.

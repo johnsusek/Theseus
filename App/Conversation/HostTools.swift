@@ -81,7 +81,7 @@ enum HostTools {
       tool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.") { [weak app] _, session in
         guard let viewer = app?.conversation(for: session)?.viewer else { throw ToolFailure("This conversation's window is closed.") }
 
-        let state = viewer.isOnScreen ? "on screen" : "hidden"
+        let state = viewer.isVisible ? "on screen" : "hidden"
         guard let item = viewer.selected else { return "The Viewer is \(state) and has nothing selected." }
 
         if item.kind == .file { return "The Viewer is \(state), showing the file \(item.address)." }

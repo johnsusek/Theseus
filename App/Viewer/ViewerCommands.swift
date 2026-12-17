@@ -9,10 +9,10 @@ extension Viewer: NSMenuItemValidation {
   @objc func toggleViewer(_ sender: Any?) {
     if sender is NSToolbarItem, NSApp.currentEvent?.modifierFlags.contains(.option) == true {
       conversation.host.toggleViewerStacking(sender)
-      if isOnScreen { return }
+      if isVisible { return }
     }
 
-    guard !isOnScreen else { return hide() }
+    guard !isVisible else { return hide() }
 
     show()
 
@@ -41,7 +41,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func closeTabOrWindow(_ sender: Any?) {
     let items = tabs.group.items
 
-    guard isOnScreen, items.contains(where: { !$0.isPinned }), let selection = tabs.selection,
+    guard isVisible, items.contains(where: { !$0.isPinned }), let selection = tabs.selection,
       let index = items.firstIndex(where: { $0.id == selection }) else {
       NSApp.keyWindow?.performClose(sender)
       return
@@ -68,7 +68,7 @@ extension Viewer: NSMenuItemValidation {
     let items = tabs.group.items
     let start = items.firstIndex { $0.id == tabs.selection }.map { $0 + 1 } ?? 0
 
-    return (items[start...] + items[..<start]).first { $0.isEdited && ($0.id != tabs.selection || !isOnScreen) }?.id
+    return (items[start...] + items[..<start]).first { $0.isEdited && ($0.id != tabs.selection || !isVisible) }?.id
   }
 
   @objc func showNextUnsavedViewerTab(_ sender: Any?) {
@@ -110,7 +110,7 @@ extension Viewer: NSMenuItemValidation {
   }
 
   @objc func toggleMarkdownSource(_ sender: Any?) {
-    guard isOnScreen, selected?.kind == .file else { return }
+    guard isVisible, selected?.kind == .file else { return }
 
     viewController.fileView.toggleSource()
     viewController.refreshToolbar()
@@ -143,7 +143,7 @@ extension Viewer: NSMenuItemValidation {
 
   /// Reloads the page or file showing, or stops a page while it loads.
   @objc func reloadViewerPage(_ sender: Any?) {
-    if isOnScreen, let selected, selected.kind == .file { return reload(selected.id) }
+    if isVisible, let selected, selected.kind == .file { return reload(selected.id) }
 
     if let native = shownNative { return native.restart() }
 
@@ -157,11 +157,11 @@ extension Viewer: NSMenuItemValidation {
   }
 
   private var canSaveViewerFile: Bool {
-    isOnScreen && viewController.fileView.dirtyDraftURL(at: selected?.fileURL) != nil
+    isVisible && viewController.fileView.dirtyDraftURL(at: selected?.fileURL) != nil
   }
 
   @objc func saveViewerFile(_ sender: Any?) {
-    guard isOnScreen, let draft = viewController.fileView.dirtyDraftURL(at: selected?.fileURL) else { return }
+    guard isVisible, let draft = viewController.fileView.dirtyDraftURL(at: selected?.fileURL) else { return }
 
     do {
       try viewController.fileView.saveDraft(at: draft)
@@ -311,20 +311,20 @@ extension Viewer: NSMenuItemValidation {
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     switch menuItem.action {
     case #selector(toggleViewer(_:)):
-      menuItem.title = String(localized: isOnScreen ? .menuViewHideViewer : .menuViewShowViewer)
+      menuItem.title = String(localized: isVisible ? .menuViewHideViewer : .menuViewShowViewer)
       return true
     case #selector(closeViewerTab(_:)):
-      return isOnScreen && !(tabs.isHomeSelected && tabs.group.items.count == 1)
+      return isVisible && !(tabs.isHomeSelected && tabs.group.items.count == 1)
     case #selector(reopenClosedViewerTab(_:)):
       return !tabs.closed.isEmpty
     case #selector(showNextViewerTab(_:)), #selector(showPreviousViewerTab(_:)):
-      return isOnScreen && tabs.group.items.count > 1
+      return isVisible && tabs.group.items.count > 1
     case #selector(showNextUnsavedViewerTab(_:)):
       return nextUnsavedTab != nil
     case #selector(toggleMarkdownSource(_:)):
       let file = viewController.fileView
       menuItem.state = file.showsSource ? .on : .off
-      return isOnScreen && selected?.kind == .file && file.canShowSource
+      return isVisible && selected?.kind == .file && file.canShowSource
     case #selector(viewerBack(_:)):
       return canGoBack
     case #selector(viewerForward(_:)):
@@ -332,7 +332,7 @@ extension Viewer: NSMenuItemValidation {
     case #selector(reloadViewerPage(_:)):
       if selected?.kind == .file {
         menuItem.title = String(localized: .viewerReloadFile)
-        return isOnScreen
+        return isVisible
       }
 
       menuItem.title = String(localized: shownPage?.webView.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
@@ -340,10 +340,10 @@ extension Viewer: NSMenuItemValidation {
     case #selector(saveViewerFile(_:)):
       return canSaveViewerFile
     case #selector(copyItemAddress(_:)):
-      return target(menuItem)?.kind == .page && (isOnScreen || menuItem.representedObject != nil)
+      return target(menuItem)?.kind == .page && (isVisible || menuItem.representedObject != nil)
     case #selector(openItemInBrowser(_:)):
       // An artifact's address only resolves inside the app.
-      return target(menuItem).map { $0.kind == .page && URL(string: $0.address)?.scheme != LocalArtifact.scheme } == true && (isOnScreen || menuItem.representedObject != nil)
+      return target(menuItem).map { $0.kind == .page && URL(string: $0.address)?.scheme != LocalArtifact.scheme } == true && (isVisible || menuItem.representedObject != nil)
     case #selector(showItemInConversation(_:)):
       return target(menuItem)?.turn != nil
     default:

@@ -5,6 +5,8 @@ import AppKit
 extension Viewer {
   /// On screen in the conversation window's panel.
   var isOnScreen: Bool { !isClosed && isPlaced && wantsShown && conversation.isShown }
+  /// On screen with its panel open, for commands: a divider drag or a narrow window can collapse the panel while the window still wants it.
+  var isVisible: Bool { isOnScreen && conversation.host.isViewerExpanded }
   /// The view for the window's right panel, while the Viewer is shown attached.
   var attachedController: ViewerViewController? { isPlaced && wantsShown ? viewController : nil }
 
@@ -18,6 +20,7 @@ extension Viewer {
 
     conversation.host.showsViewer = true
     place()
+    conversation.host.expandViewer()
   }
 
   /// A Viewer that held the keyboard hands it back to the prompt.

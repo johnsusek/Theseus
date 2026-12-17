@@ -80,7 +80,7 @@ final class BrowserToolbox {
     case .tabsContext:
       let natives = viewer.nativePages.loaded.map { "\($0.id)\($0 === viewer.shownNative ? " (in front)" : "")  \($0.artifact.manifest.name)  \($0.artifact.url.absoluteString) (native artifact)" }
       let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + natives
-      return HostToolResult("The Viewer is \(viewer.isOnScreen ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
+      return HostToolResult("The Viewer is \(viewer.isVisible ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case .tabsCreate:
       let tab = viewer.openPage(isUsers: false)
 

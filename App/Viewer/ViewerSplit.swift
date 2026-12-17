@@ -104,6 +104,14 @@ final class ViewerSplit: NSSplitViewController {
     viewerItem.isCollapsed = false
   }
 
+  /// The panel is open, not collapsed by a divider drag or a narrow window.
+  var isViewerExpanded: Bool { !viewerItem.isCollapsed }
+
+  /// Opens a panel a divider drag or a narrow window collapsed, for an explicit Show.
+  func expandViewer() {
+    if !panel.children.isEmpty { viewerItem.isCollapsed = false }
+  }
+
   /// Empties the panel even while a narrow window has collapsed it, so widening the window doesn't bring back what was closed.
   private func closeViewer() {
     panel.show(nil)
