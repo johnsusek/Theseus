@@ -55,6 +55,15 @@ public final class ViewerStore {
     setPinned(pinned(in: project).filter { $0.id != id }, in: project)
   }
 
+  /// Puts `entry` in the pin `id`'s place, as a renamed file's pin follows it.
+  public func replacePin(_ id: String, with entry: ViewerEntry, in project: URL) {
+    var entries = pinned(in: project)
+    guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+
+    entries[index] = entry
+    setPinned(entries, in: project)
+  }
+
   public func movePin(_ id: String, to destination: Int, in project: URL) {
     var entries = pinned(in: project)
     guard let index = entries.firstIndex(where: { $0.id == id }) else { return }

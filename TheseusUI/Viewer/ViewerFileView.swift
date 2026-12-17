@@ -283,6 +283,22 @@ package final class ViewerFileView: NSView {
     publish(editor.draft)
   }
 
+  /// Saves every Viewer's unsaved edits to the file at `url` or to files inside it, so a rename or move takes the edits with it.
+  package static func saveDrafts(under url: URL) throws {
+    for draft in ViewerFileDraft.dirtyDrafts(under: url) {
+      do {
+        try draft.save()
+      } catch {
+        if (error as? ViewerFileDraft.Failure) == .changedOnDisk { draft.hasConflict = true }
+
+        NotificationCenter.default.post(name: sharedDraftChanged, object: draft)
+        throw error
+      }
+
+      NotificationCenter.default.post(name: sharedDraftChanged, object: draft)
+    }
+  }
+
   package func closeDraft(at url: URL) {
     removeEditor(at: url)
     guard self.url.map(editorKey(for:)) == editorKey(for: url) else { return }

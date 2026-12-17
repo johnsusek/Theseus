@@ -124,6 +124,35 @@ struct ViewerFileDraftTests {
     }
   }
 
+  @Test func keepsADraftInConflictWhenAnotherFileTakesItsPath() throws {
+    try withFolder { folder in
+      let file = folder.appending(path: "notes.md")
+      let replacement = folder.appending(path: "replacement.md")
+      try Data("same\n".utf8).write(to: file)
+      try Data("same\n".utf8).write(to: replacement)
+      let draft = try ViewerFileDraft(contentsOf: file)
+      draft.text = "edited\n"
+      try FileManager.default.moveItem(at: file, to: folder.appending(path: "moved.md"))
+      try FileManager.default.moveItem(at: replacement, to: file)
+
+      #expect(throws: ViewerFileDraft.Failure.changedOnDisk) { try draft.refreshFromDisk() }
+    }
+  }
+
+  @Test func savesIntoAHardLinkedFile() throws {
+    try withFolder { folder in
+      let file = folder.appending(path: "notes.md")
+      let link = folder.appending(path: "link.md")
+      try Data("before\n".utf8).write(to: file)
+      try FileManager.default.linkItem(at: file, to: link)
+      let draft = try ViewerFileDraft(contentsOf: file)
+      draft.text = "after\n"
+      try draft.save()
+
+      #expect(try Data(contentsOf: link) == Data("after\n".utf8))
+    }
+  }
+
   @Test func mergesAnExternalWriteToOtherLinesIntoADraft() throws {
     try withFolder { folder in
       let file = folder.appending(path: "notes.md")

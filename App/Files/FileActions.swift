@@ -1,6 +1,7 @@
 import AppKit
 import FolderKit
 import TheseusCore
+import TheseusUI
 
 /// The commands on files, shared by the file tree and the Viewer's thumbnails: one context menu, and the work behind it.
 /// The context menu acts on the items it was opened on; the menu bar acts on `selection`. Renames, new files and folders, duplicates
@@ -172,16 +173,25 @@ final class FileActions: NSObject, NSMenuItemValidation {
     move(url, to: url.deletingLastPathComponent().appending(path: name), action: .filesRename)
   }
 
-  /// Renames or moves an item back and forth, placing it where it lands.
-  private func move(_ source: URL, to destination: URL, action: LocalizedStringResource) {
+  /// Renames or moves an item back and forth, placing it where it lands. Undo moves it back only while the item at its new path is
+  /// still the one moved, as `identity` (when given) checks before this move too.
+  private func move(_ source: URL, to destination: URL, action: LocalizedStringResource, identity: ItemIdentity? = nil) {
+    if let identity, ItemIdentity(source) != identity {
+      let error = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError, userInfo: [NSLocalizedDescriptionKey: String(localized: .filesUndoReplaced)])
+      return showError(error, .rename, names: [source.lastPathComponent])
+    }
+
     do {
+      // Unsaved Viewer edits would stay with the old path, where they could no longer be saved.
+      try ViewerFileView.saveDrafts(under: source)
       try FileManager.default.moveItem(at: source, to: destination)
     } catch {
       return showError(error, .rename, names: [source.lastPathComponent])
     }
 
     onPlace(destination, source)
-    undoStack.registerUndo(withTarget: self) { actions in actions.move(destination, to: source, action: action) }
+    let moved = ItemIdentity(destination)
+    undoStack.registerUndo(withTarget: self) { actions in actions.move(destination, to: source, action: action, identity: moved) }
     undoStack.setActionName(String(localized: action))
   }
 

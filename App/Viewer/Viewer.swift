@@ -633,23 +633,22 @@ final class Viewer: NSObject {
   }
 
   /// Shows a file the start page renamed under its new name. What the user opened and the file's tab go there with it; what the
-  /// transcript showed stays under the old path.
+  /// transcript showed stays under the old path. A pinned file's pin follows it, in every Viewer of the project.
   private func showRenamed(_ url: URL, from source: URL) {
     let entry = ViewerEntry(id: ViewerItems.fileId(url), address: url.path)
+    let pins = store.pinned(in: conversation.project)
 
     // A path under /private gets a different id once its file is gone, so the old item is found by the path it showed.
-    if let old = kept.first(where: { $0.kind == .file && item($0.id)?.address == source.path })?.id, viewController.fileView.dirtyDraftURL(at: source) == nil {
+    let old = kept.first { $0.kind == .file && item($0.id)?.address == source.path }?.id ?? pins.first { $0.address == source.path }?.id
+
+    if let old, viewController.fileView.dirtyDraftURL(at: source) == nil {
       viewController.fileView.closeDraft(at: source)
-
-      if isPinned(old) {
-        itemHistory.remember(ViewerEntry(id: old, address: entry.address))
-        present(old)
-        return show()
-      }
-
       itemHistory.rename(old, to: entry)
 
       if tabs.contains(old) { tabs.rename(old, to: tabItem(entry.id)) }
+
+      // The tab already has the new id, so this Viewer has nothing to sync; the others swap the old pin's tab for the new one.
+      if pins.contains(where: { $0.id == old }) { store.replacePin(old, with: entry, in: conversation.project) }
     }
 
     show(.file(url))

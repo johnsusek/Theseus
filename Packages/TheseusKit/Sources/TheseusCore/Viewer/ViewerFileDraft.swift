@@ -27,6 +27,13 @@ public final class ViewerFileDraft {
       device = status.st_dev
       inode = status.st_ino
     }
+
+    /// The file is still on its volume under some path, as it is after a move, and not after an atomic save replaced it.
+    var exists: Bool {
+      var fsid = fsid_t(val: (device, 0))
+      var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+      return fsgetpath(&buffer, buffer.count, &fsid, UInt64(inode)) >= 0
+    }
   }
 
   private struct Snapshot {
@@ -96,6 +103,16 @@ public final class ViewerFileDraft {
     return draft
   }
 
+  /// The drafts with unsaved edits to the file at `url` or to files inside it.
+  public static func dirtyDrafts(under url: URL) -> [ViewerFileDraft] {
+    let path = url.standardizedFileURL.path
+
+    return held.values.compactMap(\.draft).filter { draft in
+      let key = draft.url.standardizedFileURL.path
+      return draft.isDirty && (key == path || key.hasPrefix(path + "/"))
+    }
+  }
+
   /// Drops the unsaved edits.
   public func revert() {
     text = baseline.text
@@ -128,6 +145,17 @@ public final class ViewerFileDraft {
 
     guard isWritable else { throw Failure.readOnly }
 
+    // Replacing a file with other hard links would leave them with the old contents, so the edit is written into the same file.
+    if try Self.status(at: destination).st_nlink > 1 {
+      let handle = try FileHandle(forWritingTo: destination)
+      try handle.truncate(atOffset: 0)
+      try handle.write(contentsOf: bytes)
+      try handle.close()
+      baseline = Snapshot(destination: destination, identity: current.identity, bytes: bytes, text: text)
+      hasConflict = false
+      return
+    }
+
     _ = try manager.replaceItemAt(destination, withItemAt: replacement)
     let savedIdentity: Identity
 
@@ -151,8 +179,10 @@ public final class ViewerFileDraft {
       return false
     }
 
-    // Edits belong to the file they were made in, so a path now resolving elsewhere is a conflict, not a new baseline.
-    guard !isDirty || current.destination == baseline.destination else { throw Failure.changedOnDisk }
+    // Edits belong to the file they were made in, so a path now resolving elsewhere, or holding another file while the edited one
+    // still exists elsewhere, is a conflict, not a new baseline. An atomic save leaves no old file behind, so it still merges.
+    let replaced = current.identity != baseline.identity && baseline.identity.exists
+    guard !isDirty || (current.destination == baseline.destination && !replaced) else { throw Failure.changedOnDisk }
 
     guard let merged = isDirty ? mergeText(base: baseline.text, ours: text, theirs: current.text) : current.text else { throw Failure.changedOnDisk }
 
