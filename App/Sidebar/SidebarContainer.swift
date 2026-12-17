@@ -322,6 +322,14 @@ final class SidebarContainer: NSViewController {
     }
   }
 
+  /// Clears the conversations filter, which hides empty folders, so a folder just made has a row to edit.
+  func clearConversationFilter() {
+    guard !commands.query.isEmpty else { return }
+
+    commands.query = ""
+    if kind == .sessions { filterBar.field.stringValue = "" }
+  }
+
   /// Hiding the bar also clears every query, so no hidden search narrows a list.
   private func followFilterBar() {
     let shows = SidebarSettings.shared.showsFilterBar

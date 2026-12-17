@@ -238,19 +238,29 @@ extension ProjectWindowController: NSMenuItemValidation {
   @objc func newFolderWithSelection(_ sender: Any?) { makeFolder(filing: fileable(commandSessions(sender))) }
 
   private func makeFolder(filing sessions: [Session]) {
-    guard let project = workspaceProject else { return NSSound.beep() }
+    let project = workspaceProject ?? app.workspace.project(at: project)
+
+    // An empty folder has no row while the list is filtered, so the filter goes first.
+    showSessionsList()
+    split.container?.clearConversationFilter()
 
     perform(String(localized: .sidebarFolderFailed)) {
       let folder = try app.workspace.createFolder(in: project, named: String(localized: .sidebarFolderUntitled))
       try app.workspace.setFolder(folder.id, for: sessions)
-      showSessionsList()
       refreshSidebar()
       if sidebar?.beginRename(folder) != true { NSSound.beep() }
     }
   }
 
-  @objc func renameFolder(_ sender: NSMenuItem) {
-    guard let folder = sender.representedObject as? SessionFolder else { return }
+  /// A folder's context menu item's folder, or the folder selected in the sidebar for the Project menu.
+  private func commandFolder(_ sender: Any?) -> SessionFolder? {
+    if let folder = (sender as? NSMenuItem)?.representedObject as? SessionFolder { return folder }
+
+    return split.shows(.sessions) ? sidebar?.selectedFolder : nil
+  }
+
+  @objc func renameFolder(_ sender: Any?) {
+    guard let folder = commandFolder(sender) else { return }
 
     showSessionsList()
 
@@ -264,10 +274,50 @@ extension ProjectWindowController: NSMenuItemValidation {
   }
 
   /// A folder's Delete Folder: its conversations go back to the list outside the folders.
-  @objc func deleteFolder(_ sender: NSMenuItem) {
-    guard let folder = sender.representedObject as? SessionFolder, let project = workspaceProject else { return }
+  @objc func deleteFolder(_ sender: Any?) {
+    guard let folder = commandFolder(sender) else { return }
 
-    perform(String(localized: .sidebarFolderFailed)) { try app.workspace.deleteFolder(folder.id, in: project) }
+    removeFolder(folder.id)
+  }
+
+  /// Deletes the folder, with an undo step that puts it back in its place with its conversations.
+  private func removeFolder(_ id: String) {
+    guard let project = workspaceProject, let index = project.folders.firstIndex(where: { $0.id == id }) else { return }
+
+    let folder = project.folders[index]
+    let filed = project.sessions.filter { $0.folderId == id }
+
+    do {
+      try app.workspace.deleteFolder(id, in: project)
+    } catch {
+      return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
+    }
+
+    registerFolderUndo { $0.restoreFolder(folder, at: index, filing: filed) }
+  }
+
+  private func restoreFolder(_ folder: SessionFolder, at index: Int, filing sessions: [Session]) {
+    let project = workspaceProject ?? app.workspace.project(at: project)
+
+    do {
+      try app.workspace.restoreFolder(folder, at: index, in: project)
+      try app.workspace.setFolder(folder.id, for: sessions.filter { app.workspace.session($0.id) === $0 })
+    } catch {
+      return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
+    }
+
+    registerFolderUndo { $0.removeFolder(folder.id) }
+  }
+
+  /// Registers `undo`, named Delete Folder; while undoing or redoing, the stack keeps the name it has.
+  private func registerFolderUndo(_ undo: @escaping (ProjectWindowController) -> Void) {
+    guard let manager = window?.undoManager else { return }
+
+    manager.registerUndo(withTarget: self, handler: undo)
+
+    guard !manager.isUndoing, !manager.isRedoing else { return }
+
+    manager.setActionName(String(localized: .sidebarFolderDelete))
   }
 
   @objc func moveToFolder(_ sender: NSMenuItem) {
@@ -286,13 +336,14 @@ extension ProjectWindowController: NSMenuItemValidation {
     restoreFolders(moving.map { ($0, folderId, folderId == nil && $0.isPinned) })
   }
 
-  /// Puts each session in its folder and pins it back when `isPinned`, since filing unpins.
+  /// Puts each session in its folder and pins it back when `isPinned`, since filing unpins. A folder deleted since goes back to none.
   private func restoreFolders(_ moves: [(Session, String?, Bool)]) {
     let before = moves.map { ($0.0, $0.0.folderId, $0.0.isPinned) }
+    let existing = Set(folders.map(\.id))
 
     perform(String(localized: .sidebarFolderFailed)) {
       for (session, folderId, isPinned) in moves {
-        try app.workspace.setFolder(folderId, for: [session])
+        try app.workspace.setFolder(folderId.flatMap { existing.contains($0) ? $0 : nil }, for: [session])
         if isPinned != session.isPinned { try app.workspace.setPinned(session, isPinned) }
       }
     }
@@ -418,7 +469,8 @@ extension ProjectWindowController: NSMenuItemValidation {
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuConversationUnarchive) : String(localized: .menuConversationArchive)
       return !sessions.isEmpty
     case #selector(renameSession(_:)): return commandSessions(menuItem).count == 1
-    case #selector(newFolder(_:)): return workspaceProject != nil
+    case #selector(newFolder(_:)): return true
+    case #selector(renameFolder(_:)), #selector(deleteFolder(_:)): return commandFolder(menuItem) != nil
     case #selector(newFolderWithSelection(_:)): return !fileable(commandSessions(menuItem)).isEmpty
     case #selector(stopAgents(_:)): return !stoppableAgents(commandSessions(menuItem)).isEmpty
     case #selector(goBack(_:)): return canGoBack

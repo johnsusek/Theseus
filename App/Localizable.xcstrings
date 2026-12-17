@@ -3367,6 +3367,17 @@
         }
       }
     },
+    "menu.project.renameFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename Folder…"
+          }
+        }
+      }
+    },
     "menu.conversation.newFolderWithSelection": {
       "extractionState": "manual",
       "localizations": {

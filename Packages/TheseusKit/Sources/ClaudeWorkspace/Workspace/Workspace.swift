@@ -552,10 +552,41 @@ public final class Workspace {
     }
   }
 
-  /// Removes the folder from `project`; the sessions in it go back to being unfiled.
+  /// Removes the folder from `project`; the sessions in it go back to being unfiled. When the sessions fail to save, the folder is put
+  /// back, so a failure leaves both as they were.
   public func deleteFolder(_ id: String, in project: Project) throws {
-    try setFolder(nil, for: project.sessions.filter { $0.folderId == id })
+    let before = project.folders
     try changeFolders(of: project) { $0.removeAll { $0.id == id } }
+
+    do {
+      try setFolder(nil, for: project.sessions.filter { $0.folderId == id })
+    } catch {
+      do {
+        try changeFolders(of: project) { $0 = before }
+      } catch let restoreError {
+        log.error("Deleted folder not restored: \(restoreError.localizedDescription, privacy: .public)")
+      }
+      throw error
+    }
+  }
+
+  /// Puts a deleted folder back at `index` among the project's folders, as Undo Delete Folder does.
+  public func restoreFolder(_ folder: SessionFolder, at index: Int, in project: Project) throws {
+    try changeFolders(of: project) { folders in
+      guard !folders.contains(where: { $0.id == folder.id }) else { return }
+
+      folders.insert(folder, at: min(index, folders.count))
+    }
+  }
+
+  /// The project at `path`, made when no session has filed one there yet, so it can hold folders before its first conversation.
+  public func project(at path: URL) -> Project {
+    let path = path.standardizedFileURL
+    if let project = projects.first(where: { $0.path.standardizedFileURL == path }) { return project }
+
+    let project = Project(path: path)
+    projects.append(project)
+    return project
   }
 
   /// Files `sessions` in the folder `id`, unpinning them so they list in it, or takes them out of their folder when nil.
@@ -578,15 +609,18 @@ public final class Workspace {
     }
   }
 
+  /// Saves `folders.json` with the project's folders changed, and keeps the change only once the save succeeds.
   private func changeFolders(of project: Project, _ change: (inout [SessionFolder]) -> Void) throws {
     var changed = project.folders
     change(&changed)
-    project.folders = changed
-    folders[project.path.path] = changed.isEmpty ? nil : changed
+    var proposed = folders
+    proposed[project.path.path] = changed.isEmpty ? nil : changed
     try FileManager.default.createDirectory(at: foldersURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(folders).write(to: foldersURL, options: .atomic)
+    try encoder.encode(proposed).write(to: foldersURL, options: .atomic)
+    folders = proposed
+    project.folders = changed
   }
 
   /// `--resume` restores none of the session's settings, so every launch passes them again.
@@ -688,6 +722,9 @@ public final class Workspace {
       let found = children[session.id] ?? []
       if !Self.same(session.children, found) { session.children = found }
     }
+
+    // A project keeps its folders after its last transcript goes.
+    for path in folders.keys.map({ URL(filePath: $0).standardizedFileURL }) where grouped[path] == nil { grouped[path] = [] }
 
     let filed = grouped.map { path, sessions in
       let project = existing[path] ?? Project(path: path)

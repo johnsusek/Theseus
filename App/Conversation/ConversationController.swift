@@ -204,6 +204,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
         display.session = session
 
+        // New Conversation from a folder can pick the folder after the launch captured it.
+        if session.folderId != folderId {
+          do {
+            try app.workspace.setFolder(folderId, for: [session])
+          } catch {
+            showError(error, as: String(localized: .sidebarFolderFailed), on: window)
+          }
+        }
+
         if display.isShown { app.workspace.retainHistory(session) } else { releaseHistory(session) }
 
         observeSession()

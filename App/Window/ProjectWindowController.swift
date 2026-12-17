@@ -675,7 +675,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     return roots.filter { !runSessions.contains($0.id) }
   }
 
-  /// The workspace's record of this window's project, nil until the project has a session.
+  /// The workspace's record of this window's project, nil until the project has a session or a folder.
   var workspaceProject: Project? { app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path } }
 
   var folders: [SessionFolder] { workspaceProject?.folders ?? [] }

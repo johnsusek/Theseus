@@ -207,6 +207,8 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       .separator(),
       item(.menuProjectNewFolder, #selector(ProjectWindowController.newFolder(_:))),
       .separator(),
+      item(.menuProjectRenameFolder, #selector(ProjectWindowController.renameFolder(_:))),
+      item(.sidebarFolderDelete, #selector(ProjectWindowController.deleteFolder(_:))),
       submenu(servers),
       .separator(),
       item(.menuProjectNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),

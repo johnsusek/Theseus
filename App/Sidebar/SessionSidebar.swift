@@ -70,6 +70,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     return outline.isFocused || selected.count > 1 ? selected : nil
   }
 
+  /// The one folder selected while the list has the keyboard, which Rename Folder and Delete Folder act on.
+  var selectedFolder: SessionFolder? {
+    guard outline.isFocused, outline.numberOfSelectedRows == 1 else { return nil }
+
+    return (outline.item(atRow: outline.selectedRow) as? SidebarFolderItem)?.folder
+  }
+
   override func loadView() {
     outline.configureSidebar(column: "session", for: self, label: String(localized: SidebarSection.sessionsTitle))
     outline.backgroundColor = .clear
@@ -79,7 +86,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.allowsMultipleSelection = true
     outline.target = self
     outline.action = #selector(clickRow(_:))
-    outline.onReturn = { [unowned self] in openSelection() }
+    // Return on a folder edits its name, as in Finder.
+    outline.onReturn = { [unowned self] in
+      guard let folder = selectedFolder else { return openSelection() }
+
+      if !beginRename(folder) { NSSound.beep() }
+    }
     outline.onResign = { [weak self] in
       guard let self, !outline.isFocused else { return }
 
@@ -141,6 +153,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard !unchanged else { return refreshCells(style: style, size: size) }
 
     let selected = Set(selectedSessions.map(\.id))
+    let selectedFolders = Set(outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? SidebarFolderItem)?.folder.id })
     let animates = !self.rows.isEmpty && style == self.style && size == rowSize && query == builtQuery
     let oldRows = self.rows
     let oldNested = self.nested
@@ -167,10 +180,13 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     expand(rows)
     isReloading = false
 
-    guard !selected.isEmpty else { return selectCurrent() }
+    guard !selected.isEmpty || !selectedFolders.isEmpty else { return selectCurrent() }
 
     let visibleSelection = IndexSet((0..<outline.numberOfRows).filter { row in
-      (outline.item(atRow: row) as? Session).map { selected.contains($0.id) } ?? false
+      let item = outline.item(atRow: row)
+      if let folder = item as? SidebarFolderItem { return selectedFolders.contains(folder.folder.id) }
+
+      return (item as? Session).map { selected.contains($0.id) } ?? false
     })
 
     guard !visibleSelection.isEmpty else { return selectCurrent() }
@@ -416,7 +432,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { SidebarRowView() }
 
   func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
-    IndexSet(indexes.filter { outlineView.item(atRow: $0) is Session })
+    IndexSet(indexes.filter { outlineView.item(atRow: $0) is Session || outlineView.item(atRow: $0) is SidebarFolderItem })
   }
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
