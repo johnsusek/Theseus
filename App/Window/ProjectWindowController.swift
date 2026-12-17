@@ -109,16 +109,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     if !isQuick {
       keepCurrent(self) { $0.refreshSidebar() }
-      // Relative ages in visible lists and the Viewer's start page move with the clock.
       sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-        MainActor.assumeIsolated {
-          guard let self else { return }
-
-          self.refreshSidebar()
-          self.current?.viewer.refreshHome()
-
-          if let container = self.split.container, self.projectState.sidebarKind == .triggers { container.triggers.refreshCells() }
-        }
+        MainActor.assumeIsolated { self?.refreshAges() }
       }
     }
     retitle()
@@ -632,6 +624,16 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if window?.subtitle != projectName { window?.subtitle = projectName }
   }
 
+  /// Relative ages in visible lists and the Viewer's start page move with the clock, while some of the window is on screen.
+  private func refreshAges() {
+    guard window?.occlusionState.contains(.visible) == true else { return }
+
+    refreshSidebar()
+    current?.viewer.refreshHome()
+
+    if let container = split.container, projectState.sidebarKind == .triggers { container.triggers.refreshCells() }
+  }
+
   private func refreshSidebar() {
     guard !isClosed, let container = split.container else { return }
 
@@ -751,6 +753,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     let jumpBar = split.slot.viewerSplit.jumpBar
     jumpBar.animator().isHidden.toggle()
     UserDefaults.standard.set(jumpBar.isHidden, forKey: Self.hidesJumpBarKey)
+  }
+
+  func windowDidChangeOcclusionState(_ notification: Notification) {
+    if !isQuick { refreshAges() }
   }
 
   func windowDidMove(_ notification: Notification) {
