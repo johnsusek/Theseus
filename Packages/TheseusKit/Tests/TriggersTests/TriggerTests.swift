@@ -104,6 +104,17 @@ import Triggers
     #expect(daily.due(approvedAt: date("2026-01-01 00:00"), runs: [], now: now, calendar: calendar) == date("2026-12-04 07:00"))
   }
 
+  @Test func everyMinuteCatchesUpAWeekQuickly() {
+    let minutely = Schedule.cron(Cron("* * * * *")!)
+    let now = date("2026-12-04 10:00").addingTimeInterval(30)
+    let started = ContinuousClock.now
+
+    #expect(minutely.due(approvedAt: date("2026-11-01 00:00"), runs: [], now: now, calendar: calendar) == date("2026-12-04 10:00"))
+    #expect(ContinuousClock.now - started < .seconds(1))
+    #expect(Schedule.cron(Cron("0 7 * * *")!).latestDue(after: date("2026-12-04 07:00"), upTo: date("2026-12-04 10:00"), calendar: calendar) == nil)
+    #expect(Schedule.cron(Cron("30 9 * * 1-5")!).latestDue(after: date("2026-12-04 07:00"), upTo: date("2026-12-07 09:00"), calendar: calendar) == date("2026-12-04 09:30"))
+  }
+
   @Test func onceFiresOnlyOnce() {
     let once = Schedule.once(date("2026-12-04 09:00"))
     let ran = TriggerRun(cause: .schedule, scheduledFor: date("2026-12-04 09:00"), started: date("2026-12-04 09:00"), outcome: .succeeded)
