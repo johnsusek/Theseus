@@ -38,6 +38,9 @@ public enum Schedule: Equatable, Sendable {
 
     switch every {
     case "hour":
+      // Only an omitted `at` means the top of the hour.
+      guard keys["at"] == nil || minute != nil else { throw TriggerFile.Problem.badValue(key: "at", value: at) }
+
       expression = "\(minute ?? 0) * * * *"
     case "day", "weekday", "week":
       guard let hour, let minute else { throw TriggerFile.Problem.badValue(key: "at", value: at) }

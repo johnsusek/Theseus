@@ -67,6 +67,9 @@ import Triggers
 
   @Test func compilesEveryToCron() throws {
     #expect(try Schedule(["every": "hour", "at": ":15"]) == .cron(Cron("15 * * * *")!))
+    #expect(try Schedule(["every": "hour"]) == .cron(Cron("0 * * * *")!))
+    #expect(throws: TriggerFile.Problem.self) { try Schedule(["every": "hour", "at": "oops"]) }
+    #expect(throws: TriggerFile.Problem.self) { try Schedule(["every": "hour", "at": ":xx"]) }
     #expect(try Schedule(["every": "day", "at": "6:05"]) == .cron(Cron("5 6 * * *")!))
     #expect(try Schedule(["every": "week", "at": "9:00", "day": "Friday"]) == .cron(Cron("0 9 * * 5")!))
     #expect(throws: TriggerFile.Problem.badValue(key: "day", value: "someday")) { try Schedule(["every": "week", "at": "9:00", "day": "someday"]) }
