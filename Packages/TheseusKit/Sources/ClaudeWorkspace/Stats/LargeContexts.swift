@@ -7,7 +7,11 @@ public struct LargeContextScanner: Sendable {
   private struct FileState: Sendable {
     var size: Int
     var modified: Date
+    /// The file's number on its volume, which an atomic replacement changes.
+    var identity: UInt64?
     var offset = 0
+    /// The last bytes read, up to `offset`, which a file rewritten in place no longer has there.
+    var tail = Data()
     /// Each large reply's date and context.
     var replies: [(date: Date, context: Int)] = []
     var summary: TranscriptSummary?
@@ -43,7 +47,7 @@ public struct LargeContextScanner: Sendable {
   /// Newest first; `titles` are the names set in the app, which win over the transcript's own.
   public mutating func scan(titles: [String: String], now: Date = .now) -> [LargeContext] {
     let since = now.addingTimeInterval(-Self.span)
-    let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+    let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey, .fileIdentifierKey]
     var seen: Set<String> = []
     var projects: [URL] = []
     let directory = projectsDirectory
@@ -71,10 +75,10 @@ public struct LargeContextScanner: Sendable {
           seen.insert(file.path)
           var state = files[file.path] ?? FileState(size: 0, modified: .distantPast)
 
-          if state.size == size && state.modified == modified { continue }
+          if state.size == size && state.modified == modified && state.identity == values.fileIdentifier { continue }
 
-          // A file that shrank was rewritten, so it is read again from the start.
-          if size < state.offset { state = FileState(size: 0, modified: .distantPast) }
+          // A file that shrank or was replaced is read again from the start; `read` catches one rewritten in place.
+          if size < state.offset || state.identity != values.fileIdentifier { state = FileState(size: 0, modified: .distantPast, identity: values.fileIdentifier) }
 
           try read(file, into: &state)
           state.replies.removeAll { $0.date < since }
@@ -115,7 +119,13 @@ public struct LargeContextScanner: Sendable {
       }
     }
 
-    try handle.seek(toOffset: UInt64(state.offset))
+    try handle.seek(toOffset: UInt64(state.offset - state.tail.count))
+
+    if !state.tail.isEmpty, try handle.read(upToCount: state.tail.count) != state.tail {
+      state = FileState(size: 0, modified: .distantPast, identity: state.identity)
+      try handle.seek(toOffset: 0)
+    }
+
     guard let data = try handle.readToEnd(), let end = data.lastIndex(of: 0x0A) else { return }
 
     let decoder = JSONDecoder()
@@ -138,6 +148,7 @@ public struct LargeContextScanner: Sendable {
     }
 
     state.offset += end + 1 - data.startIndex
+    state.tail = Data(data[...end].suffix(64))
   }
 
   private static func date(_ text: String) -> Date? {
