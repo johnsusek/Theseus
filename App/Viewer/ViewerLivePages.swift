@@ -131,8 +131,9 @@ final class ViewerLivePages {
     if pages.finishDriving() { coolSpares() }
   }
 
-  func coolSpares() {
-    for page in pages.coolingCandidates(shown: viewer.shownPage) { cool(page) }
+  /// Cools all but the page showing and the few used last, or with `all`, every page no running turn drives.
+  func coolSpares(all: Bool = false) {
+    for page in pages.coolingCandidates(shown: all ? nil : viewer.shownPage, limit: all ? 0 : ViewerCooling.limit) { cool(page) }
   }
 
   private func cool(_ page: LivePage) {

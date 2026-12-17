@@ -30,6 +30,8 @@ final class Viewer: NSObject {
   /// Claude showed something while the conversation was off screen, so the window's Viewer opens when it comes on screen.
   var opensWhenShown = false
   private var followedRevision: Int?
+  /// Lets go of the pages of a conversation that has been off screen for a while.
+  private var cooling: Task<Void, Never>?
   /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the conversation first loads.
   private var sentCalls: Set<String>?
   /// The view has a window: the conversation's, or the off-screen one.
@@ -259,7 +261,29 @@ final class Viewer: NSObject {
     refreshHome()
   }
 
-  func suspend() { followedRevision = nil }
+  /// Each live page holds a web process and each artifact a helper, so five minutes off screen cools every one no running turn drives.
+  func suspend() {
+    followedRevision = nil
+    cooling?.cancel()
+    cooling = Task { [weak self] in
+      do {
+        try await Task.sleep(for: .seconds(300))
+      } catch {
+        return
+      }
+
+      self?.livePages.coolSpares(all: true)
+      self?.nativePages.coolSpares(all: true)
+    }
+  }
+
+  /// Loads the tab in front again when suspending cooled it.
+  func resume() {
+    cooling?.cancel()
+    cooling = nil
+
+    if let selected, selected.kind == .page, shownPage == nil, shownNative == nil { present(selected.id) }
+  }
 
   /// Brings back the session's saved tabs. What was opened before the session had an id, or under a session that started over, comes
   /// along.

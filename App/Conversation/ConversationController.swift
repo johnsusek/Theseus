@@ -268,6 +268,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     if isShown {
       historyRelease?.cancel()
       historyRelease = nil
+      viewer.resume()
       guard let session else { return content.hidePicture() }
 
       app.workspace.retainHistory(session)
