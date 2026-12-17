@@ -32,22 +32,29 @@ enum Markdown {
   }
 
   private static var cache: [Chunk: [Paragraph]] = [:]
+  /// The cached chunks, oldest first.
+  private static var cached: [Chunk] = []
   private static var cachedBytes = 0
+  /// The last chunk cached as the end of a reply, which grows while the reply streams.
+  private static var tail: Chunk?
   private static let options = AttributedString.MarkdownParsingOptions(allowsExtendedAttributes: true, interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
 
-  /// Parses `source` in chunks and keeps every chunk but the last, so a reply that grows as it streams only parses its last chunk again.
-  /// The last chunk is the one still growing; keeping each of its versions would hold a long code block once per delta.
+  /// Parses `source` in chunks and keeps them, so a reply that grows as it streams only parses its last chunk again.
+  /// Of a last chunk that grows, only the newest version is kept; keeping each would hold a long code block once per delta.
   static func paragraphs(_ source: String, style: MarkdownStyle = MarkdownStyle()) -> [Paragraph] {
     let (chunks, endsInOpenFence) = split(extended(source))
     var result: [Paragraph] = []
 
+    // The older half goes, so the replies on screen keep theirs.
     if cachedBytes > 4_000_000 {
-      cache = [:]
-      cachedBytes = 0
+      for key in cached.prefix(cached.count / 2) where cache.removeValue(forKey: key) != nil { cachedBytes -= key.text.utf8.count }
+
+      cached.removeFirst(cached.count / 2)
     }
 
-    // A reference link's definition can sit in another chunk, so each chunk that may use one is parsed with all of them.
-    let definitions = chunks.flatMap { $0.split(separator: "\n").filter { $0.wholeMatch(of: /\s{0,3}\[[^\]^][^\]]*\]:\s*\S.*/) != nil } }.joined(separator: "\n")
+    // A reference link's definition can sit in another chunk, so each chunk that may use one is parsed with all of them. Few replies
+    // have one, and matching every line on each streamed delta adds up.
+    let definitions = source.contains("]:") ? chunks.flatMap { $0.split(separator: "\n").filter { $0.wholeMatch(of: /\s{0,3}\[[^\]^][^\]]*\]:\s*\S.*/) != nil } }.joined(separator: "\n") : ""
 
     for (index, chunk) in chunks.enumerated() {
       var chunkStyle = style
@@ -57,8 +64,19 @@ enum Markdown {
       let key = Chunk(text: text, style: chunkStyle)
       var parsed = cache[key] ?? parse(text, style: chunkStyle)
 
-      if index < chunks.count - 1, cache[key] == nil {
+      if cache[key] == nil {
+        if index == chunks.count - 1 {
+          if let tail, text.hasPrefix(tail.text), cache.removeValue(forKey: tail) != nil {
+            cachedBytes -= tail.text.utf8.count
+
+            if let stale = cached.lastIndex(of: tail) { cached.remove(at: stale) }
+          }
+
+          tail = key
+        }
+
         cache[key] = parsed
+        cached.append(key)
         cachedBytes += text.utf8.count
       }
 
