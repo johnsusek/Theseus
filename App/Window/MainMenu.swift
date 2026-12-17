@@ -317,7 +317,7 @@ extension AppDelegate {
   @objc func resetTranscriptFontSize(_ sender: Any?) { TranscriptSettings.shared.size = TranscriptSettings.defaultSize }
   @objc func increaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: 1) }
   @objc func decreaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: -1) }
-  @objc func resetImageSize(_ sender: Any?) { TranscriptSettings.shared.imageSize = 0 }
+  @objc func resetImageSize(_ sender: Any?) { TranscriptSettings.shared.imageSize = TranscriptSettings.defaultImageSize }
   @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
 
   /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
@@ -334,7 +334,9 @@ extension AppDelegate: NSMenuItemValidation {
 
     if menuItem.action == #selector(increaseImageSize(_:)) { return TranscriptSettings.shared.imageSize < TranscriptSettings.imageSizes.upperBound }
 
-    if menuItem.action == #selector(decreaseImageSize(_:)) || menuItem.action == #selector(resetImageSize(_:)) { return TranscriptSettings.shared.imageSize > 0 }
+    if menuItem.action == #selector(decreaseImageSize(_:)) { return TranscriptSettings.shared.imageSize > 0 }
+
+    if menuItem.action == #selector(resetImageSize(_:)) { return TranscriptSettings.shared.imageSize != TranscriptSettings.defaultImageSize }
 
     return true
   }

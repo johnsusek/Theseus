@@ -10,6 +10,8 @@ extension TranscriptBuilder {
     var built = BuiltTurn()
     // Commands with nothing listed between them fold into one group.
     var commands: [Entry] = []
+    // Calls that returned images fold into one group, with every image in its grid, until a reply or another call comes between them.
+    var images: [Entry] = []
     var linked: Set<String> = []
     let folder = context.folder ?? URL(filePath: "/")
 
@@ -20,7 +22,28 @@ extension TranscriptBuilder {
       if start < built.elements.count { built.elements[start].spacing = 10 }
     }
 
+    func flushImages() {
+      guard !images.isEmpty else { return }
+
+      let run = images
+      images = []
+
+      if run.count > 1 { return add { group(run, live: nil, into: &built, context: context) } }
+
+      guard case .tool(let id, let name, let input, let call) = run[0] else { return }
+
+      // The images show under the row, so the call's input stays closed until asked for.
+      var row = row(id: id, name: name, input: input, call: call, context: context)
+      row.isExpanded = row.opens && toggled.contains(id)
+      add { built.elements.append(TranscriptElement(id: id, kind: .tool(row))) }
+
+      let detail = row.isExpanded ? toolDetail(id: id, name: name, input: input, call: call) : []
+
+      if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
+    }
+
     func flush() {
+      flushImages()
       guard !commands.isEmpty else { return }
 
       let run = commands
@@ -50,6 +73,8 @@ extension TranscriptBuilder {
     for (index, item) in turn.items.enumerated() {
       switch item.content {
       case .text(let text):
+        if !text.allSatisfy(\.isWhitespace) { flushImages() }
+
         for url in ViewerItems.linkedFiles(in: text, folder: folder) {
           let path = url.standardizedFileURL.path
           guard context.firstLinks[path] == turn.id, !context.touched.contains(path), !linked.contains(path), fileExists(url) else { continue }
@@ -75,6 +100,7 @@ extension TranscriptBuilder {
         let entry = Entry.tool(id: id, name: call.name, input: call.input, call: call)
 
         if call.name == "Bash" || call.name == terminalRun {
+          flushImages()
           commands.append(entry)
           continue
         }
@@ -92,16 +118,13 @@ extension TranscriptBuilder {
           flush()
           add { single(entry, into: &built, context: context) }
         } else if !thumbnails(call.result ?? [], id: id).isEmpty {
-          flush()
-          // The image shows at the row's edge, so the call's input stays closed until asked for.
-          var row = row(id: id, name: call.name, input: call.input, call: call, context: context)
-          row.isExpanded = row.opens && toggled.contains(id)
-          add { built.elements.append(TranscriptElement(id: id, kind: .tool(row))) }
+          if !commands.isEmpty { flush() }
 
-          let detail = row.isExpanded ? toolDetail(id: id, name: call.name, input: call.input, call: call) : []
-
-          if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
+          images.append(entry)
+          continue
         }
+
+        flushImages()
       default:
         break
       }

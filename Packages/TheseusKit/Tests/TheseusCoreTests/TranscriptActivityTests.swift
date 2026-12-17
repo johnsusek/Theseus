@@ -130,6 +130,29 @@ struct TranscriptActivityTests {
     #expect(shapes(try transcript([pasted, said("The first."), finished()])) == ["heading(Which fits?)", "attachments(+1 images)"])
   }
 
+  @Test func imageCallsInARowFoldIntoAGroupUntilSomethingComesBetween() throws {
+    let image: JSONValue = ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="]]
+
+    func shot(_ id: String) -> [JSONValue] {
+      let result: JSONValue = ["type": "user", "uuid": .string("r-" + id), "timestamp": "2026-11-20T10:00:02.000Z", "message": ["content": [["type": "tool_result", "tool_use_id": .string(id), "content": [image]]]], "parent_tool_use_id": nil]
+      return [call(id, "mcp__burner__shot"), result]
+    }
+
+    let transcript = try transcript([prompt("Look")] + shot("s1") + shot("s2") + shot("s3") + [said("Again.")] + shot("s4") + [call("r1", "Read", ["file_path": "/work/app/A.swift"]), returned("r1", "a")] + shot("s5") + shot("s6") + [finished()])
+    var builder = activity()
+    let elements = builder.elements(for: TranscriptInput(transcript: transcript, folder: folder))
+
+    #expect(elements.count == 4)
+    guard elements.count == 4, case .group(let first) = elements[1].kind, case .tool(let lone) = elements[2].kind, case .group(let last) = elements[3].kind else {
+      Issue.record("Expected a heading, a group, a row and a group")
+      return
+    }
+
+    #expect(first.thumbnails.count == 3)
+    #expect(lone.thumbnails.count == 1)
+    #expect(last.thumbnails.count == 2)
+  }
+
   @Test func userCommandsAreListedUnderTheirCommand() throws {
     #expect(shapes(try transcript([prompt("<bash-input>ls</bash-input><bash-stdout>a</bash-stdout>"), finished()])) == ["heading(ls)", "shell(ls | a)"])
   }

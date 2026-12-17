@@ -210,19 +210,16 @@ public enum TranscriptStyle {
   /// The space between the lines of a body paragraph.
   static var lineSpacing: CGFloat { TranscriptSettings.shared.lineSpacing }
   public static let callout = NSFont.systemFont(ofSize: 12)
-  /// An image a tool call returned, at the right edge of its row, when View > Image Size is at its smallest.
+  /// An image a tool call returned, at the right edge of its row in the conversation.
   static let thumbnailSize = NSSize(width: 34, height: 20)
-  /// An image a tool call returned, on a line under its row at View > Image Size's step: a height for the middle steps, the column's
-  /// width for the last. The middle steps never draw an image larger than its points, and no step draws wider than `width`.
-  public static func inlineImageSize(_ thumbnail: Thumbnail, width: CGFloat) -> NSSize {
-    guard let pixels = thumbnail.pixelSize, pixels.width > 0, pixels.height > 0 else { return NSSize(width: 64, height: 64) }
+  /// An image a tool call returned, in the Activity panel's grid: its longest side at View > Image Size's step, no larger than its
+  /// points and no wider than `width`.
+  public static func tileSize(_ thumbnail: Thumbnail, width: CGFloat) -> NSSize {
+    let side = TranscriptSettings.tileSides[TranscriptSettings.shared.imageSize]
+    guard let pixels = thumbnail.pixelSize, pixels.width > 0, pixels.height > 0 else { return NSSize(width: side, height: side) }
 
-    let aspect = pixels.width / pixels.height
-    let natural = pixels.height / 2
-    let step = TranscriptSettings.shared.imageSize
-    let height = step >= TranscriptSettings.imageSizes.upperBound ? width / aspect : min(TranscriptSettings.imageHeights[step - 1], natural)
-    let fitted = min(height * aspect, width)
-    return NSSize(width: fitted.rounded(), height: (fitted / aspect).rounded())
+    let scale = min(side / max(pixels.width, pixels.height), 0.5, width / pixels.width)
+    return NSSize(width: (pixels.width * scale).rounded(), height: (pixels.height * scale).rounded())
   }
   /// An image pasted into a prompt, above its bubble: 64 points high, and as wide as its shape allows between 64 and 160 points.
   public static func promptImageSize(_ thumbnail: Thumbnail) -> NSSize {

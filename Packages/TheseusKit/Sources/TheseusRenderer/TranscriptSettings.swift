@@ -1,17 +1,17 @@
 import AppKit
 
-/// The transcript's body text size and tool call image size every window draws, kept in UserDefaults and changed from the View menu.
+/// The transcript's body text size and the Activity panel's image size every window draws, kept in UserDefaults and changed from the View menu.
 /// Views observe `size` and `imageSize`; the fonts made from them are not observed, so rendering text does not tie a caller to this object.
 @MainActor @Observable
 public final class TranscriptSettings {
   public static let shared = TranscriptSettings()
   public static let defaultSize = 15.0
   private static let key = "TranscriptFontSize"
-  private static let imageSizeKey = "TranscriptImageSize"
-  /// The heights of View > Image Size's middle steps, each about 1.4 times the last.
-  static let imageHeights: [CGFloat] = [40, 56, 80, 112, 160, 224, 320, 448]
-  /// The steps View > Image Size moves through: 0 is thumbnails at a row's edge, then `imageHeights`, then images as wide as the column.
-  public static let imageSizes = 0...(imageHeights.count + 1)
+  private static let imageSizeKey = "ActivityImageSize"
+  /// The longest side of an Activity panel image at each step of View > Image Size, each about 1.4 times the last.
+  static let tileSides: [CGFloat] = [64, 90, 128, 180, 256, 360]
+  public static let imageSizes = 0...(tileSides.count - 1)
+  public static let defaultImageSize = 2
   private static let sizes = 11.0...24.0
   /// A line's height as a multiple of the font size, as CSS's line-height.
   private static let lineHeight = 1.4
@@ -23,7 +23,7 @@ public final class TranscriptSettings {
     }
   }
 
-  public var imageSize = UserDefaults.standard.integer(forKey: imageSizeKey) {
+  public var imageSize = UserDefaults.standard.object(forKey: imageSizeKey) as? Int ?? defaultImageSize {
     didSet { UserDefaults.standard.set(imageSize, forKey: Self.imageSizeKey) }
   }
 

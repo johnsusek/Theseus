@@ -65,7 +65,10 @@ final class TranscriptView: NSView {
   /// Set once, before anything is shown: the whole conversation, or only what it did.
   var scope: TranscriptScope {
     get { builder.scope }
-    set { builder.scope = newValue }
+    set {
+      builder.scope = newValue
+      renderer.tiles = newValue == .activity
+    }
   }
 
   var isEmpty: Bool { text.isEmpty }
@@ -370,9 +373,9 @@ final class TranscriptView: NSView {
     hoverCode()
   }
 
-  /// Renders every element again at the sizes View > Font Size and View > Image Size set.
+  /// Renders every element again at the sizes View > Font Size and, in the Activity panel, View > Image Size set.
   private func restyle(_ fontSize: Double, imageSize: Int) {
-    guard fontSize != self.fontSize || imageSize != self.imageSize, let content = textView.textContentStorage, let storage = content.textStorage else { return }
+    guard fontSize != self.fontSize || (renderer.tiles && imageSize != self.imageSize), let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
     self.fontSize = fontSize
     self.imageSize = imageSize
