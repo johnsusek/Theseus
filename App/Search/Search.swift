@@ -23,8 +23,9 @@ final class Search {
   func start() {
     Task { [indexer] in await indexer.setUp { Task { @MainActor [weak self] in self?.schedule() } } }
 
+    // A turn's last message moves `updatedAt` as it ends. `activityState` is left out, since a subagent's reads its root's whole transcript.
     keepCurrent(self) { search in
-      for session in search.app.workspace.projects.flatMap(\.sessions) { _ = (session.updatedAt, session.activityState, session.title) }
+      for session in search.app.workspace.projects.flatMap(\.sessions) { _ = (session.updatedAt, session.title) }
 
       search.schedule()
     }
