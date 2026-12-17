@@ -590,8 +590,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
 
     if action != UNNotificationDefaultActionIdentifier, action != UNNotificationDismissActionIdentifier, let id {
       let request = userInfo["request"] as? String ?? ""
+      let turn = userInfo["turn"] as? String ?? ""
       let choices = userInfo["choices"] as? [String] ?? []
-      return await MainActor.run { requestNotifications.answer(action: action, session: id, request: request, choices: choices, reply: reply) }
+      return await MainActor.run { requestNotifications.answer(action: action, session: id, request: request, turn: turn, choices: choices, reply: reply) }
     }
 
     await MainActor.run {
