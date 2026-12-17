@@ -49,9 +49,10 @@ extension NativePage {
 
         if element.role == "StaticText" { return element.value.isEmpty ? nil : element.value }
 
-        guard !element.label.isEmpty || !element.value.isEmpty else { return nil }
+        if element.value.isEmpty { return element.label.isEmpty ? nil : element.label }
 
-        return [element.label, element.value].filter { !$0.isEmpty }.joined(separator: ": ")
+        // An unlabeled control (a Slider beside its own Text) still says what kind of value it holds.
+        return "\(element.label.isEmpty ? element.role : element.label): \(element.value)"
       }.joined(separator: "\n")
 
       return HostToolResult("\(artifact.manifest.name)  \(artifact.url.absoluteString)\n\(text.prefix(limit))\(text.count > limit ? "\n(cut at \(limit) characters)" : "")")
