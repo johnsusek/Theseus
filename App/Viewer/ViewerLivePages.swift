@@ -105,14 +105,15 @@ final class ViewerLivePages {
       let kept = page.opensForUser && viewer.keep(page)
       metadataChanged = remembered || kept
 
-      Task { [viewer] in
+      Task { [weak self] in
         do {
           try await Task.sleep(for: .milliseconds(600))
         } catch {
           return
         }
 
-        guard pages.contains(page), !page.webView.isLoading, let image = await page.snapshot() else { return }
+        guard let self, pages.contains(page), !page.webView.isLoading, let image = await page.snapshot() else { return }
+        guard pages.contains(page), !viewer.isClosed else { return }
 
         viewer.thumbnails.setSnapshot(image, for: page.itemId)
       }
@@ -144,10 +145,16 @@ final class ViewerLivePages {
 
     if page.isBlank, isLast { viewer.discardBlankTab(page.itemId) }
 
-    Task { [viewer] in
-      if takesPicture, let image = await page.snapshot() { viewer.thumbnails.setSnapshot(image, for: page.itemId) }
+    // The window can close during the snapshot, and the Viewer's conversation is unowned, so a closed Viewer is left alone.
+    Task { [weak viewer] in
+      let image = takesPicture ? await page.snapshot() : nil
+      guard let viewer else { return }
 
       viewer.viewController.remove(page)
+      guard !viewer.isClosed else { return }
+
+      if let image { viewer.thumbnails.setSnapshot(image, for: page.itemId) }
+
       viewer.refresh()
     }
   }
