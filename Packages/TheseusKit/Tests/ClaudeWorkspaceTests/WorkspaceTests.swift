@@ -83,6 +83,18 @@ struct WorkspaceTests {
     #expect(workspace.session("d")?.closing == nil)
   }
 
+  @Test func longLastReplyKeepsTheLastPromptAndClosing() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    func prompt(_ text: String, _ position: Int) -> JSONValue { ["type": "user", "turnPosition": .number(Double(position)), "cwd": "/tmp/repo", "message": ["role": "user", "content": .string(text)]] }
+    func reply(_ text: String) -> JSONValue { ["type": "assistant", "message": ["id": "m", "model": "claude", "role": "assistant", "content": [["type": "text", "text": .string(text)]]]] }
+    let long = String(repeating: "x", count: 72_000)
+    try writeTranscript("a", folder: "-tmp-repo", lines: [prompt("First", 1), reply("One."), ["type": "last-prompt", "lastPrompt": "First"], prompt("Second", 2), ["type": "last-prompt", "lastPrompt": "Second"], reply(long)], age: 0)
+
+    let summary = try #require(try TranscriptSummary.read(projectsDirectory.appending(path: "-tmp-repo/a.jsonl")))
+    #expect(summary.lastPrompt == "Second")
+    #expect(summary.closing == long)
+  }
+
   @Test func historyLoadsOnceAndCanBeRetried() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
