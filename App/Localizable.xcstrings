@@ -2762,6 +2762,39 @@
         }
       }
     },
+    "records.showInFinder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        }
+      }
+    },
+    "records.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversation Records Could Not Be Read"
+          }
+        }
+      }
+    },
+    "records.unreadable.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titles, pins and archive marks won’t be saved until records.json is fixed or removed. %(error)@"
+          }
+        }
+      }
+    },
     "request.skip": {
       "extractionState": "manual",
       "localizations": {

@@ -120,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     _ = firstScan
     restoreWindows()
     resumeQuitTurns()
+    Task { await reportUnreadableRecords() }
 
     // A test run hosts its tests in the app, which must not write the real index.
     guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
@@ -331,6 +332,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     } catch {
       log.error("Could not scan the Claude projects: \(error.localizedDescription)")
     }
+  }
+
+  /// Saving records stays off while `records.json` is unreadable, so the user learns why their titles and pins stop sticking.
+  private func reportUnreadableRecords() async {
+    await firstScan.value
+    guard let error = workspace.recordsError else { return }
+
+    let alert = NSAlert()
+    alert.messageText = String(localized: .recordsUnreadable)
+    alert.informativeText = String(localized: .recordsUnreadableDetail(error: error.localizedDescription))
+    alert.addButton(withTitle: String(localized: .commonOk))
+    alert.addButton(withTitle: String(localized: .recordsShowInFinder))
+
+    if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([workspace.recordsURL]) }
   }
 
   /// Opens the project windows that were open at quit, in their frames and front to back, once the scan has found their sessions. A

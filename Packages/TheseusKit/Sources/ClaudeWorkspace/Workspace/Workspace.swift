@@ -10,6 +10,9 @@ public final class Workspace {
   public private(set) var projects: [Project] = []
   /// Transcripts that failed to read, and project folders that failed to list, on the last `reload`.
   public private(set) var unreadable: [URL] = []
+  /// Why `records.json` failed to decode on the last `reload`. While set, nothing writes the file, so the records in it survive for the
+  /// user to repair.
+  public private(set) var recordsError: (any Error)?
   /// The account's plan limits, as the live session that read them last reported.
   public private(set) var planUsage: PlanUsage?
 
@@ -79,7 +82,14 @@ public final class Workspace {
 
   /// Rescans the transcripts and reloads `records.json`. Session objects keep their identity across reloads.
   public func reload() async throws {
-    records = FileManager.default.fileExists(atPath: recordsURL.path) ? try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: recordsURL)) : [:]
+    do {
+      records = FileManager.default.fileExists(atPath: recordsURL.path) ? try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: recordsURL)) : [:]
+      recordsError = nil
+    } catch {
+      log.error("Records not read, saving is off: \(error.localizedDescription, privacy: .public)")
+      recordsError = error
+    }
+
     let known = Set(sessionsById.keys)
     let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory)
     self.unreadable = unreadable + unlisted
@@ -110,7 +120,7 @@ public final class Workspace {
     // Records are pruned only after a scan that listed every folder, or a read failure would drop them for good.
     let kept = records.filter { onDisk.contains($0.key) || seen.contains($0.key) || added.contains($0.key) || sessionsById[$0.key]?.live != nil }
 
-    if unlisted.isEmpty, kept.count < records.count {
+    if unlisted.isEmpty, recordsError == nil, kept.count < records.count {
       records = kept
       try save()
     }
@@ -618,6 +628,8 @@ public final class Workspace {
   private static func same<Item: Identifiable>(_ lhs: [Item], _ rhs: [Item]) -> Bool { lhs.count == rhs.count && Set(lhs.map(\.id)) == Set(rhs.map(\.id)) }
 
   private func save() throws {
+    if let recordsError { throw recordsError }
+
     try FileManager.default.createDirectory(at: recordsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

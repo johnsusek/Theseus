@@ -489,6 +489,23 @@ struct WorkspaceTests {
     #expect(restored.unreadable.isEmpty)
   }
 
+  @Test func unreadableRecordsAreNeverOverwritten() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    try FileManager.default.createDirectory(at: recordsDirectory, withIntermediateDirectories: true)
+    let recordsURL = recordsDirectory.appending(path: "records.json")
+    let original = Data(#"{"a": {"isPinned": true, "isArchived": false}, "b": {"isPinned": "yes", "isArchived": false}}"#.utf8)
+    try original.write(to: recordsURL)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let session = try #require(workspace.session("a"))
+    #expect(workspace.recordsError != nil)
+
+    #expect(throws: (any Error).self) { try workspace.rename(session, to: "Mine") }
+    #expect(try Data(contentsOf: recordsURL) == original)
+  }
+
   @Test func subsessionLinksToParentAndRuns() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")
