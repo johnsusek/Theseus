@@ -128,7 +128,7 @@ actor Agent {
     for path in registry.triggers.keys.sorted() {
       guard let file = armedFile(path) else { continue }
 
-      let active = !registry.pausedAll && registry.triggers[path]?.paused == false
+      let active = isActive(path)
 
       switch file.event {
       case .schedule(let schedule):
@@ -142,8 +142,12 @@ actor Agent {
       }
     }
 
+    // A paused or no longer armed file trigger drops the changes it collected, so they cannot start a run once a run in progress ends.
+    pendingChanges = pendingChanges.filter { watched[$0.key] != nil }
     watchFiles(watched)
   }
+
+  private func isActive(_ path: String) -> Bool { !registry.pausedAll && registry.triggers[path]?.paused == false }
 
   /// Keeps one FSEvents stream per active file trigger, on the path its file names now.
   private func watchFiles(_ files: [String: TriggerFile]) {
@@ -179,8 +183,12 @@ actor Agent {
     startPendingChanges(path)
   }
 
+  /// Reads the registry again first, since a pause can land after the last tick read it.
   private func startPendingChanges(_ path: String) {
-    guard !running.contains(path), let changes = pendingChanges.removeValue(forKey: path), !changes.isEmpty, let file = armedFile(path) else { return }
+    guard !running.contains(path) else { return }
+
+    registry = store.readRegistry()
+    guard let changes = pendingChanges.removeValue(forKey: path), !changes.isEmpty, isActive(path), let file = armedFile(path), case .file = file.event else { return }
 
     start(file, cause: .file, event: "Changed paths:\n" + changes.sorted().joined(separator: "\n"))
   }
