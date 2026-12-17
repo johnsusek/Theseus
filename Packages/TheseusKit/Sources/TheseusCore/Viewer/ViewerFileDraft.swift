@@ -162,9 +162,10 @@ public final class ViewerFileDraft {
     return true
   }
 
+  /// A file this editor saved past `sizeLimit` stays editable here, so the limit grows to the last version it holds.
   private func currentSnapshot() throws -> Snapshot {
     do {
-      return try Self.snapshot(at: url)
+      return try Self.snapshot(at: url, sizeLimit: max(Self.sizeLimit, off_t(baseline.bytes.count)))
     } catch Failure.unsupported {
       throw Failure.changedOnDisk
     } catch let failure as POSIXError where [.ENOENT, .ENOTDIR, .ELOOP].contains(failure.code) {
@@ -172,9 +173,9 @@ public final class ViewerFileDraft {
     }
   }
 
-  private static func snapshot(at url: URL) throws -> Snapshot {
+  private static func snapshot(at url: URL, sizeLimit limit: off_t = sizeLimit) throws -> Snapshot {
     let (destination, handle, before) = try openFile(at: url)
-    guard before.st_size <= sizeLimit else { throw Failure.unsupported }
+    guard before.st_size <= limit else { throw Failure.unsupported }
 
     var bytes = try handle.read(upToCount: sampleLimit) ?? Data()
     guard hasTextBytes(bytes) else { throw Failure.unsupported }
