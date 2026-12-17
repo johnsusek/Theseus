@@ -70,7 +70,7 @@ struct SidebarModelTests {
     #expect(layout(roots, SidebarStyle()) == ["-: b", "Archive: a"])
   }
 
-  @Test func archivedActiveSessionsStillShow() {
+  @Test func archivedSessionsStayUnderArchiveWhateverTheirStatus() {
     let roots = sessions([("waiting", 5), ("working", 10), ("idle", 15)])
     roots.forEach { $0.isArchived = true }
     roots[0].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: nil)
@@ -78,7 +78,7 @@ struct SidebarModelTests {
     roots[2].turnEndedAt = now
     let style = SidebarStyle(grouping: .status)
 
-    #expect(layout(roots, style) == ["Archive: waiting working"])
+    #expect(layout(roots, style) == ["Archive: waiting working idle"])
     #expect(SidebarStatus(roots[2]) == .idle)
   }
 

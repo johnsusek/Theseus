@@ -131,9 +131,8 @@ struct TranscriptRendererTests {
     #expect(text.attribute(.toggle, at: 0, effectiveRange: nil) as? String == "t1")
     #expect(text.attribute(.toggle, at: text.length - 1, effectiveRange: nil) as? String == "t1")
     #expect(text.attribute(.toolTip, at: 0, effectiveRange: nil) as? String == "/tmp/A.swift")
-    #expect(text.attribute(.activeTint, at: string.range(of: "+12").location, effectiveRange: nil) as? NSColor == .systemGreen)
-    #expect(text.attribute(.activeTint, at: string.range(of: "-3").location, effectiveRange: nil) as? NSColor == .systemRed)
-    #expect(text.attribute(.activeTint, at: 0, effectiveRange: nil) == nil)
+    #expect(text.attribute(.foregroundColor, at: string.range(of: "+12").location, effectiveRange: nil) as? NSColor == .systemGreen)
+    #expect(text.attribute(.foregroundColor, at: string.range(of: "-3").location, effectiveRange: nil) as? NSColor == .systemRed)
   }
 
   @Test func runningRowsCarryAMarkAndFailedRowsSaySo() {

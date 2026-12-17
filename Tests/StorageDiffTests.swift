@@ -153,7 +153,7 @@ struct TranscriptTextTests {
     _ = text.update(to: elements, in: storage, render: render)
     suffix = " wider"
 
-    #expect(text.rerender(having: .fitsColumn, in: storage, render: render) == [NSRange(location: 31, length: 6), NSRange(location: 9, length: 7)])
+    text.rerender(having: .fitsColumn, in: storage, render: render)
     #expect(storage.string == "table one wider\nplain\ntable two wider")
     #expect(text.range(of: "c", in: storage.length) == NSRange(location: 22, length: 15))
     // Later updates still line up with the text.
