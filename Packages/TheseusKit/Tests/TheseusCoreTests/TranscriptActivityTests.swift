@@ -61,8 +61,8 @@ struct TranscriptActivityTests {
 
     let headers = diffHeaders(transcript)
 
-    #expect(headers.map(\.file) == ["A.swift", nil, "B.swift", "B.swift"])
-    #expect(headers.map(\.added) == [4, 2, 2, 2] && headers.map(\.removed) == [2, 1, 1, 1])
+    #expect(headers.map(\.file) == ["A.swift", nil, "B.swift", nil])
+    #expect(headers.map(\.added) == [4, 2, 4, 2] && headers.map(\.removed) == [2, 1, 2, 1])
   }
 
   @Test func failedDeniedAndUnfinishedCallsAreLeftOut() throws {
@@ -77,7 +77,7 @@ struct TranscriptActivityTests {
     #expect(shapes(transcript).isEmpty)
   }
 
-  @Test func readsSearchesAndRepliesListNothing() throws {
+  @Test func readsSearchesCommandsAndRepliesListNothing() throws {
     let transcript = try transcript([
       prompt("Look"),
       call("t1", "Read", ["file_path": "/work/app/A.swift"]), returned("t1", "a"),
@@ -87,23 +87,7 @@ struct TranscriptActivityTests {
       prompt("Run it", at: "10:05:00"), call("t3", "Bash", ["command": "make"]), returned("t3", "ok"), finished()
     ])
 
-    #expect(shapes(transcript) == ["heading(Run it)", "tool(Ran a command)"])
-  }
-
-  @Test func commandsInARowFoldIntoAClosedGroup() throws {
-    let transcript = try transcript([
-      prompt("Build"),
-      call("t1", "Bash", ["command": "make"]), returned("t1", "ok"),
-      said("Next."),
-      call("t2", "Bash", ["command": "make test"]), returned("t2", "ok"),
-      call("t3", "Read", ["file_path": "/work/app/A.swift"]), returned("t3", "a"),
-      call("t4", "Bash", ["command": "make install"]), returned("t4", "ok"),
-      call("t5", "Edit", ["file_path": "/work/app/A.swift"]), returned("t5", "done", output: ["structuredPatch": patch]),
-      call("t6", "Bash", ["command": "make"]), returned("t6", "ok"),
-      finished()
-    ])
-
-    #expect(shapes(transcript) == ["heading(Build)", "group(Ran 3 commands)", "detail", "tool(Ran a command)"])
+    #expect(shapes(transcript).isEmpty)
   }
 
   @Test func diffsKeepOneUnchangedLineAroundEachChange() throws {

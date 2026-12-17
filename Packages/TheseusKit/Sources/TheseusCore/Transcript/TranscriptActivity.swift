@@ -3,13 +3,11 @@ import ClaudeWorkspace
 import Foundation
 
 extension TranscriptBuilder {
-  /// What a turn did, in the order it did it, under a heading: files attached to its prompts, edits with their diffs, commands, images
-  /// its calls returned, files it sent or showed, pages it opened, and files its replies linked. A turn that did none of these has no
-  /// elements at all. Calls with no result yet, and calls that failed or were refused, are left out.
+  /// What a turn did, in the order it did it, under a heading: files attached to its prompts, edits with their diffs, images its calls
+  /// returned, files it sent or showed, pages it opened, and files its replies linked. A turn that did none of these has no elements at
+  /// all. Commands, calls with no result yet, and calls that failed or were refused are left out.
   func buildActivityTurn(_ turn: Turn, context: Context) -> BuiltTurn {
     var built = BuiltTurn()
-    // Commands with nothing listed between them fold into one group.
-    var commands: [Entry] = []
     // Calls that returned images fold into one group, with every image in its grid, until a reply or another call comes between them.
     var images: [Entry] = []
     var linked: Set<String> = []
@@ -45,25 +43,12 @@ extension TranscriptBuilder {
       if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
     }
 
-    func flush() {
-      flushImages()
-      guard !commands.isEmpty else { return }
-
-      let run = commands
-      commands = []
-      add {
-        if run.count > 1 { return group(run, live: nil, into: &built, context: context) }
-
-        single(run[0], into: &built, context: context)
-      }
-    }
-
     func attachments(_ blocks: [ContentBlock], id: String, paths: [String]) {
       let images = thumbnails(blocks, id: id)
       let files = paths.map { FilePaths.resolve($0, in: folder) }
       guard !images.isEmpty || !files.isEmpty else { return }
 
-      flush()
+      flushImages()
       add { built.elements.append(TranscriptElement(id: "\(id)/attachments", kind: .attachments(images: images, files: files))) }
     }
 
@@ -84,7 +69,7 @@ extension TranscriptBuilder {
 
           linked.insert(path)
           built.linked.append(path)
-          flush()
+          flushImages()
           let row = ToolRow(id: "\(turn.id)/linked:\(path)", verb: linkedVerb, target: url.lastPathComponent, opens: false, tooltip: path, copy: CopySource(title: "Copy Path", text: path), file: path)
           add { built.elements.append(TranscriptElement(id: row.id, kind: .tool(row))) }
         }
@@ -102,14 +87,8 @@ extension TranscriptBuilder {
 
         let entry = Entry.tool(id: id, name: call.name, input: call.input, call: call)
 
-        if call.name == "Bash" || call.name == terminalRun {
-          flushImages()
-          commands.append(entry)
-          continue
-        }
-
         if let patch = patchLines(call.output), !patch.isEmpty {
-          flush()
+          flushImages()
           let path = toolPath(call.name, input: call.input).map { FilePaths.resolve($0, in: folder).standardizedFileURL }
           let continues = path != nil && lastEdit?.path == path && lastEdit?.count == built.elements.count
           let header = continues ? lastEdit?.header : nil
@@ -119,17 +98,15 @@ extension TranscriptBuilder {
 
           lastEdit = path.map { ($0, built.elements.count, header ?? built.elements.count - 1) }
         } else if call.name == ViewerItems.sendFileToolName {
-          flush()
+          flushImages()
           add { single(.sentFile(id: id, call: call), into: &built, context: context) }
         } else if call.name == previewToolName, let page = PageCard(id: id, call: call) {
-          flush()
+          flushImages()
           add { built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page))) }
         } else if call.name == ViewerItems.showFileToolName {
-          flush()
+          flushImages()
           add { single(entry, into: &built, context: context) }
         } else if !thumbnails(call.result ?? [], id: id).isEmpty {
-          if !commands.isEmpty { flush() }
-
           images.append(entry)
           continue
         }
@@ -140,7 +117,7 @@ extension TranscriptBuilder {
       }
     }
 
-    flush()
+    flushImages()
     guard !built.elements.isEmpty else { return built }
 
     built.elements.insert(TranscriptElement(id: "\(turn.id)/heading", kind: .heading(heading(of: turn, context: context), date: turn.startedAt), spacing: 30), at: 0)

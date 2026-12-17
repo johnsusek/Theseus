@@ -1,7 +1,7 @@
 import AppKit
 import TheseusCore
 
-/// What the conversation on screen has done, as a second transcript that lists only its edits, commands, images and the files it
+/// What the conversation on screen has done, as a second transcript that lists only its edits, images and the files it
 /// showed, sent or linked. Its rows open files and pages as the conversation's own do.
 final class ActivityPanel: NSViewController {
   let transcript = TranscriptView()
