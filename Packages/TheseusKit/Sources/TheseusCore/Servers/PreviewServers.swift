@@ -681,7 +681,7 @@ public final class PreviewServers {
     }
 
     let errorWords = ["error", "exception", "failed", "fatal"]
-    let kept = String(decoding: data, as: UTF8.self).replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "").trimmingCharacters(in: .newlines).split(separator: "\n", omittingEmptySubsequences: false).map(String.init).filter { line in
+    let kept = String(decoding: data, as: UTF8.self).replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "").trimmingCharacters(in: .newlines).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init).filter { line in
       (!onlyErrors || errorWords.contains { line.localizedCaseInsensitiveContains($0) }) && (search.map { line.localizedCaseInsensitiveContains($0) } ?? true)
     }
 
