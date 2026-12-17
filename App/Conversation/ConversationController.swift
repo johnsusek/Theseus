@@ -38,6 +38,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var historyLoading: Task<Void, Never>?
   /// The turn a search result asked for, shown once the history is on screen.
   private var foundTurn: (turn: Int, query: String?)?
+  /// The rows opened in the Activity panel and the reader's place there, kept while the panel lists another conversation or is closed.
+  var activityPlace: TranscriptView.Place?
   private var historyRelease: Task<Void, Never>?
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?
@@ -374,8 +376,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   func feedActivity() {
     guard host.showsActivity, host.current === self else { return }
 
-    let input = TranscriptInput(transcript: display.isLoadingHistory ? Transcript() : session?.transcript ?? Transcript(), folder: folder, attachedPaths: app.attachedPaths.all)
-    host.activity.show(input, projectName: project.lastPathComponent, from: self)
+    host.activity.list(self)
+    // The rows wait for the history, so the reader's place is found among all of them.
+    guard session == nil || display.isShown && !display.isLoadingHistory else { return }
+
+    host.activity.show(TranscriptInput(transcript: session?.transcript ?? Transcript(), folder: folder, attachedPaths: app.attachedPaths.all), projectName: project.lastPathComponent)
   }
 
   /// Updates the transcript and prompt after a change to the visible session.

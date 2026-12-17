@@ -1,5 +1,6 @@
 import ClaudeEngine
 import Foundation
+import Synchronization
 import Testing
 @testable import ClaudeWorkspace
 
@@ -291,10 +292,40 @@ struct WorkspaceTests {
     #expect(agent.isAgentRunning)
     #expect(!agent.isUnread)
 
+    // A write that only updates the agent leaves the session lists alone.
+    let refiled = Mutex(false)
+    withObservationTracking { _ = workspace.projects; _ = workspace.session("s")?.children } onChange: { refiled.withLock { $0 = true } }
     try writeAgent("a1", of: "s", folder: "-tmp-repo", lines: [prompt], meta: #"{"description":"Scan","toolUseId":"call-1","spawnDepth":1,"finished":true}"#, age: 0)
     await workspace.readOwners()
     #expect(!agent.isAgentRunning)
     #expect(!agent.isUnread)
+    #expect(!refiled.withLock { $0 })
+  }
+
+  @Test func agentsAreReadOnceMoreAfterTheirProcessLeaves() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let prompt: JSONValue = ["type": "user", "isSidechain": true, "cwd": "/tmp/repo", "message": ["role": "user", "content": "Scan it"]]
+    try writeTranscript("s", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 60)
+    try writeAgent("a1", of: "s", folder: "-tmp-repo", lines: [prompt], meta: #"{"description":"Scan","toolUseId":"call-1","spawnDepth":1}"#, age: 20)
+    let registration = sessionsDirectory.appending(path: "\(getpid()).json")
+    try FileManager.default.createDirectory(at: sessionsDirectory, withIntermediateDirectories: true)
+    try #"{"pid":\#(getpid()),"sessionId":"s","status":"busy"}"#.write(to: registration, atomically: true, encoding: .utf8)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    await workspace.readOwners()
+    let agent = try #require(workspace.session("agent-a1"))
+    #expect(agent.agent?.isFinished == false)
+
+    // The CLI marks its last agent finished as it exits.
+    try writeAgent("a1", of: "s", folder: "-tmp-repo", lines: [prompt], meta: #"{"description":"Scan","toolUseId":"call-1","spawnDepth":1,"finished":true}"#, age: 10)
+    try FileManager.default.removeItem(at: registration)
+    await workspace.readOwners()
+    #expect(agent.agent?.isFinished == true)
+
+    try writeAgent("a1", of: "s", folder: "-tmp-repo", lines: [prompt], meta: #"{"description":"Later","toolUseId":"call-1","spawnDepth":1,"finished":true}"#, age: 0)
+    await workspace.readOwners()
+    #expect(agent.title == "Scan")
   }
 
   /// Writes a desktop app session file; times are seconds before now.

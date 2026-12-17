@@ -3,9 +3,10 @@ import QuartzCore
 
 /// Manages the transcript's position while the text grows and the reader scrolls.
 final class TranscriptScrollView: NSScrollView {
-  struct Position {
-    let origin: NSPoint
-    let isPinned: Bool
+  /// The reader's place: following the end, or at a line, named by its first character, with the view's top `below` that line's.
+  enum Position {
+    case end
+    case line(offset: Int, below: CGFloat)
   }
 
   private let textView: TranscriptTextView
@@ -18,7 +19,8 @@ final class TranscriptScrollView: NSScrollView {
   }
   /// Floats over the bottom right corner while the reader is scrolled up, as in Xcode's console.
   private let jumpButton = NSButton(image: NSImage(systemSymbolName: "chevron.down", accessibilityDescription: String(localized: .transcriptScrollToBottom)) ?? NSImage(), target: nil, action: nil)
-  private var isScrollingToBottom = false
+  /// While the view scrolls itself to the end or to a kept place, which is not the reader scrolling.
+  private var isPlacing = false
   private var glide: CADisplayLink?
   private var glideTime: CFTimeInterval = 0
   /// A move above the last origin while gliding means the reader scrolled up.
@@ -84,18 +86,38 @@ final class TranscriptScrollView: NSScrollView {
 
   func suspendPosition() -> Position {
     endGlide()
-    return Position(origin: clip.bounds.origin, isPinned: isPinned)
+    guard !isPinned, let layout = textView.textLayoutManager, let content = textView.textContentStorage,
+          let start = layout.textViewportLayoutController.viewportRange?.location, let fragment = layout.textLayoutFragment(for: start) else { return .end }
+
+    let offset = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
+    return .line(offset: offset, below: clip.bounds.minY - textView.textContainerOrigin.y - fragment.layoutFragmentFrame.minY)
   }
 
+  /// TextKit 2 only estimates where text it has not laid out sits and how tall the document is, so a place kept as a distance from
+  /// the top comes back wrong. The line is found by its character and scrolled to, and laid out there, until it holds still.
   func restorePosition(_ position: Position) {
-    isPinned = position.isPinned
+    guard case .line(let offset, let below) = position, let layout = textView.textLayoutManager, let content = textView.textContentStorage,
+          let location = content.location(content.documentRange.location, offsetBy: offset) else { return followBottom() }
 
-    if isPinned {
-      scrollToBottom()
-    } else {
-      clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: position.origin, size: clip.bounds.size)).origin)
-      reflectScrolledClipView(clip)
+    endGlide()
+    isPinned = false
+
+    for _ in 0..<8 {
+      var top: CGFloat?
+      layout.enumerateTextLayoutFragments(from: location, options: .ensuresLayout) { fragment in
+        top = fragment.layoutFragmentFrame.minY
+        return false
+      }
+      guard let top else { return followBottom() }
+
+      let origin = clip.constrainBoundsRect(NSRect(x: clip.bounds.minX, y: top + textView.textContainerOrigin.y + below, width: clip.bounds.width, height: clip.bounds.height)).minY
+      guard abs(clip.bounds.minY - origin) > 0.5 else { break }
+
+      scrollClip(to: origin)
+      layout.textViewportLayoutController.layoutViewport()
     }
+
+    isPinned = clip.isAtBottom
   }
 
   /// A click that changes the text holds the row in place after any current glide lands.
@@ -116,7 +138,7 @@ final class TranscriptScrollView: NSScrollView {
     guard isPinned else { return }
 
     if wasEmpty {
-      scrollToBottom()
+      followBottom()
     } else {
       follow()
     }
@@ -169,10 +191,10 @@ final class TranscriptScrollView: NSScrollView {
   }
 
   private func scrollClip(to originY: CGFloat) {
-    isScrollingToBottom = true
+    isPlacing = true
     clip.scroll(to: NSPoint(x: clip.bounds.minX, y: originY))
     reflectScrolledClipView(clip)
-    isScrollingToBottom = false
+    isPlacing = false
   }
 
   /// TextKit 2 grows an estimated document as the end comes into view, after the viewport was laid out for the shorter one,
@@ -233,7 +255,7 @@ final class TranscriptScrollView: NSScrollView {
       clipSize = clip.bounds.size
 
       if isPinned { scrollToBottom() }
-    } else if !isScrollingToBottom {
+    } else if !isPlacing {
       isPinned = glide == nil ? clip.isAtBottom : clip.bounds.minY >= glideOrigin - 1
     }
 

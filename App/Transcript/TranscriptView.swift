@@ -96,6 +96,13 @@ final class TranscriptView: NSView {
   /// The buttons on the code block the pointer is on.
   private var codeButtons: CodeButtonsView?
   private var suspendedScroll: (position: TranscriptScrollView.Position, selection: [NSValue])?
+
+  /// A conversation's open rows and the reader's place among them.
+  struct Place {
+    fileprivate var builder: TranscriptBuilder
+    fileprivate var scroll: (position: TranscriptScrollView.Position, selection: [NSValue])?
+  }
+
   private let spinner = NSProgressIndicator()
   private var spinnerDelay: Task<Void, Never>?
 
@@ -304,13 +311,20 @@ final class TranscriptView: NSView {
     hoverCode()
   }
 
-  /// Forgets the conversation shown, with its open rows and place, for another one.
-  func reset() {
+  /// Releases the document and hands back its conversation's open rows and the reader's place, for a transcript that lists one
+  /// conversation after another.
+  func takePlace() -> Place {
     suspend()
-    suspendedScroll = nil
-    let scope = builder.scope
-    builder = TranscriptBuilder()
-    builder.scope = scope
+    return Place(builder: builder, scroll: suspendedScroll)
+  }
+
+  /// Turns to another conversation after `takePlace`. One listed before comes back with its open rows where the reader left it;
+  /// a new one starts with its rows as they open by default, at its end.
+  func resume(_ place: Place?) {
+    var fresh = TranscriptBuilder()
+    fresh.scope = builder.scope
+    builder = place?.builder ?? fresh
+    suspendedScroll = place?.scroll ?? (.end, [])
   }
 
   /// Builds every turn again, so rows that name files catch up with files since deleted.

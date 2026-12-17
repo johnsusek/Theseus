@@ -49,35 +49,33 @@ final class ActivityPanel: NSViewController {
     if wasPinned { transcript.followBottom() }
   }
 
-  /// Lists what `conversation` did. Another conversation than the last starts with its rows closed as they open by default, at its end.
-  /// A list that was empty also moves to its end.
-  func show(_ input: TranscriptInput, projectName: String, from conversation: ConversationController) {
+  /// Turns to `conversation`, with no rows until `show` lists them. The conversation listed until now keeps its open rows and the
+  /// reader's place for its return; one that was never listed starts with its rows as they open by default, at its end.
+  func list(_ conversation: ConversationController) {
+    guard conversation !== self.conversation else { return }
+
     loadViewIfNeeded()
-
-    let isNew = conversation !== self.conversation
-    let wasEmpty = transcript.isEmpty
-
-    if isNew {
-      self.conversation = conversation
-      transcript.reset()
-      conversation.wire(transcript)
-    }
-
-    transcript.show(TranscriptInput(transcript: input.transcript, folder: input.folder, attachedPaths: input.attachedPaths), requests: [], projectName: projectName)
-    empty.isHidden = !transcript.isEmpty
-
-    // The panel may have just opened, so its text is laid out at its new size before the end is found. A conversation's history
-    // arrives after it is shown empty, and its rows then need the same.
-    if isNew || wasEmpty && !transcript.isEmpty {
-      view.layoutSubtreeIfNeeded()
-      transcript.followBottom()
-    }
+    let place = transcript.takePlace()
+    self.conversation?.activityPlace = place
+    self.conversation = conversation
+    transcript.resume(conversation.activityPlace)
+    conversation.wire(transcript)
+    empty.isHidden = true
   }
 
-  /// Releases the document while the panel is closed.
+  /// Lists what the conversation did.
+  func show(_ input: TranscriptInput, projectName: String) {
+    // The panel may have just opened, so it takes its new size before the text is laid out and the reader's place found in it.
+    view.layoutSubtreeIfNeeded()
+    transcript.show(input, requests: [], projectName: projectName)
+    empty.isHidden = !transcript.isEmpty
+  }
+
+  /// Releases the document while the panel is closed. Its conversation keeps the place, which the panel finds again as it opens.
   func suspend() {
-    transcript.suspend()
+    conversation?.activityPlace = transcript.takePlace()
     conversation = nil
+    wasPinned = false
   }
 
   /// Picks up files deleted since the rows were built.

@@ -40,6 +40,11 @@ public final class Workspace {
   @ObservationIgnored private var agentParents: [String: String] = [:]
   /// When each subagent's transcript or meta last changed, as last read.
   @ObservationIgnored private var agentStamps: [String: Date] = [:]
+  /// Sessions whose process stopped since subagents were last read. They are read once more, since the CLI marks its last agents
+  /// finished as it exits.
+  @ObservationIgnored private var stoppedSinceAgentRead: Set<String> = []
+  /// The transcripts of sessions that have none in `transcriptFile` yet, such as ones started here, found by searching every project folder.
+  @ObservationIgnored private var foundTranscripts: [String: URL] = [:]
 
   private struct Record: Codable {
     var parentId: String?
@@ -332,6 +337,8 @@ public final class Workspace {
 
       if session.owner != owner { session.owner = owner }
 
+      if wasOwned, owner == nil { stoppedSinceAgentRead.insert(session.id) }
+
       guard owner != nil || wasOwned, let file = session.transcriptFile else { continue }
 
       // A session not read here still follows the other process's activity and renames, which its row and the Updated filter show.
@@ -378,16 +385,25 @@ public final class Workspace {
 
   /// Adds the subagents that sessions with a process started since the last read, and re-reads the ones that changed.
   private func readAgents() async {
-    // A process this app ran counts after it exits, since the CLI marks its last agents finished as it goes.
-    let active = sessionsById.values.filter { $0.agent == nil && ($0.live != nil || $0.owner != nil) }.map(\.id)
+    let stopped = stoppedSinceAgentRead
+    stoppedSinceAgentRead = []
+    let active = sessionsById.values.filter { $0.agent == nil && ($0.live?.isRunning == true || $0.owner != nil || stopped.contains($0.id)) }
     guard !active.isEmpty else { return }
 
-    let found = await Self.agents(of: active, in: projectsDirectory, unchanged: agentStamps)
+    let unfound = active.filter { $0.transcriptFile == nil && foundTranscripts[$0.id] == nil }.map(\.id)
+
+    if !unfound.isEmpty { foundTranscripts.merge(await Self.transcripts(of: unfound, in: projectsDirectory)) { _, found in found } }
+
+    let folders = active.compactMap { session in (session.transcriptFile ?? foundTranscripts[session.id]).map { (id: session.id, folder: $0.deletingLastPathComponent()) } }
+    let found = await Self.agents(of: folders, unchanged: agentStamps)
     guard !found.isEmpty else { return }
+
+    // An agent that only wrote more updates its own row; a new one, or one under a different parent, files sessions again.
+    let refiles = found.contains { sessionsById[$0.summary.id] == nil || agentParents[$0.summary.id] != $0.parentId }
 
     for agent in found { apply(agent) }
 
-    rebuild()
+    if refiles { rebuild() }
   }
 
   /// Reads when each session's last turn ended in the desktop app and whether it was on screen since.
@@ -529,6 +545,7 @@ public final class Workspace {
     }
 
     live.onExit = { [weak self] session in
+      self?.stoppedSinceAgentRead.insert(session.id)
       Task { await self?.releaseHiddenHistory(session) }
     }
     return live
@@ -575,17 +592,23 @@ public final class Workspace {
       grouped[isScratch ? scratchDirectory : worktree?.project ?? session.workingDirectory.standardizedFileURL, default: []].append(session)
     }
 
+    // Lists of objects wake their observers on every assignment, even an equal one, so only changed lists are assigned.
     for session in sessionsById.values {
-      session.children = children[session.id] ?? []
+      let found = children[session.id] ?? []
+      if !Self.same(session.children, found) { session.children = found }
     }
 
-    projects = grouped.map { path, sessions in
+    let filed = grouped.map { path, sessions in
       let project = existing[path] ?? Project(path: path)
-      project.sessions = sessions
+      if !Self.same(project.sessions, sessions) { project.sessions = sessions }
       for session in sessions { session.project = project }
       return project
     }
+
+    if !Self.same(projects, filed) { projects = filed }
   }
+
+  private static func same<Item: Identifiable>(_ lhs: [Item], _ rhs: [Item]) -> Bool { lhs.count == rhs.count && Set(lhs.map(\.id)) == Set(rhs.map(\.id)) }
 
   private func save() throws {
     try FileManager.default.createDirectory(at: recordsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -631,16 +654,7 @@ public final class Workspace {
   /// The summaries of the given sessions' transcripts, for those that have one yet.
   @concurrent
   private static func summaries(of ids: [String], in directory: URL) async -> [TranscriptSummary] {
-    var folders: [URL] = []
-
-    do {
-      folders = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-    } catch CocoaError.fileReadNoSuchFile {
-    } catch {
-      log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
-    }
-
-    return ids.compactMap { id in folders.lazy.map { $0.appending(path: "\(id).jsonl") }.first { FileManager.default.fileExists(atPath: $0.path) } }.compactMap { file in
+    await transcripts(of: ids, in: directory).values.compactMap { file in
       do {
         return try TranscriptSummary.read(file)
       } catch {
@@ -650,9 +664,9 @@ public final class Workspace {
     }
   }
 
+  /// The transcript of each of the given sessions that has one yet, by id, looked for in every project folder.
   @concurrent
-  /// The subagents of the sessions `ids` whose transcript or meta changed since the dates in `unchanged`.
-  private static func agents(of ids: [String], in directory: URL, unchanged: [String: Date]) async -> [AgentSummary] {
+  private static func transcripts(of ids: [String], in directory: URL) async -> [String: URL] {
     var folders: [URL] = []
 
     do {
@@ -662,7 +676,14 @@ public final class Workspace {
       log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
     }
 
-    return ids.flatMap { id in folders.flatMap { AgentSummary.read(of: id, in: $0, unchanged: unchanged) } }
+    let found = ids.compactMap { id in folders.lazy.map { $0.appending(path: "\(id).jsonl") }.first { FileManager.default.fileExists(atPath: $0.path) }.map { (id, $0) } }
+    return Dictionary(found, uniquingKeysWith: { first, _ in first })
+  }
+
+  /// The subagents of the given sessions, each in its transcript's folder, whose transcript or meta changed since the dates in `unchanged`.
+  @concurrent
+  private static func agents(of sessions: [(id: String, folder: URL)], unchanged: [String: Date]) async -> [AgentSummary] {
+    sessions.flatMap { AgentSummary.read(of: $0.id, in: $0.folder, unchanged: unchanged) }
   }
 
   @concurrent
