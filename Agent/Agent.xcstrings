@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "trigger.run.requestOutdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The trigger changed after this run was requested."
+          }
+        }
+      }
+    },
     "trigger.run.agentStopped": {
       "extractionState": "manual",
       "localizations": {

@@ -149,7 +149,14 @@ import Triggers
 
     #expect(store.readRegistry() == registry)
     #expect(store.readRuns(path) == [run])
-    #expect(store.takeRequests() == [TriggerRequest(path: path)])
-    #expect(store.takeRequests().isEmpty)
+    let waiting = store.waitingRequests()
+    #expect(waiting.map(\.request) == [TriggerRequest(path: path)])
+
+    // A request stays until it is finished, and keeps the hash it was bound to.
+    let file = try #require(waiting.first?.file)
+    try store.bindRequest(file, to: "abc")
+    #expect(store.waitingRequests().map(\.request) == [TriggerRequest(path: path, hash: "abc")])
+    store.finishRequest(file)
+    #expect(store.waitingRequests().isEmpty)
   }
 }

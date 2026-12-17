@@ -27,8 +27,9 @@ public struct TriggerStore: Sendable {
     try write(TriggerRequest(path: path), to: requestsFolder.appending(path: UUID().uuidString + ".json"))
   }
 
-  /// Takes every waiting request, oldest first, removing each file.
-  public func takeRequests() -> [TriggerRequest] {
+  /// Every waiting request, oldest first, with its file. A request stays until `finishRequest` removes it, once the agent has recorded
+  /// the run it started, so an agent that stops first finds it again.
+  public func waitingRequests() -> [(file: URL, request: TriggerRequest)] {
     let files: [URL]
 
     do {
@@ -50,15 +51,30 @@ public struct TriggerStore: Sendable {
     }
 
     return dated.sorted { $0.1 < $1.1 }.compactMap { file, _ in
-      let request: TriggerRequest? = read(file)
-
-      do {
-        try FileManager.default.removeItem(at: file)
-      } catch {
-        log.error("Request \(file.path, privacy: .public) not removed: \(error.localizedDescription, privacy: .public)")
+      guard let request: TriggerRequest = read(file) else {
+        finishRequest(file)
+        return nil
       }
 
-      return request
+      return (file, request)
+    }
+  }
+
+  /// Ties a request waiting behind a run to the trigger version approved now, so it never runs a version approved later.
+  public func bindRequest(_ file: URL, to hash: String) throws {
+    guard var request: TriggerRequest = read(file) else { return }
+
+    request.hash = hash
+    try write(request, to: file)
+  }
+
+  public func finishRequest(_ file: URL) {
+    do {
+      try FileManager.default.removeItem(at: file)
+    } catch CocoaError.fileNoSuchFile {
+      return
+    } catch {
+      log.error("Request \(file.path, privacy: .public) not removed: \(error.localizedDescription, privacy: .public)")
     }
   }
 
@@ -115,9 +131,12 @@ public struct TriggerRegistry: Codable, Equatable, Sendable {
 
 public struct TriggerRequest: Codable, Equatable, Sendable {
   public var path: String
+  /// The approved hash of the trigger when the agent took the request, set once it waits behind a run.
+  public var hash: String?
 
-  public init(path: String) {
+  public init(path: String, hash: String? = nil) {
     self.path = path
+    self.hash = hash
   }
 }
 

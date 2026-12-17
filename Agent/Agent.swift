@@ -13,8 +13,9 @@ actor Agent {
   private var environment: [String: String] = [:]
   private var registry = TriggerRegistry()
   private var running: Set<String> = []
-  /// Triggers asked to run while a run was in progress, which run again once it ends.
-  private var pendingRequests: Set<String> = []
+  /// Requests made while their trigger's run was in progress, by trigger, which run once it ends: the request's file, kept until then,
+  /// and the trigger version approved when it came.
+  private var pendingRequests: [String: (file: URL, hash: String)] = [:]
   /// Changed paths waiting for a file trigger's next run, by trigger.
   private var pendingChanges: [String: Set<String>] = [:]
   private var settling: Set<String> = []
@@ -107,19 +108,40 @@ actor Agent {
   func tick() async {
     registry = store.readRegistry()
 
-    for request in store.takeRequests() {
-      guard let file = armedFile(request.path) else {
+    let waiting = Set(pendingRequests.values.map(\.file))
+
+    for (requestFile, request) in store.waitingRequests() where !waiting.contains(requestFile) {
+      guard let file = armedFile(request.path), let hash = registry.triggers[request.path]?.hash else {
         log.error("Run request for \(request.path, privacy: .public) ignored: not approved or edited since")
+        store.finishRequest(requestFile)
         continue
       }
 
-      // The request's file is gone already, so one made during a run is kept here until the run ends.
+      // A request an earlier agent tied to a version approved before this one never runs this one.
+      if let bound = request.hash, bound != hash {
+        skipRequest(requestFile, for: file.path)
+        continue
+      }
+
       guard !running.contains(file.path) else {
-        pendingRequests.insert(file.path)
+        // Requests made during one run start one run after it.
+        if pendingRequests[file.path] != nil {
+          store.finishRequest(requestFile)
+          continue
+        }
+
+        do {
+          try store.bindRequest(requestFile, to: hash)
+        } catch {
+          log.error("Run request \(requestFile.path, privacy: .public) not bound: \(error.localizedDescription, privacy: .public)")
+        }
+
+        pendingRequests[file.path] = (requestFile, hash)
         continue
       }
 
       start(file, cause: .request)
+      store.finishRequest(requestFile)
     }
 
     var watched: [String: TriggerFile] = [:]
@@ -219,15 +241,25 @@ actor Agent {
       running.remove(file.path)
       await notify(file, finished)
 
-      // A request made during the run starts now. The changes collected meanwhile wait for that run in turn.
-      if !running.contains(file.path), pendingRequests.remove(file.path) != nil {
-        guard let again = armedFile(file.path) else { return log.error("Run request for \(file.path, privacy: .public) ignored: not approved or edited since") }
+      // A request made during the run starts now, if the trigger still has the version approved when it came. The changes collected
+      // meanwhile wait for that run in turn.
+      if !running.contains(file.path), let pending = pendingRequests.removeValue(forKey: file.path) {
+        registry = store.readRegistry()
 
-        return start(again, cause: .request)
+        guard let again = armedFile(file.path), registry.triggers[file.path]?.hash == pending.hash else { return skipRequest(pending.file, for: file.path) }
+
+        start(again, cause: .request)
+        return store.finishRequest(pending.file)
       }
 
       startPendingChanges(file.path)
     }
+  }
+
+  /// Logs a skipped run for a request whose trigger was edited or approved again after it came, and drops the request.
+  private func skipRequest(_ requestFile: URL, for path: String) {
+    record(TriggerRun(cause: .request, started: .now, ended: .now, outcome: .skipped, summary: String(localized: .Agent.triggerRunRequestOutdated)), for: path)
+    store.finishRequest(requestFile)
   }
 
   private func record(_ run: TriggerRun, for path: String) {
