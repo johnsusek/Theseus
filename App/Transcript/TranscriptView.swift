@@ -58,7 +58,7 @@ final class TranscriptView: NSView {
     get { builder.level }
     set {
       builder.level = newValue
-      update(keepsPosition: true)
+      keepingPlace { update(keepsPosition: false) }
     }
   }
 
@@ -330,7 +330,7 @@ final class TranscriptView: NSView {
   /// Builds every turn again, so rows that name files catch up with files since deleted.
   func rebuild() {
     builder.discardCache()
-    update(keepsPosition: true)
+    keepingPlace { update(keepsPosition: false) }
   }
 
   /// Conversation > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
@@ -392,9 +392,30 @@ final class TranscriptView: NSView {
 
     self.fontSize = fontSize
     self.imageSize = imageSize
-    content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
-    text = TranscriptText()
-    update(keepsPosition: !scrollView.isPinned)
+
+    keepingPlace {
+      content.performEditingTransaction { storage.setAttributedString(NSAttributedString()) }
+      text = TranscriptText()
+      update(keepsPosition: false)
+    }
+  }
+
+  /// Runs a change to rows the reader did not click, such as every row rendered again. The end stays followed, or the line at
+  /// the top stays there, found again by its element since the text before it may change.
+  private func keepingPlace(_ change: () -> Void) {
+    guard !scrollView.isPinned else { return change() }
+
+    scrollView.keepingReadingLine(change, anchor: elementAnchor, find: elementOffset)
+  }
+
+  private func elementAnchor(_ offset: Int) -> (id: String, within: Int)? {
+    guard let element = text.element(at: offset), let range = text.range(of: element.id, in: textView.textStorage?.length ?? 0) else { return nil }
+
+    return (element.id, offset - range.location)
+  }
+
+  private func elementOffset(_ anchor: (id: String, within: Int)) -> Int? {
+    text.range(of: anchor.id, in: textView.textStorage?.length ?? 0).map { $0.location + min(anchor.within, max($0.length - 1, 0)) }
   }
 
   /// A bubble starts where its widest line ends at the column's edge, which moves when the column's width does, and tables wrap to fit it.
@@ -423,11 +444,7 @@ final class TranscriptView: NSView {
           }
         }
       }
-    } anchor: { offset in
-      text.element(at: offset).flatMap { element in text.range(of: element.id, in: storage.length).map { (id: element.id, within: offset - $0.location) } }
-    } find: { anchor in
-      text.range(of: anchor.id, in: storage.length).map { $0.location + min(anchor.within, max($0.length - 1, 0)) }
-    }
+    } anchor: { elementAnchor($0) } find: { elementOffset($0) }
 
     hoverCode()
   }
@@ -670,7 +687,6 @@ final class TranscriptView: NSView {
 
   /// Pins the view to the bottom again, for a prompt the user just sent.
   func followBottom() { scrollView.followBottom() }
-  var isPinned: Bool { scrollView.isPinned }
 
   /// Where an element's text is in the text view.
   private func frame(of id: String) -> CGRect? { text.range(of: id, in: textView.textStorage?.length ?? 0).flatMap { frame(of: $0) } }
