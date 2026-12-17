@@ -240,7 +240,7 @@ actor Agent {
     }
 
     do {
-      try store.writeRuns(Array(runs.suffix(TriggerRun.kept)), for: path)
+      try store.writeRuns(TriggerRun.trimmed(runs), for: path)
     } catch {
       log.error("Run log for \(path, privacy: .public) not written: \(error.localizedDescription, privacy: .public)")
     }

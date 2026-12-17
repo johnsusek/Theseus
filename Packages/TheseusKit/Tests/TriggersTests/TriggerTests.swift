@@ -104,6 +104,17 @@ import Triggers
     #expect(daily.due(approvedAt: date("2026-01-01 00:00"), runs: [], now: now, calendar: calendar) == date("2026-12-04 07:00"))
   }
 
+  @Test func trimmingKeepsTheRunTheScheduleCountsFrom() {
+    let once = Schedule.once(date("2026-12-04 09:00"))
+    let scheduled = TriggerRun(cause: .schedule, scheduledFor: date("2026-12-04 09:00"), started: date("2026-12-04 09:00"), outcome: .succeeded)
+    let manual = (0..<TriggerRun.kept).map { TriggerRun(cause: .request, started: date("2026-12-04 09:30").addingTimeInterval(Double($0)), outcome: .succeeded) }
+    let runs = TriggerRun.trimmed([scheduled] + manual)
+
+    #expect(runs.count == TriggerRun.kept + 1)
+    #expect(once.due(approvedAt: date("2026-12-01 00:00"), runs: runs, now: date("2026-12-04 10:00"), calendar: calendar) == nil)
+    #expect(TriggerRun.trimmed(Array(manual)).count == TriggerRun.kept)
+  }
+
   @Test func everyMinuteCatchesUpAWeekQuickly() {
     let minutely = Schedule.cron(Cron("* * * * *")!)
     let now = date("2026-12-04 10:00").addingTimeInterval(30)
