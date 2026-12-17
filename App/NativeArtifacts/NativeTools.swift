@@ -59,7 +59,7 @@ extension NativePage {
       let ref = try LivePage.ref(input["ref"])
       guard let value = input["value"] else { throw ToolFailure("form_input needs a value.") }
 
-      let text = value.string ?? value.number.map { $0 == $0.rounded() ? String(Int($0)) : String($0) } ?? value.bool.map(String.init) ?? ""
+      let text = value.formText
 
       return HostToolResult(try await acting {
         guard case .value(let held) = try await self.ask({ .setValue(request: $0, ref: ref, value: text) }) else { throw ToolFailure("The artifact answered with something else.") }

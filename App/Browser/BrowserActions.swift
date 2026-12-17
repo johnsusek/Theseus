@@ -187,7 +187,7 @@ extension LivePage {
   func setControl(_ ref: Int, to value: JSONValue) async throws -> String {
     let control = try await ask(["op": "inspect", "ref": ref])
     let kind = control["kind"]?.string ?? "other"
-    let text = value.string ?? value.number.map { $0 == $0.rounded() ? String(Int($0)) : String($0) } ?? value.bool.map(String.init) ?? ""
+    let text = value.formText
 
     switch kind {
     case "checkbox", "radio":
