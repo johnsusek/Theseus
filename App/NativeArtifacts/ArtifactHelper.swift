@@ -45,10 +45,11 @@ final class ArtifactHelper {
       throw error
     }
 
-    Task { [weak self] in
-      for await line in Self.lines(from: output.fileHandleForReading) { self?.received(line) }
+    // Holds the helper until its output ends, so `exited` always runs and unmaps the frame memory, even after its page let go of it.
+    Task { [self] in
+      for await line in Self.lines(from: output.fileHandleForReading) where !isStopping { received(line) }
 
-      self?.exited()
+      exited()
     }
 
     Task { [weak self] in
