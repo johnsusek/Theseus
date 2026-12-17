@@ -1,12 +1,13 @@
 import Foundation
 
 /// Line-based three-way merge, as `diff3` does it: the text with both sides' changes to `base`, or nil when they change the same or
-/// adjacent lines differently.
+/// adjacent lines differently. Lines compare as exact UTF-8 bytes with their terminators, so CRLF files split into lines and a change
+/// between canonically equivalent spellings still counts as a change.
 public func mergeText(base: String, ours: String, theirs: String) -> String? {
-  let baseLines = base.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-  let ourHunks = hunks(from: baseLines, to: ours)
-  let theirHunks = hunks(from: baseLines, to: theirs)
-  var merged: [String] = []
+  let baseLines = byteLines(base)
+  let ourHunks = hunks(from: baseLines, to: byteLines(ours))
+  let theirHunks = hunks(from: baseLines, to: byteLines(theirs))
+  var merged: [UInt8] = []
   var position = 0
   var ourIndex = 0
   var theirIndex = 0
@@ -30,23 +31,39 @@ public func mergeText(base: String, ours: String, theirs: String) -> String? {
       theirIndex += 1
     }
 
-    merged += baseLines[position..<hunk.range.lowerBound]
-    merged += hunk.lines
+    merged += baseLines[position..<hunk.range.lowerBound].joined()
+    merged += hunk.lines.joined()
     position = hunk.range.upperBound
   }
 
-  merged += baseLines[position...]
-  return merged.joined(separator: "\n")
+  merged += baseLines[position...].joined()
+  return String(decoding: merged, as: UTF8.self)
 }
 
 private struct LineHunk: Equatable {
   let range: Range<Int>
-  let lines: [String]
+  let lines: [[UInt8]]
 }
 
-/// The runs of `base` lines that `text` replaces, in order.
-private func hunks(from base: [String], to text: String) -> [LineHunk] {
-  let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+/// The UTF-8 bytes of each line, each ending with its own `\n` or `\r\n`; the last holds whatever follows the final newline.
+private func byteLines(_ text: String) -> [[UInt8]] {
+  var lines: [[UInt8]] = []
+  var line: [UInt8] = []
+
+  for byte in text.utf8 {
+    line.append(byte)
+    guard byte == 0x0A else { continue }
+
+    lines.append(line)
+    line = []
+  }
+
+  lines.append(line)
+  return lines
+}
+
+/// The runs of `base` lines that `lines` replaces, in order.
+private func hunks(from base: [[UInt8]], to lines: [[UInt8]]) -> [LineHunk] {
   let difference = lines.difference(from: base)
   var removed = Set<Int>()
   var inserted = Set<Int>()

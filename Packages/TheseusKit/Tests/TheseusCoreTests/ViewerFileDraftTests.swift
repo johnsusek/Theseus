@@ -136,6 +136,15 @@ struct ViewerFileDraftTests {
     #expect(mergeText(base: base, ours: "one\nmine\ntwo\nthree\nfour\n", theirs: "one\ntheirs\ntwo\nthree\nfour\n") == nil)
   }
 
+  @Test func mergesCRLFLinesAndKeepsAnEquivalentUnicodeEdit() throws {
+    let crlf = try #require(mergeText(base: "one\r\ntwo\r\nthree\r\nfour\r\n", ours: "ONE\r\ntwo\r\nthree\r\nfour\r\n", theirs: "one\r\ntwo\r\nthree\r\nFOUR\r\n"))
+    #expect(crlf.utf8.elementsEqual("ONE\r\ntwo\r\nthree\r\nFOUR\r\n".utf8))
+
+    let decomposed = "cafe\u{301}\ntwo\nthree\n"
+    let unicode = try #require(mergeText(base: "caf\u{E9}\ntwo\nthree\n", ours: decomposed, theirs: "caf\u{E9}\ntwo\nTHREE\n"))
+    #expect(unicode.utf8.elementsEqual("cafe\u{301}\ntwo\nTHREE\n".utf8))
+  }
+
   @Test func keepsBothVersionsWhenAnExternalWriteConflictsWithADraft() throws {
     try withFolder { folder in
       let file = folder.appending(path: "notes.txt")
