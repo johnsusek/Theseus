@@ -38,7 +38,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var quick: ProjectWindowController?
   var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
-  private let skillMenus = SkillsMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private(set) lazy var settings = SettingsWindowController(app: self)
   private var projectPanel: NSOpenPanel?
@@ -73,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, skillMenus: skillMenus, serverMenus: serverMenus)
+    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus)
   }
 
   /// Launch opens only the project windows that were open at quit.

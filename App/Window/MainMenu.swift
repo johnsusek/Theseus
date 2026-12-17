@@ -34,19 +34,17 @@ func frontConversation() -> ConversationController? {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, skillMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let session = NSMenu(title: String(localized: .menuConversation))
   let servers = NSMenu(title: String(localized: .menuProjectServers))
-  let skills = NSMenu(title: String(localized: .menuSkills))
   let window = NSMenu(title: String(localized: .menuWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
 
   recent.delegate = recentMenus
   session.delegate = sessionMenus
-  skills.delegate = skillMenus
   servers.delegate = serverMenus
 
   main.items = [
@@ -216,7 +214,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.menuProjectPauseAllTriggers, #selector(AppDelegate.togglePauseAllTriggers(_:)))
     ]),
     submenu(session),
-    submenu(skills),
     submenu(window),
     submenu(help)
   ]
