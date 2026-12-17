@@ -28,6 +28,8 @@ public struct TriggerFile: Equatable, Sendable {
   public var allow: [String]
   public var gate: String?
   public var notify: Bool
+  /// Lists each run's session among the project's conversations instead of only under the trigger.
+  public var listRuns: Bool
   public var prompt: String
   /// The project the run works in, the folder holding `.claude/triggers`.
   public var project: URL { URL(filePath: path).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent() }
@@ -51,6 +53,7 @@ public struct TriggerFile: Equatable, Sendable {
     permission-mode: dontAsk
     allow:
     notify: false
+    list-runs: false
     ---
 
 
@@ -109,15 +112,19 @@ public struct TriggerFile: Equatable, Sendable {
 
     guard modes.contains(mode) else { throw Problem.badValue(key: "permission-mode", value: mode) }
 
-    let notify = keys["notify"] ?? "false"
+    func flag(_ key: String) throws -> Bool {
+      let value = keys[key] ?? "false"
 
-    guard ["true", "false"].contains(notify) else { throw Problem.badValue(key: "notify", value: notify) }
+      guard ["true", "false"].contains(value) else { throw Problem.badValue(key: key, value: value) }
+
+      return value == "true"
+    }
 
     let fallbackName = URL(filePath: path).deletingPathExtension().lastPathComponent
     let allow = (keys["allow"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     let body = lines[(end + 1)...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
 
-    return TriggerFile(path: path, name: keys["name"].flatMap { $0.isEmpty ? nil : $0 } ?? fallbackName, event: event, model: keys["model"], effort: keys["effort"], permissionMode: mode, allow: allow, gate: keys["gate"], notify: notify == "true", prompt: body)
+    return TriggerFile(path: path, name: keys["name"].flatMap { $0.isEmpty ? nil : $0 } ?? fallbackName, event: event, model: keys["model"], effort: keys["effort"], permissionMode: mode, allow: allow, gate: keys["gate"], notify: try flag("notify"), listRuns: try flag("list-runs"), prompt: body)
   }
 }
 

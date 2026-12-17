@@ -30,6 +30,7 @@ import Triggers
       allow: Read, Edit(ledger/**)
       gate: scripts/has-news.sh
       notify: true
+      list-runs: true
       ---
 
       Write the briefing.
@@ -41,6 +42,7 @@ import Triggers
     #expect(file.allow == ["Read", "Edit(ledger/**)"])
     #expect(file.gate == "scripts/has-news.sh")
     #expect(file.notify)
+    #expect(file.listRuns)
     #expect(file.permissionMode == "dontAsk")
     #expect(file.prompt == "Write the briefing.")
     #expect(file.project.path == "/Users/someone/Code/App")

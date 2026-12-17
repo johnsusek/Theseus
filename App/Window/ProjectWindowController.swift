@@ -654,7 +654,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   private var conversationRoots: [Session] {
     let triggers = app.triggers.items(in: app.files(in: project))
-    let runSessions = Set(triggers.flatMap { $0.runs.compactMap(\.session) })
+    let runSessions = Set(triggers.filter { $0.file?.listRuns != true }.flatMap { $0.runs.compactMap(\.session) })
     let roots = app.workspace.projects.first { $0.path.standardizedFileURL.path == project.path }?.rootSessions ?? []
     return roots.filter { !runSessions.contains($0.id) }
   }
