@@ -97,6 +97,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       takeShortcode()
       showPicks()
     }
+    content.prompt.onAttachmentsChange = { [unowned self] attachments in Drafts.setAttachments(attachments, for: draftId) }
     content.transcript.onDecision = { [unowned self] request, decision in session?.live?.respond(to: request, with: decision) }
     wire(content.transcript)
     content.transcript.onReply = { [unowned self] text in send(text) }
@@ -138,6 +139,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     content.prompt.draft = Drafts.text(for: draftId)
+    content.prompt.attachments = Drafts.attachments(for: draftId)
   }
 
   /// Links, file rows and page cards in this conversation's transcript, or in the Activity panel while it lists this conversation,

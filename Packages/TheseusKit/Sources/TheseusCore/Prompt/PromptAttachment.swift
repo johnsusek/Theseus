@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 
 /// A file, image or long text dropped or pasted into a draft, shown as a tile above the text until it is sent.
 /// Images, PDFs and pasted text go to Claude as content; any other file goes as its path.
-public struct PromptAttachment: Equatable {
-  public enum Content: Equatable {
+public struct PromptAttachment: Equatable, Codable {
+  public enum Content: Equatable, Codable {
     case image(Data, mediaType: String)
     case pdf(Data)
     case path

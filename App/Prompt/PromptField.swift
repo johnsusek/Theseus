@@ -12,6 +12,7 @@ final class PromptField: NSView {
   var onSend: () -> Void = {}
   var onStop: () -> Void = {}
   var onDraftChange: (String) -> Void = { _ in }
+  var onAttachmentsChange: ([PromptAttachment]) -> Void = { _ in }
   /// Tab in an empty draft moves into a question Claude asked. Returns whether it did.
   var onTabOut: () -> Bool = { false }
   static let cornerRadius = 20.0
@@ -45,6 +46,7 @@ final class PromptField: NSView {
       textAtTop.isActive = newValue.isEmpty
       fitHeight()
       updateSend()
+      onAttachmentsChange(newValue)
     }
   }
 
