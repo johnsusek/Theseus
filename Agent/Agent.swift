@@ -26,8 +26,9 @@ actor Agent {
 
   init(store: TriggerStore) { self.store = store }
 
-  /// Nanoseconds the Mac has slept since boot: the continuous clock counts sleep, the uptime clock does not.
-  private static func slept() -> UInt64 { clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
+  /// Nanoseconds the Mac has slept since boot: the continuous clock counts sleep, the uptime clock does not. Signed, since the two clocks
+  /// are read separately and two estimates moments apart can step backward.
+  private static func slept() -> Int64 { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) - Int64(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) }
 
   /// Whether the Mac has been awake for a minute. A dark wake (Power Nap, network upkeep) lasts seconds and the Mac sleeps again
   /// under any run started in it, so scheduled runs wait for a real wake.
