@@ -159,6 +159,12 @@ final class ViewerLivePages {
     }
   }
 
+  func close(_ page: LivePage) {
+    guard pages.remove(page) else { return }
+
+    viewer.viewController.remove(page)
+  }
+
   func close(for id: String? = nil) {
     pages.removeAll(for: id, beforeRemoving: viewer.viewController.remove)
   }

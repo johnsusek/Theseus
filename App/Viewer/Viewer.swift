@@ -745,8 +745,15 @@ final class Viewer: NSObject {
     if !isPinned(id) { tabs.discard(id) }
   }
 
-  /// Closes a live page's tab, as a tool or the page itself asks.
-  func close(_ page: LivePage) { closeTab(page.itemId) }
+  /// Closes a live page, as a tool or the page itself asks. Pages on one site share a tab, which closes only with the last of them.
+  func close(_ page: LivePage) {
+    guard livePages.loaded.contains(where: { $0 !== page && $0.itemId == page.itemId }) else { return closeTab(page.itemId) }
+
+    let wasShown = page === shownPage
+    livePages.close(page)
+
+    if wasShown, let next = livePages.mostRecent(for: page.itemId) { bring(next) } else { refresh() }
+  }
 
   /// The conversation is closing. A blank conversation that is discarded takes what was opened with it.
   func close(discarding: Bool) {
