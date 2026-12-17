@@ -147,11 +147,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       app.showConversation(session, in: self)
     }
     container.triggers.commandTarget = self
+    container.triggerItems = { [weak self] in
+      guard let self else { return [] }
+
+      return app.triggers.items(in: app.files(in: project))
+    }
     container.refreshTriggers = { [weak self, weak container] in
       guard let self, let container else { return }
 
-      let triggers = app.triggers.items(in: app.files(in: project))
-      container.triggers.show(triggers, agentOn: app.triggers.agentStatus == .enabled)
+      container.triggers.show(container.triggerItems(), agentOn: app.triggers.agentStatus == .enabled)
     }
     container.search.run = searchRun
     container.files.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }

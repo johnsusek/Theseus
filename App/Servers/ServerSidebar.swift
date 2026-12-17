@@ -14,7 +14,7 @@ private final class ServerItem {
 /// and starts anything else; the context menu has the rest.
 final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, LinkSource {
   let outline = ReturnOutlineView()
-  private unowned let servers: WindowServers
+  unowned let servers: WindowServers
   private let pins: LinkStore
   private let empty = NSTextField(labelWithString: String(localized: .sidebarRunNone))
   private let problem = NSButton(title: String(localized: .serverProblemMenu), target: nil, action: nil)

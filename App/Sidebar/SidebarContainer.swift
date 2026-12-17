@@ -88,6 +88,10 @@ final class SidebarContainer: NSViewController {
   let commands: SessionListCommands
   private(set) var kind = SidebarKind(rawValue: UserDefaults.standard.integer(forKey: SidebarContainer.kindKey)) ?? .sessions
   var refreshTriggers: () -> Void = {}
+  /// Setting it after the view loads starts following, since the placeholder read nothing to observe.
+  var triggerItems: () -> [TriggerItem] = { [] } {
+    didSet { if isViewLoaded { keepCurrent(self) { $0.followTriggers() } } }
+  }
   var onVisibleKindChange: (SidebarKind?) -> Void = { _ in }
   private var isShown = false
   private var activation: SidebarActivation?
@@ -161,6 +165,36 @@ final class SidebarContainer: NSViewController {
     ])
     showKind()
     keepCurrent(self) { $0.followFilterBar() }
+    keepCurrent(self) { $0.followServers() }
+    keepCurrent(self) { $0.followFiles() }
+    keepCurrent(self) { $0.followTriggers() }
+  }
+
+  /// Draws `kind`'s segment symbol, filled and tinted as given; no color keeps the plain template look.
+  private func mark(_ kind: SidebarKind, filled: Bool, color: NSColor?) {
+    var image = NSImage(systemSymbolName: filled ? kind.symbol + ".fill" : kind.symbol, accessibilityDescription: kind.title)
+
+    if let color { image = image?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [color])) }
+
+    picker.setImage(image, forSegment: kind.rawValue)
+  }
+
+  /// Run is green while the project has servers or tasks, filled while one is running.
+  private func followServers() {
+    let entries = servers.servers.entries
+    mark(.run, filled: entries.contains(where: \.isRunning), color: entries.isEmpty ? nil : .systemGreen)
+  }
+
+  /// Files is filled teal while git has any change in the project.
+  private func followFiles() {
+    let changed = !files.git.paths.isEmpty
+    mark(.files, filled: changed, color: changed ? .systemTeal : nil)
+  }
+
+  /// Triggers is yellow while the project has any, filled while one is approved and on a schedule.
+  private func followTriggers() {
+    let items = triggerItems()
+    mark(.triggers, filled: items.contains { $0.state == .approved && $0.next != nil }, color: items.isEmpty ? nil : .systemYellow)
   }
 
   private func list(for kind: SidebarKind) -> NSViewController {
