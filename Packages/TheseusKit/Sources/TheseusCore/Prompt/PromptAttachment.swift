@@ -106,6 +106,13 @@ public struct PromptAttachment: Equatable, Codable {
     return CGImageDestinationFinalize(destination) ? data as Data : nil
   }
 
+  /// `existing` with `new` after it, leaving out a file already attached or named twice in `new`. Pastes, which have no file, all stay.
+  public static func adding(_ new: [PromptAttachment], to existing: [PromptAttachment]) -> [PromptAttachment] {
+    var seen = Set(existing.compactMap { $0.url?.standardizedFileURL })
+
+    return existing + new.filter { item in item.url.map { seen.insert($0.standardizedFileURL).inserted } ?? true }
+  }
+
   /// What a draft and its attachments send: images and PDFs as blocks ahead of the text, other files' paths on the text's first line,
   /// pasted text as blocks after it.
   public static func blocks(text: String, attachments: [PromptAttachment], base: URL?) -> [InputBlock] {
