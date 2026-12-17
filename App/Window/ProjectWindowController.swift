@@ -750,18 +750,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     chrome?.showViewerLayout()
   }
 
-  private static var styleMask: NSWindow.StyleMask {
-    let mask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
-    return ProjectSplitController.hasFullHeightSidebar ? mask.union(.fullSizeContentView) : mask
-  }
+  /// The content runs under the toolbar, which draws the scroll edge effect over whatever scrolls beneath it.
+  private static let styleMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
 
-  /// View > Full-Height Sidebar: the window's content runs under the toolbar only while the sidebar runs full height.
+  /// View > Full-Height Sidebar.
   func applySidebarLayout() {
-    guard !isQuick, let window, let chrome else { return }
+    guard !isQuick, let chrome else { return }
 
-    let frame = window.frame
-    window.styleMask = Self.styleMask
-    window.setFrame(frame, display: true)
     split.layOutSidebar()
     chrome.installToolbar()
   }

@@ -14,6 +14,9 @@ final class JumpBar: NSSplitViewItemAccessoryViewController {
     super.init(nibName: nibName, bundle: bundle)
     // The standard insets add a gap above the bar, so its label sits low.
     automaticallyAppliesContentInsets = false
+
+    // Soft, so the toolbar's fade runs on through the bar instead of stopping at its edge.
+    if #available(macOS 26.1, *) { preferredScrollEdgeEffectStyle = .soft }
   }
 
   @available(*, unavailable)
@@ -50,23 +53,15 @@ final class JumpBar: NSSplitViewItemAccessoryViewController {
     row.addSubview(chevron, positioned: .below, relativeTo: project)
     project.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
     NotificationCenter.default.addObserver(self, selector: #selector(projectMenuClosed), name: NSMenu.didEndTrackingNotification, object: project.menu)
-    let separator = NSBox()
-    separator.boxType = .separator
+    row.translatesAutoresizingMaskIntoConstraints = false
     let bar = NSView()
-
-    for view in [row, separator] {
-      view.translatesAutoresizingMaskIntoConstraints = false
-      bar.addSubview(view)
-    }
+    bar.addSubview(row)
 
     NSLayoutConstraint.activate([
       bar.heightAnchor.constraint(equalToConstant: 28),
       row.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 4),
       row.trailingAnchor.constraint(lessThanOrEqualTo: bar.trailingAnchor, constant: -8),
-      row.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
-      separator.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
-      separator.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
-      separator.bottomAnchor.constraint(equalTo: bar.bottomAnchor)
+      row.centerYAnchor.constraint(equalTo: bar.centerYAnchor)
     ])
     view = bar
   }

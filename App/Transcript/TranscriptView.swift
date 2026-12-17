@@ -215,7 +215,8 @@ final class TranscriptView: NSView {
     spinner.isHidden = true
     spinner.translatesAutoresizingMaskIntoConstraints = false
     addSubview(spinner)
-    NSLayoutConstraint.activate([spinner.centerXAnchor.constraint(equalTo: centerXAnchor), spinner.centerYAnchor.constraint(equalTo: centerYAnchor)])
+    // Tied to the safe area, the spinner centers below the toolbar and a change to the safe area runs `layout()`, which sets the top inset.
+    NSLayoutConstraint.activate([spinner.centerXAnchor.constraint(equalTo: centerXAnchor), spinner.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor)])
 
     NotificationCenter.default.addObserver(self, selector: #selector(fellBack), name: NSTextView.willSwitchToNSLayoutManagerNotification, object: textView)
   }
@@ -224,12 +225,13 @@ final class TranscriptView: NSView {
   required init?(coder: NSCoder) { fatalError("TranscriptView is built in code") }
 
   /// The text sits in a centered column at most `TranscriptStyle.columnWidth` wide, at least `TranscriptStyle.columnMargin` from the edges of what a legacy scroller leaves.
-  /// Its first item starts `topGap` below the toolbar, while the scroller still reaches the toolbar.
+  /// The view runs under the toolbar; its first item starts `topGap` below it, while the scroller still reaches it.
   override func layout() {
     super.layout()
+    let top = safeAreaInsets.top + Self.topGap
 
-    if scrollView.contentInsets.top != Self.topGap {
-      scrollView.contentInsets.top = Self.topGap
+    if scrollView.contentInsets.top != top {
+      scrollView.contentInsets.top = top
       scrollView.scrollerInsets.top = -Self.topGap
     }
 

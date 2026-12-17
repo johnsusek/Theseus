@@ -14,12 +14,12 @@ final class ActivitySplit: NSSplitViewController {
     let conversation = NSViewController()
     conversation.view = holder
     conversationItem = NSSplitViewItem(viewController: conversation)
-    panelItem = NSSplitViewItem(inspectorWithViewController: panel)
+    panelItem = NSSplitViewItem(viewController: panel)
     super.init(nibName: nil, bundle: nil)
     conversationItem.minimumThickness = Self.conversationMinimum
     panelItem.minimumThickness = 420
-    // An inspector item defaults to a fixed 270 points.
-    panelItem.maximumThickness = NSSplitViewItem.unspecifiedDimension
+    // Keeps its width as the window resizes, which goes to the conversation.
+    panelItem.holdingPriority = .defaultLow + 10
     panelItem.canCollapse = true
     panelItem.canCollapseFromWindowResize = true
     panelItem.isCollapsed = true

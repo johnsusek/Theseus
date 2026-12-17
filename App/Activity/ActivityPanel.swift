@@ -8,8 +8,6 @@ final class ActivityPanel: NSViewController {
   /// The conversation listed, which the transcript's clicks go to.
   private(set) weak var conversation: ConversationController?
   private let empty = NSTextField(labelWithString: String(localized: .activityEmpty))
-  /// Whether the list sat at its end as the split view took it out to rearrange, which loses the place.
-  private var wasPinned = true
 
   override func loadView() {
     transcript.scope = .activity
@@ -29,7 +27,7 @@ final class ActivityPanel: NSViewController {
     }
 
     NSLayoutConstraint.activate([
-      transcript.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor),
+      transcript.topAnchor.constraint(equalTo: root.topAnchor),
       transcript.bottomAnchor.constraint(equalTo: root.bottomAnchor),
       transcript.leadingAnchor.constraint(equalTo: root.leadingAnchor),
       transcript.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -38,17 +36,6 @@ final class ActivityPanel: NSViewController {
       empty.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16)
     ])
     view = root
-  }
-
-  override func viewWillDisappear() {
-    super.viewWillDisappear()
-    wasPinned = transcript.isPinned
-  }
-
-  override func viewDidAppear() {
-    super.viewDidAppear()
-
-    if wasPinned { transcript.followBottom() }
   }
 
   /// Turns to `conversation`, with no rows until `show` lists them. The conversation listed until now keeps its open rows and the
@@ -77,7 +64,6 @@ final class ActivityPanel: NSViewController {
   func suspend() {
     conversation?.activityPlace = transcript.takePlace()
     conversation = nil
-    wasPinned = false
   }
 
   /// Picks up files deleted since the rows were built.
