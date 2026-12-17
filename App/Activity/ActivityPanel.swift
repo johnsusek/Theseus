@@ -50,10 +50,12 @@ final class ActivityPanel: NSViewController {
   }
 
   /// Lists what `conversation` did. Another conversation than the last starts with its rows closed as they open by default, at its end.
+  /// A list that was empty also moves to its end.
   func show(_ input: TranscriptInput, projectName: String, from conversation: ConversationController) {
     loadViewIfNeeded()
 
     let isNew = conversation !== self.conversation
+    let wasEmpty = transcript.isEmpty
 
     if isNew {
       self.conversation = conversation
@@ -64,8 +66,9 @@ final class ActivityPanel: NSViewController {
     transcript.show(TranscriptInput(transcript: input.transcript, folder: input.folder, attachedPaths: input.attachedPaths), requests: [], projectName: projectName)
     empty.isHidden = !transcript.isEmpty
 
-    // The panel may have just opened, so its text is laid out at its new size before the end is found.
-    if isNew {
+    // The panel may have just opened, so its text is laid out at its new size before the end is found. A conversation's history
+    // arrives after it is shown empty, and its rows then need the same.
+    if isNew || wasEmpty && !transcript.isEmpty {
       view.layoutSubtreeIfNeeded()
       transcript.followBottom()
     }
