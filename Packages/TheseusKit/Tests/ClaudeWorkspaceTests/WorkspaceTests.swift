@@ -506,6 +506,30 @@ struct WorkspaceTests {
     #expect(try Data(contentsOf: recordsURL) == original)
   }
 
+  @Test func failedRenameNeverReachesDiskLater() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    try writeTranscript("b", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let first = try #require(workspace.session("a"))
+    let second = try #require(workspace.session("b"))
+
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    try Data().write(to: recordsDirectory)
+    #expect(throws: (any Error).self) { try workspace.rename(first, to: "Mine") }
+    #expect(first.appTitle == nil)
+
+    try FileManager.default.removeItem(at: recordsDirectory)
+    try workspace.setPinned(second, true)
+
+    let reloaded = try makeWorkspace()
+    try await reloaded.reload()
+    #expect(reloaded.session("a")?.appTitle == nil)
+    #expect(reloaded.session("b")?.isPinned == true)
+  }
+
   @Test func subsessionLinksToParentAndRuns() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let repo = root.appending(path: "repo")

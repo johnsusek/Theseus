@@ -121,8 +121,12 @@ public final class Workspace {
     let kept = records.filter { onDisk.contains($0.key) || seen.contains($0.key) || added.contains($0.key) || sessionsById[$0.key]?.live != nil }
 
     if unlisted.isEmpty, recordsError == nil, kept.count < records.count {
-      records = kept
-      try save()
+      do {
+        try save(kept)
+        records = kept
+      } catch {
+        log.error("Records not pruned: \(error.localizedDescription, privacy: .public)")
+      }
     }
 
     rebuild()
@@ -161,16 +165,7 @@ public final class Workspace {
     var options = launchOptions(for: session, configure)
     options.sessionId = session.id
 
-    if parent != nil || settings != SessionSettings() {
-      records[session.id] = Record(parentId: parent?.id, settings: settings)
-
-      do {
-        try save()
-      } catch {
-        records[session.id] = nil
-        throw error
-      }
-    }
+    if parent != nil || settings != SessionSettings() { try updateRecord(session.id) { $0 = Record(parentId: parent?.id, settings: settings) } }
 
     session.live = makeLive(options, session)
     session.historyLoad = Task {}
@@ -450,9 +445,9 @@ public final class Workspace {
   public func markRead(_ session: Session) throws {
     guard session.isUnread else { return }
 
-    session.readAt = .now
-    records[session.id, default: Record()].readAt = session.readAt
-    try save()
+    let now = Date.now
+    try updateRecord(session.id) { $0.readAt = now }
+    session.readAt = now
   }
 
   /// Reads the transcript into the session, leaving its last turn open while another process is busy with it.
@@ -498,28 +493,34 @@ public final class Workspace {
 
   /// Sets the app's title for a session; nil falls back to the CLI's.
   public func rename(_ session: Session, to title: String?) throws {
-    records[session.id, default: Record()].title = title
+    try updateRecord(session.id) { $0.title = title }
     session.appTitle = title
-    try save()
   }
 
   /// Changes the settings a conversation's next launch passes, for one with no process running.
   public func changeSettings(of session: Session, _ change: (inout SessionSettings) -> Void) throws {
-    change(&session.settings)
-    records[session.id, default: Record()].settings = session.settings
-    try save()
+    var settings = session.settings
+    change(&settings)
+    try updateRecord(session.id) { $0.settings = settings }
+    session.settings = settings
   }
 
   public func setArchived(_ session: Session, _ isArchived: Bool) throws {
-    records[session.id, default: Record()].isArchived = isArchived
+    try updateRecord(session.id) { $0.isArchived = isArchived }
     session.isArchived = isArchived
-    try save()
   }
 
   public func setPinned(_ session: Session, _ isPinned: Bool) throws {
-    records[session.id, default: Record()].isPinned = isPinned
+    try updateRecord(session.id) { $0.isPinned = isPinned }
     session.isPinned = isPinned
-    try save()
+  }
+
+  /// Saves the records with one changed, and keeps the change only once the save succeeds, so a failed save never reaches disk later.
+  private func updateRecord(_ id: String, _ change: (inout Record) -> Void) throws {
+    var proposed = records
+    change(&proposed[id, default: Record()])
+    try save(proposed)
+    records = proposed
   }
 
   /// `--resume` restores none of the session's settings, so every launch passes them again.
@@ -556,9 +557,10 @@ public final class Workspace {
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
       guard let self, sessionsById[session.id] != nil else { return }
 
-      records[session.id, default: Record()].settings = session.settings
-      records[session.id, default: Record()].turnEndedAt = session.turnEndedAt
-      try save()
+      try updateRecord(session.id) { record in
+        record.settings = session.settings
+        record.turnEndedAt = session.turnEndedAt
+      }
     }
 
     live.onExit = { [weak self] session in
@@ -571,7 +573,12 @@ public final class Workspace {
   private func forget(_ session: Session) throws {
     sessionsById[session.id] = nil
     rebuild()
-    if records.removeValue(forKey: session.id) != nil { try save() }
+    guard records[session.id] != nil else { return }
+
+    var kept = records
+    kept[session.id] = nil
+    try save(kept)
+    records = kept
   }
 
   /// Files every session under its project, applies records and links subsessions to their parents.
@@ -627,13 +634,13 @@ public final class Workspace {
 
   private static func same<Item: Identifiable>(_ lhs: [Item], _ rhs: [Item]) -> Bool { lhs.count == rhs.count && Set(lhs.map(\.id)) == Set(rhs.map(\.id)) }
 
-  private func save() throws {
+  private func save(_ proposed: [String: Record]) throws {
     if let recordsError { throw recordsError }
 
     try FileManager.default.createDirectory(at: recordsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(records).write(to: recordsURL, options: .atomic)
+    try encoder.encode(proposed).write(to: recordsURL, options: .atomic)
   }
 
   /// The folder name the desktop app gives a session started on "This computer": `scratch-2026-11-26-0b4522`.
