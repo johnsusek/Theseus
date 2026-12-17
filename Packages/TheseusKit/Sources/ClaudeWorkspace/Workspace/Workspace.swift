@@ -558,18 +558,24 @@ public final class Workspace {
     try changeFolders(of: project) { $0.removeAll { $0.id == id } }
   }
 
-  /// Files `sessions` in the folder `id`, or takes them out of their folder when nil.
+  /// Files `sessions` in the folder `id`, unpinning them so they list in it, or takes them out of their folder when nil.
   public func setFolder(_ id: String?, for sessions: [Session]) throws {
     guard !sessions.isEmpty else { return }
 
     var proposed = records
 
-    for session in sessions { proposed[session.id, default: Record()].folderId = id }
+    for session in sessions {
+      proposed[session.id, default: Record()].folderId = id
+      if id != nil { proposed[session.id, default: Record()].isPinned = false }
+    }
 
     try save(proposed)
     records = proposed
 
-    for session in sessions { session.folderId = id }
+    for session in sessions {
+      session.folderId = id
+      if id != nil { session.isPinned = false }
+    }
   }
 
   private func changeFolders(of project: Project, _ change: (inout [SessionFolder]) -> Void) throws {

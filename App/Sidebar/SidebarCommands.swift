@@ -283,14 +283,18 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     guard !moving.isEmpty else { return }
 
-    restoreFolders(moving.map { ($0, folderId) })
+    restoreFolders(moving.map { ($0, folderId, folderId == nil && $0.isPinned) })
   }
 
-  private func restoreFolders(_ moves: [(Session, String?)]) {
-    let before = moves.map { ($0.0, $0.0.folderId) }
+  /// Puts each session in its folder and pins it back when `isPinned`, since filing unpins.
+  private func restoreFolders(_ moves: [(Session, String?, Bool)]) {
+    let before = moves.map { ($0.0, $0.0.folderId, $0.0.isPinned) }
 
     perform(String(localized: .sidebarFolderFailed)) {
-      for (session, folderId) in moves { try app.workspace.setFolder(folderId, for: [session]) }
+      for (session, folderId, isPinned) in moves {
+        try app.workspace.setFolder(folderId, for: [session])
+        if isPinned != session.isPinned { try app.workspace.setPinned(session, isPinned) }
+      }
     }
 
     guard let undo = window?.undoManager else { return }
