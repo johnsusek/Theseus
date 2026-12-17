@@ -2,7 +2,7 @@ import ClaudeWorkspace
 import Foundation
 
 /// Reads which processes have sessions open whenever a registration or a transcript changes, or a registered process quits, since a
-/// crashed process leaves its registration behind.
+/// crashed process leaves its registration behind. A transcript no process registered for is picked up too.
 @MainActor
 public func followOwners(_ workspace: Workspace) async {
   let (changes, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
@@ -21,6 +21,7 @@ public func followOwners(_ workspace: Workspace) async {
       let registrations = await SessionRegistration.read(in: workspace.sessionsDirectory)
       let (remaining, cutOff) = await OrphanRecovery.recover(registrations)
       await workspace.reconcileOwners(remaining, cutOff: cutOff)
+      await workspace.discoverTranscripts()
 
       let pids = Set(workspace.projects.flatMap(\.sessions).compactMap(\.owner?.pid))
 

@@ -46,6 +46,8 @@ struct TranscriptSummary: Sendable {
   }
 
   private static let chunkSize = 65_536
+  /// How far back from the end a summary reads at most.
+  private static let tailLimit: UInt64 = 4 << 20
 
   /// Nil for a transcript with no message yet, which has no working directory to file it under. A subagent's transcript is all
   /// sidechain lines, and its first line is its prompt.
@@ -79,14 +81,27 @@ struct TranscriptSummary: Sendable {
       return Array(lines.dropFirst().reversed())
     }
 
-    let first = try readLines()
-    let lines = first.compactMap { data -> (data: Data, line: TailLine)? in
-      do {
-        return (data: data, line: try decoder.decode(TailLine.self, from: data))
-      } catch {
-        return nil
-      }
+    // A long last reply can fill a whole chunk, so chunks are read back until the tail holds the last turn's prompt and the
+    // `last-prompt` line, or a subagent's last reply, up to `tailLimit`.
+    let end = offset
+    var lines: [(data: Data, line: TailLine)] = []
+
+    func isComplete() -> Bool {
+      if isAgent { return lines.contains { $0.line.type == "assistant" } }
+
+      let opensTurn = lines.contains { $0.line.type == "user" && $0.line.isSidechain != true && ($0.line.turnPosition != nil || $0.line.origin != nil) }
+      return opensTurn && lines.contains { $0.line.type == "last-prompt" }
     }
+
+    repeat {
+      lines += try readLines().compactMap { data -> (data: Data, line: TailLine)? in
+        do {
+          return (data: data, line: try decoder.decode(TailLine.self, from: data))
+        } catch {
+          return nil
+        }
+      }
+    } while offset > 0 && end - offset < tailLimit && !isComplete()
 
     let tail = lines.map(\.line)
     // The closing comes from the last turn only, so a turn stopped before any reply does not show the previous turn's answer.

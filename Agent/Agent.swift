@@ -240,7 +240,7 @@ actor Agent {
     }
 
     do {
-      try store.writeRuns(Array(runs.suffix(TriggerRun.kept)), for: path)
+      try store.writeRuns(TriggerRun.trimmed(runs), for: path)
     } catch {
       log.error("Run log for \(path, privacy: .public) not written: \(error.localizedDescription, privacy: .public)")
     }
@@ -292,19 +292,25 @@ actor Agent {
 
     do {
       let result = try await runProcess(claude, arguments, environment: environment, directory: file.project)
-      var reply: [String: Any]?
+      let errors = result.errors.trimmingCharacters(in: .whitespacesAndNewlines)
+      let reply: [String: Any]
 
       do {
-        reply = try JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: Any]
+        guard let object = try JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: Any] else { throw CocoaError(.propertyListReadCorrupt) }
+
+        reply = object
       } catch {
-        reply = nil
+        // Without a result there is no telling what the run did, so it counts as failed whatever the exit status.
+        run.outcome = .failed
+        run.summary = String(localized: .Agent.triggerRunUnreadableResult(error: error.localizedDescription)) + (errors.isEmpty ? "" : "\n" + errors)
+        return run
       }
 
-      run.session = reply?["session_id"] as? String
-      run.summary = (reply?["result"] as? String) ?? result.errors.trimmingCharacters(in: .whitespacesAndNewlines)
-      let denials = (reply?["permission_denials"] as? [Any])?.count ?? 0
+      run.session = reply["session_id"] as? String
+      run.summary = (reply["result"] as? String) ?? errors
+      let denials = (reply["permission_denials"] as? [Any])?.count ?? 0
 
-      if result.status != 0 || reply?["is_error"] as? Bool == true {
+      if result.status != 0 || reply["is_error"] as? Bool == true {
         run.outcome = .failed
       } else {
         run.outcome = denials > 0 ? .blocked : .succeeded

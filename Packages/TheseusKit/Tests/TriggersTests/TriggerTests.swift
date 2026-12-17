@@ -67,6 +67,9 @@ import Triggers
 
   @Test func compilesEveryToCron() throws {
     #expect(try Schedule(["every": "hour", "at": ":15"]) == .cron(Cron("15 * * * *")!))
+    #expect(try Schedule(["every": "hour"]) == .cron(Cron("0 * * * *")!))
+    #expect(throws: TriggerFile.Problem.self) { try Schedule(["every": "hour", "at": "oops"]) }
+    #expect(throws: TriggerFile.Problem.self) { try Schedule(["every": "hour", "at": ":xx"]) }
     #expect(try Schedule(["every": "day", "at": "6:05"]) == .cron(Cron("5 6 * * *")!))
     #expect(try Schedule(["every": "week", "at": "9:00", "day": "Friday"]) == .cron(Cron("0 9 * * 5")!))
     #expect(throws: TriggerFile.Problem.badValue(key: "day", value: "someday")) { try Schedule(["every": "week", "at": "9:00", "day": "someday"]) }
@@ -102,6 +105,28 @@ import Triggers
     #expect(daily.due(approvedAt: date("2026-12-04 08:00"), runs: [], now: now, calendar: calendar) == nil)
     // Nothing older than seven days is caught up.
     #expect(daily.due(approvedAt: date("2026-01-01 00:00"), runs: [], now: now, calendar: calendar) == date("2026-12-04 07:00"))
+  }
+
+  @Test func trimmingKeepsTheRunTheScheduleCountsFrom() {
+    let once = Schedule.once(date("2026-12-04 09:00"))
+    let scheduled = TriggerRun(cause: .schedule, scheduledFor: date("2026-12-04 09:00"), started: date("2026-12-04 09:00"), outcome: .succeeded)
+    let manual = (0..<TriggerRun.kept).map { TriggerRun(cause: .request, started: date("2026-12-04 09:30").addingTimeInterval(Double($0)), outcome: .succeeded) }
+    let runs = TriggerRun.trimmed([scheduled] + manual)
+
+    #expect(runs.count == TriggerRun.kept + 1)
+    #expect(once.due(approvedAt: date("2026-12-01 00:00"), runs: runs, now: date("2026-12-04 10:00"), calendar: calendar) == nil)
+    #expect(TriggerRun.trimmed(Array(manual)).count == TriggerRun.kept)
+  }
+
+  @Test func everyMinuteCatchesUpAWeekQuickly() {
+    let minutely = Schedule.cron(Cron("* * * * *")!)
+    let now = date("2026-12-04 10:00").addingTimeInterval(30)
+    let started = ContinuousClock.now
+
+    #expect(minutely.due(approvedAt: date("2026-11-01 00:00"), runs: [], now: now, calendar: calendar) == date("2026-12-04 10:00"))
+    #expect(ContinuousClock.now - started < .seconds(1))
+    #expect(Schedule.cron(Cron("0 7 * * *")!).latestDue(after: date("2026-12-04 07:00"), upTo: date("2026-12-04 10:00"), calendar: calendar) == nil)
+    #expect(Schedule.cron(Cron("30 9 * * 1-5")!).latestDue(after: date("2026-12-04 07:00"), upTo: date("2026-12-07 09:00"), calendar: calendar) == date("2026-12-04 09:30"))
   }
 
   @Test func onceFiresOnlyOnce() {

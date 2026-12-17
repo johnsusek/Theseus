@@ -11,6 +11,9 @@ public final class Workspace {
   public private(set) var projects: [Project] = []
   /// Transcripts that failed to read, and project folders that failed to list, on the last `reload`.
   public private(set) var unreadable: [URL] = []
+  /// Why `records.json` failed to decode on the last `reload`. While set, nothing writes the file, so the records in it survive for the
+  /// user to repair.
+  public private(set) var recordsError: (any Error)?
   /// The account's plan limits, as the live session that read them last reported.
   public private(set) var planUsage: PlanUsage?
 
@@ -47,6 +50,8 @@ public final class Workspace {
   /// Sessions whose process stopped since subagents were last read. They are read once more, since the CLI marks its last agents
   /// finished as it exits.
   @ObservationIgnored private var stoppedSinceAgentRead: Set<String> = []
+  /// Each project folder's date when `discoverTranscripts` last listed it.
+  @ObservationIgnored private var folderStamps: [URL: Date] = [:]
 
   private struct Record: Codable {
     var parentId: String?
@@ -85,8 +90,16 @@ public final class Workspace {
 
   /// Rescans the transcripts and reloads `records.json` and `folders.json`. Session objects keep their identity across reloads.
   public func reload() async throws {
-    records = FileManager.default.fileExists(atPath: recordsURL.path) ? try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: recordsURL)) : [:]
+    do {
+      records = FileManager.default.fileExists(atPath: recordsURL.path) ? try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: recordsURL)) : [:]
+      recordsError = nil
+    } catch {
+      log.error("Records not read, saving is off: \(error.localizedDescription, privacy: .public)")
+      recordsError = error
+    }
+
     folders = FileManager.default.fileExists(atPath: foldersURL.path) ? try JSONDecoder().decode([String: [SessionFolder]].self, from: Data(contentsOf: foldersURL)) : [:]
+
     let known = Set(sessionsById.keys)
     let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory)
     self.unreadable = unreadable + unlisted
@@ -117,9 +130,13 @@ public final class Workspace {
     // Records are pruned only after a scan that listed every folder, or a read failure would drop them for good.
     let kept = records.filter { onDisk.contains($0.key) || seen.contains($0.key) || added.contains($0.key) || sessionsById[$0.key]?.live != nil }
 
-    if unlisted.isEmpty, kept.count < records.count {
-      records = kept
-      try save()
+    if unlisted.isEmpty, recordsError == nil, kept.count < records.count {
+      do {
+        try save(kept)
+        records = kept
+      } catch {
+        log.error("Records not pruned: \(error.localizedDescription, privacy: .public)")
+      }
     }
 
     rebuild()
@@ -160,14 +177,7 @@ public final class Workspace {
     options.sessionId = session.id
 
     if parent != nil || folderId != nil || settings != SessionSettings() {
-      records[session.id] = Record(parentId: parent?.id, folderId: folderId, settings: settings)
-
-      do {
-        try save()
-      } catch {
-        records[session.id] = nil
-        throw error
-      }
+      try updateRecord(session.id) { $0 = Record(parentId: parent?.id, folderId: folderId, settings: settings) }
     }
 
     session.live = makeLive(options, session)
@@ -448,9 +458,9 @@ public final class Workspace {
   public func markRead(_ session: Session) throws {
     guard session.isUnread else { return }
 
-    session.readAt = .now
-    records[session.id, default: Record()].readAt = session.readAt
-    try save()
+    let now = Date.now
+    try updateRecord(session.id) { $0.readAt = now }
+    session.readAt = now
   }
 
   /// Reads the transcript into the session, leaving its last turn open while another process is busy with it.
@@ -496,28 +506,34 @@ public final class Workspace {
 
   /// Sets the app's title for a session; nil falls back to the CLI's.
   public func rename(_ session: Session, to title: String?) throws {
-    records[session.id, default: Record()].title = title
+    try updateRecord(session.id) { $0.title = title }
     session.appTitle = title
-    try save()
   }
 
   /// Changes the settings a conversation's next launch passes, for one with no process running.
   public func changeSettings(of session: Session, _ change: (inout SessionSettings) -> Void) throws {
-    change(&session.settings)
-    records[session.id, default: Record()].settings = session.settings
-    try save()
+    var settings = session.settings
+    change(&settings)
+    try updateRecord(session.id) { $0.settings = settings }
+    session.settings = settings
   }
 
   public func setArchived(_ session: Session, _ isArchived: Bool) throws {
-    records[session.id, default: Record()].isArchived = isArchived
+    try updateRecord(session.id) { $0.isArchived = isArchived }
     session.isArchived = isArchived
-    try save()
   }
 
   public func setPinned(_ session: Session, _ isPinned: Bool) throws {
-    records[session.id, default: Record()].isPinned = isPinned
+    try updateRecord(session.id) { $0.isPinned = isPinned }
     session.isPinned = isPinned
-    try save()
+  }
+
+  /// Saves the records with one changed, and keeps the change only once the save succeeds, so a failed save never reaches disk later.
+  private func updateRecord(_ id: String, _ change: (inout Record) -> Void) throws {
+    var proposed = records
+    change(&proposed[id, default: Record()])
+    try save(proposed)
+    records = proposed
   }
 
   // MARK: Folders
@@ -546,12 +562,14 @@ public final class Workspace {
   public func setFolder(_ id: String?, for sessions: [Session]) throws {
     guard !sessions.isEmpty else { return }
 
-    for session in sessions {
-      records[session.id, default: Record()].folderId = id
-      session.folderId = id
-    }
+    var proposed = records
 
-    try save()
+    for session in sessions { proposed[session.id, default: Record()].folderId = id }
+
+    try save(proposed)
+    records = proposed
+
+    for session in sessions { session.folderId = id }
   }
 
   private func changeFolders(of project: Project, _ change: (inout [SessionFolder]) -> Void) throws {
@@ -599,9 +617,10 @@ public final class Workspace {
       // A pick still in flight when `close` forgot a blank session must not bring its record back.
       guard let self, sessionsById[session.id] != nil else { return }
 
-      records[session.id, default: Record()].settings = session.settings
-      records[session.id, default: Record()].turnEndedAt = session.turnEndedAt
-      try save()
+      try updateRecord(session.id) { record in
+        record.settings = session.settings
+        record.turnEndedAt = session.turnEndedAt
+      }
     }
 
     live.onExit = { [weak self] session in
@@ -614,7 +633,12 @@ public final class Workspace {
   private func forget(_ session: Session) throws {
     sessionsById[session.id] = nil
     rebuild()
-    if records.removeValue(forKey: session.id) != nil { try save() }
+    guard records[session.id] != nil else { return }
+
+    var kept = records
+    kept[session.id] = nil
+    try save(kept)
+    records = kept
   }
 
   /// Files every session under its project, applies records and links subsessions to their parents.
@@ -673,11 +697,13 @@ public final class Workspace {
 
   private static func same<Item: Identifiable>(_ lhs: [Item], _ rhs: [Item]) -> Bool { lhs.count == rhs.count && Set(lhs.map(\.id)) == Set(rhs.map(\.id)) }
 
-  private func save() throws {
+  private func save(_ proposed: [String: Record]) throws {
+    if let recordsError { throw recordsError }
+
     try FileManager.default.createDirectory(at: recordsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(records).write(to: recordsURL, options: .atomic)
+    try encoder.encode(proposed).write(to: recordsURL, options: .atomic)
   }
 
   /// The folder name the desktop app gives a session started on "This computer": `scratch-2026-11-26-0b4522`.
@@ -713,6 +739,73 @@ public final class Workspace {
   }
 
 
+
+  /// Adds the sessions whose transcripts appeared since the last scan with no process registered for them, such as a short `claude -p`
+  /// run that came and went between two reads. Only a project folder whose date moved, as it does when it gains a file, is listed.
+  public func discoverTranscripts() async {
+    // Transcripts the last reload could not read are not tried again on every change.
+    let known = Set(sessionsById.keys).union(unreadable.map { $0.deletingPathExtension().lastPathComponent })
+    let (found, stamps) = await Self.unknownTranscripts(in: projectsDirectory, since: folderStamps, known: known)
+    var added = false
+
+    for (folder, files) in found {
+      var complete = true
+
+      for file in files {
+        // A transcript just created can have no complete line yet; its folder is listed again next time.
+        guard let summary = await Self.summary(of: file) else {
+          complete = false
+          continue
+        }
+
+        if sessionsById[summary.id] == nil {
+          apply(summary)
+          added = true
+        }
+      }
+
+      if complete { folderStamps[folder] = stamps[folder] }
+    }
+
+    for (folder, stamp) in stamps where found[folder] == nil { folderStamps[folder] = stamp }
+
+    if added { rebuild() }
+  }
+
+  /// The transcripts, by folder, of sessions not in `known`, in the project folders whose dates differ from `stamps`, and every folder's
+  /// date.
+  @concurrent
+  private static func unknownTranscripts(in directory: URL, since stamps: [URL: Date], known: Set<String>) async -> ([URL: [URL]], [URL: Date]) {
+    let files = FileManager.default
+    var found: [URL: [URL]] = [:]
+    var dates: [URL: Date] = [:]
+    var folders: [URL] = []
+
+    do {
+      folders = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey], options: .skipsHiddenFiles)
+    } catch CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Projects \(directory.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+    }
+
+    for folder in folders {
+      do {
+        let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey])
+        guard values.isDirectory == true, let date = values.contentModificationDate else { continue }
+
+        dates[folder] = date
+        guard stamps[folder] != date else { continue }
+
+        let unknown = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "jsonl" && !known.contains($0.deletingPathExtension().lastPathComponent) }
+
+        if !unknown.isEmpty { found[folder] = unknown }
+      } catch {
+        log.error("Project \(folder.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    return (found, dates)
+  }
 
   /// The summaries of the given sessions' transcripts, for those that have one yet.
   @concurrent

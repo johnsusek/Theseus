@@ -705,6 +705,17 @@
         }
       }
     },
+    "files.undoReplaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something else is at this location now, so it was left in place."
+          }
+        }
+      }
+    },
     "files.untitledFile": {
       "extractionState": "manual",
       "localizations": {
@@ -2758,6 +2769,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Conversation"
+          }
+        }
+      }
+    },
+    "records.showInFinder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        }
+      }
+    },
+    "records.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversation Records Could Not Be Read"
+          }
+        }
+      }
+    },
+    "records.unreadable.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titles, pins and archive marks won’t be saved until records.json is fixed or removed. %(error)@"
           }
         }
       }

@@ -58,7 +58,7 @@ import UserNotifications
 
       current.insert(key)
 
-      if !posted.contains(key) { post(title: ask, body: step.recap, choices: step.actions, in: session, id: key, request: nil) }
+      if !posted.contains(key) { post(title: ask, body: step.recap, choices: step.actions, in: session, id: key, request: nil, turn: "\(turn.id)") }
     }
 
     let stale = posted.subtracting(current)
@@ -80,8 +80,9 @@ import UserNotifications
     post(title: questions.first?.question ?? "", body: "", choices: choices, in: session, id: id, request: request)
   }
 
-  /// `choices` nil gives the permission buttons; otherwise one button per choice, then the reply field.
-  private func post(title: String, body: String, choices: [String]?, in session: Session, id: String, request: PermissionRequest?) {
+  /// `choices` nil gives the permission buttons; otherwise one button per choice, then the reply field. `turn` names the turn a
+  /// `wrap_up` question ended.
+  private func post(title: String, body: String, choices: [String]?, in session: Session, id: String, request: PermissionRequest?, turn: String = "") {
     posted.insert(id)
 
     let content = UNMutableNotificationContent()
@@ -90,16 +91,21 @@ import UserNotifications
     content.body = body
     content.sound = .default
     content.categoryIdentifier = choices.map(category) ?? Self.permissionCategory
-    content.userInfo = ["session": session.id, "request": request?.requestId ?? "", "choices": choices ?? []]
+    content.userInfo = ["session": session.id, "request": request?.requestId ?? "", "turn": turn, "choices": choices ?? []]
 
-    Task { [categories = Set(categories.values)] in
+    Task { [weak self, categories = Set(categories.values)] in
       let center = UNUserNotificationCenter.current()
       center.setNotificationCategories(categories)
 
       do {
         // Reading the categories back waits for the set to land, or the first notification of a new category shows no buttons.
         _ = await center.notificationCategories()
+        // The request may have been answered meanwhile, and a banner withdrawn before it lands would stay.
+        guard self?.posted.contains(id) == true else { return }
+
         try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+
+        if self?.posted.contains(id) != true { center.removeDeliveredNotifications(withIdentifiers: [id]) }
       } catch {
         log.error("Request notification not posted: \(error.localizedDescription, privacy: .public)")
       }
@@ -116,17 +122,18 @@ import UserNotifications
     return id
   }
 
-  /// Answers from a notification's button or reply field. A request answered meanwhile in the window is left as it is.
-  func answer(action: String, session id: String, request requestId: String, choices: [String], reply: String?) {
+  /// Answers from a notification's button or reply field. A request answered meanwhile in the window, or a `wrap_up` question a
+  /// later turn has moved past, is left as it is.
+  func answer(action: String, session id: String, request requestId: String, turn: String, choices: [String], reply: String?) {
     guard let session = workspace.session(id) else { return }
 
     let text = action.hasPrefix(Self.choicePrefix) ? Int(action.dropFirst(Self.choicePrefix.count)).flatMap { choices.indices.contains($0) ? choices[$0] : nil } : reply
     let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
     guard !requestId.isEmpty else {
-      guard !trimmed.isEmpty else { return }
+      guard !trimmed.isEmpty, posted.contains("ask.\(session.id).\(turn)") else { return }
 
-      return send(trimmed, to: session)
+      return send(trimmed, to: session, after: turn)
     }
 
     guard let live = session.live, let request = live.pendingPermissions.first(where: { $0.requestId == requestId }) else { return }
@@ -141,11 +148,13 @@ import UserNotifications
     live.respond(to: request, with: questions.count == 1 ? .answer([questions[0].question: trimmed], to: request) : .deny(message: ownWordsPrefix + trimmed))
   }
 
-  /// Sends a reply to a `wrap_up` question as the next prompt, as the card's buttons do.
-  private func send(_ text: String, to session: Session) {
+  /// Sends a reply to a `wrap_up` question as the next prompt, as the card's buttons do, while that question's turn is still the last.
+  private func send(_ text: String, to session: Session, after turn: String) {
     Task {
       do {
         let live = try await workspace.open(session, configure: GeneralSettings.configureLaunch)
+        guard session.transcript.turns.last.map({ "\($0.id)" }) == turn, session.transcript.turns.last?.status != .running else { return }
+
         try await live.send(text)
       } catch {
         log.error("Reply to \(session.id, privacy: .public) not sent: \(error.localizedDescription, privacy: .public)")

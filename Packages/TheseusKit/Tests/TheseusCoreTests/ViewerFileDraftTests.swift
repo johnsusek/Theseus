@@ -60,6 +60,22 @@ struct ViewerFileDraftTests {
     }
   }
 
+  @Test func savesAgainAfterGrowingPastTheLimit() throws {
+    try withFolder { folder in
+      let file = folder.appending(path: "notes.txt")
+      try Data("small".utf8).write(to: file)
+
+      let draft = try ViewerFileDraft(contentsOf: file)
+      draft.text = String(repeating: "a", count: Int(ViewerFileDraft.sizeLimit) + 1)
+      try draft.save()
+      #expect(try !draft.refreshFromDisk())
+
+      draft.text = "smaller"
+      try draft.save()
+      #expect(try Data(contentsOf: file) == Data("smaller".utf8))
+    }
+  }
+
   @Test(.enabled(if: UTType(filenameExtension: "svg") == .svg))
   func rejectsKnownMediaEvenWhenItIsUTF8() throws {
     try withFolder { folder in

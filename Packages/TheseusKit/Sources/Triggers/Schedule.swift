@@ -38,6 +38,9 @@ public enum Schedule: Equatable, Sendable {
 
     switch every {
     case "hour":
+      // Only an omitted `at` means the top of the hour.
+      guard keys["at"] == nil || minute != nil else { throw TriggerFile.Problem.badValue(key: "at", value: at) }
+
       expression = "\(minute ?? 0) * * * *"
     case "day", "weekday", "week":
       guard let hour, let minute else { throw TriggerFile.Problem.badValue(key: "at", value: at) }
@@ -77,15 +80,10 @@ public enum Schedule: Equatable, Sendable {
 
   /// The latest time in (`start`, `end`], the one run that covers every time missed in that span.
   public func latestDue(after start: Date, upTo end: Date, calendar: Calendar = .current) -> Date? {
-    var latest: Date?
-    var cursor = start
-
-    while let found = next(after: cursor, calendar: calendar), found <= end {
-      latest = found
-      cursor = found
+    switch self {
+    case .once(let moment): moment > start && moment <= end ? moment : nil
+    case .cron(let cron): cron.latest(after: start, upTo: end, calendar: calendar)
     }
-
-    return latest
   }
 }
 
@@ -188,6 +186,35 @@ public struct Cron: Equatable, Sendable {
       guard let following = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
 
       day = following
+    }
+
+    return nil
+  }
+
+  /// The latest matching minute in (`start`, `end`], searching back from `end` a day at a time, so a frequent schedule costs no more
+  /// than a rare one.
+  public func latest(after start: Date, upTo end: Date, calendar: Calendar = .current) -> Date? {
+    guard start < end else { return nil }
+
+    let first = calendar.startOfDay(for: start)
+    var day = calendar.startOfDay(for: end)
+
+    while day >= first {
+      let parts = calendar.dateComponents([.month, .day, .weekday], from: day)
+
+      if let month = parts.month, months.contains(month), matchesDay(parts) {
+        for hour in hours.sorted(by: >) {
+          for minute in minutes.sorted(by: >) {
+            guard let found = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day), found <= end else { continue }
+
+            return found > start ? found : nil
+          }
+        }
+      }
+
+      guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return nil }
+
+      day = previous
     }
 
     return nil

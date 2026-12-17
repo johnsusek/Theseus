@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 
 /// A file, image or long text dropped or pasted into a draft, shown as a tile above the text until it is sent.
 /// Images, PDFs and pasted text go to Claude as content; any other file goes as its path.
-public struct PromptAttachment: Equatable {
-  public enum Content: Equatable {
+public struct PromptAttachment: Equatable, Codable {
+  public enum Content: Equatable, Codable {
     case image(Data, mediaType: String)
     case pdf(Data)
     case path
@@ -104,6 +104,13 @@ public struct PromptAttachment: Equatable {
 
     CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
     return CGImageDestinationFinalize(destination) ? data as Data : nil
+  }
+
+  /// `existing` with `new` after it, leaving out a file already attached or named twice in `new`. Pastes, which have no file, all stay.
+  public static func adding(_ new: [PromptAttachment], to existing: [PromptAttachment]) -> [PromptAttachment] {
+    var seen = Set(existing.compactMap { $0.url?.standardizedFileURL })
+
+    return existing + new.filter { item in item.url.map { seen.insert($0.standardizedFileURL).inserted } ?? true }
   }
 
   /// What a draft and its attachments send: images and PDFs as blocks ahead of the text, other files' paths on the text's first line,

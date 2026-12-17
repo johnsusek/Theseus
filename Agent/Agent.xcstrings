@@ -34,6 +34,17 @@
         }
       }
     },
+    "trigger.run.unreadableResult": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "claude's result couldn't be read: %(error)@"
+          }
+        }
+      }
+    },
     "trigger.run.gateFailed": {
       "extractionState": "manual",
       "localizations": {

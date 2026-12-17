@@ -43,5 +43,20 @@ import Testing
     let second = scanner.scan(titles: ["abc": "Renamed"], now: now)
     #expect(second.map(\.peak) == [310_000])
     #expect(second.first?.title == "Renamed")
+
+    // An atomic replacement of the same size, then a same-size rewrite in place, are each read again from the start.
+    let replaced = [head, reply("2026-12-14T10:01:00Z", context: 270_000)].joined(separator: "\n") + "\n"
+    let padded = replaced + String(repeating: " ", count: try Data(contentsOf: file).count - replaced.utf8.count - 1) + "\n"
+    try padded.write(to: file, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(2)], ofItemAtPath: file.path)
+    #expect(scanner.scan(titles: [:], now: now).map(\.peak) == [270_000])
+
+    let spaces = String(repeating: " ", count: padded.utf8.count - replaced.utf8.count - 1)
+    let rewritten = head + "\n" + spaces + "\n" + reply("2026-12-14T10:01:00Z", context: 280_000) + "\n"
+    let writer = try FileHandle(forWritingTo: file)
+    try writer.write(contentsOf: Data(rewritten.utf8))
+    try writer.close()
+    try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(3)], ofItemAtPath: file.path)
+    #expect(scanner.scan(titles: [:], now: now).map(\.peak) == [280_000])
   }
 }

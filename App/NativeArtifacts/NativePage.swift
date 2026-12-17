@@ -28,6 +28,8 @@ final class NativePage: NSObject, ViewerPage {
   private var thumbnail: Task<Void, Never>?
   /// The build the running helper holds.
   private var loadedGeneration = 0
+  /// The build the helper last failed to load, and why; it keeps running the one before.
+  private var failedLoad: (generation: Int, reason: String)?
   private var requests = 0
   private var answers: [Int: CheckedContinuation<Answer, any Error>] = [:]
   private var loadWaiters: [CheckedContinuation<Void, Never>] = []
@@ -130,7 +132,8 @@ final class NativePage: NSObject, ViewerPage {
       isReady = true
       view.announce()
       load()
-    case .loaded(_, let failure?):
+    case .loaded(let generation, let failure?):
+      failedLoad = (generation, failure)
       view.status = .stopped(title: String(localized: .nativeArtifactCannotRun), detail: failure)
       loadWaiters.forEach { $0.resume() }
       loadWaiters = []
@@ -183,8 +186,9 @@ final class NativePage: NSObject, ViewerPage {
     case .built(_, let generation):
       if helper == nil { start() }
 
-      // The helper answers a load within a second; a stuck one is found out by the request that follows.
+      // The helper answers a load within a second. An answer for an older build wakes the wait too, so it waits again.
       if loadedGeneration != generation {
+        let started = ContinuousClock.now
         let limit = Task { [weak self] in
           do {
             try await Task.sleep(for: .seconds(5))
@@ -197,10 +201,16 @@ final class NativePage: NSObject, ViewerPage {
         }
         defer { limit.cancel() }
 
-        await withCheckedContinuation { loadWaiters.append($0) }
+        while loadedGeneration != generation, failedLoad?.generation != generation, helper != nil, ContinuousClock.now - started < .seconds(5) {
+          await withCheckedContinuation { loadWaiters.append($0) }
+        }
       }
 
       guard helper != nil, isReady else { throw ToolFailure("The artifact is not running: \(console.suffix(6).joined(separator: "\n"))") }
+
+      if let failedLoad, failedLoad.generation == generation { throw ToolFailure("The newest build does not load: \(failedLoad.reason)") }
+
+      guard loadedGeneration == generation else { throw ToolFailure("The artifact did not load its newest build within 5 s.") }
 
       return []
     case .failed(let diagnostics, let output):
@@ -280,6 +290,7 @@ final class NativePage: NSObject, ViewerPage {
     }
 
     sentGeneration = generation
+    failedLoad = nil
     loads += 1
     helper?.send(.load(dylib: dylib.path, generation: generation))
   }

@@ -145,6 +145,16 @@ public struct TriggerRun: Codable, Equatable, Sendable {
   /// Runs a log keeps; older ones drop off.
   public static let kept = 50
 
+  /// The newest `kept` runs, and the scheduled run with the latest time when it is older than those, since the schedule counts its
+  /// missed times from it and a one-time trigger would otherwise fire again.
+  public static func trimmed(_ runs: [TriggerRun]) -> [TriggerRun] {
+    let recent = Array(runs.suffix(kept))
+    let covering = runs.filter { $0.scheduledFor != nil }.max { ($0.scheduledFor ?? .distantPast) < ($1.scheduledFor ?? .distantPast) }
+    guard let covering, !recent.contains(where: { $0.id == covering.id }) else { return recent }
+
+    return [covering] + recent
+  }
+
   public init(id: UUID = UUID(), cause: Cause, scheduledFor: Date? = nil, started: Date, ended: Date? = nil, outcome: Outcome, session: String? = nil, summary: String? = nil) {
     self.id = id
     self.cause = cause

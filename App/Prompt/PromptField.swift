@@ -12,6 +12,7 @@ final class PromptField: NSView {
   var onSend: () -> Void = {}
   var onStop: () -> Void = {}
   var onDraftChange: (String) -> Void = { _ in }
+  var onAttachmentsChange: ([PromptAttachment]) -> Void = { _ in }
   /// Tab in an empty draft moves into a question Claude asked. Returns whether it did.
   var onTabOut: () -> Bool = { false }
   static let cornerRadius = 20.0
@@ -45,6 +46,7 @@ final class PromptField: NSView {
       textAtTop.isActive = newValue.isEmpty
       fitHeight()
       updateSend()
+      onAttachmentsChange(newValue)
     }
   }
 
@@ -105,7 +107,7 @@ final class PromptField: NSView {
     editor.onCommand = { [unowned self] command in perform(command) }
     // Copied files, a copied image with no text, or long text become attachments, from Paste and Paste and Match Style alike.
     editor.onPaste = { [unowned self] pasteboard in attach(PromptAttachment.read(from: pasteboard, textWins: true)) }
-    editor.onDropFiles = { [unowned self] urls in _ = attach(urls.map(PromptAttachment.init(url:))) }
+    editor.onDropFiles = { [unowned self] urls in attach(urls.map(PromptAttachment.init(url:))) }
     editor.onChange = { [unowned self] in draftChanged() }
     attachmentStrip.onRemove = { [unowned self] id in attachments.removeAll { $0.id == id } }
     attachmentStrip.isHidden = true
@@ -188,11 +190,12 @@ final class PromptField: NSView {
     }
   }
 
-  /// A file already attached, such as a tile dragged from the strip back onto the draft, is not attached twice.
-  private func attach(_ new: [PromptAttachment]) -> Bool {
+  /// A file already attached, by any drop, paste or pick, such as a tile dragged from the strip back onto the draft, is not attached twice.
+  @discardableResult
+  func attach(_ new: [PromptAttachment]) -> Bool {
     guard !new.isEmpty, !isLocked else { return false }
 
-    attachments += new.filter { item in item.url == nil || !attachments.contains { $0.url == item.url } }
+    attachments = PromptAttachment.adding(new, to: attachments)
     return true
   }
 
@@ -215,7 +218,7 @@ final class PromptField: NSView {
     Task {
       guard await panel.beginSheetModal(for: window) == .OK else { return }
 
-      attachments += panel.urls.map(PromptAttachment.init(url:))
+      attach(panel.urls.map(PromptAttachment.init(url:)))
     }
   }
 

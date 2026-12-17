@@ -83,6 +83,18 @@ struct WorkspaceTests {
     #expect(workspace.session("d")?.closing == nil)
   }
 
+  @Test func longLastReplyKeepsTheLastPromptAndClosing() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    func prompt(_ text: String, _ position: Int) -> JSONValue { ["type": "user", "turnPosition": .number(Double(position)), "cwd": "/tmp/repo", "message": ["role": "user", "content": .string(text)]] }
+    func reply(_ text: String) -> JSONValue { ["type": "assistant", "message": ["id": "m", "model": "claude", "role": "assistant", "content": [["type": "text", "text": .string(text)]]]] }
+    let long = String(repeating: "x", count: 72_000)
+    try writeTranscript("a", folder: "-tmp-repo", lines: [prompt("First", 1), reply("One."), ["type": "last-prompt", "lastPrompt": "First"], prompt("Second", 2), ["type": "last-prompt", "lastPrompt": "Second"], reply(long)], age: 0)
+
+    let summary = try #require(try TranscriptSummary.read(projectsDirectory.appending(path: "-tmp-repo/a.jsonl")))
+    #expect(summary.lastPrompt == "Second")
+    #expect(summary.closing == long)
+  }
+
   @Test func historyLoadsOnceAndCanBeRetried() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
@@ -516,6 +528,64 @@ struct WorkspaceTests {
     #expect(reloaded.title == "Mine")
     #expect(reloaded.isPinned)
     #expect(restored.unreadable.isEmpty)
+  }
+
+  @Test func unreadableRecordsAreNeverOverwritten() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    try FileManager.default.createDirectory(at: recordsDirectory, withIntermediateDirectories: true)
+    let recordsURL = recordsDirectory.appending(path: "records.json")
+    let original = Data(#"{"a": {"isPinned": true, "isArchived": false}, "b": {"isPinned": "yes", "isArchived": false}}"#.utf8)
+    try original.write(to: recordsURL)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let session = try #require(workspace.session("a"))
+    #expect(workspace.recordsError != nil)
+
+    #expect(throws: (any Error).self) { try workspace.rename(session, to: "Mine") }
+    #expect(try Data(contentsOf: recordsURL) == original)
+  }
+
+  @Test func failedRenameNeverReachesDiskLater() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    try writeTranscript("b", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let first = try #require(workspace.session("a"))
+    let second = try #require(workspace.session("b"))
+
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    try Data().write(to: recordsDirectory)
+    #expect(throws: (any Error).self) { try workspace.rename(first, to: "Mine") }
+    #expect(first.appTitle == nil)
+
+    try FileManager.default.removeItem(at: recordsDirectory)
+    try workspace.setPinned(second, true)
+
+    let reloaded = try makeWorkspace()
+    try await reloaded.reload()
+    #expect(reloaded.session("a")?.appTitle == nil)
+    #expect(reloaded.session("b")?.isPinned == true)
+  }
+
+  @Test func discoversATranscriptNoProcessRegistered() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    await workspace.discoverTranscripts()
+    try writeTranscript("b", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    try writeTranscript("c", folder: "-tmp-other", lines: [message(cwd: "/tmp/other")], age: 0)
+    await workspace.readOwners()
+    #expect(workspace.session("b") == nil)
+
+    await workspace.discoverTranscripts()
+    #expect(workspace.session("b") != nil)
+    #expect(Set(workspace.projects.flatMap(\.sessions).map(\.id)) == ["a", "b", "c"])
   }
 
   @Test func subsessionLinksToParentAndRuns() async throws {

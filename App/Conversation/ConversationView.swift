@@ -125,9 +125,8 @@ final class ConversationView: NSView {
 
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
     let attachments = PromptAttachment.read(from: sender.draggingPasteboard, textWins: false)
-    guard takesDrops, !attachments.isEmpty else { return false }
+    guard takesDrops, prompt.attach(attachments) else { return false }
 
-    prompt.attachments += attachments
     window?.makeFirstResponder(prompt.textView)
     return true
   }
