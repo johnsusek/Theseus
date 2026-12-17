@@ -29,7 +29,22 @@ public final class UncommittedFiles {
         return
       }
 
-      for await _ in treeChanges(in: URL(filePath: lines[0], directoryHint: .isDirectory)) {
+      // What git ignores, such as a build's output, cannot change the status. A commit's objects come with changes to its refs and index.
+      var ignored = [".git/objects/"]
+
+      do {
+        let found = try await run(.path("/usr/bin/git"), arguments: Arguments(["-C", lines[0], "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"]), output: .string(limit: 1 << 22), error: .discarded)
+        if found.terminationStatus.isSuccess { ignored += found.standardOutput.split(separator: "\0").map(String.init) }
+      } catch is CancellationError {
+        return
+      } catch {
+        log.error("git could not list what it ignores in \(root.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      }
+
+      let top = URL(filePath: lines[0], directoryHint: .isDirectory)
+      let skipped = ignored
+
+      for await _ in treeChanges(in: top, matching: top, filter: { path, _ in !skipped.contains { $0.hasSuffix("/") ? path.hasPrefix($0) : path == $0 } }) {
         // A build or checkout writes in bursts, which this wait folds into one status.
         do {
           try await Task.sleep(for: .milliseconds(300))
