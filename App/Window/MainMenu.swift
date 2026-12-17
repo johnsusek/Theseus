@@ -235,6 +235,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
     item(.menuConversationAllow, #selector(ConversationController.allowRequest(_:)), "\r"),
     item(.menuConversationDeny, #selector(ConversationController.denyRequest(_:)), "\u{1b}"),
     item(.menuConversationStop, #selector(ConversationController.stopSession(_:)), "."),
+    item("Stop Subagents", #selector(ProjectWindowController.stopAgents(_:))),
     item(.menuConversationCompact, #selector(ConversationController.compactConversation(_:))),
     .separator(),
     item(.menuConversationOpenInNewWindow, #selector(ProjectWindowController.openInNewWindow(_:))),

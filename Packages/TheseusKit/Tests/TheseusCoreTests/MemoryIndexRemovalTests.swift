@@ -11,6 +11,19 @@ struct MemoryIndexRemovalTests {
     #expect(deletion.restoring(in: deletion.text + added) == original + added)
   }
 
+  @Test func restoresIdenticalLinksUnderTheirOwnHeadingsAfterRedo() {
+    let link = "- [Draft](draft.md)\n"
+    let original = "# Work\n" + link + "# Home\n" + link
+    let unrelated = "# Personal\n- [Other](other.md)\n"
+    let removal = MemoryIndexRemoval(removing: "draft.md", from: original)
+    let restored = removal.restoring(in: unrelated + removal.text)
+    #expect(restored == unrelated + original)
+
+    let redone = MemoryIndexRemoval(removing: "draft.md", from: restored)
+    #expect(redone.text == unrelated + removal.text)
+    #expect(redone.restoring(in: redone.text) == restored)
+  }
+
   @Test func removesOnlyTheTargetLinkFromSharedProse() {
     let original = "Read [Draft](draft.md) and [Other](other.md).\r\n"
     let deletion = MemoryIndexRemoval(removing: "draft.md", from: original)

@@ -213,7 +213,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     undo.setActionName(String(localized: archiving ? .menuConversationArchive : .menuConversationUnarchive))
   }
 
-  /// Conversation > Rename… and the sidebar's context menu: edits the title in the session's sidebar row, showing the sessions list first.
+  /// Edits the row when the session is listed, or opens a rename sheet when the row is unavailable.
   @objc func renameSession(_ sender: Any?) {
     let sessions = commandSessions(sender)
 
@@ -221,7 +221,21 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     showSessionsList()
 
-    if sidebar?.beginRename(session) != true { NSSound.beep() }
+    guard sidebar?.beginRename(session) != true, let window else { return }
+
+    let alert = NSAlert()
+    alert.messageText = String(localized: .menuConversationRename)
+    alert.addButton(withTitle: String(localized: .menuConversationRename))
+    alert.addButton(withTitle: String(localized: .commonCancel))
+    let field = NSTextField(string: session.title ?? "")
+    field.frame.size.width = 300
+    alert.accessoryView = field
+    alert.window.initialFirstResponder = field
+    alert.beginSheetModal(for: window) { [weak self] response in
+      guard response == .alertFirstButtonReturn else { return }
+
+      self?.commitRename(session, to: field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
   }
 
   /// A title typed in a sidebar row; an empty one goes back to the CLI's own.
@@ -389,16 +403,22 @@ extension ProjectWindowController: NSMenuItemValidation {
     return items + [.separator(), new]
   }
 
-  /// The sidebar's Stop: stops the running subagents among the sessions, which this app's own process runs.
+  /// Stops the selected running subagents owned by this app.
   @objc func stopAgents(_ sender: Any?) {
     let agents = stoppableAgents(commandSessions(sender))
 
     Task { [weak self] in
-      do {
-        for (live, taskId) in agents { try await live.engine.stopTask(taskId) }
-      } catch {
-        showError(error, as: String(localized: .conversationAgentStopFailed), on: self?.window)
+      var failure: (any Error)?
+
+      for (live, taskId) in agents {
+        do {
+          try await live.engine.stopTask(taskId)
+        } catch {
+          failure = error
+        }
       }
+
+      if let failure { showError(failure, as: String(localized: .conversationAgentStopFailed), on: self?.window) }
     }
   }
 

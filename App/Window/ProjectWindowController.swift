@@ -39,7 +39,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     didSet { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
   }
   /// The Activity panel shows in this window, for whichever conversation is on screen. A new window starts as the last one set it.
-  private(set) var showsActivity = false
+  var showsActivity: Bool { split.slot.viewerSplit.activity.isShown }
   var activity: ActivityPanel { split.slot.viewerSplit.activity.panel }
   var files: FileSidebar? { split.container?.files }
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
@@ -86,6 +86,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.contentViewController = split
     window.contentMinSize.width = split.minimumWidth
     stacksViewer = UserDefaults.standard.bool(forKey: Self.stacksViewerKey)
+
+    split.slot.viewerSplit.activity.onVisibilityChanged = { [weak self] shown in
+      guard let self else { return }
+
+      if shown { current?.feedActivity() } else { activity.suspend() }
+    }
 
     if UserDefaults.standard.bool(forKey: Self.showsActivityKey) { setShowsActivity(true) }
 
@@ -583,12 +589,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// Opens or closes the Activity panel, listing the conversation on screen while it shows. The quick conversation has none.
   func setShowsActivity(_ shown: Bool) {
-    guard !isQuick, shown != showsActivity else { return }
+    guard !isQuick else { return }
 
-    showsActivity = shown
-    split.slot.viewerSplit.activity.panelItem.isCollapsed = !shown
-
-    if shown { current?.feedActivity() } else { activity.suspend() }
+    split.slot.viewerSplit.activity.setShown(shown)
   }
 
   /// The panes show_pane and close_pane name. The Viewer is the conversation's own; the others belong to the window.

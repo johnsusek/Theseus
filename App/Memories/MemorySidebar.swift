@@ -169,7 +169,10 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   @objc func moveFilesToTrash(_ sender: Any?) {
     guard let url = target(sender) else { return }
 
-    let index = folder.appending(path: "MEMORY.md")
+    trashMemory(at: url, index: folder.appending(path: "MEMORY.md"))
+  }
+
+  private func trashMemory(at url: URL, index: URL) {
     let removal: MemoryIndexRemoval?
 
     do {
@@ -205,6 +208,8 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
         _ = sidebar.presentError(error)
         return
       }
+
+      sidebar.undoStack.registerUndo(withTarget: sidebar) { $0.trashMemory(at: url, index: index) }
 
       guard let removedEntries else { return }
 

@@ -6,6 +6,9 @@ final class ActivitySplit: NSSplitViewController {
   let panel = ActivityPanel()
   let panelItem: NSSplitViewItem
   private let conversationItem: NSSplitViewItem
+  private var reportedVisibility = false
+  var onVisibilityChanged: (Bool) -> Void = { _ in }
+  var isShown: Bool { !panelItem.isCollapsed }
 
   init(holder: NSView) {
     let conversation = NSViewController()
@@ -22,6 +25,26 @@ final class ActivitySplit: NSSplitViewController {
     panelItem.isCollapsed = true
     addSplitViewItem(conversationItem)
     addSplitViewItem(panelItem)
+  }
+
+  func setShown(_ shown: Bool) {
+    guard shown != isShown else { return }
+
+    panelItem.isCollapsed = !shown
+    reportVisibility()
+  }
+
+  override func splitViewDidResizeSubviews(_ notification: Notification) {
+    super.splitViewDidResizeSubviews(notification)
+    reportVisibility()
+  }
+
+  private func reportVisibility() {
+    let shown = isShown
+    guard reportedVisibility != shown else { return }
+
+    reportedVisibility = shown
+    onVisibilityChanged(shown)
   }
 
   @available(*, unavailable)

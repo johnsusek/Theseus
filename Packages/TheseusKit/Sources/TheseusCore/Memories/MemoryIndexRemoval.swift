@@ -50,22 +50,44 @@ public struct MemoryIndexRemoval {
   }
 
   public func restoring(in current: String) -> String {
+    guard !edits.isEmpty else { return current }
+
     var lines = Self.lines(in: current)
+    let kept = Self.lines(in: text)
+    let difference = lines.difference(from: kept)
+    var removed = Set<Int>()
+    var inserted = Set<Int>()
+
+    for change in difference {
+      switch change {
+      case .remove(let offset, _, _): removed.insert(offset)
+      case .insert(let offset, _, _): inserted.insert(offset)
+      }
+    }
+
+    let oldOffsets = kept.indices.filter { !removed.contains($0) }
+    let newOffsets = lines.indices.filter { !inserted.contains($0) }
+    let surviving = Dictionary(uniqueKeysWithValues: zip(oldOffsets, newOffsets))
+    var next = newOffsets.last.map { $0 + 1 } ?? lines.count
+    var insertionOffsets = Array(repeating: next, count: kept.count + 1)
+
+    for offset in kept.indices.reversed() {
+      if let anchor = surviving[offset] { next = anchor }
+
+      insertionOffsets[offset] = next
+    }
+
     let newline = current.first(where: \.isNewline) ?? edits.lazy.compactMap { $0.original.last }.first(where: \.isNewline) ?? "\n"
 
     for edit in edits.reversed() {
-      if let remaining = edit.remaining {
-        if lines.indices.contains(edit.offset), lines[edit.offset] == remaining {
-          lines[edit.offset] = edit.original
-        } else if let found = lines.firstIndex(of: remaining), !lines[(found + 1)...].contains(remaining) {
-          lines[found] = edit.original
-        } else {
-          for link in edit.links where !lines.contains(where: { $0.contains(link) }) {
-            Self.insert("- " + link, at: lines.count, in: &lines, newline: newline)
-          }
+      if edit.remaining == nil {
+        Self.insert(edit.original, at: insertionOffsets[edit.offset], in: &lines, newline: newline)
+      } else if let offset = surviving[edit.offset] {
+        lines[offset] = edit.original
+      } else {
+        for link in edit.links {
+          Self.insert("- " + link, at: lines.count, in: &lines, newline: newline)
         }
-      } else if !lines.contains(edit.original) {
-        Self.insert(edit.original, at: min(edit.offset, lines.count), in: &lines, newline: newline)
       }
     }
 
