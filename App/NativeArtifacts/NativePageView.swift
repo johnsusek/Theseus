@@ -25,6 +25,7 @@ final class NativePageView: NSView {
   var viewport: NSSize? {
     didSet {
       sendSize()
+      sendPlacement()
       needsLayout = true
     }
   }
@@ -40,7 +41,12 @@ final class NativePageView: NSView {
   private let spinner = NSProgressIndicator()
   private let notice = NativeNotice()
   private var wasSeen = false
-  private var occlusion: (any NSObjectProtocol)?
+  private var windowObservers: [any NSObjectProtocol] = []
+  /// Watches for a change of active app, which places or parks the helper's window.
+  private var activation: any NSObjectProtocol = NSObject()
+  private var placement: Placement?
+  /// Where the user right-clicked, kept until the helper says whether the artifact showed a menu there.
+  private var rightClick: NSPoint?
 
   override var acceptsFirstResponder: Bool { true }
 
@@ -72,13 +78,17 @@ final class NativePageView: NSView {
     setAccessibilityRole(.group)
     setAccessibilityLabel(String(localized: .nativeArtifactLabel))
     showStatus()
+    activation = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.sendPlacement() }
+    }
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("NativePageView is built in code") }
 
   isolated deinit {
-    if let occlusion { NotificationCenter.default.removeObserver(occlusion) }
+    windowObservers.forEach(NotificationCenter.default.removeObserver)
+    NSWorkspace.shared.notificationCenter.removeObserver(activation)
   }
 
   func show(_ image: CGImage, scale: Double) {
@@ -123,16 +133,43 @@ final class NativePageView: NSView {
     sendSize()
     wasSeen = isSeen
     send(.visible(isSeen))
+    // A new helper starts parked.
+    placement = nil
+    sendPlacement()
   }
 
   /// The tab is the one showing, in a window some of which is on screen.
   private var isSeen: Bool { window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor }
 
   private func sendVisibility() {
+    sendPlacement()
     guard isSeen != wasSeen else { return }
 
     wasSeen = isSeen
     send(.visible(isSeen))
+  }
+
+  /// Puts the helper's unseen window over the artifact so the menus, popovers and sheets it opens land on the tab. The helper's
+  /// window floats, since a background app cannot order a window above the active app's, so it is placed only while this is the
+  /// frontmost window of the active app and parked otherwise, taking its popovers and sheets with it. Frontmost rather than main,
+  /// since an open sheet of the artifact takes main and key status from this window. A helper is the active app while its popover
+  /// is in use, which counts as Theseus being active.
+  private func sendPlacement() {
+    var placement: Placement?
+    let front = NSWorkspace.shared.frontmostApplication
+    let isActive = front?.processIdentifier == getpid() || front?.executableURL?.resolvingSymlinksInPath() == ArtifactHelper.executable.resolvingSymlinksInPath()
+    let isFrontmost = isActive && NSApp.orderedWindows.first { $0.isVisible && !($0 is NSPanel) } === window
+
+    if let window, isFrontmost, window.isOnActiveSpace, !isHiddenOrHasHiddenAncestor {
+      let corner = window.convertPoint(toScreen: convert(NSPoint(x: inset, y: bounds.height), to: nil))
+
+      placement = Placement(x: corner.x, top: corner.y)
+    }
+
+    guard placement != self.placement else { return }
+
+    self.placement = placement
+    send(.place(placement))
   }
 
   override func viewDidHide() {
@@ -156,17 +193,26 @@ final class NativePageView: NSView {
   override func setFrameSize(_ newSize: NSSize) {
     super.setFrameSize(newSize)
     sendSize()
+    sendPlacement()
+  }
+
+  override func setFrameOrigin(_ newOrigin: NSPoint) {
+    super.setFrameOrigin(newOrigin)
+    sendPlacement()
   }
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     sendSize()
+    windowObservers.forEach(NotificationCenter.default.removeObserver)
+    windowObservers = []
 
-    if let occlusion { NotificationCenter.default.removeObserver(occlusion) }
-
-    occlusion = window.map { window in
-      NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sendVisibility() } }
+    if let window {
+      let center = NotificationCenter.default
+      let changes = [NSWindow.didChangeOcclusionStateNotification, NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification]
+      windowObservers = changes.map { name in center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.sendVisibility() } } }
     }
+
     sendVisibility()
   }
 
@@ -189,10 +235,10 @@ final class NativePageView: NSView {
     return NSPoint(x: (point.x - inset) / fit, y: (bounds.height - point.y) / fit)
   }
 
-  private func mouse(_ phase: MouseInput.Phase, _ event: NSEvent) {
+  private func mouse(_ phase: MouseInput.Phase, _ event: NSEvent, isRight: Bool = false) {
     let point = artifactPoint(event)
 
-    send(.mouse(MouseInput(phase: phase, x: point.x, y: point.y, clicks: event.clickCount, modifiers: event.modifierFlags.rawValue)))
+    send(.mouse(MouseInput(phase: phase, x: point.x, y: point.y, clicks: event.clickCount, isRight: isRight, modifiers: event.modifierFlags.rawValue)))
   }
 
   private func key(_ event: NSEvent) {
@@ -201,11 +247,43 @@ final class NativePageView: NSView {
 
   override func mouseDown(with event: NSEvent) {
     window?.makeFirstResponder(self)
+    // Whatever the press opens should open over the tab as it is now, after any move no notification reported.
+    sendPlacement()
     mouse(.down, event)
   }
 
   override func mouseDragged(with event: NSEvent) { mouse(.dragged, event) }
   override func mouseUp(with event: NSEvent) { mouse(.up, event) }
+
+  /// A right click goes to the artifact; when it shows no menu of its own, the item's menu shows instead.
+  override func rightMouseDown(with event: NSEvent) {
+    window?.makeFirstResponder(self)
+    sendPlacement()
+    rightClick = convert(event.locationInWindow, from: nil)
+    mouse(.down, event, isRight: true)
+  }
+
+  override func rightMouseDragged(with event: NSEvent) { mouse(.dragged, event, isRight: true) }
+  override func rightMouseUp(with event: NSEvent) { mouse(.up, event, isRight: true) }
+
+  /// The helper's answer to the last right click.
+  func contextMenu(shown: Bool) {
+    guard let point = rightClick else { return }
+
+    rightClick = nil
+    guard !shown else { return }
+
+    let menu = NSMenu()
+
+    menu.items = menuItems()
+    menu.popUp(positioning: nil, at: point, in: self)
+  }
+
+  /// A click elsewhere in Theseus closes the artifact's popovers and menu, as a click in another app would.
+  override func resignFirstResponder() -> Bool {
+    send(.dismiss)
+    return super.resignFirstResponder()
+  }
   override func mouseMoved(with event: NSEvent) { mouse(.moved, event) }
   override func keyDown(with event: NSEvent) { key(event) }
   override func keyUp(with event: NSEvent) { key(event) }
@@ -226,12 +304,5 @@ final class NativePageView: NSView {
     let unit = event.hasPreciseScrollingDeltas ? 1.0 : 16
 
     send(.scroll(ScrollInput(x: point.x, y: point.y, deltaX: -event.scrollingDeltaX * unit, deltaY: -event.scrollingDeltaY * unit)))
-  }
-
-  override func menu(for event: NSEvent) -> NSMenu? {
-    let menu = NSMenu()
-
-    menu.items = menuItems()
-    return menu.items.isEmpty ? nil : menu
   }
 }

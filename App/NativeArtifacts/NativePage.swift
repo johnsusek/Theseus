@@ -142,6 +142,10 @@ final class NativePage: NSObject, ViewerPage {
       answers.removeValue(forKey: request)?.resume(returning: .tree(elements))
     case .valueSet(let request, let value, let failure):
       answers.removeValue(forKey: request)?.resume(with: failure.map { .failure(ToolFailure($0)) } ?? .success(.value(value)))
+    case .contextMenu(let shown):
+      view.contextMenu(shown: shown)
+    case .yieldedFront:
+      NSApp.activate()
     case .frame, .captured:
       break
     }

@@ -11,7 +11,6 @@ extension NativePage {
   private typealias Listed = (element: TreeElement, isOffscreen: Bool)
 
   private static let interactive: Set = ["Button", "PopUpButton", "MenuButton", "CheckBox", "RadioButton", "Slider", "TextField", "TextArea", "ComboBox", "Incrementor", "Link", "DisclosureTriangle", "ColorWell", "MenuItem"]
-  private static let menus: Set = ["PopUpButton", "MenuButton"]
 
   /// Runs one tool, first waiting for a build an edit just started. When that build failed the tool still runs on the build before,
   /// and its reply starts with the compiler's errors.
@@ -91,11 +90,11 @@ extension NativePage {
   }
 
   /// The elements worth a line: scroll bars and a slider's parts are left out, and what a scroll area clips counts as off screen.
+  /// An open menu, popover or sheet may reach past the artifact's edges, so only scroll areas clip.
   private func listed() async throws -> [Listed] {
     var kept: [Listed] = []
     var skipped: Int?
     var clips: [(depth: Int, area: CGRect)] = []
-    let whole = CGRect(origin: .zero, size: view.artifactSize)
 
     for element in try await elements() {
       if let depth = skipped {
@@ -112,7 +111,7 @@ extension NativePage {
       }
 
       let frame = CGRect(x: element.x, y: element.y, width: element.width, height: element.height)
-      let clip = clips.last?.area ?? whole
+      let clip = clips.last?.area ?? .infinite
 
       kept.append((element, frame.isEmpty || !clip.intersects(frame)))
 
@@ -234,7 +233,7 @@ extension NativePage {
 
       return HostToolResult(try await acting { try await self.click(input, clicks: clicks) })
     case "right_click":
-      throw ToolFailure("A native tab does not show context menus.")
+      return HostToolResult(try await acting { try await self.click(input, clicks: 1, isRight: true) })
     case "type":
       guard let text = input["text"]?.string else { throw ToolFailure("text is required.") }
 
@@ -312,7 +311,7 @@ extension NativePage {
   }
 
   /// Clicks what `input` names by ref, at its middle once it is in view, or by coordinate.
-  private func click(_ input: JSONValue, clicks: Int) async throws -> String {
+  private func click(_ input: JSONValue, clicks: Int, isRight: Bool = false) async throws -> String {
     let all = try await listed()
     let target: TreeElement?
     let spot: CGPoint
@@ -328,20 +327,23 @@ extension NativePage {
       target = all.last { !$0.isOffscreen && CGRect(x: $0.element.x, y: $0.element.y, width: $0.element.width, height: $0.element.height).contains(spot) }?.element
     }
 
+    let name = target.map { Self.line(($0, false), indent: 0) } ?? "(\(Int(spot.x)), \(Int(spot.y)))"
+
+    // An open menu tracks the mouse itself and never sees a posted click, so its items are pressed.
+    if let target, target.role == "MenuItem" {
+      _ = try await ask { .press(request: $0, ref: target.ref) }
+      return "Picked \(name)."
+    }
+
     let place = try point(spot)
-
-    if let target, Self.menus.contains(target.role) { throw ToolFailure("ref \(target.ref) opens a menu, which a native tab does not show.") }
-
     let modifiers = try BrowserKeys.flags(input["modifiers"]?.string ?? "").rawValue
 
     for count in 1...clicks {
-      view.send(.mouse(MouseInput(phase: .down, x: place.x, y: place.y, clicks: count, modifiers: modifiers)))
-      view.send(.mouse(MouseInput(phase: .up, x: place.x, y: place.y, clicks: count, modifiers: modifiers)))
+      view.send(.mouse(MouseInput(phase: .down, x: place.x, y: place.y, clicks: count, isRight: isRight, modifiers: modifiers)))
+      view.send(.mouse(MouseInput(phase: .up, x: place.x, y: place.y, clicks: count, isRight: isRight, modifiers: modifiers)))
     }
 
-    let name = target.map { Self.line(($0, false), indent: 0) } ?? "(\(Int(place.x)), \(Int(place.y)))"
-
-    return "\(["Clicked", "Double-clicked", "Triple-clicked"][clicks - 1]) \(name)."
+    return "\(isRight ? "Right-clicked" : ["Clicked", "Double-clicked", "Triple-clicked"][clicks - 1]) \(name)."
   }
 
   /// Scrolls the area around an element until the element is inside it, and returns the element where it is then.

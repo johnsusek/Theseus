@@ -13,13 +13,13 @@ extension Stage {
     func hash(into hasher: inout Hasher) { hasher.combine(CFHash(element)) }
   }
 
-  private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+  func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     var value: CFTypeRef?
 
     return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
   }
 
-  private static func text(_ value: CFTypeRef?) -> String {
+  static func text(_ value: CFTypeRef?) -> String {
     switch value {
     case let text as String: text
     case let number as NSNumber: number.stringValue
@@ -66,7 +66,19 @@ extension Stage {
       for child in attribute(candidate, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(child, depth: 0) }
     }
 
+    // An open menu is no window; it hangs from the app itself.
+    for menu in attribute(application, kAXChildrenAttribute) as? [AXUIElement] ?? [] where attribute(menu, kAXRoleAttribute) as? String == kAXMenuRole { walk(menu, depth: 0) }
+
     return found
+  }
+
+  /// Presses an element as an assistive app would, such as an item of an open menu, which no posted click reaches.
+  func press(_ ref: Int, request: Int) {
+    guard let element = elements[ref] else { return send(.valueSet(request: request, value: "", failure: "No element has ref \(ref); read the tab again.")) }
+
+    let failure = AXUIElementPerformAction(element, kAXPressAction as CFString) == .success ? nil : "ref \(ref) could not be pressed."
+
+    send(.valueSet(request: request, value: Self.text(attribute(element, kAXValueAttribute)), failure: failure))
   }
 
   /// Sets an element's value as an assistive app would: true or false presses a switch or checkbox that differs, a number moves a
@@ -94,6 +106,21 @@ extension Stage {
 
       editor.selectAll(nil)
       editor.insertText(value, replacementRange: editor.selectedRange())
+    case kAXPopUpButtonRole, kAXMenuButtonRole:
+      // The menu tracking observer picks the item once the menu opens, and answers then.
+      menuPick = MenuPick(title: value, request: request, ref: ref, element: element)
+      guard AXUIElementPerformAction(element, kAXPressAction as CFString) == .success else {
+        menuPick = nil
+        return answer("ref \(ref) could not be pressed.")
+      }
+
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+        guard let self, menuPick?.request == request else { return }
+
+        menuPick = nil
+        answer("ref \(ref) opened no menu.")
+      }
+      return
     default:
       return answer("ref \(ref) is a \(role.replacingOccurrences(of: "AX", with: "")), which holds no value to set; click it with computer.")
     }
