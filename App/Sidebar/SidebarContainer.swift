@@ -169,6 +169,7 @@ final class SidebarContainer: NSViewController {
     keepCurrent(self) { $0.followServers() }
     keepCurrent(self) { $0.followFiles() }
     keepCurrent(self) { $0.followTriggers() }
+    keepCurrent(self) { $0.followArtifacts() }
   }
 
   /// Draws `kind`'s segment symbol tinted as given; no color keeps the plain template look.
@@ -193,6 +194,11 @@ final class SidebarContainer: NSViewController {
   /// Triggers is yellow while the project has any.
   private func followTriggers() {
     mark(.triggers, color: triggerItems().isEmpty ? nil : .systemYellow)
+  }
+
+  /// Artifacts is brown while the project has any.
+  private func followArtifacts() {
+    mark(.artifacts, color: (artifacts.discovery.artifacts ?? []).isEmpty ? nil : .systemBrown)
   }
 
   private func list(for kind: SidebarKind) -> NSViewController {

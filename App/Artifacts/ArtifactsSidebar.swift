@@ -47,7 +47,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     didSet { if query != oldValue { relist() } }
   }
   let outline = NSOutlineView()
-  private let discovery: ProjectFiles
+  let discovery: ProjectFiles
   private let pins: LinkStore
   private var project: URL { discovery.project }
   private let empty = NSTextField(labelWithString: String(localized: .artifactsEmpty))
