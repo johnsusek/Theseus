@@ -82,7 +82,8 @@ enum HostTools {
         conversation.showInViewer(.page(artifact.url.absoluteString))
         guard artifact.isNative else { return HostToolResult(shown) }
 
-        let errors = try await app.extensionLoader.loadArtifact(artifact.folder).settle()
+        let loaded = app.extensionLoader.loadArtifact(artifact.folder)
+        let errors = try await app.extensionLoader.settle(loaded)
 
         return HostToolResult(errors.isEmpty ? shown : "\(shown)\nThe newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))")
       },
@@ -99,7 +100,7 @@ enum HostTools {
         switch loader.approval(of: folder) {
         case .needsApproval:
           guard let window = conversation.host.window else { throw ToolFailure("This conversation's window is closed.") }
-          guard await loader.askToApprove(folder, on: window) else { throw ToolFailure("The user declined to load \(name), so it is not loaded.") }
+          guard try await loader.askToApprove(folder, on: window) else { throw ToolFailure("The user declined to load \(name), so it is not loaded.") }
         case .off:
           throw ToolFailure("\(name) is turned off. The user can turn it on in Settings > Extensions.")
         case .crashed:
@@ -109,16 +110,16 @@ enum HostTools {
         }
 
         let loaded = loader.load(folder)
-        let errors = try await loaded.settle()
+        let errors = try await loader.settle(loaded)
         guard let contents = loaded.contents else { throw ToolFailure("The extension did not load.") }
 
         let tabs = contents.tabs
         let failed = errors.isEmpty ? "" : "The newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))\n\n"
 
-        if let first = tabs.first { conversation.viewer.show(ExtensionAddress(id: loaded.id, tab: first.id), title: first.title) }
+        if let first = tabs.first { conversation.viewer.show(ExtensionLoader.address(folder: loaded.folder, tab: first.id), title: first.title) }
 
         let lines = tabs.map { tab in
-          let address = ExtensionAddress(id: loaded.id, tab: tab.id).url
+          let address = ExtensionLoader.address(folder: loaded.folder, tab: tab.id).url
           let page = ViewerItems.pageId(address).flatMap(conversation.viewer.extensionPages.page(for:))
 
           return "- ViewerTab \"\(tab.title)\" at \(address.absoluteString)\(page.map { ", open as tab \($0.id)" } ?? "")"

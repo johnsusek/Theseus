@@ -48,30 +48,61 @@ public enum ArtifactRoutes {
     return folder.appending(path: name)
   }
 
-  /// Every data file at the top of `folder`, by name. One that cannot be read is logged and left out.
-  public static func dataFiles(in folder: URL) -> [String: Data] {
+  public struct Snapshot: Equatable, Sendable {
+    public var files: [String: Data] = [:]
+    public var failures: [String: String] = [:]
+    public var listingFailure: String?
+
+    public init() {}
+  }
+
+  /// Preserves the last readable bytes for files whose read fails. A successful listing can confirm removals.
+  public static func dataFiles(in folder: URL, keeping previous: Snapshot = Snapshot()) -> Snapshot {
     let names: [String]
 
     do {
       names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
     } catch {
-      log.error("Artifact data not listed in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      return [:]
+      var snapshot = previous
+      snapshot.listingFailure = error.localizedDescription
+      return snapshot
     }
 
-    var files: [String: Data] = [:]
+    var snapshot = Snapshot()
 
-    for name in names {
-      guard let file = dataFile(name, in: folder) else { continue }
-
+    for name in names where dataFile(name, in: folder) != nil {
       do {
-        files[name] = try Data(contentsOf: file)
+        snapshot.files[name] = try readData(name, in: folder)
       } catch {
-        log.error("Artifact data not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        snapshot.files[name] = previous.files[name]
+        snapshot.failures[name] = error.localizedDescription
       }
     }
 
-    return files
+    return snapshot
+  }
+
+  private static func readData(_ name: String, in folder: URL) throws -> Data? {
+    guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
+
+    do {
+      let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+      guard attributes[.type] as? FileAttributeType == .typeRegular else { throw ToolFailure("\(name) is not a regular file.") }
+    } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+      return nil
+    }
+
+    let data = try Data(contentsOf: file)
+    _ = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+    return data
+  }
+
+  /// Checks that the value edited is still readable and current before atomically replacing it.
+  public static func saveData(_ name: String, _ body: Data, replacing expected: Data?, in folder: URL) throws {
+    let current = try readData(name, in: folder)
+    guard current == expected || current == body else { throw ToolFailure("\(name) changed on disk.") }
+
+    if current != body { try writeData(name, body, in: folder) }
   }
 
   /// Writes a data file after checking its name and that `body` is JSON.

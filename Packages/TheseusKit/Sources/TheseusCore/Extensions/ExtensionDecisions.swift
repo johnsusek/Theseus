@@ -1,0 +1,71 @@
+import Foundation
+
+/// Publishes only saved approvals. A failed stop remains in force for this launch and is included in the next save.
+@MainActor
+public final class ExtensionDecisions {
+  private let store: ExtensionStore
+  private var pendingStops: [String: Bool] = [:]
+  private var readFailed = false
+  public private(set) var registry = ExtensionRegistry()
+  public private(set) var failure: String?
+
+  public init(store: ExtensionStore) {
+    self.store = store
+    _ = refresh()
+  }
+
+  public func approval(of folder: URL) -> ExtensionApproval {
+    if let crashed = pendingStops[folder.standardizedFileURL.path] { return crashed ? .crashed : .off }
+
+    return readFailed ? .needsApproval : registry.approval(of: folder)
+  }
+
+  @discardableResult
+  public func refresh() -> Bool {
+    do {
+      registry = try store.readRegistry()
+      if readFailed && pendingStops.isEmpty { failure = nil }
+
+      readFailed = false
+      return true
+    } catch {
+      readFailed = true
+      failure = "Could not read \(store.registryFile.path): \(error.localizedDescription)"
+      return false
+    }
+  }
+
+  @discardableResult
+  public func edit(stopping stop: (path: String, crashed: Bool)? = nil, _ change: (inout ExtensionRegistry) -> Void) -> Bool {
+    if let stop { pendingStops[stop.path] = stop.crashed }
+
+    guard refresh() else { return false }
+
+    var next = registry
+
+    for (path, crashed) in pendingStops {
+      next.extensions[path]?.enabled = false
+      next.extensions[path]?.crashed = crashed
+    }
+
+    change(&next)
+
+    do {
+      if next != registry { try store.writeRegistry(next) }
+
+      registry = next
+      pendingStops = [:]
+      failure = nil
+      return true
+    } catch {
+      failure = "Could not save \(store.registryFile.path): \(error.localizedDescription)"
+      return false
+    }
+  }
+
+  public var notice: String? {
+    guard let failure else { return nil }
+
+    return pendingStops.isEmpty ? failure : "\(failure) A stop decision has not been saved and may be lost when Theseus quits."
+  }
+}

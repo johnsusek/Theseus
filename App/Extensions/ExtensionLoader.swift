@@ -7,12 +7,11 @@ import TheseusCore
 @MainActor @Observable
 final class ExtensionLoader {
   @ObservationIgnored private let builds: ExtensionBuilds
-  @ObservationIgnored private let store = ExtensionStore(folder: appFolder)
-  @ObservationIgnored private var registry = ExtensionRegistry()
-  @ObservationIgnored private lazy var runner = ExtensionRunner(onLog: { [unowned self] folder, line in extensions[folder]?.print(line) }, onWrite: { [unowned self] folder, name, data in write(folder, name, data) }, onExit: { [unowned self] in runnerExited() })
+  @ObservationIgnored private let decisions = ExtensionDecisions(store: ExtensionStore(folder: appFolder))
+  @ObservationIgnored private lazy var runner = ExtensionRunner(onLog: { [unowned self] folder, line in extensions[folder]?.print(line) }, onWrite: { [unowned self] folder, name, data, expected in write(folder, name, data, expected) }, onExit: { [unowned self] in runnerExited() })
   /// Native artifacts by folder path, each with the data files the runner last got, and the watch that sends it changed ones. They
   /// need no approval, since the runner keeps them from the user's files and the network.
-  @ObservationIgnored private var artifacts: [String: (files: [String: Data], watch: Task<Void, Never>)] = [:]
+  @ObservationIgnored private var artifacts: [String: (snapshot: ArtifactRoutes.Snapshot, revision: Int, watch: Task<Void, Never>)] = [:]
   /// Native artifacts whose code crashed the runner. Each stays stopped until the user or Claude restarts it.
   @ObservationIgnored private var crashedArtifacts: Set<String> = []
   /// Every extension met in this launch, by folder path; only approved ones build.
@@ -21,11 +20,15 @@ final class ExtensionLoader {
   @ObservationIgnored private var windows: [ProjectWindowController] = []
   /// The builds loaded in the running runner, folder paths by uppercase image UUID, to match its crash report against.
   @ObservationIgnored private var images: [String: String] = [:]
-  /// The folders being loaded now and for two seconds after, whose first views draw in that time. A crash then blames them.
-  @ObservationIgnored private var loading: [String] = []
-  /// Runner exits in a row that blamed no extension. Past a few the runner is not started again, so a crash at its own start cannot
-  /// repeat forever.
-  @ObservationIgnored private var unexplainedExits = 0
+  @ObservationIgnored private var dylibs: [String: String] = [:]
+  @ObservationIgnored private var loading: [Int: String] = [:]
+  @ObservationIgnored private var epoch = 0
+  @ObservationIgnored private var recovering = false
+  @ObservationIgnored private var probes: [String] = []
+  @ObservationIgnored private var probing: String?
+  @ObservationIgnored private var recovery = ExtensionRecovery()
+  private(set) var runnerStopped = false
+  static let runnerStoppedReason = "The extension runner quit repeatedly. Click Restart to try again."
   @ObservationIgnored private var quitting = false
   /// Folders turned off for a crash whose notice no window has shown yet.
   @ObservationIgnored private var unnoticed: [String] = []
@@ -39,11 +42,7 @@ final class ExtensionLoader {
     // The runner's sandbox reads builds from this folder only.
     builds = ExtensionBuilds(sdk: sdk, directory: URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Extensions", directoryHint: .isDirectory))
 
-    do {
-      registry = try store.readRegistry()
-    } catch {
-      log.error("Extension registry not read: \(error.localizedDescription, privacy: .public)")
-    }
+    if let notice = decisions.notice { log.error("\(notice, privacy: .public)") }
   }
 
   /// The runner an extension's tab shows a scene of, known once the runner has started.
@@ -55,9 +54,14 @@ final class ExtensionLoader {
   /// The folder of the extensions every project window loads.
   static let appFolder = URL.applicationSupportDirectory.appending(path: "Theseus/Extensions", directoryHint: .isDirectory)
 
-  /// The folder an extension id names for a project: the project's own first, then the app-wide one.
-  static func folder(id: String, project: URL) -> URL? {
-    [projectFolder(project), appFolder].map { $0.appending(path: id, directoryHint: .isDirectory) }.first { FileManager.default.fileExists(atPath: $0.path) }
+  static func address(folder: URL, tab: String) -> ExtensionAddress {
+    let scope: ExtensionAddress.Scope = folder.standardizedFileURL.deletingLastPathComponent().path == appFolder.standardizedFileURL.path ? .app : .project
+    return ExtensionAddress(scope: scope, id: folder.lastPathComponent, tab: tab)
+  }
+
+  static func folder(for address: ExtensionAddress, in project: URL) -> URL {
+    let parent = address.scope == .app ? appFolder : projectFolder(project)
+    return parent.appending(path: address.id, directoryHint: .isDirectory)
   }
 
   /// Whether a folder is one of the places extensions are found, which are the only ones loaded.
@@ -72,13 +76,13 @@ final class ExtensionLoader {
 
   func approval(of folder: URL) -> ExtensionApproval {
     let path = folder.standardizedFileURL.path
-    guard artifacts[path] != nil else { return registry.approval(of: folder) }
+    guard artifacts[path] != nil else { return decisions.approval(of: folder) }
 
     return crashedArtifacts.contains(path) ? .crashed : .on
   }
 
   /// The name `Main` gave when the extension last loaded, or its folder's before it ever has.
-  func name(of folder: URL) -> String { registry.extensions[folder.standardizedFileURL.path]?.name ?? folder.lastPathComponent }
+  func name(of folder: URL) -> String { decisions.registry.extensions[folder.standardizedFileURL.path]?.name ?? folder.lastPathComponent }
 
   // MARK: Loading
 
@@ -106,7 +110,7 @@ final class ExtensionLoader {
     }
 
     extensions[path] = loaded
-    artifacts[path] = ([:], watch)
+    artifacts[path] = (.init(), 0, watch)
     return start(loaded)
   }
 
@@ -125,92 +129,164 @@ final class ExtensionLoader {
 
       buildChanged(loaded)
     }
-    Task { await loaded.build.current() }
+    Task {
+      guard approval(of: loaded.folder) == .on else { return }
+
+      await loaded.build.current()
+    }
     buildChanged(loaded)
     return loaded
+  }
+
+  var registryNotice: String? {
+    _ = revision
+    return decisions.notice
+  }
+
+  func requireActive(_ loaded: LoadedExtension) throws {
+    switch approval(of: loaded.folder) {
+    case .on:
+      if runnerStopped { throw ToolFailure(Self.runnerStoppedReason) }
+    case .needsApproval:
+      throw ToolFailure(registryNotice ?? "\(loaded.id) needs approval.")
+    case .off:
+      throw ToolFailure("\(loaded.id) is turned off.")
+    case .crashed:
+      throw ToolFailure("\(loaded.id) is off because it crashed.")
+    }
+  }
+
+  func settle(_ loaded: LoadedExtension) async throws -> [CompilerDiagnostic] {
+    try requireActive(loaded)
+    return try await loaded.settle { try self.requireActive(loaded) }
   }
 
   /// Sends a new build to the runner as soon as it is made; one that fails to load leaves the one before running.
   private func buildChanged(_ loaded: LoadedExtension) {
     guard approval(of: loaded.folder) == .on else { return }
 
-    if case .built(let dylib, let generation) = loaded.build.result, generation > loaded.requested {
+    if !runnerStopped, !recovering, (probing == nil || probing == loaded.folder.path),
+       case .built(let dylib, let generation) = loaded.build.result, generation > loaded.requested,
+       probing == nil || loaded.requested == 0 {
+      let epoch = epoch
       loaded.requested = generation
-      Task { await send(loaded, dylib: dylib, generation: generation) }
+      Task { await send(loaded, dylib: dylib, generation: generation, epoch: epoch) }
     }
 
     loaded.announce()
     revision += 1
   }
 
-  private func send(_ loaded: LoadedExtension, dylib: URL, generation: Int) async {
+  private func send(_ loaded: LoadedExtension, dylib: URL, generation: Int, epoch: Int) async {
+    guard epoch == self.epoch else { return }
+    guard approval(of: loaded.folder) == .on else {
+      if loaded.requested == generation { loaded.requested = loaded.generation }
+
+      return
+    }
+
     let path = loaded.folder.path
     let started = ContinuousClock.now
-
-    loading.append(path)
-
-    let files = artifacts[path].map { _ in ArtifactRoutes.dataFiles(in: loaded.folder) }
-
-    if let files { artifacts[path]?.files = files }
+    loading[generation] = path
+    dylibs[dylib.resolvingSymlinksInPath().path] = path
 
     do {
-      let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation, files: files)
+      let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation) {
+        guard epoch == self.epoch, approval(of: loaded.folder) == .on else { throw CancellationError() }
 
-      // A build sent before the runner last exited belongs to that runner.
-      guard loaded.requested >= generation, generation > loaded.generation else { return finishLoading(path) }
+        return refreshFiles(path, always: true)
+      }
 
-      loaded.loaded(contents, generation: generation)
-      unexplainedExits = 0
-      log.info("Extension \(loaded.id, privacy: .public) build \(generation) loaded in \(started.duration(to: .now), privacy: .public)")
+      guard epoch == self.epoch else { return }
 
-      if let image = contents.image { images[image.uppercased()] = path }
+      if approval(of: loaded.folder) == .on, generation > loaded.generation {
+        loaded.loaded(contents, generation: generation)
+        log.info("Extension \(loaded.id, privacy: .public) build \(generation) loaded in \(started.duration(to: .now), privacy: .public)")
 
-      if let entry = registry.extensions[path], entry.name != contents.name { editRegistry { $0.extensions[path]?.name = contents.name } }
+        if let image = contents.image { images[image.uppercased()] = path }
+
+        if let entry = decisions.registry.extensions[path], entry.name != contents.name {
+          editRegistry { $0.extensions[path]?.name = contents.name }
+        }
+      }
     } catch {
-      if loaded.requested >= generation { loaded.failedToLoad(generation: generation, reason: String(describing: error)) }
+      guard epoch == self.epoch else { return }
+
+      if error is CancellationError, loaded.requested == generation {
+        loaded.requested = loaded.generation
+        buildChanged(loaded)
+      } else if loaded.requested == generation {
+        loaded.failedToLoad(generation: generation, reason: error.localizedDescription)
+      }
     }
 
     loaded.announce()
     revision += 1
 
-    Task { [weak self] in
-      do {
-        try await Task.sleep(for: .seconds(2))
-      } catch {
-        return
+    do {
+      try await Task.sleep(for: .seconds(2))
+    } catch {
+      return
+    }
+
+    guard epoch == self.epoch else { return }
+
+    loading[generation] = nil
+
+    if probing == path {
+      probing = nil
+
+      // Give the next suspect an empty process.
+      if !probes.isEmpty {
+        runner.stop()
+        resetLoaded()
       }
 
-      self?.finishLoading(path)
+      beginRecovery()
     }
-  }
-
-  private func finishLoading(_ path: String) {
-    if let index = loading.firstIndex(of: path) { loading.remove(at: index) }
   }
 
   // MARK: Artifact data
 
-  /// Sends a native artifact's data files when they differ from what the runner last got, as after an edit from outside. Its own
-  /// writes are on disk by the time this reads, so they are not sent back.
+  private func refreshFiles(_ path: String, always: Bool = false) -> RunnerFiles? {
+    guard let current = artifacts[path], let loaded = extensions[path] else { return nil }
+
+    let snapshot = ArtifactRoutes.dataFiles(in: loaded.folder, keeping: current.snapshot)
+    let changed = snapshot != current.snapshot
+    guard always || changed else { return nil }
+
+    let revision = current.revision + (changed ? 1 : 0)
+    artifacts[path] = (snapshot, revision, current.watch)
+    return RunnerFiles(revision: revision, files: snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure)
+  }
+
   private func sendFiles(_ path: String) {
-    guard let known = artifacts[path]?.files, let loaded = extensions[path], loaded.contents != nil else { return }
+    guard let loaded = extensions[path], let files = refreshFiles(path) else { return }
 
-    let files = ArtifactRoutes.dataFiles(in: loaded.folder)
-    guard files != known else { return }
-
-    artifacts[path]?.files = files
     runner.setFiles(folder: loaded.folder, files: files)
   }
 
-  /// Writes a data file a native artifact set. Only a loaded artifact writes, only JSON, and only at the top of its own folder.
-  private func write(_ path: String, _ name: String, _ data: Data) {
-    guard artifacts[path] != nil, let loaded = extensions[path] else { return log.error("Data write refused for \(path, privacy: .public), which is no native artifact") }
+  private func write(_ path: String, _ name: String, _ data: Data, _ expected: Data?) -> (Data?, String?) {
+    guard artifacts[path] != nil, let loaded = extensions[path], approval(of: loaded.folder) == .on else {
+      return (nil, "This native artifact is stopped.")
+    }
+
+    var failure: String?
 
     do {
-      try ArtifactRoutes.writeData(name, data, in: loaded.folder)
-      artifacts[path]?.files[name] = data
+      try ArtifactRoutes.saveData(name, data, replacing: expected, in: loaded.folder)
     } catch {
-      loaded.print("\(name) not written: \(error.localizedDescription)")
+      failure = "\(name) not written: \(error.localizedDescription)"
+      if let failure { loaded.print(failure) }
+    }
+
+    do {
+      guard let files = refreshFiles(path, always: true) else { throw ToolFailure("Could not get the artifact's data files.") }
+
+      // Other views in the runner share the same context. The numbered snapshot also protects against delayed watch updates.
+      return (try JSONEncoder().encode(files), failure)
+    } catch {
+      return (nil, error.localizedDescription)
     }
   }
 
@@ -283,7 +359,7 @@ final class ExtensionLoader {
     return Self.scope(window.project).flatMap { folder -> [ExtensionTabEntry] in
       guard approval(of: folder) == .on, let loaded = extensions[folder.path], let contents = loaded.contents else { return [] }
 
-      return contents.tabs.map { ExtensionTabEntry(title: $0.title, extensionName: contents.name, address: ExtensionAddress(id: loaded.id, tab: $0.id)) }
+      return contents.tabs.map { ExtensionTabEntry(title: $0.title, extensionName: contents.name, address: Self.address(folder: loaded.folder, tab: $0.id)) }
     }
   }
 
@@ -291,7 +367,7 @@ final class ExtensionLoader {
 
   /// Asks in a sheet on `window` to load the extension in `folder`. Approving it builds and loads it. It has never been built, so the
   /// sheet names its folder.
-  func askToApprove(_ folder: URL, on window: NSWindow) async -> Bool {
+  func askToApprove(_ folder: URL, on window: NSWindow) async throws -> Bool {
     let alert = NSAlert()
 
     alert.messageText = String(localized: .extensionApproveTitle(name: folder.lastPathComponent))
@@ -300,7 +376,13 @@ final class ExtensionLoader {
     alert.addButton(withTitle: String(localized: .commonCancel))
     guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return false }
 
-    editRegistry { $0.extensions[folder.standardizedFileURL.path] = ExtensionRegistry.Entry(approvedAt: .now) }
+    let path = folder.standardizedFileURL.path
+    guard editRegistry({ registry in
+      if registry.extensions[path] == nil { registry.extensions[path] = ExtensionRegistry.Entry(approvedAt: .now) }
+    }) else { throw ToolFailure(registryNotice ?? "The extension approval could not be saved.") }
+
+    guard approval(of: folder) == .on else { throw ToolFailure("\(name(of: folder)) is turned off.") }
+
     start(folder)
     return true
   }
@@ -309,15 +391,22 @@ final class ExtensionLoader {
   /// its tabs show no scene and say it is off.
   func setEnabled(_ enabled: Bool, _ folder: URL) {
     let path = folder.standardizedFileURL.path
-    guard registry.extensions[path] != nil else { return }
-
-    editRegistry { registry in
-      registry.extensions[path]?.enabled = enabled
-
-      if enabled { registry.extensions[path]?.crashed = false }
+    let saved = editRegistry(stopping: enabled ? nil : (path, false)) { registry in
+      if enabled {
+        registry.extensions[path]?.enabled = true
+        registry.extensions[path]?.crashed = false
+      }
     }
 
-    if enabled { return start(folder) }
+    if !saved, let notice = registryNotice {
+      showError(ToolFailure(notice), as: "Extension Decision Could Not Be Saved", on: NSApp.keyWindow)
+    }
+
+    if enabled {
+      if saved { start(folder) }
+
+      return
+    }
 
     stop(path)
   }
@@ -336,32 +425,29 @@ final class ExtensionLoader {
     revision += 1
   }
 
-  private func editRegistry(_ edit: (inout ExtensionRegistry) -> Void) {
-    edit(&registry)
+  @discardableResult
+  private func editRegistry(stopping stop: (path: String, crashed: Bool)? = nil, _ edit: (inout ExtensionRegistry) -> Void) -> Bool {
+    let prior = extensions.mapValues { approval(of: $0.folder) }
+    let saved = decisions.edit(stopping: stop, edit)
 
-    do {
-      try store.writeRegistry(registry)
-    } catch {
-      log.error("Extension registry not saved: \(error.localizedDescription, privacy: .public)")
+    if let notice = decisions.notice { log.error("\(notice, privacy: .public)") }
+
+    for (path, loaded) in extensions where prior[path] != approval(of: loaded.folder) {
+      if approval(of: loaded.folder) == .on { start(loaded) } else { self.stop(path) }
     }
 
     revision += 1
+    return saved
   }
 
   // MARK: Crashes
 
-  /// The runner exited. An extension loading then is to blame; otherwise the runner's crash report names the build with code on the
-  /// crashed thread. Either way the blamed ones are turned off and the rest load in a new runner.
-  private func runnerExited() {
-    guard !quitting else { return }
-
-    let suspects = loading
-    let images = images
-    let startedAt = runner.startedAt
-
-    log.error("The extension runner exited; loading then: \(suspects, privacy: .public)")
-    loading = []
-    self.images = [:]
+  private func resetLoaded() {
+    epoch += 1
+    loading = [:]
+    images = [:]
+    dylibs = [:]
+    probing = nil
 
     for loaded in extensions.values {
       loaded.runnerExited()
@@ -369,27 +455,80 @@ final class ExtensionLoader {
     }
 
     revision += 1
+  }
+
+  private func runnerExited() {
+    guard !quitting else { return }
+
+    let suspects = Set(loading.values)
+    let images = images
+    let dylibs = dylibs
+    let startedAt = runner.startedAt
+    let uptime = runner.startedUptime.duration(to: .now)
+    let isolated = probing
+    let isolatedWasLoading = isolated.flatMap { extensions[$0] }.map { $0.contents == nil && $0.failure == nil } == true
+
+    recovering = true
+    resetLoaded()
 
     Task {
-      let blamed = suspects.isEmpty ? await Self.blame(images: images, since: startedAt) : Set(suspects)
+      let blamed = await Self.blame(images: images, dylibs: dylibs, since: startedAt)
 
-      for path in blamed { markCrashed(path) }
+      if blamed.count == 1, let path = blamed.first {
+        markCrashed(path)
+      } else if let isolated, isolatedWasLoading, blamed.isEmpty {
+        markCrashed(isolated)
+      } else if isolated == nil {
+        probes = (blamed.isEmpty ? suspects : blamed).sorted()
+      }
 
-      unexplainedExits = blamed.isEmpty ? unexplainedExits + 1 : 0
-      guard unexplainedExits < 3 else { return log.error("The extension runner exited three times with no extension to blame, so it stays stopped") }
-
-      for loaded in extensions.values where approval(of: loaded.folder) == .on { buildChanged(loaded) }
+      let identified = blamed.count == 1 || (isolated != nil && isolatedWasLoading && blamed.isEmpty)
+      runnerStopped = recovery.recordExit(uptime: uptime, identified: identified)
+      recovering = false
+      beginRecovery()
     }
   }
 
-  /// The folders whose builds have code on the crashed thread of the runner's newest crash report, which can take a few seconds to
-  /// be written. None when no report comes, as when the runner quit rather than crashed.
-  private static func blame(images: [String: String], since date: Date) async -> Set<String> {
+  private func beginRecovery() {
+    guard !quitting else { return }
+
+    if runnerStopped {
+      probes = []
+      log.error("\(Self.runnerStoppedReason, privacy: .public)")
+
+      for loaded in extensions.values { loaded.announce() }
+
+      revision += 1
+      return
+    }
+
+    while !probes.isEmpty {
+      let path = probes.removeFirst()
+      guard let loaded = extensions[path], approval(of: loaded.folder) == .on, case .built = loaded.build.result else { continue }
+
+      probing = path
+      buildChanged(loaded)
+      return
+    }
+
+    for loaded in extensions.values where approval(of: loaded.folder) == .on { buildChanged(loaded) }
+  }
+
+  func retryRunner() {
+    guard runnerStopped else { return }
+
+    recovery = ExtensionRecovery()
+    runnerStopped = false
+    beginRecovery()
+  }
+
+  /// A report may arrive after ExtensionKit's exit callback. Match both images that finished loading and images still initializing.
+  private static func blame(images: [String: String], dylibs: [String: String], since date: Date) async -> Set<String> {
     let reports = URL.libraryDirectory.appending(path: "Logs/DiagnosticReports", directoryHint: .isDirectory)
 
     for _ in 0..<20 {
       if let report = CrashReport.newest(in: reports, process: "TheseusRunner", since: date) {
-        return Set(CrashReport.crashedImages(in: report).compactMap { images[$0.uuidString] })
+        return CrashReport.crashedExtensions(in: report, images: images, dylibs: dylibs)
       }
 
       do {
@@ -411,12 +550,9 @@ final class ExtensionLoader {
       return
     }
 
-    guard registry.extensions[path] != nil else { return }
+    guard decisions.registry.extensions[path] != nil else { return }
 
-    editRegistry { registry in
-      registry.extensions[path]?.crashed = true
-      registry.extensions[path]?.enabled = false
-    }
+    editRegistry(stopping: (path, true)) { _ in }
     stop(path)
 
     if !unnoticed.contains(path) { unnoticed.append(path) }
@@ -433,6 +569,8 @@ final class ExtensionLoader {
 
     unnoticed.removeAll { $0 == path }
     alert.messageText = String(localized: .extensionCrashedNotice(name: name(of: folder)))
+    if let notice = registryNotice { alert.informativeText = notice }
+
     alert.addButton(withTitle: String(localized: .commonOk))
     alert.addButton(withTitle: String(localized: .extensionTurnOn))
     alert.beginSheetModal(for: sheetWindow) { [weak self, weak window] response in

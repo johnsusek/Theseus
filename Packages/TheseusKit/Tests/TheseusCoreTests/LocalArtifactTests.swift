@@ -75,7 +75,55 @@ import Testing
     try ArtifactRoutes.writeData("todo-list.json", Data("[1]".utf8), in: folder)
     #expect(throws: (any Error).self) { try ArtifactRoutes.writeData("todo.json", Data("[1".utf8), in: folder) }
     #expect(throws: (any Error).self) { try ArtifactRoutes.writeData("../todo.json", Data("[1]".utf8), in: folder) }
-    #expect(ArtifactRoutes.dataFiles(in: folder) == ["notes.json": Data("{\"a\":1}".utf8), "todo-list.json": Data("[1]".utf8)])
+    #expect(ArtifactRoutes.dataFiles(in: folder).files == ["notes.json": Data("{\"a\":1}".utf8), "todo-list.json": Data("[1]".utf8)])
+  }
+
+  @Test func unreadableNativeDataSurvivesAnEdit() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let file = folder.appending(path: "notes.json")
+    let original = Data("[1]".utf8)
+    let edit = Data("[1,2]".utf8)
+    try original.write(to: file)
+
+    let readable = ArtifactRoutes.dataFiles(in: folder)
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+
+    let first = ArtifactRoutes.dataFiles(in: folder)
+    let refresh = ArtifactRoutes.dataFiles(in: folder, keeping: readable)
+    #expect(first.files["notes.json"] == nil)
+    #expect(first.failures["notes.json"] != nil)
+    #expect(refresh.files["notes.json"] == original)
+    #expect(refresh.failures["notes.json"] != nil)
+    #expect(throws: (any Error).self) { try ArtifactRoutes.saveData("notes.json", edit, replacing: nil, in: folder) }
+    #expect(throws: (any Error).self) { try ArtifactRoutes.saveData("notes.json", edit, replacing: original, in: folder) }
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    #expect(try Data(contentsOf: file) == original)
+    #expect(ArtifactRoutes.dataFiles(in: folder, keeping: refresh).failures.isEmpty)
+    try ArtifactRoutes.saveData("notes.json", edit, replacing: original, in: folder)
+    #expect(ArtifactRoutes.dataFiles(in: folder).files["notes.json"] == edit)
+  }
+
+  @Test func aNativeSaveCanRetryAfterWritePermissionReturns() throws {
+    let folder = try folder()
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+      #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) }
+    }
+
+    let original = Data("[1]".utf8)
+    let edit = Data("[2]".utf8)
+    try ArtifactRoutes.writeData("notes.json", original, in: folder)
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+    #expect(throws: (any Error).self) { try ArtifactRoutes.saveData("notes.json", edit, replacing: original, in: folder) }
+    #expect(ArtifactRoutes.dataFiles(in: folder).files["notes.json"] == original)
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+    try ArtifactRoutes.saveData("notes.json", edit, replacing: original, in: folder)
+    #expect(ArtifactRoutes.dataFiles(in: folder).files["notes.json"] == edit)
+    #expect(throws: ToolFailure.self) { try ArtifactRoutes.saveData("notes.json", Data("[3]".utf8), replacing: original, in: folder) }
   }
 
   @Test func adoptWritesAManifestOnce() throws {

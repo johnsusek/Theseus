@@ -43,6 +43,9 @@ struct TabRoot: View {
         .environment(\.theseus, running.context)
         .id(running.generation)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) {
+          ArtifactSaveStatus(context: running.context)
+        }
     }
   }
 }

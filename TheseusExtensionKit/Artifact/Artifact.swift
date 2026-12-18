@@ -46,7 +46,7 @@ public struct ArtifactFile<Value: Codable>: DynamicProperty {
   }
 
   private static func read(_ name: String, _ initial: Value, from theseus: TheseusContext) -> Value {
-    guard let data = theseus.files[name] else { return initial }
+    guard let data = theseus.data(named: name) else { return initial }
 
     do {
       return try JSONDecoder().decode(Value.self, from: data)

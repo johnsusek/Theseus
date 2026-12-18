@@ -9,7 +9,7 @@ final class ExtensionPageView: NSView {
     case building
     case running
     case errors([CompilerDiagnostic], output: String)
-    case stopped(title: String, detail: String)
+    case stopped(title: String, detail: String, restartable: Bool = false)
     /// A native artifact crashed the runner, and the notice offers to restart it.
     case crashed(detail: String)
   }
@@ -82,9 +82,9 @@ final class ExtensionPageView: NSView {
     case .errors(let diagnostics, let output):
       spinner.stopAnimation(nil)
       notice.show(errors: diagnostics, output: output)
-    case .stopped(let title, let detail):
+    case .stopped(let title, let detail, let restartable):
       spinner.stopAnimation(nil)
-      notice.show(title: title, detail: detail)
+      notice.show(title: title, detail: detail, restartable: restartable)
     case .crashed(let detail):
       spinner.stopAnimation(nil)
       notice.show(title: String(localized: .extensionStateCrashed), detail: detail, restartable: true)

@@ -45,7 +45,13 @@ extension ProjectWindowController {
   @objc func approveExtension(_ sender: NSMenuItem) {
     guard let folder = sender.representedObject as? URL, let window else { return }
 
-    Task { _ = await app.extensionLoader.askToApprove(folder, on: window) }
+    Task {
+      do {
+        _ = try await app.extensionLoader.askToApprove(folder, on: window)
+      } catch {
+        showError(error, as: "Extension Approval Failed", on: window)
+      }
+    }
   }
 
   @objc func turnOnExtension(_ sender: NSMenuItem) {

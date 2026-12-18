@@ -56,13 +56,16 @@ final class LoadedExtension {
 
   /// Waits until the newest files are built and that build is loaded. Returns the compiler's errors when the build failed, in which
   /// case the build before keeps running; throws when nothing runs at all.
-  func settle() async throws -> [CompilerDiagnostic] {
+  func settle(check: () throws -> Void) async throws -> [CompilerDiagnostic] {
     await build.current()
+
+    try check()
 
     switch build.result {
     case .built(_, let generation):
       for _ in 0..<100 where self.generation < generation && failure?.generation != generation {
         try await Task.sleep(for: .milliseconds(50))
+        try check()
       }
 
       if let failure, failure.generation == generation { throw ToolFailure("The newest build does not load: \(failure.reason)") }

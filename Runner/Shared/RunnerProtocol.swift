@@ -4,8 +4,8 @@ import Foundation
 @objc(ExtensionRunnerProtocol)
 protocol ExtensionRunnerProtocol {
   /// Loads a build of the extension in `folder` and makes its `Main()`. Replies with a JSON `RunnerContents`, or why it failed.
-  func load(folder: String, dylib: String, symbol: String, generation: Int, reply: @escaping @Sendable (Data?, String?) -> Void)
-  /// Hands a native artifact its data files, a JSON `[String: Data]` by file name, whenever one changes on disk.
+  func load(folder: String, dylib: String, symbol: String, generation: Int, files: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+  /// Hands a native artifact its data files, an encoded RunnerFiles snapshot, whenever one changes on disk.
   func setFiles(folder: String, files: Data)
 }
 
@@ -14,7 +14,14 @@ protocol ExtensionRunnerProtocol {
 protocol ExtensionRunnerHostProtocol {
   func log(folder: String, line: String)
   /// A native artifact set one of its data files; Theseus checks the name and the JSON before writing it.
-  func write(folder: String, name: String, data: Data)
+  func write(folder: String, name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+}
+
+struct RunnerFiles: Codable, Sendable {
+  var revision: Int
+  var files: [String: Data]
+  var failures: [String: String]
+  var listingFailure: String?
 }
 
 /// What a loaded build declares, read from its `Main()` in the runner.

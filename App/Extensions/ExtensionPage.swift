@@ -20,6 +20,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   private unowned let viewer: Viewer
   /// The scene the host shows or is starting, nil when it shows none.
   private var scene: RunnerScene?
+  var loader: ExtensionLoader { viewer.conversation.app.extensionLoader }
 
   init(id: String, itemId: String, loaded: LoadedExtension, tab: String, url: URL, viewer: Viewer) {
     self.id = id
@@ -34,7 +35,12 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     host.delegate = self
     host.placeholderView = NSView()
     view.onOpen = { [weak self] file, line in self?.viewer.show(.file(file, line: line)) }
-    view.onRestart = { [weak viewer] in viewer?.conversation.app.extensionLoader.restartArtifact(loaded.folder) }
+    view.onRestart = { [weak self] in
+      guard let self else { return }
+
+      if loaded.build.kind == .artifact { loader.restartArtifact(loaded.folder) }
+      if loader.runnerStopped { loader.retryRunner() }
+    }
     view.menuItems = { [weak self] in self.map { $0.viewer.menuItems(for: $0.itemId) } ?? [] }
     loaded.observe(self) { [weak self] in self?.refresh() }
     refresh()
@@ -59,7 +65,13 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     // An extension that is not on shows no scene, so none of its code runs for the tab. A native artifact is only ever off for a crash.
     if let state {
       show(nil)
-      view.status = loaded.build.kind == .artifact ? .crashed(detail: loaded.folder.path) : .stopped(title: state.title, detail: loaded.folder.path)
+      view.status = loaded.build.kind == .artifact ? .crashed(detail: loaded.folder.path) : .stopped(title: state.title, detail: loader.registryNotice ?? loaded.folder.path)
+      return
+    }
+
+    if loader.runnerStopped {
+      show(nil)
+      view.status = .stopped(title: String(localized: .extensionCannotRun), detail: ExtensionLoader.runnerStoppedReason, restartable: true)
       return
     }
 

@@ -36,6 +36,11 @@ final class Runner {
     return context
   }
 
+  func setFiles(_ data: Data, for folder: String) throws {
+    let snapshot = try JSONDecoder().decode(RunnerFiles.self, from: data)
+    context(for: folder).setFiles(snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure, revision: snapshot.revision)
+  }
+
   /// The Mach-O UUID of the image holding `symbol`.
   private static func imageUUID(of symbol: UnsafeMutableRawPointer) -> UUID? {
     var info = Dl_info()
@@ -63,8 +68,9 @@ struct RunningExtension {
   let generation: Int
 }
 
-struct RunnerFailure: Error, CustomStringConvertible {
+struct RunnerFailure: LocalizedError, CustomStringConvertible {
   let description: String
+  var errorDescription: String? { description }
 }
 
 /// Sends what an extension logs to Theseus.
@@ -78,14 +84,29 @@ final class ContextHost: ExtensionHost {
 
   func log(_ line: String) { proxy?.log(folder: folder, line: line) }
 
-  func write(_ name: String, _ data: Data) { proxy?.write(folder: folder, name: name, data: data) }
+  func write(_ name: String, _ data: Data, replacing expected: Data?) async throws {
+    let (snapshot, failure): (Data?, String?) = try await withCheckedThrowingContinuation { continuation in
+      let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerHostProtocol
+      guard let proxy else { return continuation.resume(throwing: RunnerFailure(description: "Theseus is disconnected.")) }
+
+      proxy.write(folder: folder, name: name, data: data, replacing: expected) { snapshot, failure in
+        continuation.resume(returning: (snapshot, failure))
+      }
+    }
+
+    if let snapshot { try Runner.shared.setFiles(snapshot, for: folder) }
+    if let failure { throw RunnerFailure(description: failure) }
+    guard snapshot != nil else { throw RunnerFailure(description: "Theseus did not confirm the save.") }
+  }
 }
 
 /// Takes Theseus's calls, which arrive off the main thread, onto it.
 final class RunnerService: NSObject, ExtensionRunnerProtocol {
-  func load(folder: String, dylib: String, symbol: String, generation: Int, reply: @escaping @Sendable (Data?, String?) -> Void) {
+  func load(folder: String, dylib: String, symbol: String, generation: Int, files: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
     Task { @MainActor in
       do {
+        if let files { try Runner.shared.setFiles(files, for: folder) }
+
         reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation)), nil)
       } catch {
         reply(nil, String(describing: error))
@@ -95,12 +116,10 @@ final class RunnerService: NSObject, ExtensionRunnerProtocol {
 
   func setFiles(folder: String, files: Data) {
     Task { @MainActor in
-      let context = Runner.shared.context(for: folder)
-
       do {
-        context.setFiles(try JSONDecoder().decode([String: Data].self, from: files))
+        try Runner.shared.setFiles(files, for: folder)
       } catch {
-        context.log("Theseus sent data files that do not decode: \(error)")
+        Runner.shared.context(for: folder).log("Theseus sent data files that do not decode: \(error)")
       }
     }
   }

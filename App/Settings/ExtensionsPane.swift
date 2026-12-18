@@ -12,6 +12,8 @@ struct ExtensionsPane: View {
     let selected = entries.first { $0.id == selection }
 
     VStack(spacing: 12) {
+      if let notice = loader.registryNotice { Text(notice).textSelection(.enabled) }
+
       Table(entries, selection: $selection) {
         TableColumn(String(localized: .extensionColumnOn)) { entry in
           Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.needsApproval, .off, .crashed].contains(entry.state) }, set: { loader.setEnabled($0, entry.folder) }))
@@ -61,6 +63,12 @@ struct ExtensionsPane: View {
   private func approve(_ entry: ExtensionEntry) {
     guard let window = NSApp.keyWindow else { return }
 
-    Task { _ = await loader.askToApprove(entry.folder, on: window) }
+    Task {
+      do {
+        _ = try await loader.askToApprove(entry.folder, on: window)
+      } catch {
+        showError(error, as: "Extension Approval Failed", on: window)
+      }
+    }
   }
 }

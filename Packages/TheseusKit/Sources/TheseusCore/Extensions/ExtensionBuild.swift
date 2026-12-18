@@ -54,11 +54,14 @@ public final class ExtensionBuild {
 
     watch?.cancel()
     watch = nil
+    needsBuild = false
   }
 
   /// Returns once the newest files are built. A tool that reads a tab right after an edit calls this, since the folder's own change
   /// event arrives a moment after the write.
   public func current() async {
+    guard !observers.isEmpty else { return }
+
     if isBuilding {
       needsBuild = true
     } else if ExtensionSources.stamp(of: ExtensionSources.files(in: folder)) != builtStamp {
@@ -71,6 +74,8 @@ public final class ExtensionBuild {
   }
 
   private func folderChanged() {
+    guard !observers.isEmpty else { return }
+
     lastChange = .now
     needsBuild = true
     guard !isBuilding else { return }

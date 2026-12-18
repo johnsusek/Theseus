@@ -44,8 +44,8 @@ import Testing
       ],
       "usedImages": [
         {"uuid": "11111111-2222-3333-4444-555555555555", "name": "TheseusRunner"},
-        {"uuid": "2b3c0d6a-3e7f-3c62-9a5b-0d1e2f3a4b5c", "name": "4.dylib"},
-        {"uuid": "99999999-2222-3333-4444-555555555555", "name": "Other"}
+        {"uuid": "2b3c0d6a-3e7f-3c62-9a5b-0d1e2f3a4b5c", "path": "/build/4.dylib"},
+        {"uuid": "99999999-2222-3333-4444-555555555555", "path": "/build/3.dylib"}
       ]
     }
     """
@@ -53,6 +53,13 @@ import Testing
   @Test func aReportNamesTheImagesOnTheCrashedThread() {
     #expect(CrashReport.crashedImages(in: report) == [UUID(uuidString: "11111111-2222-3333-4444-555555555555")!, UUID(uuidString: "2B3C0D6A-3E7F-3C62-9A5B-0D1E2F3A4B5C")!])
     #expect(CrashReport.crashedImages(in: "not a report").isEmpty)
+  }
+
+  @Test func onlyTheFaultingExtensionIsNamedDuringOverlappingLoads() {
+    let images = ["99999999-2222-3333-4444-555555555555": "healthy"]
+    let dylibs = ["/build/3.dylib": "healthy", "/build/4.dylib": "faulting"]
+
+    #expect(CrashReport.crashedExtensions(in: report, images: images, dylibs: dylibs) == ["faulting"])
   }
 
   @Test func theNewestReportSinceADateIsRead() throws {

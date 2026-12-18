@@ -15,11 +15,11 @@ final class ViewerExtensionPages {
   func page(withId id: String) -> ExtensionPage? { pages.page(withId: id) }
   func drive(_ page: ExtensionPage) { pages.drive(page) }
 
-  /// Makes the item's tab the most recent, loading its extension when the tab has no page. An address whose folder is gone stays cold.
+  /// Makes the item's tab the most recent, loading its extension when the tab has no page.
   func activate(_ item: ViewerItem, address: ExtensionAddress) {
     if let page = pages.mostRecent(for: item.id) { return pages.use(page) }
 
-    guard let folder = ExtensionLoader.folder(id: address.id, project: viewer.conversation.project) else { return }
+    let folder = ExtensionLoader.folder(for: address, in: viewer.conversation.project)
 
     open(item, loaded: viewer.conversation.app.extensionLoader.load(folder), tab: address.tab, url: address.url)
   }

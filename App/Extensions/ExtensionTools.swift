@@ -9,7 +9,7 @@ extension ExtensionPage {
   /// Runs one tool, first waiting for a build an edit just started. When that build failed the tool still runs on the build before,
   /// and its reply starts with the compiler's errors.
   func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
-    let errors = try await loaded.settle()
+    let errors = try await loader.settle(loaded)
     var result = try perform(tool, input)
 
     if !errors.isEmpty { result.text = "The newest build failed, so the tab still runs the build before it:\n\(LoadedExtension.text(errors))\n\n\(result.text)" }

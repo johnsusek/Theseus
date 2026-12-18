@@ -78,7 +78,10 @@ public enum CrashReport {
       var frames: [Frame]?
     }
 
-    struct Image: Decodable { var uuid: String? }
+    struct Image: Decodable {
+      var uuid: String?
+      var path: String?
+    }
 
     var faultingThread: Int?
     var threads: [Thread]?
@@ -117,6 +120,18 @@ public enum CrashReport {
 
   /// The UUIDs of the images with code on the crashed thread, or none when the text is no crash report.
   public static func crashedImages(in text: String) -> Set<UUID> {
+    Set(faultingImages(in: text).compactMap { $0.uuid.flatMap(UUID.init(uuidString:)) })
+  }
+
+  /// Match by path as well as UUID, since an image's initializer can crash before the runner sends its UUID.
+  public static func crashedExtensions(in text: String, images: [String: String], dylibs: [String: String]) -> Set<String> {
+    Set(faultingImages(in: text).compactMap { image in
+      let known = image.uuid.flatMap { images[$0.uppercased()] }
+      return known ?? image.path.flatMap { dylibs[URL(filePath: $0).resolvingSymlinksInPath().path] }
+    })
+  }
+
+  private static func faultingImages(in text: String) -> [Body.Image] {
     guard let newline = text.firstIndex(of: "\n") else { return [] }
 
     let body: Body
@@ -131,8 +146,8 @@ public enum CrashReport {
     let images = body.usedImages ?? []
     guard let crashed = body.faultingThread.flatMap({ threads.indices.contains($0) ? threads[$0] : nil }) ?? threads.first(where: { $0.triggered == true }) else { return [] }
 
-    return Set((crashed.frames ?? []).compactMap { frame in
-      frame.imageIndex.flatMap { images.indices.contains($0) ? images[$0].uuid : nil }.flatMap(UUID.init(uuidString:))
-    })
+    return (crashed.frames ?? []).compactMap { frame in
+      frame.imageIndex.flatMap { images.indices.contains($0) ? images[$0] : nil }
+    }
   }
 }
