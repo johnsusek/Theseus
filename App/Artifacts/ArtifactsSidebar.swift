@@ -80,7 +80,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
     guard let artifact = (outline.item(atRow: outline.clickedRow) as? ArtifactRow)?.artifact else { return }
 
-    menu.addItem(pinMenuItem([link(artifact)]))
+    menu.items = linkMenuItems([link(artifact)])
   }
 
   @available(*, unavailable)

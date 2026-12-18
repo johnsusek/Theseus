@@ -87,6 +87,7 @@ final class Viewer: NSObject {
       case .server: servers.first { $0.name == link.key }.map { ViewerPin(link: link, server: $0) }
       case .task: tasks.contains(link.key) ? ViewerPin(link: link) : nil
       case .file, .artifact, .trigger: ViewerPin(link: link)
+      case .conversation, .page: nil
       }
     }
     let pinnedServers = Set(pinned.compactMap(\.server?.name))

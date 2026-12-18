@@ -170,7 +170,7 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     guard let link = link(row) else { return }
 
     menu.addItem(.separator())
-    menu.addItem(pinMenuItem([link]))
+    for linkItem in linkMenuItems([link]) { menu.addItem(linkItem) }
   }
 
   @objc private func toggle() {

@@ -91,7 +91,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       menu.items = viewer?.serverMenuItems(name) ?? []
       return menu
     }
-    content.home.onPin = { [unowned self] link in viewer?.openPin(link) }
+    content.home.onPin = { [unowned self] link in viewer?.conversation.host.open(link) }
     content.home.menuForPin = { [unowned self] link in
       let menu = NSMenu()
 
@@ -466,7 +466,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   }
 }
 
-/// Pin acts on the selected tab's file or artifact; a web page or the start page gives it nothing.
+/// Pin and Add Bookmark act on the selected tab's file, artifact or web page; Pin is off for a page. The start page gives them nothing.
 extension ViewerViewController: LinkSource {
   var selectedLinks: [ItemLink] {
     guard let viewer, let item = viewer.selected else { return [] }
@@ -475,7 +475,11 @@ extension ViewerViewController: LinkSource {
 
     if let url = item.fileURL { return [.file(url, project: host.project)] }
 
-    guard let address = URL(string: item.address), address.scheme == LocalArtifact.scheme, let folder = address.host().flatMap(host.app.localArtifacts.folder(id:)) else { return [] }
+    guard let address = URL(string: item.address) else { return [] }
+
+    if address.scheme == "http" || address.scheme == "https" { return [ItemLink(.page, project: host.project, key: item.address, title: item.label)] }
+
+    guard address.scheme == LocalArtifact.scheme, let folder = address.host().flatMap(host.app.localArtifacts.folder(id:)) else { return [] }
 
     return [ItemLink(.artifact, project: host.project, key: folder.path, title: item.label)]
   }

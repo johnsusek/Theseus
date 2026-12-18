@@ -46,19 +46,23 @@ func sidebarMenuItems(_ kind: SidebarMenu, _ commands: SessionListCommands?) -> 
   }
 }
 
-/// A list or view whose selection Pin acts on, found by walking the responder chain from the window's first responder.
+/// A list or view whose selection Pin and Add Bookmark act on, found by walking the responder chain from the window's first responder.
 @MainActor
 protocol LinkSource: AnyObject {
   var selectedLinks: [ItemLink] { get }
 }
 
-/// A Pin or Unpin item for `links`, which the window's validation titles.
+/// Pin or Unpin and Add or Remove Bookmark items for `links`, which the window's validation titles. A page has no Pin.
 @MainActor
-func pinMenuItem(_ links: [ItemLink], target: AnyObject? = nil) -> NSMenuItem {
-  let item = NSMenuItem(title: String(localized: .menuConversationPin), action: #selector(ProjectWindowController.togglePinned(_:)), keyEquivalent: "")
-  item.target = target
-  item.representedObject = links
-  return item
+func linkMenuItems(_ links: [ItemLink], target: AnyObject? = nil) -> [NSMenuItem] {
+  let commands = [(LocalizedStringResource.menuConversationPin, #selector(ProjectWindowController.togglePinned(_:))), (.bookmarkAdd, #selector(ProjectWindowController.toggleBookmark(_:)))]
+
+  return commands.filter { $0.1 != #selector(ProjectWindowController.togglePinned(_:)) || !links.contains { $0.kind == .page } }.map { title, action in
+    let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+    item.target = target
+    item.representedObject = links
+    return item
+  }
 }
 
 /// A Move to Folder item's choice: the folder, nil for None, and the sessions a context menu took when it opened, nil for the selection.
@@ -182,11 +186,20 @@ extension ProjectWindowController: NSMenuItemValidation {
     return nil
   }
 
-  /// Conversation > Pin and the lists' context menus: pins conversations, or the files, artifacts, triggers, servers and tasks selected.
+  /// Bookmarks > Pin and the lists' context menus: pins conversations, or the files, artifacts, triggers, servers and tasks selected.
   @objc func togglePinned(_ sender: Any?) {
     if let links = commandLinks(sender) { return perform(String(localized: .sidebarPinFailed)) { try app.linkStore.togglePin(links) } }
 
     toggleFlag(sender, \.isPinned, failure: String(localized: .sidebarPinFailed), set: app.workspace.setPinned)
+  }
+
+  /// What Add Bookmark acts on: the things Pin would, with conversations and Viewer pages as links too.
+  private func bookmarkLinks(_ sender: Any?) -> [ItemLink] { commandLinks(sender) ?? commandSessions(sender).map(ItemLink.conversation) }
+
+  /// Bookmarks > Add Bookmark and the lists' context menus.
+  @objc func toggleBookmark(_ sender: Any?) {
+    let links = bookmarkLinks(sender)
+    perform(String(localized: .bookmarkFailed)) { try app.linkStore.toggleBookmark(links) }
   }
 
   /// Conversation > Archive and the sidebar's context menu.
@@ -416,6 +429,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     for (title, action) in [
       (String(localized: .menuConversationMarkAsRead), #selector(markSessionsRead(_:))),
       (String(localized: .menuConversationPin), #selector(togglePinned(_:))),
+      (String(localized: .bookmarkAdd), #selector(toggleBookmark(_:))),
       (String(localized: .menuConversationRename), #selector(renameSession(_:))),
       (String(localized: .menuConversationArchive), #selector(toggleArchived(_:)))
     ] {
@@ -514,12 +528,16 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(togglePinned(_:)):
       if let links = commandLinks(menuItem) {
         menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(app.linkStore.isPinned) ? .menuConversationUnpin : .menuConversationPin)
-        return !links.isEmpty
+        return !links.isEmpty && !links.contains { $0.kind == .page }
       }
 
       let sessions = commandSessions(menuItem)
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? String(localized: .menuConversationUnpin) : String(localized: .menuConversationPin)
       return !sessions.isEmpty
+    case #selector(toggleBookmark(_:)):
+      let links = bookmarkLinks(menuItem)
+      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(app.linkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
+      return !links.isEmpty
     case #selector(toggleArchived(_:)):
       let sessions = commandSessions(menuItem)
       menuItem.title = !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? String(localized: .menuConversationUnarchive) : String(localized: .menuConversationArchive)

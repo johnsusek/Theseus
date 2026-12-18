@@ -46,7 +46,7 @@ extension Notification.Name {
 
 /// The Settings window's tabs, in order.
 enum SettingsTab: Int {
-  case general, account, favorites, extensions
+  case general, account, favorites, bookmarks, extensions
 }
 
 /// The Settings window: toolbar tabs over grouped forms.
@@ -60,6 +60,7 @@ final class SettingsWindowController: NSWindowController {
       Self.tab(Self.hosted(GeneralPane(settings: .shared)), .settingsGeneral, "gearshape"),
       Self.tab(Self.hosted(AccountPane(app: app, settings: .shared)), .settingsAccount, "person.crop.circle"),
       Self.tab(FavoritesPane(), .settingsFavorites, "star"),
+      Self.tab(BookmarksPane(app: app), .menuBookmarks, "bookmark"),
       Self.tab(Self.hosted(ExtensionsPane(loader: app.extensionLoader)), .settingsExtensions, "puzzlepiece.extension")
     ]
 

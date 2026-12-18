@@ -34,12 +34,13 @@ func frontConversation() -> ConversationController? {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, extensionMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, extensionMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let session = NSMenu(title: String(localized: .menuConversation))
   let servers = NSMenu(title: String(localized: .menuProjectServers))
   let extensions = NSMenu(title: String(localized: .menuExtensions))
+  let bookmarks = NSMenu(title: String(localized: .menuBookmarks))
   let window = NSMenu(title: String(localized: .menuWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
   let main = NSMenu()
@@ -48,6 +49,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
   session.delegate = sessionMenus
   servers.delegate = serverMenus
   extensions.delegate = extensionMenus
+  bookmarks.delegate = bookmarkMenus
 
   main.items = [
     menu(.menuApp, [
@@ -222,8 +224,17 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
     ]),
     submenu(session),
     submenu(extensions),
+    submenu(bookmarks),
     submenu(window),
     submenu(help)
+  ]
+
+  // BookmarksMenuDelegate.commandCount counts these.
+  bookmarks.items = [
+    item(.bookmarkAdd, #selector(ProjectWindowController.toggleBookmark(_:)), "d", [.command, .shift]),
+    item(.menuConversationPin, #selector(ProjectWindowController.togglePinned(_:)), "p"),
+    item(.bookmarkEdit, #selector(AppDelegate.editBookmarks(_:))),
+    .separator()
   ]
 
   session.items = [
@@ -244,7 +255,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
     .separator(),
     item(.menuConversationOpenInNewWindow, #selector(ProjectWindowController.openInNewWindow(_:))),
     item(.menuConversationMarkAsRead, #selector(ProjectWindowController.markSessionsRead(_:))),
-    item(.menuConversationPin, #selector(ProjectWindowController.togglePinned(_:)), "p"),
     item(.menuConversationRename, #selector(ProjectWindowController.renameSession(_:))),
     item(.menuConversationArchive, #selector(ProjectWindowController.toggleArchived(_:)), "d"),
     sessionSubmenu(.menuConversationMoveToFolder, .folder),

@@ -1,13 +1,15 @@
 import Foundation
 
-/// A thing in a project that can be pinned: a file or folder, an artifact, a trigger, a launch.json server or a tasks.json task.
+/// A thing in a project that can be pinned or bookmarked: a conversation, a file or folder, an artifact, a trigger, a launch.json server,
+/// a tasks.json task or a web page. Conversations and pages are bookmarked only.
 public struct ItemLink: Codable, Equatable, Sendable {
-  public enum Kind: String, Codable, Sendable { case file, artifact, trigger, server, task }
+  public enum Kind: String, Codable, Sendable { case conversation, file, artifact, trigger, server, task, page }
 
   public var kind: Kind
   /// The project folder's path.
   public var project: String
-  /// The absolute path of a file, an artifact's folder or a trigger file; the name of a server or task.
+  /// A conversation's session id; the absolute path of a file, an artifact's folder or a trigger file; the name of a server or task;
+  /// a page's address.
   public var key: String
   /// The thing's name when the link was made, shown where the thing itself can't be read.
   public var title: String
@@ -89,4 +91,13 @@ public func pinnedFirst<Item>(_ items: [Item], pinned: [String], key: (Item) -> 
   let found = Dictionary(items.map { (key($0), $0) }) { first, _ in first }
 
   return (pinned.compactMap { found[$0] }, items.filter { !keys.contains(key($0)) })
+}
+
+/// The Bookmarks menu's sections: one per project with bookmarks, `front` first and the rest by folder name, each in bookmark order.
+public func bookmarkSections(_ links: [ItemLink], front: String?) -> [(project: String, links: [ItemLink])] {
+  let grouped = Dictionary(grouping: links, by: \.project)
+  let name = { (path: String) in URL(filePath: path).lastPathComponent.localizedLowercase }
+  let order = grouped.keys.sorted { ($0 == front ? 0 : 1, name($0), $0) < ($1 == front ? 0 : 1, name($1), $1) }
+
+  return order.map { ($0, grouped[$0] ?? []) }
 }

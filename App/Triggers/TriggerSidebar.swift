@@ -198,7 +198,7 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       menuItem.representedObject = item.path
     }
 
-    menu.addItem(pinMenuItem([ItemLink(.trigger, project: project, key: item.path, title: item.name)], target: commandTarget))
+    for linkItem in linkMenuItems([ItemLink(.trigger, project: project, key: item.path, title: item.name)], target: commandTarget) { menu.addItem(linkItem) }
 
     menu.addItem(.separator())
     menu.addItem(withTitle: String(localized: .menuProjectPauseAllTriggers), action: #selector(AppDelegate.togglePauseAllTriggers(_:)), keyEquivalent: "")

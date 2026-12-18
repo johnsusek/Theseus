@@ -40,17 +40,17 @@ final class FileActions: NSObject, NSMenuItemValidation {
   /// An item landed at a URL after a rename, a new file or folder, or an undo. A moved item comes with where it was; a new item has nil
   /// and its name should be edited next.
   var onPlace: (URL, URL?) -> Void = { _, _ in }
-  /// The project whose pins the menu's Pin adds to; nil leaves Pin out.
+  /// The project whose pins and bookmarks the menu's Pin and Add Bookmark add to; nil leaves them out.
   var pinProject: URL?
-  /// The project window, which titles Pin and carries it out.
+  /// The project window, which titles Pin and Add Bookmark and carries them out.
   weak var pinTarget: AnyObject?
 
-  /// The context menu's items for `urls`, only the commands in `kept` when given, then Pin.
+  /// The context menu's items for `urls`, only the commands in `kept` when given, then Pin and Add Bookmark.
   func menuItems(for urls: [URL], keeping kept: Set<Selector>? = nil) -> [NSMenuItem] {
     let items = commandItems(for: urls, keeping: kept)
     guard let pinProject, kept == nil || kept?.contains(#selector(ProjectWindowController.togglePinned(_:))) == true else { return items }
 
-    return items + [.separator(), pinMenuItem(urls.map { .file($0, project: pinProject) }, target: pinTarget)]
+    return items + [.separator()] + linkMenuItems(urls.map { .file($0, project: pinProject) }, target: pinTarget)
   }
 
   private func commandItems(for urls: [URL], keeping kept: Set<Selector>?) -> [NSMenuItem] {
