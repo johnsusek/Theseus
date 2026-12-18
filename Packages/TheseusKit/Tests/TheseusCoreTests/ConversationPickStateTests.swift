@@ -10,9 +10,9 @@ struct ConversationPickStateTests {
 
   init() throws {
     models = [
-      try FavoritesTests.model("opus", "Opus", efforts: ["low", "high"], resolved: "claude-opus-5-5"),
-      try FavoritesTests.model("sonnet", "Sonnet", efforts: ["low", "high"], resolved: "claude-sonnet-5-5"),
-      try FavoritesTests.model("haiku", "Haiku", efforts: nil, resolved: "claude-haiku-5-5")
+      try TestModels.model("opus", "Opus", efforts: ["low", "high"], resolved: "claude-opus-5-5"),
+      try TestModels.model("sonnet", "Sonnet", efforts: ["low", "high"], resolved: "claude-sonnet-5-5"),
+      try TestModels.model("haiku", "Haiku", efforts: nil, resolved: "claude-haiku-5-5")
     ]
   }
 

@@ -6,10 +6,10 @@ import TheseusUI
 
 /// The Conversation menu's submenus, whose items come from the conversation in front.
 enum SessionMenu: Int {
-  case model = 1, effort, mode, favorites, transcript, folder
+  case model = 1, effort, mode, transcript, folder
 }
 
-/// Fills the Conversation menu's Move to Folder, Favorites, Model, Effort and Permission Mode submenus when the menu opens, and disables the ones with nothing to offer.
+/// Fills the Conversation menu's Move to Folder, Model, Effort and Permission Mode submenus when the menu opens, and disables the ones with nothing to offer.
 final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
     let conversation = frontConversation()
@@ -259,7 +259,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
     item(.menuConversationArchive, #selector(ProjectWindowController.toggleArchived(_:)), "d"),
     sessionSubmenu(.menuConversationMoveToFolder, .folder),
     .separator(),
-    sessionSubmenu(.favoritesMenu, .favorites),
     sessionSubmenu(.menuConversationModel, .model),
     sessionSubmenu(.menuConversationEffort, .effort),
     item(.menuConversationFastMode, #selector(ConversationController.toggleFastMode(_:))),

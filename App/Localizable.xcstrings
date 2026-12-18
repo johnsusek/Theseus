@@ -661,94 +661,6 @@
         }
       }
     },
-    "favorites.applyFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Favorite Could Not Be Applied"
-          }
-        }
-      }
-    },
-    "favorites.edit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit Favorites…"
-          }
-        }
-      }
-    },
-    "favorites.editor.favorite": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorite"
-          }
-        }
-      }
-    },
-    "favorites.editor.remove": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove Favorite"
-          }
-        }
-      }
-    },
-    "favorites.menu": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorites"
-          }
-        }
-      }
-    },
-    "favorites.missingEffort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This model no longer takes this effort."
-          }
-        }
-      }
-    },
-    "favorites.missingModel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This model is no longer offered."
-          }
-        }
-      }
-    },
-    "favorites.save": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save as Favorite"
-          }
-        }
-      }
-    },
     "files.changedOnly": {
       "extractionState": "manual",
       "localizations": {
@@ -3385,17 +3297,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manage Account"
-          }
-        }
-      }
-    },
-    "settings.favorites": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Favorites"
           }
         }
       }

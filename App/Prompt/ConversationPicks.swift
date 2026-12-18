@@ -24,9 +24,14 @@ extension ConversationController {
     let effort = pickState.displayedEffort(pickState.applied(to: session, among: models).settings.effort)
     guard let (code, length) = Shortcode.prefix(of: content.prompt.draft, among: models, keeping: effort) else { return }
 
-    pick(code.favorite, failure: String(localized: .shortcodeApplyFailed))
+    pick(code)
     content.prompt.consumePrefix(length)
     refresh()
+  }
+
+  /// Applies a shortcode's model and effort together.
+  func pick(_ code: Shortcode) {
+    change(String(localized: .shortcodeApplyFailed)) { $0.model = code.model; $0.effort = code.effort } with: { try await $0.apply(code) }
   }
 
   /// Before launch the row shows what the settings saved, and a pick shows at once, ahead of the session taking it. A shortcode
@@ -70,15 +75,12 @@ extension ConversationController {
     return PromptPicks(model: modelId.map { modelName(model, id: $0, among: models) }, effort: effort.map(effortName))
   }
 
-  /// The Model pull-down leads with the favorites, then the models and Fast Mode, and ends with saving and editing favorites; the
-  /// others list what the Conversation menu does.
+  /// The Model pull-down lists the models, then Fast Mode; the others list what the Conversation menu does.
   private func pullDownItems(_ kind: SessionMenu) -> [NSMenuItem] {
     guard kind == .model else { return menuItems(kind) }
 
-    let favorites = favoriteItems()
-    let header = favorites.isEmpty ? [] : [NSMenuItem.sectionHeader(title: String(localized: .favoritesMenu))] + favorites + [.separator()]
     let fast = pickItem(String(localized: .menuConversationFastMode), #selector(toggleFastMode(_:)), nil)
-    return header + menuItems(.model) + [.separator(), fast, .separator()] + favoriteEditItems()
+    return menuItems(.model) + [.separator(), fast]
   }
 
   /// The items of a session menu in the menu bar. `validateMenuItem` checks the current one.
@@ -113,8 +115,6 @@ extension ConversationController {
       if GeneralSettings.shared.allowsBypassPermissions { modes.append(.bypassPermissions) }
 
       return modes.map { pickItem(modeName($0), #selector(pickPermissionMode(_:)), $0.rawValue) }
-    case .favorites:
-      return favoriteItems() + [.separator()] + favoriteEditItems()
     case .folder:
       return host.folderMenuItems(nil)
     case .transcript:
@@ -186,8 +186,6 @@ extension ConversationController {
     let pick = menuItem.representedObject as? String
     let canPick = canPick
 
-    if let valid = validateFavorite(menuItem, canPick: canPick) { return valid }
-
     switch menuItem.action {
     case #selector(pickModel(_:)):
       let models = models
@@ -209,5 +207,14 @@ extension ConversationController {
     default:
       return nil
     }
+  }
+}
+
+extension LiveSession {
+  /// The model first, since a model change can reset the effort.
+  func apply(_ code: Shortcode) async throws {
+    try await setModel(code.model)
+
+    if let effort = code.effort { try await setEffort(effort) }
   }
 }

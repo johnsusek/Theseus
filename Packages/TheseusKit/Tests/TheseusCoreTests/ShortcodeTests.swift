@@ -11,13 +11,13 @@ struct ShortcodeTests {
 
   init() throws {
     models = [
-      try FavoritesTests.model("default", "Default (recommended)", efforts: Self.levels, resolved: "claude-opus-5-5"),
-      try FavoritesTests.model("opus", "Opus 5.5", efforts: Self.levels, resolved: "claude-opus-5-5"),
-      try FavoritesTests.model("fable", "Fable 5.2", efforts: Self.levels, resolved: "claude-fable-5-2"),
-      try FavoritesTests.model("sonnet", "Sonnet 5.5", efforts: ["low", "medium", "high"], resolved: "claude-sonnet-5-5"),
-      try FavoritesTests.model("haiku", "Haiku 5.5", efforts: nil, resolved: "claude-haiku-5-5"),
-      try FavoritesTests.model("claude-opus-4-8", "Opus 4.8", efforts: Self.levels, resolved: "claude-opus-4-8"),
-      try FavoritesTests.model("claude-haiku-4-5-20251001", "Haiku 4.5", efforts: nil)
+      try TestModels.model("default", "Default (recommended)", efforts: Self.levels, resolved: "claude-opus-5-5"),
+      try TestModels.model("opus", "Opus 5.5", efforts: Self.levels, resolved: "claude-opus-5-5"),
+      try TestModels.model("fable", "Fable 5.2", efforts: Self.levels, resolved: "claude-fable-5-2"),
+      try TestModels.model("sonnet", "Sonnet 5.5", efforts: ["low", "medium", "high"], resolved: "claude-sonnet-5-5"),
+      try TestModels.model("haiku", "Haiku 5.5", efforts: nil, resolved: "claude-haiku-5-5"),
+      try TestModels.model("claude-opus-4-8", "Opus 4.8", efforts: Self.levels, resolved: "claude-opus-4-8"),
+      try TestModels.model("claude-haiku-4-5-20251001", "Haiku 4.5", efforts: nil)
     ]
   }
 
@@ -31,12 +31,12 @@ struct ShortcodeTests {
   @Test func defaultShowsAsTheModelItResolvesTo() throws {
     #expect(models.shown(for: models[0])?.value == "opus")
     #expect(models.shown(for: models[5])?.value == "claude-opus-4-8")
-    #expect(models.shown(for: try FavoritesTests.model("default", "Default (recommended)", efforts: nil, resolved: "claude-next-1")) == nil)
+    #expect(models.shown(for: try TestModels.model("default", "Default (recommended)", efforts: nil, resolved: "claude-next-1")) == nil)
   }
 
   @Test func modelLookupsKeepTheirOwnPrecedence() throws {
     let id = "claude-opus-5-5"
-    let exact = try FavoritesTests.model(id, "Opus 5.5 Exact", efforts: nil)
+    let exact = try TestModels.model(id, "Opus 5.5 Exact", efforts: nil)
     let catalog = models + [exact]
 
     #expect(catalog.model(value: id) == exact)
@@ -50,7 +50,7 @@ struct ShortcodeTests {
 
   @Test func defaultMenuAndRowKeepTheirOwnFallbacks() throws {
     let id = "claude-haiku-4-5-20251001"
-    let model = try FavoritesTests.model("default", "Default (recommended)", efforts: nil, resolved: id)
+    let model = try TestModels.model("default", "Default (recommended)", efforts: nil, resolved: id)
 
     #expect(models.shown(for: model)?.value == id)
     #expect(modelName(model, id: id, among: models) == "Default (recommended)")
@@ -72,7 +72,7 @@ struct ShortcodeTests {
   }
 
   @Test func aLetterTakenByAnEarlierModelGetsNoCodes() throws {
-    let twins = [try FavoritesTests.model("opus", "Opus 5.5", efforts: ["low"], resolved: "claude-opus-5-5"), try FavoritesTests.model("orca", "Orca 1", efforts: ["low"], resolved: "claude-orca-1")]
+    let twins = [try TestModels.model("opus", "Opus 5.5", efforts: ["low"], resolved: "claude-opus-5-5"), try TestModels.model("orca", "Orca 1", efforts: ["low"], resolved: "claude-orca-1")]
 
     #expect(Shortcode.all(for: twins).map(\.code) == ["o", "ol"])
   }
@@ -102,7 +102,7 @@ struct ShortcodeTests {
     let sonnet = try #require(Shortcode.prefix(of: "s:  hi", among: models, keeping: "high"))
 
     #expect(sonnet.length == 4)
-    #expect(sonnet.shortcode.favorite == Favorite(model: "sonnet", effort: "high"))
+    #expect(sonnet.shortcode.model == "sonnet" && sonnet.shortcode.effort == "high")
     #expect(Shortcode.prefix(of: "s: hi", among: models, keeping: "max")?.shortcode.effort == nil)
     #expect(Shortcode.prefix(of: "s: hi", among: models, keeping: nil)?.shortcode.effort == nil)
     #expect(Shortcode.prefix(of: "h: hi", among: models, keeping: "high")?.shortcode.effort == nil)
@@ -111,6 +111,6 @@ struct ShortcodeTests {
   @Test func aCodeWithAnEffortKeepsItsOwn() throws {
     let match = try #require(Shortcode.prefix(of: "ol: hi", among: models, keeping: "max"))
 
-    #expect(match.shortcode.favorite == Favorite(model: "opus", effort: "low"))
+    #expect(match.shortcode.model == "opus" && match.shortcode.effort == "low")
   }
 }

@@ -10,8 +10,6 @@ public struct Shortcode: Hashable {
   /// Nil for the model's letter alone, which keeps the session's effort.
   public var effort: String?
 
-  public var favorite: Favorite { Favorite(model: model, effort: effort) }
-
   /// Every current model's codes: its name's first letter, then that letter with each effort level's. A level whose letter an
   /// earlier level took is spelled out, so Max after Medium is `max`. A model whose letter an earlier model took gets none.
   public static func all(for models: [InitializeInfo.Model]) -> [Shortcode] {

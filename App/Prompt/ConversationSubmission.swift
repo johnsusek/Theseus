@@ -21,7 +21,7 @@ extension ConversationController {
     if attachments.isEmpty, let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
       let questions = question.questions
       let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: ownWordsPrefix + text)
-      if let code { pick(code.favorite, failure: String(localized: .shortcodeApplyFailed)) }
+      if let code { pick(code) }
 
       content.transcript.followBottom()
       return live.respond(to: question, with: decision)
@@ -61,7 +61,7 @@ extension ConversationController {
 
         if let code {
           do {
-            try await live.apply(code.favorite)
+            try await live.apply(code)
             SessionSettings.lastChosen.model = code.model
             SessionSettings.lastChosen.effort = code.effort
           } catch {
