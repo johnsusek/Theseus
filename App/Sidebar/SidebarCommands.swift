@@ -562,12 +562,7 @@ extension ProjectWindowController: NSToolbarItemValidation {
     switch item.action {
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
-    case #selector(showNextNeedingAttention(_:)):
-      let (hasNext, waiting) = attention
-      let palette = NSImage.SymbolConfiguration(paletteColors: [waiting ? .systemOrange : .systemBlue, .labelColor])
-      let badge = NSImage(systemSymbolName: "tray.badge", accessibilityDescription: item.label)?.withSymbolConfiguration(palette)
-      item.image = hasNext ? badge : NSImage(systemSymbolName: "tray", accessibilityDescription: item.label)
-      return hasNext
+    case #selector(showNextNeedingAttention(_:)): return WindowAttention.shared.status != .none
     default: return true
     }
   }

@@ -265,24 +265,25 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     return item
   }
 
-  /// Opens the next conversation waiting for input or unread. Validation sets its symbol, so it validates again whenever a session's
-  /// read or waiting state changes.
+  /// Opens the next conversation waiting for input or unread. The symbol reflects the shared sidebar attention state.
   private func nextNeedingAttentionItem() -> NSToolbarItem {
     let item = NSToolbarItem(itemIdentifier: .nextNeedingAttention)
     let title = String(localized: .menuConversationNextNeedingAttention)
     item.label = title
     item.toolTip = withShortcut(title, #selector(ProjectWindowController.showNextNeedingAttention(_:)))
-    item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)
     item.target = host
     item.action = #selector(ProjectWindowController.showNextNeedingAttention(_:))
-    keepCurrent(item) { [weak host] item in
-      guard let host else { return }
+    let attention = WindowAttention.shared
+    keepCurrent(item) { item in
+      let status = attention.status
 
-      _ = WindowOrder.shared.revision
-      let listed = NSApp.orderedWindows.compactMap { $0.windowController as? ProjectWindowController }.map(\.listedSessions)
-      let hasNext = listed.contains { $0.contains { $0.activityState == .waiting || $0.isUnread } }
-      let waiting = listed.contains { $0.contains { $0.activityState == .waiting } }
-      host.attention = (hasNext, waiting)
+      if status == .none {
+        item.image = NSImage(systemSymbolName: "tray", accessibilityDescription: title)
+      } else {
+        let palette = NSImage.SymbolConfiguration(paletteColors: [status == .waiting ? .systemOrange : .systemBlue, .labelColor])
+        item.image = NSImage(systemSymbolName: "tray.badge", accessibilityDescription: title)?.withSymbolConfiguration(palette)
+      }
+
       item.validate()
     }
     return item
