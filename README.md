@@ -69,8 +69,8 @@ A solid arrow points from a target to a module it imports. A dotted arrow points
 ```mermaid
 flowchart TD
   subgraph Executables
-    App[“Theseus.app<br/>App/“]
-    Agent[“TheseusAgent<br/>launch agent: triggers, stats, usage”]
+    App["Theseus.app<br/>App/"]
+    Agent["TheseusAgent<br/>launch agent: triggers, stats, usage"]
     Widgets["TheseusWidgets<br/>WidgetKit"]
     Runner["TheseusRunner<br/>ExtensionKit sandbox"]
   end
@@ -80,16 +80,16 @@ flowchart TD
   ExtKit["TheseusExtensionKit<br/>extension and artifact API"]
 
   subgraph TheseusKit["Packages/TheseusKit"]
-    Renderer["TheseusRenderer<br/>transcript text, highlighting”]
-    Core[“TheseusCore<br/>app model, no AppKit”]
-    Workspace[“ClaudeWorkspace<br/>sessions, CLI, mods, stats”]
-    Stats[“StatsSnapshot<br/>widget data”]
-    Triggers[“Triggers<br/>schedules, trigger files”]
+    Renderer["TheseusRenderer<br/>transcript text, highlighting"]
+    Core["TheseusCore<br/>app model, no AppKit"]
+    Workspace["ClaudeWorkspace<br/>sessions, CLI, mods, stats"]
+    Stats["StatsSnapshot<br/>widget data"]
+    Triggers["Triggers<br/>schedules, trigger files"]
   end
 
-  subgraph External[“Swift packages”]
-    Engine[“ClaudeEngine”]
-    Markdown[“MarkdownEngine”]
+  subgraph External["Swift packages"]
+    Engine["ClaudeEngine"]
+    Markdown["MarkdownEngine"]
     TabKit
     FolderKit
     SwiftTerm
