@@ -200,6 +200,7 @@ public struct TranscriptRenderer {
 
     var paragraph = line(content)
     paragraph.base[.fitsColumn] = true
+    paragraph.decoration.rule = .above
     return paragraph
   }
 

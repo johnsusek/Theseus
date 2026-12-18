@@ -58,7 +58,8 @@ public struct Decoration: Hashable, Sendable, Codable {
   }
 
   public enum Rule: Hashable, Sendable, Codable {
-    case below, middle
+    /// `above` sits midway through the paragraph's spacing before, and is left out at the top of the text.
+    case below, middle, above
   }
 
   /// A bubble leaves at least `bubbleLead` of the column free on its left, and pads its text by `bubbleInset`.

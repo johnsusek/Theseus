@@ -69,9 +69,15 @@ final class DecoratedFragment: NSTextLayoutFragment {
 
       for bar in decoration.quoteBars { context.fill(CGRect(x: column.minX + bar, y: lines.minY - 2, width: 3, height: lines.height + 4)) }
 
-      if let rule = decoration.rule {
+      if let rule = decoration.rule, rule != .above || layoutFragmentFrame.minY > 1 {
+        let ruleY = switch rule {
+        case .middle: lines.midY
+        case .below: column.height - 1
+        case .above: floor(lines.minY / 2)
+        }
+
         context.setFillColor(NSColor.separatorColor.cgColor)
-        context.fill(CGRect(x: column.minX + decoration.left, y: rule == .middle ? lines.midY : column.height - 1, width: column.width - decoration.left - decoration.right, height: 1))
+        context.fill(CGRect(x: column.minX + decoration.left, y: ruleY, width: column.width - decoration.left - decoration.right, height: 1))
       }
     }
 
