@@ -45,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private static let savedWindowsKey = "OpenWindows"
   /// Sessions that were mid-turn at quit.
   private static let resumeKey = "ResumeAtLaunch"
+  /// Standardized project paths to when a window last opened them, for Open Recent.
+  private static let projectOpenedKey = "ProjectOpenedAt"
   /// Sessions that were waiting on a permission, question or plan approval at quit.
   private static let resumeWaitingKey = "ResumeWaitingAtLaunch"
   private static let resumeWorkingPrompt = "The app was quit while you were working. Please continue from where you left off."
@@ -288,6 +290,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @discardableResult
   func openWindow(for project: URL, session: Session? = nil) -> ProjectWindowController {
     let host = ProjectWindowController(app: self, project: project.standardizedFileURL)
+    var opened = UserDefaults.standard.dictionary(forKey: Self.projectOpenedKey) ?? [:]
+    opened[project.standardizedFileURL.path] = Date()
+    UserDefaults.standard.set(opened, forKey: Self.projectOpenedKey)
 
     windows.append(host)
     host.show(ConversationController(app: self, host: host, session: session))
@@ -559,7 +564,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   // MARK: Open Recent
 
-  var recentProjects: [ProjectEntry] { TheseusCore.recentProjects(workspace.projects, open: openProjects) { FileManager.default.fileExists(atPath: $0.path) } }
+  var recentProjects: [ProjectEntry] {
+    let opened = UserDefaults.standard.dictionary(forKey: Self.projectOpenedKey) as? [String: Date] ?? [:]
+    return TheseusCore.recentProjects(workspace.projects, open: openProjects, opened: opened) { FileManager.default.fileExists(atPath: $0.path) }
+  }
 
   func menuNeedsUpdate(_ menu: NSMenu) { menu.items = projectItems([recentProjects], action: #selector(openRecentProject(_:)), target: self) }
 

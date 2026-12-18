@@ -26,8 +26,16 @@ struct RecentProjectsTests {
     return project
   }
 
-  func recent(_ projects: [Project], open: [URL] = [], missing: Set<String> = []) -> [ProjectEntry] {
-    recentProjects(projects, open: open) { !missing.contains($0.lastPathComponent) }
+  func recent(_ projects: [Project], open: [URL] = [], opened: [String: Date] = [:], missing: Set<String> = []) -> [ProjectEntry] {
+    recentProjects(projects, open: open, opened: opened) { !missing.contains($0.lastPathComponent) }
+  }
+
+  @Test func openingAWindowCountsAsActivity() {
+    let projects = (1...11).map { project("p\($0)", [("s\($0)", Double($0))]) }
+    let recent = recent(projects, opened: ["/tmp/p11": now])
+
+    #expect(recent.first?.name == "p11")
+    #expect(recent.count == 10)
   }
 
   @Test func listsTenProjectsNewestFirst() {

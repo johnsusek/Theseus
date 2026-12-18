@@ -82,17 +82,18 @@ public func projectEntries(_ projects: [Project], open: [URL], query: String, ex
   return entries.sorted { (rank($0), $1.lastActive, $0.name) < (rank($1), $0.lastActive, $1.name) }
 }
 
-/// The ten projects last active, newest first, which Open Recent and the Dock menu list. The root folder, projects without sessions
-/// and those whose folder is gone are left out, unless a window shows them. A session started at `/`, such as by a launch agent,
-/// belongs to no project.
+/// The ten projects last active or opened in a window, newest first, which Open Recent and the Dock menu list. `opened` maps
+/// standardized paths to when a window last opened them. The root folder, projects never active or opened and those whose folder is
+/// gone are left out, unless a window shows them. A session started at `/`, such as by a launch agent, belongs to no project.
 @MainActor
-public func recentProjects(_ projects: [Project], open: [URL], exists: (URL) -> Bool) -> [ProjectEntry] {
+public func recentProjects(_ projects: [Project], open: [URL], opened: [String: Date], exists: (URL) -> Bool) -> [ProjectEntry] {
   let openPaths = Set(open.map(\.standardizedFileURL.path))
   let entries = projects.filter { $0.path.standardizedFileURL.path != "/" }.map { project in
     let path = project.path.standardizedFileURL.path
     return projectEntry(path, project: project, isOpen: openPaths.contains(path))
   }
-  let active = entries.filter { $0.lastActive > .distantPast }.sorted { ($1.lastActive, $0.name) < ($0.lastActive, $1.name) }
+  let recency = { (entry: ProjectEntry) in max(entry.lastActive, opened[entry.path.standardizedFileURL.path] ?? .distantPast) }
+  let active = entries.filter { recency($0) > .distantPast }.sorted { (recency($1), $0.name) < (recency($0), $1.name) }
   var listed: [ProjectEntry] = []
 
   // Stops asking whether folders exist once the list is full.
