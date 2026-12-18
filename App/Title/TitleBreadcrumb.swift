@@ -55,7 +55,7 @@ final class BreadcrumbSegment: NSButton {
     showsBorderOnlyWhileMouseInside = true
     imagePosition = .imageLeading
     imageHugsTitle = true
-    font = .systemFont(ofSize: NSFont.systemFontSize)
+    font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
     lineBreakMode = .byTruncatingTail
     self.action = action
   }
