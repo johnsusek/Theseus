@@ -42,6 +42,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private var foundTurn: (turn: Int, query: String?)?
   /// The rows opened in the Activity panel and the reader's place there, kept while the panel lists another conversation or is closed.
   var activityPlace: TranscriptView.Place?
+  /// The right panel shows the Activity list in place of the Viewer while this conversation is on screen. A new conversation starts
+  /// as the last one set it.
+  lazy var panelShowsActivity = !host.isQuick && UserDefaults.standard.bool(forKey: ProjectWindowController.showsActivityKey)
   private var historyRelease: Task<Void, Never>?
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?

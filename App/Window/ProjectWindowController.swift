@@ -11,7 +11,7 @@ import WebKit
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private static let stacksViewerKey = "StacksViewer"
   private static let showsViewerKey = "ShowsViewer"
-  private static let showsActivityKey = "ShowsActivity"
+  static let showsActivityKey = "ShowsActivity"
   private static let hidesJumpBarKey = "HidesJumpBar"
   private static let hidesHistoryBarKey = "HidesHistoryBar"
   var project: URL { projectState.project }
@@ -39,13 +39,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var showsViewer = UserDefaults.standard.bool(forKey: ProjectWindowController.showsViewerKey) {
     didSet { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
   }
-  /// The right panel shows the Activity list in place of the Viewer, for whichever conversation is on screen. A new window starts as
-  /// the last one set it.
+  /// The right panel shows the Activity list in place of the Viewer, picked per conversation.
   var panelShowsActivity: Bool {
     get { split.slot.viewerSplit.panel.showsActivity }
     set {
       guard !isQuick else { return }
 
+      current?.panelShowsActivity = newValue
       split.slot.viewerSplit.setShowsActivity(newValue)
       UserDefaults.standard.set(newValue, forKey: Self.showsActivityKey)
     }
@@ -103,7 +103,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       if shown { current?.feedActivity() } else { activity.suspend() }
     }
     split.slot.viewerSplit.panel.toolbar.onPick = { [weak self] activity in self?.panelShowsActivity = activity }
-    panelShowsActivity = UserDefaults.standard.bool(forKey: Self.showsActivityKey)
 
     window.delegate = self
     servers.window = window
@@ -266,9 +265,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     split.slot.show(conversation.content)
     observeChrome(for: conversation)
+    let wasActivityShown = showsActivity
 
-    // The panel empties at once, and fills when the conversation's history is in.
-    if showsActivity { conversation.feedActivity() }
+    // Turning the panel to the Activity list feeds it; a list already up gets the new conversation here. It empties at once, and
+    // fills when the conversation's history is in.
+    if !isQuick { split.slot.viewerSplit.setShowsActivity(conversation.panelShowsActivity) }
+
+    if wasActivityShown, showsActivity { conversation.feedActivity() }
 
     conversation.setShown(true)
     previous?.viewer.place()
