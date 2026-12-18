@@ -605,6 +605,7 @@ public struct TranscriptRenderer {
   /// Patch lines without their `+`, `-` or space. Added and removed lines get a tinted row with a bar at its leading edge.
   /// After a hunk header, or in a new file, each line follows its number in the file: the new number, or the old one for a removed line.
   private func diffLines(_ lines: [String], language: String?, inset: CGFloat) -> [Paragraph] {
+    let font = scope == .activity ? TranscriptStyle.activityDiff : TranscriptStyle.code
     let fills: [Character: Decoration.Fill] = ["+": .added, "-": .removed]
     var rows: [(number: Int?, text: String, fill: Decoration.Fill?, isGap: Bool)] = []
     var next: (old: Int, new: Int)? = lines.allSatisfy { $0.hasPrefix("+") } ? (1, 1) : nil
@@ -636,7 +637,7 @@ public struct TranscriptRenderer {
     }
 
     let digits = rows.compactMap(\.number).max().map { String($0).count } ?? 0
-    let gutter = digits == 0 ? 0 : ceil(TranscriptStyle.text(String(repeating: "0", count: digits), font: TranscriptStyle.code).size().width) + 12
+    let gutter = digits == 0 ? 0 : ceil(TranscriptStyle.text(String(repeating: "0", count: digits), font: font).size().width) + 12
     let start = inset + 10
     var texts = rows.map { _ in NSMutableAttributedString() }
 
@@ -645,7 +646,7 @@ public struct TranscriptRenderer {
     for leftOut in [Decoration.Fill.added, .removed] {
       let indices = rows.indices.filter { rows[$0].fill != leftOut }
 
-      for (index, text) in zip(indices, CodeHighlighter.lines(indices.map { rows[$0].text }, language: language, font: TranscriptStyle.code, color: .labelColor)) { texts[index] = text }
+      for (index, text) in zip(indices, CodeHighlighter.lines(indices.map { rows[$0].text }, language: language, font: font, color: .labelColor)) { texts[index] = text }
     }
 
     return rows.enumerated().map { index, row in
@@ -658,11 +659,11 @@ public struct TranscriptRenderer {
 
       if gutter > 0 {
         style.tabStops = [NSTextTab(textAlignment: .right, location: start + gutter - 12), NSTextTab(textAlignment: .left, location: start + gutter)]
-        content.append(TranscriptStyle.text("\t" + (row.number.map(String.init) ?? "") + "\t", font: TranscriptStyle.code, color: .tertiaryLabelColor))
+        content.append(TranscriptStyle.text("\t" + (row.number.map(String.init) ?? "") + "\t", font: font, color: .tertiaryLabelColor))
       }
 
-      content.append(row.isGap ? TranscriptStyle.text(row.text, font: TranscriptStyle.code, color: color) : texts[index])
-      var base: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .font: TranscriptStyle.code, .foregroundColor: color]
+      content.append(row.isGap ? TranscriptStyle.text(row.text, font: font, color: color) : texts[index])
+      var base: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .font: font, .foregroundColor: color]
 
       if let fill = row.fill {
         let isFirst = index == 0 || rows[index - 1].fill != fill

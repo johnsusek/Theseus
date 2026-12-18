@@ -233,6 +233,8 @@ public enum TranscriptStyle {
   public static let promptFileSide = 56.0
   public static let calloutDigits = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
   public static let code = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+  /// A diff's text in the Activity panel.
+  public static let activityDiff = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
   /// Whether a code block offers Run beside Copy.
   public static func isShell(_ language: String?) -> Bool { ["bash", "sh", "zsh", "shell", "console"].contains(language?.lowercased() ?? "") }
   /// How wide a code block's buttons are: Copy, and Run for a shell block.
