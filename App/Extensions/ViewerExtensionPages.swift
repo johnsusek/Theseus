@@ -40,11 +40,8 @@ final class ViewerExtensionPages {
     for page in pages.coolingCandidates(shown: all ? nil : viewer.shownExtension, limit: all ? 0 : ViewerCooling.limit) { cool(page) }
   }
 
-  /// A cooled tab leaves its last picture as its item's.
   private func cool(_ page: ExtensionPage) {
     guard pages.remove(page) else { return }
-
-    if let picture = page.view.picture, viewer.keepsItem(page.itemId) { viewer.thumbnails.setSnapshot(picture, for: page.itemId) }
 
     page.stop()
     viewer.viewController.remove(page)

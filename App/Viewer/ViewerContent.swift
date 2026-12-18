@@ -94,12 +94,11 @@ final class ViewerContent: NSView {
     page.webView.removeFromSuperview()
   }
 
-  /// An extension's view starts below the toolbar, so it needs no safe area of its own.
+  /// An extension's view starts below the toolbar, so it needs no safe area of its own. It is in the view only while it shows: the
+  /// runner's scenes sit at the same place on screen, and a hidden one still takes the clicks meant for the one in front.
   func add(_ page: ExtensionPage) {
     extensionTabs.append(page)
-    page.view.isHidden = true
     page.view.frame = belowToolbar
-    addSubview(page.view, positioned: .below, relativeTo: nil)
   }
 
   func remove(_ page: ExtensionPage) {
@@ -124,6 +123,10 @@ final class ViewerContent: NSView {
       home.show(content, thumbnails: thumbnails)
       shown = home
     }
+
+    for page in extensionTabs where page.view !== shown { page.view.removeFromSuperview() }
+
+    if shown.superview !== self { addSubview(shown, positioned: .below, relativeTo: nil) }
 
     for view in subviews where view.isHidden != (view !== shown) { view.isHidden = view !== shown }
   }

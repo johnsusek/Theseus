@@ -1,12 +1,12 @@
 # Extensions
 
-An extension is a folder of Swift files that Theseus compiles and runs as part of the app. Its SwiftUI views are real views in the app's windows, so buttons, menus, popovers and sheets behave as they do in any Mac app. Claude can write one and operate it, so you can ask for a small tool in a conversation and have it running beside that conversation a few seconds later.
+An extension is a folder of Swift files that Theseus compiles and runs in a sandboxed process. Its SwiftUI views show in the app's windows, and buttons, menus, popovers and sheets behave as they do in any Mac app. Claude can write one, so you can ask for a small tool in a conversation and have it running beside that conversation a few seconds later.
 
 ## Features
 
 - An extension adds a tab to the Viewer that shows a SwiftUI view. Viewer tabs are the one kind of contribution in this version.
 - The tab is listed under Artifacts in the sidebar and opens beside the conversation.
-- Saving a file in the folder recompiles the extension in about a second and swaps the running view. Its `@State` starts over each time.
+- Saving a file in the folder recompiles the extension in about two seconds and swaps the running view. Its `@State` starts over each time.
 - An extension works in one project or in every project, depending on where its folder is.
 
 ## With Claude
@@ -14,12 +14,10 @@ An extension is a folder of Swift files that Theseus compiles and runs as part o
 Ask for one in plain words: "Make an extension that scales this recipe to any number of servings." Claude then works in a loop you can watch:
 
 - It writes the folder and calls `load_extension`, which compiles the extension and opens its tab, or replies with the compiler's errors.
-- It reads the tab's controls and text, and takes screenshots of it.
-- It operates the tab: it presses buttons, types, scrolls, and sets the value of a field, switch, slider or pop-up button.
 - It reads the lines the extension writes with `theseus.log`.
 - After it edits a file, its next look at the tab waits for the compiler and starts with the errors if there are any.
 
-Menus, popovers and sheets are in what Claude reads from the tab but not in its screenshots.
+In this version Claude cannot see the tab or press its controls, because the view runs in another process. Try the tab yourself and tell Claude what you see, or have the extension log what Claude needs.
 
 ## Creating an extension
 
@@ -62,7 +60,7 @@ Files in subfolders are compiled too, except a folder named `data`. An extension
 
 ## The `theseus` value
 
-A view reads it with `@Environment(\.theseus) private var theseus`. It connects the extension to the project window it runs in, so an extension open in two windows has two of them.
+A view reads it with `@Environment(\.theseus) private var theseus`. An extension has one, shared by all its tabs.
 
 | Member | Effect |
 | --- | --- |
@@ -72,11 +70,11 @@ A view reads it with `@Environment(\.theseus) private var theseus`. It connects 
 
 ## Approval and crashes
 
-Extension code runs inside the app and can do anything the app can: read and write your files, use the network, and reach your conversations. Approve only code you asked for or have read.
+Extension code runs in a sandbox that cannot read your files, use the network or reach your conversations. It can still draw anything in its tab, such as a fake sign-in form, and use as much CPU and memory as it likes. Approve only code you asked for or have read.
 
 You approve a folder once, not each version of it. It then loads whenever its project's window opens, and later edits run without another question, including edits that `git pull` brings in.
 
-A crash in an extension quits the app. At the next launch the extension that crashed is turned off and a notice names it. Turn On, in that notice or in the Extensions menu, starts it again. Settings > Extensions lists every extension with its state and a checkbox to turn it off.
+Every extension runs in one shared process, so a crash in one extension stops the others for a moment but leaves the app running. Theseus turns off the extension that crashed, names it in a notice and starts the others again. Turn On, in that notice or in the Extensions menu, starts it again. Settings > Extensions lists every extension with its state and a checkbox to turn it off.
 
 ## Requirements
 

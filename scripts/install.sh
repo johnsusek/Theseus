@@ -7,6 +7,7 @@ derived="$root/build/DerivedData"
 app="$derived/Build/Products/Debug/Theseus.app"
 installed="/Applications/Theseus.app"
 widget="Contents/PlugIns/TheseusWidgets.appex"
+runner="Contents/Extensions/TheseusRunner.appex"
 
 cd "$root"
 xcodegen generate --quiet
@@ -32,16 +33,19 @@ fi
 rm -rf "$installed"
 ditto "$app" "$installed"
 
-# Every build, worktree and scratchpad copy registers itself, and the widget gallery and Dock icons pick from them at random, so only the installed copy stays registered.
+# Every build, worktree and scratchpad copy registers itself, and the widget gallery, Dock icons and ExtensionKit pick from them at random, so only the installed copy stays registered.
 lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$lsregister" -dump | sed -nE 's/^path: +(.*\/Theseus\.app) \(0x[0-9a-f]+\)$/\1/p' | sort -u | grep -vxF "$installed" | while read -r stale; do
   "$lsregister" -u "$stale" 2>/dev/null || true
 done
-/usr/bin/pluginkit -mADvv -i net.johnsolo.Theseus.widgets | sed -nE 's/^ *Path = (.*)$/\1/p' | grep -v "^$installed/" | while read -r stale; do
-  /usr/bin/pluginkit -r "$stale" || true
+for plugin in net.johnsolo.Theseus.widgets net.johnsolo.Theseus.runner; do
+  /usr/bin/pluginkit -mADvv -i "$plugin" | sed -nE 's/^ *Path = (.*)$/\1/p' | grep -v "^$installed/" | while read -r stale; do
+    /usr/bin/pluginkit -r "$stale" || true
+  done || true
 done
 "$lsregister" -f "$installed"
 /usr/bin/pluginkit -a "$installed/$widget"
+/usr/bin/pluginkit -a "$installed/$runner"
 
 # launchd keeps the trigger agent running from the old binary, so restart it onto the new one. Before Theseus first registers it there is nothing to restart.
 agent="gui/$(id -u)/net.johnsolo.Theseus.agent"

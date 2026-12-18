@@ -1,12 +1,11 @@
 import AppKit
-import SwiftUI
-@_spi(Host) import TheseusExtensionKit
+import ExtensionKit
 import TheseusCore
 
-/// An extension's Viewer tab running in Theseus: the window's instance of the newest build, and the view that shows the tab's
-/// content. Claude's browser tools call it a tab, as they do a web page.
+/// An extension's Viewer tab: a scene of the runner showing the tab's view from the newest build loaded there. The view's code runs
+/// in the runner, so a new build replaces it there with no step here. Claude's browser tools call it a tab, as they do a web page.
 @MainActor
-final class ExtensionPage: NSObject, ViewerPage {
+final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   let id: String
   let itemId: String
   var lastUsed = 0
@@ -14,12 +13,10 @@ final class ExtensionPage: NSObject, ViewerPage {
   /// The `ViewerTab` this page shows, by its id.
   let tab: String
   let view: ExtensionPageView
-  /// The elements the tools read, by ref.
-  let tree = ExtensionTree()
+  private let host = EXHostViewController()
   private unowned let viewer: Viewer
-  /// The build whose view shows.
-  private(set) var shownGeneration = 0
-  private var thumbnail: Task<Void, Never>?
+  /// The scene the host shows or is starting, nil when it shows none.
+  private var scene: RunnerScene?
 
   init(id: String, itemId: String, loaded: LoadedExtension, tab: String, viewer: Viewer) {
     self.id = id
@@ -27,9 +24,11 @@ final class ExtensionPage: NSObject, ViewerPage {
     self.loaded = loaded
     self.tab = tab
     self.viewer = viewer
-    view = ExtensionPageView(identifier: "extension-page-\(id)")
+    view = ExtensionPageView(identifier: "extension-page-\(id)", remote: host.view)
     super.init()
 
+    host.delegate = self
+    host.placeholderView = NSView()
     view.onOpen = { [weak self] file, line in self?.viewer.show(.file(file, line: line)) }
     view.menuItems = { [weak self] in self.map { $0.viewer.menuItems(for: $0.itemId) } ?? [] }
     loaded.observe(self) { [weak self] in self?.refresh() }
@@ -38,29 +37,25 @@ final class ExtensionPage: NSObject, ViewerPage {
 
   var address: ExtensionAddress { ExtensionAddress(id: loaded.id, tab: tab) }
 
-  /// The window's instance of the build this page shows.
-  var instance: ExtensionInstance? { viewer.conversation.app.extensionLoader.instance(of: loaded, in: viewer.conversation.host) }
-
-  /// Stops following the extension, as when the tab closes or goes cold.
+  /// Stops following the extension and lets go of the scene, as when the tab closes or goes cold.
   func stop() {
-    thumbnail?.cancel()
     loaded.stopObserving(self)
+    show(nil)
   }
 
-  /// Shows what the newest build makes of this tab, or why it cannot. A matched tab keeps its hosting view and gets a new root view; a
-  /// build that no longer declares the tab closes it.
+  /// Shows what the newest build makes of this tab, or why it cannot. A build that no longer declares the tab closes it.
   private func refresh() {
-    let state: ExtensionEntry.State? = switch viewer.conversation.app.extensionLoader.approval(of: loaded.folder) {
+    let loader = viewer.conversation.app.extensionLoader
+    let state: ExtensionEntry.State? = switch loader.approval(of: loaded.folder) {
     case .needsApproval: .needsApproval
     case .off: .off
     case .crashed: .crashed
     case .on: nil
     }
 
-    // An extension that is not on shows no view, so none of its code runs in the tab.
+    // An extension that is not on shows no scene, so none of its code runs for the tab.
     if let state {
-      view.clear()
-      shownGeneration = 0
+      show(nil)
       view.status = .stopped(title: state.title, detail: loaded.folder.path)
       return
     }
@@ -76,33 +71,49 @@ final class ExtensionPage: NSObject, ViewerPage {
       view.status = .building
     }
 
-    guard let instance, instance.generation != shownGeneration else { return }
+    // The runner has not loaded a build since it started.
+    guard let contents = loaded.contents else {
+      if case .running = view.status { view.status = .building }
 
-    guard let content = instance.main.viewerTabs.first(where: { $0.id == tab }) else {
+      return show(nil)
+    }
+
+    guard contents.tabs.contains(where: { $0.id == tab }) else {
       let itemId = itemId
-      shownGeneration = instance.generation
       // The page is in the middle of announcing to its observers.
       Task { [weak viewer] in viewer?.closeTab(itemId) }
       return
     }
 
-    shownGeneration = instance.generation
-    view.show(AnyView(content.content().environment(\.theseus, instance.context)))
-
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
-    // The picture for the start page waits for the view to settle after a build.
-    thumbnail?.cancel()
-    thumbnail = Task { [weak self] in
-      do {
-        try await Task.sleep(for: .milliseconds(600))
-      } catch {
-        return
-      }
+    show(RunnerScene(folder: loaded.folder.path, tab: tab))
+  }
 
-      guard let self, let picture = view.picture else { return }
+  /// Points the host at a scene. ExtensionKit takes a new configuration only outside its own callbacks, so it waits a turn.
+  private func show(_ wanted: RunnerScene?) {
+    guard wanted != scene else { return }
 
-      viewer.thumbnails.setSnapshot(picture, for: itemId)
+    scene = wanted
+    DispatchQueue.main.async { [self] in
+      guard scene == wanted else { return }
+
+      // A scene whose runner exited is set again from nothing, which starts it in the new runner.
+      host.configuration = nil
+      guard let wanted, let identity = viewer.conversation.app.extensionLoader.runnerIdentity else { return }
+
+      host.configuration = EXHostViewController.Configuration(appExtension: identity, sceneID: wanted.id)
     }
+  }
+
+  func hostViewControllerDidActivate(_ viewController: EXHostViewController) { view.remoteActivated() }
+
+  /// The scene ended. With an error the runner exited, so the scene is set again once the loader has a new runner; without one the
+  /// tab let go of it.
+  func hostViewControllerWillDeactivate(_ viewController: EXHostViewController, error: (any Error)?) {
+    guard let error else { return }
+
+    log.error("Extension tab \(self.address.url.absoluteString, privacy: .public) lost its scene: \(error.localizedDescription, privacy: .public)")
+    scene = nil
   }
 }

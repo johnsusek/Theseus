@@ -95,6 +95,13 @@ targets:
           copyFiles:
             destination: wrapper
             subpath: Contents/Library/LaunchAgents
+      - path: Runner/Shared
+      # The point the extension runner plugs into, declared beside it so ExtensionKit finds the runner in the app.
+      - path: Runner/net.johnsolo.Theseus.extension.appextensionpoint
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Extensions
     # The generated symbols resolve the table in the bundle that links TheseusUI.
     postCompileScripts:
       - &componentResources
@@ -134,6 +141,7 @@ targets:
       - target: TheseusWidgets
       - target: TheseusExtensionKit
         embed: true
+      - target: TheseusRunner
       - package: TheseusKit
         product: Triggers
       - package: SwiftTerm
@@ -162,11 +170,6 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - public.folder
-    # Extensions are compiled on this Mac and signed ad hoc by the linker, which library validation refuses.
-    entitlements:
-      path: App/Theseus.entitlements
-      properties:
-        com.apple.security.cs.disable-library-validation: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus
@@ -212,6 +215,39 @@ targets:
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.ExtensionKit
+        SKIP_INSTALL: YES
+  # The sandboxed process every extension runs in. It loads builds Theseus compiled on this Mac, which the linker signs ad hoc and
+  # library validation refuses, and reads them only from Theseus's build folder.
+  TheseusRunner:
+    type: extensionkit-extension
+    platform: macOS
+    sources:
+      - path: Runner/Sources
+      - path: Runner/Shared
+    dependencies:
+      - target: TheseusExtensionKit
+        embed: false
+    info:
+      path: Runner/Info.plist
+      properties:
+        CFBundleDisplayName: Theseus Extensions
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: net.johnsolo.Theseus.extension
+    entitlements:
+      path: Runner/TheseusRunner.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.cs.disable-library-validation: true
+        com.apple.security.temporary-exception.files.home-relative-path.read-only:
+          - /Library/Caches/net.johnsolo.Theseus/Extensions/
+    settings:
+      base:
+        PRODUCT_NAME: TheseusRunner
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.runner
+        # The kit is the one in the app's Frameworks folder.
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path/../../../../Frameworks"
         SKIP_INSTALL: YES
   WidgetViews:
     type: library.static

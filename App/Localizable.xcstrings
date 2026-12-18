@@ -5232,7 +5232,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Its code runs inside Theseus and can do anything Theseus can."
+            "value": "Its code runs in a sandbox, without access to your files or the network."
           }
         }
       }
@@ -5265,7 +5265,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%(name)@” was turned off because it crashed Theseus."
+            "value": "“%(name)@” was turned off because it crashed."
           }
         }
       }

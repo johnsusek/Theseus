@@ -5,7 +5,7 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
   public struct Entry: Codable, Equatable, Sendable {
     public var approvedAt: Date
     public var enabled = true
-    /// Set when the extension crashed Theseus, which also turns it off.
+    /// Set when the extension crashed the runner, which also turns it off.
     public var crashed = false
     /// `Main.name` from the last build that loaded, for lists and notices while the extension is not running.
     public var name: String?
@@ -36,57 +36,17 @@ public enum ExtensionApproval: Equatable, Sendable {
   case needsApproval, off, crashed, on
 }
 
-/// The builds loaded in one launch by Mach-O UUID, so a crash report, which redacts image paths, can name the extension that crashed.
-public struct ExtensionImages: Codable, Equatable, Sendable {
-  public var launchedAt: Date
-  /// Folder paths by uppercase UUID string.
-  public var folders: [String: String] = [:]
-
-  public init(launchedAt: Date, folders: [String: String] = [:]) {
-    self.launchedAt = launchedAt
-    self.folders = folders
-  }
-}
-
-/// The crash guard's files in the app-wide extensions folder: the registry, the load marker and the images of the running launch.
+/// The registry's file in the app-wide extensions folder.
 public struct ExtensionStore: Sendable {
   public let folder: URL
 
   public init(folder: URL) { self.folder = folder }
 
   public var registryFile: URL { folder.appending(path: "registry.json") }
-  /// The folders being loaded now, one path a line. A line left at launch names an extension that crashed while loading.
-  public var markerFile: URL { folder.appending(path: "loading") }
-  public var imagesFile: URL { folder.appending(path: "images.json") }
 
   public func readRegistry() throws -> ExtensionRegistry { try decode(registryFile) ?? ExtensionRegistry() }
 
   public func writeRegistry(_ registry: ExtensionRegistry) throws { try write(registry, to: registryFile) }
-
-  public func readImages() throws -> ExtensionImages? { try decode(imagesFile) }
-
-  public func writeImages(_ images: ExtensionImages) throws { try write(images, to: imagesFile) }
-
-  public func readMarker() throws -> [String] {
-    do {
-      return try String(contentsOf: markerFile, encoding: .utf8).split(separator: "\n").map(String.init)
-    } catch CocoaError.fileReadNoSuchFile {
-      return []
-    }
-  }
-
-  public func writeMarker(_ paths: [String]) throws {
-    guard !paths.isEmpty else {
-      do {
-        return try FileManager.default.removeItem(at: markerFile)
-      } catch CocoaError.fileNoSuchFile {
-        return
-      }
-    }
-
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try Data(paths.joined(separator: "\n").utf8).write(to: markerFile, options: .atomic)
-  }
 
   private func decode<Value: Decodable>(_ url: URL) throws -> Value? {
     let decoder = JSONDecoder()

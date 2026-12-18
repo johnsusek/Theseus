@@ -94,16 +94,16 @@ enum HostTools {
         case .off:
           throw ToolFailure("\(name) is turned off. The user can turn it on in Settings > Extensions.")
         case .crashed:
-          throw ToolFailure("\(name) is off because it crashed Theseus. The user can turn it on from the Extensions menu.")
+          throw ToolFailure("\(name) is off because it crashed. The user can turn it on from the Extensions menu.")
         case .on:
           break
         }
 
         let loaded = loader.load(folder)
         let errors = try await loaded.settle()
-        guard let instance = loader.instance(of: loaded, in: conversation.host) else { throw ToolFailure("The extension did not load.") }
+        guard let contents = loaded.contents else { throw ToolFailure("The extension did not load.") }
 
-        let tabs = instance.main.viewerTabs
+        let tabs = contents.tabs
         let failed = errors.isEmpty ? "" : "The newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))\n\n"
 
         if let first = tabs.first { conversation.viewer.show(ExtensionAddress(id: loaded.id, tab: first.id), title: first.title) }
@@ -115,7 +115,7 @@ enum HostTools {
           return "- ViewerTab \"\(tab.title)\" at \(address.absoluteString)\(page.map { ", open as tab \($0.id)" } ?? "")"
         }
 
-        return HostToolResult("\(failed)Loaded \(instance.main.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It contributes nothing." : "It contributes:\n" + lines.joined(separator: "\n")))
+        return HostToolResult("\(failed)Loaded \(contents.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It contributes nothing." : "It contributes:\n" + lines.joined(separator: "\n")))
       },
       tool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.") { [weak app] _, session in
         guard let viewer = app?.conversation(for: session)?.viewer else { throw ToolFailure("This conversation's window is closed.") }

@@ -1,14 +1,15 @@
 import AppKit
 import TheseusCore
-import TheseusExtensionKit
 
-/// One extension folder as the app runs it: its build, the newest build loaded, and the lines it logged.
+/// One extension folder as the app runs it: its build, what the newest build loaded in the runner declares, and the lines it logged.
 @MainActor
 final class LoadedExtension {
   let build: ExtensionBuild
-  /// The newest build loaded, nil until one loads.
-  private(set) var type: (any TheseusExtension.Type)?
+  /// The newest build's name and tabs as the runner read them, nil until a build loads in the running runner.
+  private(set) var contents: RunnerContents?
   private(set) var generation = 0
+  /// The newest build sent to the runner, loaded or not.
+  var requested = 0
   /// The build that failed to load, and why; the build before it keeps running.
   private(set) var failure: (generation: Int, reason: String)?
   /// What the extension logged, the newest last.
@@ -20,13 +21,21 @@ final class LoadedExtension {
 
   init(build: ExtensionBuild) { self.build = build }
 
-  func loaded(_ type: any TheseusExtension.Type, generation: Int) {
-    self.type = type
+  func loaded(_ contents: RunnerContents, generation: Int) {
+    self.contents = contents
     self.generation = generation
     failure = nil
   }
 
   func failedToLoad(generation: Int, reason: String) { failure = (generation, reason) }
+
+  /// The runner exited, so nothing of this extension runs until a build loads in the next one.
+  func runnerExited() {
+    contents = nil
+    generation = 0
+    requested = 0
+    failure = nil
+  }
 
   func print(_ line: String) {
     console.append(line)
@@ -50,12 +59,16 @@ final class LoadedExtension {
 
     switch build.result {
     case .built(_, let generation):
+      for _ in 0..<100 where self.generation < generation && failure?.generation != generation {
+        try await Task.sleep(for: .milliseconds(50))
+      }
+
       if let failure, failure.generation == generation { throw ToolFailure("The newest build does not load: \(failure.reason)") }
       guard self.generation == generation else { throw ToolFailure("The newest build has not loaded.") }
 
       return []
     case .failed(let diagnostics, let output):
-      guard type != nil else { throw ToolFailure("The extension does not build:\n\(output)") }
+      guard contents != nil else { throw ToolFailure("The extension does not build:\n\(output)") }
 
       return diagnostics.filter { $0.severity == .error }
     case .unavailable(let reason):

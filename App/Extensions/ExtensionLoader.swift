@@ -1,27 +1,28 @@
 import AppKit
-import MachO
-@_spi(Host) import TheseusExtensionKit
+import ExtensionFoundation
 import TheseusCore
 
-/// Builds the approved extension folders, loads each build into Theseus and makes every project window its own `Main()` of the newest
-/// one. It is the only caller of `dlopen`. A loaded build is never unloaded, so each reload leaves the one before mapped until Theseus
-/// quits. It also keeps the crash guard: the load marker, the images of this launch and the check of the last launch's crash report.
+/// Builds the approved extension folders and loads each build into the runner, the one sandboxed process all extension code runs
+/// in. When the runner exits without Theseus asking, it finds the extension to blame, turns it off and loads the others again.
 @MainActor @Observable
 final class ExtensionLoader {
   @ObservationIgnored private let builds: ExtensionBuilds
   @ObservationIgnored private let store = ExtensionStore(folder: appFolder)
   @ObservationIgnored private var registry = ExtensionRegistry()
+  @ObservationIgnored private lazy var runner = ExtensionRunner(onLog: { [unowned self] folder, line in extensions[folder]?.print(line) }, onExit: { [unowned self] in runnerExited() })
   /// Every extension met in this launch, by folder path; only approved ones build.
   @ObservationIgnored private var extensions: [String: LoadedExtension] = [:]
-  /// Each window's instances, by folder path.
-  @ObservationIgnored private var instances: [ObjectIdentifier: [String: ExtensionInstance]] = [:]
   /// The open project windows, each loading the extensions in its scope.
   @ObservationIgnored private var windows: [ProjectWindowController] = []
-  /// The builds loaded in this launch, for the next launch to match a crash report against.
-  @ObservationIgnored private var images = ExtensionImages(launchedAt: .now)
-  /// The folders being loaded now, as the load marker lists them.
+  /// The builds loaded in the running runner, folder paths by uppercase image UUID, to match its crash report against.
+  @ObservationIgnored private var images: [String: String] = [:]
+  /// The folders being loaded now and for two seconds after, whose first views draw in that time. A crash then blames them.
   @ObservationIgnored private var loading: [String] = []
-  /// Folders found to have crashed Theseus whose notice no window has shown yet.
+  /// Runner exits in a row that blamed no extension. Past a few the runner is not started again, so a crash at its own start cannot
+  /// repeat forever.
+  @ObservationIgnored private var unexplainedExits = 0
+  @ObservationIgnored private var quitting = false
+  /// Folders turned off for a crash whose notice no window has shown yet.
   @ObservationIgnored private var unnoticed: [String] = []
   /// Changes with any extension's approval, build or windows, so the lists that show extensions follow.
   private(set) var revision = 0
@@ -30,6 +31,7 @@ final class ExtensionLoader {
     let bundle = Bundle.main.bundleURL.appending(path: "Contents", directoryHint: .isDirectory)
     let sdk = ExtensionSDK(modules: bundle.appending(path: "Resources/ExtensionSDK", directoryHint: .isDirectory), frameworks: bundle.appending(path: "Frameworks", directoryHint: .isDirectory))
 
+    // The runner's sandbox reads builds from this folder only.
     builds = ExtensionBuilds(sdk: sdk, directory: URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Extensions", directoryHint: .isDirectory))
 
     do {
@@ -37,9 +39,10 @@ final class ExtensionLoader {
     } catch {
       log.error("Extension registry not read: \(error.localizedDescription, privacy: .public)")
     }
-
-    checkLastLaunch()
   }
+
+  /// The runner an extension's tab shows a scene of, known once the runner has started.
+  var runnerIdentity: AppExtensionIdentity? { runner.identity }
 
   /// The folder of a project's extensions.
   static func projectFolder(_ project: URL) -> URL { project.appending(path: ".claude/extensions", directoryHint: .isDirectory) }
@@ -83,109 +86,62 @@ final class ExtensionLoader {
       buildChanged(loaded)
     }
     Task { await loaded.build.current() }
+    buildChanged(loaded)
     return loaded
   }
 
-  /// Loads a new build as soon as it is made; one that fails to load leaves the one before running. The load marker names the folder
-  /// from before `dlopen` until two seconds after every window made its instance, so a crash in between turns it off at next launch.
+  /// Sends a new build to the runner as soon as it is made; one that fails to load leaves the one before running.
   private func buildChanged(_ loaded: LoadedExtension) {
     guard approval(of: loaded.folder) == .on else { return }
 
-    if case .built(let dylib, let generation) = loaded.build.result, generation > loaded.generation, loaded.failure?.generation != generation {
-      let path = loaded.folder.path
-
-      mark(path, loading: true)
-
-      do {
-        let opened = try open(dylib)
-
-        loaded.loaded(opened.type, generation: generation)
-        record(opened.image, for: path)
-      } catch {
-        loaded.failedToLoad(generation: generation, reason: String(describing: error))
-      }
-
-      loaded.announce()
-      activate(loaded, in: windows)
-
-      Task { [weak self] in
-        do {
-          try await Task.sleep(for: .seconds(2))
-        } catch {
-          return
-        }
-
-        self?.mark(path, loading: false)
-      }
-    } else {
-      loaded.announce()
+    if case .built(let dylib, let generation) = loaded.build.result, generation > loaded.requested {
+      loaded.requested = generation
+      Task { await send(loaded, dylib: dylib, generation: generation) }
     }
 
+    loaded.announce()
     revision += 1
   }
 
-  private struct LoadFailure: Error, CustomStringConvertible {
-    let description: String
-  }
+  private func send(_ loaded: LoadedExtension, dylib: URL, generation: Int) async {
+    let path = loaded.folder.path
+    let started = ContinuousClock.now
 
-  /// Each build loads from a path of its own, since `dlopen` returns the image it already holds for a path it knows.
-  private func open(_ dylib: URL) throws -> (type: any TheseusExtension.Type, image: UUID?) {
-    guard let handle = dlopen(dylib.path, RTLD_NOW | RTLD_LOCAL) else { throw LoadFailure(description: String(cString: dlerror())) }
-    guard let symbol = dlsym(handle, ExtensionSources.entrySymbol) else { throw LoadFailure(description: "\(dylib.path) has no \(ExtensionSources.entrySymbol).") }
+    loading.append(path)
 
-    let make = unsafeBitCast(symbol, to: (@convention(c) () -> UnsafeMutableRawPointer).self)
+    do {
+      let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation)
 
-    return (Unmanaged<ExtensionBox>.fromOpaque(make()).takeRetainedValue().type, Self.imageUUID(of: symbol))
-  }
+      // A build sent before the runner last exited belongs to that runner.
+      guard loaded.requested >= generation, generation > loaded.generation else { return finishLoading(path) }
 
-  /// The Mach-O UUID of the image holding `symbol`, which crash reports name images by.
-  private static func imageUUID(of symbol: UnsafeMutableRawPointer) -> UUID? {
-    var info = Dl_info()
-    guard dladdr(symbol, &info) != 0, let base = info.dli_fbase else { return nil }
+      loaded.loaded(contents, generation: generation)
+      unexplainedExits = 0
+      log.info("Extension \(loaded.id, privacy: .public) build \(generation) loaded in \(started.duration(to: .now), privacy: .public)")
 
-    let header = base.load(as: mach_header_64.self)
-    var command = UnsafeRawPointer(base).advanced(by: MemoryLayout<mach_header_64>.size)
+      if let image = contents.image { images[image.uppercased()] = path }
 
-    for _ in 0..<header.ncmds {
-      let load = command.load(as: load_command.self)
-
-      if load.cmd == LC_UUID { return UUID(uuid: command.load(as: uuid_command.self).uuid) }
-
-      command = command.advanced(by: Int(load.cmdsize))
+      if registry.extensions[path]?.name != contents.name { editRegistry { $0.extensions[path]?.name = contents.name } }
+    } catch {
+      if loaded.requested >= generation { loaded.failedToLoad(generation: generation, reason: String(describing: error)) }
     }
 
-    return nil
-  }
+    loaded.announce()
+    revision += 1
 
-  /// Makes the instance of the newest build in each window whose scope holds the extension, and keeps the name it gives.
-  private func activate(_ loaded: LoadedExtension, in windows: [ProjectWindowController]) {
-    for window in windows where Self.isExtensionFolder(loaded.folder, project: window.project) {
-      guard let instance = instance(of: loaded, in: window) else { continue }
+    Task { [weak self] in
+      do {
+        try await Task.sleep(for: .seconds(2))
+      } catch {
+        return
+      }
 
-      // Its body runs here too, so a trap in it falls inside the load marker's time.
-      _ = instance.main.viewerTabs
-
-      let name = instance.main.name
-
-      if registry.extensions[loaded.folder.path]?.name != name { editRegistry { $0.extensions[loaded.folder.path]?.name = name } }
+      self?.finishLoading(path)
     }
   }
 
-  /// The window's instance of the newest build loaded, made when the window has none or an older one. Its context lasts across reloads.
-  /// An extension that is not on has none.
-  func instance(of loaded: LoadedExtension, in window: ProjectWindowController) -> ExtensionInstance? {
-    guard approval(of: loaded.folder) == .on, let type = loaded.type else { return nil }
-
-    let key = ObjectIdentifier(window)
-    let existing = instances[key]?[loaded.folder.path]
-
-    if let existing, existing.generation == loaded.generation { return existing }
-
-    let context = existing?.context ?? TheseusContext(host: WindowExtensionHost(loaded: loaded))
-    let instance = ExtensionInstance(main: type.init(), context: context, generation: loaded.generation)
-
-    instances[key, default: [:]][loaded.folder.path] = instance
-    return instance
+  private func finishLoading(_ path: String) {
+    if let index = loading.firstIndex(of: path) { loading.remove(at: index) }
   }
 
   // MARK: Windows
@@ -196,9 +152,7 @@ final class ExtensionLoader {
     if !windows.contains(where: { $0 === window }) {
       windows.append(window)
 
-      for folder in Self.scope(window.project) where approval(of: folder) == .on {
-        activate(load(folder), in: [window])
-      }
+      for folder in Self.scope(window.project) where approval(of: folder) == .on { _ = load(folder) }
 
       revision += 1
     }
@@ -206,10 +160,8 @@ final class ExtensionLoader {
     showNotice(in: window)
   }
 
-  /// A closing window lets go of its instances.
   func closeWindow(_ window: ProjectWindowController) {
     windows.removeAll { $0 === window }
-    instances[ObjectIdentifier(window)] = nil
     revision += 1
   }
 
@@ -250,7 +202,7 @@ final class ExtensionLoader {
       break
     }
 
-    return loaded.type == nil ? .building : .running
+    return loaded.contents == nil ? .building : .running
   }
 
   /// The Viewer tabs of the running extensions in the window's scope.
@@ -259,16 +211,16 @@ final class ExtensionLoader {
     guard windows.contains(where: { $0 === window }) else { return [] }
 
     return Self.scope(window.project).flatMap { folder -> [ExtensionTabEntry] in
-      guard let loaded = extensions[folder.path], let instance = instance(of: loaded, in: window) else { return [] }
+      guard approval(of: folder) == .on, let loaded = extensions[folder.path], let contents = loaded.contents else { return [] }
 
-      return instance.main.viewerTabs.map { ExtensionTabEntry(title: $0.title, extensionName: instance.main.name, address: ExtensionAddress(id: loaded.id, tab: $0.id)) }
+      return contents.tabs.map { ExtensionTabEntry(title: $0.title, extensionName: contents.name, address: ExtensionAddress(id: loaded.id, tab: $0.id)) }
     }
   }
 
   // MARK: Approval
 
-  /// Asks in a sheet on `window` to load the extension in `folder`. Approving it builds and loads it in every window whose scope holds
-  /// it. It has never been built, so the sheet names its folder.
+  /// Asks in a sheet on `window` to load the extension in `folder`. Approving it builds and loads it. It has never been built, so the
+  /// sheet names its folder.
   func askToApprove(_ folder: URL, on window: NSWindow) async -> Bool {
     let alert = NSAlert()
 
@@ -283,8 +235,8 @@ final class ExtensionLoader {
     return true
   }
 
-  /// Turns an approved extension on or off. Turning on also clears a crash. An extension turned off keeps its image mapped, but no
-  /// window keeps an instance and its tabs say it is off.
+  /// Turns an approved extension on or off. Turning on also clears a crash. An extension turned off stays loaded in the runner, but
+  /// its tabs show no scene and say it is off.
   func setEnabled(_ enabled: Bool, _ folder: URL) {
     let path = folder.standardizedFileURL.path
     guard registry.extensions[path] != nil else { return }
@@ -301,16 +253,11 @@ final class ExtensionLoader {
   }
 
   private func start(_ folder: URL) {
-    let loaded = load(folder)
-
-    activate(loaded, in: windows)
-    loaded.announce()
+    _ = load(folder)
     revision += 1
   }
 
   private func stop(_ path: String) {
-    for key in instances.keys { instances[key]?[path] = nil }
-
     if let loaded = extensions[path] {
       loaded.build.stopObserving(self)
       loaded.announce()
@@ -331,48 +278,58 @@ final class ExtensionLoader {
     revision += 1
   }
 
-  // MARK: Crash guard
+  // MARK: Crashes
 
-  /// A folder left in the load marker crashed Theseus while loading. A crash report written since the last launch names any other
-  /// extension that crashed it; the report can land after this launch starts, so the folder is checked again every two seconds for 30.
-  private func checkLastLaunch() {
-    let previous: ExtensionImages?
+  /// The runner exited. An extension loading then is to blame; otherwise the runner's crash report names the build with code on the
+  /// crashed thread. Either way the blamed ones are turned off and the rest load in a new runner.
+  private func runnerExited() {
+    guard !quitting else { return }
 
-    do {
-      for path in try store.readMarker() { markCrashed(path) }
+    let suspects = loading
+    let images = images
+    let startedAt = runner.startedAt
 
-      try store.writeMarker([])
-      previous = try store.readImages()
-      try store.writeImages(images)
-    } catch {
-      return log.error("Extension crash guard not read: \(error.localizedDescription, privacy: .public)")
+    log.error("The extension runner exited; loading then: \(suspects, privacy: .public)")
+    loading = []
+    self.images = [:]
+
+    for loaded in extensions.values {
+      loaded.runnerExited()
+      loaded.announce()
     }
 
-    guard let previous, !previous.folders.isEmpty, !readCrashReport(since: previous) else { return }
+    revision += 1
 
-    Task { [weak self] in
-      for _ in 0..<15 {
-        do {
-          try await Task.sleep(for: .seconds(2))
-        } catch {
-          return
-        }
+    Task {
+      let blamed = suspects.isEmpty ? await Self.blame(images: images, since: startedAt) : Set(suspects)
 
-        guard let self, !readCrashReport(since: previous) else { return }
-      }
+      for path in blamed { markCrashed(path) }
+
+      unexplainedExits = blamed.isEmpty ? unexplainedExits + 1 : 0
+      guard unexplainedExits < 3 else { return log.error("The extension runner exited three times with no extension to blame, so it stays stopped") }
+
+      for loaded in extensions.values where approval(of: loaded.folder) == .on { buildChanged(loaded) }
     }
   }
 
-  /// Marks the extensions with code on the crashed thread of the newest report since the last launch; false when there is no report yet.
-  private func readCrashReport(since previous: ExtensionImages) -> Bool {
+  /// The folders whose builds have code on the crashed thread of the runner's newest crash report, which can take a few seconds to
+  /// be written. None when no report comes, as when the runner quit rather than crashed.
+  private static func blame(images: [String: String], since date: Date) async -> Set<String> {
     let reports = URL.libraryDirectory.appending(path: "Logs/DiagnosticReports", directoryHint: .isDirectory)
-    guard let report = CrashReport.newest(in: reports, process: ProcessInfo.processInfo.processName, since: previous.launchedAt) else { return false }
 
-    for image in CrashReport.crashedImages(in: report) {
-      if let path = previous.folders[image.uuidString] { markCrashed(path) }
+    for _ in 0..<20 {
+      if let report = CrashReport.newest(in: reports, process: "TheseusRunner", since: date) {
+        return Set(CrashReport.crashedImages(in: report).compactMap { images[$0.uuidString] })
+      }
+
+      do {
+        try await Task.sleep(for: .milliseconds(500))
+      } catch {
+        return []
+      }
     }
 
-    return true
+    return []
   }
 
   private func markCrashed(_ path: String) {
@@ -409,44 +366,8 @@ final class ExtensionLoader {
     }
   }
 
-  private func mark(_ path: String, loading isLoading: Bool) {
-    if isLoading {
-      loading.append(path)
-    } else if let index = loading.firstIndex(of: path) {
-      loading.remove(at: index)
-    }
-
-    do {
-      try store.writeMarker(loading)
-    } catch {
-      log.error("Extension load marker not written: \(error.localizedDescription, privacy: .public)")
-    }
-  }
-
-  private func record(_ image: UUID?, for path: String) {
-    guard let image else { return log.error("No image UUID for the extension in \(path, privacy: .public)") }
-
-    images.folders[image.uuidString] = path
-
-    do {
-      try store.writeImages(images)
-    } catch {
-      log.error("Extension images not written: \(error.localizedDescription, privacy: .public)")
-    }
-  }
-
-  /// A quit ends the launch cleanly, so the next one looks for no crash report and finds no marker.
-  func quit() {
-    loading = []
-    images.folders = [:]
-
-    do {
-      try store.writeMarker([])
-      try store.writeImages(images)
-    } catch {
-      log.error("Extension crash guard not reset at quit: \(error.localizedDescription, privacy: .public)")
-    }
-  }
+  /// Theseus is quitting, which ends the runner too, and that is no crash.
+  func quit() { quitting = true }
 }
 
 /// An extension folder as the Extensions menu and Settings list it.
@@ -480,28 +401,4 @@ struct ExtensionTabEntry: Equatable {
   let title: String
   let extensionName: String
   let address: ExtensionAddress
-}
-
-/// One window's `Main()` of one build, with the context it was given.
-@MainActor
-final class ExtensionInstance {
-  let main: any TheseusExtension
-  let context: TheseusContext
-  let generation: Int
-
-  init(main: any TheseusExtension, context: TheseusContext, generation: Int) {
-    self.main = main
-    self.context = context
-    self.generation = generation
-  }
-}
-
-/// What a window does for an extension's context.
-@MainActor
-final class WindowExtensionHost: ExtensionHost {
-  private weak var loaded: LoadedExtension?
-
-  init(loaded: LoadedExtension) { self.loaded = loaded }
-
-  func log(_ line: String) { loaded?.print(line) }
 }

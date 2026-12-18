@@ -21,33 +21,21 @@ import Testing
     #expect(registry.approval(of: folder) == .crashed)
   }
 
-  @Test func theStoreKeepsTheRegistryMarkerAndImages() throws {
+  @Test func theStoreKeepsTheRegistry() throws {
     let store = ExtensionStore(folder: temporaryFolder())
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: store.folder) } }
 
     #expect(try store.readRegistry() == ExtensionRegistry())
-    #expect(try store.readMarker().isEmpty)
-    #expect(try store.readImages() == nil)
 
     let registry = ExtensionRegistry(extensions: ["/a/b": ExtensionRegistry.Entry(approvedAt: Date(timeIntervalSince1970: 1_800_000_000), name: "Tip Calc")])
-    let images = ExtensionImages(launchedAt: Date(timeIntervalSince1970: 1_800_000_000), folders: ["2B3C0D6A-3E7F-3C62-9A5B-0D1E2F3A4B5C": "/a/b"])
 
     try store.writeRegistry(registry)
-    try store.writeMarker(["/a/b", "/a/c"])
-    try store.writeImages(images)
-
     #expect(try store.readRegistry() == registry)
-    #expect(try store.readMarker() == ["/a/b", "/a/c"])
-    #expect(try store.readImages() == images)
-
-    try store.writeMarker([])
-    #expect(!FileManager.default.fileExists(atPath: store.markerFile.path))
-    try store.writeMarker([])
   }
 
-  /// A report cut down to the fields read: the header line, then a body whose crashed thread has frames in the app and an extension.
+  /// A report cut down to the fields read: the header line, then a body whose crashed thread has frames in the runner and an extension.
   private let report = """
-    {"app_name":"Theseus","bug_type":"309","name":"Theseus"}
+    {"app_name":"TheseusRunner","bug_type":"309","name":"TheseusRunner"}
     {
       "faultingThread": 1,
       "threads": [
@@ -55,7 +43,7 @@ import Testing
         {"triggered": true, "frames": [{"imageIndex": 1, "symbol": "Main.body"}, {"imageIndex": 0}, {"imageIndex": 9}]}
       ],
       "usedImages": [
-        {"uuid": "11111111-2222-3333-4444-555555555555", "name": "Theseus"},
+        {"uuid": "11111111-2222-3333-4444-555555555555", "name": "TheseusRunner"},
         {"uuid": "2b3c0d6a-3e7f-3c62-9a5b-0d1e2f3a4b5c", "name": "4.dylib"},
         {"uuid": "99999999-2222-3333-4444-555555555555", "name": "Other"}
       ]
