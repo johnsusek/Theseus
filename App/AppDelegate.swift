@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
+  private let extensionMenus = ExtensionsMenuDelegate()
   private(set) lazy var settings = SettingsWindowController(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
@@ -77,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
-    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus)
+    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus, extensionMenus: extensionMenus)
   }
 
   /// Launch opens only the project windows that were open at quit.
@@ -244,6 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     for window in windows { window.closeTerminals() }
 
     quick?.closeTerminals()
+    extensionLoader.quit()
   }
 
   /// Saves the open project windows, front to back, for the next launch to open again. It saves on every change rather than at quit,

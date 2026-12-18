@@ -77,16 +77,31 @@ enum HostTools {
         conversation.showInViewer(.page(artifact.url.absoluteString))
         return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
       },
-      tool("load_extension", "Builds and loads the extension folder at a path and replies with its contributions or the compiler's errors.", path) { [weak app] call, session in
+      tool("load_extension", "Builds and loads the extension folder at a path, asking the user to approve one that is new, and replies with its contributions or the compiler's errors.", path) { [weak app] call, session in
         let folder = try existingFile(call, session)
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
         guard ExtensionLoader.isExtensionFolder(folder, project: conversation.project) else {
           throw ToolFailure("Extensions load only from \(ExtensionLoader.projectFolder(conversation.project).path)/<name> or \(ExtensionLoader.appFolder.path)/<name>.")
         }
 
-        let loaded = app.extensionLoader.load(folder)
+        let loader = app.extensionLoader
+        let name = loader.name(of: folder)
+
+        switch loader.approval(of: folder) {
+        case .needsApproval:
+          guard let window = conversation.host.window else { throw ToolFailure("This conversation's window is closed.") }
+          guard await loader.askToApprove(folder, on: window) else { throw ToolFailure("The user declined to load \(name), so it is not loaded.") }
+        case .off:
+          throw ToolFailure("\(name) is turned off. The user can turn it on in Settings > Extensions.")
+        case .crashed:
+          throw ToolFailure("\(name) is off because it crashed Theseus. The user can turn it on from the Extensions menu.")
+        case .on:
+          break
+        }
+
+        let loaded = loader.load(folder)
         let errors = try await loaded.settle()
-        guard let instance = app.extensionLoader.instance(of: loaded, in: conversation.host) else { throw ToolFailure("The extension did not load.") }
+        guard let instance = loader.instance(of: loaded, in: conversation.host) else { throw ToolFailure("The extension did not load.") }
 
         let tabs = instance.main.viewerTabs
         let failed = errors.isEmpty ? "" : "The newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))\n\n"

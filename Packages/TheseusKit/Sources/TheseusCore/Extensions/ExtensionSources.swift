@@ -60,6 +60,31 @@ public enum ExtensionSources {
     return found.sorted { $0.path < $1.path }
   }
 
+  /// The extension folders in one of the places extensions live, sorted by name. Every visible folder there is one; files beside them,
+  /// such as the app-wide folder's registry, are not.
+  public static func folders(in parent: URL) -> [URL] {
+    let found: [URL]
+
+    do {
+      found = try FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])
+    } catch CocoaError.fileReadNoSuchFile {
+      return []
+    } catch {
+      log.error("Extensions in \(parent.path, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
+      return []
+    }
+
+    let folders = found.filter { url in
+      do {
+        return try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
+      } catch {
+        return false
+      }
+    }
+
+    return folders.map(\.standardizedFileURL).sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+  }
+
   /// Changes whenever a file is added, removed or saved.
   public static func stamp(of files: [URL]) -> String {
     files.map { url in

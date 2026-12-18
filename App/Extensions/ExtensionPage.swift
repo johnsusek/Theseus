@@ -50,6 +50,21 @@ final class ExtensionPage: NSObject, ViewerPage {
   /// Shows what the newest build makes of this tab, or why it cannot. A matched tab keeps its hosting view and gets a new root view; a
   /// build that no longer declares the tab closes it.
   private func refresh() {
+    let state: ExtensionEntry.State? = switch viewer.conversation.app.extensionLoader.approval(of: loaded.folder) {
+    case .needsApproval: .needsApproval
+    case .off: .off
+    case .crashed: .crashed
+    case .on: nil
+    }
+
+    // An extension that is not on shows no view, so none of its code runs in the tab.
+    if let state {
+      view.clear()
+      shownGeneration = 0
+      view.status = .stopped(title: state.title, detail: loaded.folder.path)
+      return
+    }
+
     switch loaded.build.result {
     case .failed(let diagnostics, let output):
       view.status = .errors(diagnostics.filter { $0.severity == .error }, output: output)
@@ -58,7 +73,7 @@ final class ExtensionPage: NSObject, ViewerPage {
     case .built(_, let generation):
       if let failure = loaded.failure, failure.generation == generation { view.status = .stopped(title: String(localized: .extensionCannotRun), detail: failure.reason) }
     case nil:
-      break
+      view.status = .building
     }
 
     guard let instance, instance.generation != shownGeneration else { return }

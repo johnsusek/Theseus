@@ -78,6 +78,12 @@ final class ExtensionPageView: NSView {
     self.hosting = hosting
   }
 
+  /// Removes the extension's view, so none of its code runs here.
+  func clear() {
+    hosting?.removeFromSuperview()
+    hosting = nil
+  }
+
   override func layout() {
     super.layout()
 

@@ -182,6 +182,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.info.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
     container.info.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
+    container.artifacts.onSelectTab = { [unowned self] tab in current?.viewer.show(tab.address, title: tab.title) }
+    container.artifacts.extensionTabs = { [unowned self] in app.extensionLoader.viewerTabs(in: self) }
     container.memories.session = { [unowned self] id in app.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in app.showConversation(session, in: self) }
   }
@@ -752,6 +754,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   func windowDidBecomeMain(_ notification: Notification) {
     app.saveWindows()
+
+    if !isQuick { app.extensionLoader.windowBecameMain(self) }
+
     current?.markReadIfShown()
     chrome?.showViewerLayout()
 
