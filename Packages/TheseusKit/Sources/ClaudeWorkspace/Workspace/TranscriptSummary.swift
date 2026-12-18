@@ -2,7 +2,7 @@ import ClaudeEngine
 import Foundation
 
 /// What the session list needs from one `<session id>.jsonl`, or a subagent's `agent-<id>.jsonl`, read from its first message line and its tail.
-struct TranscriptSummary: Sendable {
+struct TranscriptSummary: Codable, Equatable, Sendable {
   let id: String
   let file: URL
   let workingDirectory: URL
@@ -140,8 +140,10 @@ struct TranscriptSummary: Sendable {
   }
 
   /// The title in `<session id>/custom-title.json`, which newer CLIs write next to the transcript.
+  static func titleFile(for url: URL) -> URL { url.deletingPathExtension().appending(path: "custom-title.json") }
+
   private static func sidecarTitle(of url: URL) -> String? {
-    let file = url.deletingPathExtension().appending(path: "custom-title.json")
+    let file = titleFile(for: url)
 
     do {
       return try JSONDecoder().decode(TailLine.self, from: Data(contentsOf: file)).customTitle

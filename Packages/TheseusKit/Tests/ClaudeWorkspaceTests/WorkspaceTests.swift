@@ -12,9 +12,9 @@ struct WorkspaceTests {
   var sessionsDirectory: URL { root.appending(path: "sessions") }
   var desktopDirectory: URL { root.appending(path: "desktop") }
 
-  func makeWorkspace() throws -> Workspace {
+  func makeWorkspace(summaryCache: URL? = nil) throws -> Workspace {
     let script = try #require(Bundle.module.url(forResource: "fake_claude", withExtension: "py", subdirectory: "Fixtures"))
-    return Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, desktopSessionsDirectory: desktopDirectory, installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"))
+    return Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, desktopSessionsDirectory: desktopDirectory, installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"), summaryCache: summaryCache)
   }
 
   /// Writes a transcript whose lines are the given frames, modified `age` seconds ago.
@@ -60,6 +60,40 @@ struct WorkspaceTests {
     #expect(b.project === repo)
     #expect(workspace.session("c") == nil)
     #expect(workspace.unreadable.isEmpty)
+  }
+
+  @Test func invalidatesPersistedSummariesWhenTheTranscriptOrTitleChanges() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let transcript = projectsDirectory.appending(path: "-tmp-repo/session.jsonl")
+    let title = TranscriptSummary.titleFile(for: transcript)
+    try writeTranscript("session", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 20)
+    try FileManager.default.createDirectory(at: title.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data(#"{"customTitle":"Before"}"#.utf8).write(to: title)
+
+    let cache = root.appending(path: "cache.plist")
+    let original = try makeWorkspace(summaryCache: cache)
+    try await original.reload()
+    #expect(original.session("session")?.customTitle == "Before")
+
+    let oldEntry = try #require(TranscriptSummaryCache.load(cache).values.first)
+    let oldTitle = try #require(oldEntry.stamp.title)
+    try Data(#"{"customTitle":"Edited"}"#.utf8).write(to: title, options: .atomic)
+    try FileManager.default.setAttributes([.modificationDate: oldTitle.modified], ofItemAtPath: title.path)
+
+    let renamed = try makeWorkspace(summaryCache: cache)
+    try await renamed.reload()
+    #expect(renamed.session("session")?.customTitle == "Edited")
+
+    try writeTranscript("session", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo"), ["type": "last-prompt", "lastPrompt": "A new prompt"]], age: 10)
+    let updated = try makeWorkspace(summaryCache: cache)
+    try await updated.reload()
+    #expect(updated.session("session")?.lastPrompt == "A new prompt")
+
+    try FileManager.default.removeItem(at: transcript)
+    try await updated.reload()
+    #expect(updated.session("session") == nil)
+    #expect(TranscriptSummaryCache.load(cache).isEmpty)
   }
 
   @Test func closingIsTheLastRecapElseTheLastReply() async throws {

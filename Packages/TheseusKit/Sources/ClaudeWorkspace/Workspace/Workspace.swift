@@ -24,6 +24,7 @@ public final class Workspace {
   /// Where every running CLI registers itself as `<pid>.json`.
   @ObservationIgnored public let sessionsDirectory: URL
   @ObservationIgnored public let recordsURL: URL
+  @ObservationIgnored private let summaryCache: URL?
   @ObservationIgnored public let foldersURL: URL
   /// The Scratch project. Sessions run in any `scratch-<date>-<hex>` folder, such as the desktop app's "This computer" sessions, file
   /// under it, and `start(in:)` makes it on first use.
@@ -73,7 +74,7 @@ public final class Workspace {
   nonisolated public static let configDirectory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(filePath: $0) } ?? URL.homeDirectory.appending(path: ".claude")
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
-  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil) {
+  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil) {
     self.projectsDirectory = projectsDirectory ?? Self.configDirectory.appending(path: "projects")
     self.sessionsDirectory = sessionsDirectory ?? Self.configDirectory.appending(path: "sessions")
     self.recordsURL = recordsDirectory.appending(path: "records.json")
@@ -81,6 +82,7 @@ public final class Workspace {
     self.scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
     self.desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
     self.installation = installation
+    self.summaryCache = summaryCache
   }
 
   public func session(_ id: String) -> Session? { sessionsById[id] }
@@ -106,7 +108,7 @@ public final class Workspace {
     loadFolders()
 
     let known = Set(sessionsById.keys)
-    let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory)
+    let (summaries, agents, unreadable, onDisk, unlisted) = try await Self.scan(projectsDirectory, cache: summaryCache)
     self.unreadable = unreadable + unlisted
     // Ownership reconciliation can add a session whose transcript appeared after the scan listed the folders; it stays, with its record.
     let added = Set(sessionsById.keys).subtracting(known)
@@ -929,7 +931,7 @@ public final class Workspace {
   @concurrent
   /// The readable transcripts, their subagents, the ones that failed to read, the id of every transcript file, readable or not, and the
   /// folders that failed to list.
-  private static func scan(_ directory: URL) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>, [URL]) {
+  private static func scan(_ directory: URL, cache: URL?) async throws -> ([TranscriptSummary], [AgentSummary], [URL], Set<String>, [URL]) {
     let files = FileManager.default
     var unlisted: [URL] = []
     var transcripts: [URL] = []
@@ -946,16 +948,24 @@ public final class Workspace {
       }
     }
 
-    return await withTaskGroup(of: (URL, Result<TranscriptSummary?, any Error>, Result<AgentSummary.Scan, any Error>).self) { group in
+    let cached = cache.map(TranscriptSummaryCache.load) ?? [:]
+
+    return await withTaskGroup(of: (URL, Result<TranscriptSummaryCache.Read, any Error>, Result<AgentSummary.Scan, any Error>).self) { group in
       var summaries: [TranscriptSummary] = []
       var agents: [AgentSummary] = []
       var unreadable: [URL] = []
+      var entries: [String: TranscriptSummaryCache.Entry] = [:]
       var onDisk = Set(transcripts.map { $0.deletingPathExtension().lastPathComponent })
 
       for file in transcripts {
         group.addTask {
           let agents = Result { try AgentSummary.read(of: file.deletingPathExtension().lastPathComponent, in: file.deletingLastPathComponent(), unchanged: [:]) }
-          return (file, Result { try TranscriptSummary.read(file) }, agents)
+          let summary: Result<TranscriptSummaryCache.Read, any Error> = Result {
+            if cache == nil { return (try TranscriptSummary.read(file), nil) }
+
+            return try TranscriptSummaryCache.read(file, cached: cached[file.path])
+          }
+          return (file, summary, agents)
         }
       }
 
@@ -972,10 +982,15 @@ public final class Workspace {
         }
 
         switch result {
-        case .success(let summary): if let summary { summaries.append(summary) }
+        case .success(let read):
+          if let summary = read.summary { summaries.append(summary) }
+
+          entries[file.path] = read.entry
         case .failure: unreadable.append(file)
         }
       }
+
+      if let cache, !Task.isCancelled, entries != cached { TranscriptSummaryCache.save(entries, to: cache) }
 
       return (summaries, agents, unreadable, onDisk, unlisted)
     }

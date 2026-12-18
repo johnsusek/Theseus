@@ -59,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var openProjects: [URL] { windows.map(\.project) }
 
   /// A headless check passes a workspace that runs a stand-in CLI and keeps its records elsewhere.
-  init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"))) {
+  init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"), summaryCache: URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/transcript-summaries-v1.plist"))) {
     self.workspace = workspace
     super.init()
     workspace.authorizeLaunch = ProjectTrust.require
