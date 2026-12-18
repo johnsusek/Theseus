@@ -4588,6 +4588,17 @@
         }
       }
     },
+    "viewer.home.mods": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mods"
+          }
+        }
+      }
+    },
     "viewer.home.servers": {
       "extractionState": "manual",
       "localizations": {

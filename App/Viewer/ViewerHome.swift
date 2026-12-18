@@ -114,6 +114,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
     self.content = content
     version = thumbnails.version
     sections = [
+      (String(localized: .viewerHomeMods), content.mods.map(Entry.item)),
       (String(localized: SidebarSection.pinnedTitle), content.pinned.map(Entry.pin)),
       (String(localized: .viewerHomeServers), content.servers.map(Entry.server)),
       (String(localized: .viewerHomeElsewhere), content.elsewhere.map(Entry.item))
@@ -259,7 +260,10 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       let card = ViewerItem(id: "pin:" + link.id, kind: .page, origin: .opened, address: link.key)
       cell.show(name: link.title, icon: thumbnails.icon(for: card, width: settings.iconSize, placeholder: symbol), toolTip: link.key, settings: settings)
     case .item(let item):
-      if let thumbnails { cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize), toolTip: item.address, settings: settings) }
+      guard let thumbnails else { return }
+
+      let placeholder = ModAddress(item.address) == nil ? nil : "puzzlepiece.extension"
+      cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize, placeholder: placeholder), toolTip: item.address, settings: settings)
     case .server(let server):
       if let thumbnails { cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }
     }

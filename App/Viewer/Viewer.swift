@@ -91,7 +91,7 @@ final class Viewer: NSObject {
     }
     let pinnedServers = Set(pinned.compactMap(\.server?.name))
 
-    return ViewerHomeContent(pinned: pinned, servers: servers.filter { !pinnedServers.contains($0.name) }, elsewhere: elsewhere)
+    return ViewerHomeContent(mods: modTabs.compactMap { item($0.id) }, pinned: pinned,servers: servers.filter { !pinnedServers.contains($0.name) }, elsewhere: elsewhere)
   }
 
   /// What the transcript showed and what the user opened, resolved when the start page or an item needs it.

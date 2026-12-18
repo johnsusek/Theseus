@@ -105,13 +105,16 @@ public struct ViewerPin: Equatable {
   }
 }
 
-/// What the start page lists: the project's pins, the project's other servers, and the tabs open in its other conversations.
+/// What the start page lists: the conversation's mod panes, the project's pins, the project's other servers, and the tabs open in
+/// its other conversations.
 public struct ViewerHomeContent: Equatable {
+  public var mods: [ViewerItem] = []
   public var pinned: [ViewerPin] = []
   public var servers: [ViewerServer] = []
   public var elsewhere: [ViewerItem] = []
 
-  public init(pinned: [ViewerPin] = [], servers: [ViewerServer] = [], elsewhere: [ViewerItem] = []) {
+  public init(mods: [ViewerItem] = [], pinned: [ViewerPin] = [], servers: [ViewerServer] = [], elsewhere: [ViewerItem] = []) {
+    self.mods = mods
     self.pinned = pinned
     self.servers = servers
     self.elsewhere = elsewhere
