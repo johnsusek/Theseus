@@ -31,7 +31,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .nextNeedingAttention, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .panelPicker, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNextUnsaved, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .nextNeedingAttention, .space, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .panelPicker, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private var defaultItems: [NSToolbarItem.Identifier] {
     ProjectSplitController.hasFullHeightSidebar ? [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator] + Self.contentItems : [.sidebarToggle, .sidebarSeparator] + Self.contentItems
   }
@@ -68,6 +68,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     window.toolbar = nil
     toolbar = NSToolbar(identifier: ProjectSplitController.hasFullHeightSidebar ? "ProjectToolbar2" : "ProjectWindowToolbar2")
     toolbar.delegate = self
+    toolbar.displayMode = .iconOnly
     toolbar.autosavesConfiguration = true
     toolbar.allowsUserCustomization = true
     window.toolbar = toolbar

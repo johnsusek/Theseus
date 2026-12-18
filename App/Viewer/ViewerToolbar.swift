@@ -7,7 +7,6 @@ extension NSToolbarItem.Identifier {
   static let viewerForward = NSToolbarItem.Identifier("viewerForward")
   static let viewerTabs = NSToolbarItem.Identifier("viewerTabs")
   static let viewerNewTab = NSToolbarItem.Identifier("viewerNewTab")
-  static let viewerNextUnsaved = NSToolbarItem.Identifier("viewerNextUnsaved")
   static let viewerMarkdownSource = NSToolbarItem.Identifier("viewerMarkdownSource")
   static let panelPicker = NSToolbarItem.Identifier("panelPicker")
 }
@@ -44,8 +43,6 @@ final class ViewerToolbar: NSObject {
   var content = Content.tabs { didSet { if content != oldValue { apply() } } }
   /// The Viewer is on screen in the window. Its items hide while it is not.
   var isShown = false { didSet { apply() } }
-  /// A tab other than the selected one has unsaved edits.
-  var hasNextUnsaved = false { didSet { apply() } }
   /// Whether the Markdown file showing shows its source, or nil when no editable Markdown file shows.
   var markdownSource: Bool? { didSet { if markdownSource != oldValue { apply() } } }
   /// The Viewer sits above the conversation, so its items no longer follow the divider and the toggle shows the top half.
@@ -112,7 +109,7 @@ final class ViewerToolbar: NSObject {
       item.view = tabs
       item.isBordered = false
     // Back and Forward are separate items, not an NSToolbarItemGroup: Customize Toolbar crashes on a group that is hidden.
-    case .viewerBack, .viewerForward, .viewerNewTab, .viewerNextUnsaved, .viewerMarkdownSource:
+    case .viewerBack, .viewerForward, .viewerNewTab, .viewerMarkdownSource:
       item = Self.button(identifier)
     default:
       return nil
@@ -133,7 +130,6 @@ final class ViewerToolbar: NSObject {
     case .viewerBack: (String(localized: .menuViewerBack), "chevron.left", #selector(Viewer.viewerBack(_:)))
     case .viewerForward: (String(localized: .menuViewerForward), "chevron.right", #selector(Viewer.viewerForward(_:)))
     case .viewerNewTab: (String(localized: .menuViewerNewTab), "plus", #selector(Viewer.newViewerTab(_:)))
-    case .viewerNextUnsaved: (String(localized: .menuViewerNextUnsaved), "pencil.circle", #selector(Viewer.showNextUnsavedViewerTab(_:)))
     case .viewerMarkdownSource: (String(localized: .menuViewerMarkdownSource), "chevron.left.forwardslash.chevron.right", #selector(Viewer.toggleMarkdownSource(_:)))
     default: (String(localized: .viewerTabs), "square.on.square", #selector(Viewer.newViewerTab(_:)))
     }
@@ -153,9 +149,7 @@ final class ViewerToolbar: NSObject {
 
   /// Shows the tabs and what the selection can do, or only the picker while the Activity list shows.
   private func apply() {
-    var shown: Set<NSToolbarItem.Identifier> = showsActivity ? [.panelPicker] : [.panelPicker, .viewerTabs, .viewerNewTab, .viewerNextUnsaved]
-
-    items[.viewerNextUnsaved]?.isEnabled = hasNextUnsaved
+    var shown: Set<NSToolbarItem.Identifier> = showsActivity ? [.panelPicker] : [.panelPicker, .viewerTabs, .viewerNewTab]
 
     if let markdownSource, !showsActivity {
       shown.insert(.viewerMarkdownSource)

@@ -222,7 +222,6 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     guard let viewer, let toolbar, toolbar.controller === self else { return }
 
     refreshNavigation()
-    toolbar.hasNextUnsaved = viewer.nextUnsavedTab != nil
     toolbar.markdownSource = viewer.selected?.kind == .file && fileView.canShowSource ? fileView.showsSource : nil
   }
 
