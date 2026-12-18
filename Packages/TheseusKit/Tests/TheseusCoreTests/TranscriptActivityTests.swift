@@ -2,7 +2,7 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import Testing
-import TheseusCore
+@testable import TheseusCore
 
 struct TranscriptActivityTests {
   let patch: JSONValue = [["oldStart": 1, "oldLines": 2, "newStart": 4, "newLines": 3, "lines": [" keep", "-old", "+new", "+more"]]]
@@ -135,6 +135,17 @@ struct TranscriptActivityTests {
 
     let edited = first + [prompt("Fix", at: "10:05:00"), call("t1", "Edit", ["file_path": "/work/app/A.swift"]), returned("t1", "done", output: ["structuredPatch": patch]), finished()]
     #expect(shapes(try transcript(edited), builder: &builder) == ["heading(Fix)", "detail"])
+  }
+
+  @Test func fileCacheRefreshesWhenTheReplyOrProjectFolderChanges() throws {
+    let first = try transcript([prompt("Explain"), said("See [A](A.swift)."), finished()])
+    let revised = try transcript([prompt("Explain"), said("See [B](B.swift)."), finished()])
+    let other = URL(filePath: "/work/other", directoryHint: .isDirectory)
+    var cache = ActivityFileCache()
+
+    #expect(cache.index(first, folder: folder).firstLinks == ["/work/app/A.swift": 0])
+    #expect(cache.index(revised, folder: folder).firstLinks == ["/work/app/B.swift": 0])
+    #expect(cache.index(revised, folder: other).firstLinks == ["/work/other/B.swift": 0])
   }
 
   @Test func aPromptWithAnImageGetsAHeadingAndItsAttachments() throws {

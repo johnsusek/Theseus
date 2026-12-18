@@ -17,6 +17,7 @@ public struct TranscriptBuilder {
       toggled = []
       cache = [:]
       calls.details = [:]
+      activityFiles = ActivityFileCache()
     }
   }
   /// Whether a file an Activity entry names still exists, read when its turn is built.
@@ -32,12 +33,14 @@ public struct TranscriptBuilder {
 
   private var cache: [Int: CachedTurn] = [:]
   private var tail: Tail?
+  private var activityFiles = ActivityFileCache()
   /// Built rows and details by call, so the running turn, rebuilt every frame, redoes only calls whose state moved.
   let calls = CallCache()
 
   public mutating func discardCache() {
     cache = [:]
     tail = nil
+    activityFiles = ActivityFileCache()
     calls.rows = [:]
     calls.details = [:]
   }
@@ -102,7 +105,8 @@ public struct TranscriptBuilder {
 
   public mutating func elements(for input: TranscriptInput) -> [TranscriptElement] {
     let turns = input.transcript.turns
-    let analysis = Analysis(input, scope: scope)
+    let files = scope == .activity ? activityFiles.index(input.transcript, folder: input.folder) : ActivityFileCache.Index()
+    let analysis = Analysis(input, files: files)
     let today = calendar.startOfDay(for: .now)
     var context = analysis.context
     var elements: [TranscriptElement] = []
@@ -218,7 +222,7 @@ public struct TranscriptBuilder {
     cached.built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) } == cached.agents
       && cached.built.openCallIds.allSatisfy { context.transcript.toolCall($0)?.result == nil }
       && cached.built.findingOutcomes.allSatisfy { context.outcomes[$0.key] == $0.value }
-      && cached.built.linked.allSatisfy { !context.touched.contains($0) }
+      && cached.built.linked.allSatisfy { !context.files.touched.contains($0) }
   }
 
   public init() {}

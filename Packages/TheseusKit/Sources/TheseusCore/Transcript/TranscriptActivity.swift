@@ -47,10 +47,10 @@ extension TranscriptBuilder {
 
     for (index, item) in turn.items.enumerated() {
       switch item.content {
-      case .text(let text):
-        for url in ViewerItems.linkedFiles(in: text, folder: folder) {
+      case .text:
+        for url in context.files.links[turn.id]?[index] ?? [] {
           let path = url.standardizedFileURL.path
-          guard context.firstLinks[path] == turn.id, !context.touched.contains(path), !linked.contains(path), fileExists(url) else { continue }
+          guard context.files.firstLinks[path] == turn.id, !context.files.touched.contains(path), !linked.contains(path), fileExists(url) else { continue }
 
           linked.insert(path)
           built.linked.append(path)
