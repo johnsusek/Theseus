@@ -534,8 +534,10 @@ public struct TranscriptRenderer {
   private func delta(added: Int, removed: Int) -> NSAttributedString {
     guard added > 0 || removed > 0 else { return NSAttributedString() }
 
-    let result = NSMutableAttributedString(string: "  ", attributes: [.font: TranscriptStyle.digits])
-    result.append(lineDeltaText(added: added, removed: removed, font: TranscriptStyle.digits))
+    // The Activity panel's counts sit 2 pt under the file name.
+    let font = scope == .activity ? NSFont.monospacedDigitSystemFont(ofSize: TranscriptStyle.digits.pointSize - 2, weight: .regular) : TranscriptStyle.digits
+    let result = NSMutableAttributedString(string: "  ", attributes: [.font: font])
+    result.append(lineDeltaText(added: added, removed: removed, font: font))
     return result
   }
 
