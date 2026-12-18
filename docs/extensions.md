@@ -107,7 +107,7 @@ Every extension runs in one shared process, so a crash in one extension stops th
 
 ## Native artifacts
 
-A native artifact is an artifact folder with Swift files and no `index.html`. Its code runs in the extensions' sandbox, so you aren't asked to approve it, and you'll find it under Artifacts next to your web artifacts. The folder can sit anywhere in the project; an `artifact.webmanifest` inside it gives the name. Claude opens one with `show_artifact`, which writes a manifest if the folder lacks one and replies with the compiler's errors.
+A native artifact is an artifact folder with Swift files and no `index.html`. Its code runs in the extensions' sandbox, so you aren't asked to approve it, and you'll find it under Artifacts next to your web artifacts. The folder can sit anywhere in the project; an `artifact.json` inside it gives the name. Claude opens one with `show_artifact`, which writes a manifest if the folder lacks one and replies with the compiler's errors.
 
 One file declares `struct Main: Artifact`, a SwiftUI view:
 

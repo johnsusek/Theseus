@@ -132,7 +132,7 @@ import Testing
 
     let artifact = try LocalArtifact.adopt(folder)
     #expect(artifact.manifest.name == folder.lastPathComponent)
-    #expect(FileManager.default.fileExists(atPath: folder.appending(path: "artifact.webmanifest").path))
+    #expect(FileManager.default.fileExists(atPath: folder.appending(path: "artifact.json").path))
     #expect(try LocalArtifact.adopt(folder) == artifact)
   }
 
@@ -150,10 +150,10 @@ import Testing
     let fileEdit = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsFile | kFSEventStreamEventFlagItemModified)
     let directoryMove = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir | kFSEventStreamEventFlagItemRenamed)
 
-    #expect(affectsArtifactDiscovery("artifact.webmanifest", flags: fileEdit, depth: 3))
-    #expect(affectsArtifactDiscovery("a/b/c/artifact.webmanifest", flags: fileEdit, depth: 3))
+    #expect(affectsArtifactDiscovery("artifact.json", flags: fileEdit, depth: 3))
+    #expect(affectsArtifactDiscovery("a/b/c/artifact.json", flags: fileEdit, depth: 3))
     #expect(affectsArtifactDiscovery("a/b/c", flags: directoryMove, depth: 3))
-    #expect(!affectsArtifactDiscovery("a/b/c/d/artifact.webmanifest", flags: fileEdit, depth: 3))
+    #expect(!affectsArtifactDiscovery("a/b/c/d/artifact.json", flags: fileEdit, depth: 3))
     #expect(!affectsArtifactDiscovery(".claude/triggers/report.md", flags: fileEdit, depth: 3))
     #expect(!affectsArtifactDiscovery("node_modules/a", flags: directoryMove, depth: 3))
     #expect(!affectsArtifactDiscovery("a/index.html", flags: fileEdit, depth: 3))
@@ -166,7 +166,7 @@ import Testing
     for (path, name) in [("", "Root"), ("a/b", "Nested"), ("node_modules/x", "Dependency"), (".hidden", "Hidden"), ("a/b/c/d", "Too deep")] {
       let folder = root.appending(path: path, directoryHint: .isDirectory)
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-      try Data("{\"name\":\"\(name)\"}".utf8).write(to: folder.appending(path: "artifact.webmanifest"))
+      try Data("{\"name\":\"\(name)\"}".utf8).write(to: folder.appending(path: "artifact.json"))
     }
 
     #expect(findArtifacts(in: [root, root]).map(\.manifest.name) == ["Nested", "Root"])

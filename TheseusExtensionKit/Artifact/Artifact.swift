@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// What a native artifact declares in the one type named `Main`: the view its Viewer tab shows. The folder's `artifact.webmanifest`
+/// What a native artifact declares in the one type named `Main`: the view its Viewer tab shows. The folder's `artifact.json`
 /// names it.
 ///
 /// ```swift

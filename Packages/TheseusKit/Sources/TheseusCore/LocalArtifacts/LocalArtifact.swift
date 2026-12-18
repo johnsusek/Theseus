@@ -1,14 +1,14 @@
 import CryptoKit
 import Foundation
 
-/// A folder on disk shown in the app at `artifact://<id>/`. Its `artifact.webmanifest`, a W3C web app manifest, names it.
+/// A folder on disk shown in the app at `artifact://<id>/`. Its `artifact.json` names it.
 public struct LocalArtifact: Equatable, Sendable {
   public struct Manifest: Codable, Equatable, Sendable {
     public var name: String
   }
 
   public static let scheme = "artifact"
-  static let manifestFilename = "artifact.webmanifest"
+  static let manifestFilename = "artifact.json"
 
   public var folder: URL
   public var manifest: Manifest

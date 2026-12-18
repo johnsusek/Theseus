@@ -35,7 +35,7 @@ private final class ArtifactRow {
   }
 }
 
-/// A project window's artifacts list: the folders in the project with an `artifact.webmanifest`, then the Viewer tabs of its running
+/// A project window's artifacts list: the folders in the project with an `artifact.json`, then the Viewer tabs of its running
 /// extensions, narrowed by the filter text, the pinned artifacts first under their own header. Picking a row shows it in the Viewer.
 final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, LinkSource {
   var onSelect: (LocalArtifact) -> Void = { _ in }

@@ -69,7 +69,7 @@ enum HostTools {
         conversation.showInViewer(.file(url))
         return "Shown \(url.path) in the Viewer."
       },
-      tool("show_artifact", "Shows a folder as a local artifact in the Viewer at a stable artifact:// address, giving it an artifact.webmanifest naming it, either as a web page from its index.html or, with Swift files and no index.html, as a native SwiftUI artifact built and run in a sandbox, and replies with the compiler's errors when that build fails.", path) { [weak app] call, session in
+      tool("show_artifact", "Shows a folder as a local artifact in the Viewer at a stable artifact:// address, giving it an artifact.json naming it, either as a web page from its index.html or, with Swift files and no index.html, as a native SwiftUI artifact built and run in a sandbox, and replies with the compiler's errors when that build fails.", path) { [weak app] call, session in
         let folder = try existingFile(call, session)
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
