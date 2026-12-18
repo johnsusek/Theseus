@@ -40,6 +40,7 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     self.pins = pins
     super.init(nibName: nil, bundle: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.pinsChanged, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(bookmarksChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
 
   @available(*, unavailable)
@@ -47,6 +48,10 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
   @objc private func pinsChanged() {
     if isViewLoaded, !view.isHidden { show(all, agentOn: agentOn) }
+  }
+
+  @objc private func bookmarksChanged() {
+    if isViewLoaded { refreshCells() }
   }
 
   var selectedLinks: [ItemLink] {
@@ -154,7 +159,10 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     for row in 0..<outline.numberOfRows {
       guard let trigger = outline.item(atRow: row) as? TriggerRow else { continue }
 
-      (outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? TriggerCell)?.show(trigger.item, agentOn: agentOn)
+      guard let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? TriggerCell else { continue }
+
+      cell.show(trigger.item, agentOn: agentOn)
+      cell.bookmark.isBookmarked = pins.isBookmarked(.trigger, project: project, key: trigger.item.path)
     }
   }
 
@@ -250,6 +258,7 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if let trigger = item as? TriggerRow {
       let cell = outlineView.makeView(withIdentifier: TriggerCell.identifier, owner: nil) as? TriggerCell ?? TriggerCell()
       cell.show(trigger.item, agentOn: agentOn)
+      cell.bookmark.isBookmarked = pins.isBookmarked(.trigger, project: project, key: trigger.item.path)
       return cell
     }
 

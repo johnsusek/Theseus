@@ -87,6 +87,7 @@ final class SidebarCell: NSTableCellView {
   let title = sidebarLabel()
   private let mark = MarkView()
   private let worktree = NSImageView()
+  private let bookmark = BookmarkBadge()
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
   private var style = SidebarStyle.standard
@@ -119,7 +120,7 @@ final class SidebarCell: NSTableCellView {
     prompt.maximumNumberOfLines = 1
     prompt.lineBreakMode = .byTruncatingTail
 
-    for view in [title, mark, worktree, prompt, preview] { addSubview(view) }
+    for view in [title, mark, worktree, bookmark, prompt, preview] { addSubview(view) }
   }
 
   @available(*, unavailable)
@@ -207,7 +208,8 @@ final class SidebarCell: NSTableCellView {
     let leading = 2.0
     let trailing = bounds.width - 4
     var top = Self.top(style, size)
-    let titleRight = trailing - (worktree.isHidden ? 0 : 15)
+    let badgeRight = bounds.width - 6
+    let titleRight = (bookmark.isHidden ? trailing : badgeRight - 16) - (worktree.isHidden ? 0 : 15)
     let markWidth = mark.isHidden ? 0 : mark.intrinsicContentSize.width
     let titleLeft = mark.isHidden ? leading : leading + markWidth + 4
     let titleWidth = isRenaming ? titleRight - titleLeft : min(ceil(title.fittingSize.width), titleRight - titleLeft)
@@ -215,6 +217,7 @@ final class SidebarCell: NSTableCellView {
     mark.frame = NSRect(x: leading, y: top, width: markWidth, height: lineHeight)
     title.frame = NSRect(x: titleLeft, y: top, width: max(0, titleWidth), height: lineHeight)
     worktree.frame = NSRect(x: title.frame.maxX + 3, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
+    bookmark.frame = NSRect(x: badgeRight - 12, y: top + (lineHeight - 12) / 2, width: 12, height: 12)
     top += title.frame.height + 2
 
     for (label, count) in zip([prompt, preview], counts.dropFirst()) {
@@ -227,11 +230,12 @@ final class SidebarCell: NSTableCellView {
     }
   }
 
-  func show(_ session: Session, style: SidebarStyle, size: NSTableView.RowSizeStyle) {
+  func show(_ session: Session, style: SidebarStyle, size: NSTableView.RowSizeStyle, isBookmarked: Bool) {
     let rebinds = self.session !== session
     self.style = style
     self.size = size
     self.session = session
+    bookmark.isHidden = !isBookmarked
     let font = NSFont.systemFont(ofSize: style.textPoints(size))
     let text = Self.previewText(session)
     let lastPrompt = Self.promptText(session)

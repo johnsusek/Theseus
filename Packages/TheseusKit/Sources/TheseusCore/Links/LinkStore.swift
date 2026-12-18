@@ -91,6 +91,14 @@ public final class LinkStore {
 
   public func isBookmarked(_ link: ItemLink) -> Bool { bookmarks.contains { $0.id == link.id } }
 
+  /// Whether the thing a list row shows is bookmarked, without making its link, which reads a file's bookmark data.
+  public func isBookmarked(_ kind: ItemLink.Kind, project: URL, key: String) -> Bool {
+    let project = project.standardizedFileURL.path
+    let key = kind == .file || kind == .artifact || kind == .trigger ? URL(filePath: key).standardizedFileURL.path : key
+
+    return bookmarks.contains { $0.kind == kind && $0.project == project && $0.key == key }
+  }
+
   /// Bookmarks every link, or removes them all when each is bookmarked already.
   public func toggleBookmark(_ links: [ItemLink]) throws {
     guard !links.isEmpty else { return }

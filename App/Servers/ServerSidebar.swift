@@ -33,6 +33,7 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     self.pins = pins
     super.init(nibName: nil, bundle: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.pinsChanged, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(bookmarksChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
 
   @objc private func pinsChanged() {
@@ -235,7 +236,20 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
     let cell = outlineView.makeView(withIdentifier: ServerSidebarCell.identifier, owner: nil) as? ServerSidebarCell ?? ServerSidebarCell()
     cell.show(row)
+    cell.bookmark.isBookmarked = isBookmarked(row)
     return cell
+  }
+
+  private func isBookmarked(_ row: ServerListRow) -> Bool { servers.project.map { pins.isBookmarked(row.isTask ? .task : .server, project: $0, key: row.name) } ?? false }
+
+  @objc private func bookmarksChanged() {
+    guard isViewLoaded else { return }
+
+    for index in 0..<outline.numberOfRows {
+      guard let row = (outline.item(atRow: index) as? ServerItem)?.row, let cell = outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? ServerSidebarCell else { continue }
+
+      cell.bookmark.isBookmarked = isBookmarked(row)
+    }
   }
 }
 
@@ -253,6 +267,7 @@ final class ReturnOutlineView: NSOutlineView {
 /// A row: the status mark and the name, with how it ended or its address as the tooltip.
 private final class ServerSidebarCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("ServerSidebarCell")
+  let bookmark = BookmarkBadge()
 
   init() {
     super.init(frame: .zero)
@@ -277,6 +292,7 @@ private final class ServerSidebarCell: NSTableCellView {
       name.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
       name.centerYAnchor.constraint(equalTo: centerYAnchor)
     ])
+    bookmark.place(in: self, after: name, before: trailingAnchor, inset: 6)
   }
 
   @available(*, unavailable)

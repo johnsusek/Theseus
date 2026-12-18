@@ -12,6 +12,17 @@
         }
       }
     },
+    "bookmark.badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bookmarked"
+          }
+        }
+      }
+    },
     "bookmark.edit": {
       "extractionState": "manual",
       "localizations": {

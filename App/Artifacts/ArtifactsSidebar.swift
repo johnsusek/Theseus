@@ -67,6 +67,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     self.pins = pins
     super.init(nibName: nil, bundle: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.pinsChanged, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
 
   @objc private func pinsChanged() { relist() }
@@ -202,6 +203,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     case .tab(let tab): cell.show(tab)
     }
 
+    cell.bookmark.isBookmarked = row.artifact.map { pins.isBookmarked(.artifact, project: project, key: $0.folder.path) } ?? false
     return cell
   }
 
@@ -218,6 +220,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 /// A row: the name over the folder, relative to the project.
 private final class ArtifactCell: NSTableCellView {
   private let subtitle = NSTextField(labelWithString: "")
+  let bookmark = BookmarkBadge()
 
   init(_ identifier: NSUserInterfaceItemIdentifier) {
     super.init(frame: .zero)
@@ -241,6 +244,7 @@ private final class ArtifactCell: NSTableCellView {
       column.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
       column.centerYAnchor.constraint(equalTo: centerYAnchor)
     ])
+    bookmark.place(in: self, after: column, before: trailingAnchor, inset: 6)
   }
 
   @available(*, unavailable)

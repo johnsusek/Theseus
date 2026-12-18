@@ -91,6 +91,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     rootPath = self.root.path
     super.init(nibName: nil, bundle: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(refreshPins), name: LinkStore.pinsChanged, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(bookmarksChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
 
   @available(*, unavailable)
@@ -462,6 +463,8 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     }
   }
 
+  @objc private func bookmarksChanged() { refreshCells() }
+
   private func refreshCells() {
     guard isViewLoaded else { return }
 
@@ -477,6 +480,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private func show(_ node: FileNode, in cell: FileCell) {
     let dimmed = node.entry.isHidden || node.name.hasPrefix(".") || isIgnored(node.path, isFolder: node.isFolder, in: ignored, rules: rules, root: rootPath)
     cell.show(name: node.name, icon: NSWorkspace.shared.icon(forFile: node.path), dimmed: dimmed, change: changed[node.path], unwatched: unwatched.contains(node.path))
+    cell.bookmark.isBookmarked = pins.isBookmarked(.file, project: root, key: node.path)
   }
 
   /// A pinned row: its name, then its folder relative to the project in the secondary color.
@@ -485,6 +489,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     let place = folder == rootPath ? nil : folder.hasPrefix(rootPath + "/") ? String(folder.dropFirst(rootPath.count + 1)) : (folder as NSString).abbreviatingWithTildeInPath
 
     cell.show(name: pinned.url.lastPathComponent, icon: NSWorkspace.shared.icon(forFile: pinned.path), dimmed: false, change: changed[pinned.path], unwatched: false, detail: place)
+    cell.bookmark.isBookmarked = pins.isBookmarked(.file, project: root, key: pinned.path)
     cell.toolTip = pinned.path
   }
 
@@ -589,6 +594,7 @@ final class FileCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("FileCell")
   private let mark = MarkView()
   private let detail = NSTextField(labelWithString: "")
+  let bookmark = BookmarkBadge()
 
   init() {
     super.init(frame: .zero)
@@ -618,10 +624,10 @@ final class FileCell: NSTableCellView {
       name.centerYAnchor.constraint(equalTo: centerYAnchor),
       detail.leadingAnchor.constraint(equalTo: name.trailingAnchor, constant: 5),
       detail.firstBaselineAnchor.constraint(equalTo: name.firstBaselineAnchor),
-      mark.leadingAnchor.constraint(greaterThanOrEqualTo: detail.trailingAnchor, constant: 4),
       mark.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
       mark.centerYAnchor.constraint(equalTo: centerYAnchor)
     ])
+    bookmark.place(in: self, after: detail, before: mark.leadingAnchor)
   }
 
   @available(*, unavailable)

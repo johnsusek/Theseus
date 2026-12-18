@@ -21,6 +21,7 @@ final class SidebarFolderItem {
 /// single selection. Top-level conversations drag onto a folder to file them, or anywhere outside the folders to take them out.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   private static let sessionType = NSPasteboard.PasteboardType("net.johnsolo.theseus.session")
+  private let links: LinkStore
   var onOpen: (Session) -> Void = { _ in }
   /// A title typed in a row; empty goes back to the CLI's own.
   var onRename: (Session, String) -> Void = { _, _ in }
@@ -75,6 +76,19 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard outline.isFocused, outline.numberOfSelectedRows == 1 else { return nil }
 
     return (outline.item(atRow: outline.selectedRow) as? SidebarFolderItem)?.folder
+  }
+
+  init(links: LinkStore) {
+    self.links = links
+    super.init(nibName: nil, bundle: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(bookmarksChanged), name: LinkStore.bookmarksChanged, object: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("SessionSidebar is built in code") }
+
+  @objc private func bookmarksChanged() {
+    if isViewLoaded { refreshCells(style: style, size: rowSize) }
   }
 
   override func loadView() {
@@ -212,7 +226,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
       guard let session = outline.item(atRow: row) as? Session else { continue }
 
-      (cell as? SidebarCell)?.show(session, style: style, size: size)
+      (cell as? SidebarCell)?.show(session, style: style, size: size, isBookmarked: links.isBookmarked(.conversation(session)))
     }
   }
 
@@ -430,7 +444,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard let session = item as? Session else { return nil }
 
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
-    cell.show(session, style: style, size: rowSize)
+    cell.show(session, style: style, size: rowSize, isBookmarked: links.isBookmarked(.conversation(session)))
     return cell
   }
 

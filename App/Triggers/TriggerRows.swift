@@ -51,6 +51,7 @@ final class TriggerCell: NSTableCellView {
   private let symbol = MarkView()
   private let name = NSTextField(labelWithString: "")
   private let state = NSTextField(labelWithString: "")
+  let bookmark = BookmarkBadge()
 
   init() {
     super.init(frame: .zero)
@@ -77,6 +78,7 @@ final class TriggerCell: NSTableCellView {
       row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
       row.centerYAnchor.constraint(equalTo: centerYAnchor)
     ])
+    bookmark.place(in: self, after: row, before: trailingAnchor, inset: 6)
   }
 
   @available(*, unavailable)
