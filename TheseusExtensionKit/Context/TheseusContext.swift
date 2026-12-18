@@ -61,10 +61,10 @@ public final class TheseusContext {
   }
 
   /// Sends a prompt to a conversation of the window's project, showing it in the window when no window has it open. A failure is
-  /// logged to the console. Theseus refuses it for a native artifact, which runs without approval.
+  /// logged to the console.
   public func send(_ prompt: String, to conversation: TheseusConversation.ID) { perform(.send(prompt: prompt, conversation: conversation)) }
 
-  /// Starts a conversation in the window's project with a prompt, and shows it. Theseus refuses it for a native artifact.
+  /// Starts a conversation in the window's project with a prompt, and shows it.
   public func startConversation(prompt: String) { perform(.startConversation(prompt: prompt)) }
 
   /// Adds text to the end of the shown conversation's prompt without sending it.

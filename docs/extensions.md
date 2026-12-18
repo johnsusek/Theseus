@@ -77,7 +77,7 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 | `task { ... }` | Runs async work that is cancelled when the extension reloads, is turned off or its window closes. |
 | `log(_ line: String)` | Adds a line to the extension's console, where Claude can read it. The console keeps the last 500 lines. |
 
-The actions (`send`, `startConversation`, `insertIntoPrompt` and both `open`s) return at once; if one fails, the reason goes to the console. A native artifact runs without your approval, so Theseus refuses its `send` and `startConversation`; it can still fill the prompt with `insertIntoPrompt` for you to send. Output from `print` goes to the app's log, which Claude cannot read, so use `log` for anything Claude should see.
+The actions (`send`, `startConversation`, `insertIntoPrompt` and both `open`s) return at once; if one fails, the reason goes to the console. Output from `print` goes to the app's log, which Claude cannot read, so use `log` for anything Claude should see.
 
 ```swift
 struct Recent: View {

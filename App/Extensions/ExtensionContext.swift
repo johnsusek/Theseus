@@ -63,14 +63,6 @@ extension ExtensionLoader {
     guard let loaded = loadedExtension(at: folder), approval(of: loaded.folder) == .on else { throw ToolFailure("The extension is not running.") }
     guard let window = mirrors.first(where: { $0.id == windowId })?.window else { throw ToolFailure("The extension's window has closed.") }
 
-    // A native artifact runs without the user's approval, so it may not send prompts; only an approved extension can.
-    if loaded.build.kind == .artifact {
-      switch request {
-      case .send, .startConversation: throw ToolFailure("A native artifact cannot send prompts; only an approved extension can.")
-      default: break
-      }
-    }
-
     let app = window.app
 
     switch request {
