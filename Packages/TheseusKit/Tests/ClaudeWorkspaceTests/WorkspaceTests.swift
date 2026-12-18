@@ -359,6 +359,35 @@ struct WorkspaceTests {
     #expect(!String(decoding: try Data(contentsOf: workspace.recordsURL), as: UTF8.self).contains("agent-saved"))
   }
 
+  @Test func nestedAgentFindsItsNewCallerAfterTheCachedLocationChanges() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let prompt = message(cwd: "/tmp/repo")
+    let call: JSONValue = ["type": "assistant", "message": ["role": "assistant", "content": [["type": "tool_use", "id": "nested-call", "name": "Agent", "input": [:]]]]]
+    let nestedMeta = #"{"toolUseId":"nested-call","spawnDepth":2}"#
+    try writeTranscript("session", folder: "-tmp-repo", lines: [prompt], age: 90)
+    try writeAgent("first", of: "session", folder: "-tmp-repo", lines: [prompt, call], meta: #"{"toolUseId":"first-call"}"#, age: 60)
+    try writeAgent("second", of: "session", folder: "-tmp-repo", lines: [prompt], meta: #"{"toolUseId":"second-call"}"#, age: 60)
+    try writeAgent("nested", of: "session", folder: "-tmp-repo", lines: [prompt], meta: nestedMeta, age: 60)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let nested = try #require(workspace.session("agent-nested"))
+    #expect(nested.parent?.id == "agent-first")
+
+    try FileManager.default.createDirectory(at: sessionsDirectory, withIntermediateDirectories: true)
+    try #"{"pid":\#(getpid()),"sessionId":"session","status":"busy"}"#.write(to: sessionsDirectory.appending(path: "\(getpid()).json"), atomically: true, encoding: .utf8)
+    try writeAgent("nested", of: "session", folder: "-tmp-repo", lines: [prompt, prompt], meta: nestedMeta, age: 30)
+    await workspace.readOwners()
+    #expect(nested.parent?.id == "agent-first")
+
+    try writeAgent("first", of: "session", folder: "-tmp-repo", lines: [prompt], meta: #"{"toolUseId":"first-call"}"#, age: 0)
+    try writeAgent("second", of: "session", folder: "-tmp-repo", lines: [prompt, call], meta: #"{"toolUseId":"second-call"}"#, age: 0)
+    try writeAgent("nested", of: "session", folder: "-tmp-repo", lines: [prompt, prompt, prompt], meta: nestedMeta, age: 0)
+    await workspace.readOwners()
+    #expect(nested.parent?.id == "agent-second")
+  }
+
   @Test func subagentOfAnOpenSessionAppearsAndFinishesRead() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let prompt: JSONValue = ["type": "user", "isSidechain": true, "cwd": "/tmp/repo", "message": ["role": "user", "content": "Scan it"]]

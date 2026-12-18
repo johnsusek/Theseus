@@ -51,6 +51,7 @@ public final class Workspace {
   @ObservationIgnored private var desktopMarks: [String: DesktopMarks] = [:]
   /// Each subagent's parent: the session, or the agent, whose Agent call started it.
   @ObservationIgnored private var agentParents: [String: String] = [:]
+  @ObservationIgnored private var agentCallers: [String: AgentSummary.Caller] = [:]
   /// When each subagent's transcript or meta last changed, as last read.
   @ObservationIgnored private var agentStamps: [String: Date] = [:]
   /// Sessions whose process stopped since subagents were last read. They are read once more, since the CLI marks its last agents
@@ -135,6 +136,7 @@ public final class Workspace {
       } ?? false
       return seen.contains(entry.key) || added.contains(entry.key) || entry.value.live != nil || inUnlisted
     }
+    agentCallers = agentCallers.filter { sessionsById[$0.key] != nil }
 
     // A session that was given settings and then never ran, in an app that quit without closing it, left a record and no transcript.
     // Records are pruned only after a scan that listed every folder, or a read failure would drop them for good.
@@ -172,6 +174,7 @@ public final class Workspace {
     session?.agent = found.agent
     session?.customTitle = found.description
     agentParents[found.summary.id] = found.parentId
+    agentCallers[found.summary.id] = found.caller
     agentStamps[found.summary.id] = found.stamp
   }
 
@@ -431,7 +434,7 @@ public final class Workspace {
     }
 
     let folders = active.compactMap { session in session.transcriptFile.map { (id: session.id, folder: $0.deletingLastPathComponent()) } }
-    let found = await Self.agents(of: folders, unchanged: agentStamps)
+    let found = await Self.agents(of: folders, unchanged: agentStamps, callers: agentCallers)
     guard !found.isEmpty else { return }
 
     // An agent that only wrote more updates its own row; a new one, or one under a different parent, files sessions again.
@@ -917,10 +920,10 @@ public final class Workspace {
 
   /// The subagents of the given sessions, each in its transcript's folder, whose transcript or meta changed since the dates in `unchanged`.
   @concurrent
-  private static func agents(of sessions: [(id: String, folder: URL)], unchanged: [String: Date]) async -> [AgentSummary] {
+  private static func agents(of sessions: [(id: String, folder: URL)], unchanged: [String: Date], callers: [String: AgentSummary.Caller]) async -> [AgentSummary] {
     sessions.flatMap { session -> [AgentSummary] in
       do {
-        return try AgentSummary.read(of: session.id, in: session.folder, unchanged: unchanged).summaries
+        return try AgentSummary.read(of: session.id, in: session.folder, unchanged: unchanged, callers: callers).summaries
       } catch {
         log.error("Subagents for \(session.id, privacy: .public) not listed: \(error.localizedDescription, privacy: .public)")
         return []

@@ -8,8 +8,20 @@ struct AgentSummary: Sendable {
   let description: String?
   /// The session, or for a nested agent the agent, whose Agent call started it.
   let parentId: String
+  let caller: Caller?
   /// When its transcript or meta last changed.
   let stamp: Date
+
+  struct Caller: Sendable {
+    let file: URL
+    let offset: UInt64
+
+    func contains(_ call: Data) throws -> Bool {
+      let handle = try FileHandle(forReadingFrom: file)
+      try handle.seek(toOffset: offset)
+      return try handle.read(upToCount: call.count) == call
+    }
+  }
 
   struct Scan: Sendable {
     let ids: [String]
@@ -21,7 +33,7 @@ struct AgentSummary: Sendable {
 
   /// The subagents in `<folder>/<sessionId>/subagents` that have a meta naming their Agent call, leaving out the ones whose files are
   /// unchanged since the dates in `unchanged`. A nested agent's parent is the agent whose transcript holds its Agent call.
-  static func read(of sessionId: String, in folder: URL, unchanged: [String: Date]) throws -> Scan {
+  static func read(of sessionId: String, in folder: URL, unchanged: [String: Date], callers: [String: Caller] = [:]) throws -> Scan {
     let directory = directory(of: sessionId, in: folder)
     let keys: Set<URLResourceKey> = [.contentModificationDateKey]
     let files: [URL]
@@ -72,31 +84,34 @@ struct AgentSummary: Sendable {
 
       guard let summary else { return nil }
 
-      let call = Data("\"\(toolUseId)\"".utf8)
-      var caller: URL?
-
-      if (meta.spawnDepth ?? 1) > 1 {
-        caller = files.first { other in
-          guard other != file else { return false }
-
-          do {
-            return try Data(contentsOf: other).range(of: call) != nil
-          } catch {
-            log.error("Subagent \(other.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-            return false
-          }
-        }
-      }
+      let caller = (meta.spawnDepth ?? 1) > 1 ? findCaller(toolUseId, of: file, among: files, cached: callers[id]) : nil
 
       return AgentSummary(
         summary: summary,
         agent: SessionAgent(toolUseId: toolUseId, type: meta.agentType, isFinished: meta.finished == true),
         description: meta.description,
-        parentId: caller?.deletingPathExtension().lastPathComponent ?? sessionId,
+        parentId: caller?.file.deletingPathExtension().lastPathComponent ?? sessionId,
+        caller: caller,
         stamp: stamp
       )
     }
 
     return Scan(ids: files.map { $0.deletingPathExtension().lastPathComponent }, summaries: summaries, unreadable: unreadable)
+  }
+
+  private static func findCaller(_ toolUseId: String, of file: URL, among siblings: [URL], cached: Caller?) -> Caller? {
+    let call = Data("\"\(toolUseId)\"".utf8)
+
+    if let cached, cached.file != file, siblings.contains(cached.file), (try? cached.contains(call)) == true { return cached }
+
+    for sibling in siblings where sibling != file {
+      do {
+        if let match = try Data(contentsOf: sibling).range(of: call) { return Caller(file: sibling, offset: UInt64(match.lowerBound)) }
+      } catch {
+        log.error("Subagent \(sibling.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    return nil
   }
 }
