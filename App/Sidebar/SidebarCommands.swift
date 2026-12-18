@@ -508,8 +508,8 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(openInNewWindow(_:)):
       let sessions = commandSessions(menuItem)
       menuItem.title = String(localized: sessions.count > 1 ? .menuConversationOpenInNewWindows : .menuConversationOpenInNewWindow)
-      return !sessions.isEmpty && !app.isSingleWindow
-    case #selector(newWindow(_:)): return !app.isSingleWindow
+      return !sessions.isEmpty
+    case #selector(newWindow(_:)): return true
     case #selector(markSessionsRead(_:)): return commandSessions(menuItem).contains(where: \.isUnread)
     case #selector(togglePinned(_:)):
       if let links = commandLinks(menuItem) {

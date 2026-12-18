@@ -66,14 +66,6 @@ final class ProjectSplitController: NSSplitViewController {
     NSApp.windows.compactMap { $0.windowController as? ProjectWindowController }.forEach { $0.applySidebarLayout() }
   }
 
-  /// Shows or hides the sidebar as `other` does.
-  func matchSidebar(of other: ProjectSplitController) {
-    guard let sidebarItem, let otherItem = other.sidebarItem else { return }
-
-    sidebarItem.isCollapsed = otherItem.isCollapsed
-    container?.setShown(!otherItem.isCollapsed)
-  }
-
   /// Matches the sidebar to View > Full-Height Sidebar.
   func layOutSidebar() { sidebarItem?.allowsFullHeightLayout = Self.hasFullHeightSidebar }
 

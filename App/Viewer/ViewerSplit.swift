@@ -80,18 +80,6 @@ final class ViewerSplit: NSSplitViewController {
     viewerItem.isCollapsed = !isOpen
   }
 
-  /// Moves the divider to where `other`'s is when both show the Viewer the same way. A window that has not appeared yet keeps it there
-  /// rather than going back to the preferred width when it does.
-  func matchDivider(of other: ViewerSplit) {
-    guard !viewerItem.isCollapsed, !other.viewerItem.isCollapsed, isStacked == other.isStacked else { return }
-
-    hasAppeared = true
-
-    let first = other.splitView.arrangedSubviews[0].frame
-    splitView.layoutSubtreeIfNeeded()
-    splitView.setPosition(isStacked ? first.height : first.width, ofDividerAt: 0)
-  }
-
   /// Splits the height evenly between the Viewer and the conversation.
   private func placeStacked() {
     splitView.setPosition((splitView.bounds.height - splitView.dividerThickness) / 2, ofDividerAt: 0)
