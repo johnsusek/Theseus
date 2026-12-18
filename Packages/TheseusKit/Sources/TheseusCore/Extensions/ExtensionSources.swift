@@ -97,16 +97,48 @@ public enum ExtensionSources {
     }.joined(separator: "|")
   }
 
-  /// The function the app calls in a compiled extension, which hands it the type of `Main`.
-  public static let entrySource = """
-    import \(kitName)
+  /// What a folder compiles to: an extension, whose `Main` declares contributions, or a native artifact, whose `Main` is its one view.
+  public enum Kind: Sendable {
+    case `extension`, artifact
 
-    @MainActor @_cdecl("\(entrySymbol)")
-    public func \(entrySymbol)() -> UnsafeMutableRawPointer {
-      Unmanaged.passRetained(ExtensionBox(\(entryType).self)).toOpaque()
+    /// The protocol `Main` conforms to.
+    public var entryProtocol: String {
+      switch self {
+      case .extension: "TheseusExtension"
+      case .artifact: "Artifact"
+      }
     }
+  }
 
-    """
+  /// The one tab of a native artifact, which runs as an extension with that tab only.
+  public static let artifactTab = "main"
+
+  /// The function the app calls in a compiled folder, which hands it the type of an extension's `Main`. A native artifact's `Main`
+  /// is wrapped in an extension with one Viewer tab, so the runner loads both kinds the same way.
+  public static func entrySource(_ kind: Kind) -> String {
+    let wrapper = """
+
+      struct ArtifactMain: TheseusExtension {
+        let name = ""
+
+        var body: some Contribution {
+          ViewerTab("", systemImage: "", id: "\(artifactTab)") { \(entryType)() }
+        }
+      }
+
+      """
+    let type = kind == .artifact ? "ArtifactMain" : entryType
+
+    return """
+      import \(kitName)
+      \(kind == .artifact ? wrapper : "")
+      @MainActor @_cdecl("\(entrySymbol)")
+      public func \(entrySymbol)() -> UnsafeMutableRawPointer {
+        Unmanaged.passRetained(ExtensionBox(\(type).self)).toOpaque()
+      }
+
+      """
+  }
 
   /// A module name no other build loaded in this launch has, so the types of two builds never share a name: the extension's id with
   /// everything but letters and digits made an underscore, and the build's number.
@@ -120,15 +152,15 @@ public enum ExtensionSources {
      "-diagnostic-style", "llvm", "-no-color-diagnostics", "-o", output.path] + files.map(\.path) + [entry.path]
   }
 
-  /// The errors, warnings and notes in the compiler's output, in its order. A message about the entry file means the extension
-  /// declares no `Main`, and says so.
-  public static func diagnostics(in output: String, entry: URL? = nil) -> [CompilerDiagnostic] {
+  /// The errors, warnings and notes in the compiler's output, in its order. A message about the entry file means the folder declares
+  /// no `Main`, and says so.
+  public static func diagnostics(in output: String, entry: URL? = nil, kind: Kind = .extension) -> [CompilerDiagnostic] {
     output.split(separator: "\n").compactMap { line -> CompilerDiagnostic? in
       if let match = line.firstMatch(of: /^(\/.+?):(\d+):\d+: (error|warning|note): (.*)$/), let severity = CompilerDiagnostic.Severity(rawValue: String(match.3)) {
         let file = URL(filePath: String(match.1))
 
         if let entry, file.standardizedFileURL == entry.standardizedFileURL {
-          return severity == .error ? CompilerDiagnostic(severity: .error, message: "No file declares struct \(entryType): TheseusExtension.") : nil
+          return severity == .error ? CompilerDiagnostic(severity: .error, message: "No file declares struct \(entryType): \(kind.entryProtocol).") : nil
         }
 
         return CompilerDiagnostic(file: file, line: Int(match.2), severity: severity, message: String(match.4))

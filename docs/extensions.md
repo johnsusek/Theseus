@@ -76,6 +76,29 @@ You approve a folder once, not each version of it. It then loads whenever its pr
 
 Every extension runs in one shared process, so a crash in one extension stops the others for a moment but leaves the app running. Theseus turns off the extension that crashed, names it in a notice and starts the others again. Turn On, in that notice or in the Extensions menu, starts it again. Settings > Extensions lists every extension with its state and a checkbox to turn it off.
 
+## Native artifacts
+
+A native artifact is an artifact folder with Swift files and no `index.html`. Its code runs in the extensions' sandbox, so you aren't asked to approve it, and you'll find it under Artifacts next to your web artifacts. The folder can sit anywhere in the project; an `artifact.webmanifest` inside it gives the name. Claude opens one with `show_artifact`, which writes a manifest if the folder lacks one and replies with the compiler's errors.
+
+One file declares `struct Main: Artifact`, a SwiftUI view:
+
+```swift
+import SwiftUI
+import TheseusExtensionKit
+
+struct Main: Artifact {
+  @ArtifactFile("pantry") var items: [String] = []
+
+  var body: some View {
+    List(items, id: \.self) { Text($0) }
+  }
+}
+```
+
+`@ArtifactFile("pantry")` stores a `Codable` value in `pantry.json` at the top of the folder. Setting the value writes the file. If Claude (or you, in an editor) changes the file, the view updates to match. A missing file reads as the initial value, as does one that fails to decode.
+
+If a native artifact crashes, its tab shows a Restart button, and the extensions and other artifacts start up again without it. Claude can also restart it by calling `show_artifact` after a fix.
+
 ## Requirements
 
 Xcode or the Command Line Tools must be installed, because extensions are compiled on your Mac. Without them, the extension's tab shows the error from `xcrun`.

@@ -5,12 +5,16 @@ import Foundation
 protocol ExtensionRunnerProtocol {
   /// Loads a build of the extension in `folder` and makes its `Main()`. Replies with a JSON `RunnerContents`, or why it failed.
   func load(folder: String, dylib: String, symbol: String, generation: Int, reply: @escaping @Sendable (Data?, String?) -> Void)
+  /// Hands a native artifact its data files, a JSON `[String: Data]` by file name, whenever one changes on disk.
+  func setFiles(folder: String, files: Data)
 }
 
 /// What the runner tells Theseus over the same connection.
 @objc(ExtensionRunnerHostProtocol)
 protocol ExtensionRunnerHostProtocol {
   func log(folder: String, line: String)
+  /// A native artifact set one of its data files; Theseus checks the name and the JSON before writing it.
+  func write(folder: String, name: String, data: Data)
 }
 
 /// What a loaded build declares, read from its `Main()` in the runner.

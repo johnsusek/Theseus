@@ -371,6 +371,18 @@ final class Viewer: NSObject {
     refresh()
   }
 
+  /// The native artifact an `artifact://` address names, nil for a web artifact or any other address.
+  private func nativeArtifact(_ address: String) -> LocalArtifact? {
+    guard let url = URL(string: address), url.scheme == LocalArtifact.scheme, let folder = url.host().flatMap(conversation.app.localArtifacts.folder(id:)), LocalArtifact.isNative(folder) else { return nil }
+
+    do {
+      return try LocalArtifact.read(folder)
+    } catch {
+      log.error("Native artifact \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
   // MARK: Tabs
 
   /// Selects a tab, opening one when the item has none, loads its page when that has gone cold, and selects its file in the files
@@ -408,6 +420,8 @@ final class Viewer: NSObject {
         extensionPages.activate(item, address: address)
       } else if let address = ModAddress(item.address) {
         modPages.activate(item, address: address)
+      } else if let artifact = nativeArtifact(item.address) {
+        extensionPages.activate(item, artifact: artifact)
       } else {
         livePages.activate(item)
       }
@@ -638,6 +652,8 @@ final class Viewer: NSObject {
       return present(id)
     }
 
+    if let artifact = nativeArtifact(url.absoluteString) { return show(artifact) }
+
     let page = livePages.page(showing: url, isUsers: true)
 
     if reloads || page.url != url {
@@ -711,6 +727,15 @@ final class Viewer: NSObject {
 
     present(id)
     reveal()
+  }
+
+  /// Opens a native artifact's tab, titled with its manifest's name, and brings the Viewer on screen.
+  func show(_ artifact: LocalArtifact) {
+    guard let id = ViewerItems.pageId(artifact.url) else { return }
+
+    itemHistory.keep(ViewerEntry(id: id, address: artifact.url.absoluteString, title: artifact.manifest.name), in: currentTranscript, folder: folder)
+    present(id)
+    show()
   }
 
   /// A page needs a window to have a size, also while nobody looks.

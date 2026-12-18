@@ -69,13 +69,22 @@ enum HostTools {
         conversation.showInViewer(.file(url))
         return "Shown \(url.path) in the Viewer."
       },
-      tool("show_artifact", "Shows a folder with an index.html as a local artifact in the Viewer at a stable artifact:// address and gives it an artifact.webmanifest web app manifest naming it; its pages read and write top-level JSON files through GET and PUT /_data/<name>.json and hear about file changes from the event stream /_data/events.", path) { [weak app] call, session in
+      tool("show_artifact", "Shows a folder as a local artifact in the Viewer at a stable artifact:// address, giving it an artifact.webmanifest naming it, either as a web page from its index.html or, with Swift files and no index.html, as a native SwiftUI artifact built and run in a sandbox, and replies with the compiler's errors when that build fails.", path) { [weak app] call, session in
         let folder = try existingFile(call, session)
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
         let artifact = try app.localArtifacts.open(folder)
+        let shown = "Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer."
+
+        // Showing a native artifact again after an edit restarts one that crashed.
+        if artifact.isNative { app.extensionLoader.restartArtifact(artifact.folder) }
+
         conversation.showInViewer(.page(artifact.url.absoluteString))
-        return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
+        guard artifact.isNative else { return HostToolResult(shown) }
+
+        let errors = try await app.extensionLoader.loadArtifact(artifact.folder).settle()
+
+        return HostToolResult(errors.isEmpty ? shown : "\(shown)\nThe newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))")
       },
       tool("load_extension", "Builds and loads the extension folder at a path, asking the user to approve one that is new, and replies with its contributions or the compiler's errors.", path) { [weak app] call, session in
         let folder = try existingFile(call, session)
