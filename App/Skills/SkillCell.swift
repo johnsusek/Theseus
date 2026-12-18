@@ -19,6 +19,8 @@ final class SkillCell: NSTableCellView {
 
     for label in [name, summary] {
       label.lineBreakMode = .byTruncatingTail
+      label.maximumNumberOfLines = 1
+      label.cell?.usesSingleLineMode = true
       label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
 
@@ -45,7 +47,7 @@ final class SkillCell: NSTableCellView {
 
   func show(_ skill: Skill) {
     name.stringValue = skill.title
-    summary.stringValue = skill.description
+    summary.stringValue = skill.description.split(whereSeparator: \.isNewline).joined(separator: " ")
     summary.isHidden = skill.description.isEmpty
     toolTip = skill.description.isEmpty ? nil : skill.description
     var symbol: String?

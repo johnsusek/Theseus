@@ -227,7 +227,7 @@ final class SkillsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
 
   func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
-    IndexSet(indexes.filter { (outlineView.item(atRow: $0) as? SkillRow)?.skill.file != nil })
+    IndexSet(indexes.filter { outlineView.item(atRow: $0) is SkillRow })
   }
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { item is SkillRow ? 40 : 26 }
