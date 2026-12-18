@@ -5017,17 +5017,6 @@
         }
       }
     },
-    "extension.none": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Extensions"
-          }
-        }
-      }
-    },
     "extension.state.off": {
       "extractionState": "manual",
       "localizations": {
@@ -5134,17 +5123,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "State"
-          }
-        }
-      }
-    },
-    "menu.extensions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Extensions"
           }
         }
       }

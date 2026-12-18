@@ -34,12 +34,11 @@ func frontConversation() -> ConversationController? {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, extensionMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let session = NSMenu(title: String(localized: .menuConversation))
   let servers = NSMenu(title: String(localized: .menuProjectServers))
-  let extensions = NSMenu(title: String(localized: .menuExtensions))
   let bookmarks = NSMenu(title: String(localized: .menuBookmarks))
   let window = NSMenu(title: String(localized: .menuWindow))
   let help = NSMenu(title: String(localized: .menuHelp))
@@ -48,7 +47,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
   recent.delegate = recentMenus
   session.delegate = sessionMenus
   servers.delegate = serverMenus
-  extensions.delegate = extensionMenus
   bookmarks.delegate = bookmarkMenus
 
   main.items = [
@@ -222,7 +220,6 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.menuProjectPauseAllTriggers, #selector(AppDelegate.togglePauseAllTriggers(_:)))
     ]),
     submenu(session),
-    submenu(extensions),
     submenu(bookmarks),
     submenu(window),
     submenu(help)
