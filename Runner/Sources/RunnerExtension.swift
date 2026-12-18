@@ -46,6 +46,7 @@ struct TabRoot: View {
         .safeAreaInset(edge: .top, spacing: 0) {
           ArtifactSaveStatus(context: running.context)
         }
+        .background(SceneAnchor(scene: scene.id))
     }
   }
 }

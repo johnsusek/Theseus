@@ -8,7 +8,7 @@ import TheseusCore
 final class ExtensionLoader {
   @ObservationIgnored private let builds: ExtensionBuilds
   @ObservationIgnored private let decisions = ExtensionDecisions(store: ExtensionStore(folder: appFolder))
-  @ObservationIgnored private lazy var runner = ExtensionRunner(onLog: { [unowned self] folder, line in extensions[folder]?.print(line) }, onWrite: { [unowned self] folder, name, data, expected in write(folder, name, data, expected) }, onExit: { [unowned self] in runnerExited() })
+  @ObservationIgnored private(set) lazy var runner = ExtensionRunner(onLog: { [unowned self] folder, line in extensions[folder]?.print(line) }, onWrite: { [unowned self] folder, name, data, expected in write(folder, name, data, expected) }, onExit: { [unowned self] in runnerExited() })
   /// Native artifacts by folder path, each with the data files the runner last got, and the watch that sends it changed ones. They
   /// need no approval, since the runner keeps them from the user's files and the network.
   @ObservationIgnored private var artifacts: [String: (snapshot: ArtifactRoutes.Snapshot, revision: Int, watch: Task<Void, Never>)] = [:]

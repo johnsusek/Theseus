@@ -81,6 +81,30 @@ final class ExtensionRunner {
     }
   }
 
+  /// Runs one of Claude's tools on a scene in the runner, which owns its views.
+  func act(_ action: RunnerAction, on scene: RunnerScene) async throws -> RunnerAnswer {
+    guard let connection else { throw ToolFailure("The extension runner is not running.") }
+
+    let encoded = try JSONEncoder().encode(action)
+
+    return try await withCheckedThrowingContinuation { continuation in
+      let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerProtocol
+
+      guard let proxy else { return continuation.resume(throwing: ToolFailure("The extension runner is disconnected.")) }
+
+      // NSXPC calls exactly one of the reply and the error handler.
+      proxy.act(scene: scene.id, action: encoded) { data, failure in
+        guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
+
+        do {
+          continuation.resume(returning: try JSONDecoder().decode(RunnerAnswer.self, from: data))
+        } catch {
+          continuation.resume(throwing: error)
+        }
+      }
+    }
+  }
+
   private func start(token: UUID) async throws {
     let identity = try await findIdentity()
     // The configuration is not marked Sendable, though nothing here touches it after the call. ExtensionKit calls onInterruption on
