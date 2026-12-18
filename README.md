@@ -40,6 +40,8 @@ Each conversation runs in a separate `claude` process, driven over the control p
 
 ![A conversation about a rounding helper, with scaler.py open in the Viewer beside it](docs/screenshots/viewer.png)
 
+[ARCHITECTURE.md](ARCHITECTURE.md) maps the targets and packages.
+
 ## Requirements
 
 - macOS 26 or later
