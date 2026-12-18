@@ -63,51 +63,7 @@ These additional packages were written to support Theseus.
 - [TabKit](https://github.com/johnsusek/TabKit) draws the Viewer’s tab strip.
 - [swift-markdown-engine](https://github.com/johnsusek/swift-markdown-engine), a fork of [werk-42/swift-markdown-engine](https://github.com/werk-42/swift-markdown-engine), edits Markdown in the Viewer.
 
-
-A solid arrow points from a target to a module it imports. A dotted arrow points to a target the app bundles.
-
-```mermaid
-flowchart TD
-  subgraph Executables
-    App["Theseus.app<br/>App/"]
-    Agent["TheseusAgent<br/>launch agent: triggers, stats, usage"]
-    Widgets["TheseusWidgets<br/>WidgetKit"]
-    Runner["TheseusRunner<br/>ExtensionKit sandbox"]
-  end
-
-  UI["TheseusUI<br/>shared views"]
-  WidgetViews["WidgetViews"]
-  ExtKit["TheseusExtensionKit<br/>extension and artifact API"]
-
-  subgraph TheseusKit["Packages/TheseusKit"]
-    Renderer["TheseusRenderer<br/>transcript text, highlighting"]
-    Core["TheseusCore<br/>app model, no AppKit"]
-    Workspace["ClaudeWorkspace<br/>sessions, CLI, mods, stats"]
-    Stats["StatsSnapshot<br/>widget data"]
-    Triggers["Triggers<br/>schedules, trigger files"]
-  end
-
-  subgraph External["Swift packages"]
-    Engine["ClaudeEngine"]
-    Markdown["MarkdownEngine"]
-    TabKit
-    FolderKit
-    SwiftTerm
-    Sparkle
-  end
-
-  CLI["claude CLI<br/>stream-json, mcp_message"]
-
-  App --> UI & ExtKit & Triggers & FolderKit & SwiftTerm & Sparkle
-  App -. embeds .-> Agent & Widgets & Runner
-  Agent --> Workspace & Triggers & Stats
-  Widgets --> WidgetViews --> Stats
-  Runner --> ExtKit
-  UI --> Renderer & Core & Workspace & Markdown & TabKit
-  Renderer --> Core --> Workspace --> Engine
-  Workspace --> Stats
-  Engine --> CLI
-```
+### Targets
 
 | Target | Folder | Role |
 | --- | --- | --- |
