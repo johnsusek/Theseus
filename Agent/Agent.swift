@@ -15,10 +15,15 @@ actor Agent {
   private var checkedStaleRuns = false
   private var running: Set<String> = []
   private var unfinishedLogs: [String: TriggerRun] = [:]
-  /// Changed paths waiting for a file trigger's next run, by trigger.
-  private var pendingChanges: [String: Set<String>] = [:]
-  private var settling: Set<String> = []
-  private var fileWatches: [String: FolderWatch] = [:]
+  private struct FileWatch {
+    let id: UUID
+    let hash: String
+    let watch: FolderWatch
+    var pending: Set<String> = []
+    var settling = false
+  }
+
+  private var fileWatches: [String: FileWatch] = [:]
   private var storeWatch: FolderWatch?
   /// Total time slept since boot when last checked, and the uptime at the end of the latest sleep.
   private var sleptAtCheck = Agent.slept()
@@ -169,57 +174,66 @@ actor Agent {
       }
     }
 
-    // A paused or no longer armed file trigger drops the changes it collected, so they cannot start a run once a run in progress ends.
-    pendingChanges = pendingChanges.filter { watched[$0.key] != nil }
     watchFiles(watched)
 
-    for path in pendingChanges.keys { startPendingChanges(path) }
+    for path in fileWatches.keys { startPendingChanges(path) }
   }
 
   private func isActive(_ path: String) -> Bool { !registry.pausedAll && registry.triggers[path]?.paused == false }
 
-  /// Keeps one FSEvents stream per active file trigger, on the path its file names now.
+  /// Replacing a watch also drops any changes collected under the old approval.
   private func watchFiles(_ files: [String: TriggerFile]) {
-    let targets = files.compactMapValues { file -> String? in
-      guard case .file(let target) = file.event else { return nil }
-
-      return target.path
+    for (path, current) in fileWatches {
+      guard let file = files[path], case .file(let target) = file.event,
+            current.watch.paths.first == target.path, current.hash == registry.triggers[path]?.hash else {
+        fileWatches[path] = nil
+        continue
+      }
     }
 
-    for (path, watch) in fileWatches where watch.paths.first != targets[path] { fileWatches[path] = nil }
+    for (path, file) in files where fileWatches[path] == nil {
+      guard case .file(let target) = file.event, let hash = registry.triggers[path]?.hash else { continue }
 
-    for (path, target) in targets where fileWatches[path] == nil {
-      fileWatches[path] = FolderWatch([target]) { [weak self] changed in Task { await self?.changed(path, changed) } }
+      let id = UUID()
+      guard let watch = FolderWatch([target.path], onChange: { [weak self] changed in Task { await self?.changed(path, watch: id, changed) } }) else { continue }
+
+      fileWatches[path] = FileWatch(id: id, hash: hash, watch: watch)
     }
   }
 
   /// Collects a burst of changes for two seconds into one run, which waits for a run in progress to end.
-  private func changed(_ path: String, _ paths: [String]) async {
-    pendingChanges[path, default: []].formUnion(paths)
+  private func changed(_ path: String, watch id: UUID, _ paths: [String]) async {
+    guard fileWatches[path]?.id == id else { return }
 
-    guard !settling.contains(path) else { return }
+    fileWatches[path]?.pending.formUnion(paths)
+    guard fileWatches[path]?.settling == false else { return }
 
-    settling.insert(path)
+    fileWatches[path]?.settling = true
 
     do {
       try await Task.sleep(for: .seconds(2))
     } catch {
-      settling.remove(path)
+      if fileWatches[path]?.id == id { fileWatches[path]?.settling = false }
+
       return
     }
 
-    settling.remove(path)
+    guard fileWatches[path]?.id == id else { return }
+
+    fileWatches[path]?.settling = false
     startPendingChanges(path)
   }
 
-  /// Reads the registry again first, since a pause can land after the last tick read it.
+  /// Reads the registry again first, since a pause or approval can land after the last tick read it.
   private func startPendingChanges(_ path: String) {
-    guard !running.contains(path), !settling.contains(path), unfinishedLogs[path] == nil else { return }
-
-    guard reloadRegistry(), let changes = pendingChanges[path], !changes.isEmpty, isActive(path), let file = armedFile(path), case .file = file.event else { return }
+    guard !running.contains(path), unfinishedLogs[path] == nil,
+          let changes = fileWatches[path], !changes.settling, !changes.pending.isEmpty,
+          reloadRegistry(), isActive(path), changes.hash == registry.triggers[path]?.hash,
+          let file = armedFile(path), case .file(let target) = file.event,
+          changes.watch.paths.first == target.path else { return }
 
     let run = TriggerRun(cause: .file, started: .now, outcome: .running)
-    if start(file, run: run, event: "Changed paths:\n" + changes.sorted().joined(separator: "\n")) { pendingChanges[path] = nil }
+    if start(file, run: run, event: "Changed paths:\n" + changes.pending.sorted().joined(separator: "\n")) { fileWatches[path]?.pending = [] }
   }
 
   private func start(_ file: TriggerFile, run: TriggerRun, event: String? = nil) -> Bool {
