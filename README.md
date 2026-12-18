@@ -4,15 +4,15 @@
 
 Theseus is the best native Mac app for [Claude Code](https://code.claude.com). If `claude` works in your terminal, Theseus works: it uses your subscription not API tokens.
 
-![A conversation showing the git diff for a new --round flag and explaining it, beside a sidebar of pinned sessions, sessions and subagents](docs/screenshots/conversation.png)
+![A conversation showing the git diff for a new --round flag, with scaler.py open in the Viewer and a sidebar of pinned conversations, folders and nested subagents](docs/screenshots/conversation.png)
 
-More in [SCREENSHOTS.md](SCREENSHOTS.md).
+The Activity panel lists each turn's prompts, edits and pages, and the Memories sidebar shows CLAUDE.md and the project's memories.
 
-## Feature comparison
+![A conversation waiting on a question about rounding, with the Activity panel listing recent edits and the Memories sidebar](docs/screenshots/activity.png)
 
-The [feature comparison](https://johnsusek.github.io/Theseus/) lists what Theseus `main` supports next to Claude Code Desktop. [Claude Code Tracker](https://johnsusek.github.io/claude-code-tracker/) lists every tool, XML tag and transcript item the official CLI, desktop app and Agent SDK ship, with the version that added each.
+Artifacts written in Swift run as native views in the Viewer, and the Artifacts sidebar lists every artifact in the project.
 
-![Support counts for XML tags and tools](docs/parity.svg)
+![The Artifacts sidebar with Recipe Scaler selected, and its servings stepper and scaled ingredient list in the Viewer](docs/screenshots/artifacts.png)
 
 ## Why
 
@@ -27,40 +27,11 @@ They are often web apps like the official client, and multi-backend so they have
 So, in short I couldn't find any:
 - Well designed, native Mac apps
 - With all the Claude Code features
-
-## About 
-
-### Engine 
-
-Each conversation runs in a separate `claude` process, driven over the control protocol the official app uses.
-
-- Claude gets the same tools as in the official app: attached file previews and a browser.
-- Conversations started in the official app show up in the sidebar, with streaming updates, because both read the same session files.
-- Transcripts render with near parity to the official app.
-
-![A conversation about a rounding helper, with scaler.py open in the Viewer beside it](docs/screenshots/viewer.png)
-
-[ARCHITECTURE.md](ARCHITECTURE.md) maps the targets and packages.
-
-## Requirements
-
-- macOS 26 or later
-- Claude Code installed and logged in, with `claude` on your login shell's PATH
-
 ## Download
 
-Install with Homebrew, which also installs Claude Code:
-
-```bash
-brew install --cask johnsusek/tap/theseus
-```
-
-Or get the notarized DMG from the [latest release](https://github.com/johnsusek/Theseus/releases/latest) and drag Theseus to Applications. From 0.6.0 on, each DMG has a GitHub build attestation, so you can check that a download came from this repository's release workflow:
-
-```bash
-gh attestation verify Theseus-X.Y.Z.dmg --repo johnsusek/Theseus
-```
-
+* Install with Homebrew, which also installs Claude Code:
+		`brew install --cask johnsusek/tap/theseus`
+- Get the notarized DMG from the [latest release](https://github.com/johnsusek/Theseus/releases/latest). Each DMG has a GitHub build attestation, so you can know the app you are running is from the source code you see on GitHub.
 ## Build
 
 ```bash
@@ -82,21 +53,71 @@ git clone https://github.com/johnsusek/ClaudeEngine.git ../ClaudeEngine
 ```bash
 scripts/install.sh
 ```
+## Architecture
 
-## Tests
+### Packages
+These additional packages were written to support Theseus.
 
-```bash
-xcodebuild -project Theseus.xcodeproj -scheme TheseusTests -destination 'platform=macOS' test
+- [ClaudeEngine](https://github.com/johnsusek/ClaudeEngine) runs the Claude Code CLI over its stream-json and control protocols.
+- [FolderKit](https://github.com/johnsusek/FolderKit) lists, watches and changes files in the Files sidebar.
+- [TabKit](https://github.com/johnsusek/TabKit) draws the Viewer’s tab strip.
+- [swift-markdown-engine](https://github.com/johnsusek/swift-markdown-engine), a fork of [werk-42/swift-markdown-engine](https://github.com/werk-42/swift-markdown-engine), edits Markdown in the Viewer.
+
+
+A solid arrow points from a target to a module it imports. A dotted arrow points to a target the app bundles.
+
+```mermaid
+flowchart TD
+  subgraph Executables
+    App[“Theseus.app<br/>App/“]
+    Agent[“TheseusAgent<br/>launch agent: triggers, stats, usage”]
+    Widgets["TheseusWidgets<br/>WidgetKit"]
+    Runner["TheseusRunner<br/>ExtensionKit sandbox"]
+  end
+
+  UI["TheseusUI<br/>shared views"]
+  WidgetViews["WidgetViews"]
+  ExtKit["TheseusExtensionKit<br/>extension and artifact API"]
+
+  subgraph TheseusKit["Packages/TheseusKit"]
+    Renderer["TheseusRenderer<br/>transcript text, highlighting”]
+    Core[“TheseusCore<br/>app model, no AppKit”]
+    Workspace[“ClaudeWorkspace<br/>sessions, CLI, mods, stats”]
+    Stats[“StatsSnapshot<br/>widget data”]
+    Triggers[“Triggers<br/>schedules, trigger files”]
+  end
+
+  subgraph External[“Swift packages”]
+    Engine[“ClaudeEngine”]
+    Markdown[“MarkdownEngine”]
+    TabKit
+    FolderKit
+    SwiftTerm
+    Sparkle
+  end
+
+  CLI["claude CLI<br/>stream-json, mcp_message"]
+
+  App --> UI & ExtKit & Triggers & FolderKit & SwiftTerm & Sparkle
+  App -. embeds .-> Agent & Widgets & Runner
+  Agent --> Workspace & Triggers & Stats
+  Widgets --> WidgetViews --> Stats
+  Runner --> ExtKit
+  UI --> Renderer & Core & Workspace & Markdown & TabKit
+  Renderer --> Core --> Workspace --> Engine
+  Workspace --> Stats
+  Engine --> CLI
 ```
 
-The `TheseusTests` target covers the AppKit side: the transcript renderer, Markdown, the Viewer and the sidebar model. It runs without launching the app or a CLI.
-
-SwiftPM runs all the package tests, including `ClaudeWorkspaceTests`.
-
-```bash
-swift test --package-path Packages/TheseusKit
-```
-
+| Target | Folder | Role |
+| --- | --- | --- |
+| Theseus.app | `App/` | Windows, transcript, Viewer, sidebar, prompt, search, mods |
+| TheseusAgent | `Agent/` | Launch agent that runs triggers, collects stats and probes usage |
+| TheseusWidgets | `DesktopWidgets/` | Desktop widgets drawn from `StatsSnapshot` |
+| TheseusRunner | `Runner/` | Sandboxed process for Swift extensions and native artifacts |
+| TheseusUI | `TheseusUI/` | Static library of views the app and hostless tests share |
+| TheseusExtensionKit | `TheseusExtensionKit/` | Framework that extensions and native artifacts import |
+| TheseusKit | `Packages/TheseusKit/` | AppKit-free libraries, tested with `swift test` |
 ## License
 
 MIT. See [LICENSE](LICENSE).
