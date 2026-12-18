@@ -39,9 +39,20 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var showsViewer = UserDefaults.standard.bool(forKey: ProjectWindowController.showsViewerKey) {
     didSet { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
   }
-  /// The Activity panel shows in this window, for whichever conversation is on screen. A new window starts as the last one set it.
-  var showsActivity: Bool { split.slot.viewerSplit.activity.isShown }
-  var activity: ActivityPanel { split.slot.viewerSplit.activity.panel }
+  /// The right panel shows the Activity list in place of the Viewer, for whichever conversation is on screen. A new window starts as
+  /// the last one set it.
+  var panelShowsActivity: Bool {
+    get { split.slot.viewerSplit.panel.showsActivity }
+    set {
+      guard !isQuick else { return }
+
+      split.slot.viewerSplit.setShowsActivity(newValue)
+      UserDefaults.standard.set(newValue, forKey: Self.showsActivityKey)
+    }
+  }
+  /// The Activity list is on screen.
+  var showsActivity: Bool { split.slot.viewerSplit.isActivityShown }
+  var activity: ActivityPanel { split.slot.viewerSplit.panel.activity }
   var files: FileSidebar? { split.container?.files }
   var sidebarCommandSelection: [Session]? { split.shows(.sessions) ? sidebar?.commandSelection : nil }
   var listedSessions: [Session] {
@@ -88,13 +99,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     window.contentMinSize.width = split.minimumWidth
     stacksViewer = UserDefaults.standard.bool(forKey: Self.stacksViewerKey)
 
-    split.slot.viewerSplit.activity.onVisibilityChanged = { [weak self] shown in
+    split.slot.viewerSplit.onActivityVisibilityChanged = { [weak self] shown in
       guard let self else { return }
 
       if shown { current?.feedActivity() } else { activity.suspend() }
     }
-
-    if UserDefaults.standard.bool(forKey: Self.showsActivityKey) { setShowsActivity(true) }
+    split.slot.viewerSplit.panel.toolbar.onPick = { [weak self] activity in self?.panelShowsActivity = activity }
+    panelShowsActivity = UserDefaults.standard.bool(forKey: Self.showsActivityKey)
 
     window.delegate = self
     servers.window = window
@@ -590,15 +601,19 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// View > Show Activity.
   @objc func toggleActivity(_ sender: Any?) {
     setShowsActivity(!showsActivity)
-    UserDefaults.standard.set(showsActivity, forKey: Self.showsActivityKey)
     app.saveWindows()
   }
 
-  /// Opens or closes the Activity panel, listing the conversation on screen while it shows. The quick conversation has none.
+  /// Opens the right panel on the Activity list, or closes it while the list shows. The quick conversation has none.
   func setShowsActivity(_ shown: Bool) {
-    guard !isQuick else { return }
+    guard !isQuick, let current else { return }
 
-    split.slot.viewerSplit.activity.setShown(shown)
+    if shown {
+      panelShowsActivity = true
+      current.viewer.show()
+    } else if showsActivity {
+      current.viewer.hide()
+    }
   }
 
   /// The panes show_pane and close_pane name. The Viewer is the conversation's own; the others belong to the window.
@@ -622,7 +637,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     guard isShown(pane, for: conversation) != shown else { return }
 
     switch pane {
-    case .viewer: shown ? conversation.viewer.show() : conversation.viewer.hide()
+    case .viewer: shown ? conversation.viewer.reveal() : conversation.viewer.hide()
     case .activity: setShowsActivity(shown)
     case .bottomPanel: panel.toggle(in: current?.folder ?? project)
     case .files: shown ? split.showSidebar(.files) : split.toggleSidebar(nil)
@@ -779,7 +794,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// What a relaunch needs to open the window again as it is now.
-  var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero, stacksViewer: stacksViewer, showsActivity: showsActivity) }
+  var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero, stacksViewer: stacksViewer, showsActivity: panelShowsActivity) }
 
   /// View > Viewer Above Conversation. New windows take the last choice.
   @objc func toggleViewerStacking(_ sender: Any?) {

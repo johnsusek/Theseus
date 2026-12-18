@@ -9,6 +9,7 @@ extension NSToolbarItem.Identifier {
   static let viewerNewTab = NSToolbarItem.Identifier("viewerNewTab")
   static let viewerNextUnsaved = NSToolbarItem.Identifier("viewerNextUnsaved")
   static let viewerMarkdownSource = NSToolbarItem.Identifier("viewerMarkdownSource")
+  static let panelPicker = NSToolbarItem.Identifier("panelPicker")
 }
 
 /// The Viewer's items in a project window's toolbar, over the Viewer: back and forward
@@ -51,6 +52,25 @@ final class ViewerToolbar: NSObject {
   var isStacked = false { didSet { apply() } }
   /// The project window's separator that starts the items over the Viewer, hidden with them.
   var separator: NSToolbarItem? { didSet { apply() } }
+  /// The panel shows the Activity list, so only the picker shows.
+  var showsActivity = false {
+    didSet {
+      picker.selectedSegment = showsActivity ? 1 : 0
+      apply()
+    }
+  }
+  /// Runs with true when the picker turns to Activity, false for the Viewer.
+  var onPick: (Bool) -> Void = { _ in }
+  private lazy var picker: NSSegmentedControl = {
+    let titles = [String(localized: .toolbarViewer), String(localized: .toolbarActivity)]
+    let images = ["square.on.square", "list.bullet.rectangle"].enumerated().map { index, symbol in NSImage(systemSymbolName: symbol, accessibilityDescription: titles[index]) ?? NSImage() }
+    let control = NSSegmentedControl(images: images, trackingMode: .selectOne, target: self, action: #selector(pick(_:)))
+
+    for (index, title) in titles.enumerated() { control.setToolTip(title, forSegment: index) }
+
+    control.selectedSegment = 0
+    return control
+  }()
   /// The Viewer's items in the window's toolbar.
   private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
   /// Holds the strip of the Viewer the window holds.
@@ -74,6 +94,16 @@ final class ViewerToolbar: NSObject {
     let item: NSToolbarItem
 
     switch identifier {
+    case .panelPicker:
+      item = NSToolbarItem(itemIdentifier: identifier)
+      item.label = String(localized: .toolbarViewer)
+      item.paletteLabel = item.label
+
+      if forToolbar {
+        item.view = picker
+      } else {
+        item.image = NSImage(systemSymbolName: "square.on.square", accessibilityDescription: item.label)
+      }
     case .viewerTabs:
       guard forToolbar else { return Self.button(.viewerTabs) }
 
@@ -117,13 +147,17 @@ final class ViewerToolbar: NSObject {
     return item
   }
 
-  /// Shows the tabs and what the selection can do.
+  @objc private func pick(_ sender: NSSegmentedControl) {
+    onPick(sender.selectedSegment == 1)
+  }
+
+  /// Shows the tabs and what the selection can do, or only the picker while the Activity list shows.
   private func apply() {
-    var shown: Set<NSToolbarItem.Identifier> = [.viewerTabs, .viewerNewTab, .viewerNextUnsaved]
+    var shown: Set<NSToolbarItem.Identifier> = showsActivity ? [.panelPicker] : [.panelPicker, .viewerTabs, .viewerNewTab, .viewerNextUnsaved]
 
     items[.viewerNextUnsaved]?.isEnabled = hasNextUnsaved
 
-    if let markdownSource {
+    if let markdownSource, !showsActivity {
       shown.insert(.viewerMarkdownSource)
       items[.viewerMarkdownSource]?.style = markdownSource ? .prominent : .plain
     }
@@ -134,7 +168,8 @@ final class ViewerToolbar: NSObject {
     case .page(let canGoBack, let canGoForward):
       items[.viewerBack]?.isEnabled = canGoBack
       items[.viewerForward]?.isEnabled = canGoForward
-      shown.formUnion([.viewerBack, .viewerForward])
+
+      if !showsActivity { shown.formUnion([.viewerBack, .viewerForward]) }
     }
 
     separator?.isHidden = !isShown || isStacked

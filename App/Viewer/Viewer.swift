@@ -550,7 +550,7 @@ final class Viewer: NSObject {
   /// Opens the start page with the keyboard in the address field, where an address typed loads in its place.
   @objc func newViewerTab(_ sender: Any?) {
     tabs.openHome()
-    show()
+    reveal()
     refresh()
     viewController.focusAddress()
   }
@@ -594,7 +594,7 @@ final class Viewer: NSObject {
       present(entry.id)
     }
 
-    show()
+    reveal()
   }
 
   /// Loads what was typed in the address field.

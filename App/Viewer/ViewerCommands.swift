@@ -14,7 +14,7 @@ extension Viewer: NSMenuItemValidation {
 
     guard !isVisible else { return hide() }
 
-    show()
+    reveal()
 
     let unpinned = tabs.group.items.filter { !$0.isPinned }.map(\.id)
 
@@ -28,7 +28,7 @@ extension Viewer: NSMenuItemValidation {
   }
 
   @objc func openViewerLocation(_ sender: Any?) {
-    show()
+    reveal()
     viewController.focusAddress()
   }
 
@@ -74,7 +74,7 @@ extension Viewer: NSMenuItemValidation {
   @objc func showNextUnsavedViewerTab(_ sender: Any?) {
     guard let id = nextUnsavedTab else { return }
 
-    show()
+    reveal()
     present(id)
   }
 

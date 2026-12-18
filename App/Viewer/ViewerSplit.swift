@@ -1,19 +1,23 @@
 import AppKit
 import TheseusRenderer
 
-/// The conversation with the Viewer's panel at its right, above the bottom panel, or above the conversation when stacked. The
-/// conversation's item holds the conversation and the Activity panel.
+/// The conversation with the right panel at its right, above the bottom panel, or above the conversation when stacked. The panel
+/// shows the Viewer or the Activity list.
 final class ViewerSplit: NSSplitViewController {
+  static let conversationMinimum = 420.0
   /// Holds the conversation on screen.
   let holder = NSView()
   let panel = ViewerPanel()
   let jumpBar = JumpBar()
   let historyBar = HistoryBar()
-  /// The conversation and the Activity panel, as the conversation's item.
-  let activity: ActivitySplit
   private let conversationItem: NSSplitViewItem
   private let viewerItem: NSSplitViewItem
   private var hasAppeared = false
+  private var reportedActivity = false
+  /// Runs when the Activity list comes on screen or leaves it.
+  var onActivityVisibilityChanged: (Bool) -> Void = { _ in }
+  /// The panel is open on the Activity list.
+  var isActivityShown: Bool { !viewerItem.isCollapsed && panel.showsActivity && panel.viewer != nil }
   /// The width the Viewer opens at: a transcript-width column and its margins.
   private let preferredWidth = TranscriptStyle.columnWidth + 2 * TranscriptStyle.columnMargin
   /// The Viewer above the conversation instead of at its right.
@@ -27,15 +31,17 @@ final class ViewerSplit: NSSplitViewController {
   }
 
   init() {
-    activity = ActivitySplit(holder: holder)
-    conversationItem = NSSplitViewItem(viewController: activity)
+    let conversation = NSViewController()
+    conversation.view = holder
+    conversationItem = NSSplitViewItem(viewController: conversation)
     viewerItem = NSSplitViewItem(viewController: panel)
     super.init(nibName: nil, bundle: nil)
+    conversationItem.minimumThickness = Self.conversationMinimum
     conversationItem.canCollapseFromWindowResize = false
     conversationItem.addTopAlignedAccessoryViewController(jumpBar)
     conversationItem.addTopAlignedAccessoryViewController(historyBar)
     viewerItem.minimumThickness = 320
-    // Above the Activity panel's, so dragging the Activity divider resizes the panel instead of sliding the Viewer's.
+    // Keeps its width as the window resizes, which goes to the conversation.
     viewerItem.holdingPriority = .defaultLow + 20
     viewerItem.canCollapse = true
     viewerItem.canCollapseFromWindowResize = true
@@ -100,10 +106,11 @@ final class ViewerSplit: NSSplitViewController {
   /// Puts the view of `viewer`, while it shows attached, in the panel, or closes the panel.
   func showViewer(_ viewer: Viewer?) {
     guard let viewer, let controller = viewer.attachedController else { return closeViewer() }
-    guard controller !== panel.children.first else { return }
+    guard controller !== panel.viewer else { return }
 
     panel.show(controller)
     viewerItem.isCollapsed = false
+    reportActivity()
   }
 
   /// The panel is open, not collapsed by a divider drag or a narrow window.
@@ -111,13 +118,20 @@ final class ViewerSplit: NSSplitViewController {
 
   /// Opens a panel a divider drag or a narrow window collapsed, for an explicit Show.
   func expandViewer() {
-    if !panel.children.isEmpty { viewerItem.isCollapsed = false }
+    if panel.viewer != nil { viewerItem.isCollapsed = false }
+  }
+
+  /// Turns the panel to the Activity list or back to the Viewer.
+  func setShowsActivity(_ shows: Bool) {
+    panel.showsActivity = shows
+    reportActivity()
   }
 
   /// Empties the panel even while a narrow window has collapsed it, so widening the window doesn't bring back what was closed.
   private func closeViewer() {
     panel.show(nil)
     viewerItem.isCollapsed = true
+    reportActivity()
   }
 
   /// Any resize, a collapse included, shows or hides the Viewer's controls in the toolbar.
@@ -125,5 +139,15 @@ final class ViewerSplit: NSSplitViewController {
     super.splitViewDidResizeSubviews(notification)
 
     if panel.toolbar.isShown == viewerItem.isCollapsed { panel.toolbar.isShown = !viewerItem.isCollapsed }
+
+    reportActivity()
+  }
+
+  private func reportActivity() {
+    let shown = isActivityShown
+    guard reportedActivity != shown else { return }
+
+    reportedActivity = shown
+    onActivityVisibilityChanged(shown)
   }
 }

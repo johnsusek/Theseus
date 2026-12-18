@@ -5,8 +5,9 @@ import AppKit
 extension Viewer {
   /// On screen in the conversation window's panel.
   var isOnScreen: Bool { !isClosed && isPlaced && wantsShown && conversation.isShown }
-  /// On screen with its panel open, for commands: a divider drag or a narrow window can collapse the panel while the window still wants it.
-  var isVisible: Bool { isOnScreen && conversation.host.isViewerExpanded }
+  /// On screen with its panel open and not covered by the Activity list, for commands: a divider drag or a narrow window can collapse
+  /// the panel while the window still wants it.
+  var isVisible: Bool { isOnScreen && conversation.host.isViewerExpanded && !conversation.host.panelShowsActivity }
   /// The view for the window's right panel, while the Viewer is shown attached.
   var attachedController: ViewerViewController? { isPlaced && wantsShown ? viewController : nil }
 
@@ -21,6 +22,14 @@ extension Viewer {
     conversation.host.showsViewer = true
     place()
     conversation.host.expandViewer()
+  }
+
+  /// Shows the Viewer in place of the Activity list, for what the user or the conversation opens. Pages Claude drives call `show()`
+  /// instead, so they leave the Activity list up.
+  func reveal() {
+    if conversation.isShown { conversation.host.panelShowsActivity = false }
+
+    show()
   }
 
   /// A Viewer that held the keyboard hands it back to the prompt.
