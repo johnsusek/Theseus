@@ -35,12 +35,16 @@ struct ProjectTrigger: Equatable, Sendable {
 @MainActor @Observable
 final class ProjectFiles {
   let project: URL
+  private let discovery: ArtifactDiscovery
   private(set) var artifacts: [LocalArtifact]?
   private(set) var triggers: [ProjectTrigger]?
   @ObservationIgnored private var watches: [Task<Void, Never>] = []
   @ObservationIgnored private var scannedFor: Date?
 
-  init(project: URL) { self.project = project }
+  init(project: URL) {
+    self.project = project
+    discovery = ArtifactDiscovery(project: project)
+  }
 
   isolated deinit {
     watches.forEach { $0.cancel() }
@@ -76,8 +80,7 @@ final class ProjectFiles {
   }
 
   private func scanArtifacts() async {
-    let project = project
-    let found = await Task.detached { findArtifacts(in: [project]) }.value
+    let found = await discovery.scan()
 
     if artifacts != found { artifacts = found }
   }

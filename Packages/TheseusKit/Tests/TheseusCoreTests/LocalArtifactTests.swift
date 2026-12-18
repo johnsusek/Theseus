@@ -172,4 +172,27 @@ import Testing
     #expect(findArtifacts(in: [root, root]).map(\.manifest.name) == ["Nested", "Root"])
     #expect(artifacts(findArtifacts(in: [root]), matching: "nest").map(\.manifest.name) == ["Nested"])
   }
+
+  @Test func repeatedDiscoveryFindsManifestEditsAndDirectoryChanges() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "DiscoverArtifacts-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+
+    let folder = root.appending(path: "one", directoryHint: .isDirectory)
+    let manifest = LocalArtifact.manifestFile(in: folder)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(#"{"name":"Before"}"#.utf8).write(to: manifest)
+    let discovery = ArtifactDiscovery(project: root)
+    #expect(await discovery.scan().map(\.manifest.name) == ["Before"])
+
+    try Data(#"{"name":"Renamed"}"#.utf8).write(to: manifest)
+    #expect(await discovery.scan().map(\.manifest.name) == ["Renamed"])
+
+    let nested = folder.appending(path: "two", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+    try Data(#"{"name":"Nested"}"#.utf8).write(to: LocalArtifact.manifestFile(in: nested))
+    #expect(await discovery.scan().map(\.manifest.name) == ["Nested", "Renamed"])
+
+    try FileManager.default.removeItem(at: nested)
+    #expect(await discovery.scan().map(\.manifest.name) == ["Renamed"])
+  }
 }

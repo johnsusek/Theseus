@@ -7,42 +7,96 @@ private let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods
 /// The artifacts in `roots` and up to `depth` levels below them, found by their `artifact.webmanifest`, sorted by name. Hidden folders and
 /// dependency and build folders are not searched. A manifest that does not decode is logged and left out.
 public func findArtifacts(in roots: [URL], depth: Int = 3) -> [LocalArtifact] {
-  var found: [String: LocalArtifact] = [:]
+  readArtifacts(in: roots.flatMap { ArtifactFolders(in: $0, depth: depth).folders.map(\.url) })
+}
 
-  func add(_ folder: URL) {
-    let folder = folder.standardizedFileURL
+/// Session activity can prompt a rescan when no window watches the project. Reuse its directory listing until the tree changes.
+public actor ArtifactDiscovery {
+  private let project: URL
+  private var snapshot: ArtifactFolders?
 
-    guard found[folder.path] == nil, FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: folder).path) else { return }
+  public init(project: URL) { self.project = project }
+
+  public func scan() -> [LocalArtifact] {
+    if let snapshot, snapshot.isCurrent { return readArtifacts(in: snapshot.folders.lazy.map(\.url)) }
+
+    let found = ArtifactFolders(in: project, depth: 3)
+    snapshot = found
+    return readArtifacts(in: found.folders.lazy.map(\.url))
+  }
+}
+
+private struct ArtifactFolders {
+  struct Folder {
+    let url: URL
+    let modified: Date?
+
+    init(_ url: URL) {
+      self.url = url.standardizedFileURL
+      modified = Self.date(of: self.url)
+    }
+
+    var isCurrent: Bool { modified != nil && modified == Self.date(of: url) }
+
+    private static func date(of folder: URL) -> Date? {
+      (try? FileManager.default.attributesOfItem(atPath: folder.path))?[.modificationDate] as? Date
+    }
+  }
+
+  let folders: [Folder]
+  let complete: Bool
+
+  var isCurrent: Bool { complete && folders.allSatisfy(\.isCurrent) }
+
+  init(in root: URL, depth: Int) {
+    var folders = [Folder(root)]
+    var complete = true
+
+    let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) { _, _ in
+      complete = false
+      return true
+    }
+
+    if let walk {
+      for case let url as URL in walk {
+        do {
+          guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
+        } catch CocoaError.fileReadNoSuchFile {
+          complete = false
+          continue
+        } catch {
+          complete = false
+          log.error("Could not read \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+          continue
+        }
+
+        let skipped = skippedFolders.contains(url.lastPathComponent)
+
+        if skipped || walk.level >= depth { walk.skipDescendants() }
+
+        if !skipped { folders.append(Folder(url)) }
+      }
+    }
+
+    self.folders = folders
+    self.complete = complete && walk != nil
+  }
+}
+
+private func readArtifacts(in folders: some Sequence<URL>) -> [LocalArtifact] {
+  var seen: Set<String> = []
+  let found = folders.compactMap { folder -> LocalArtifact? in
+    guard seen.insert(folder.path).inserted, FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: folder).path) else { return nil }
 
     do {
-      found[folder.path] = try LocalArtifact.read(folder)
+      return try LocalArtifact.read(folder)
     } catch {
       log.error("Unreadable artifact.webmanifest in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
     }
   }
 
-  for root in roots {
-    add(root)
-
-    guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
-
-    for case let url as URL in walk {
-      do {
-        guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
-      } catch CocoaError.fileReadNoSuchFile {
-        continue
-      } catch {
-        log.error("Could not read \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        continue
-      }
-
-      if skippedFolders.contains(url.lastPathComponent) || walk.level >= depth { walk.skipDescendants() }
-
-      if !skippedFolders.contains(url.lastPathComponent) { add(url) }
-    }
-  }
-
-  return found.values.sorted { left, right in
+  return found.sorted { left, right in
     let order = left.manifest.name.localizedStandardCompare(right.manifest.name)
     return order == .orderedSame ? left.folder.path < right.folder.path : order == .orderedAscending
   }
