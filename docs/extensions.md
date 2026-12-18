@@ -60,6 +60,16 @@ struct TipView: View {
 
 Files in subfolders are compiled too, except a folder named `data`. An extension can import the macOS SDK and `TheseusExtensionKit`, and no other packages.
 
+## The `theseus` value
+
+A view reads it with `@Environment(\.theseus) private var theseus`. It connects the extension to the project window it runs in, so an extension open in two windows has two of them.
+
+| Member | Effect |
+| --- | --- |
+| `log(_ line: String)` | Adds a line to the extension's console, where Claude can read it. The console keeps the last 500 lines. |
+
+`log` is the only member in this version. Output from `print` goes to the app's log, which Claude cannot read, so use `log` for anything Claude should see.
+
 ## Approval and crashes
 
 Extension code runs inside the app and can do anything the app can: read and write your files, use the network, and reach your conversations. Approve only code you asked for or have read.
