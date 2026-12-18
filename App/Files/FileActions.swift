@@ -68,7 +68,6 @@ final class FileActions: NSObject, NSMenuItemValidation {
 
         item.target = self
         item.representedObject = urls
-        item.showMenuBarShortcut()
         return item
       }
 

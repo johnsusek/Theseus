@@ -426,17 +426,13 @@ extension ProjectWindowController: NSMenuItemValidation {
     }
     var items = [item(String(localized: .menuConversationOpenInNewWindow), #selector(openInNewWindow(_:))), .separator()]
 
-    for (title, action) in [
+    items += [
       (String(localized: .menuConversationMarkAsRead), #selector(markSessionsRead(_:))),
       (String(localized: .menuConversationPin), #selector(togglePinned(_:))),
       (String(localized: .bookmarkAdd), #selector(toggleBookmark(_:))),
       (String(localized: .menuConversationRename), #selector(renameSession(_:))),
       (String(localized: .menuConversationArchive), #selector(toggleArchived(_:)))
-    ] {
-      let row = item(title, action)
-      row.showMenuBarShortcut()
-      items.append(row)
-    }
+    ].map { item($0, $1) }
 
     let folderItems = folderMenuItems(sessions)
 

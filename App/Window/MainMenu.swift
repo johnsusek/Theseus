@@ -347,13 +347,23 @@ extension AppDelegate: NSMenuItemValidation {
   }
 }
 
-extension NSMenuItem {
-  /// Copies the menu bar's shortcut for the same command onto a context menu item, so the menu shows it as Finder's do.
-  @MainActor func showMenuBarShortcut() {
-    guard let action, let item = menuBarItem(sending: action, tag: tag) else { return }
+extension AppDelegate {
+  /// Copies the menu bar's shortcut for each command onto every other menu as it opens, so context menus show them as Finder's do.
+  @objc func showMenuBarShortcuts(_ notification: Notification) {
+    guard let menu = notification.object as? NSMenu else { return }
 
-    keyEquivalent = item.keyEquivalent
-    keyEquivalentModifierMask = item.keyEquivalentModifierMask
+    var root = menu
+
+    while let parent = root.supermenu { root = parent }
+
+    if root === NSApp.mainMenu { return }
+
+    for entry in menu.items where entry.keyEquivalent.isEmpty {
+      guard let action = entry.action, let source = menuBarItem(sending: action, tag: entry.tag) else { continue }
+
+      entry.keyEquivalent = source.keyEquivalent
+      entry.keyEquivalentModifierMask = source.keyEquivalentModifierMask
+    }
   }
 }
 

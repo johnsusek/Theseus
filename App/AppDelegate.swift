@@ -82,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     NSWindow.allowsAutomaticWindowTabbing = false
     bookmarkMenus.app = self
     NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
+    NotificationCenter.default.addObserver(self, selector: #selector(showMenuBarShortcuts(_:)), name: NSMenu.didBeginTrackingNotification, object: nil)
   }
 
   /// Launch opens only the project windows that were open at quit.
