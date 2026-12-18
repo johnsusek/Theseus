@@ -78,6 +78,7 @@ struct ToolPhraseTests {
     #expect(toolActivity("mcp__theseus__set_fast_mode", input: ["enabled": false]) == "Turning fast mode off")
     #expect(toolActivity("mcp__theseus__export_transcript", input: ["path": "notes/chat.md"]) == "Exporting transcript chat.md")
     #expect(toolActivity("mcp__theseus__show_artifact", input: ["path": "/r/artifacts/recipe-board"]) == "Showing artifact recipe-board")
+    #expect(toolActivity("mcp__theseus__load_extension", input: ["path": "/r/.claude/extensions/serving-scaler"]) == "Loading extension serving-scaler")
     #expect(toolSummary([("mcp__theseus__list_mcp_servers", ""), ("mcp__theseus__set_fast_mode", "on")]) == "Checked MCP servers, turned fast mode on")
   }
 

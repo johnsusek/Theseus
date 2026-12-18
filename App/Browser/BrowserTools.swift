@@ -16,7 +16,7 @@ enum BrowserTools {
     - Clicks and keys reach the page as real input. Every action replies with what it changed on the page, so read the page again only when that is not enough.
     - There is no hover. An alert, confirm or prompt the page raises during a tool call is dismissed and named in the reply.
     - Put steps you can predict into one browser_batch.
-    - A native artifact is a folder of Swift files, one declaring `struct ArtifactView: View`, which show_artifact opens as a tab that runs the SwiftUI view live; it is compiled against the macOS SDK alone and built again on every save. These tools work on its tab: read_page, find and get_page_text read its accessibility elements, screenshot and zoom draw it, and clicks, keys, scrolls and form_input reach it as input, with coordinates in its points. Menus, popovers and sheets open over the tab and show in read_page but not in screenshots; click a menu item by ref, and form_input on a pop-up button picks the item it names. A tool called right after an edit waits for the build, and its reply starts with the compiler's errors when the build failed. navigate, javascript_tool, read_network_requests and file_upload are for web tabs only.
+    - An extension is a folder of Swift files that Theseus compiles and runs inside itself, so its SwiftUI views are real parts of the app. It lives in the project's .claude/extensions/<name>/, or in ~/Library/Application Support/Theseus/Extensions/<name>/ for every project; subfolders are compiled too, and data/ is left out. One file declares `struct Main: TheseusExtension` with `let name` and a `body` of contributions; in this version the one kind is `ViewerTab("Title", systemImage: "symbol") { SomeView() }`. Files `import SwiftUI` and `import TheseusExtensionKit`; a view reads `@Environment(\\.theseus) var theseus` and logs with `theseus.log("text")`. load_extension builds the folder and opens its first tab, and every save builds it again and swaps the running views, which resets their @State. These tools work on an extension's tab: read_page, find and get_page_text read its accessibility elements, screenshot and zoom draw it, a click by ref presses the element, clicks by coordinate, keys and scrolls reach it as real input in its points, and form_input sets fields, switches, sliders and pop-up buttons. Menus, popovers and sheets open in the window and show in read_page but not in screenshots; click a menu item by ref. A tool called right after an edit waits for the build, and its reply starts with the compiler's errors when the build failed. navigate, javascript_tool, read_network_requests and file_upload are for web tabs only.
     """
 
   enum Tool: String, CaseIterable {
@@ -42,7 +42,7 @@ enum BrowserTools {
     case browserBatch = "browser_batch"
   }
 
-  /// The tools that act on one tab, which a native artifact's tab answers in its own way.
+  /// The tools that act on one tab, which an extension's tab answers in its own way.
   static let tabTools: Set<Tool> = [.navigate, .readPage, .find, .getPageText, .computer, .formInput, .javascriptTool, .readConsoleMessages, .readNetworkRequests, .resizeWindow, .fileUpload]
 
   private struct Definition {

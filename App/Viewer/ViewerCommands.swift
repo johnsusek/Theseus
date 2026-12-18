@@ -145,8 +145,6 @@ extension Viewer: NSMenuItemValidation {
   @objc func reloadViewerPage(_ sender: Any?) {
     if isVisible, let selected, selected.kind == .file { return reload(selected.id) }
 
-    if let native = shownNative { return native.restart() }
-
     guard let webView = shownPage?.webView else {
       if let selected, selected.kind == .page { present(selected.id) }
 
@@ -192,15 +190,6 @@ extension Viewer: NSMenuItemValidation {
     }
 
     return entries + [.separator()] + menuItems(for: page.itemId)
-  }
-
-  /// A native artifact's context menu: Reload, then its item's menu.
-  func menuItems(for page: NativePage) -> [NSMenuItem] {
-    let reload = NSMenuItem(title: String(localized: .menuViewerReloadPage), action: #selector(reloadViewerPage(_:)), keyEquivalent: "")
-
-    reload.target = self
-    reload.showMenuBarShortcut()
-    return [reload, .separator()] + menuItems(for: page.itemId)
   }
 
   /// An item's context menu, the same on its tab, on its icon on the start page and on the item showing. A file's starts with the
@@ -336,14 +325,14 @@ extension Viewer: NSMenuItemValidation {
       }
 
       menuItem.title = String(localized: shownPage?.webView.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
-      return selected?.kind == .page
+      return selected?.kind == .page && shownExtension == nil
     case #selector(saveViewerFile(_:)):
       return canSaveViewerFile
     case #selector(copyItemAddress(_:)):
       return target(menuItem)?.kind == .page && (isVisible || menuItem.representedObject != nil)
     case #selector(openItemInBrowser(_:)):
-      // An artifact's address only resolves inside the app.
-      return target(menuItem).map { $0.kind == .page && URL(string: $0.address)?.scheme != LocalArtifact.scheme } == true && (isVisible || menuItem.representedObject != nil)
+      // An artifact's or extension's address only resolves inside the app.
+      return target(menuItem).map { $0.kind == .page && ![LocalArtifact.scheme, ExtensionAddress.scheme].contains(URL(string: $0.address)?.scheme) } == true && (isVisible || menuItem.representedObject != nil)
     case #selector(showItemInConversation(_:)):
       return target(menuItem)?.turn != nil
     default:

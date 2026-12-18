@@ -113,12 +113,12 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     content.remove(page)
   }
 
-  func add(_ page: NativePage) {
+  func add(_ page: ExtensionPage) {
     loadViewIfNeeded()
     content.add(page)
   }
 
-  func remove(_ page: NativePage) { content.remove(page) }
+  func remove(_ page: ExtensionPage) { content.remove(page) }
 
   func stop() { content.file.stop() }
 
@@ -201,7 +201,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
     if let page = viewer.shownPage { return .page(page) }
 
-    if let native = viewer.shownNative { return .native(native) }
+    if let page = viewer.shownExtension { return .extensionTab(page) }
 
     return .cold(selected)
   }
@@ -377,8 +377,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
     if let page = viewer.shownPage {
       view.window?.makeFirstResponder(page.webView)
-    } else if let native = viewer.shownNative {
-      view.window?.makeFirstResponder(native.view)
+    } else if let page = viewer.shownExtension {
+      view.window?.makeFirstResponder(page.view.hosting)
     } else if viewer.selected?.kind == .file {
       view.window?.makeFirstResponder(content.file.focusView)
     }

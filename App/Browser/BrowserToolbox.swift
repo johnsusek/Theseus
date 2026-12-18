@@ -39,10 +39,18 @@ final class BrowserToolbox {
       throw ToolFailure("\(key) must be 0 or more.")
     }
 
-    // A native artifact's tab takes the tools that act on a tab itself.
-    if BrowserTools.tabTools.contains(tool), let native = viewer.nativeTab(tabId) {
-      viewer.drive(native)
-      return try await native.run(tool, input)
+    // An extension's tab takes the tools that act on a tab itself. Its elements are read from the views on screen, so the tab comes
+    // forward first.
+    if BrowserTools.tabTools.contains(tool), let page = viewer.extensionTab(tabId) {
+      if page !== viewer.shownExtension || !viewer.isVisible {
+        viewer.present(page.itemId)
+        viewer.show()
+        // One pass of layout puts the view where the accessibility client finds it.
+        try await Task.sleep(for: .milliseconds(100))
+      }
+
+      viewer.drive(page)
+      return try await page.run(tool, input)
     }
 
     switch tool {
@@ -78,8 +86,8 @@ final class BrowserToolbox {
     case .browserBatch:
       return try await batch(input["actions"]?.array ?? [])
     case .tabsContext:
-      let natives = viewer.nativePages.loaded.map { "\($0.id)\($0 === viewer.shownNative ? " (in front)" : "")  \($0.artifact.manifest.name)  \($0.artifact.url.absoluteString) (native artifact)" }
-      let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + natives
+      let extensions = viewer.extensionPages.loaded.map { "\($0.id)\($0 === viewer.shownExtension ? " (in front)" : "")  \($0.instance?.main.name ?? $0.loaded.id)  \($0.address.url.absoluteString) (extension)" }
+      let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + extensions
       return HostToolResult("The Viewer is \(viewer.isVisible ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case .tabsCreate:
       let tab = viewer.openPage(isUsers: false)
@@ -90,12 +98,12 @@ final class BrowserToolbox {
 
       return HostToolResult("Opened tab \(tab.id). " + (try await load(address, in: tab, viewer: viewer)))
     case .tabsSelect:
-      if let native = tabId.flatMap(viewer.nativePages.page(withId:)) { viewer.present(native.itemId) } else { viewer.bring(try viewer.livePages.page(tabId)) }
+      if let page = tabId.flatMap(viewer.extensionPages.page(withId:)) { viewer.present(page.itemId) } else { viewer.bring(try viewer.livePages.page(tabId)) }
 
       viewer.show()
       return "Tab \(tabId ?? "") is in front."
     case .tabsClose:
-      if let native = tabId.flatMap(viewer.nativePages.page(withId:)) { viewer.closeTab(native.itemId) } else { viewer.close(try viewer.livePages.page(tabId)) }
+      if let page = tabId.flatMap(viewer.extensionPages.page(withId:)) { viewer.closeTab(page.itemId) } else { viewer.close(try viewer.livePages.page(tabId)) }
 
       return "Closed tab \(tabId ?? "")."
     case .navigate:

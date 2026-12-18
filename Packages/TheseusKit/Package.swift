@@ -10,8 +10,7 @@ let package = Package(
     .library(name: "TheseusCore", targets: ["TheseusCore"]),
     .library(name: "TheseusRenderer", targets: ["TheseusRenderer"]),
     .library(name: "Triggers", targets: ["Triggers"]),
-    .library(name: "StatsSnapshot", targets: ["StatsSnapshot"]),
-    .library(name: "ArtifactWire", targets: ["ArtifactWire"])
+    .library(name: "StatsSnapshot", targets: ["StatsSnapshot"])
   ],
   dependencies: [
     .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.11.0"),
@@ -26,8 +25,6 @@ let package = Package(
     .target(name: "Triggers", resources: [.process("Localizable.xcstrings")]),
     // What the desktop widgets draw; Foundation only, so the widget extension links nothing else.
     .target(name: "StatsSnapshot"),
-    // What Theseus and a native artifact's helper process say to each other; Foundation only, so the helper links nothing else.
-    .target(name: "ArtifactWire"),
     .testTarget(name: "ClaudeWorkspaceTests", dependencies: ["ClaudeWorkspace"], resources: [.copy("Fixtures")]),
     .testTarget(name: "TheseusCoreTests", dependencies: ["TheseusCore"]),
     .testTarget(name: "TriggersTests", dependencies: ["Triggers"])

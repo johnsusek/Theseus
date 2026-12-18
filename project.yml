@@ -87,6 +87,8 @@ targets:
     platform: macOS
     sources:
       - path: App
+        excludes:
+          - "*.entitlements"
       # The trigger agent's launchd plist, which SMAppService registers from the bundle.
       - path: Agent/net.johnsolo.Theseus.agent.plist
         buildPhase:
@@ -113,6 +115,16 @@ targets:
         script: |
           mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
           cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+    # Embedding strips the kit's Modules folder, so the extension compiler finds the module here instead.
+    postBuildScripts:
+      - name: Copy extension SDK
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          sdk="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/ExtensionSDK"
+          rm -rf "$sdk"
+          mkdir -p "$sdk"
+          cp -R "$BUILT_PRODUCTS_DIR/TheseusExtensionKit.framework/Versions/A/Modules/TheseusExtensionKit.swiftmodule" "$sdk/"
     dependencies:
       - target: TheseusUI
       - target: TheseusAgent
@@ -120,15 +132,10 @@ targets:
         copy:
           destination: executables
       - target: TheseusWidgets
-      - target: ArtifactHost
+      - target: TheseusExtensionKit
         embed: true
-        copy:
-          destination: wrapper
-          subpath: Contents/Helpers
       - package: TheseusKit
         product: Triggers
-      - package: TheseusKit
-        product: ArtifactWire
       - package: SwiftTerm
         product: SwiftTerm
       - package: FolderKit
@@ -155,6 +162,11 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - public.folder
+    # Extensions are compiled on this Mac and signed ad hoc by the linker, which library validation refuses.
+    entitlements:
+      path: App/Theseus.entitlements
+      properties:
+        com.apple.security.cs.disable-library-validation: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus
@@ -189,26 +201,17 @@ targets:
         PRODUCT_NAME: TheseusAgent
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.agent
         SKIP_INSTALL: YES
-  # Runs one native artifact for a Viewer tab. It lives in Theseus.app/Contents/Helpers and is the only process that loads artifact code.
-  ArtifactHost:
-    type: tool
+  # What extensions compile against and Theseus implements. Built for distribution so its interface outlives the compiler that made it;
+  # it depends on no app package, so no module is linked into the app twice.
+  TheseusExtensionKit:
+    type: framework
     platform: macOS
-    sources:
-      - path: ArtifactHost
-        excludes:
-          - "*.entitlements"
-    dependencies:
-      - package: TheseusKit
-        product: ArtifactWire
-    # The builds it loads are signed ad hoc by the linker, which library validation refuses.
-    entitlements:
-      path: ArtifactHost/ArtifactHost.entitlements
-      properties:
-        com.apple.security.cs.disable-library-validation: true
+    sources: [TheseusExtensionKit]
     settings:
       base:
-        PRODUCT_NAME: ArtifactHost
-        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.artifact-host
+        BUILD_LIBRARY_FOR_DISTRIBUTION: YES
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.ExtensionKit
         SKIP_INSTALL: YES
   WidgetViews:
     type: library.static

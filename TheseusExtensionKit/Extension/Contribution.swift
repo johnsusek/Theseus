@@ -1,0 +1,41 @@
+import SwiftUI
+
+/// Something an extension adds to Theseus, such as a Viewer tab. A contribution's id is its title unless it is given one.
+public protocol Contribution {}
+
+/// A tab in the Viewer showing the extension's view.
+public struct ViewerTab: Contribution {
+  @_spi(Host) public let id: String
+  @_spi(Host) public let title: String
+  @_spi(Host) public let systemImage: String
+  @_spi(Host) public let content: @MainActor () -> AnyView
+
+  public init<Content: View>(_ title: String, systemImage: String, id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
+    self.id = id ?? title
+    self.title = title
+    self.systemImage = systemImage
+    self.content = { AnyView(content()) }
+  }
+}
+
+/// The contributions of one `body`, in their order.
+public struct ContributionGroup: Contribution {
+  let parts: [any Contribution]
+}
+
+@resultBuilder
+public enum ContributionBuilder {
+  public static func buildExpression(_ contribution: some Contribution) -> [any Contribution] { [contribution] }
+
+  public static func buildBlock(_ parts: [any Contribution]...) -> [any Contribution] { parts.flatMap(\.self) }
+
+  public static func buildOptional(_ parts: [any Contribution]?) -> [any Contribution] { parts ?? [] }
+
+  public static func buildEither(first parts: [any Contribution]) -> [any Contribution] { parts }
+
+  public static func buildEither(second parts: [any Contribution]) -> [any Contribution] { parts }
+
+  public static func buildArray(_ parts: [[any Contribution]]) -> [any Contribution] { parts.flatMap(\.self) }
+
+  public static func buildFinalResult(_ parts: [any Contribution]) -> ContributionGroup { ContributionGroup(parts: parts) }
+}

@@ -891,17 +891,6 @@
           }
         }
       }
-    },
-    "nativeArtifact.bothKinds": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The folder holds both an index.html and Swift files."
-          }
-        }
-      }
     }
   },
   "version": "1.0"

@@ -17,7 +17,7 @@ final class Viewer: NSObject {
   private var homeObservation: HomeObservation?
   private var itemHistory = ViewerItemHistory()
   private(set) lazy var livePages = ViewerLivePages(viewer: self)
-  private(set) lazy var nativePages = ViewerNativePages(viewer: self)
+  private(set) lazy var extensionPages = ViewerExtensionPages(viewer: self)
   let thumbnails = ViewerThumbnails()
   /// The file browser's commands, for the file showing.
   let fileActions = FileActions()
@@ -48,8 +48,8 @@ final class Viewer: NSObject {
   var selected: ViewerItem? { selectedId.flatMap(item) }
   /// The selected tab's live page, which the tools call the tab in front.
   var shownPage: LivePage? { selectedId.flatMap(livePages.mostRecent(for:)) }
-  /// The selected tab's native artifact, while its helper runs.
-  var shownNative: NativePage? { selectedId.flatMap(nativePages.page(for:)) }
+  /// The selected tab's extension page, while it is loaded.
+  var shownExtension: ExtensionPage? { selectedId.flatMap(extensionPages.page(for:)) }
   var folder: URL { conversation.folder }
 
   init(conversation: ConversationController, store: ViewerStore) {
@@ -223,7 +223,7 @@ final class Viewer: NSObject {
 
     guard let item = item(id) else { return TabItem(id: id, title: String(localized: .viewerUntitled), icon: .symbol("globe"), buttons: buttons, isPinned: pinned) }
 
-    let icon: TabItem.Icon = item.kind == .file ? .image(NSWorkspace.shared.icon(forFile: item.address)) : .symbol(nativeArtifact(at: item.address) == nil ? "globe" : "swift")
+    let icon: TabItem.Icon = item.kind == .file ? .image(NSWorkspace.shared.icon(forFile: item.address)) : .symbol(ExtensionAddress(item.address) == nil ? "globe" : "puzzlepiece.extension")
 
     return TabItem(id: id, title: title(of: item), icon: icon, toolTip: item.address, fieldText: item.address, buttons: buttons, isPinned: pinned)
   }
@@ -261,7 +261,7 @@ final class Viewer: NSObject {
     refreshHome()
   }
 
-  /// Each live page holds a web process and each artifact a helper, so five minutes off screen cools every one no running turn drives.
+  /// Each live page holds a web process, so five minutes off screen cools every page and extension tab no running turn drives.
   func suspend() {
     followedRevision = nil
     cooling?.cancel()
@@ -273,7 +273,7 @@ final class Viewer: NSObject {
       }
 
       self?.livePages.coolSpares(all: true)
-      self?.nativePages.coolSpares(all: true)
+      self?.extensionPages.coolSpares(all: true)
     }
   }
 
@@ -282,7 +282,7 @@ final class Viewer: NSObject {
     cooling?.cancel()
     cooling = nil
 
-    if let selected, selected.kind == .page, shownPage == nil, shownNative == nil { present(selected.id) }
+    if let selected, selected.kind == .page, shownPage == nil, shownExtension == nil { present(selected.id) }
   }
 
   /// Brings back the session's saved tabs. What was opened before the session had an id, or under a session that started over, comes
@@ -357,7 +357,7 @@ final class Viewer: NSObject {
   func update() {
     guard !isClosed else { return }
 
-    if isOnScreen, let selected, selected.kind == .page, shownPage == nil, shownNative == nil { return present(selected.id) }
+    if isOnScreen, let selected, selected.kind == .page, shownPage == nil, shownExtension == nil { return present(selected.id) }
 
     refresh()
   }
@@ -395,7 +395,7 @@ final class Viewer: NSObject {
     if tabs.contains(id) { tabs.group.select(id) } else { tabs.open(tabItem(id)) }
 
     if item.kind == .page {
-      if let artifact = nativeArtifact(at: item.address) { nativePages.activate(item, artifact: artifact) } else { livePages.activate(item) }
+      if let address = ExtensionAddress(item.address) { extensionPages.activate(item, address: address) } else { livePages.activate(item) }
     }
 
     let file = item.kind == .file ? URL(filePath: item.address) : URL(string: item.address).flatMap { $0.isFileURL ? $0 : nil }
@@ -403,7 +403,7 @@ final class Viewer: NSObject {
     if let file, conversation.isShown { conversation.host.files?.reveal(file) }
 
     livePages.coolSpares()
-    nativePages.coolSpares()
+    extensionPages.coolSpares()
     refresh()
   }
 
@@ -497,13 +497,13 @@ final class Viewer: NSObject {
     if let url = item(id)?.fileURL { viewController.fileView.closeDraft(at: url) }
 
     livePages.close(for: id)
-    nativePages.close(for: id)
+    extensionPages.close(for: id)
   }
 
-  /// Reloads a tab's live page, or its file when that shows. A cold page loads when shown, and a file is read again when shown. A
-  /// native artifact is compiled again and runs in a new helper.
+  /// Reloads a tab's live page, or its file when that shows. A cold page loads when shown, and a file is read again when shown. An
+  /// extension's tab reloads on its own whenever its files change.
   func reload(_ id: String) {
-    if let native = nativePages.page(for: id) { return native.restart() }
+    if extensionPages.page(for: id) != nil { return }
 
     if let webView = livePages.mostRecent(for: id)?.webView {
       webView.reload()
@@ -533,7 +533,7 @@ final class Viewer: NSObject {
   func closeTab(_ id: String) {
     guard tabs.contains(id) else {
       livePages.close(for: id)
-      nativePages.close(for: id)
+      extensionPages.close(for: id)
       return update()
     }
 
@@ -607,11 +607,8 @@ final class Viewer: NSObject {
   /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it. The page it
   /// lands on is kept.
   private func open(_ url: URL, reloads: Bool) {
-    if let artifact = nativeArtifact(at: url.absoluteString), let id = ViewerItems.pageId(url) {
-      itemHistory.keep(ViewerEntry(id: id, address: artifact.url.absoluteString, title: artifact.manifest.name), in: currentTranscript, folder: folder)
-
-      if reloads { nativePages.page(for: id)?.restart() }
-
+    if let address = ExtensionAddress(url.absoluteString), let id = ViewerItems.pageId(url) {
+      itemHistory.keep(ViewerEntry(id: id, address: url.absoluteString, title: item(id)?.title ?? address.tab), in: currentTranscript, folder: folder)
       return present(id)
     }
 
@@ -658,23 +655,20 @@ final class Viewer: NSObject {
 
   // MARK: Live pages
 
-  /// The artifact an address names when its folder holds Swift files, which run in a helper instead of loading as a page.
-  func nativeArtifact(at address: String) -> LocalArtifact? {
-    guard let url = URL(string: address), url.scheme == LocalArtifact.scheme, let folder = url.host().flatMap(conversation.app.localArtifacts.folder(id:)),
-          [.native, .both].contains(LocalArtifact.content(of: folder)) else { return nil }
-
-    do {
-      return try LocalArtifact.read(folder)
-    } catch {
-      log.error("Unreadable artifact.webmanifest in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
-
-  /// A turn's end frees the pages and artifacts its tools used.
+  /// A turn's end frees the pages and extension tabs its tools used.
   func finishDriving() {
     livePages.finishDriving()
-    nativePages.finishDriving()
+    extensionPages.finishDriving()
+  }
+
+  /// Opens an extension's tab, titled with the tab's title, and brings the Viewer on screen.
+  func show(_ address: ExtensionAddress, title: String) {
+    let url = address.url
+    guard let id = ViewerItems.pageId(url) else { return }
+
+    itemHistory.keep(ViewerEntry(id: id, address: url.absoluteString, title: title), in: currentTranscript, folder: folder)
+    present(id)
+    show()
   }
 
   /// A page needs a window to have a size, also while nobody looks.
@@ -709,9 +703,9 @@ final class Viewer: NSObject {
     markDriven(page.itemId, isShown: page === shownPage)
   }
 
-  func drive(_ page: NativePage) {
-    nativePages.drive(page)
-    markDriven(page.itemId, isShown: page === shownNative)
+  func drive(_ page: ExtensionPage) {
+    extensionPages.drive(page)
+    markDriven(page.itemId, isShown: page === shownExtension)
   }
 
   private func markDriven(_ itemId: String, isShown: Bool) {
@@ -721,8 +715,8 @@ final class Viewer: NSObject {
     refresh()
   }
 
-  /// The native artifact a tool names by its tab id, or the one in front when the tool names no tab.
-  func nativeTab(_ id: String?) -> NativePage? { id.map(nativePages.page(withId:)) ?? shownNative }
+  /// The extension tab a tool names by its tab id, or the one in front when the tool names no tab.
+  func extensionTab(_ id: String?) -> ExtensionPage? { id.map(extensionPages.page(withId:)) ?? shownExtension }
 
   /// Moves a page's tab after it navigates to another site's item.
   func pageMoved(_ page: LivePage, from old: String, address: String) {
@@ -764,7 +758,7 @@ final class Viewer: NSObject {
     NotificationCenter.default.removeObserver(self)
 
     livePages.close()
-    nativePages.close()
+    extensionPages.close()
     viewController.stop()
 
     if discarding {

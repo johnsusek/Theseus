@@ -5171,18 +5171,18 @@
         }
       }
     },
-    "nativeArtifact.label": {
+    "extension.label": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Artifact"
+            "value": "Extension"
           }
         }
       }
     },
-    "nativeArtifact.buildFailed": {
+    "extension.buildFailed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5193,46 +5193,24 @@
         }
       }
     },
-    "nativeArtifact.quit": {
+    "extension.cannotBuild": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Artifact Quit"
+            "value": "The Extension Cannot Be Built"
           }
         }
       }
     },
-    "nativeArtifact.cannotBuild": {
+    "extension.cannotRun": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Artifact Cannot Be Built"
-          }
-        }
-      }
-    },
-    "nativeArtifact.cannotRun": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Artifact Cannot Run"
-          }
-        }
-      }
-    },
-    "nativeArtifact.restart": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restart"
+            "value": "The Extension Cannot Run"
           }
         }
       }

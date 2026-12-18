@@ -7,8 +7,8 @@ import TheseusUI
 final class ViewerContent: NSView {
   enum Showing {
     case page(LivePage)
-    /// A native artifact, drawn by its helper.
-    case native(NativePage)
+    /// An extension's tab.
+    case extensionTab(ExtensionPage)
     /// A page that has gone cold while its Viewer is off screen. It loads again when the Viewer shows.
     case cold(ViewerItem)
     case file(URL)
@@ -21,7 +21,7 @@ final class ViewerContent: NSView {
   var menuItems: () -> [NSMenuItem] = { [] }
   private let placeholder = ViewerPlaceholder()
   private var pages: [LivePage] = []
-  private var natives: [NativePage] = []
+  private var extensionTabs: [ExtensionPage] = []
   /// The view a swipe slides.
   private var swiping: SwipeSlide?
 
@@ -66,7 +66,7 @@ final class ViewerContent: NSView {
 
     for page in pages { fit(page) }
 
-    for native in natives { native.view.frame = belowToolbar }
+    for page in extensionTabs { page.view.frame = belowToolbar }
   }
 
   /// A page fills the view and scrolls under the toolbar, or shows its emulated viewport below the toolbar, centered and scaled down
@@ -94,16 +94,16 @@ final class ViewerContent: NSView {
     page.webView.removeFromSuperview()
   }
 
-  /// A native artifact cannot draw under the toolbar, so its view starts below it.
-  func add(_ page: NativePage) {
-    natives.append(page)
+  /// An extension's view starts below the toolbar, so it needs no safe area of its own.
+  func add(_ page: ExtensionPage) {
+    extensionTabs.append(page)
     page.view.isHidden = true
     page.view.frame = belowToolbar
     addSubview(page.view, positioned: .below, relativeTo: nil)
   }
 
-  func remove(_ page: NativePage) {
-    natives.removeAll { $0 === page }
+  func remove(_ page: ExtensionPage) {
+    extensionTabs.removeAll { $0 === page }
     page.view.removeFromSuperview()
   }
 
@@ -113,7 +113,7 @@ final class ViewerContent: NSView {
     switch showing {
     case .page(let page):
       shown = page.webView
-    case .native(let page):
+    case .extensionTab(let page):
       shown = page.view
     case .cold(let item):
       placeholder.show(symbol: "globe", title: item.label, detail: item.address)

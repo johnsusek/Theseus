@@ -131,9 +131,12 @@ public enum ViewerItems {
   public static let showFileToolName = "mcp__theseus__show_file"
   public static let sendFileToolName = "SendUserFile"
 
-  /// What makes two addresses one page: the host and port of a site, or the path of a file page. A blank page has none.
+  /// What makes two addresses one page: the host and port of a site, the path of a file page, or the whole address of an extension's
+  /// tab. A blank page has none.
   public static func pageId(_ url: URL) -> String? {
     if url.isFileURL { return "page:" + url.standardizedFileURL.path }
+
+    if url.scheme == ExtensionAddress.scheme { return "page:" + url.absoluteString }
 
     guard let host = url.host()?.lowercased(), !host.isEmpty else { return nil }
 
