@@ -144,16 +144,34 @@ final class Viewer: NSObject {
   }
 
   @objc private func pinsChanged() {
-    guard tabs.group.items.filter(\.isPinned).map(\.id) != store.pinned(in: conversation.project).map(\.id) else { return }
+    guard tabs.group.items.filter(\.isPinned).map(\.id) != availablePins.map(\.id) else { return }
 
     syncPins()
     update()
   }
 
-  /// Opens the project's pinned tabs at the front in their order and closes pinned tabs that were unpinned in another Viewer. A pinned
-  /// tab already open here stays where this conversation took it; one new here opens where it was when pinned.
+  /// A mod pin appears only in conversations whose mod roster contains the pane.
+  private var availablePins: [ViewerEntry] {
+    store.pinned(in: conversation.project).filter { entry in
+      guard let address = ModAddress(entry.address) else { return true }
+
+      return modPages.contains(address)
+    }
+  }
+
+  func syncModTabs() {
+    for (id, address) in modTabs where !modPages.contains(address) {
+      tabs.discard(id)
+      releaseTabContents(id, closingPane: false)
+    }
+
+    syncPins()
+    update()
+  }
+
+  /// Opens the project's available pins at the front in their order. Pins already open keep their local addresses.
   private func syncPins() {
-    let pinned = store.pinned(in: conversation.project)
+    let pinned = availablePins
     let ids = pinned.map(\.id)
 
     for tab in tabs.group.items where tab.isPinned && !ids.contains(tab.id) {
@@ -161,7 +179,7 @@ final class Viewer: NSObject {
         tabs.group.setPinned(false, for: tab.id)
       } else {
         tabs.discard(tab.id)
-        releaseTabContents(tab.id)
+        releaseTabContents(tab.id, closingPane: false)
       }
     }
 
@@ -224,10 +242,9 @@ final class Viewer: NSObject {
   private func title(of item: ViewerItem) -> String { item.label.isEmpty ? String(localized: .viewerUntitled) : item.label }
 
   private func tabItem(_ id: String, pinned: Bool = false) -> TabItem {
-    let buttons = [TabButton(id: "reload", symbol: "arrow.clockwise", label: String(localized: .viewerTabReload))]
+    guard let item = item(id) else { return TabItem(id: id, title: String(localized: .viewerUntitled), icon: .symbol("globe"), isPinned: pinned) }
 
-    guard let item = item(id) else { return TabItem(id: id, title: String(localized: .viewerUntitled), icon: .symbol("globe"), buttons: buttons, isPinned: pinned) }
-
+    let buttons = supportsReload(item) ? [TabButton(id: "reload", symbol: "arrow.clockwise", label: String(localized: .viewerTabReload))] : []
     let isPluggedIn = ExtensionAddress(item.address) != nil || ModAddress(item.address) != nil
     let icon: TabItem.Icon = item.kind == .file ? .image(NSWorkspace.shared.icon(forFile: item.address)) : .symbol(isPluggedIn ? "puzzlepiece.extension" : "globe")
 
@@ -333,7 +350,7 @@ final class Viewer: NSObject {
 
   /// A project with pinned tabs opens on the first of them instead of a start page that is the only other tab.
   private func openOnPinned() {
-    guard tabs.group.items.filter({ !$0.isPinned }).map(\.id) == [ViewerTabs.homeId], let first = store.pinned(in: conversation.project).first else { return }
+    guard tabs.group.items.filter({ !$0.isPinned }).map(\.id) == [ViewerTabs.homeId], let first = availablePins.first else { return }
 
     tabs.group.close(ViewerTabs.homeId)
     tabs.group.select(first.id)
@@ -422,7 +439,7 @@ final class Viewer: NSObject {
         modPages.activate(item, address: address)
       } else if let artifact = nativeArtifact(item.address) {
         extensionPages.activate(item, artifact: artifact)
-      } else {
+      } else if URL(string: item.address)?.scheme != ExtensionAddress.scheme {
         livePages.activate(item)
       }
     }
@@ -447,7 +464,7 @@ final class Viewer: NSObject {
       return viewController.focusContent()
     }
 
-    if case .button(let id, "reload") = action { return reload(id) }
+    if case .button(let id, "reload") = action, isVisible { return reload(id) }
 
     // Closing the start page as the last tab would only open it again, so it closes the Viewer.
     if case .close(ViewerTabs.homeId) = action, tabs.group.items.map(\.id) == [ViewerTabs.homeId] { return hide() }
@@ -458,7 +475,7 @@ final class Viewer: NSObject {
     case .togglePin(let id):
       if isPinned(id) {
         tabs.group.setPinned(false, for: id)
-        tabs.group.move(id, to: store.pinned(in: project).count - 1)
+        tabs.group.move(id, to: availablePins.count - 1)
         store.unpin(id, in: project)
         update()
       } else if let entry = item(id)?.entry {
@@ -466,9 +483,15 @@ final class Viewer: NSObject {
       }
     case .move(let id, let destination):
       if isPinned(id) {
-        store.movePin(id, to: destination, in: project)
+        let all = store.pinned(in: project).filter { $0.id != id }
+        let visible = availablePins.filter { $0.id != id }
+        let index = min(max(0, destination), visible.count)
+        let anchor = index < visible.count ? visible[index].id : visible.last?.id
+        let storedIndex = anchor.flatMap { anchor in all.firstIndex { $0.id == anchor } } ?? 0
+
+        store.movePin(id, to: storedIndex + (index == visible.count && anchor != nil ? 1 : 0), in: project)
       } else {
-        let index = max(store.pinned(in: project).count, destination)
+        let index = max(availablePins.count, destination)
         change { $0.apply(.move(id, to: index)) }
       }
     case .close(let id):
@@ -522,20 +545,24 @@ final class Viewer: NSObject {
     update()
   }
 
-  private func releaseTabContents(_ id: String) {
+  private func releaseTabContents(_ id: String, closingPane: Bool = true) {
     if let url = item(id)?.fileURL { viewController.fileView.closeDraft(at: url) }
 
-    if let address = item(id).flatMap({ ModAddress($0.address) }) { modPages.closePane(address) }
+    if closingPane, let address = item(id).flatMap({ ModAddress($0.address) }) { modPages.closePane(address) }
 
     livePages.close(for: id)
     extensionPages.close(for: id)
     modPages.close(for: id)
   }
 
-  /// Reloads a tab's live page, or its file when that shows. A cold page loads when shown, and a file is read again when shown. An
-  /// extension's tab reloads on its own whenever its files change.
+  /// Extension and native artifact tabs follow their files automatically.
+  func supportsReload(_ item: ViewerItem) -> Bool {
+    item.kind == .file || (URL(string: item.address)?.scheme != ExtensionAddress.scheme && nativeArtifact(item.address) == nil)
+  }
+
+  /// Reloads the page, mod drawing or file.
   func reload(_ id: String) {
-    if extensionPages.page(for: id) != nil { return }
+    guard let item = item(id), supportsReload(item) else { return }
 
     if let page = modPages.page(for: id) { return page.render() }
 
@@ -545,7 +572,7 @@ final class Viewer: NSObject {
     }
 
     guard id == selectedId else { return }
-    guard let url = item(id)?.fileURL else { return present(id) }
+    guard let url = item.fileURL else { return present(id) }
     guard let draft = viewController.fileView.dirtyDraftURL(at: url) else { return viewController.reloadFile() }
     guard let check = viewController.fileView.discardCheck(at: draft) else { return }
 
@@ -642,7 +669,9 @@ final class Viewer: NSObject {
   /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it. The page it
   /// lands on is kept.
   private func open(_ url: URL, reloads: Bool) {
-    if let address = ExtensionAddress(url.absoluteString), let id = ViewerItems.pageId(url) {
+    if url.scheme == ExtensionAddress.scheme {
+      guard let address = ExtensionAddress(url.absoluteString), let id = ViewerItems.pageId(url) else { return NSSound.beep() }
+
       itemHistory.keep(ViewerEntry(id: id, address: url.absoluteString, title: item(id)?.title ?? address.tab), in: currentTranscript, folder: folder)
       return present(id)
     }

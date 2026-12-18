@@ -21,6 +21,8 @@ final class ViewerModPages {
 
   func page(for itemId: String) -> ModPanePage? { pages[itemId] }
 
+  func contains(_ address: ModAddress) -> Bool { surface?.pane(address.pane)?.plugin == address.plugin }
+
   /// Follows a session's surface while its process runs. Started outside the caller's observation, which would otherwise take the
   /// roster's changes for its own.
   func observe(_ session: Session) {
@@ -35,7 +37,11 @@ final class ViewerModPages {
         let surface = live?.isRunning == true ? live?.mods : nil
         let roster = surface.map { ($0.hasRoster, $0.panes, $0.shownId) }
 
-        Task { @MainActor in self.apply(surface, hasRoster: roster?.0 == true, shownId: roster?.2) }
+        Task { @MainActor in
+          guard self.observation === observation else { return }
+
+          self.apply(surface, hasRoster: roster?.0 == true, shownId: roster?.2)
+        }
       }
     }
   }
@@ -51,7 +57,7 @@ final class ViewerModPages {
 
     guard let surface, hasRoster else { return }
 
-    for (id, address) in viewer.modTabs where surface.pane(address.pane)?.plugin != address.plugin { viewer.closeTab(id) }
+    viewer.syncModTabs()
 
     let open = Set(viewer.modTabs.map(\.address.pane))
 
@@ -79,12 +85,12 @@ final class ViewerModPages {
       pages[item.id] = page
     }
 
-    if surface?.pane(address.pane) != nil, address.pane != lastShown { surface?.show(address.pane) }
+    if contains(address), address.pane != lastShown { surface?.show(address.pane) }
   }
 
   /// The user closed a pane's tab, so the pane closes too, unless the mods already closed it.
   func closePane(_ address: ModAddress) {
-    if surface?.pane(address.pane) != nil { surface?.close(address.pane) }
+    if contains(address) { surface?.close(address.pane) }
   }
 
   func close(for id: String? = nil) {

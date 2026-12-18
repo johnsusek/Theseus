@@ -15,7 +15,7 @@ public struct ModAddress: Equatable, Sendable {
   public init?(_ address: String) {
     guard let components = URLComponents(string: address), components.scheme == Self.scheme, let plugin = components.percentEncodedHost?.removingPercentEncoding else { return nil }
 
-    let pane = String(components.path.dropFirst()).removingPercentEncoding ?? ""
+    let pane = String(components.path.dropFirst())
     guard !pane.isEmpty else { return nil }
 
     self.plugin = plugin

@@ -30,7 +30,13 @@ public final class ModSurface {
   @ObservationIgnored private var rendering: Set<String> = []
   @ObservationIgnored private var rerender: Set<String> = []
   /// Text typed since the last `change` went out, by pane and key, and the task that sends it.
-  @ObservationIgnored private var changes: [String: (paneId: String, key: String, value: String)] = [:]
+  private struct Field: Hashable {
+    let paneId: String
+    let key: String
+  }
+
+  @ObservationIgnored private var changes: [Field: String] = [:]
+  @ObservationIgnored private var inputSender: Task<Void, Never>?
   @ObservationIgnored private var changeSender: Task<Void, Never>?
   @ObservationIgnored private var lastChangeSent = ContinuousClock.now - .seconds(1)
 
@@ -135,14 +141,18 @@ public final class ModSurface {
 
   /// Typing sends `change` at most every 150 ms, with the newest text; `submit` sends what is pending first.
   public func input(_ node: ModNode, submit: Bool, value: String, paneId: String) {
-    let key = node.key ?? ""
+    let field = Field(paneId: paneId, key: node.key ?? "")
 
-    guard !submit else {
-      changes["\(paneId)/\(key)"] = nil
+    if submit {
+      if let pending = changes.removeValue(forKey: field) {
+        lastChangeSent = .now
+        sendInput(node, kind: "change", value: pending, paneId: paneId)
+      }
+
       return sendInput(node, kind: "submit", value: value, paneId: paneId)
     }
 
-    changes["\(paneId)/\(key)"] = (paneId, key, value)
+    changes[field] = value
     guard changeSender == nil else { return }
 
     changeSender = Task {
@@ -155,14 +165,14 @@ public final class ModSurface {
 
       changeSender = nil
       lastChangeSent = .now
-      let pending = changes.values
+      let pending = changes
       changes = [:]
 
       // The handle of the tree on screen, since a render after the typing started gave the field a new one.
-      for change in pending {
-        guard case .tree(let tree) = drawings[change.paneId], let node = tree.first(key: change.key) else { continue }
+      for (field, value) in pending {
+        guard case .tree(let tree) = drawings[field.paneId], let node = tree.first(key: field.key) else { continue }
 
-        sendInput(node, kind: "change", value: change.value, paneId: change.paneId)
+        sendInput(node, kind: "change", value: value, paneId: field.paneId)
       }
     }
   }
@@ -183,14 +193,23 @@ public final class ModSurface {
   public func show(_ paneId: String) { send("ui_pane_show", ["id": .string(paneId)]) }
 
   private func sendInput(_ node: ModNode, kind: String, value: String, paneId: String) {
-    guard let press = node.press else { return }
+    guard isAttached, let press = node.press else { return }
 
     var fields = fields(press, key: node.key)
     fields["kind"] = .string(kind)
     fields["value"] = .string(value)
     fields["component"] = "Pane"
     fields["instance_id"] = .string(paneId)
-    send("ui_input", fields)
+    let previous = inputSender
+    inputSender = Task {
+      await previous?.value
+
+      do {
+        _ = try await request("ui_input", fields)
+      } catch {
+        report("Mod request ui_input failed: \(error.localizedDescription)")
+      }
+    }
   }
 
   private func fields(_ press: ModNode.Press, key: String?) -> [String: JSONValue] {

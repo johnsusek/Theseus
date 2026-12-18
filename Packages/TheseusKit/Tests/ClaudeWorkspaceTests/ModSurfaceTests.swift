@@ -96,6 +96,34 @@ struct ModSurfaceTests {
     #expect(fake.sent.last?.1["key"]?.string == "inc")
   }
 
+  @Test func submitFlushesOnlyThePendingChange() async throws {
+    let fake = Fake()
+    let drawing = try json(tree)
+    fake.reply = { subtype in subtype == "ui_render" ? drawing : [:] }
+    let surface = surface(fake)
+    let input = try #require(try root().first(key: "name"))
+
+    await surface.attach()
+    surface.mount("demo", viewport: ModViewport(columns: 60, rows: 20))
+    await settle()
+    surface.input(input, submit: false, value: "Sam", paneId: "demo")
+
+    let deadline = ContinuousClock.now + .seconds(2)
+    while !fake.sent.contains(where: { $0.0 == "ui_input" }), ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(1))
+    }
+
+    surface.input(input, submit: false, value: "Samuel", paneId: "demo")
+    surface.input(input, submit: true, value: "Samuel", paneId: "demo")
+    try await Task.sleep(for: .milliseconds(200))
+    surface.input(input, submit: true, value: "Samuel", paneId: "demo")
+    await settle()
+
+    let inputs = fake.sent.filter { $0.0 == "ui_input" }.map(\.1)
+    #expect(inputs.compactMap { $0["kind"]?.string } == ["change", "change", "submit", "submit"])
+    #expect(inputs.compactMap { $0["value"]?.string } == ["Sam", "Samuel", "Samuel", "Samuel"])
+  }
+
   @Test func failedAttachStaysInert() async {
     let fake = Fake()
     fake.reply = { _ in throw CancellationError() }

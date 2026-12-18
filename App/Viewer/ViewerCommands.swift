@@ -79,10 +79,10 @@ extension Viewer: NSMenuItemValidation {
   }
 
   /// The page showing can go back, or its tab took the start page's place.
-  var canGoBack: Bool { shownPage?.webView.canGoBack == true || selectedId.map(tabs.fromHome.contains) == true }
+  var canGoBack: Bool { isVisible && (shownPage?.webView.canGoBack == true || selectedId.map(tabs.fromHome.contains) == true) }
 
   /// The page showing can go forward, or the start page can open again the tab Back left.
-  var canGoForward: Bool { shownPage?.webView.canGoForward == true || (tabs.isHomeSelected && tabs.homeForward != nil) }
+  var canGoForward: Bool { isVisible && (shownPage?.webView.canGoForward == true || (tabs.isHomeSelected && tabs.homeForward != nil)) }
 
   /// Follows a two-finger swipe to and from the start page, with what shows sliding over it. A page's own history leaves the swipe
   /// to its web view.
@@ -117,6 +117,8 @@ extension Viewer: NSMenuItemValidation {
   }
 
   @objc func viewerBack(_ sender: Any?) {
+    guard canGoBack else { return }
+
     if let webView = shownPage?.webView, webView.canGoBack {
       webView.goBack()
       return
@@ -133,6 +135,8 @@ extension Viewer: NSMenuItemValidation {
   }
 
   @objc func viewerForward(_ sender: Any?) {
+    guard canGoForward else { return }
+
     if let webView = shownPage?.webView, webView.canGoForward {
       webView.goForward()
       return
@@ -143,15 +147,11 @@ extension Viewer: NSMenuItemValidation {
 
   /// Reloads the page or file showing, or stops a page while it loads.
   @objc func reloadViewerPage(_ sender: Any?) {
-    if isVisible, let selected, selected.kind == .file { return reload(selected.id) }
+    guard isVisible, let selected, supportsReload(selected) else { return }
 
-    guard let webView = shownPage?.webView else {
-      if let selected, selected.kind == .page { present(selected.id) }
+    if let webView = shownPage?.webView, webView.isLoading { return webView.stopLoading() }
 
-      return
-    }
-
-    if webView.isLoading { webView.stopLoading() } else { webView.reload() }
+    reload(selected.id)
   }
 
   private var canSaveViewerFile: Bool {
@@ -325,7 +325,7 @@ extension Viewer: NSMenuItemValidation {
       }
 
       menuItem.title = String(localized: shownPage?.webView.isLoading == true ? .menuViewerStopLoading : .menuViewerReloadPage)
-      return selected?.kind == .page && shownExtension == nil
+      return isVisible && selected.map(supportsReload) == true
     case #selector(saveViewerFile(_:)):
       return canSaveViewerFile
     case #selector(copyItemAddress(_:)):
