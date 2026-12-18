@@ -354,8 +354,14 @@ enum Markdown {
     let hasButtons = width.isFinite && symbol == nil && hasButtons
     let trailing = hasButtons ? TranscriptStyle.codeButtonsWidth(language: language) : symbol.flatMap(Decoration.image)?.size.width
     let room = trailing.map { $0 + 16 } ?? 0
-    let widest = max(colored.map { ceil($0.size().width) }.max() ?? 0, ceil(colored[0].size().width) + room)
-    let right = width.isFinite && symbol == nil ? max(right, width - left - widest - 2 * Decoration.codeInset - 1) : right
+    var right = right
+
+    if width.isFinite && symbol == nil {
+      let firstWidth = ceil(colored[0].size().width) + room
+      let widest = colored.dropFirst().reduce(firstWidth) { max($0, ceil($1.size().width)) }
+      right = max(right, width - left - widest - 2 * Decoration.codeInset - 1)
+    }
+
     let block = CodeBlockValue(code: source, language: language)
 
     return colored.enumerated().map { index, content in
