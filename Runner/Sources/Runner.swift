@@ -10,8 +10,13 @@ final class Runner {
   static let shared = Runner()
 
   private(set) var extensions: [String: RunningExtension] = [:]
-  @ObservationIgnored private var contexts: [String: TheseusContext] = [:]
-  /// The connection from Theseus, which takes what extensions log.
+  /// Each extension's context in each window, by folder then window id. Contexts last across builds.
+  @ObservationIgnored private var contexts: [String: [String: TheseusContext]] = [:]
+  /// Each extension's data files, by folder, which arrive before its first build loads.
+  @ObservationIgnored private var files: [String: ExtensionData] = [:]
+  /// The windows Theseus has sent, by id.
+  @ObservationIgnored private var windows: [String: ExtensionWindow] = [:]
+  /// The connection from Theseus, which takes what extensions log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
 
   func load(folder: String, dylib: String, symbol: String, generation: Int) throws -> RunnerContents {
@@ -22,23 +27,61 @@ final class Runner {
     let main = Unmanaged<ExtensionBox>.fromOpaque(make()).takeRetainedValue().type.init()
     let tabs = main.viewerTabs
 
-    extensions[folder] = RunningExtension(tabs: tabs, context: context(for: folder), generation: generation)
+    stopTasks(folder)
+    extensions[folder] = RunningExtension(tabs: tabs, generation: generation)
     return RunnerContents(name: main.name, tabs: tabs.map { RunnerContents.Tab(id: $0.id, title: $0.title, systemImage: $0.systemImage) }, image: Self.imageUUID(of: entry)?.uuidString)
   }
 
-  /// The folder's context, made on first use, which lasts across builds. A native artifact's files arrive before its first build loads.
-  func context(for folder: String) -> TheseusContext {
-    if let context = contexts[folder] { return context }
+  /// The extension's context in a window, made on first use.
+  func context(for folder: String, window id: String) -> TheseusContext {
+    if let context = contexts[folder]?[id] { return context }
 
-    let context = TheseusContext(host: ContextHost(folder: folder))
+    let context = TheseusContext(host: ContextHost(folder: folder, window: id), data: data(for: folder), window: window(id))
 
-    contexts[folder] = context
+    contexts[folder, default: [:]][id] = context
     return context
   }
 
-  func setFiles(_ data: Data, for folder: String) throws {
-    let snapshot = try JSONDecoder().decode(RunnerFiles.self, from: data)
-    context(for: folder).setFiles(snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure, revision: snapshot.revision)
+  func data(for folder: String) -> ExtensionData {
+    if let data = files[folder] { return data }
+
+    let data = ExtensionData(host: ContextHost(folder: folder, window: nil))
+
+    files[folder] = data
+    return data
+  }
+
+  private func window(_ id: String) -> ExtensionWindow {
+    if let window = windows[id] { return window }
+
+    let window = ExtensionWindow()
+
+    windows[id] = window
+    return window
+  }
+
+  func setFiles(_ encoded: Data, for folder: String) throws {
+    let snapshot = try JSONDecoder().decode(RunnerFiles.self, from: encoded)
+    data(for: folder).setFiles(snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure, revision: snapshot.revision)
+  }
+
+  /// Takes a window's new state, or with nil, ends its event streams and tasks and forgets it.
+  func setWindow(_ id: String, _ snapshot: WindowSnapshot?) {
+    guard let snapshot else {
+      windows.removeValue(forKey: id)?.close()
+
+      for folder in contexts.keys {
+        contexts[folder]?.removeValue(forKey: id)?.cancelTasks()
+      }
+
+      return
+    }
+
+    window(id).update(snapshot)
+  }
+
+  func stopTasks(_ folder: String) {
+    for context in contexts[folder, default: [:]].values { context.cancelTasks() }
   }
 
   /// The Mach-O UUID of the image holding `symbol`.
@@ -61,10 +104,9 @@ final class Runner {
   }
 }
 
-/// One extension's newest build as its tabs show it. The context lasts across builds.
+/// One extension's newest build as its tabs show it.
 struct RunningExtension {
   let tabs: [ViewerTab]
-  let context: TheseusContext
   let generation: Int
 }
 
@@ -73,30 +115,50 @@ struct RunnerFailure: LocalizedError, CustomStringConvertible {
   var errorDescription: String? { description }
 }
 
-/// Sends what an extension logs to Theseus.
+/// Sends what an extension logs, writes and asks for to Theseus. Data files have no window, so their host has none.
 @MainActor
 final class ContextHost: ExtensionHost {
   private let folder: String
+  private let window: String?
 
-  init(folder: String) { self.folder = folder }
+  init(folder: String, window: String?) {
+    self.folder = folder
+    self.window = window
+  }
 
   private var proxy: ExtensionRunnerHostProtocol? { Runner.shared.host?.remoteObjectProxy as? ExtensionRunnerHostProtocol }
 
   func log(_ line: String) { proxy?.log(folder: folder, line: line) }
 
   func write(_ name: String, _ data: Data, replacing expected: Data?) async throws {
-    let (snapshot, failure): (Data?, String?) = try await withCheckedThrowingContinuation { continuation in
-      let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerHostProtocol
-      guard let proxy else { return continuation.resume(throwing: RunnerFailure(description: "Theseus is disconnected.")) }
-
-      proxy.write(folder: folder, name: name, data: data, replacing: expected) { snapshot, failure in
-        continuation.resume(returning: (snapshot, failure))
-      }
-    }
+    // A failed save still sends the files as they are on disk.
+    let (snapshot, failure) = try await call { proxy, reply in proxy.write(folder: folder, name: name, data: data, replacing: expected, reply: reply) }
 
     if let snapshot { try Runner.shared.setFiles(snapshot, for: folder) }
     if let failure { throw RunnerFailure(description: failure) }
     guard snapshot != nil else { throw RunnerFailure(description: "Theseus did not confirm the save.") }
+  }
+
+  func request(_ request: ContextRequest) async throws -> Data {
+    guard let window else { throw RunnerFailure(description: "This context has no window.") }
+
+    let encoded = try JSONEncoder().encode(request)
+    let (reply, failure) = try await call { proxy, reply in proxy.request(folder: folder, window: window, request: encoded, reply: reply) }
+
+    if let failure { throw RunnerFailure(description: failure) }
+    guard let reply else { throw RunnerFailure(description: "Theseus did not reply.") }
+
+    return reply
+  }
+
+  /// Makes one call that Theseus answers with data, why it failed, or both. NSXPC calls exactly one of the reply and the error handler.
+  private func call(_ send: (ExtensionRunnerHostProtocol, @escaping @Sendable (Data?, String?) -> Void) -> Void) async throws -> (Data?, String?) {
+    try await withCheckedThrowingContinuation { continuation in
+      let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerHostProtocol
+      guard let proxy else { return continuation.resume(throwing: RunnerFailure(description: "Theseus is disconnected.")) }
+
+      send(proxy) { data, failure in continuation.resume(returning: (data, failure)) }
+    }
   }
 }
 
@@ -119,8 +181,22 @@ final class RunnerService: NSObject, ExtensionRunnerProtocol {
       do {
         try Runner.shared.setFiles(files, for: folder)
       } catch {
-        Runner.shared.context(for: folder).log("Theseus sent data files that do not decode: \(error)")
+        ContextHost(folder: folder, window: nil).log("Theseus sent data files that do not decode: \(error)")
       }
     }
+  }
+
+  func setWindow(id: String, snapshot: Data?) {
+    Task { @MainActor in
+      do {
+        Runner.shared.setWindow(id, try snapshot.map { try JSONDecoder().decode(WindowSnapshot.self, from: $0) })
+      } catch {
+        NSLog("Theseus sent a window that does not decode: %@", String(describing: error))
+      }
+    }
+  }
+
+  func stopTasks(folder: String) {
+    Task { @MainActor in Runner.shared.stopTasks(folder) }
   }
 }

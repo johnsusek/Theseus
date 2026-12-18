@@ -8,10 +8,12 @@ import TheseusCore
 final class ExtensionLoader {
   @ObservationIgnored private let builds: ExtensionBuilds
   @ObservationIgnored private let decisions = ExtensionDecisions(store: ExtensionStore(folder: appFolder))
-  @ObservationIgnored private lazy var runner = ExtensionRunner(onLog: { [unowned self] folder, line in extensions[folder]?.print(line) }, onWrite: { [unowned self] folder, name, data, expected in write(folder, name, data, expected) }, onExit: { [unowned self] in runnerExited() })
-  /// Native artifacts by folder path, each with the data files the runner last got, and the watch that sends it changed ones. They
-  /// need no approval, since the runner keeps them from the user's files and the network.
-  @ObservationIgnored private var artifacts: [String: (snapshot: ArtifactRoutes.Snapshot, revision: Int, watch: Task<Void, Never>)] = [:]
+  @ObservationIgnored private lazy var runner = ExtensionRunner(onLog: { [unowned self] folder, line in extensions[folder]?.print(line) }, onWrite: { [unowned self] folder, name, data, expected in write(folder, name, data, expected) }, onRequest: { [unowned self] folder, window, request in try await answer(folder: folder, windowId: window, request: request) }, onConnect: { [unowned self] in resendWindows() }, onExit: { [unowned self] in runnerExited() })
+  /// Started extensions and native artifacts by folder path, each with the data files the runner last got, and the watch that sends
+  /// it changed ones. An extension's data files are in its `data/` folder, a native artifact's at the top of its folder.
+  @ObservationIgnored private var stores: [String: (snapshot: ArtifactRoutes.Snapshot, revision: Int, watch: Task<Void, Never>)] = [:]
+  /// The windows whose state the runner mirrors for extensions' contexts.
+  @ObservationIgnored var mirrors: [ExtensionWindowMirror] = []
   /// Native artifacts whose code crashed the runner. Each stays stopped until the user or Claude restarts it.
   @ObservationIgnored private var crashedArtifacts: Set<String> = []
   /// Every extension met in this launch, by folder path; only approved ones build.
@@ -74,12 +76,21 @@ final class ExtensionLoader {
   /// The extension folders a project window loads: its project's, then the app-wide ones.
   private static func scope(_ project: URL) -> [URL] { ExtensionSources.folders(in: projectFolder(project)) + ExtensionSources.folders(in: appFolder) }
 
+  /// A native artifact needs no approval, since the runner keeps it from the user's files and the network.
   func approval(of folder: URL) -> ExtensionApproval {
     let path = folder.standardizedFileURL.path
-    guard artifacts[path] != nil else { return decisions.approval(of: folder) }
+    guard isArtifact(path) else { return decisions.approval(of: folder) }
 
     return crashedArtifacts.contains(path) ? .crashed : .on
   }
+
+  private func isArtifact(_ path: String) -> Bool { extensions[path]?.build.kind == .artifact }
+
+  func loadedExtension(at path: String) -> LoadedExtension? { extensions[path] }
+
+  var runnerIsConnected: Bool { runner.isConnected }
+
+  func sendWindow(_ id: String, _ snapshot: Data?) { runner.setWindow(id: id, snapshot: snapshot) }
 
   /// The name `Main` gave when the extension last loaded, or its folder's before it ever has.
   func name(of folder: URL) -> String { decisions.registry.extensions[folder.standardizedFileURL.path]?.name ?? folder.lastPathComponent }
@@ -105,12 +116,8 @@ final class ExtensionLoader {
     if let loaded = extensions[path] { return loaded }
 
     let loaded = LoadedExtension(build: builds.build(for: folder, kind: .artifact))
-    let watch = Task { [weak self] in
-      for await _ in treeChanges(in: folder) { self?.sendFiles(path) }
-    }
 
     extensions[path] = loaded
-    artifacts[path] = (.init(), 0, watch)
     return start(loaded)
   }
 
@@ -124,6 +131,17 @@ final class ExtensionLoader {
 
   @discardableResult
   private func start(_ loaded: LoadedExtension) -> LoadedExtension {
+    let path = loaded.folder.path
+
+    if stores[path] == nil {
+      let folder = Self.dataFolder(of: loaded)
+      let watch = Task { [weak self] in
+        for await _ in treeChanges(in: loaded.folder, matching: folder) { self?.sendFiles(path) }
+      }
+
+      stores[path] = (.init(), 0, watch)
+    }
+
     loaded.build.observe(self) { [weak self, weak loaded] in
       guard let self, let loaded else { return }
 
@@ -248,15 +266,21 @@ final class ExtensionLoader {
 
   // MARK: Artifact data
 
-  private func refreshFiles(_ path: String, always: Bool = false) -> RunnerFiles? {
-    guard let current = artifacts[path], let loaded = extensions[path] else { return nil }
+  /// Where an extension keeps its stored values, which it may not have made yet: `data/`, or a native artifact's own folder.
+  private static func dataFolder(of loaded: LoadedExtension) -> URL {
+    loaded.build.kind == .artifact ? loaded.folder : loaded.folder.appending(path: "data", directoryHint: .isDirectory)
+  }
 
-    let snapshot = ArtifactRoutes.dataFiles(in: loaded.folder, keeping: current.snapshot)
+  private func refreshFiles(_ path: String, always: Bool = false) -> RunnerFiles? {
+    guard let current = stores[path], let loaded = extensions[path] else { return nil }
+
+    let folder = Self.dataFolder(of: loaded)
+    let snapshot = loaded.build.kind == .extension && !FileManager.default.fileExists(atPath: folder.path) ? ArtifactRoutes.Snapshot() : ArtifactRoutes.dataFiles(in: folder, keeping: current.snapshot)
     let changed = snapshot != current.snapshot
     guard always || changed else { return nil }
 
     let revision = current.revision + (changed ? 1 : 0)
-    artifacts[path] = (snapshot, revision, current.watch)
+    stores[path] = (snapshot, revision, current.watch)
     return RunnerFiles(revision: revision, files: snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure)
   }
 
@@ -267,14 +291,17 @@ final class ExtensionLoader {
   }
 
   private func write(_ path: String, _ name: String, _ data: Data, _ expected: Data?) -> (Data?, String?) {
-    guard artifacts[path] != nil, let loaded = extensions[path], approval(of: loaded.folder) == .on else {
-      return (nil, "This native artifact is stopped.")
+    guard stores[path] != nil, let loaded = extensions[path], approval(of: loaded.folder) == .on else {
+      return (nil, "This \(extensions[path]?.noun ?? "extension") is stopped.")
     }
 
     var failure: String?
 
     do {
-      try ArtifactRoutes.saveData(name, data, replacing: expected, in: loaded.folder)
+      let folder = Self.dataFolder(of: loaded)
+
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try ArtifactRoutes.saveData(name, data, replacing: expected, in: folder)
     } catch {
       failure = "\(name) not written: \(error.localizedDescription)"
       if let failure { loaded.print(failure) }
@@ -308,6 +335,7 @@ final class ExtensionLoader {
 
   func closeWindow(_ window: ProjectWindowController) {
     windows.removeAll { $0 === window }
+    forgetWindow(window)
     revision += 1
   }
 
@@ -419,6 +447,7 @@ final class ExtensionLoader {
   private func stop(_ path: String) {
     if let loaded = extensions[path] {
       loaded.build.stopObserving(self)
+      runner.stopTasks(folder: loaded.folder)
       loaded.announce()
     }
 
@@ -543,7 +572,7 @@ final class ExtensionLoader {
 
   private func markCrashed(_ path: String) {
     // A native artifact's tab says it crashed and offers to restart it, with no sheet.
-    if artifacts[path] != nil {
+    if isArtifact(path) {
       crashedArtifacts.insert(path)
       extensions[path]?.announce()
       revision += 1

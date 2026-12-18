@@ -102,7 +102,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
-    show(RunnerScene(folder: loaded.folder.path, tab: tab))
+    show(RunnerScene(folder: loaded.folder.path, tab: tab, window: loader.windowId(for: viewer.conversation.host)))
   }
 
   /// Points the host at a scene. ExtensionKit takes a new configuration only outside its own callbacks, so it waits a turn.

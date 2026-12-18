@@ -33,38 +33,15 @@ public struct ArtifactFile<Value: Codable>: DynamicProperty {
   }
 
   public var wrappedValue: Value {
-    get { Self.read(name, initial, from: theseus) }
-    nonmutating set { Self.write(newValue, name, to: theseus) }
+    get { theseus.data.value(name, initial: initial) }
+    nonmutating set { theseus.data.set(newValue, name) }
   }
 
   public var projectedValue: Binding<Value> {
-    let theseus = theseus
+    let data = theseus.data
     let name = name
     let initial = initial
 
-    return Binding(get: { Self.read(name, initial, from: theseus) }, set: { Self.write($0, name, to: theseus) })
-  }
-
-  private static func read(_ name: String, _ initial: Value, from theseus: TheseusContext) -> Value {
-    guard let data = theseus.data(named: name) else { return initial }
-
-    do {
-      return try JSONDecoder().decode(Value.self, from: data)
-    } catch {
-      theseus.log("\(name) does not decode as \(Value.self), so it reads as the initial value: \(error)")
-      return initial
-    }
-  }
-
-  private static func write(_ value: Value, _ name: String, to theseus: TheseusContext) {
-    let encoder = JSONEncoder()
-
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-
-    do {
-      theseus.write(name, try encoder.encode(value))
-    } catch {
-      theseus.log("\(name) not written: \(error)")
-    }
+    return Binding(get: { data.value(name, initial: initial) }, set: { data.set($0, name) })
   }
 }

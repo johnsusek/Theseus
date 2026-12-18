@@ -20,12 +20,30 @@ final class ExtensionRunner {
   private var token: UUID?
   private let onLog: @MainActor (String, String) -> Void
   private let onWrite: @MainActor (String, String, Data, Data?) -> (Data?, String?)
+  private let onRequest: @MainActor (String, String, Data) async throws -> Data
+  private let onConnect: () -> Void
   private let onExit: () -> Void
 
-  init(onLog: @escaping @MainActor (_ folder: String, _ line: String) -> Void, onWrite: @escaping @MainActor (_ folder: String, _ name: String, _ data: Data, _ expected: Data?) -> (Data?, String?), onExit: @escaping () -> Void) {
+  /// `onRequest` answers a context's request from an extension's view in a window; `onConnect` runs once a new runner is connected,
+  /// before any build loads in it.
+  init(onLog: @escaping @MainActor (_ folder: String, _ line: String) -> Void, onWrite: @escaping @MainActor (_ folder: String, _ name: String, _ data: Data, _ expected: Data?) -> (Data?, String?), onRequest: @escaping @MainActor (_ folder: String, _ window: String, _ request: Data) async throws -> Data, onConnect: @escaping () -> Void, onExit: @escaping () -> Void) {
     self.onLog = onLog
     self.onWrite = onWrite
+    self.onRequest = onRequest
+    self.onConnect = onConnect
     self.onExit = onExit
+  }
+
+  var isConnected: Bool { connection != nil }
+
+  /// Sends a window's state, or nil once it closed. Nothing is sent while the runner is not running; `onConnect` sends every window
+  /// again to the next one.
+  func setWindow(id: String, snapshot: Data?) {
+    (connection?.remoteObjectProxy as? ExtensionRunnerProtocol)?.setWindow(id: id, snapshot: snapshot)
+  }
+
+  func stopTasks(folder: URL) {
+    (connection?.remoteObjectProxy as? ExtensionRunnerProtocol)?.stopTasks(folder: folder.path)
   }
 
   /// Hands a native artifact its data files. Nothing is sent while the runner is not running; the loader sends them again before a
@@ -99,6 +117,7 @@ final class ExtensionRunner {
     let connection = try process.makeXPCConnection()
     let onLog = onLog
     let onWrite = onWrite
+    let onRequest = onRequest
 
     connection.remoteObjectInterface = NSXPCInterface(with: ExtensionRunnerProtocol.self)
     connection.exportedInterface = NSXPCInterface(with: ExtensionRunnerHostProtocol.self)
@@ -109,10 +128,21 @@ final class ExtensionRunner {
         let (snapshot, failure) = onWrite(folder, name, data, expected)
         reply(snapshot, failure)
       }
+    }, onRequest: { [weak self] folder, window, request, reply in
+      Task { @MainActor in
+        guard self?.token == token else { return reply(nil, "The extension runner has stopped.") }
+
+        do {
+          reply(try await onRequest(folder, window, request), nil)
+        } catch {
+          reply(nil, error.localizedDescription)
+        }
+      }
     })
     connection.resume()
     self.process = process
     self.connection = connection
+    onConnect()
   }
 
   private func findIdentity() async throws -> AppExtensionIdentity {
@@ -146,19 +176,27 @@ final class ExtensionRunner {
   }
 }
 
-/// Takes what extensions log and the data files native artifacts write, which arrive off the main thread.
+/// Takes what extensions log, the data files they write and their contexts' requests, which arrive off the main thread.
 private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
-  private let onLog: @Sendable (String, String) -> Void
-  private let onWrite: @Sendable (String, String, Data, Data?, @escaping @Sendable (Data?, String?) -> Void) -> Void
+  typealias Reply = @Sendable (Data?, String?) -> Void
 
-  init(onLog: @escaping @Sendable (String, String) -> Void, onWrite: @escaping @Sendable (String, String, Data, Data?, @escaping @Sendable (Data?, String?) -> Void) -> Void) {
+  private let onLog: @Sendable (String, String) -> Void
+  private let onWrite: @Sendable (String, String, Data, Data?, @escaping Reply) -> Void
+  private let onRequest: @Sendable (String, String, Data, @escaping Reply) -> Void
+
+  init(onLog: @escaping @Sendable (String, String) -> Void, onWrite: @escaping @Sendable (String, String, Data, Data?, @escaping Reply) -> Void, onRequest: @escaping @Sendable (String, String, Data, @escaping Reply) -> Void) {
     self.onLog = onLog
     self.onWrite = onWrite
+    self.onRequest = onRequest
   }
 
   func log(folder: String, line: String) { onLog(folder, line) }
 
   func write(folder: String, name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
     onWrite(folder, name, data, expected, reply)
+  }
+
+  func request(folder: String, window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    onRequest(folder, window, request, reply)
   }
 }
