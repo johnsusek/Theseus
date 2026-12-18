@@ -36,6 +36,8 @@ public final class LiveSession {
   /// Protocol errors and requests the engine could not serve.
   public private(set) var issues: [String] = []
   public private(set) var exit: ProcessExit?
+  /// The panes mods open in this session. Made with the process, because the CLI sends the first roster before `initialize` returns.
+  public let mods: ModSurface
 
   public var isRunning: Bool { exit == nil }
 
@@ -70,6 +72,7 @@ public final class LiveSession {
       guard let live = await owner.live else { return .deny(message: "The session closed.") }
       return await live.ask(request)
     }, hostServers: hostServers)
+    mods = ModSurface(request: { [engine] subtype, fields in try await engine.request(subtype, fields) }, report: { issue in owner.live?.issues.append(issue) })
     owner.live = self
     eventLoop = Task { [weak self, events = engine.events] in
       for await event in events { self?.handle(event) }
@@ -96,6 +99,7 @@ public final class LiveSession {
     await readApplied()
     Task { await readContextUsage() }
     Task { await readPlanUsage() }
+    Task { await mods.attach() }
   }
 
   /// `value` is one of `initializeInfo.models`. It applies from the next request, also mid-turn.
@@ -274,6 +278,9 @@ public final class LiveSession {
         applyStreaming(message)
         return
       }
+
+      // The mod surface's pushes are not part of the conversation, and the CLI does not save them.
+      if case .system(let subtype) = message.kind, subtype.hasPrefix("ui_") { return mods.handle(subtype, message.raw) }
 
       session?.transcript.apply(message)
       taskList.apply(message)

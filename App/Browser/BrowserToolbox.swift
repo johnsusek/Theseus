@@ -45,6 +45,10 @@ final class BrowserToolbox {
       return try await page.run(tool, input)
     }
 
+    if BrowserTools.tabTools.contains(tool), tool != .navigate, tabId == nil, viewer.shownMod != nil {
+      throw ToolFailure("The tab in front is a mod's pane, which the browser tools can't reach in this version.")
+    }
+
     switch tool {
     case .previewStart:
       return try await startPreview(input, in: conversation, servers: app.previewServers)

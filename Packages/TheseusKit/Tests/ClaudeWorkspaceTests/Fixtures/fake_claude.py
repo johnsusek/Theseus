@@ -102,6 +102,8 @@ def control(request_id, request):
   elif subtype == "set_prompt_suggestions_paused":
     state["suggestionsPaused"] = request["paused"]
     success(request_id, {})
+  elif subtype == "ui_attach":
+    success(request_id, {"surfaces": [request["surface"]]})
   elif subtype in ("stop_task", "update_settings"):
     success(request_id, {"echo": request})
   elif subtype == "get_settings":

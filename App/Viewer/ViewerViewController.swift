@@ -203,6 +203,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
     if let page = viewer.shownExtension { return .extensionTab(page) }
 
+    if let page = viewer.shownMod { return .modPane(page) }
+
     return .cold(selected)
   }
 
@@ -379,6 +381,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       view.window?.makeFirstResponder(page.webView)
     } else if let page = viewer.shownExtension {
       view.window?.makeFirstResponder(page.view.remote)
+    } else if let page = viewer.shownMod {
+      view.window?.makeFirstResponder(page.view)
     } else if viewer.selected?.kind == .file {
       view.window?.makeFirstResponder(content.file.focusView)
     }

@@ -9,6 +9,7 @@ final class ViewerContent: NSView {
     case page(LivePage)
     /// An extension's tab.
     case extensionTab(ExtensionPage)
+    case modPane(ModPanePage)
     /// A page that has gone cold while its Viewer is off screen. It loads again when the Viewer shows.
     case cold(ViewerItem)
     case file(URL)
@@ -67,6 +68,8 @@ final class ViewerContent: NSView {
     for page in pages { fit(page) }
 
     for page in extensionTabs { page.view.frame = belowToolbar }
+
+    for view in subviews where view is ModPaneHostView { view.frame = belowToolbar }
   }
 
   /// A page fills the view and scrolls under the toolbar, or shows its emulated viewport below the toolbar, centered and scaled down
@@ -114,6 +117,9 @@ final class ViewerContent: NSView {
       shown = page.webView
     case .extensionTab(let page):
       shown = page.view
+    case .modPane(let page):
+      shown = page.view
+      page.view.frame = belowToolbar
     case .cold(let item):
       placeholder.show(symbol: "globe", title: item.label, detail: item.address)
     case .file(let url):
@@ -125,6 +131,9 @@ final class ViewerContent: NSView {
     }
 
     for page in extensionTabs where page.view !== shown { page.view.removeFromSuperview() }
+
+    // A pane's view is in the view only while it shows, so a hidden one keeps no size or focus.
+    for view in subviews where view is ModPaneHostView && view !== shown { view.removeFromSuperview() }
 
     if shown.superview !== self { addSubview(shown, positioned: .below, relativeTo: nil) }
 

@@ -67,6 +67,39 @@
         }
       }
     },
+    "mod.unsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This mod uses a %(element)@ element, which Theseus can't draw yet."
+          }
+        }
+      }
+    },
+    "mod.renderFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The mod couldn't draw this pane: %(reason)@"
+          }
+        }
+      }
+    },
+    "mod.notRunning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a message to start the conversation and draw this pane."
+          }
+        }
+      }
+    },
     "card.file.missing": {
       "extractionState": "manual",
       "localizations": {
