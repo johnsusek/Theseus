@@ -2993,6 +2993,17 @@
         }
       }
     },
+    "artifact.menu.showFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Folder"
+          }
+        }
+      }
+    },
     "search.placeholder": {
       "extractionState": "manual",
       "localizations": {

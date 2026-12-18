@@ -81,7 +81,15 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
     guard let artifact = (outline.item(atRow: outline.clickedRow) as? ArtifactRow)?.artifact else { return }
 
-    menu.items = linkMenuItems([link(artifact)])
+    let show = NSMenuItem(title: String(localized: .artifactMenuShowFolder), action: #selector(showFolder(_:)), keyEquivalent: "")
+    show.target = self
+    show.representedObject = artifact.folder
+    menu.items = linkMenuItems([link(artifact)]) + [.separator(), show]
+  }
+
+  @objc private func showFolder(_ sender: NSMenuItem) {
+    guard let folder = sender.representedObject as? URL else { return }
+    (view.window?.windowController as? ProjectWindowController)?.revealInSidebar(folder)
   }
 
   @available(*, unavailable)
