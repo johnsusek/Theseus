@@ -8,8 +8,8 @@ extension TranscriptBuilder {
   /// all. Commands, calls with no result yet, and calls that failed or were refused are left out.
   func buildActivityTurn(_ turn: Turn, context: Context) -> BuiltTurn {
     var built = BuiltTurn()
-    // Calls that returned images fold into one group, with every image in its grid, until a reply or another call comes between them.
-    var images: [Entry] = []
+    // Images calls returned collect into one grid until something the panel shows comes between them.
+    var images: [Thumbnail] = []
     var linked: Set<String> = []
     // The file the last edit changed, the element count after it and the element naming the file, so an edit to the same file with
     // nothing listed between leaves out its name and adds its lines to that element's counts.
@@ -24,23 +24,10 @@ extension TranscriptBuilder {
     }
 
     func flushImages() {
-      guard !images.isEmpty else { return }
+      guard let first = images.first else { return }
 
-      let run = images
+      add { built.elements.append(TranscriptElement(id: "\(first.id)/gallery", kind: .gallery(images))) }
       images = []
-
-      if run.count > 1 { return add { group(run, live: nil, into: &built, context: context) } }
-
-      guard case .tool(let id, let name, let input, let call) = run[0] else { return }
-
-      // The images show under the row, so the call's input stays closed until asked for.
-      var row = row(id: id, name: name, input: input, call: call, context: context)
-      row.isExpanded = row.opens && toggled.contains(id)
-      add { built.elements.append(TranscriptElement(id: id, kind: .tool(row))) }
-
-      let detail = row.isExpanded ? toolDetail(id: id, name: name, input: input, call: call) : []
-
-      if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
     }
 
     func attachments(_ blocks: [ContentBlock], id: String, paths: [String]) {
@@ -61,8 +48,6 @@ extension TranscriptBuilder {
     for (index, item) in turn.items.enumerated() {
       switch item.content {
       case .text(let text):
-        if !text.allSatisfy(\.isWhitespace) { flushImages() }
-
         for url in ViewerItems.linkedFiles(in: text, folder: folder) {
           let path = url.standardizedFileURL.path
           guard context.firstLinks[path] == turn.id, !context.touched.contains(path), !linked.contains(path), fileExists(url) else { continue }
@@ -85,8 +70,6 @@ extension TranscriptBuilder {
         }
         guard call.status == .completed else { break }
 
-        let entry = Entry.tool(id: id, name: call.name, input: call.input, call: call)
-
         if let patch = patchLines(call.output), !patch.isEmpty {
           flushImages()
           let path = toolPath(call.name, input: call.input).map { FilePaths.resolve($0, in: folder).standardizedFileURL }
@@ -105,13 +88,10 @@ extension TranscriptBuilder {
           add { built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page))) }
         } else if call.name == ViewerItems.showFileToolName {
           flushImages()
-          add { single(entry, into: &built, context: context) }
-        } else if !thumbnails(call.result ?? [], id: id).isEmpty {
-          images.append(entry)
-          continue
+          add { single(.tool(id: id, name: call.name, input: call.input, call: call), into: &built, context: context) }
+        } else {
+          images += thumbnails(call.result ?? [], id: id)
         }
-
-        flushImages()
       default:
         break
       }

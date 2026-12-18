@@ -13,10 +13,8 @@ public enum RunningMark {
 public struct TranscriptRenderer {
   /// The text container's width, which decides where prompt bubbles start and how wide tables can be.
   public var columnWidth: CGFloat
-  /// Where the transcript shows. The Activity panel draws the images tool calls returned in a grid under their rows at View > Image Size,
-  /// and ends long diff lines at the column's edge with an ellipsis instead of wrapping them.
+  /// Where the transcript shows. The Activity panel ends long diff lines at the column's edge with an ellipsis instead of wrapping them.
   public var scope = TranscriptScope.conversation
-  private var tiles: Bool { scope == .activity }
   /// Makes the view attachment for a task list or a permission request.
   public var card: (TranscriptElement) -> NSTextAttachment = { _ in NSTextAttachment() }
   /// The moving mark of something running.
@@ -131,8 +129,7 @@ public struct TranscriptRenderer {
 
       content.append(delta(added: group.added, removed: group.removed))
       content.append(chevron(isOpen: group.isExpanded))
-      // An open group's rows show its images, so the group shows them only while closed.
-      return thumbnails(group.isExpanded && tiles ? [] : group.thumbnails, after: content, inset: inset, toggle: group.id)
+      return thumbnails(group.thumbnails, after: content, inset: inset, toggle: group.id)
     case .detail(let blocks):
       return detail(blocks, inset: inset)
     case .shell(let command, let output):
@@ -181,6 +178,8 @@ public struct TranscriptRenderer {
       return [heading(text, date: date, turn: element.turn)]
     case .attachments(let images, let files):
       return [promptAttachments(images, files: files)]
+    case .gallery(let images):
+      return [tileGrid(images, inset: inset)]
     case .tasks, .permission, .nextStep, .footer, .page, .widget, .sendNow:
       return [line(NSAttributedString(attachment: card(element)))]
     }
@@ -377,7 +376,7 @@ public struct TranscriptRenderer {
 
     if row.opens { content.append(chevron(isOpen: row.isExpanded)) }
 
-    fitTarget(content, target: NSRange(location: verbEnd + 1, length: targetEnd - verbEnd - 1), width: columnWidth - inset - 32 - (tiles ? 0 : thumbnailsWidth(min(row.thumbnails.count, 4))))
+    fitTarget(content, target: NSRange(location: verbEnd + 1, length: targetEnd - verbEnd - 1), width: columnWidth - inset - 32 - thumbnailsWidth(min(row.thumbnails.count, 4)))
     var paragraphs = thumbnails(row.thumbnails, after: content, inset: inset, toggle: row.opens ? row.id : row.agent.map { openAgentPrefix + $0 } ?? row.file.map { openFilePrefix + $0 })
     paragraphs[0].base[.fitsColumn] = true
 
@@ -487,12 +486,9 @@ public struct TranscriptRenderer {
     return badge
   }
 
-  /// A row's line with the images its calls returned: up to four small ones at the column's right edge, or with `tiles`, every one in a
-  /// grid under the row.
+  /// A row's line with up to four small images its calls returned, at the column's right edge.
   private func thumbnails(_ thumbnails: [Thumbnail], after content: NSMutableAttributedString, inset: CGFloat, toggle: String?) -> [Paragraph] {
     guard !thumbnails.isEmpty else { return [line(content, indent: inset, toggle: toggle)] }
-
-    guard !tiles else { return [line(content, indent: inset, toggle: toggle), tileGrid(thumbnails, inset: inset)] }
 
     let thumbnails = Array(thumbnails.prefix(4))
     let gap = NSAttributedString(string: " ", attributes: secondary)
@@ -512,7 +508,7 @@ public struct TranscriptRenderer {
     return [paragraph]
   }
 
-  /// Images on lines under a row, from the row's start and wrapping at the column's edge.
+  /// Images on lines from the row's start, wrapping at the column's edge, at View > Image Size.
   private func tileGrid(_ thumbnails: [Thumbnail], inset: CGFloat) -> Paragraph {
     let gap = NSAttributedString(string: " ", attributes: secondary)
     let content = NSMutableAttributedString()

@@ -192,6 +192,8 @@ public struct TranscriptElement: Equatable, Identifiable {
     case heading(String, date: Date?)
     /// The images and files attached to a prompt, without its text.
     case attachments(images: [Thumbnail], files: [URL])
+    /// Images tool calls returned with nothing shown between them, in one grid without their calls' rows.
+    case gallery([Thumbnail])
   }
 
   public let id: String

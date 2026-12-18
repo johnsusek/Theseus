@@ -144,7 +144,7 @@ struct TranscriptActivityTests {
     #expect(shapes(try transcript([pasted, said("The first."), finished()])) == ["heading(Which fits?)", "attachments(+1 images)"])
   }
 
-  @Test func imageCallsInARowFoldIntoAGroupUntilSomethingComesBetween() throws {
+  @Test func imagesCollectIntoOneGridUntilSomethingShownComesBetween() throws {
     let image: JSONValue = ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="]]
 
     func shot(_ id: String) -> [JSONValue] {
@@ -152,19 +152,11 @@ struct TranscriptActivityTests {
       return [call(id, "mcp__burner__shot"), result]
     }
 
-    let transcript = try transcript([prompt("Look")] + shot("s1") + shot("s2") + shot("s3") + [said("Again.")] + shot("s4") + [call("r1", "Read", ["file_path": "/work/app/A.swift"]), returned("r1", "a")] + shot("s5") + shot("s6") + [finished()])
-    var builder = activity()
-    let elements = builder.elements(for: TranscriptInput(transcript: transcript, folder: folder))
+    let edit = [call("e1", "Edit", ["file_path": "/work/app/A.swift"]), returned("e1", "done", output: ["structuredPatch": patch])]
+    let read = [call("r1", "Read", ["file_path": "/work/app/A.swift"]), returned("r1", "a")]
+    let transcript = try transcript([prompt("Look")] + shot("s1") + shot("s2") + [said("Again.")] + shot("s3") + read + shot("s4") + edit + shot("s5") + shot("s6") + [finished()])
 
-    #expect(elements.count == 4)
-    guard elements.count == 4, case .group(let first) = elements[1].kind, case .tool(let lone) = elements[2].kind, case .group(let last) = elements[3].kind else {
-      Issue.record("Expected a heading, a group, a row and a group")
-      return
-    }
-
-    #expect(first.thumbnails.count == 3)
-    #expect(lone.thumbnails.count == 1)
-    #expect(last.thumbnails.count == 2)
+    #expect(shapes(transcript) == ["heading(Look)", "gallery(4)", "detail", "gallery(2)"])
   }
 
   @Test func userCommandsAreListedUnderTheirCommand() throws {
