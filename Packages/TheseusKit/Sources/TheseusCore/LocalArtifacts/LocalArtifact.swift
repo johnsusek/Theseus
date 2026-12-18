@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// A folder on disk shown in the app at `artifact://<id>/`. Its `artifact.webmanifest`, a W3C web app manifest, names it.
-public struct LocalArtifact: Codable, Equatable, Sendable {
+public struct LocalArtifact: Equatable, Sendable {
   public struct Manifest: Codable, Equatable, Sendable {
     public var name: String
   }
@@ -12,6 +12,18 @@ public struct LocalArtifact: Codable, Equatable, Sendable {
 
   public var folder: URL
   public var manifest: Manifest
+  /// Whether the folder holds Swift files and no `index.html`, so it runs as a compiled SwiftUI view rather than a web page.
+  public var isNative: Bool
+
+  public init(folder: URL, manifest: Manifest) {
+    self.folder = folder
+    self.manifest = manifest
+    isNative = Self.isNative(folder)
+  }
+
+  public static func isNative(_ folder: URL) -> Bool {
+    !FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path) && !ExtensionSources.files(in: folder).isEmpty
+  }
 
   /// A hash of the folder's path, so each artifact is its own origin and keeps its address across launches.
   public var id: String { Self.id(for: folder) }
@@ -30,7 +42,7 @@ public struct LocalArtifact: Codable, Equatable, Sendable {
   public static func adopt(_ folder: URL) throws -> LocalArtifact {
     if FileManager.default.fileExists(atPath: manifestFile(in: folder).path) { return try read(folder) }
 
-    guard FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path) else { throw ToolFailure("\(folder.path) has no index.html.") }
+    guard FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path) || isNative(folder) else { throw ToolFailure("\(folder.path) has no index.html and no Swift files.") }
 
     let artifact = LocalArtifact(folder: folder, manifest: Manifest(name: folder.lastPathComponent))
     let encoder = JSONEncoder()

@@ -19,15 +19,23 @@ final class ViewerExtensionPages {
   func activate(_ item: ViewerItem, address: ExtensionAddress) {
     if let page = pages.mostRecent(for: item.id) { return pages.use(page) }
 
-    let app = viewer.conversation.app
     guard let folder = ExtensionLoader.folder(id: address.id, project: viewer.conversation.project) else { return }
 
-    let loaded = app.extensionLoader.load(folder)
+    open(item, loaded: viewer.conversation.app.extensionLoader.load(folder), tab: address.tab, url: address.url)
+  }
 
+  /// Makes a native artifact's tab the most recent, loading the artifact when the tab has no page.
+  func activate(_ item: ViewerItem, artifact: LocalArtifact) {
+    if let page = pages.mostRecent(for: item.id) { return pages.use(page) }
+
+    open(item, loaded: viewer.conversation.app.extensionLoader.loadArtifact(artifact.folder), tab: ExtensionSources.artifactTab, url: artifact.url)
+  }
+
+  private func open(_ item: ViewerItem, loaded: LoadedExtension, tab: String, url: URL) {
     _ = pages.open({ id in
       viewer.prepareToShowPage()
       // Web tabs count from 1 too, and a tool names a tab of either kind by its id.
-      return ExtensionPage(id: "extension-\(id)", itemId: item.id, loaded: loaded, tab: address.tab, viewer: viewer)
+      return ExtensionPage(id: "extension-\(id)", itemId: item.id, loaded: loaded, tab: tab, url: url, viewer: viewer)
     }, attach: viewer.viewController.add)
   }
 

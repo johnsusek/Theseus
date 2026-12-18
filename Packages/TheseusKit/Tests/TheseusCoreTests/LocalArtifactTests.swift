@@ -55,6 +55,29 @@ import Testing
     #expect(status(reply("PUT", "/_data/events", in: folder)) == 405)
   }
 
+  @Test func aSwiftFolderWithoutAPageIsNative() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    #expect(!LocalArtifact.isNative(folder))
+    try Data("struct Main {}".utf8).write(to: folder.appending(path: "Main.swift"))
+    #expect(!LocalArtifact.isNative(folder))
+    try FileManager.default.removeItem(at: folder.appending(path: "index.html"))
+    #expect(LocalArtifact.isNative(folder))
+    #expect(try LocalArtifact.adopt(folder).isNative)
+  }
+
+  @Test func nativeDataFilesAreTopLevelJSON() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    try Data("{}".utf8).write(to: folder.appending(path: "bad name.json"))
+    try ArtifactRoutes.writeData("todo-list.json", Data("[1]".utf8), in: folder)
+    #expect(throws: (any Error).self) { try ArtifactRoutes.writeData("todo.json", Data("[1".utf8), in: folder) }
+    #expect(throws: (any Error).self) { try ArtifactRoutes.writeData("../todo.json", Data("[1]".utf8), in: folder) }
+    #expect(ArtifactRoutes.dataFiles(in: folder) == ["notes.json": Data("{\"a\":1}".utf8), "todo-list.json": Data("[1]".utf8)])
+  }
+
   @Test func adoptWritesAManifestOnce() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }

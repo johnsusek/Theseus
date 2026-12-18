@@ -17,15 +17,32 @@ final class ExtensionRunner {
   private var connection: NSXPCConnection?
   private var starting: Task<Void, Error>?
   private let onLog: @MainActor (String, String) -> Void
+  private let onWrite: @MainActor (String, String, Data) -> Void
   private let onExit: () -> Void
 
-  init(onLog: @escaping @MainActor (_ folder: String, _ line: String) -> Void, onExit: @escaping () -> Void) {
+  init(onLog: @escaping @MainActor (_ folder: String, _ line: String) -> Void, onWrite: @escaping @MainActor (_ folder: String, _ name: String, _ data: Data) -> Void, onExit: @escaping () -> Void) {
     self.onLog = onLog
+    self.onWrite = onWrite
     self.onExit = onExit
   }
 
-  /// Loads a build into the runner, starting the runner first when it is not running.
-  func load(folder: URL, dylib: URL, symbol: String, generation: Int) async throws -> RunnerContents {
+  /// Hands a native artifact its data files. Nothing is sent while the runner is not running; the loader sends them again before a
+  /// build loads in the next one.
+  func setFiles(folder: URL, files: [String: Data]) {
+    let encoded: Data
+
+    do {
+      encoded = try JSONEncoder().encode(files)
+    } catch {
+      return log.error("Artifact data for \(folder.path, privacy: .public) not encoded: \(error.localizedDescription, privacy: .public)")
+    }
+
+    (connection?.remoteObjectProxy as? ExtensionRunnerProtocol)?.setFiles(folder: folder.path, files: encoded)
+  }
+
+  /// Loads a build into the runner, starting the runner first when it is not running. A native artifact's data files go first, so its
+  /// first view reads them.
+  func load(folder: URL, dylib: URL, symbol: String, generation: Int, files: [String: Data]?) async throws -> RunnerContents {
     if connection == nil {
       let task = starting ?? Task { try await start() }
 
@@ -35,6 +52,8 @@ final class ExtensionRunner {
     }
 
     guard let connection else { throw ToolFailure("The extension runner is not running.") }
+
+    if let files { setFiles(folder: folder, files: files) }
 
     return try await withCheckedThrowingContinuation { continuation in
       let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerProtocol
@@ -62,10 +81,11 @@ final class ExtensionRunner {
     let process = try await AppExtensionProcess(configuration: configuration)
     let connection = try process.makeXPCConnection()
     let onLog = onLog
+    let onWrite = onWrite
 
     connection.remoteObjectInterface = NSXPCInterface(with: ExtensionRunnerProtocol.self)
     connection.exportedInterface = NSXPCInterface(with: ExtensionRunnerHostProtocol.self)
-    connection.exportedObject = RunnerHost { folder, line in Task { @MainActor in onLog(folder, line) } }
+    connection.exportedObject = RunnerHost(onLog: { folder, line in Task { @MainActor in onLog(folder, line) } }, onWrite: { folder, name, data in Task { @MainActor in onWrite(folder, name, data) } })
     connection.resume()
     self.process = process
     self.connection = connection
@@ -96,11 +116,17 @@ final class ExtensionRunner {
   }
 }
 
-/// Takes what extensions log, which arrives off the main thread.
+/// Takes what extensions log and the data files native artifacts write, which arrive off the main thread.
 private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
   private let onLog: @Sendable (String, String) -> Void
+  private let onWrite: @Sendable (String, String, Data) -> Void
 
-  init(onLog: @escaping @Sendable (String, String) -> Void) { self.onLog = onLog }
+  init(onLog: @escaping @Sendable (String, String) -> Void, onWrite: @escaping @Sendable (String, String, Data) -> Void) {
+    self.onLog = onLog
+    self.onWrite = onWrite
+  }
 
   func log(folder: String, line: String) { onLog(folder, line) }
+
+  func write(folder: String, name: String, data: Data) { onWrite(folder, name, data) }
 }

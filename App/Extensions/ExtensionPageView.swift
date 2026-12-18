@@ -10,6 +10,8 @@ final class ExtensionPageView: NSView {
     case running
     case errors([CompilerDiagnostic], output: String)
     case stopped(title: String, detail: String)
+    /// A native artifact crashed the runner, and the notice offers to restart it.
+    case crashed(detail: String)
   }
 
   var status = Status.building {
@@ -17,6 +19,7 @@ final class ExtensionPageView: NSView {
   }
   /// Opens a source file at a line of a compiler error.
   var onOpen: (URL, Int?) -> Void = { _, _ in }
+  var onRestart: () -> Void = {}
   var menuItems: () -> [NSMenuItem] = { [] }
   /// ExtensionKit's view of the scene, which takes the keyboard for the extension.
   let remote: NSView
@@ -47,6 +50,7 @@ final class ExtensionPageView: NSView {
     ])
 
     notice.onOpen = { [unowned self] file, line in onOpen(file, line) }
+    notice.onRestart = { [unowned self] in onRestart() }
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
     setAccessibilityLabel(String(localized: .extensionLabel))
@@ -81,6 +85,9 @@ final class ExtensionPageView: NSView {
     case .stopped(let title, let detail):
       spinner.stopAnimation(nil)
       notice.show(title: title, detail: detail)
+    case .crashed(let detail):
+      spinner.stopAnimation(nil)
+      notice.show(title: String(localized: .extensionStateCrashed), detail: detail, restartable: true)
     }
   }
 

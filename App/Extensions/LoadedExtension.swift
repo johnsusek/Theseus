@@ -18,6 +18,8 @@ final class LoadedExtension {
 
   var folder: URL { build.folder }
   var id: String { build.id }
+  /// What tool replies call it.
+  var noun: String { build.kind == .artifact ? "native artifact" : "extension" }
 
   init(build: ExtensionBuild) { self.build = build }
 
@@ -68,13 +70,13 @@ final class LoadedExtension {
 
       return []
     case .failed(let diagnostics, let output):
-      guard contents != nil else { throw ToolFailure("The extension does not build:\n\(output)") }
+      guard contents != nil else { throw ToolFailure("The \(noun) does not build:\n\(output)") }
 
       return diagnostics.filter { $0.severity == .error }
     case .unavailable(let reason):
-      throw ToolFailure("The extension cannot be built: \(reason)")
+      throw ToolFailure("The \(noun) cannot be built: \(reason)")
     case nil:
-      throw ToolFailure("The extension has not been built.")
+      throw ToolFailure("The \(noun) has not been built.")
     }
   }
 

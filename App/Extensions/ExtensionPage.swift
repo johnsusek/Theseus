@@ -2,8 +2,9 @@ import AppKit
 import ExtensionKit
 import TheseusCore
 
-/// An extension's Viewer tab: a scene of the runner showing the tab's view from the newest build loaded there. The view's code runs
-/// in the runner, so a new build replaces it there with no step here. Claude's browser tools call it a tab, as they do a web page.
+/// An extension's Viewer tab, or a native artifact's: a scene of the runner showing the tab's view from the newest build loaded there.
+/// The view's code runs in the runner, so a new build replaces it there with no step here. Claude's browser tools call it a tab, as
+/// they do a web page.
 @MainActor
 final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   let id: String
@@ -12,17 +13,20 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   let loaded: LoadedExtension
   /// The `ViewerTab` this page shows, by its id.
   let tab: String
+  /// The tab's address: `extension://` for an extension, `artifact://` for a native artifact.
+  let url: URL
   let view: ExtensionPageView
   private let host = EXHostViewController()
   private unowned let viewer: Viewer
   /// The scene the host shows or is starting, nil when it shows none.
   private var scene: RunnerScene?
 
-  init(id: String, itemId: String, loaded: LoadedExtension, tab: String, viewer: Viewer) {
+  init(id: String, itemId: String, loaded: LoadedExtension, tab: String, url: URL, viewer: Viewer) {
     self.id = id
     self.itemId = itemId
     self.loaded = loaded
     self.tab = tab
+    self.url = url
     self.viewer = viewer
     view = ExtensionPageView(identifier: "extension-page-\(id)", remote: host.view)
     super.init()
@@ -30,12 +34,11 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     host.delegate = self
     host.placeholderView = NSView()
     view.onOpen = { [weak self] file, line in self?.viewer.show(.file(file, line: line)) }
+    view.onRestart = { [weak viewer] in viewer?.conversation.app.extensionLoader.restartArtifact(loaded.folder) }
     view.menuItems = { [weak self] in self.map { $0.viewer.menuItems(for: $0.itemId) } ?? [] }
     loaded.observe(self) { [weak self] in self?.refresh() }
     refresh()
   }
-
-  var address: ExtensionAddress { ExtensionAddress(id: loaded.id, tab: tab) }
 
   /// Stops following the extension and lets go of the scene, as when the tab closes or goes cold.
   func stop() {
@@ -53,10 +56,10 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     case .on: nil
     }
 
-    // An extension that is not on shows no scene, so none of its code runs for the tab.
+    // An extension that is not on shows no scene, so none of its code runs for the tab. A native artifact is only ever off for a crash.
     if let state {
       show(nil)
-      view.status = .stopped(title: state.title, detail: loaded.folder.path)
+      view.status = loaded.build.kind == .artifact ? .crashed(detail: loaded.folder.path) : .stopped(title: state.title, detail: loaded.folder.path)
       return
     }
 
@@ -113,7 +116,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   func hostViewControllerWillDeactivate(_ viewController: EXHostViewController, error: (any Error)?) {
     guard let error else { return }
 
-    log.error("Extension tab \(self.address.url.absoluteString, privacy: .public) lost its scene: \(error.localizedDescription, privacy: .public)")
+    log.error("Extension tab \(self.url.absoluteString, privacy: .public) lost its scene: \(error.localizedDescription, privacy: .public)")
     scene = nil
   }
 }

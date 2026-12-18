@@ -5,7 +5,9 @@ import TheseusCore
 /// its line, or why nothing can be built or loaded.
 final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
   var onOpen: (URL, Int?) -> Void = { _, _ in }
+  var onRestart: () -> Void = {}
   private let title = NSTextField(labelWithString: "")
+  private let restart = NSButton(title: String(localized: .artifactRestart), target: nil, action: nil)
   private let text = NSTextView()
   private let scroll = NSScrollView()
 
@@ -28,7 +30,14 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
     scroll.drawsBackground = false
     scroll.hasVerticalScroller = true
 
-    let column = NSStackView(views: [title, scroll])
+    restart.target = self
+    restart.action = #selector(restartClicked)
+    restart.isHidden = true
+
+    let heading = NSStackView(views: [title, restart])
+    let column = NSStackView(views: [heading, scroll])
+
+    heading.spacing = 12
 
     column.orientation = .vertical
     column.alignment = .leading
@@ -73,12 +82,16 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
     show(String(localized: .extensionBuildFailed), lines)
   }
 
-  func show(title: String, detail: String) {
-    show(title, NSAttributedString(string: detail, attributes: [.font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]))
+  /// A heading over a detail line, with a Restart button beside the heading when `restartable`.
+  func show(title: String, detail: String, restartable: Bool = false) {
+    show(title, NSAttributedString(string: detail, attributes: [.font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]), restartable: restartable)
   }
 
-  private func show(_ heading: String, _ body: NSAttributedString) {
+  @objc private func restartClicked() { onRestart() }
+
+  private func show(_ heading: String, _ body: NSAttributedString, restartable: Bool = false) {
     title.stringValue = heading
+    restart.isHidden = !restartable
     text.textStorage?.setAttributedString(body)
     isHidden = false
   }

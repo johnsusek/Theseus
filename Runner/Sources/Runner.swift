@@ -10,6 +10,7 @@ final class Runner {
   static let shared = Runner()
 
   private(set) var extensions: [String: RunningExtension] = [:]
+  @ObservationIgnored private var contexts: [String: TheseusContext] = [:]
   /// The connection from Theseus, which takes what extensions log.
   @ObservationIgnored var host: NSXPCConnection?
 
@@ -20,10 +21,19 @@ final class Runner {
     let make = unsafeBitCast(entry, to: (@convention(c) () -> UnsafeMutableRawPointer).self)
     let main = Unmanaged<ExtensionBox>.fromOpaque(make()).takeRetainedValue().type.init()
     let tabs = main.viewerTabs
-    let context = extensions[folder]?.context ?? TheseusContext(host: ContextHost(folder: folder))
 
-    extensions[folder] = RunningExtension(tabs: tabs, context: context, generation: generation)
+    extensions[folder] = RunningExtension(tabs: tabs, context: context(for: folder), generation: generation)
     return RunnerContents(name: main.name, tabs: tabs.map { RunnerContents.Tab(id: $0.id, title: $0.title, systemImage: $0.systemImage) }, image: Self.imageUUID(of: entry)?.uuidString)
+  }
+
+  /// The folder's context, made on first use, which lasts across builds. A native artifact's files arrive before its first build loads.
+  func context(for folder: String) -> TheseusContext {
+    if let context = contexts[folder] { return context }
+
+    let context = TheseusContext(host: ContextHost(folder: folder))
+
+    contexts[folder] = context
+    return context
   }
 
   /// The Mach-O UUID of the image holding `symbol`.
@@ -64,7 +74,11 @@ final class ContextHost: ExtensionHost {
 
   init(folder: String) { self.folder = folder }
 
-  func log(_ line: String) { (Runner.shared.host?.remoteObjectProxy as? ExtensionRunnerHostProtocol)?.log(folder: folder, line: line) }
+  private var proxy: ExtensionRunnerHostProtocol? { Runner.shared.host?.remoteObjectProxy as? ExtensionRunnerHostProtocol }
+
+  func log(_ line: String) { proxy?.log(folder: folder, line: line) }
+
+  func write(_ name: String, _ data: Data) { proxy?.write(folder: folder, name: name, data: data) }
 }
 
 /// Takes Theseus's calls, which arrive off the main thread, onto it.
@@ -75,6 +89,18 @@ final class RunnerService: NSObject, ExtensionRunnerProtocol {
         reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation)), nil)
       } catch {
         reply(nil, String(describing: error))
+      }
+    }
+  }
+
+  func setFiles(folder: String, files: Data) {
+    Task { @MainActor in
+      let context = Runner.shared.context(for: folder)
+
+      do {
+        context.setFiles(try JSONDecoder().decode([String: Data].self, from: files))
+      } catch {
+        context.log("Theseus sent data files that do not decode: \(error)")
       }
     }
   }

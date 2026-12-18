@@ -41,12 +41,51 @@ public enum ArtifactRoutes {
     return .response(status: 200, type: type.hasPrefix("text/") ? type + "; charset=utf-8" : type, body: method == "HEAD" ? Data() : contents)
   }
 
+  /// The JSON file at the top of `folder` that a data name such as `notes.json` names: letters, digits, `_` and `-` before `.json`.
+  public static func dataFile(_ name: String, in folder: URL) -> URL? {
+    guard name.hasSuffix(".json"), name.count > 5, name.dropLast(5).allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }) else { return nil }
+
+    return folder.appending(path: name)
+  }
+
+  /// Every data file at the top of `folder`, by name. One that cannot be read is logged and left out.
+  public static func dataFiles(in folder: URL) -> [String: Data] {
+    let names: [String]
+
+    do {
+      names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+    } catch {
+      log.error("Artifact data not listed in \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return [:]
+    }
+
+    var files: [String: Data] = [:]
+
+    for name in names {
+      guard let file = dataFile(name, in: folder) else { continue }
+
+      do {
+        files[name] = try Data(contentsOf: file)
+      } catch {
+        log.error("Artifact data not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    return files
+  }
+
+  /// Writes a data file after checking its name and that `body` is JSON.
+  public static func writeData(_ name: String, _ body: Data, in folder: URL) throws {
+    guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
+
+    _ = try JSONSerialization.jsonObject(with: body, options: .fragmentsAllowed)
+    try body.write(to: file, options: .atomic)
+  }
+
   private static func data(method: String, name: String, body: Data, folder: URL) -> ArtifactReply {
     if name == "events" { return method == "GET" ? .events : .status(405) }
 
-    guard name.hasSuffix(".json"), name.dropLast(5).allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }), name.count > 5 else { return .status(404) }
-
-    let file = folder.appending(path: name)
+    guard let file = dataFile(name, in: folder) else { return .status(404) }
 
     switch method {
     case "GET":

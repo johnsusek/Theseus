@@ -78,7 +78,7 @@ final class BrowserToolbox {
     case .browserBatch:
       return try await batch(input["actions"]?.array ?? [])
     case .tabsContext:
-      let extensions = viewer.extensionPages.loaded.map { "\($0.id)\($0 === viewer.shownExtension ? " (in front)" : "")  \($0.loaded.contents?.name ?? $0.loaded.id)  \($0.address.url.absoluteString) (extension)" }
+      let extensions = viewer.extensionPages.loaded.map { "\($0.id)\($0 === viewer.shownExtension ? " (in front)" : "")  \($0.loaded.contents?.name ?? $0.loaded.id)  \($0.url.absoluteString) (\($0.loaded.noun))" }
       let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + extensions
       return HostToolResult("The Viewer is \(viewer.isVisible ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case .tabsCreate:

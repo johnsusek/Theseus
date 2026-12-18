@@ -51,8 +51,8 @@ import Testing
     #expect(ViewerItems.pageId(ExtensionAddress(id: "serving scaler", tab: "Other").url) != ViewerItems.pageId(address.url))
   }
 
-  @Test func aFolderWithoutAPageIsNoArtifact() throws {
-    let folder = try folder(["Main.swift": main])
+  @Test func aFolderWithoutAPageOrSwiftIsNoArtifact() throws {
+    let folder = try folder(["README.md": "", "data/Old.swift": ""])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     #expect(throws: ToolFailure.self) { try LocalArtifact.adopt(folder) }
@@ -76,6 +76,28 @@ import Testing
       CompilerDiagnostic(severity: .error, message: "No file declares struct Main: TheseusExtension."),
       CompilerDiagnostic(severity: .error, message: "link command failed with exit code 1")
     ])
+  }
+
+  @Test func anArtifactEntryWrapsMainInOneTab() {
+    let entry = URL(filePath: "/cache/ExtensionEntry.swift")
+    let source = ExtensionSources.entrySource(.artifact)
+
+    #expect(source.contains("ViewerTab(\"\", systemImage: \"\", id: \"main\") { Main() }"))
+    #expect(source.contains("ExtensionBox(ArtifactMain.self)"))
+    #expect(ExtensionSources.entrySource(.extension).contains("ExtensionBox(Main.self)"))
+    #expect(ExtensionSources.diagnostics(in: "/cache/ExtensionEntry.swift:8:5: error: cannot find 'Main' in scope", entry: entry, kind: .artifact) == [
+      CompilerDiagnostic(severity: .error, message: "No file declares struct Main: Artifact.")
+    ])
+  }
+
+  @Test func artifactBuildsAreKeptApartByFolder() {
+    let builds = ExtensionBuilds(sdk: ExtensionSDK(modules: URL(filePath: "/sdk"), frameworks: URL(filePath: "/fw")), directory: FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-ids-\(UUID().uuidString)"))
+    let one = builds.build(for: URL(filePath: "/a/board"), kind: .artifact)
+    let two = builds.build(for: URL(filePath: "/b/board"), kind: .artifact)
+
+    #expect(one.id != two.id)
+    #expect(one.id == "artifact-" + LocalArtifact.id(for: URL(filePath: "/a/board")))
+    #expect(builds.build(for: URL(filePath: "/c/board")).id == "board")
   }
 
   /// A stand-in for the kit the app embeds: its module where the compiler looks for it, and its binary as a framework to link.
