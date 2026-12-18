@@ -299,13 +299,13 @@ public final class Workspace {
     if let load = session.historyLoad { return try await load.value }
 
     // A subagent's transcript is its part of its parent's, which keeps it current from then on.
-    if let agent = session.agent, let parent = session.parent {
+    if session.agent != nil, let parent = session.parent {
       try await loadHistory(parent)
       guard session.historyLoad == nil else { return }
 
       session.historyLoad = Task {}
       session.unloadedHistory = nil
-      session.transcript = parent.transcript.agentTranscript(agent.toolUseId) ?? Transcript()
+      parent.refreshAgentHistory(session)
       return
     }
 
@@ -342,6 +342,7 @@ public final class Workspace {
     session.historyLoad = nil
     session.historyReader = nil
     session.historyGeneration += 1
+    session.agentHistoryRevisions = []
 
     if !session.transcript.turns.isEmpty {
       session.unloadedHistory = (session.firstPrompt, session.lastTurnStatus, session.lastTurnStartedAt)

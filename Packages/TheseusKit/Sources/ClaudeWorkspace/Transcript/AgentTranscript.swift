@@ -2,21 +2,47 @@ import ClaudeEngine
 import Foundation
 
 extension Transcript {
+  struct AgentFrames {
+    let root: ClaudeTask
+    let nested: [ClaudeTask]
+  }
+
+  func agentFrames(_ toolUseId: String) -> AgentFrames? {
+    guard let root = task(toolUseId) else { return nil }
+
+    var queue = tasks.filter { $0.parentId == toolUseId }
+    var seen: Set = [toolUseId]
+    var nested: [ClaudeTask] = []
+
+    while !queue.isEmpty {
+      let child = queue.removeFirst()
+      guard seen.insert(child.id).inserted else { continue }
+
+      nested.append(child)
+      queue += tasks.filter { $0.parentId == child.id }
+    }
+
+    return AgentFrames(root: root, nested: nested)
+  }
+
   /// The agent the Agent call `toolUseId` started, as a conversation of its own: the call's prompt opens its one turn, the agent's
   /// messages run on its main thread, and the agents it started keep theirs. The turn ends once the agent stops being active.
   /// Nil when no such agent is in this transcript.
   public func agentTranscript(_ toolUseId: String) -> Transcript? {
-    guard let task = task(toolUseId) else { return nil }
+    agentFrames(toolUseId).map(agentTranscript)
+  }
 
+  func agentTranscript(_ frames: AgentFrames) -> Transcript {
+    let task = frames.root
     var transcript = Transcript()
     let prompt = task.prompt ?? ""
     let date = task.startedAt.map { JSONValue.string($0.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))) } ?? .null
-    let opening: JSONValue = ["type": "user", "message": ["role": "user", "content": .string(prompt)], "uuid": .string(toolUseId), "timestamp": date, "parent_tool_use_id": .null, "isReplay": true]
+    let opening: JSONValue = ["type": "user", "message": ["role": "user", "content": .string(prompt)], "uuid": .string(task.id), "timestamp": date, "parent_tool_use_id": .null, "isReplay": true]
 
     do {
       transcript.apply(try Message.decode(opening, from: opening.encoded()))
     } catch {
-      log.error("Agent \(toolUseId, privacy: .public) opening not decoded: \(error.localizedDescription, privacy: .public)")
+      log.error("Agent \(task.id, privacy: .public) opening not decoded: \(error.localizedDescription, privacy: .public)")
     }
 
     for message in task.messages {
@@ -29,16 +55,8 @@ extension Transcript {
     }
 
     // Each nested agent's messages follow the call that started it, as the main transcript applies them.
-    var queue = tasks.filter { $0.parentId == toolUseId }
-    var seen: Set = [toolUseId]
-
-    while !queue.isEmpty {
-      let nested = queue.removeFirst()
-      guard seen.insert(nested.id).inserted else { continue }
-
+    for nested in frames.nested {
       for message in nested.messages { transcript.apply(message) }
-
-      queue += tasks.filter { $0.parentId == nested.id }
     }
 
     // Task frames reach only the main transcript, which therefore knows each agent's state best.

@@ -43,9 +43,7 @@ public final class Session: Identifiable {
       transcriptRevision &+= 1
       noteLastTurn()
 
-      for child in children where child.historyLoad != nil {
-        if let agent = child.agent { child.transcript = transcript.agentTranscript(agent.toolUseId) ?? Transcript() }
-      }
+      for child in children where child.agent != nil && child.historyLoad != nil { refreshAgentHistory(child) }
     }
   }
   @ObservationIgnored public private(set) var transcriptRevision = 0
@@ -94,6 +92,7 @@ public final class Session: Identifiable {
   @ObservationIgnored var opening: Task<LiveSession, any Error>?
   @ObservationIgnored var historyReader: TranscriptHistoryReader?
   @ObservationIgnored var historyGeneration = 0
+  @ObservationIgnored var agentHistoryRevisions: [UUID] = []
   @ObservationIgnored var releasesHistory = false
   /// The transcript as it was when its summary was last read, for a session another process has open whose history is not read here.
   @ObservationIgnored var summaryStamp: HistoryStamp?
@@ -108,6 +107,18 @@ public final class Session: Identifiable {
   public var firstPrompt: String? { unloadedHistory?.firstPrompt ?? transcript.turns.lazy.compactMap { $0.prompt?.text }.first }
 
   public var title: String? { appTitle ?? customTitle ?? lastPrompt }
+
+  func refreshAgentHistory(_ child: Session) {
+    let frames = child.agent.flatMap { transcript.agentFrames($0.toolUseId) }
+    let revisions = frames.map { [$0.root.revision] + $0.nested.map(\.revision) } ?? []
+    // The projection can use task updates from the main transcript even when a task has no parent recorded there.
+    let updates = { (projected: Transcript) in projected.tasks.compactMap { self.transcript.task($0.id)?.revision } }
+    guard child.agentHistoryRevisions != revisions + updates(child.transcript) else { return }
+
+    let projected = frames.map(transcript.agentTranscript) ?? Transcript()
+    child.agentHistoryRevisions = revisions + updates(projected)
+    child.transcript = projected
+  }
 
   /// The session whose process runs a subagent, at the top of its agents; the session itself for one that is not a subagent.
   public var agentRoot: Session? {

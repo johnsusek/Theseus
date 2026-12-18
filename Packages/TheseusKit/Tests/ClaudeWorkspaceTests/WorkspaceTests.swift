@@ -359,6 +359,45 @@ struct WorkspaceTests {
     #expect(!String(decoding: try Data(contentsOf: workspace.recordsURL), as: UTF8.self).contains("agent-saved"))
   }
 
+  @Test func openAgentHistoryRefreshesForItsOwnTreeAndStatus() throws {
+    let directory = URL(filePath: "/tmp/repo")
+    let parent = Session(id: "parent", workingDirectory: directory, updatedAt: .now)
+    let primary = Session(id: "agent-primary", workingDirectory: directory, updatedAt: .now)
+    let sibling = Session(id: "agent-sibling", workingDirectory: directory, updatedAt: .now)
+    primary.agent = SessionAgent(toolUseId: "primary", type: nil, isFinished: false)
+    sibling.agent = SessionAgent(toolUseId: "sibling", type: nil, isFinished: false)
+    primary.historyLoad = Task {}
+    sibling.historyLoad = Task {}
+    parent.children = [primary, sibling]
+
+    func agentCall(_ id: String) -> JSONValue { ["type": "tool_use", "id": .string(id), "name": "Agent", "input": ["prompt": .string(id)]] }
+
+    func assistant(_ content: [JSONValue], replyingTo agent: String? = nil) throws -> Message {
+      let frame: JSONValue = ["type": "assistant", "parent_tool_use_id": agent.map(JSONValue.string) ?? .null, "message": ["id": .string(UUID().uuidString), "role": "assistant", "model": "claude", "content": .array(content)]]
+      return try Message.decode(frame, from: frame.encoded())
+    }
+
+    parent.transcript.apply(try assistant([agentCall("primary"), agentCall("sibling")]))
+    let revisions = (primary.transcriptRevision, sibling.transcriptRevision)
+    #expect(primary.transcript.turns.first?.prompt?.text == "primary")
+
+    let prose: JSONValue = ["type": "text", "text": "A response"]
+    parent.transcript.apply(try assistant([prose]))
+    parent.transcript.apply(try assistant([prose], replyingTo: "sibling"))
+    #expect(primary.transcriptRevision == revisions.0)
+    #expect(sibling.transcriptRevision > revisions.1)
+
+    parent.transcript.apply(try assistant([agentCall("nested")], replyingTo: "primary"))
+    let beforeReply = primary.transcriptRevision
+    parent.transcript.apply(try assistant([prose], replyingTo: "nested"))
+    #expect(primary.transcriptRevision > beforeReply)
+    #expect(primary.transcript.task("nested")?.messages.count == 1)
+
+    let result: JSONValue = ["type": "user", "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "primary", "content": "Done"]]]]
+    parent.transcript.apply(try Message.decode(result, from: result.encoded()))
+    #expect(primary.transcript.turns.first?.status == .ended)
+  }
+
   @Test func nestedAgentFindsItsNewCallerAfterTheCachedLocationChanges() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 

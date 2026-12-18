@@ -144,6 +144,7 @@ public struct TranscriptHistoryReader: Sendable {
       if agent.meta.finished == true, let index = snapshot.transcript.tasks.firstIndex(where: { $0.id == agent.meta.toolUseId }), snapshot.transcript.tasks[index].status.isActive, !snapshot.waiting.contains(snapshot.transcript.tasks[index].taskId ?? "") {
         snapshot.transcript.tasks[index].status = .completed
         snapshot.transcript.tasks[index].settleEnd(at: snapshot.transcript.tasks[index].messages.last?.timestamp)
+        snapshot.transcript.tasks[index].revision = UUID()
       }
     }
 

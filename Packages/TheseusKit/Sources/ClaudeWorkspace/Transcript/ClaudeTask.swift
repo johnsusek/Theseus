@@ -39,6 +39,8 @@ public struct ClaudeTask: Sendable, Identifiable {
 
   /// The Agent tool_use id for agents, which their messages carry as `parent_tool_use_id`; the CLI's task id for everything else.
   public let id: String
+  /// Identifies these frames and metadata even when history is read again into a new transcript.
+  var revision = UUID()
   public internal(set) var toolUseId: String?
   /// The CLI's id, for `stopTask` and `taskOutput`. An agent's task id is its agent id.
   public internal(set) var taskId: String?
@@ -153,6 +155,7 @@ extension Transcript {
     tasks[index].taskId = taskId ?? tasks[index].taskId
     change(&tasks[index])
     tasks[index].settleEnd(at: latestDate)
+    tasks[index].revision = UUID()
   }
 
   private func parentTaskId(_ raw: JSONValue) -> String? {

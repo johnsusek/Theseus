@@ -241,6 +241,7 @@ public struct Transcript: Sendable {
     for index in tasks.indices where tasks[index].status.isActive {
       tasks[index].status = .stopped
       tasks[index].settleEnd(at: tasks[index].messages.last?.timestamp ?? latestDate)
+      tasks[index].revision = UUID()
     }
   }
 
@@ -260,6 +261,7 @@ public struct Transcript: Sendable {
 
     if let parent, let index = tasks.firstIndex(where: { $0.id == parent }) {
       tasks[index].messages.append(message)
+      tasks[index].revision = UUID()
     } else {
       switch message.kind {
       case .systemInit, .assistant, .user:
@@ -342,6 +344,7 @@ public struct Transcript: Sendable {
         if !isError, let resumed = user.toolUseResult?["resumedAgentId"]?.string, let index = tasks.firstIndex(where: { $0.taskId == resumed }) {
           tasks[index].status = .running
           tasks[index].endedAt = nil
+          tasks[index].revision = UUID()
           continue
         }
 
@@ -362,6 +365,7 @@ public struct Transcript: Sendable {
         }
 
         tasks[index].settleEnd(at: latestDate)
+        tasks[index].revision = UUID()
       }
     case .result(let result):
       if parent == nil, turnIsOpen { turns[turns.count - 1].result = result }
