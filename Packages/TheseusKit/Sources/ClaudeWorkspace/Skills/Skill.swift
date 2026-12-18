@@ -1,0 +1,41 @@
+import Foundation
+
+/// A skill a conversation in a project can use, joined from what Claude can load and what the user can type.
+public struct Skill: Equatable, Sendable {
+  /// Where a skill comes from, in the order the list shows them.
+  public enum Group: Hashable, Comparable, Sendable {
+    case project, personal, plugins, synced, builtIn
+    /// A `source` the catalog does not know, titled with the raw string.
+    case source(String)
+    /// A skill only the user can run whose file was found nowhere.
+    case other
+
+    init(source: String) {
+      switch source {
+      case "projectSettings": self = .project
+      case "userSettings": self = .personal
+      case "plugin": self = .plugins
+      case "syncedSkills": self = .synced
+      case "built-in": self = .builtIn
+      default: self = .source(source)
+      }
+    }
+  }
+
+  /// The full name, which is what gets sent, such as `typesafe:typesafe-ai`.
+  public let name: String
+  public let group: Group
+  /// The SKILL.md or command file; nil for a built-in or a skill found nowhere.
+  public let file: URL?
+  public let description: String
+  public let argumentHint: String
+  public let aliases: [String]
+  /// The user can run it with a slash.
+  public let userInvocable: Bool
+  /// Claude can load it by itself.
+  public let modelInvocable: Bool
+  public let takesArguments: Bool
+
+  /// The name after its last colon.
+  public var title: String { name.split(separator: ":").last.map(String.init) ?? name }
+}

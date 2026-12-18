@@ -1,0 +1,69 @@
+import Foundation
+
+/// Joins a snapshot's two lists into skills. What the CLI reports is the source of truth; disk is read only for frontmatter, and for the file of a
+/// skill only the user can run, which the CLI reports without a path.
+public enum SkillCatalog {
+  public static func skills(from snapshot: SkillSnapshot, project: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [Skill] {
+    let commands = Dictionary(snapshot.commands.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+    let loadableNames = Set(snapshot.loadable.map(\.name))
+    var skills: [Skill] = []
+
+    for loadable in snapshot.loadable {
+      let command = commands[loadable.name]
+      let file = loadable.path.map { URL(filePath: $0) }
+      skills.append(skill(loadable.name, group: Skill.Group(source: loadable.source), file: file, command: command, loadable: true))
+    }
+
+    for command in snapshot.commands where !command.builtin && !loadableNames.contains(command.name) {
+      let found = userOnlyFile(command.name, project: project, home: home)
+      skills.append(skill(command.name, group: found?.group ?? .other, file: found?.file, command: command, loadable: false))
+    }
+
+    return skills.sorted { ($0.group, $0.title.lowercased()) < ($1.group, $1.title.lowercased()) }
+  }
+
+  private static func skill(_ name: String, group: Skill.Group, file: URL?, command: SkillSnapshot.Command?, loadable: Bool) -> Skill {
+    let fields = file.map(readFrontmatter) ?? [:]
+    var description = fields["description"] ?? ""
+
+    if let more = fields["when_to_use"], !more.isEmpty { description += description.isEmpty ? more : " \(more)" }
+
+    if description.isEmpty { description = command.map { stripSuffix($0.description) } ?? "" }
+
+    let hint = fields["argument-hint"] ?? command?.argumentHint ?? ""
+    let arguments = fields["arguments"] ?? ""
+    let userInvocable = command != nil && fields["user-invocable"] != "false"
+    let modelInvocable = loadable && fields["disable-model-invocation"] != "true"
+    return Skill(name: name, group: group, file: file, description: description, argumentHint: hint, aliases: command?.aliases ?? [], userInvocable: userInvocable, modelInvocable: modelInvocable, takesArguments: !hint.isEmpty || !arguments.isEmpty)
+  }
+
+  /// The CLI ends a user command's description with where it came from, such as ` (user)`.
+  private static func stripSuffix(_ description: String) -> String {
+    for suffix in [" (user)", " (project)", " (claude.ai sync)"] where description.hasSuffix(suffix) { return String(description.dropLast(suffix.count)) }
+
+    return description
+  }
+
+  private static func userOnlyFile(_ name: String, project: URL, home: URL) -> (file: URL, group: Skill.Group)? {
+    let claude = home.appending(path: ".claude")
+    let candidates: [(URL, Skill.Group)] = [
+      (claude.appending(path: "skills/\(name)/SKILL.md"), .personal),
+      (claude.appending(path: "commands/\(name).md"), .personal),
+      (project.appending(path: ".claude/skills/\(name)/SKILL.md"), .project),
+      (project.appending(path: ".claude/commands/\(name).md"), .project)
+    ]
+
+    return candidates.first { FileManager.default.fileExists(atPath: $0.0.path) }.map { (file: $0.0, group: $0.1) }
+  }
+
+  private static func readFrontmatter(_ url: URL) -> [String: String] {
+    do {
+      return frontmatter(of: try String(contentsOf: url, encoding: .utf8))
+    } catch CocoaError.fileReadNoSuchFile {
+      return [:]
+    } catch {
+      log.error("Could not read the skill \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return [:]
+    }
+  }
+}

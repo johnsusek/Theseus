@@ -188,6 +188,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.files.actions.pinProject = project
     container.files.actions.pinTarget = self
     container.memories.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
+    container.skills.onSelect = { [unowned self] url in current?.showInViewer(.file(url)) }
+    keepCurrent(self) { controller in controller.split.container?.skills.follow(controller.workspaceProject?.sessions.compactMap(\.live) ?? []) }
     container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
     container.artifacts.onSelectTab = { [unowned self] tab in current?.viewer.show(tab.address, title: tab.title) }
@@ -456,9 +458,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if let session = conversation.session, session.folderId != folderId {
       perform(String(localized: .sidebarFolderFailed)) { try app.workspace.setFolder(folderId, for: [session]) }
     }
+
     shown?.viewer.hide()
     showsViewer = false
-
     show(conversation)
     window?.makeFirstResponder(conversation.focusView)
   }

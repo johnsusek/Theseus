@@ -33,7 +33,7 @@ final class ProjectViewSettings {
 
 /// Which list a project window's sidebar shows.
 enum SidebarKind: Int, CaseIterable {
-  case sessions, files, run, triggers, artifacts, search, memories
+  case sessions, files, run, triggers, artifacts, search, memories, skills
 
   var symbol: String {
     switch self {
@@ -44,6 +44,7 @@ enum SidebarKind: Int, CaseIterable {
     case .artifacts: "fossil.shell"
     case .search: "magnifyingglass"
     case .memories: "brain"
+    case .skills: "graduationcap"
     }
   }
 
@@ -58,6 +59,7 @@ enum SidebarKind: Int, CaseIterable {
     case .artifacts: String(localized: .sidebarArtifacts)
     case .run: String(localized: .sidebarRun)
     case .search: String(localized: .sidebarSearch)
+    case .skills: String(localized: .sidebarSkills)
     }
   }
 }
@@ -70,7 +72,7 @@ final class SidebarActivation {
   init(_ kind: SidebarKind) { self.kind = kind }
 }
 
-/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, artifacts, servers and tasks or search results, as Xcode picks its
+/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks or search results, as Xcode picks its
 /// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Run and Search lists
 /// have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query.
 final class SidebarContainer: NSViewController {
@@ -79,6 +81,7 @@ final class SidebarContainer: NSViewController {
   let files: FileSidebar
   let triggers: TriggerSidebar
   let memories: MemorySidebar
+  let skills: SkillsSidebar
   let artifacts: ArtifactsSidebar
   let servers: ServerSidebar
   let search = SearchSidebar()
@@ -100,11 +103,12 @@ final class SidebarContainer: NSViewController {
   private lazy var listsAboveBar = lists.bottomAnchor.constraint(equalTo: filterBar.topAnchor)
   private lazy var listsToEdge = lists.bottomAnchor.constraint(equalTo: view.bottomAnchor)
 
-  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, commands: SessionListCommands) {
+  init(sessions: SessionSidebar, files: FileSidebar, triggers: TriggerSidebar, memories: MemorySidebar, skills: SkillsSidebar, artifacts: ArtifactsSidebar, servers: ServerSidebar, commands: SessionListCommands) {
     self.sessions = sessions
     self.files = files
     self.triggers = triggers
     self.memories = memories
+    self.skills = skills
     self.artifacts = artifacts
     self.servers = servers
     self.commands = commands
@@ -140,6 +144,7 @@ final class SidebarContainer: NSViewController {
       case .files: files.query = query
       case .triggers: triggers.query = query
       case .memories: memories.query = query
+      case .skills: skills.query = query
       case .artifacts: artifacts.query = query
       case .run, .search: break
       }
@@ -196,6 +201,7 @@ final class SidebarContainer: NSViewController {
     case .files: files
     case .triggers: triggers
     case .memories: memories
+    case .skills: skills
     case .artifacts: artifacts
     case .run: servers
     case .search: search
@@ -253,6 +259,7 @@ final class SidebarContainer: NSViewController {
     case .files: view.window?.makeFirstResponder(files.outline)
     case .triggers: view.window?.makeFirstResponder(triggers.outline)
     case .memories: view.window?.makeFirstResponder(memories.outline)
+    case .skills: view.window?.makeFirstResponder(skills.outline)
     case .artifacts: view.window?.makeFirstResponder(artifacts.outline)
     case .run: view.window?.makeFirstResponder(servers.outline)
     case .search: search.focus()
@@ -305,6 +312,10 @@ final class SidebarContainer: NSViewController {
       keepCurrent(activation) { [weak self] _ in self?.memories.refreshInstructions() }
       filterBar.hideNew()
       filterBar.show(query: memories.query, sortMenu: memories.sortMenu) { nil }
+    case .skills:
+      skills.reload()
+      filterBar.hideNew()
+      filterBar.show(query: skills.query, sortMenu: skills.sortMenu) { nil }
     case .artifacts:
       artifacts.activate(activation)
       filterBar.hideNew()
@@ -327,13 +338,14 @@ final class SidebarContainer: NSViewController {
     let shows = SidebarSettings.shared.showsFilterBar
     showFilterBar(shows && kind.hasFilterBar)
 
-    guard !shows, !(commands.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty && memories.query.isEmpty && artifacts.query.isEmpty) else { return }
+    guard !shows, !(commands.query.isEmpty && files.query.isEmpty && triggers.query.isEmpty && memories.query.isEmpty && skills.query.isEmpty && artifacts.query.isEmpty) else { return }
 
     filterBar.field.stringValue = ""
     commands.query = ""
     files.query = ""
     triggers.query = ""
     memories.query = ""
+    skills.query = ""
     artifacts.query = ""
   }
 }

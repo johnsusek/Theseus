@@ -31,6 +31,8 @@ public final class LiveSession {
   public private(set) var fastMode = false
   /// How full the context window is. Read once the process is up, after every turn's result and after a change of model, which changes the window.
   public private(set) var contextUsage: ContextUsage?
+  /// Slash commands and skills, from `initialize` and then every `commands_changed`.
+  public private(set) var commands: [SlashCommand] = []
   /// Permission prompts waiting on `respond`, oldest first.
   public private(set) var pendingPermissions: [PermissionRequest] = []
   /// Protocol errors and requests the engine could not serve.
@@ -83,6 +85,7 @@ public final class LiveSession {
     attemptedStart = true
     let info = try await engine.start()
     initializeInfo = info
+    commands = info.commands
     permissionMode = info.currentPermissionMode
     fastMode = (info.fastModeState ?? "off") != "off"
 
@@ -299,6 +302,15 @@ public final class LiveSession {
         if let mode = status.permissionMode { follow(mode) }
       case .titleChanged(let title):
         session?.customTitle = title.isEmpty ? nil : title
+      case .system("commands_changed"):
+        do {
+          if let changed = try message.raw["commands"]?.decode([SlashCommand].self) { commands = changed }
+        } catch {
+          issues.append("Could not read the changed commands: \(error.localizedDescription)")
+        }
+
+        // The skills Claude can load come only with the context usage.
+        Task { await readContextUsage() }
       case .promptSuggestion(let text):
         promptSuggestion = text.isEmpty ? nil : text
       case .systemInit(let info):
