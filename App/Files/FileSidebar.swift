@@ -412,7 +412,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
       guard !Task.isCancelled else { return }
 
-      let found = await Task.detached { matchingPaths(query, root: root, ignored: ignored) }.value
+      let found = await matchingPaths(query, root: root, ignored: ignored)
       guard !Task.isCancelled, let self else { return }
 
       matches = found

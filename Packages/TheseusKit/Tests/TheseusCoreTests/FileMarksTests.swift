@@ -44,7 +44,7 @@ struct FileMarksTests {
     #expect(paths == ["/Users/me/project/App/Tree.swift": .modified, "/Users/me/project/New.swift": .renamed, "/Users/me/project/notes/a.md": .added, "/Users/me/project/b.md": .added, "/Users/me/project/c.md": .deleted])
   }
 
-  @Test func searchKeepsMatchingFilesTheirFoldersAndMatchingFoldersWholeAndLeavesOutIgnored() throws {
+  @Test func searchKeepsMatchingFilesTheirFoldersAndMatchingFoldersWholeAndLeavesOutIgnored() async throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
 
@@ -54,12 +54,12 @@ struct FileMarksTests {
       try Data().write(to: file)
     }
 
-    let found = matchingPaths("login", root: base, ignored: [base.appending(path: "build").path])
+    let found = await matchingPaths("login", root: base, ignored: [base.appending(path: "build").path])
 
     #expect(found == Set(["App", "App/Login", "App/Login/View.swift", "Docs", "Docs/login.md"].map { base.appending(path: $0).path }))
   }
 
-  @Test func flatFileSearchListsMatchingFilesOnlyWithNameStartsFirst() throws {
+  @Test func flatFileSearchListsMatchingFilesOnlyWithNameStartsFirst() async throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
 
@@ -69,12 +69,31 @@ struct FileMarksTests {
       try Data().write(to: file)
     }
 
-    let found = matchingFiles("login", root: base, ignored: [base.appending(path: "build").path])
+    let found = await matchingFiles("login", root: base, ignored: [base.appending(path: "build").path])
 
     #expect(found.map(\.standardizedFileURL.path) == ["App/Deep/Nested/Login.swift", "Docs/old-login.md"].map { base.appending(path: $0).path })
   }
 
-  @Test func ignoreFileBringsBackGitIgnoredFoldersAndLeavesOutMore() throws {
+  @Test @MainActor func cancelledFileSearchesReturnNoMatches() async throws {
+    let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
+
+    try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+    try Data().write(to: base.appending(path: "login.swift"))
+
+    let search = Task {
+      let paths = await matchingPaths("login", root: base, ignored: [])
+      let files = await matchingFiles("login", root: base, ignored: [])
+      return (paths, files)
+    }
+    search.cancel()
+
+    let (paths, files) = await search.value
+    #expect(paths.isEmpty)
+    #expect(files.isEmpty)
+  }
+
+  @Test func ignoreFileBringsBackGitIgnoredFoldersAndLeavesOutMore() async throws {
     let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: base) } }
 
@@ -85,7 +104,7 @@ struct FileMarksTests {
     }
 
     try "# searchable notes\n!notes/\n*.log\n".write(to: base.appending(path: ".ignore"), atomically: true, encoding: .utf8)
-    let found = matchingPaths("brief", root: base, skipped: [], ignored: Set(["notes", "build"].map { base.appending(path: $0).path }))
+    let found = await matchingPaths("brief", root: base, skipped: [], ignored: Set(["notes", "build"].map { base.appending(path: $0).path }))
 
     #expect(found == Set(["notes", "notes/brief.md", "App", "App/brief.swift"].map { base.appending(path: $0).path }))
   }

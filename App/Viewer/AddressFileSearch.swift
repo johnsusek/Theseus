@@ -50,7 +50,7 @@ final class AddressFileSearch: NSObject, NSTextSuggestionsDelegate {
       let skip = await ignored.value
       guard !Task.isCancelled else { return }
 
-      let found = await Task.detached { matchingFiles(query, root: root, ignored: skip) }.value
+      let found = await matchingFiles(query, root: root, ignored: skip)
       guard !Task.isCancelled, self != nil else { return }
 
       let base = root.standardizedFileURL.path

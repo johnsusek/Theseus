@@ -13,8 +13,9 @@ func visitParents(of file: URL, below root: String, _ visit: (String) -> Bool) {
 }
 
 /// The paths under `root` whose name contains `query`, every folder between each and `root`, and everything inside a matching folder.
-/// Skipped names and `ignored` paths are left out, and the walk stops at `limit` paths.
-public func matchingPaths(_ query: String, root: URL, skipped: Set<String> = skippedFileNames, ignored: Set<String>, limit: Int = 5000) -> Set<String> {
+/// Skipped names and `ignored` paths are left out. The walk stops at `limit` paths and returns no results if cancelled.
+@concurrent
+public func matchingPaths(_ query: String, root: URL, skipped: Set<String> = skippedFileNames, ignored: Set<String>, limit: Int = 5000) async -> Set<String> {
   let rootPath = root.standardizedFileURL.path
   var found: Set<String> = []
   var matchedFolder: String?
@@ -32,12 +33,13 @@ public func matchingPaths(_ query: String, root: URL, skipped: Set<String> = ski
     return found.count < limit
   }
 
-  return found
+  return Task.isCancelled ? [] : found
 }
 
 /// The files under `root` whose name contains `query`, as one flat list: names starting with it first, then shorter names, then shorter paths. Skipped
-/// names and `ignored` paths are left out, and the walk stops at `limit` files.
-public func matchingFiles(_ query: String, root: URL, skipped: Set<String> = skippedFileNames, ignored: Set<String>, limit: Int = 500) -> [URL] {
+/// names and `ignored` paths are left out. The walk stops at `limit` files and returns no results if cancelled.
+@concurrent
+public func matchingFiles(_ query: String, root: URL, skipped: Set<String> = skippedFileNames, ignored: Set<String>, limit: Int = 500) async -> [URL] {
   var found: [URL] = []
 
   walkNames(root: root, skipped: skipped, ignored: ignored) { url, _, isFolder in
@@ -47,6 +49,8 @@ public func matchingFiles(_ query: String, root: URL, skipped: Set<String> = ski
     return found.count < limit
   }
 
+  guard !Task.isCancelled else { return [] }
+
   let rank = { (url: URL) in (url.lastPathComponent.lowercased().hasPrefix(query.lowercased()) ? 0 : 1, url.lastPathComponent.count, url.path.count) }
   return found.sorted { rank($0) < rank($1) }
 }
@@ -55,12 +59,14 @@ public func matchingFiles(_ query: String, root: URL, skipped: Set<String> = ski
 /// everything inside them, until `visit` returns false. An item is excluded when it is in `ignored`, unless the last rule of
 /// `root`'s `.ignore` file that covers it says otherwise.
 private func walkNames(root: URL, skipped: Set<String>, ignored: Set<String>, _ visit: (URL, String, Bool) -> Bool) {
-  guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
+  guard !Task.isCancelled, let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
 
   let rules = ignoreRules(root: root)
   let base = root.standardizedFileURL.path
 
   for case let url as URL in walk {
+    guard !Task.isCancelled else { return }
+
     let path = url.standardizedFileURL.path
     let isFolder: Bool
 
