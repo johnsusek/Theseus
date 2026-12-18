@@ -35,9 +35,12 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       chrome?.showViewerLayout()
     }
   }
-  /// The Viewer shows in this window, whichever conversation is on screen. A new window starts as the last one set it.
-  var showsViewer = UserDefaults.standard.bool(forKey: ProjectWindowController.showsViewerKey) {
-    didSet { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
+  /// The Viewer shows in this window, whichever conversation is on screen. A new project window starts as the last one set it; the quick
+  /// conversation keeps its own and starts closed.
+  var showsViewer: Bool {
+    didSet {
+      if !isQuick { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
+    }
   }
   /// The right panel shows the Activity list in place of the Viewer, picked per conversation.
   var panelShowsActivity: Bool {
@@ -76,6 +79,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   init(app: AppDelegate, project: URL, isQuick: Bool = false) {
     self.app = app
     self.isQuick = isQuick
+    showsViewer = isQuick ? false : UserDefaults.standard.bool(forKey: Self.showsViewerKey)
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
     let state = ProjectWindowState(project: project, servers: servers, discovery: isQuick ? nil : app.files(in: project), pins: app.linkStore)
@@ -453,6 +457,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if let session = conversation.session, session.folderId != folderId {
       perform(String(localized: .sidebarFolderFailed)) { try app.workspace.setFolder(folderId, for: [session]) }
     }
+    shown?.viewer.hide()
+    showsViewer = false
 
     show(conversation)
     window?.makeFirstResponder(conversation.focusView)
