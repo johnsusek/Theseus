@@ -38,4 +38,19 @@ import Testing
     let rows = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
     #expect(rows.count == 7)
   }
+
+  @Test func findsLatestReportForEachLimitAcrossChunks() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: "usage-\(UUID().uuidString)/usage.jsonl")
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file.deletingLastPathComponent()) } }
+
+    try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60), in: file)
+    let handle = try FileHandle(forWritingTo: file)
+    _ = try handle.seekToEnd()
+    try handle.write(contentsOf: Data((String(repeating: "?", count: 65_536) + "\n").utf8))
+    try handle.close()
+
+    let changed = try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60), in: file)
+    #expect(changed.map(\.kind) == ["session"])
+    #expect(try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60), in: file).isEmpty)
+  }
 }

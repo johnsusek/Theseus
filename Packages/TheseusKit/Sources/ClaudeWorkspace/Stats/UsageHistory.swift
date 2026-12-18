@@ -45,19 +45,7 @@ public enum UsageHistory {
   /// Appends a line for each limit whose percent or reset differs from its last line, and returns the lines written.
   @discardableResult
   public static func record(_ usage: PlanUsage, at date: Date = .now, in file: URL = file) throws -> [Line] {
-    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let descriptor = open(file.path, O_RDWR | O_CREAT | O_APPEND, 0o644)
-    guard descriptor >= 0 else { throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: file.path]) }
-
-    let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-    flock(descriptor, LOCK_EX)
-    defer { flock(descriptor, LOCK_UN) }
-
-    var last: [String: Line] = [:]
-
-    for line in read(file) { last[line.key] = line }
-
-    let changed = usage.limits.map { limit in
+    let reported = usage.limits.map { limit in
       var resets: Date?
 
       if let resetsAt = limit.resetsAt {
@@ -69,7 +57,34 @@ public enum UsageHistory {
       }
 
       return Line(at: date, kind: limit.kind, scope: limit.scopeName, percent: limit.percent, resetsAt: resets.map { Date(timeIntervalSince1970: $0.timeIntervalSince1970.rounded()) })
-    }.filter { line in
+    }
+    guard !reported.isEmpty else { return [] }
+
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let descriptor = open(file.path, O_RDWR | O_CREAT | O_APPEND, 0o644)
+    guard descriptor >= 0 else { throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: file.path]) }
+
+    let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    guard flock(descriptor, LOCK_EX) == 0 else { throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: file.path]) }
+    defer { flock(descriptor, LOCK_UN) }
+
+    var reader = try ReverseFileLines(handle)
+    var pending = Set(reported.map(\.key))
+    var last: [String: Line] = [:]
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+
+    while !pending.isEmpty && reader.offset > 0 {
+      for bytes in try reader.nextChunk() where !bytes.isEmpty {
+        guard let line = try? decoder.decode(Line.self, from: bytes), pending.remove(line.key) != nil else { continue }
+
+        last[line.key] = line
+
+        if pending.isEmpty { break }
+      }
+    }
+
+    let changed = reported.filter { line in
       guard let previous = last[line.key] else { return true }
 
       return previous.percent != line.percent || previous.resetsAt != line.resetsAt

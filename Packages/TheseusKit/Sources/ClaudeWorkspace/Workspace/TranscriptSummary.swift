@@ -62,28 +62,12 @@ struct TranscriptSummary: Sendable {
     }
 
     guard let head = try firstLine(in: handle, where: { $0.cwd != nil }), let cwd = head.cwd else { return nil }
-    var offset = try handle.seekToEnd()
-    let length = UInt64(chunkSize)
-    var partial = Data()
+    var reader = try ReverseFileLines(handle)
     let decoder = JSONDecoder()
-
-    func readLines() throws -> [Data] {
-      let count = min(offset, length)
-      offset -= count
-      try handle.seek(toOffset: offset)
-      var chunk = try handle.read(upToCount: Int(count)) ?? Data()
-      chunk.append(partial)
-      let lines = chunk.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
-
-      if offset == 0 { return Array(lines.reversed()) }
-
-      partial = lines.first ?? Data()
-      return Array(lines.dropFirst().reversed())
-    }
 
     // A long last reply can fill a whole chunk, so chunks are read back until the tail holds the last turn's prompt and the
     // `last-prompt` line, or a subagent's last reply, up to `tailLimit`.
-    let end = offset
+    let end = reader.offset
     var lines: [(data: Data, line: TailLine)] = []
 
     func isComplete() -> Bool {
@@ -94,14 +78,14 @@ struct TranscriptSummary: Sendable {
     }
 
     repeat {
-      lines += try readLines().compactMap { data -> (data: Data, line: TailLine)? in
+      lines += try reader.nextChunk().compactMap { data -> (data: Data, line: TailLine)? in
         do {
           return (data: data, line: try decoder.decode(TailLine.self, from: data))
         } catch {
           return nil
         }
       }
-    } while offset > 0 && end - offset < tailLimit && !isComplete()
+    } while reader.offset > 0 && end - reader.offset < tailLimit && !isComplete()
 
     let tail = lines.map(\.line)
     // The closing comes from the last turn only, so a turn stopped before any reply does not show the previous turn's answer.
