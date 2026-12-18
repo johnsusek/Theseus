@@ -33,18 +33,19 @@ struct TabScenes: AppExtensionScene {
   }
 }
 
-/// The newest build's view for one tab, which an extension that has not loaded yet leaves empty.
+/// The newest build's view for one tab, with the extension's context in the tab's window, which an extension that has not loaded yet
+/// leaves empty.
 struct TabRoot: View {
   let scene: RunnerScene
 
   var body: some View {
     if let running = Runner.shared.extensions[scene.folder], let tab = running.tabs.first(where: { $0.id == scene.tab }) {
       tab.content()
-        .environment(\.theseus, running.context)
+        .environment(\.theseus, Runner.shared.context(for: scene.folder, window: scene.window))
         .id(running.generation)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .top, spacing: 0) {
-          ArtifactSaveStatus(context: running.context)
+          ArtifactSaveStatus(data: Runner.shared.data(for: scene.folder))
         }
     }
   }

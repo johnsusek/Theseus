@@ -60,13 +60,43 @@ Files in subfolders are compiled too, except a folder named `data`. An extension
 
 ## The `theseus` value
 
-A view reads it with `@Environment(\.theseus) private var theseus`. An extension has one, shared by all its tabs.
+A view reads it with `@Environment(\.theseus) private var theseus`. Each window has its own: the project, conversations and shown conversation are those of the window the tab is in. Storage, tasks and the console belong to the extension and are shared by its tabs in every window. Views that read `project`, `conversations` or `currentConversation` update when those change.
 
 | Member | Effect |
 | --- | --- |
+| `project` | The window's project: `name` and `folder`. |
+| `conversations` | The project's conversations, the most recently active first: `id`, `title`, `lastActivity` and `isRunning`, which is true while a turn runs or waits on you. Subagents and archived conversations are left out. |
+| `currentConversation` | The conversation the window shows, or nil for a new one that hasn't sent a prompt. |
+| `transcript(of: id) async throws` | The conversation's messages, each with a `role` (`user` or `assistant`), its `text` and its `toolUses` (`name`, `input` as JSON, `result`). |
+| `events` | An async stream of `.turnFinished(conversation:)` and `.conversationsChanged`. Each read starts a new stream. |
+| `send(_ prompt:, to: id)` | Sends a prompt to a conversation of the project, opening it in the window if no window has it open. |
+| `startConversation(prompt:)` | Starts a conversation in the window with a prompt and shows it. |
+| `insertIntoPrompt(_ text:)` | Adds text to the end of the shown conversation's prompt without sending it. |
+| `open(_ url:)` | Opens a file, or an http or https page, in the Viewer. |
+| `open(tab:)` | Opens one of the extension's own Viewer tabs by its id. |
+| `storage` | Codable values by key, kept as JSON in the extension's `data/` folder. They survive reloads and relaunches: `theseus.storage["count", default: 0] += 1`, or `theseus.storage.binding("compact", default: false)` for a control. A key is letters, digits, `_` and `-`. |
+| `task { ... }` | Runs async work that is cancelled when the extension reloads, is turned off or its window closes. |
 | `log(_ line: String)` | Adds a line to the extension's console, where Claude can read it. The console keeps the last 500 lines. |
 
-`log` is the only member in this version. Output from `print` goes to the app's log, which Claude cannot read, so use `log` for anything Claude should see.
+The actions (`send`, `startConversation`, `insertIntoPrompt` and both `open`s) return at once; if one fails, the reason goes to the console. A native artifact runs without your approval, so Theseus refuses its `send` and `startConversation`; it can still fill the prompt with `insertIntoPrompt` for you to send. Output from `print` goes to the app's log, which Claude cannot read, so use `log` for anything Claude should see.
+
+```swift
+struct Recent: View {
+  @Environment(\.theseus) private var theseus
+  @State private var finished = 0
+
+  var body: some View {
+    List(theseus.conversations) { conversation in
+      Button(conversation.title) { theseus.send("Summarize where we are.", to: conversation.id) }
+    }
+    .task {
+      for await event in theseus.events {
+        if case .turnFinished = event { finished += 1 }
+      }
+    }
+  }
+}
+```
 
 ## Approval and crashes
 
