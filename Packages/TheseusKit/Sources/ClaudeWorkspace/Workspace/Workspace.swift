@@ -758,7 +758,10 @@ public final class Workspace {
     }
 
     // A project keeps its folders after its last transcript goes.
-    for path in folders.keys.map({ URL(filePath: $0).standardizedFileURL }) where grouped[path] == nil { grouped[path] = [] }
+    // Matched by path string, since URL equality counts a trailing slash and would make a second project for the same folder.
+    let groupedPaths = Set(grouped.keys.map(\.path))
+
+    for path in folders.keys.map({ URL(filePath: $0).standardizedFileURL }) where !groupedPaths.contains(path.path) { grouped[path] = [] }
 
     let filed = grouped.map { path, sessions in
       let project = existing[path] ?? Project(path: path)
