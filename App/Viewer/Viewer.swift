@@ -214,8 +214,7 @@ final class Viewer: NSObject {
   }
 
   func refreshPageMetadata(for id: String) {
-    if let tab = tabs.group.items.first(where: { $0.id == id }) {
-      updateTab(tab)
+    if let tab = tabs.group.items.first(where: { $0.id == id }), updateTab(tab) {
       viewController.strip.group = tabs.group
     }
 
@@ -223,16 +222,22 @@ final class Viewer: NSObject {
     refreshHome()
   }
 
-  private func updateTab(_ tab: TabItem) {
-    guard let item = item(tab.id) else { return }
+  @discardableResult
+  private func updateTab(_ tab: TabItem) -> Bool {
+    guard let item = item(tab.id) else { return false }
 
     let title = title(of: item)
+    let titleChanged = tab.title != title
+    let toolTipChanged = tab.toolTip != item.address
+    let fieldChanged = tab.fieldText != item.address
 
-    if tab.title != title { tabs.group.setTitle(title, for: tab.id) }
+    if titleChanged { tabs.group.setTitle(title, for: tab.id) }
 
-    if tab.toolTip != item.address { tabs.group.setToolTip(item.address, for: tab.id) }
+    if toolTipChanged { tabs.group.setToolTip(item.address, for: tab.id) }
 
-    if tab.fieldText != item.address { tabs.group.setFieldText(item.address, for: tab.id) }
+    if fieldChanged { tabs.group.setFieldText(item.address, for: tab.id) }
+
+    return titleChanged || toolTipChanged || fieldChanged
   }
 
   /// A tab's or the start page's item: one the conversation keeps, where its tab last was, or that place alone.
