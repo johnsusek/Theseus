@@ -381,41 +381,32 @@ public final class Workspace {
 
       guard owner != nil || wasOwned, let file = session.transcriptFile else { continue }
 
-      // A session not read here still follows the other process's activity and renames, which its row and the Updated filter show.
-      guard let load = session.historyLoad else {
-        let stamp = Self.stamp(file, of: session)
+      if let load = session.historyLoad {
+        let generation = session.historyGeneration
 
-        if stamp != session.summaryStamp, let summary = await Self.summary(of: file) {
-          session.summaryStamp = stamp
-          apply(summary)
+        // A read still in flight finishes first. Whoever started it reports any failure.
+        do {
+          try await load.value
+        } catch {}
+
+        guard session.historyGeneration == generation, session.live?.isRunning != true else { continue }
+
+        do {
+          try await read(session, from: file).value
+        } catch {
+          log.error("Transcript \(file.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
         }
-
-        continue
       }
 
-      // A read still in flight finishes first, so two reads never race.
-      let generation = session.historyGeneration
+      // An unopened transcript still follows the other process's activity and renames.
+      let previousStamp = session.summaryStamp
+      let currentOwner = session.owner
+      guard let (summary, stamp) = await Self.changedOwnerSummary(of: file, owner: currentOwner, since: previousStamp),
+            sessionsById[session.id] === session, session.transcriptFile == file, session.owner == currentOwner,
+            session.summaryStamp == previousStamp, session.live?.isRunning != true else { continue }
 
-      // A failed read in flight is reported to whoever started it.
-      do {
-        try await load.value
-      } catch {}
-
-      guard session.historyGeneration == generation, session.live?.isRunning != true else { continue }
-
-      do {
-        try await read(session, from: file).value
-      } catch {
-        log.error("Transcript \(file.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-      }
-
-      // The other process can rename the session while it runs.
-      let stamp = Self.stamp(file, of: session)
-
-      if stamp != session.summaryStamp, let summary = await Self.summary(of: file) {
-        session.summaryStamp = stamp
-        apply(summary)
-      }
+      session.summaryStamp = stamp
+      apply(summary)
     }
 
     await readAgents()
@@ -507,19 +498,6 @@ public final class Workspace {
 
     session.historyLoad = load
     return load
-  }
-
-  private static func stamp(_ file: URL, of session: Session) -> HistoryStamp {
-    var attributes: [FileAttributeKey: Any] = [:]
-
-    do {
-      attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-    } catch CocoaError.fileReadNoSuchFile {
-    } catch {
-      log.error("Transcript \(file.path, privacy: .public) not stamped: \(error.localizedDescription, privacy: .public)")
-    }
-
-    return HistoryStamp(modified: attributes[.modificationDate] as? Date, size: (attributes[.size] as? NSNumber)?.intValue, leavesTurnOpen: session.owner?.isBusy == true, isOwned: session.owner != nil)
   }
 
   /// Sets the app's title for a session; nil falls back to the CLI's.
@@ -805,6 +783,25 @@ public final class Workspace {
 
   @concurrent
   private static func history(of file: URL, through messageId: String) async throws -> Transcript { try TranscriptHistoryReader.read(file, through: messageId) }
+
+  @concurrent
+  private static func changedOwnerSummary(of file: URL, owner: SessionOwner?, since previous: HistoryStamp?) async -> (TranscriptSummary, HistoryStamp)? {
+    let attributes: [FileAttributeKey: Any]
+
+    do {
+      attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+    } catch CocoaError.fileReadNoSuchFile {
+      return nil
+    } catch {
+      log.error("Transcript \(file.path, privacy: .public) not stamped: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+
+    let stamp = HistoryStamp(modified: attributes[.modificationDate] as? Date, size: (attributes[.size] as? NSNumber)?.intValue, leavesTurnOpen: owner?.isBusy == true, isOwned: owner != nil)
+    guard stamp != previous, let summary = await Self.summary(of: file) else { return nil }
+
+    return (summary, stamp)
+  }
 
   @concurrent
   private static func summary(of file: URL) async -> TranscriptSummary? {

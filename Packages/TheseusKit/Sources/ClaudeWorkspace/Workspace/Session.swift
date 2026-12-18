@@ -22,7 +22,7 @@ public struct SessionAgent: Sendable, Equatable {
 }
 
 /// When a session's history was read: the transcript's date and size, and whether the last turn was left open.
-struct HistoryStamp: Equatable {
+struct HistoryStamp: Equatable, Sendable {
   var modified: Date?
   var size: Int?
   var leavesTurnOpen: Bool
