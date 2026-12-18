@@ -654,14 +654,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func expandViewer() { split.slot.viewerSplit.expandViewer() }
 
   /// The jump bar, the toolbar's breadcrumbs and its Title item name the project and the conversation on screen; the hidden window
-  /// title names the conversation for the Window menu, and its subtitle the project.
+  /// title names the project for the Window menu, and its subtitle the conversation.
   private func retitle() {
     let conversation = current?.conversationTitle ?? String(localized: .conversationNew)
     let icon = folderIcon(project)
 
     for crumb in chrome?.crumbs ?? [] { crumb.show(project: projectName, icon: icon, session: conversation) }
 
-    chrome?.title.show(title: conversation, subtitle: projectName)
+    chrome?.title.show(title: projectName, subtitle: conversation)
     split.slot.viewerSplit.jumpBar.show(project: projectName, icon: icon, session: conversation)
 
     // The session on screen moves to the front; deleted sessions drop out.
@@ -671,9 +671,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     projectState.recent = Array(recent.prefix(30))
     split.slot.viewerSplit.historyBar.show(projectState.recent, current: session)
 
-    if window?.title != conversation { window?.title = conversation }
+    if window?.title != projectName { window?.title = projectName }
 
-    if window?.subtitle != projectName { window?.subtitle = projectName }
+    if window?.subtitle != conversation { window?.subtitle = conversation }
   }
 
   /// Relative ages in visible lists and the Viewer's start page move with the clock, while some of the window is on screen.
