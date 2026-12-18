@@ -6,7 +6,6 @@ extension NSToolbarItem.Identifier {
   static let newConversation = NSToolbarItem.Identifier("newConversation")
   static let bottomPanelToggle = NSToolbarItem.Identifier("bottomPanelToggle")
   static let viewerToggle = NSToolbarItem.Identifier("viewerToggle")
-  static let activityToggle = NSToolbarItem.Identifier("activityToggle")
   static let servers = NSToolbarItem.Identifier("servers")
   static let uncommitted = NSToolbarItem.Identifier("uncommitted")
   static let titleBreadcrumb = NSToolbarItem.Identifier("titleBreadcrumb")
@@ -32,7 +31,7 @@ extension NSToolbarItem.Identifier {
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
-  private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .nextNeedingAttention, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .activityToggle, .viewerTrackingSeparator, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNextUnsaved, .viewerNewTab, .flexibleSpace, .viewerToggle]
+  private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .nextNeedingAttention, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .panelPicker, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNextUnsaved, .viewerNewTab, .flexibleSpace, .viewerToggle]
   private var defaultItems: [NSToolbarItem.Identifier] {
     ProjectSplitController.hasFullHeightSidebar ? [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator] + Self.contentItems : [.sidebarToggle, .sidebarSeparator] + Self.contentItems
   }
@@ -67,7 +66,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   /// Builds the toolbar for the current View > Full-Height Sidebar layout.
   func installToolbar() {
     window.toolbar = nil
-    toolbar = NSToolbar(identifier: ProjectSplitController.hasFullHeightSidebar ? "ProjectToolbar" : "ProjectWindowToolbar")
+    toolbar = NSToolbar(identifier: ProjectSplitController.hasFullHeightSidebar ? "ProjectToolbar2" : "ProjectWindowToolbar2")
     toolbar.delegate = self
     toolbar.autosavesConfiguration = true
     toolbar.allowsUserCustomization = true
@@ -193,7 +192,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
       // AppKit's own toggle only works in a full-height sidebar's toolbar section.
       .sidebarToggle: (String(localized: .toolbarSidebar), "sidebar.left", #selector(NSSplitViewController.toggleSidebar(_:))),
       .bottomPanelToggle: (String(localized: .toolbarBottomPanel), "rectangle.bottomthird.inset.filled", #selector(ProjectWindowController.toggleBottomPanel(_:))),
-      .activityToggle: (String(localized: .toolbarActivity), "list.bullet.rectangle", #selector(ProjectWindowController.toggleActivity(_:))),
       .viewerToggle: (String(localized: .toolbarViewer), "inset.filled.righthalf.rectangle", #selector(Viewer.toggleViewer(_:)))
     ]
     guard let (title, symbol, action) = buttons[itemIdentifier] else { return nil }

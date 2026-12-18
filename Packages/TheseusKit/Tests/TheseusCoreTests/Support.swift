@@ -84,6 +84,7 @@ extension TranscriptElement {
     case .sendNow: "sendNow"
     case .heading(let text, _): "heading(\(text))"
     case .attachments(let images, let files): "attachments(\(([images.isEmpty ? "" : "+\(images.count) images"] + files.map { "+" + $0.lastPathComponent }).filter { !$0.isEmpty }.joined(separator: " ")))"
+    case .gallery(let images): "gallery(\(images.count))"
     case .footer(let footer): "footer(\(footer.text.components(separatedBy: " \u{B7} ").last ?? ""))"
     }
   }

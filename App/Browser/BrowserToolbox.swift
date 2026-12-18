@@ -338,7 +338,7 @@ final class BrowserToolbox {
     let tab = viewer.livePages.page(showing: target, isUsers: false)
 
     viewer.bring(tab)
-    viewer.show()
+    viewer.reveal()
 
     let loaded = try await load(address, in: tab, viewer: viewer)
     // Sharp at the width the transcript's card draws it.

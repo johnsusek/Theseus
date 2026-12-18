@@ -51,7 +51,7 @@ extension ProjectWindowController {
 
     if stacksViewer != other.stacksViewer { stacksViewer = other.stacksViewer }
 
-    setShowsActivity(other.showsActivity)
+    panelShowsActivity = other.panelShowsActivity
 
     if panel.isShown != other.panel.isShown, panel.isShown || !panel.rows.list.isEmpty { panel.toggle(in: current?.folder ?? project) }
 

@@ -15,8 +15,8 @@ final class ProjectSplitController: NSSplitViewController {
   let slot: ConversationSlot
   private let sidebarItem: NSSplitViewItem?
   var isSidebarShown: Bool { sidebarItem?.isCollapsed == false }
-  /// The sidebar and the conversation at their minimums, which is all that's left once the Viewer and Activity panel collapse.
-  var minimumWidth: Double { (sidebarItem.map { max(0, $0.minimumThickness) + splitView.dividerThickness } ?? 0) + ActivitySplit.conversationMinimum }
+  /// The sidebar and the conversation at their minimums, which is all that's left once the right panel collapses.
+  var minimumWidth: Double { (sidebarItem.map { max(0, $0.minimumThickness) + splitView.dividerThickness } ?? 0) + ViewerSplit.conversationMinimum }
   /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it goes back to sessions.
   private var filteredByUncommitted = false
 
