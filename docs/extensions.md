@@ -14,10 +14,9 @@ An extension is a folder of Swift files that Theseus compiles and runs in a sand
 Ask for one in plain words: "Make an extension that scales this recipe to any number of servings." Claude then works in a loop you can watch:
 
 - It writes the folder and calls `load_extension`, which compiles the extension and opens its tab, or replies with the compiler's errors.
+- It reads the tab's text and controls, takes screenshots, and clicks, types and sets sliders, fields and pop-up menus with the same tools it uses on web pages.
 - It reads the lines the extension writes with `theseus.log`.
 - After it edits a file, its next look at the tab waits for the compiler and starts with the errors if there are any.
-
-In this version Claude cannot see the tab or press its controls, because the view runs in another process. Try the tab yourself and tell Claude what you see, or have the extension log what Claude needs.
 
 ## Creating an extension
 

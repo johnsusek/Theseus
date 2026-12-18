@@ -8,7 +8,7 @@ import TheseusCore
 final class ExtensionLoader {
   @ObservationIgnored private let builds: ExtensionBuilds
   @ObservationIgnored private let decisions = ExtensionDecisions(store: ExtensionStore(folder: appFolder))
-  @ObservationIgnored private lazy var runner = ExtensionRunner(onLog: { [unowned self] folder, line in extensions[folder]?.print(line) }, onWrite: { [unowned self] folder, name, data, expected in write(folder, name, data, expected) }, onRequest: { [unowned self] folder, window, request in try await answer(folder: folder, windowId: window, request: request) }, onConnect: { [unowned self] in resendWindows() }, onExit: { [unowned self] in runnerExited() })
+  @ObservationIgnored private(set) lazy var runner = ExtensionRunner(onLog: { [unowned self] folder, line in extensions[folder]?.print(line) }, onWrite: { [unowned self] folder, name, data, expected in write(folder, name, data, expected) }, onRequest: { [unowned self] folder, window, request in try await answer(folder: folder, windowId: window, request: request) }, onConnect: { [unowned self] in resendWindows() }, onExit: { [unowned self] in runnerExited() })
   /// Started extensions and native artifacts by folder path, each with the data files the runner last got, and the watch that sends
   /// it changed ones. An extension's data files are in its `data/` folder, a native artifact's at the top of its folder.
   @ObservationIgnored private var stores: [String: (snapshot: ArtifactRoutes.Snapshot, revision: Int, watch: Task<Void, Never>)] = [:]

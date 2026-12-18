@@ -176,6 +176,18 @@ final class RunnerService: NSObject, ExtensionRunnerProtocol {
     }
   }
 
+  func act(scene: String, action: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    Task { @MainActor in
+      do {
+        let answer = try await SceneTools.tools(for: scene).act(JSONDecoder().decode(RunnerAction.self, from: action))
+
+        reply(try JSONEncoder().encode(answer), nil)
+      } catch {
+        reply(nil, String(describing: error))
+      }
+    }
+  }
+
   func setFiles(folder: String, files: Data) {
     Task { @MainActor in
       do {

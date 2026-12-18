@@ -11,6 +11,8 @@ protocol ExtensionRunnerProtocol {
   func setWindow(id: String, snapshot: Data?)
   /// Cancels the tasks an extension started with `theseus.task`, as when it is turned off.
   func stopTasks(folder: String)
+  /// Runs a JSON `RunnerAction` of Claude's tools on a scene. Replies with a JSON `RunnerAnswer`, or why it failed.
+  func act(scene: String, action: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
 }
 
 /// What the runner tells Theseus over the same connection.
@@ -42,6 +44,55 @@ struct RunnerContents: Codable, Equatable, Sendable {
   var tabs: [Tab]
   /// The Mach-O UUID of the build's image, which crash reports name images by.
   var image: String?
+}
+
+/// What Claude's tools do to a scene inside the runner, which owns its views. Points are the scene's, from its top left corner.
+enum RunnerAction: Codable, Sendable {
+  case read
+  /// Presses an element, or picks the item of an open menu.
+  case press(ref: Int)
+  /// Sets a switch, slider, field or pop-up button to a value written as text.
+  case setValue(ref: Int, value: String)
+  case click(x: Double, y: Double, clicks: Int, isRight: Bool, modifiers: UInt)
+  case drag(fromX: Double, fromY: Double, toX: Double, toY: Double)
+  case keys([RunnerKey])
+  case scroll(x: Double, y: Double, deltaX: Double, deltaY: Double)
+  case picture
+}
+
+struct RunnerKey: Codable, Sendable {
+  var code: UInt16
+  var characters: String
+  var modifiers: UInt
+}
+
+/// One accessibility element of a scene, or one item of a menu open over it, in reading order.
+struct RunnerElement: Codable, Equatable, Sendable {
+  var ref: Int
+  var depth: Int
+  /// The role without its AX prefix, such as Button or Slider.
+  var role: String
+  var label: String
+  var value: String
+  var x: Double
+  var y: Double
+  var width: Double
+  var height: Double
+  var isEnabled: Bool
+  var isFocused: Bool
+  /// In a sheet, popover or open menu, which the host shows apart from the tab, so the element has no place in it and is pressed.
+  var isFloating: Bool
+}
+
+struct RunnerAnswer: Codable, Sendable {
+  var elements: [RunnerElement] = []
+  /// What a pressed or set element holds afterwards.
+  var value: String?
+  /// The scene drawn as a PNG, `scale` pixels per point, and its size in points.
+  var png: Data?
+  var scale: Double = 1
+  var width: Double = 0
+  var height: Double = 0
 }
 
 /// The runner's scene for one Viewer tab. Its id carries the folder, tab and window, so the runner shows the right view, with that

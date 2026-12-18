@@ -19,8 +19,10 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   private let host = EXHostViewController()
   private unowned let viewer: Viewer
   /// The scene the host shows or is starting, nil when it shows none.
-  private var scene: RunnerScene?
+  private(set) var scene: RunnerScene?
   var loader: ExtensionLoader { viewer.conversation.app.extensionLoader }
+  /// The tab's title as the Viewer shows it; a native artifact's comes from its manifest, not its build.
+  var title: String { viewer.item(itemId).map(\.label).flatMap { $0.isEmpty ? nil : $0 } ?? loaded.contents?.name ?? loaded.id }
 
   init(id: String, itemId: String, loaded: LoadedExtension, tab: String, url: URL, viewer: Viewer) {
     self.id = id

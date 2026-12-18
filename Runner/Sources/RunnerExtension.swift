@@ -47,6 +47,7 @@ struct TabRoot: View {
         .safeAreaInset(edge: .top, spacing: 0) {
           ArtifactSaveStatus(data: Runner.shared.data(for: scene.folder))
         }
+        .background(SceneAnchor(scene: scene.id))
     }
   }
 }
