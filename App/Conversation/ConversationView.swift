@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import TheseusCore
 import TheseusUI
 import UniformTypeIdentifiers
@@ -6,6 +7,11 @@ import UniformTypeIdentifiers
 /// A conversation window's content: the transcript and the prompt field floating over its bottom edge.
 /// The history covers it all on the window's own background.
 final class ConversationView: NSView {
+  private enum Picture {
+    case bitmap(CGImage)
+    case jpeg(Data)
+  }
+
   let transcript = TranscriptView()
   let prompt = PromptField()
   let historyPage = HistoryPage()
@@ -13,8 +19,9 @@ final class ConversationView: NSView {
   /// How far the prompt field sits above the bottom edge.
   static let promptMargin = 8.0
   private let dropRing = DropRing()
-  /// The conversation as it last showed, compressed. A swipe shows it while the transcript is released.
-  private var picture: (data: Data, size: NSSize)?
+  /// The last visible conversation. A swipe can show it before encoding finishes or the transcript returns.
+  private var picture: (content: Picture, size: NSSize)?
+  private var pictureEncoding: Task<Void, Never>?
   private let pictureBox = NSBox()
   private let pictureView = NSImageView()
   var showsHistory: Bool {
@@ -86,20 +93,48 @@ final class ConversationView: NSView {
     guard window != nil, !bounds.isEmpty, let bitmap = bitmapImageRepForCachingDisplay(in: bounds) else { return }
 
     cacheDisplay(in: bounds, to: bitmap)
+    guard let image = bitmap.cgImage else { return }
 
+    let size = bounds.size
+    var fill = NSColor.white.cgColor
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      let fill = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) ?? .white
-      guard let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.9, .fallbackBackgroundColor: fill]) else { return }
-
-      picture = (data, bounds.size)
+      fill = (NSColor.windowBackgroundColor.usingColorSpace(.sRGB) ?? .white).cgColor
     }
+    picture = (.bitmap(image), size)
+    pictureEncoding?.cancel()
+    pictureEncoding = Task { [weak self, fill] in
+      guard let data = await Self.encodePicture(image, fill: fill), !Task.isCancelled else { return }
+
+      self?.picture = (.jpeg(data), size)
+    }
+  }
+
+  @concurrent
+  private static func encodePicture(_ image: CGImage, fill: CGColor) async -> Data? {
+    guard !Task.isCancelled else { return nil }
+
+    let data = NSMutableData()
+    guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+
+    CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.9, kCGImageDestinationBackgroundColor: fill] as CFDictionary)
+    return CGImageDestinationFinalize(destination) ? data as Data : nil
   }
 
   /// Puts the kept picture over the conversation, at the size it was taken, until `hidePicture()`.
   func showPicture() {
-    guard let picture, let image = NSImage(data: picture.data) else { return }
+    guard let picture else { return }
 
-    image.size = picture.size
+    let image: NSImage
+
+    switch picture.content {
+    case .bitmap(let bitmap): image = NSImage(cgImage: bitmap, size: picture.size)
+    case .jpeg(let data):
+      guard let decoded = NSImage(data: data) else { return }
+
+      decoded.size = picture.size
+      image = decoded
+    }
+
     pictureView.image = image
     pictureBox.isHidden = false
   }
