@@ -93,19 +93,55 @@ public struct BurnCurve: Codable, Sendable, Equatable, Identifiable {
   public var projection: [Point]
   /// When the last 24 hours' rate reaches 100%, if that is before the reset.
   public var runsOut: Date?
+  /// The credits paying for work since the current window filled; nil while it is not full or credits are off.
+  public var credits: CreditsBurn?
 
-  public init(limit: LimitID, length: TimeInterval, windows: [Window], projection: [Point], runsOut: Date?) {
+  public init(limit: LimitID, length: TimeInterval, windows: [Window], projection: [Point], runsOut: Date?, credits: CreditsBurn? = nil) {
     self.limit = limit
     self.length = length
     self.windows = windows
     self.projection = projection
     self.runsOut = runsOut
+    self.credits = credits
   }
 
   public var id: String { limit.kind + (limit.scope ?? "") }
   public var current: Window? { windows.last { $0.isCurrent } }
   public var percent: Double { current?.points.last?.percent ?? 0 }
   public var hours: Double { length / 3600 }
+}
+
+/// Credits left against hours since a limit filled, with a forecast to the limit's reset at the last 24 hours' rate.
+public struct CreditsBurn: Codable, Sendable, Equatable {
+  public struct Point: Codable, Sendable, Equatable {
+    public var hours: Double
+    public var credits: Double
+
+    public init(hours: Double, credits: Double) {
+      self.hours = hours
+      self.credits = credits
+    }
+  }
+
+  public var filledAt: Date
+  public var resets: Date
+  /// From the fill to now, holding the latest reading.
+  public var points: [Point]
+  /// From now to the reset, or to where the credits run out first.
+  public var projection: [Point]
+  public var runsOut: Date?
+
+  public init(filledAt: Date, resets: Date, points: [Point], projection: [Point], runsOut: Date?) {
+    self.filledAt = filledAt
+    self.resets = resets
+    self.points = points
+    self.projection = projection
+    self.runsOut = runsOut
+  }
+
+  public var remaining: Double { points.last?.credits ?? 0 }
+  public var atReset: Double { projection.last?.credits ?? remaining }
+  public var hours: Double { resets.timeIntervalSince(filledAt) / 3600 }
 }
 
 /// A conversation whose context went above 200k tokens.

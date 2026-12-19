@@ -1,6 +1,7 @@
 import AppKit
 import ClaudeEngine
 import ClaudeWorkspace
+import StatsSnapshot
 import TheseusCore
 
 /// One line of a meter popover: a title, a detail and a value on one line, and a bar under them when there is a fraction.
@@ -58,11 +59,14 @@ package struct ContextMeter: Equatable {
 package struct PlanMeter {
   package let plan: String?
   package let limits: [PlanUsage.Limit]
+  /// Nil when credits are off.
+  package let credits: PlanUsage.Credits?
 
   /// Every limit, whatever model it is scoped to.
   package init(_ usage: PlanUsage?) {
     plan = usage?.subscriptionType?.capitalized
     limits = usage?.rateLimitsAvailable == true ? usage?.limits ?? [] : []
+    credits = usage?.credits
   }
 
   /// `model` is the resolved id the session runs, such as `claude-fable-5-2`.
@@ -70,6 +74,18 @@ package struct PlanMeter {
     let all = PlanMeter(usage)
     plan = all.plan
     limits = all.limits.filter { limit in limit.scopeName.map { model?.lowercased().contains($0.lowercased()) == true } ?? true }
+    credits = all.credits
+  }
+
+  /// Whether credits are paying for work: a limit is used up, credits are on and their cap is not reached.
+  package var isOnCredits: Bool { isFull && credits.map { !$0.isCapReached } == true }
+
+  /// The credits forecast from the usage history for the used-up limit that resets last, which is when credits stop paying. Nil
+  /// unless credits are paying; reads the history file, so call it once per update.
+  package func creditsBurn(now: Date = .now) -> CreditsBurn? {
+    guard isOnCredits, let full = limits.filter({ $0.percent.rounded() >= 100 }).max(by: { ($0.resetsAt ?? "") < ($1.resetsAt ?? "") }) else { return nil }
+
+    return StatsSnapshot.credits(history: UsageHistory.read(), limit: LimitID(kind: full.kind, scope: full.scopeName), now: now)
   }
 
   package var session: PlanUsage.Limit? { limits.first { $0.group == "session" } }
@@ -88,11 +104,16 @@ package struct PlanMeter {
 
   /// "5-hour limit 76%, Weekly all models 29%"
   package var summary: String? {
-    limits.isEmpty ? nil : limits.map { String(localized: .Components.planUsageSummary(limit: Self.title($0), percent: Int($0.percent.rounded()))) }.formatted(.list(type: .and, width: .narrow))
+    guard !limits.isEmpty else { return nil }
+
+    let parts = limits.map { String(localized: .Components.planUsageSummary(limit: Self.title($0), percent: Int($0.percent.rounded()))) }
+    let left = isOnCredits ? credits?.remaining.map { String(localized: .Components.planUsageCreditsSummary(credits: Int($0))) } : nil
+    return ([left].compactMap { $0 } + parts).formatted(.list(type: .and, width: .narrow))
   }
 
-  package func rows(now: Date = .now) -> [MeterRow] {
-    limits.map { limit in
+  /// `burn` is the credits forecast from the usage history, which gives the Credits row its pace line.
+  package func rows(now: Date = .now, burn: CreditsBurn? = nil) -> [MeterRow] {
+    creditRows(burn: burn, now: now) + limits.map { limit in
       let resets = limit.resetsAt.flatMap { text -> Date? in
         do {
           return try Date(text, strategy: .iso8601)
@@ -103,9 +124,25 @@ package struct PlanMeter {
       let detail = resets.map { date in
         Calendar.current.isDate(date, inSameDayAs: now) ? String(localized: .Components.planUsageResetsAt(time: date.formatted(date: .omitted, time: .shortened))) : String(localized: .Components.planUsageResets(time: date.formatted(.dateTime.weekday(.abbreviated).hour().minute())))
       }
-      let pace = resets.flatMap { Self.projection(limit, resets: $0, now: now)?.runsOut == nil ? nil : Self.pace(limit, resets: $0, now: now) }
+      // The 5-hour limit stops counting while credits pay, so its pace says nothing then.
+      let pace = isOnCredits && limit.group == "session" ? nil : resets.flatMap { Self.projection(limit, resets: $0, now: now)?.runsOut == nil ? nil : Self.pace(limit, resets: $0, now: now) }
       return MeterRow(title: Self.title(limit), value: String(localized: .Components.planUsagePercent(percent: Int(limit.percent.rounded()))), fraction: limit.percent / 100, detail: detail, level: MeterRow.Level(severity: limit.severity), pace: pace)
     }
+  }
+
+  /// The Credits row while credits pay: credits left, a bar of the share of the cap left (matching the gauge's ring) and the forecast.
+  private func creditRows(burn: CreditsBurn?, now: Date) -> [MeterRow] {
+    guard isOnCredits, let credits, let remaining = credits.remaining, let cap = credits.cap else { return [] }
+
+    let amount = { (value: Double) in value.formatted(.number.precision(.fractionLength(0...2))) }
+    let pace = burn.map { burn in
+      guard let runsOut = burn.runsOut else { return String(localized: .Components.planUsageCreditsPaceUnder(credits: Int(burn.atReset))) }
+
+      let time = Calendar.current.isDate(runsOut, inSameDayAs: now) ? runsOut.formatted(date: .omitted, time: .shortened) : runsOut.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+      return String(localized: .Components.planUsagePaceOver(time: time))
+    }
+    let row = MeterRow(title: String(localized: .Components.planUsageCredits), value: String(localized: .Components.planUsageCreditsLeft(credits: Int(remaining))), fraction: cap > 0 ? remaining / cap : 0, detail: String(localized: .Components.planUsageCreditsUsed(spent: amount(credits.spent), cap: amount(cap))), level: MeterRow.Level(severity: credits.severity), pace: pace)
+    return [row]
   }
 
   /// The projection as a line under the bar: when the limit runs out, else the percent it ends at.

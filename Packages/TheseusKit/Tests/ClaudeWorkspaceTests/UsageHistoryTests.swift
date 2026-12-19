@@ -4,16 +4,37 @@ import Testing
 @testable import ClaudeWorkspace
 
 @Suite struct UsageHistoryTests {
-  func usage(session: Double, weekly: Double, fable: Double, resets: String = "2026-12-13T19:00:00.025222+00:00") throws -> PlanUsage {
+  @Test func writesCreditsOnlyWhenSpentOrCapChange() throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: "usage-\(UUID().uuidString)/usage.jsonl")
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file.deletingLastPathComponent()) } }
+
+    let first = try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (291, 1000)), in: file)
+    #expect(first.last?.kind == "credits")
+    #expect(first.last?.spent == 2.91)
+    #expect(first.last?.cap == 10)
+    #expect(UsageHistory.read(file).last?.spent == 2.91)
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (291, 1000)), in: file).isEmpty)
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (1074, 1000)), in: file).map(\.kind) == ["credits"])
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (1074, 50000)), in: file).map(\.cap) == [500])
+  }
+
+  func usage(session: Double, weekly: Double, fable: Double, resets: String = "2026-12-13T19:00:00.025222+00:00", credits: (spent: Int, cap: Int)? = nil) throws -> PlanUsage {
     let limit = { (kind: String, group: String, percent: Double, scope: String?) -> [String: Any] in
       var limit: [String: Any] = ["kind": kind, "group": group, "percent": percent, "severity": "normal", "resets_at": resets, "is_active": true]
       if let scope { limit["scope"] = ["model": ["display_name": scope]] }
       return limit
     }
+    var limits: [String: Any] = ["limits": [limit("session", "session", session, nil), limit("weekly_all", "weekly", weekly, nil), limit("weekly_scoped", "weekly", fable, "Fable")]]
+
+    if let credits {
+      limits["extra_usage"] = ["is_enabled": true, "spend_limit_reached": false]
+      limits["spend"] = ["enabled": true, "severity": "normal", "spent": ["credits": ["amount_minor": credits.spent, "exponent": 2]], "cap": ["credits": ["amount_minor": credits.cap, "exponent": 2]]]
+    }
+
     let reply: [String: Any] = [
       "session": ["total_cost_usd": 0, "total_api_duration_ms": 0, "total_duration_ms": 0, "total_lines_added": 0, "total_lines_removed": 0],
       "rate_limits_available": true,
-      "rate_limits": ["limits": [limit("session", "session", session, nil), limit("weekly_all", "weekly", weekly, nil), limit("weekly_scoped", "weekly", fable, "Fable")]],
+      "rate_limits": limits,
     ]
     return try JSONDecoder().decode(PlanUsage.self, from: JSONSerialization.data(withJSONObject: reply))
   }

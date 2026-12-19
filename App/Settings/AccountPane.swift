@@ -14,7 +14,7 @@ struct AccountPane: View {
     Form {
       if !meter.limits.isEmpty {
         Section {
-          MeterList(header: meter.header, rows: meter.rows())
+          MeterList(header: meter.header, rows: meter.rows(burn: meter.creditsBurn()))
         }
       }
 

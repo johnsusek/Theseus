@@ -483,7 +483,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
         guard let meter = self?.planMeter else { return }
 
         list.header = meter.header
-        list.rows = meter.rows()
+        list.rows = meter.rows(burn: meter.creditsBurn())
         list.note = GeneralSettings.shared.promptSuggestions && meter.isNearLimit ? String(localized: .planUsageSuggestionsPaused) : nil
       }
 

@@ -18,6 +18,8 @@ import WidgetViews
     let faces: [(name: String, view: AnyView, size: CGSize)] = [
       ("weekly-small", AnyView(BurnView(curve: weekly, title: WidgetStrings.weeklyShort, isMedium: false)), CGSize(width: 164, height: 164)),
       ("weekly-medium", AnyView(BurnView(curve: weekly, title: WidgetStrings.weeklyTitle, isMedium: true)), CGSize(width: 344, height: 164)),
+      ("weekly-credits-small", AnyView(BurnView(curve: .creditsSample, title: WidgetStrings.weeklyShort, isMedium: false)), CGSize(width: 164, height: 164)),
+      ("weekly-credits-medium", AnyView(BurnView(curve: .creditsSample, title: WidgetStrings.weeklyTitle, isMedium: true)), CGSize(width: 344, height: 164)),
       ("fable-medium", AnyView(BurnView(curve: fable, title: WidgetStrings.fableTitle, isMedium: true)), CGSize(width: 344, height: 164)),
       ("session-small", AnyView(BurnView(curve: session, title: WidgetStrings.sessionShort, isMedium: false)), CGSize(width: 164, height: 164)),
       ("session-medium", AnyView(BurnView(curve: session, title: WidgetStrings.sessionTitle, isMedium: true)), CGSize(width: 344, height: 164)),

@@ -18,7 +18,9 @@ package struct BurnView: View {
   private var runsOut: String? { curve.runsOut?.formatted(curve.isWeekly ? .dateTime.weekday(.abbreviated).hour().minute() : .dateTime.hour().minute()) }
 
   package var body: some View {
-    if isMedium {
+    if let credits = curve.credits {
+      CreditsView(burn: credits, title: title, isMedium: isMedium)
+    } else if isMedium {
       VStack(alignment: .leading, spacing: 8) {
         Text(title).font(.headline.weight(.semibold))
         BurnChart(curve: curve, runsOut: runsOut, showAxes: true)
@@ -130,6 +132,17 @@ private struct BurnChart: View {
 
 extension BurnCurve {
   var isWeekly: Bool { length > 86400 }
+
+  /// The sample weekly curve after it filled 26 hours ago: 500 credits then, spent in bursts, forecast to run out before the reset.
+  package static var creditsSample: BurnCurve {
+    var curve = StatsSnapshot.sample.weekly ?? BurnCurve(limit: .weekly, length: 7 * 86400, windows: [], projection: [], runsOut: nil)
+    let filledAt = Date.now.addingTimeInterval(-26 * 3600)
+    let spent = [0.0, 0, 12, 30, 31, 31, 58, 80, 96, 96, 120, 151, 170, 170]
+    let points = spent.enumerated().map { index, spent in CreditsBurn.Point(hours: Double(index) * 2, credits: 500 - spent) }
+    let rate = 151.0 / 24
+    curve.credits = CreditsBurn(filledAt: filledAt, resets: filledAt.addingTimeInterval(80 * 3600), points: points, projection: [CreditsBurn.Point(hours: 26, credits: 330), CreditsBurn.Point(hours: 26 + 330 / rate, credits: 0)], runsOut: filledAt.addingTimeInterval((26 + 330 / rate) * 3600))
+    return curve
+  }
 }
 
 extension StatsSnapshot {

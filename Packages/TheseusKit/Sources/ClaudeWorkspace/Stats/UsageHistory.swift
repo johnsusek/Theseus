@@ -12,6 +12,9 @@ public enum UsageHistory {
     public var percent: Double
     /// Rounded to the second, since the CLI's fractional seconds vary between readings of one window.
     public var resetsAt: Date?
+    /// A `credits` line's credits spent this month and its monthly cap.
+    public var spent: Double?
+    public var cap: Double?
 
     var key: String { "\(kind)/\(scope ?? "")" }
   }
@@ -42,10 +45,11 @@ public enum UsageHistory {
     }
   }
 
-  /// Appends a line for each limit whose percent or reset differs from its last line, and returns the lines written.
+  /// Appends a line for each limit whose percent or reset differs from its last line, and a `credits` line when the credits spent or
+  /// their cap changed, and returns the lines written.
   @discardableResult
   public static func record(_ usage: PlanUsage, at date: Date = .now, in file: URL = file) throws -> [Line] {
-    let reported = usage.limits.map { limit in
+    var reported = usage.limits.map { limit in
       var resets: Date?
 
       if let resetsAt = limit.resetsAt {
@@ -58,6 +62,12 @@ public enum UsageHistory {
 
       return Line(at: date, kind: limit.kind, scope: limit.scopeName, percent: limit.percent, resetsAt: resets.map { Date(timeIntervalSince1970: $0.timeIntervalSince1970.rounded()) })
     }
+
+    if let credits = usage.credits {
+      let percent = credits.cap.map { $0 > 0 ? credits.spent / $0 * 100 : 100 } ?? 0
+      reported.append(Line(at: date, kind: "credits", percent: percent, spent: credits.spent, cap: credits.cap))
+    }
+
     guard !reported.isEmpty else { return [] }
 
     try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -87,7 +97,7 @@ public enum UsageHistory {
     let changed = reported.filter { line in
       guard let previous = last[line.key] else { return true }
 
-      return previous.percent != line.percent || previous.resetsAt != line.resetsAt
+      return previous.percent != line.percent || previous.resetsAt != line.resetsAt || previous.spent != line.spent || previous.cap != line.cap
     }
 
     guard !changed.isEmpty else { return [] }

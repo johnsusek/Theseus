@@ -71,4 +71,55 @@ import Testing
     #expect(StatsSnapshot(history: [lines[0]], largeContexts: [], now: start).weekly == nil)
     #expect(StatsSnapshot(history: [lines[0]], largeContexts: [], now: start).fable == nil)
   }
+
+  func credits(_ hours: Double, spent: Double, cap: Double, from start: Date) -> UsageHistory.Line {
+    UsageHistory.Line(at: start.addingTimeInterval(hours * 3600), kind: "credits", percent: spent / cap * 100, spent: spent, cap: cap)
+  }
+
+  /// The weekly limit fills at hour 100 with 2 credits spent; 8 more in the 4 hours since leave 90 of 100, at 2 an hour, which runs
+  /// out at hour 149, before the reset at 168.
+  @Test func creditsCountDownFromTheFill() throws {
+    let start = Date(timeIntervalSince1970: 1_797_000_000)
+    let resets = start.addingTimeInterval(7 * 86400)
+    let lines = [
+      UsageHistory.Line(at: start.addingTimeInterval(90 * 3600), kind: "weekly_all", percent: 95, resetsAt: resets),
+      credits(95, spent: 2, cap: 100, from: start),
+      UsageHistory.Line(at: start.addingTimeInterval(100 * 3600), kind: "weekly_all", percent: 100, resetsAt: resets),
+      credits(102, spent: 6, cap: 100, from: start),
+      credits(104, spent: 10, cap: 100, from: start)
+    ]
+    let snapshot = StatsSnapshot(history: lines, largeContexts: [], now: start.addingTimeInterval(104 * 3600))
+    let burn = try #require(snapshot.weekly?.credits)
+
+    #expect(burn.filledAt == start.addingTimeInterval(100 * 3600))
+    #expect(burn.points.map(\.credits) == [98, 94, 90, 90])
+    #expect(burn.remaining == 90)
+    #expect(burn.runsOut == start.addingTimeInterval(149 * 3600))
+    #expect(burn.projection.last == CreditsBurn.Point(hours: 49, credits: 0))
+    #expect(snapshot.session == nil)
+  }
+
+  @Test func creditsAbsentUntilTheLimitFills() throws {
+    let start = Date(timeIntervalSince1970: 1_797_000_000)
+    let lines = [UsageHistory.Line(at: start, kind: "weekly_all", percent: 99, resetsAt: start.addingTimeInterval(86400)), credits(0.5, spent: 2, cap: 100, from: start)]
+
+    #expect(StatsSnapshot(history: lines, largeContexts: [], now: start.addingTimeInterval(3600)).weekly?.credits == nil)
+  }
+
+  /// Raising the cap from 10 to 500 steps the credits left up, and the rate counts only what was spent: 4 credits in 2 hours.
+  @Test func raisedCapStepsUpAndKeepsTheRate() throws {
+    let start = Date(timeIntervalSince1970: 1_797_000_000)
+    let resets = start.addingTimeInterval(10 * 3600)
+    let lines = [
+      UsageHistory.Line(at: start, kind: "weekly_all", percent: 100, resetsAt: resets),
+      credits(0, spent: 3, cap: 10, from: start),
+      credits(1, spent: 5, cap: 10, from: start),
+      credits(2, spent: 7, cap: 500, from: start)
+    ]
+    let burn = try #require(StatsSnapshot.credits(history: lines, limit: .weekly, now: start.addingTimeInterval(2 * 3600)))
+
+    #expect(burn.points.map(\.credits) == [7, 5, 493, 493])
+    #expect(burn.runsOut == nil)
+    #expect(burn.atReset == 477)
+  }
 }

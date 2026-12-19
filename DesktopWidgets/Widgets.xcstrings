@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "widget.axis.credits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credits"
+          }
+        }
+      }
+    },
     "widget.axis.hours": {
       "extractionState": "manual",
       "localizations": {
@@ -41,6 +52,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "100%% %(time)@"
+          }
+        }
+      }
+    },
+    "widget.credits.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(credits)lld left"
           }
         }
       }

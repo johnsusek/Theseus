@@ -56,4 +56,33 @@ enum QuotaBuilder {
     let projection = [BurnCurve.Point(hours: elapsed, percent: current.final), BurnCurve.Point(hours: end, percent: min(current.final + rate * (end - elapsed), 100))]
     return BurnCurve(limit: limit, length: length, windows: shown, projection: projection, runsOut: full < total ? current.start.addingTimeInterval(full * 3600) : nil)
   }
+
+  /// Credits left since the current window filled, and where the spend of the last 24 hours (or since the fill, when that is later)
+  /// leaves them at the reset. Credits left is cap minus spent at each reading, so a raised cap or a new month steps it up, and the
+  /// rate counts only rises in spent. Nil when the window is not full or no credits were read.
+  static func credits(_ lines: [UsageHistory.Line], window: Window, now: Date) -> CreditsBurn? {
+    guard window.resets > now, window.final >= 100, let filledAt = window.lines.first(where: { $0.percent >= 100 })?.at else { return nil }
+
+    let readings = lines.filter { $0.kind == "credits" && $0.spent != nil && $0.cap != nil }.sorted { $0.at < $1.at }
+    let atFill = readings.last { $0.at <= filledAt }
+    let since = readings.filter { $0.at > filledAt }
+    guard let latest = since.last ?? atFill else { return nil }
+
+    let left = { (line: UsageHistory.Line) in max((line.cap ?? 0) - (line.spent ?? 0), 0) }
+    let hours = { (date: Date) in date.timeIntervalSince(filledAt) / 3600 }
+    let elapsed = hours(now)
+    let remaining = left(latest)
+    let points = [CreditsBurn.Point(hours: 0, credits: left(atFill ?? since[0]))] + since.map { CreditsBurn.Point(hours: hours($0.at), credits: left($0)) } + [CreditsBurn.Point(hours: elapsed, credits: remaining)]
+
+    let start = max(filledAt, now.addingTimeInterval(-86400))
+    let all = [atFill].compactMap { $0 } + since
+    let span = [all.last { $0.at <= start }].compactMap { $0 } + all.filter { $0.at > start }
+    let spent = zip(span, span.dropFirst()).reduce(0.0) { total, pair in total + max((pair.1.spent ?? 0) - (pair.0.spent ?? 0), 0) }
+    let rate = elapsed > 0 ? spent / (now.timeIntervalSince(start) / 3600) : 0
+    let total = hours(window.resets)
+    let empty = rate > 0 ? elapsed + remaining / rate : .infinity
+    let end = min(empty, total)
+    let projection = [CreditsBurn.Point(hours: elapsed, credits: remaining), CreditsBurn.Point(hours: end, credits: max(remaining - rate * (end - elapsed), 0))]
+    return CreditsBurn(filledAt: filledAt, resets: window.resets, points: points, projection: projection, runsOut: empty < total ? filledAt.addingTimeInterval(empty * 3600) : nil)
+  }
 }

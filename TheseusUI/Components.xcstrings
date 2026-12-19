@@ -45,6 +45,61 @@
         }
       }
     },
+    "planUsage.credits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credits"
+          }
+        }
+      }
+    },
+    "planUsage.creditsLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(credits)lld left"
+          }
+        }
+      }
+    },
+    "planUsage.creditsPaceUnder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On pace for %(credits)lld left at reset"
+          }
+        }
+      }
+    },
+    "planUsage.creditsSummary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(credits)lld credits left"
+          }
+        }
+      }
+    },
+    "planUsage.creditsUsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(spent)@ of %(cap)@ used"
+          }
+        }
+      }
+    },
     "planUsage.fiveHour": {
       "extractionState": "manual",
       "localizations": {

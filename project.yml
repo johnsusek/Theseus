@@ -77,6 +77,8 @@ targets:
         product: TheseusCore
       - package: TheseusKit
         product: TheseusRenderer
+      - package: TheseusKit
+        product: StatsSnapshot
       - package: TabKit
       - package: MarkdownEngine
         product: MarkdownEngine
