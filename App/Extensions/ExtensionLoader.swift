@@ -543,6 +543,10 @@ final class ExtensionLoader {
     let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
 
     guard grants.unknown.isEmpty else { throw ToolFailure("\(name(of: folder)) declares \(grants.unknown.joined(separator: ", ")), which this Theseus does not know.") }
+    if grants.allows(.conversations), try AppSource.read(appFolder: folder) != nil {
+      throw ToolFailure(String(localized: .artifactApprovalLinkedConversations))
+    }
+
     guard shared || grants.capabilities.isEmpty else { throw ToolFailure("An artifact that declares capabilities needs the user's approval.") }
 
     // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
@@ -570,6 +574,21 @@ final class ExtensionLoader {
     let fetcher = AppFetcher(hosts: hosts)
     fetchers[path] = (hosts, fetcher)
     return fetcher
+  }
+
+  func installLinkedApp(_ folder: URL, requiresApproval: Bool, install: () throws -> Void) throws {
+    let path = folder.standardizedFileURL.path
+
+    if requiresApproval {
+      let saved = editRegistry { $0.artifacts[path] = nil }
+      guard saved else {
+        throw ToolFailure(registryNotice ?? "The old approval could not be removed.")
+      }
+    }
+
+    stop(path)
+    defer { if extensions[path] != nil { start(folder) } }
+    try install()
   }
 
   /// Stops an app that came from a link, forgets its approval and moves its library entry, source record included, to the Trash.

@@ -44,7 +44,11 @@ actor ArtifactDataStore {
       guard data.count <= fileLimit else { throw ToolFailure("it is larger than 1 MB") }
       guard others + data.count <= folderLimit else { throw ToolFailure("the artifact's data files would pass 10 MB") }
 
-      try ArtifactRoutes.saveData(name, data, replacing: expected, in: folder)
+      try active.withLock { running in
+        guard running else { throw CancellationError() }
+
+        try ArtifactRoutes.saveData(name, data, replacing: expected, in: folder)
+      }
       updated.files[name] = data
       updated.failures[name] = nil
     } catch {

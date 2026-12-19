@@ -20,15 +20,79 @@ public struct AppDownload: Sendable {
     public var staging: URL
   }
 
-  /// The commit the link's ref names now, or the default branch's newest.
-  public func commit(of link: AppLink) async throws -> String {
-    let url = repo(link).appending(path: "commits").appending(path: link.ref ?? "HEAD")
-    let data = try await get(url, accept: "application/vnd.github.sha", limit: 1024)
-    let commit = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+  private struct Repository: Decodable {
+    let full_name: String
+    let default_branch: String
+  }
 
-    guard commit.count == 40, commit.allSatisfy(\.isHexDigit) else { throw AppImport.Refusal("GitHub did not name a commit for \(link.address).") }
+  private struct GitReference: Decodable {
+    let ref: String
+    let object: GitObject
+  }
 
-    return commit
+  private struct GitObject: Decodable {
+    let type: String
+    let sha: String
+  }
+
+  private struct AnnotatedTag: Decodable {
+    let sha: String
+    let object: GitObject
+  }
+
+  /// Resolves only exact branch and tag references from the named repository, then pins the download to the commit.
+  public func source(of link: AppLink) async throws -> AppSource {
+    try await source(of: link) { url in
+      do {
+        return try await get(url, accept: "application/vnd.github+json", limit: 128 << 10)
+      } catch let error as HTTPFailure where error.status == 404 {
+        return nil
+      }
+    }
+  }
+
+  func source(of link: AppLink, fetch: (URL) async throws -> Data?) async throws -> AppSource {
+    let repository = repo(link)
+    let decoder = JSONDecoder()
+    let invalid = AppImport.Refusal("GitHub did not name a commit for \(link.address).")
+    guard let metadata = try await fetch(repository) else { throw invalid }
+
+    let details = try decoder.decode(Repository.self, from: metadata)
+    guard details.full_name.caseInsensitiveCompare("\(link.owner)/\(link.repo)") == .orderedSame else { throw invalid }
+
+    let defaultBranch = details.default_branch
+    let name = link.ref ?? defaultBranch
+    let refs = repository.appending(path: "git/ref")
+
+    for namespace in link.ref == nil ? ["heads"] : ["heads", "tags"] {
+      let ref = "\(namespace)/\(name)"
+      guard let data = try await fetch(refs.appending(path: ref)) else { continue }
+
+      let reference = try decoder.decode(GitReference.self, from: data)
+      guard reference.ref == "refs/" + ref else { throw invalid }
+
+      var object = reference.object
+
+      for _ in 0..<8 {
+        guard AppLink.isCommitID(object.sha) else { throw invalid }
+
+        if object.type == "commit" {
+          return AppSource(address: link.address, ref: link.ref, commit: object.sha, resolvedRef: reference.ref, isDefaultBranch: namespace == "heads" && name == defaultBranch)
+        }
+
+        guard namespace == "tags", object.type == "tag",
+              let data = try await fetch(repository.appending(path: "git/tags").appending(path: object.sha)) else { throw invalid }
+
+        let tag = try decoder.decode(AnnotatedTag.self, from: data)
+        guard tag.sha == object.sha else { throw invalid }
+
+        object = tag.object
+      }
+
+      throw invalid
+    }
+
+    throw AppImport.Refusal("GitHub has no branch or tag named \(name) in \(link.address).")
   }
 
   /// Downloads and unpacks `commit`.
@@ -122,6 +186,13 @@ public struct AppDownload: Sendable {
 
   private func repo(_ link: AppLink) -> URL { base.appending(path: "repos").appending(path: link.owner).appending(path: link.repo) }
 
+  private struct HTTPFailure: LocalizedError {
+    let status: Int
+    let url: URL
+
+    var errorDescription: String? { "GitHub answered \(status) for \(url.path())." }
+  }
+
   private func get(_ url: URL, accept: String, limit: Int) async throws -> Data {
     var request = URLRequest(url: url, timeoutInterval: 30)
     request.setValue(accept, forHTTPHeaderField: "Accept")
@@ -132,7 +203,7 @@ public struct AppDownload: Sendable {
 
     let (bytes, response) = try await session.bytes(for: request)
 
-    if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw AppImport.Refusal("GitHub answered \(http.statusCode) for \(url.path()).") }
+    if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw HTTPFailure(status: http.statusCode, url: url) }
 
     var data = Data()
 

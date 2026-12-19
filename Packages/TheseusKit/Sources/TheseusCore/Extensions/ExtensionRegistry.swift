@@ -42,12 +42,14 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
   public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }
 
   /// Whether the artifact in `folder` may run, given the bytes of its manifest now, nil when it does not read.
-  public func approval(of folder: URL, manifest: Data?) -> ExtensionApproval {
+  public func approval(of folder: URL, manifest: Data?, library: URL = LocalArtifacts.library) -> ExtensionApproval {
     guard let manifest, let entry = artifacts[folder.standardizedFileURL.path], entry.manifestHash == LocalArtifact.hash(manifest) else { return .unapproved }
 
     do {
       let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
       guard grants.unknown.isEmpty, entry.shared == true || grants.capabilities.isEmpty else { return .unapproved }
+
+      if grants.allows(.conversations), try AppSource.read(appFolder: folder, library: library) != nil { return .unapproved }
     } catch {
       return .unapproved
     }

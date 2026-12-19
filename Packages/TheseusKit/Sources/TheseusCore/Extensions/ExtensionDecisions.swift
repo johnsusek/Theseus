@@ -32,7 +32,7 @@ public final class ExtensionDecisions {
     if let crashed = pendingStops[folder.standardizedFileURL.path] { return crashed ? .crashed : .off }
     if readFailed { return .off }
 
-    return registry.approval(of: folder, manifest: manifest)
+    return registry.approval(of: folder, manifest: manifest, library: store.folder)
   }
 
   @discardableResult

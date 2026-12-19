@@ -5287,7 +5287,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Its source has a newer commit, %(commit)@. Its data files are kept."
+            "value": "Your data files will be kept."
           }
         }
       }
@@ -5332,6 +5332,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "From %(address)@ at commit %(commit)@."
+          }
+        }
+      }
+    },
+    "artifact.approval.linkedConversations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps installed from links cannot access conversations."
+          }
+        }
+      }
+    },
+    "artifact.approval.defaultRef": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default branch %(ref)@"
+          }
+        }
+      }
+    },
+    "artifact.approval.otherRef": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non-default ref %(ref)@"
+          }
+        }
+      }
+    },
+    "artifact.approval.unverifiedRef": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ref %(ref)@ (unverified)"
           }
         }
       }

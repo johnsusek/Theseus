@@ -21,7 +21,11 @@ public struct AppLink: Equatable, Sendable {
     guard components.count >= 2, components.allSatisfy(Self.isPlainName) else { return nil }
 
     let ref = parts.queryItems?.first { $0.name == "ref" }?.value
-    if let ref, ref.isEmpty || ref.hasPrefix("-") || ref.contains("..") || !ref.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "._-/".contains($0)) }) { return nil }
+    if let ref {
+      let components = ref.split(separator: "/", omittingEmptySubsequences: false)
+      guard !ref.hasPrefix("-"), !ref.hasPrefix("refs/"), !ref.contains(".."), !Self.isCommitID(ref),
+            components.allSatisfy({ !$0.hasPrefix(".") && !$0.hasSuffix(".") && !$0.hasSuffix(".lock") && Self.isPlainName(String($0)) }) else { return nil }
+    }
 
     owner = components[0]
     repo = components[1]
@@ -33,6 +37,8 @@ public struct AppLink: Equatable, Sendable {
   private static func isPlainName(_ name: String) -> Bool {
     !name.isEmpty && name != "." && name != ".." && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }
   }
+
+  static func isCommitID(_ value: String) -> Bool { value.utf8.count == 40 && value.allSatisfy { $0.isASCII && $0.isHexDigit } }
 
   /// The address without `ref`, which names the app whatever commit it is at.
   public var address: String { "\(Self.scheme)://\(Self.host)/\(owner)/\(repo)\(path.isEmpty ? "" : "/" + path)" }
@@ -55,23 +61,29 @@ public struct AppSource: Codable, Equatable, Sendable {
   public var address: String
   public var ref: String?
   public var commit: String
+  public var resolvedRef: String?
+  public var isDefaultBranch: Bool?
   /// Set once the user's agent edited the app, which then stops taking updates.
   public var edited: Bool
 
-  public init(address: String, ref: String?, commit: String, edited: Bool = false) {
+  public init(address: String, ref: String?, commit: String, resolvedRef: String? = nil, isDefaultBranch: Bool? = nil, edited: Bool = false) {
     self.address = address
     self.ref = ref
     self.commit = commit
+    self.resolvedRef = resolvedRef
+    self.isDefaultBranch = isDefaultBranch
     self.edited = edited
   }
 
   public static func file(in entry: URL) -> URL { entry.appending(path: "source.json") }
 
   /// The source of the app in `folder`, nil for one that did not come from a link.
-  public static func read(appFolder folder: URL) throws -> AppSource? {
-    let folder = folder.standardizedFileURL
+  public static func read(appFolder folder: URL, library: URL = LocalArtifacts.library) throws -> AppSource? {
+    let folder = folder.resolvingSymlinksInPath().standardizedFileURL
     let entry = folder.deletingLastPathComponent()
-    guard folder.lastPathComponent == "app", entry.deletingLastPathComponent().path == LocalArtifacts.library.standardizedFileURL.path else { return nil }
+    let library = library.resolvingSymlinksInPath().standardizedFileURL
+    guard folder.lastPathComponent.caseInsensitiveCompare("app") == .orderedSame,
+          entry.deletingLastPathComponent().path.caseInsensitiveCompare(library.path) == .orderedSame else { return nil }
 
     let file = file(in: entry)
 
@@ -87,6 +99,8 @@ public struct AppSource: Codable, Equatable, Sendable {
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     try encoder.encode(self).write(to: Self.file(in: entry), options: .atomic)
   }
+
+  public func matchesRef(of other: Self) -> Bool { ref == other.ref && resolvedRef == other.resolvedRef && isDefaultBranch == other.isDefaultBranch }
 
   public var shortCommit: String { String(commit.prefix(7)) }
 }

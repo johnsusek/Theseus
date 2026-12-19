@@ -52,6 +52,26 @@ import Testing
     #expect(registry.approval(of: folder, manifest: manifest) == .on)
   }
 
+  @Test @MainActor func anOldApprovalCannotGiveALinkedAppConversations() throws {
+    let library = temporaryFolder()
+    let entry = library.appending(path: "pantry", directoryHint: .isDirectory)
+    let folder = entry.appending(path: "app", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
+
+    let store = ExtensionStore(folder: library)
+    let manifest = Data(#"{"name":"Pantry","capabilities":{"conversations":{}}}"#.utf8)
+    try manifest.write(to: LocalArtifact.manifestFile(in: folder))
+    try store.writeRegistry(ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest), shared: true)]))
+    let decisions = ExtensionDecisions(store: store)
+    #expect(decisions.approval(of: folder) == .on)
+
+    try AppSource(address: "theseus://github.com/someone/apps/pantry", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
+
+    #expect(decisions.approval(of: folder) == .unapproved)
+    #expect(decisions.approval(of: folder, manifest: manifest) == .unapproved)
+  }
+
   @Test func fetchGrantsItsHosts() throws {
     let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com", "*.cdn.example"]}}}"#.utf8)).grants
 

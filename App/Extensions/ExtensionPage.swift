@@ -144,8 +144,22 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
       return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
     }
 
+    let source: AppSource?
+
+    do {
+      source = try AppSource.read(appFolder: loaded.folder)
+    } catch {
+      return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
+    }
+
     let grants = manifest.grants
-    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: [String(localized: .artifactApprovalNewer)], folder: loaded.folder.path, manifestHash: nil) }
+    let from = source.map { [$0.approvalDescription] } ?? []
+
+    if source != nil, grants.allows(.conversations) {
+      return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalLinkedConversations)], folder: loaded.folder.path, manifestHash: nil)
+    }
+
+    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalNewer)], folder: loaded.folder.path, manifestHash: nil) }
 
     let lines = grants.capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
       switch capability {
@@ -155,15 +169,6 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
       case .ask: String(localized: .artifactApprovalAsk)
       }
     }
-    let source: AppSource?
-
-    do {
-      source = try AppSource.read(appFolder: loaded.folder)
-    } catch {
-      return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
-    }
-
-    let from = source.map { [String(localized: .artifactApprovalSource(address: $0.address, commit: $0.shortCommit))] } ?? []
 
     return .approval(name: manifest.name, lines: from + (lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines), folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data))
   }
@@ -171,6 +176,13 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   /// Records the manifest as approved. The artifact's first tab then shows its first list instead when it has no tab.
   private func approve() {
     guard case .approval(_, _, _, let hash?) = view.status else { return }
+
+    let current = approvalStatus
+
+    guard view.status == current else {
+      view.status = current
+      return
+    }
 
     do {
       try loader.trust(loaded.folder, shared: true, expectedHash: hash)

@@ -41,6 +41,9 @@ import Testing
     "theseus://github.com/someone/apps?ref=--upload-pack",
     "theseus://github.com/someone/apps?ref=a..b",
     "theseus://github.com/someone/apps?ref=",
+    "theseus://github.com/someone/apps?ref=refs/pull/1/head",
+    "theseus://github.com/someone/apps?ref=0123456789abcdef0123456789abcdef01234567",
+    "theseus://github.com/someone/apps?ref=release/./stable",
   ])
   func refusesOtherAddresses(_ address: String) {
     #expect(AppLink(URL(string: address)!) == nil)
@@ -67,17 +70,15 @@ import Testing
   private let manager = FileManager.default
   private let commit = String(repeating: "ab", count: 20)
 
-  /// A folder laid out like GitHub's API for `someone/apps`: the default branch's commit, and that commit's tarball holding one top
-  /// folder with `apps/pantry` in it.
+  /// A tarball holding one top folder with `apps/pantry` in it.
   private func fixture(symlink: Bool = false, oversized: Bool = false) throws -> URL {
     let base = manager.temporaryDirectory.appending(path: "AppDownloadTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     let repo = base.appending(path: "repos/someone/apps", directoryHint: .isDirectory)
     let source = base.appending(path: "source", directoryHint: .isDirectory)
     let app = source.appending(path: "someone-apps-abababa/apps/pantry", directoryHint: .isDirectory)
 
-    for folder in [repo.appending(path: "commits"), repo.appending(path: "tarball"), app] { try manager.createDirectory(at: folder, withIntermediateDirectories: true) }
+    for folder in [repo.appending(path: "tarball"), app] { try manager.createDirectory(at: folder, withIntermediateDirectories: true) }
 
-    try Data("\(commit)\n".utf8).write(to: repo.appending(path: "commits/HEAD"))
     try Data(#"{"name": "Pantry"}"#.utf8).write(to: app.appending(path: "artifact.json"))
     try Data("struct Main {}".utf8).write(to: app.appending(path: "Main.swift"))
 
@@ -97,17 +98,16 @@ import Testing
     return base
   }
 
-  @Test func stagesTheDefaultBranchCommit() async throws {
+  @Test func stagesThePinnedCommit() async throws {
     let base = try fixture()
     defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
 
     let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/apps/pantry")!))
     let download = AppDownload(base: base)
-    let commit = try await download.commit(of: link)
     let staged = try await download.stage(link, commit: commit)
     defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
 
-    #expect(commit == self.commit)
+    #expect(staged.commit == commit)
     #expect(!manager.fileExists(atPath: staged.root.appending(path: "unrelated.json").path))
     #expect(try AppImport.files(in: staged.root, path: link.path) == ["Main.swift", "artifact.json"])
   }
@@ -128,14 +128,65 @@ import Testing
     await #expect(throws: AppImport.Refusal("The app's files pass 5 MB.")) { try await AppDownload(base: base).stage(link, commit: commit) }
   }
 
-  @Test func aRefThatIsNoCommitIsRefused() async throws {
-    let base = try fixture()
-    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
+  private var metadata: Data { Data(#"{"full_name":"Someone/Apps","default_branch":"main"}"#.utf8) }
 
-    try Data("not a commit".utf8).write(to: base.appending(path: "repos/someone/apps/commits/HEAD"))
+  private func reference(_ ref: String, type: String = "commit", sha: String) -> Data {
+    Data("""
+      {"ref":"\(ref)","object":{"type":"\(type)","sha":"\(sha)"}}
+      """.utf8)
+  }
 
+  @Test func resolvesTheExactDefaultBranch() async throws {
     let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps")!))
-    await #expect(throws: AppImport.Refusal.self) { try await AppDownload(base: base).commit(of: link) }
+    let source = try await AppDownload().source(of: link) { url in
+      switch url.path() {
+      case "/repos/someone/apps": metadata
+      case "/repos/someone/apps/git/ref/heads/main": reference("refs/heads/main", sha: commit)
+      default: nil
+      }
+    }
+
+    #expect(source.commit == commit)
+    #expect(source.resolvedRef == "refs/heads/main")
+    #expect(source.isDefaultBranch == true)
+  }
+
+  @Test func resolvesAnAnnotatedTagAndKeepsItsIdentity() async throws {
+    let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps?ref=v1")!))
+    let tag = String(repeating: "cd", count: 20)
+    let source = try await AppDownload().source(of: link) { url in
+      switch url.path() {
+      case "/repos/someone/apps": metadata
+      case "/repos/someone/apps/git/ref/tags/v1": reference("refs/tags/v1", type: "tag", sha: tag)
+      case "/repos/someone/apps/git/tags/\(tag)":
+        Data("""
+          {"sha":"\(tag)","object":{"type":"commit","sha":"\(commit)"}}
+          """.utf8)
+      default: nil
+      }
+    }
+
+    #expect(source.commit == commit)
+    #expect(source.ref == "v1")
+    #expect(source.resolvedRef == "refs/tags/v1")
+    #expect(source.isDefaultBranch == false)
+    #expect(!source.matchesRef(of: AppSource(address: link.address, ref: "v1", commit: commit, resolvedRef: "refs/heads/v1")))
+  }
+
+  @Test func refusesAMissingOrMismatchedRef() async throws {
+    let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps?ref=release")!))
+
+    for data in [nil, reference("refs/heads/release-next", sha: commit)] {
+      await #expect(throws: AppImport.Refusal.self) {
+        try await AppDownload().source(of: link) { url in
+          switch url.path() {
+          case "/repos/someone/apps": metadata
+          case "/repos/someone/apps/git/ref/heads/release": data
+          default: nil
+          }
+        }
+      }
+    }
   }
 }
 
