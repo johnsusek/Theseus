@@ -104,7 +104,9 @@ public struct TranscriptBuilder {
 
   private struct Tail {
     var firstTurn: Int
-    var backfillAnalysis: Analysis?
+    var lastTurn: Int
+    var reachesEnd: Bool
+    var historyAnalysis: Analysis?
     var prefixCount: Int
     var running: Turn?
     var opening: Opening?
@@ -128,28 +130,47 @@ public struct TranscriptBuilder {
 
   public var unloadedTurnCount: Int { tail?.firstTurn ?? 0 }
 
-  public mutating func elements(for input: TranscriptInput, startingAt firstTurn: Int = 0) -> [TranscriptElement] {
+  public mutating func elements(for input: TranscriptInput, startingAt firstTurn: Int = 0, endingBefore lastTurn: Int? = nil) -> [TranscriptElement] {
     let turns = input.transcript.turns
     let firstTurn = min(max(0, firstTurn), max(0, turns.count - 1))
+    let lastTurn = min(max(firstTurn, lastTurn ?? turns.count), turns.count)
     let files = scope == .activity ? activityFiles.index(input.transcript, folder: input.folder) : ActivityFileCache.Index()
     let analysis = Analysis(input, files: files)
+    return extendHistory(firstTurn..<lastTurn, for: input, analysis: analysis, previous: nil)
+  }
+
+  /// Adds newer turns to the visible range. Appending through the end also restores the live tail.
+  public mutating func laterElements(for input: TranscriptInput, endingBefore end: Int) -> (start: Int, elements: [TranscriptElement])? {
+    guard let tail, !tail.reachesEnd, let analysis = tail.historyAnalysis, end > tail.lastTurn, end <= input.transcript.turns.count else { return nil }
+
+    let elements = extendHistory(tail.lastTurn..<end, for: input, analysis: analysis, previous: tail)
+    return (tail.prefixCount, elements)
+  }
+
+  private mutating func extendHistory(_ range: Range<Int>, for input: TranscriptInput, analysis: Analysis, previous: Tail?) -> [TranscriptElement] {
+    let turns = input.transcript.turns
+    let firstTurn = previous?.firstTurn ?? range.lowerBound
+    let reachesEnd = range.upperBound == turns.count
     var context = analysis.context
     var running: Turn?
 
-    if let last = turns.last {
+    if reachesEnd, let last = turns.last {
       context.layout = analysis.layout(for: last, next: nil, previousMode: permissionMode(before: turns.count - 1, in: turns))
       if context.layout.isRunning { running = last }
     }
 
-    let end = turns.count - (running == nil ? 0 : 1)
-    var (elements, placed) = history(in: firstTurn..<end, input: input, analysis: analysis)
+    let end = range.upperBound - (running == nil ? 0 : 1)
+    var (elements, placed) = history(in: range.lowerBound..<end, input: input, analysis: analysis)
+    if let previous { placed.formUnion(previous.placed) }
+
     let opening = running.flatMap { self.opening(of: $0, context: context) }
     let promptExpanded = running.map { unfolded.contains("\($0.id)/prompt") } ?? false
     let groups = scope == .conversation && running != nil ? RunningGroups() : nil
-    let tail = Tail(firstTurn: firstTurn, backfillAnalysis: firstTurn > 0 ? analysis : nil, prefixCount: elements.count, running: running, opening: opening, groups: groups, scope: scope, promptExpanded: promptExpanded, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
+    let previousCount = previous?.prefixCount ?? 0
+    let tail = Tail(firstTurn: firstTurn, lastTurn: range.upperBound, reachesEnd: reachesEnd, historyAnalysis: firstTurn > 0 || !reachesEnd ? analysis : nil, prefixCount: previousCount + elements.count, running: running, opening: opening, groups: groups, scope: scope, promptExpanded: promptExpanded, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
     self.tail = tail
 
-    if firstTurn == 0, !elements.isEmpty { elements[0].spacing = 0 }
+    if firstTurn == 0, previousCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
 
     if running == nil && input.streaming.isEmpty { runningProse.prepare(nil) }
 
@@ -158,14 +179,14 @@ public struct TranscriptBuilder {
 
   /// Builds only the earlier turns and shifts the index at which streaming updates begin.
   public mutating func earlierElements(_ count: Int, for input: TranscriptInput) -> [TranscriptElement] {
-    guard var tail, let analysis = tail.backfillAnalysis, count > 0 else { return [] }
+    guard var tail, let analysis = tail.historyAnalysis, count > 0 else { return [] }
 
     let first = max(0, tail.firstTurn - count)
     var (elements, placed) = history(in: first..<tail.firstTurn, input: input, analysis: analysis)
     tail.firstTurn = first
     tail.prefixCount += elements.count
     tail.placed.formUnion(placed)
-    if first == 0 { tail.backfillAnalysis = nil }
+    if first == 0, tail.reachesEnd { tail.historyAnalysis = nil }
 
     self.tail = tail
 
@@ -216,6 +237,8 @@ public struct TranscriptBuilder {
   }
 
   private func tailElements(for input: TranscriptInput, tail: Tail) -> [TranscriptElement] {
+    guard tail.reachesEnd else { return [] }
+
     var context = tail.context
     var elements: [TranscriptElement] = []
     var placed = tail.placed

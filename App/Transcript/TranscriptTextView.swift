@@ -7,31 +7,64 @@ import TheseusRenderer
 /// and Copy leaves out the characters that stand in for attached views.
 final class TranscriptTextView: NSTextView {
   var onToggle: (String) -> Void = { _ in }
-  var onWholeDocument: () -> Void = {}
+  var needsMoreHistory: () -> Bool = { false }
+  var loadWholeDocument: () async -> Bool = { true }
+  private var documentAction: Task<Void, Never>?
 
-  override func performTextFinderAction(_ sender: Any?) {
-    onWholeDocument()
-    super.performTextFinderAction(sender)
+  private enum DocumentAction {
+    case find, selectAll, moveToStart, selectToStart, scrollToStart, moveToEnd, selectToEnd, scrollToEnd
   }
 
-  override func selectAll(_ sender: Any?) {
-    onWholeDocument()
-    super.selectAll(sender)
+  override func performTextFinderAction(_ sender: Any?) { perform(.find, sender) }
+
+  override func selectAll(_ sender: Any?) { perform(.selectAll, sender) }
+
+  override func moveToBeginningOfDocument(_ sender: Any?) { perform(.moveToStart, sender) }
+
+  override func moveToBeginningOfDocumentAndModifySelection(_ sender: Any?) { perform(.selectToStart, sender) }
+
+  override func scrollToBeginningOfDocument(_ sender: Any?) { perform(.scrollToStart, sender) }
+
+  override func moveToEndOfDocument(_ sender: Any?) { perform(.moveToEnd, sender) }
+
+  override func moveToEndOfDocumentAndModifySelection(_ sender: Any?) { perform(.selectToEnd, sender) }
+
+  override func scrollToEndOfDocument(_ sender: Any?) { perform(.scrollToEnd, sender) }
+
+  func cancelDocumentAction() {
+    documentAction?.cancel()
+    documentAction = nil
   }
 
-  override func moveToBeginningOfDocument(_ sender: Any?) {
-    onWholeDocument()
-    super.moveToBeginningOfDocument(sender)
+  private func perform(_ action: DocumentAction, _ sender: Any?) {
+    cancelDocumentAction()
+    guard needsMoreHistory() else { return run(action, sender) }
+
+    // A Find menu item may change tags before history finishes loading.
+    let findItem = (sender as? NSMenuItem).map { item in
+      let copy = NSMenuItem()
+      copy.tag = item.tag
+      return copy
+    }
+    documentAction = Task { [weak self] in
+      guard let self, await loadWholeDocument(), !Task.isCancelled else { return }
+
+      documentAction = nil
+      run(action, findItem ?? sender)
+    }
   }
 
-  override func moveToBeginningOfDocumentAndModifySelection(_ sender: Any?) {
-    onWholeDocument()
-    super.moveToBeginningOfDocumentAndModifySelection(sender)
-  }
-
-  override func scrollToBeginningOfDocument(_ sender: Any?) {
-    onWholeDocument()
-    super.scrollToBeginningOfDocument(sender)
+  private func run(_ action: DocumentAction, _ sender: Any?) {
+    switch action {
+    case .find: super.performTextFinderAction(sender)
+    case .selectAll: super.selectAll(sender)
+    case .moveToStart: super.moveToBeginningOfDocument(sender)
+    case .selectToStart: super.moveToBeginningOfDocumentAndModifySelection(sender)
+    case .scrollToStart: super.scrollToBeginningOfDocument(sender)
+    case .moveToEnd: super.moveToEndOfDocument(sender)
+    case .selectToEnd: super.moveToEndOfDocumentAndModifySelection(sender)
+    case .scrollToEnd: super.scrollToEndOfDocument(sender)
+    }
   }
 
   /// The items for a right-click at a character offset. Empty gets the standard text menu.

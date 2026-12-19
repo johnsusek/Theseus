@@ -55,6 +55,43 @@ struct TranscriptBuilderTests {
     #expect(shown == fresh.elements(for: input))
   }
 
+  @Test func middleWindowCanGrowInBothDirectionsBeforeShowingStreaming() throws {
+    let transcript = try transcript([
+      prompt("First", at: "10:00:00"), said("One."), finished(),
+      prompt("Second", at: "10:05:00"), said("Two."), finished(),
+      prompt("Third", at: "10:10:00"), said("Three.")
+    ])
+    let input = TranscriptInput(transcript: transcript, streaming: [.text("Streaming")], isLive: true, sent: [SentPrompt(uuid: "queued", text: "Next")])
+
+    for level in [TranscriptLevel.normal, .verbose, .everything] {
+      var builder = makeBuilder()
+      builder.level = level
+      var shown = builder.elements(for: input, startingAt: 1, endingBefore: 2)
+      #expect(shown.allSatisfy { $0.turn == transcript.turns[1].id })
+      #expect(builder.streamingElements(for: input)?.elements.isEmpty == true)
+      shown.insert(contentsOf: builder.earlierElements(1, for: input), at: 0)
+      let extensionResult = builder.laterElements(for: input, endingBefore: 3)
+      let later = try #require(extensionResult)
+      #expect(later.start == shown.count)
+      shown.append(contentsOf: later.elements)
+
+      var fresh = makeBuilder()
+      fresh.level = level
+      #expect(shown == fresh.elements(for: input))
+    }
+  }
+
+  @Test func renderBatchStopsAtALargeTurnAndAlwaysMakesProgress() throws {
+    let transcript = try transcript([
+      prompt("First", at: "10:00:00"), said("Small."), finished(),
+      prompt("Second", at: "10:05:00"), said(String(repeating: "long output ", count: 10_000)), finished(),
+      prompt("Third", at: "10:10:00"), said("Small again.")
+    ])
+    #expect(TranscriptRenderWindow.batchCount(in: transcript, indices: 0..<3, limit: 16) == 1)
+    #expect(TranscriptRenderWindow.batchCount(in: transcript, indices: 1..<3, limit: 16) == 1)
+    #expect(TranscriptRenderWindow.batchCount(in: transcript, indices: (0..<3).reversed(), limit: 16) == 1)
+  }
+
   @Test func streamingRepliesRespectDisclosureChangesAfterCaching() throws {
     let reply = "Before.\n\n<details><summary>More</summary>Hidden.</details>"
     let transcript = try transcript([prompt("Go"), said(reply)])

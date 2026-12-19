@@ -54,11 +54,25 @@ final class TranscriptView: NSView {
     }
   }
 
-  var level: TranscriptLevel {
-    get { builder.level }
-    set {
-      builder.level = newValue
-      keepingPlace { update(keepsPosition: false) }
+  var level = TranscriptLevel.normal {
+    didSet {
+      guard level != oldValue else { return }
+
+      cancelHistoryWork()
+      guard suspendedScroll == nil, !text.isEmpty, level != builder.level else { return }
+
+      modeChange = Task { [weak self] in
+        do {
+          try await Task.sleep(for: .milliseconds(25))
+        } catch {
+          return
+        }
+
+        guard let self, !Task.isCancelled else { return }
+
+        modeChange = nil
+        applyLevel()
+      }
     }
   }
 
@@ -97,6 +111,12 @@ final class TranscriptView: NSView {
   private var codeButtons: CodeButtonsView?
   private var suspendedScroll: SavedScroll?
   private var backfill: Task<Void, Never>?
+  private var modeChange: Task<Void, Never>?
+  private var search: Task<Void, Never>?
+  private var isReplacingDocument = false
+  private var lastTurn: Int? {
+    didSet { scrollView.hasLaterTurns = lastTurn != nil }
+  }
   private static let initialTurns = 12
   private static let backfillTurns = 16
 
@@ -110,6 +130,14 @@ final class TranscriptView: NSView {
     var position: TranscriptScrollView.Position
     var selection: [NSValue]
     var firstTurn: Int
+    var lastTurn: Int? = nil
+    var anchor: ReadingAnchor? = nil
+  }
+
+  fileprivate struct ReadingAnchor {
+    var id: String
+    var within: Int
+    var turn: Int?
   }
 
   private let spinner = NSProgressIndicator()
@@ -142,7 +170,12 @@ final class TranscriptView: NSView {
 
   init() {
     super.init(frame: .zero)
-    textView.onWholeDocument = { [weak self] in self?.finishBackfill() }
+    textView.needsMoreHistory = { [weak self] in
+      guard let self else { return false }
+
+      return hasMoreHistory || builder.level != level
+    }
+    textView.loadWholeDocument = { [weak self] in await self?.finishBackfill() ?? false }
     textView.isEditable = false
     textView.drawsBackground = false
     textView.usesFindBar = true
@@ -218,7 +251,8 @@ final class TranscriptView: NSView {
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size, imageSize: TranscriptSettings.shared.imageSize) }
 
     scrollView.onDocumentResize = { [weak self] in self?.documentResized() }
-    scrollView.onApproachTop = { [weak self] in self?.scheduleBackfill() }
+    scrollView.onApproachEdge = { [weak self] in self?.scheduleBackfill() }
+    scrollView.onJumpToBottom = { [weak self] in self?.followBottom() }
     addSubview(scrollView)
 
     spinner.style = .spinning
@@ -300,20 +334,29 @@ final class TranscriptView: NSView {
     case .line?: startsAtEnd = false
     }
 
-    if scope == .conversation, startsAtEnd {
-      firstTurn = max(0, input.transcript.turns.count - Self.initialTurns)
+    if scope == .conversation, startsAtEnd { firstTurn = setRenderWindow(around: nil) }
+
+    let modeChanged = builder.level != level
+
+    if firstShow || suspendedScroll != nil {
+      if modeChanged {
+        builder.level = level
+        firstTurn = setRenderWindow(around: suspendedScroll?.anchor?.turn)
+      } else {
+        lastTurn = startsAtEnd ? nil : suspendedScroll?.lastTurn
+      }
     }
 
     update(keepsPosition: false, startingAt: firstTurn)
 
     if let saved = suspendedScroll {
       suspendedScroll = nil
-      scrollView.restorePosition(saved.position)
+      restore(saved.position, anchor: saved.anchor)
 
       let length = textView.textStorage?.length ?? 0
       let selection = saved.selection.filter { NSMaxRange($0.rangeValue) <= length }
 
-      if !selection.isEmpty { textView.selectedRanges = selection }
+      if !modeChanged, !selection.isEmpty { textView.selectedRanges = selection }
     }
 
     if let arrived, scrollView.isPinned { reveal("permission/\(arrived.requestId)") }
@@ -328,11 +371,12 @@ final class TranscriptView: NSView {
 
   /// Releases the rendered document while keeping the reader's place and open rows.
   func suspend() {
-    backfill?.cancel()
-    backfill = nil
+    cancelHistoryWork()
     guard suspendedScroll == nil, let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
-    suspendedScroll = SavedScroll(position: scrollView.position, selection: textView.selectedRanges, firstTurn: builder.unloadedTurnCount)
+    let position = scrollView.position
+    suspendedScroll = SavedScroll(position: position, selection: textView.selectedRanges, firstTurn: builder.unloadedTurnCount, lastTurn: lastTurn, anchor: readingAnchor(at: position))
+    lastTurn = nil
     input = TranscriptInput()
     builder.discardCache()
     text = TranscriptText()
@@ -365,22 +409,101 @@ final class TranscriptView: NSView {
   }
 
   private func scheduleBackfill() {
-    guard backfill == nil, builder.unloadedTurnCount > 0 else { return }
+    guard backfill == nil, modeChange == nil, suspendedScroll == nil, !isReplacingDocument, hasMoreHistory else { return }
 
     // Scroll notifications can arrive during TextKit layout. Edit the storage after the notification returns.
     backfill = Task { [weak self] in
       guard let self, !Task.isCancelled else { return }
 
       backfill = nil
-      if scrollView.isNearTop { prependHistory(Self.backfillTurns) }
+      if scrollView.isNearTop, builder.unloadedTurnCount > 0 { loadEarlier() }
+      if scrollView.isNearBottom, lastTurn != nil { loadLater() }
     }
   }
 
-  private func finishBackfill() {
+  private var hasMoreHistory: Bool { builder.unloadedTurnCount > 0 || lastTurn != nil }
+
+  private func applyLevel() {
+    guard builder.level != level, suspendedScroll == nil else { return }
+
+    let position = scrollView.position
+    let anchor = readingAnchor(at: position)
+    builder.level = level
+    let first = setRenderWindow(around: anchor?.turn)
+    update(keepsPosition: false, startingAt: first, replacesDocument: true)
+    restore(position, anchor: anchor)
+  }
+
+  private func setRenderWindow(around turn: Int?) -> Int {
+    let transcript = input.transcript
+    let turns = transcript.turns
+
+    if let turn, let index = turns.firstIndex(where: { $0.id == turn }) {
+      let older = (0..<index).reversed().prefix(Self.initialTurns / 3)
+      let newer = (index..<turns.count).prefix(Self.initialTurns - older.count)
+      let candidates = Array(newer) + older
+      let count = TranscriptRenderWindow.batchCount(in: transcript, indices: candidates, limit: Self.initialTurns)
+      let end = index + min(count, newer.count)
+      lastTurn = end < turns.count ? end : nil
+      return index - max(0, count - newer.count)
+    }
+
+    lastTurn = nil
+    return turns.count - TranscriptRenderWindow.batchCount(in: transcript, indices: turns.indices.reversed(), limit: Self.initialTurns)
+  }
+
+  private func loadEarlier() {
+    let first = builder.unloadedTurnCount
+    let count = TranscriptRenderWindow.batchCount(in: input.transcript, indices: (0..<first).reversed(), limit: Self.backfillTurns)
+    prependHistory(count)
+  }
+
+  private func loadLater() {
+    guard let lastTurn else { return }
+
+    let total = input.transcript.turns.count
+    let count = TranscriptRenderWindow.batchCount(in: input.transcript, indices: min(lastTurn, total)..<total, limit: Self.backfillTurns)
+    let end = lastTurn + count
+    self.lastTurn = end < total ? end : nil
+    keepingPlace { update(keepsPosition: false, extendingThrough: end) }
+  }
+
+  private func cancelHistoryWork() {
+    modeChange?.cancel()
+    modeChange = nil
     backfill?.cancel()
     backfill = nil
+    search?.cancel()
+    search = nil
+    textView.cancelDocumentAction()
+  }
 
-    if builder.unloadedTurnCount > 0 { prependHistory(builder.unloadedTurnCount) }
+  private func finishBackfill() async -> Bool {
+    guard !Task.isCancelled, suspendedScroll == nil else { return false }
+
+    modeChange?.cancel()
+    modeChange = nil
+    applyLevel()
+
+    while hasMoreHistory {
+      do {
+        try await Task.sleep(for: .milliseconds(1))
+      } catch {
+        return false
+      }
+
+      guard !Task.isCancelled, suspendedScroll == nil else { return false }
+
+      if lastTurn != nil {
+        loadLater()
+      } else {
+        let first = builder.unloadedTurnCount
+        loadEarlier()
+        if builder.unloadedTurnCount == first { return false }
+      }
+    }
+
+    return !Task.isCancelled
   }
 
   private func prependHistory(_ count: Int) {
@@ -434,16 +557,28 @@ final class TranscriptView: NSView {
 
   /// Rebuilds the elements and replaces the text of those that changed. Text above a change is not touched, so a selection there stays.
   /// `keepsPosition` is for a change the user made by clicking, which should not move what is under the pointer.
-  private func update(keepsPosition: Bool, streamingOnly: Bool = false, startingAt: Int? = nil) {
+  private func update(keepsPosition: Bool, streamingOnly: Bool = false, startingAt: Int? = nil, replacesDocument: Bool = false, extendingThrough end: Int? = nil) {
     guard let content = textView.textContentStorage, let storage = content.textStorage else { return assertionFailure("The transcript fell back to TextKit 1") }
+
+    isReplacingDocument = replacesDocument
+    defer { isReplacingDocument = false }
 
     if keepsPosition { scrollView.beginPreservingPosition() }
 
-    let (start, elements) = (streamingOnly ? builder.streamingElements(for: input) : nil) ?? (0, builder.elements(for: input, startingAt: startingAt ?? builder.unloadedTurnCount))
-    let wasEmpty = storage.length == 0
+    if let lastTurn, lastTurn >= input.transcript.turns.count { self.lastTurn = nil }
+
+    let appended = end.flatMap { builder.laterElements(for: input, endingBefore: $0) }
+    let (start, elements) = appended ?? (streamingOnly ? builder.streamingElements(for: input) : nil)
+      ?? (0, builder.elements(for: input, startingAt: startingAt ?? builder.unloadedTurnCount, endingBefore: lastTurn))
+    let wasEmpty = replacesDocument || storage.length == 0
     var written: [NSRange] = []
 
     content.performEditingTransaction {
+      if replacesDocument {
+        storage.setAttributedString(NSAttributedString())
+        text = TranscriptText()
+      }
+
       written = text.update(to: elements, from: start, in: storage) { renderer.attributedString(for: $0) }
     }
 
@@ -485,14 +620,34 @@ final class TranscriptView: NSView {
     scrollView.keepingReadingLine(change, anchor: elementAnchor, find: elementOffset)
   }
 
-  private func elementAnchor(_ offset: Int) -> (id: String, within: Int)? {
-    guard let element = text.element(at: offset), let range = text.range(of: element.id, in: textView.textStorage?.length ?? 0) else { return nil }
+  private func readingAnchor(at position: TranscriptScrollView.Position) -> ReadingAnchor? {
+    guard case .line(let offset, _) = position else { return nil }
 
-    return (element.id, offset - range.location)
+    return elementAnchor(offset)
   }
 
-  private func elementOffset(_ anchor: (id: String, within: Int)) -> Int? {
-    text.range(of: anchor.id, in: textView.textStorage?.length ?? 0).map { $0.location + min(anchor.within, max($0.length - 1, 0)) }
+  private func restore(_ position: TranscriptScrollView.Position, anchor: ReadingAnchor?) {
+    if case .line(_, let below) = position, let anchor, let offset = elementOffset(anchor) {
+      scrollView.restorePosition(.line(offset: offset, below: below))
+    } else {
+      scrollView.restorePosition(position)
+    }
+  }
+
+  private func elementAnchor(_ offset: Int) -> ReadingAnchor? {
+    guard let element = text.element(at: offset), let range = text.range(of: element.id, in: textView.textStorage?.length ?? 0) else { return nil }
+
+    return ReadingAnchor(id: element.id, within: offset - range.location, turn: element.turn)
+  }
+
+  private func elementOffset(_ anchor: ReadingAnchor) -> Int? {
+    let length = textView.textStorage?.length ?? 0
+
+    if let range = text.range(of: anchor.id, in: length), range.length > 0 {
+      return range.location + min(anchor.within, range.length - 1)
+    }
+
+    return anchor.turn.flatMap { text.firstElement(of: $0) }.flatMap { text.range(of: $0.id, in: length)?.location }
   }
 
   /// A bubble starts where its widest line ends at the column's edge, which moves when the column's width does, and tables wrap to fit it.
@@ -745,8 +900,13 @@ final class TranscriptView: NSView {
   }
 
   func hasTurn(_ turn: Int) -> Bool {
-    if let index = input.transcript.turns.prefix(builder.unloadedTurnCount).firstIndex(where: { $0.id == turn }) {
-      prependHistory(builder.unloadedTurnCount - index)
+    if let index = input.transcript.turns.firstIndex(where: { $0.id == turn }),
+       index < builder.unloadedTurnCount || index >= (lastTurn ?? input.transcript.turns.count) {
+      cancelHistoryWork()
+      if builder.level != level { builder.level = level }
+
+      let first = setRenderWindow(around: turn)
+      update(keepsPosition: false, startingAt: first, replacesDocument: true)
     }
 
     return text.firstElement(of: turn) != nil
@@ -755,7 +915,17 @@ final class TranscriptView: NSView {
   /// Selects the first match of `query` from the start of `turn` and opens the Find bar with that match as its search string, so the
   /// bar counts and highlights every match and Find Next walks on from there. A query that only matched as separate words opens nothing.
   func find(_ query: String, from turn: Int) {
-    finishBackfill()
+    search?.cancel()
+    textView.cancelDocumentAction()
+    search = Task { [weak self] in
+      guard let self, await finishBackfill(), !Task.isCancelled else { return }
+
+      search = nil
+      selectMatch(query, from: turn)
+    }
+  }
+
+  private func selectMatch(_ query: String, from turn: Int) {
     let string = textView.string as NSString
     guard let element = text.firstElement(of: turn), let start = text.range(of: element.id, in: string.length)?.location else { return }
 
@@ -772,7 +942,17 @@ final class TranscriptView: NSView {
   }
 
   /// Pins the view to the bottom again, for a prompt the user just sent.
-  func followBottom() { scrollView.followBottom() }
+  func followBottom() {
+    if lastTurn != nil || builder.level != level {
+      cancelHistoryWork()
+      if builder.level != level { builder.level = level }
+
+      let first = setRenderWindow(around: nil)
+      update(keepsPosition: false, startingAt: first, replacesDocument: true)
+    }
+
+    scrollView.followBottom()
+  }
 
   /// Where an element's text is in the text view.
   private func frame(of id: String) -> CGRect? { text.range(of: id, in: textView.textStorage?.length ?? 0).flatMap { frame(of: $0) } }
