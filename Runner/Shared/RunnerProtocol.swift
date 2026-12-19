@@ -5,7 +5,7 @@ import Foundation
 protocol ExtensionRunnerProtocol {
   /// Loads a build of the artifact in `folder` and makes its `Main()`, with the capabilities it was granted. Replies with a JSON
   /// `RunnerContents`, or why it failed.
-  func load(folder: String, image: Data, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// Hands a native artifact its data files, an encoded RunnerFiles snapshot, whenever one changes on disk.
   func setFiles(folder: String, files: Data)
   /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.

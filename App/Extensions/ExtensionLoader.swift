@@ -48,7 +48,7 @@ final class ExtensionLoader {
     let sdk = ExtensionSDK(modules: bundle.appending(path: "Resources/ExtensionSDK", directoryHint: .isDirectory), frameworks: bundle.appending(path: "Frameworks", directoryHint: .isDirectory))
 
     self.localArtifacts = localArtifacts
-    builds = ExtensionBuilds(sdk: sdk, directory: URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Extensions", directoryHint: .isDirectory))
+    builds = ExtensionBuilds(sdk: sdk, directory: ExtensionRunner.buildCache)
 
     if let notice = decisions.notice { log.error("\(notice, privacy: .public)") }
   }

@@ -8,8 +8,11 @@ import TheseusCore
 /// process sends is taken as coming from the artifact the pool gave it, whatever folder the message names.
 @MainActor
 final class ExtensionRunner {
+  static let buildCache = URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Extensions", directoryHint: .isDirectory)
+
   let slot: Int
   var bundleIdentifier: String { "net.johnsolo.Theseus.runner.\(slot)" }
+  private var stagedBuilds: URL { Self.buildCache.appending(path: "slot-\(slot)", directoryHint: .isDirectory) }
   /// This slot's runner appex. ExtensionKit finds it once LaunchServices has registered the app.
   private(set) var identity: AppExtensionIdentity?
   private var process: AppExtensionProcess?
@@ -78,7 +81,17 @@ final class ExtensionRunner {
     let files = try await prepare()
     guard self.connection === connection else { throw CancellationError() }
 
-    let image = try Data(contentsOf: dylib, options: .mappedIfSafe)
+    // The sandbox quarantines executables it creates, so the host stages the compiler's output.
+    let staged = stagedBuilds.appending(path: "\(generation)-\(UUID().uuidString).dylib")
+    defer {
+      do {
+        try removeBuildCopy(staged)
+      } catch {
+        log.error("Could not remove a runner build copy: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    try FileManager.default.copyItem(at: dylib, to: staged)
     let wipe = containerFolder != folder.path
     // A failed or interrupted load can have already written into the container.
     if wipe { containerFolder = nil }
@@ -92,7 +105,7 @@ final class ExtensionRunner {
         guard let proxy else { return continuation.resume(throwing: ToolFailure("The artifact's runner is disconnected.")) }
 
         // NSXPC calls exactly one of the reply and the error handler.
-        proxy.load(folder: folder.path, image: image, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), wipe: wipe, files: files) { data, failure in
+        proxy.load(folder: folder.path, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), wipe: wipe, files: files) { data, failure in
           guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
 
           do {
@@ -139,6 +152,9 @@ final class ExtensionRunner {
   }
 
   private func start(token: UUID) async throws {
+    try removeBuildCopy(stagedBuilds)
+    try FileManager.default.createDirectory(at: stagedBuilds, withIntermediateDirectories: true)
+
     let identity = try await findIdentity()
     // The configuration is not marked Sendable, though nothing here touches it after the call. ExtensionKit calls onInterruption on
     // its own queue, so the closure must not inherit this method's main actor isolation, which would trap.
@@ -193,6 +209,18 @@ final class ExtensionRunner {
     process = nil
     connection?.invalidate()
     connection = nil
+
+    do {
+      try removeBuildCopy(stagedBuilds)
+    } catch {
+      log.error("Could not clear runner \(self.slot)'s build folder: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  private func removeBuildCopy(_ url: URL) throws {
+    do {
+      try FileManager.default.removeItem(at: url)
+    } catch CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile {}
   }
 }
 

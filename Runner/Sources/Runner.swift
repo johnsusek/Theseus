@@ -23,7 +23,7 @@ final class Runner {
   @ObservationIgnored var host: NSXPCConnection?
   @ObservationIgnored private var containerFolder: String?
 
-  func load(folder: String, image: Data, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data) throws -> RunnerContents {
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data) throws -> RunnerContents {
     if let other = containerFolder, other != folder {
       // Exits once the reply has gone, so the old artifact's code and memory leave with this process.
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { exit(0) }
@@ -38,18 +38,7 @@ final class Runner {
 
     try setFiles(files, for: folder)
 
-    let dylib = FileManager.default.temporaryDirectory.appending(path: "artifact-\(generation)-\(UUID().uuidString).dylib")
-
-    try image.write(to: dylib, options: .atomic)
-    defer {
-      do {
-        try FileManager.default.removeItem(at: dylib)
-      } catch {
-        NSLog("Artifact build copy could not be removed: %@", error.localizedDescription)
-      }
-    }
-
-    guard let handle = dlopen(dylib.path, RTLD_NOW | RTLD_LOCAL) else { throw RunnerFailure(description: String(cString: dlerror())) }
+    guard let handle = dlopen(dylib, RTLD_NOW | RTLD_LOCAL) else { throw RunnerFailure(description: String(cString: dlerror())) }
     guard let entry = dlsym(handle, symbol) else { throw RunnerFailure(description: "The build has no \(symbol).") }
 
     let make = unsafeBitCast(entry, to: (@convention(c) () -> UnsafeMutableRawPointer).self)
@@ -222,10 +211,10 @@ final class ContextHost: ExtensionHost {
 
 /// Takes Theseus's calls, which arrive off the main thread, onto it.
 final class RunnerService: NSObject, ExtensionRunnerProtocol {
-  func load(folder: String, image: Data, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
     Task { @MainActor in
       do {
-        reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, image: image, symbol: symbol, generation: generation, capabilities: Set(capabilities), wipe: wipe, files: files)), nil)
+        reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: Set(capabilities), wipe: wipe, files: files)), nil)
       } catch {
         reply(nil, String(describing: error))
       }
