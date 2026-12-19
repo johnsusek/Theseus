@@ -1,13 +1,15 @@
 import SwiftUI
 @_spi(Host) import TheseusExtensionKit
 
-/// Data files that could not be read, and edits not yet saved or that failed to save, above an extension's or artifact's view.
+/// Data files that could not be read and edits that failed to save, above an extension's or artifact's view.
 struct ArtifactSaveStatus: View {
   let data: ExtensionData
   @State private var discard: ExtensionData.DecodeFailure?
 
   var body: some View {
-    if !data.readFailures.isEmpty || !data.decodeFailures.isEmpty || !data.unsaved.isEmpty {
+    let failedSaves = data.unsaved.filter { data.saveFailure(for: $0) != nil }
+
+    if !data.readFailures.isEmpty || !data.decodeFailures.isEmpty || !failedSaves.isEmpty {
       VStack(alignment: .leading, spacing: 6) {
         ForEach(data.readFailures, id: \.self) { failure in
           Label("Could not read data files. \(failure)", systemImage: "exclamationmark.triangle")
@@ -23,17 +25,13 @@ struct ArtifactSaveStatus: View {
           }
         }
 
-        ForEach(data.unsaved, id: \.self) { name in
-          if let failure = data.saveFailure(for: name) {
-            HStack {
-              Text("Unsaved: \(name). \(failure)")
-                .textSelection(.enabled)
+        ForEach(failedSaves, id: \.self) { name in
+          HStack {
+            Text("Unsaved: \(name). \(data.saveFailure(for: name) ?? "")")
+              .textSelection(.enabled)
 
-              Button("Retry") { data.retry(name) }
-              Button("Discard Edit") { data.discard(name) }
-            }
-          } else {
-            Text("Saving \(name)…")
+            Button("Retry") { data.retry(name) }
+            Button("Discard Edit") { data.discard(name) }
           }
         }
       }
