@@ -32,6 +32,24 @@ struct TranscriptBuilderTests {
     }
   }
 
+  @Test func streamingRepliesRespectDisclosureChangesAfterCaching() throws {
+    let reply = "Before.\n\n<details><summary>More</summary>Hidden.</details>"
+    let transcript = try transcript([prompt("Go"), said(reply)])
+    var input = TranscriptInput(transcript: transcript, isLive: true)
+    var builder = makeBuilder()
+    let original = try #require(builder.elements(for: input).first { $0.source == reply })
+    #expect(!original.shape.contains("Hidden."))
+
+    var expanded = builder
+    expanded.toggle("\(original.id)/details0")
+    #expect(expanded.elements(for: input).first { $0.id == original.id }?.shape.contains("Hidden.") == true)
+
+    input.streaming = [.text("Next")]
+    let tail = try #require(builder.streamingElements(for: input))
+    #expect(tail.elements.first { $0.id == original.id } == original)
+    #expect(tail.elements.contains { $0.shape == "reply(Next)" })
+  }
+
   @Test func turnReadsPromptReplyToolsAndFooter() throws {
     let transcript = try transcript([
       prompt("Add dates"),

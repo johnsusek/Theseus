@@ -36,6 +36,7 @@ public struct TranscriptBuilder {
   private var activityFiles = ActivityFileCache()
   /// Built rows and details by call, so the running turn, rebuilt every frame, redoes only calls whose state moved.
   let calls = CallCache()
+  let runningProse = RunningProseCache()
 
   public mutating func discardCache() {
     cache = [:]
@@ -43,6 +44,7 @@ public struct TranscriptBuilder {
     activityFiles = ActivityFileCache()
     calls.rows = [:]
     calls.details = [:]
+    runningProse.prepare(nil)
   }
 
   struct AgentState: Equatable {
@@ -143,6 +145,8 @@ public struct TranscriptBuilder {
     self.tail = tail
 
     if !elements.isEmpty { elements[0].spacing = 0 }
+
+    if running == nil && input.streaming.isEmpty { runningProse.prepare(nil) }
 
     return elements + tailElements(for: input, tail: tail)
   }

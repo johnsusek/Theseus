@@ -53,6 +53,10 @@ extension TranscriptBuilder {
   func buildTurn(_ turn: Turn, streaming: [StreamingMessage.Block], context: Context) -> BuiltTurn {
     if scope == .activity { return buildActivityTurn(turn, context: context) }
 
+    if context.layout.isRunning {
+      runningProse.prepare(.init(turn: turn.id, runs: context.layout.runs, toggled: toggled))
+    }
+
     var promptElement: TranscriptElement?
     // A subagent's message that opens the turn folds with the turn's first calls.
     var leading: [Entry] = []
@@ -109,7 +113,8 @@ extension TranscriptBuilder {
   }
 
   func buildStream(_ streaming: [StreamingMessage.Block], context: Context) -> [TranscriptElement] {
-    blocks(entries(turnId: "tail", items: [], streaming: streaming, limits: [], context: context), context: context).elements
+    runningProse.prepare(.init(turn: nil, runs: context.layout.runs, toggled: toggled))
+    return blocks(entries(turnId: "tail", items: [], streaming: streaming, limits: [], context: context), context: context).elements
   }
 
   func promptKind(_ prompt: String, images: [Thumbnail], paths: [String], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
@@ -370,36 +375,46 @@ extension TranscriptBuilder {
     }
   }
 
+  private func reply(_ text: String, id: String, runs: [ShellRun]) -> [TranscriptElement] {
+    var elements: [TranscriptElement] = []
+    var rest = text[...]
+    var pieces = 0
+
+    // A reply splits after each code block a command was run from, with the command's output between the halves.
+    for block in runs.isEmpty ? [] : fencedBlocks(text) {
+      let blockRuns = runs.filter { $0.command == block.code }
+      guard !blockRuns.isEmpty else { continue }
+
+      let piece = text[rest.startIndex..<block.end].trimmingCharacters(in: .whitespacesAndNewlines)
+
+      if !piece.isEmpty { elements.append(TranscriptElement(id: pieces == 0 ? id : "\(id)/\(pieces)", kind: .reply(piece))) }
+
+      // Each run of the command shows its own output, in the order they ran.
+      for (number, run) in blockRuns.enumerated() {
+        elements.append(TranscriptElement(id: number == 0 ? "\(id)/run\(pieces)" : "\(id)/run\(pieces)-\(number)", kind: .shell(command: nil, output: run.output), spacing: 6))
+      }
+
+      rest = text[block.end...]
+      pieces += 1
+    }
+
+    let piece = rest.trimmingCharacters(in: .whitespacesAndNewlines)
+    let pieceId = pieces == 0 ? id : "\(id)/\(pieces)"
+
+    if !piece.isEmpty { elements.append(TranscriptElement(id: pieceId, kind: .reply(details(piece, id: pieceId)), source: piece)) }
+
+    return elements
+  }
+
   func single(_ entry: Entry, into built: inout BuiltTurn, context: Context) {
     switch entry {
     case .reply(let id, let text):
-      var rest = text[...]
-      var pieces = 0
-
-      // A reply splits after each code block a command was run from, with the command's output between the halves.
-      for block in fencedBlocks(text) {
-        let blockRuns = context.layout.runs.filter { $0.command == block.code }
-        guard !blockRuns.isEmpty else { continue }
-
-        let piece = text[rest.startIndex..<block.end].trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieces == 0 ? id : "\(id)/\(pieces)", kind: .reply(piece))) }
-
-        // Each run of the command shows its own output, in the order they ran.
-        for (number, run) in blockRuns.enumerated() {
-          built.elements.append(TranscriptElement(id: number == 0 ? "\(id)/run\(pieces)" : "\(id)/run\(pieces)-\(number)", kind: .shell(command: nil, output: run.output), spacing: 6))
-        }
-
-        rest = text[block.end...]
-        pieces += 1
-      }
-
-      let piece = rest.trimmingCharacters(in: .whitespacesAndNewlines)
-      let pieceId = pieces == 0 ? id : "\(id)/\(pieces)"
-
-      if !piece.isEmpty { built.elements.append(TranscriptElement(id: pieceId, kind: .reply(details(piece, id: pieceId)), source: piece)) }
+      let build = { reply(text, id: id, runs: context.layout.runs) }
+      built.elements += context.layout.isRunning ? runningProse.elements(id: id, source: .reply(text), build: build) : build()
     case .thought(let id, let text):
-      built.elements.append(TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines))))
+      let build = { [TranscriptElement(id: id, kind: .thought(text.trimmingCharacters(in: .whitespacesAndNewlines)))] }
+      built.elements += context.layout.isRunning ? runningProse.elements(id: id, source: .thought(text), build: build) : build()
+
     case .prompt(let id, let text, let images, let paths, let origin, let handback):
       let messages = messages(id: id, text: text, handback: handback, context: context)
 
