@@ -509,7 +509,6 @@ extension ProjectWindowController: NSMenuItemValidation {
     switch menuItem.action {
     case #selector(toggleBottomPanel(_:)): menuItem.title = String(localized: panel.isShown ? .menuViewHideBottomPanel : .menuViewShowBottomPanel)
     case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
-    case #selector(toggleViewerStacking(_:)): menuItem.state = stacksViewer ? .on : .off
     case #selector(toggleActivity(_:)):
       menuItem.title = String(localized: showsActivity ? .menuViewHideActivity : .menuViewShowActivity)
       return !isQuick

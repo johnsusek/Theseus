@@ -5,13 +5,7 @@ import TheseusUI
 /// The Viewer's menu commands, its toolbar buttons and the context menus of an item and of a page. They reach the Viewer of the conversation on screen
 /// through its window.
 extension Viewer: NSMenuItemValidation {
-  /// An Option-click on the toolbar button swaps the Viewer between the conversation's right and above it, opening it if it was hidden.
   @objc func toggleViewer(_ sender: Any?) {
-    if sender is NSToolbarItem, NSApp.currentEvent?.modifierFlags.contains(.option) == true {
-      conversation.host.toggleViewerStacking(sender)
-      if isVisible { return }
-    }
-
     guard !isVisible else { return hide() }
 
     reveal()

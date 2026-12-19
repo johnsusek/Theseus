@@ -9,7 +9,6 @@ import WebKit
 /// until the window closes. Back and Forward move through the conversations the window has shown. The quick conversation is a floating window of the
 /// Scratch project with only the conversation in it, which hides rather than closes, so it comes back as it was.
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
-  private static let stacksViewerKey = "StacksViewer"
   private static let showsViewerKey = "ShowsViewer"
   static let showsActivityKey = "ShowsActivity"
   private static let hidesJumpBarKey = "HidesJumpBar"
@@ -27,14 +26,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   var conversations: [ConversationController] { projectState.conversations }
   var current: ConversationController? { projectState.history.current }
   var sidebar: SessionSidebar? { split.container?.sessions }
-  /// The Viewer above the conversation instead of at its right.
-  var stacksViewer: Bool {
-    get { split.slot.viewerSplit.isStacked }
-    set {
-      split.slot.viewerSplit.isStacked = newValue
-      chrome?.showViewerLayout()
-    }
-  }
   /// The Viewer shows in this window, whichever conversation is on screen. A new project window starts as the last one set it; the quick
   /// conversation keeps its own and starts closed.
   var showsViewer: Bool {
@@ -96,7 +87,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
     window.contentViewController = split
     window.contentMinSize.width = split.minimumWidth
-    stacksViewer = UserDefaults.standard.bool(forKey: Self.stacksViewerKey)
 
     split.slot.viewerSplit.onActivityVisibilityChanged = { [weak self] shown in
       guard let self else { return }
@@ -139,17 +129,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
     retitle()
     NotificationCenter.default.addObserver(self, selector: #selector(viewerResized), name: NSSplitView.didResizeSubviewsNotification, object: split.slot.viewerSplit.splitView)
-    inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel, .flagsChanged]) { [weak self] event in
+    inputMonitor = NSEvent.addLocalMonitorForEvents(matching: [.otherMouseUp, .swipe, .scrollWheel]) { [weak self] event in
       // Local monitors run on the main thread.
       nonisolated(unsafe) let incoming = event
-      let handled = MainActor.assumeIsolated {
-        guard incoming.type != .flagsChanged else {
-          self?.chrome?.showViewerLayout()
-          return false
-        }
-
-        return self?.navigate(incoming) ?? false
-      }
+      let handled = MainActor.assumeIsolated { self?.navigate(incoming) ?? false }
       return handled ? nil : event
     }
   }
@@ -799,13 +782,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if !isQuick { app.extensionLoader.windowBecameMain(self) }
 
     current?.markReadIfShown()
-    chrome?.showViewerLayout()
 
     if showsActivity { activity.rebuild() }
-  }
-
-  func windowDidResignMain(_ notification: Notification) {
-    chrome?.showViewerLayout()
   }
 
   /// The content runs under the toolbar, which draws the scroll edge effect over whatever scrolls beneath it.
@@ -820,14 +798,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// What a relaunch needs to open the window again as it is now.
-  var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero, stacksViewer: stacksViewer, showsActivity: panelShowsActivity) }
-
-  /// View > Viewer Above Conversation. New windows take the last choice.
-  @objc func toggleViewerStacking(_ sender: Any?) {
-    stacksViewer.toggle()
-    UserDefaults.standard.set(stacksViewer, forKey: Self.stacksViewerKey)
-    app.saveWindows()
-  }
+  var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero, showsActivity: panelShowsActivity) }
 
   /// View > Show Jump Bar, above the conversation. New windows take the last choice.
   @objc func toggleJumpBar(_ sender: Any?) {

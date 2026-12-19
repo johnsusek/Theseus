@@ -49,7 +49,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private let forwardMenu = NSMenu()
   private lazy var search = SearchField(identifier: .search, host: host)
   private lazy var statusSessions = StatusSessionsItem(identifier: .statusSessions, host: host)
-  private weak var viewerToggle: NSToolbarItem?
 
   init(window: NSWindow, split: ProjectSplitController, servers: WindowServers, host: ProjectWindowController) {
     self.servers = servers
@@ -202,23 +201,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.toolTip = withShortcut(title, action)
     item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
     item.action = action
-
-    if itemIdentifier == .viewerToggle, flag {
-      viewerToggle = item
-      showViewerLayout()
-    }
-
     return item
-  }
-
-  /// The Viewer toggle shows the layout it opens in: at the conversation's right or above it, and the other one while Option is
-  /// held, since an Option-click swaps them.
-  func showViewerLayout() {
-    guard let viewerToggle else { return }
-
-    let swaps = NSEvent.modifierFlags.contains(.option) && host.window?.isMainWindow == true
-    let isStacked = host.stacksViewer != swaps
-    viewerToggle.image = NSImage(systemSymbolName: isStacked ? "inset.filled.tophalf.rectangle" : "inset.filled.righthalf.rectangle", accessibilityDescription: viewerToggle.label)
   }
 
   /// How many of the project's servers and tasks run, badged on the Run symbol, pulling down the Servers menu's items. A failure

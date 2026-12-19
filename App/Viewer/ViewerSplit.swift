@@ -1,10 +1,9 @@
 import AppKit
-import TheseusRenderer
 
-/// The conversation with the right panel at its right, above the bottom panel, or above the conversation when stacked. The panel
-/// shows the Viewer or the Activity list.
+/// The conversation with the right panel at its right, above the bottom panel. The panel shows the Viewer or the Activity list.
 final class ViewerSplit: NSSplitViewController {
   static let conversationMinimum = 420.0
+  private static let autosaveName = "ViewerPanel"
   /// Holds the conversation on screen.
   let holder = NSView()
   let panel = ViewerPanel()
@@ -12,24 +11,11 @@ final class ViewerSplit: NSSplitViewController {
   let historyBar = HistoryBar()
   private let conversationItem: NSSplitViewItem
   private let viewerItem: NSSplitViewItem
-  private var hasAppeared = false
   private var reportedActivity = false
   /// Runs when the Activity list comes on screen or leaves it.
   var onActivityVisibilityChanged: (Bool) -> Void = { _ in }
   /// The panel is open on the Activity list.
   var isActivityShown: Bool { !viewerItem.isCollapsed && panel.showsActivity && panel.viewer != nil }
-  /// The width the Viewer opens at: a transcript-width column and its margins.
-  private let preferredWidth = TranscriptStyle.columnWidth + 2 * TranscriptStyle.columnMargin
-  /// The Viewer above the conversation instead of at its right.
-  var isStacked = false {
-    didSet {
-      guard isStacked != oldValue else { return }
-
-      panel.toolbar.isStacked = isStacked
-      arrange()
-    }
-  }
-
   init() {
     let conversation = NSViewController()
     conversation.view = holder
@@ -53,42 +39,9 @@ final class ViewerSplit: NSSplitViewController {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ViewerSplit is built in code") }
 
-  /// A window that opens with the Viewer shown takes its saved frame after the panel opened; the Viewer goes back to its preferred width
-  /// and the conversation takes the rest.
-  override func viewDidAppear() {
-    super.viewDidAppear()
-    guard !hasAppeared else { return }
-
-    hasAppeared = true
-
-    guard !viewerItem.isCollapsed else { return }
-
-    if isStacked { return placeStacked() }
-
-    place(conversationWidth: splitView.bounds.width - preferredWidth - splitView.dividerThickness)
-  }
-
-  /// Puts the items in the order and direction `isStacked` asks for, keeping the Viewer open or closed.
-  private func arrange() {
-    let isOpen = !viewerItem.isCollapsed
-
-    removeSplitViewItem(conversationItem)
-    removeSplitViewItem(viewerItem)
-    splitView.isVertical = !isStacked
-    addSplitViewItem(isStacked ? viewerItem : conversationItem)
-    addSplitViewItem(isStacked ? conversationItem : viewerItem)
-    viewerItem.isCollapsed = !isOpen
-  }
-
-  /// Splits the height evenly between the Viewer and the conversation.
-  private func placeStacked() {
-    splitView.setPosition((splitView.bounds.height - splitView.dividerThickness) / 2, ofDividerAt: 0)
-  }
-
-  /// Moves the divider so the conversation is `conversationWidth` wide, short of squeezing the Viewer under its minimum.
-  private func place(conversationWidth: Double) {
-    let limit = splitView.bounds.width - splitView.dividerThickness - viewerItem.minimumThickness
-    splitView.setPosition(max(conversationItem.minimumThickness, min(conversationWidth, limit)), ofDividerAt: 0)
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    splitView.autosaveName = Self.autosaveName
   }
 
   /// Puts the view of `viewer`, while it shows attached, in the panel, or closes the panel.

@@ -45,8 +45,6 @@ final class ViewerToolbar: NSObject {
   var isShown = false { didSet { apply() } }
   /// Whether the Markdown file showing shows its source, or nil when no editable Markdown file shows.
   var markdownSource: Bool? { didSet { if markdownSource != oldValue { apply() } } }
-  /// The Viewer sits above the conversation, so its items no longer follow the divider and the toggle shows the top half.
-  var isStacked = false { didSet { apply() } }
   /// The project window's separator that starts the items over the Viewer, hidden with them.
   var separator: NSToolbarItem? { didSet { apply() } }
   /// The panel shows the Activity list, so only the picker shows.
@@ -166,7 +164,7 @@ final class ViewerToolbar: NSObject {
       if !showsActivity { shown.formUnion([.viewerBack, .viewerForward]) }
     }
 
-    separator?.isHidden = !isShown || isStacked
+    separator?.isHidden = !isShown
 
     for (identifier, item) in items { item.isHidden = !isShown || !shown.contains(identifier) }
 
@@ -174,10 +172,7 @@ final class ViewerToolbar: NSObject {
     guard let toolbarItems = items.values.first?.toolbar?.items, let start = toolbarItems.firstIndex(where: { items[$0.itemIdentifier] === $0 }) else { return }
 
     // The Viewer toggle sits over the Viewer while it shows, and over the conversation while it does not.
-    if let toggle = toolbarItems.first(where: { $0.itemIdentifier == .viewerToggle }) {
-      toggle.visibilityPriority = isShown ? Self.priority : .standard
-      toggle.image = NSImage(systemSymbolName: isStacked ? "inset.filled.tophalf.rectangle" : "inset.filled.righthalf.rectangle", accessibilityDescription: toggle.label)
-    }
+    toolbarItems.first(where: { $0.itemIdentifier == .viewerToggle })?.visibilityPriority = isShown ? Self.priority : .standard
 
     for item in toolbarItems[start...].prefix(while: { items[$0.itemIdentifier] === $0 || $0.itemIdentifier == .flexibleSpace || $0.itemIdentifier == .space }) where items[item.itemIdentifier] !== item {
       item.isHidden = !isShown

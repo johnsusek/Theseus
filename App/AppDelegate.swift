@@ -440,7 +440,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if host.current == nil || session != nil { host.show(ConversationController(app: self, host: host, session: session)) }
 
-        host.stacksViewer = entry.stacksViewer ?? false
         host.panelShowsActivity = entry.showsActivity ?? false
         var frame = entry.frame
 
