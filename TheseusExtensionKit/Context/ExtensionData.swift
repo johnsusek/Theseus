@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor @Observable
 public final class ExtensionData {
   private struct Edit {
+    var decoded: Any
     var data: Data
     var expected: Data?
     var failure: String?
@@ -27,6 +28,7 @@ public final class ExtensionData {
   private var listingFailure: String?
   private var edits: [String: Edit] = [:]
   @ObservationIgnored private var incompatible: [String: DecodeFailure] = [:]
+  @ObservationIgnored private var decoded: [String: [ObjectIdentifier: Result<Any, Error>]] = [:]
   private var decodeFailureRevision = 0
   @ObservationIgnored private var revision = -1
   @ObservationIgnored private var fileRevisions: [String: Int] = [:]
@@ -83,9 +85,8 @@ public final class ExtensionData {
     }
 
     if self.files != currentFiles {
-      for name in Array(incompatible.keys) where self.files[name] != currentFiles[name] {
-        incompatible[name] = nil
-        decodeFailureRevision += 1
+      for name in Set(decoded.keys).union(incompatible.keys) where self.files[name] != currentFiles[name] {
+        invalidateDecoded(name)
       }
 
       self.files = currentFiles
@@ -102,7 +103,7 @@ public final class ExtensionData {
     if files[name] != data {
       files[name] = data
 
-      if incompatible.removeValue(forKey: name) != nil { decodeFailureRevision += 1 }
+      invalidateDecoded(name)
     }
 
     if failures[name] != failure { failures[name] = failure }
@@ -110,20 +111,39 @@ public final class ExtensionData {
 
   /// The value in the file `name`, or `initial` when the file is missing or does not decode as `Value`.
   func value<Value: Codable>(_ name: String, initial: Value) -> Value {
-    if let edit = edits[name] { return (try? JSONDecoder().decode(Value.self, from: edit.data)) ?? initial }
+    if let edit = edits[name] {
+      if let value = edit.decoded as? Value { return value }
 
-    guard let data = files[name], incompatible[name] == nil else { return initial }
+      host?.log("\(name) has an unsaved edit of a different type.")
+      return initial
+    }
+
+    guard let data = files[name] else { return initial }
 
     do {
-      return try JSONDecoder().decode(Value.self, from: data)
+      return try decode(Value.self, name: name, data: data)
     } catch {
       recordDecodeFailure(name, error)
       return initial
     }
   }
 
+  private func decode<Value: Decodable>(_ type: Value.Type, name: String, data: Data) throws -> Value {
+    let key = ObjectIdentifier(type)
+    let result = decoded[name]?[key] ?? Result { try JSONDecoder().decode(type, from: data) }
+    decoded[name, default: [:]][key] = result
+    guard let value = try result.get() as? Value else { throw CocoaError(.coderReadCorrupt) }
+
+    return value
+  }
+
+  private func invalidateDecoded(_ name: String) {
+    decoded[name] = nil
+    if incompatible.removeValue(forKey: name) != nil { decodeFailureRevision += 1 }
+  }
+
   func set<Value: Codable>(_ value: Value, _ name: String) {
-    let validate: (Data) throws -> Void = { data in _ = try JSONDecoder().decode(Value.self, from: data) }
+    let validate: (Data) throws -> Void = { [weak self] data in _ = try self?.decode(Value.self, name: name, data: data) }
     guard let host, canReplace(name, validate: validate) else { return }
 
     let encoder = JSONEncoder()
@@ -140,11 +160,12 @@ public final class ExtensionData {
 
     if edits[name] != nil {
       edits[name]?.data = data
+      edits[name]?.decoded = value
       edits[name]?.validate = validate
       return
     }
 
-    edits[name] = Edit(data: data, expected: files[name], validate: validate)
+    edits[name] = Edit(decoded: value, data: data, expected: files[name], validate: validate)
     Task { await save(name, host: host) }
   }
 

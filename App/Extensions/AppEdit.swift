@@ -18,6 +18,8 @@ extension ExtensionLoader {
   /// Runs the edit and returns the fixed line the agent gets.
   func edit(_ folder: URL, instruction: String) async throws -> String {
     let folder = folder.standardizedFileURL
+    guard try LocalArtifact.read(folder).isNative else { throw ToolFailure("The folder does not contain a native artifact.") }
+
     let loaded = load(folder)
 
     try requireActive(loaded)

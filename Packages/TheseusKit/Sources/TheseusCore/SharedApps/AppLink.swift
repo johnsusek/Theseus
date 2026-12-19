@@ -43,6 +43,14 @@ public struct AppLink: Equatable, Sendable {
   /// The address without `ref`, which names the app whatever commit it is at.
   public var address: String { "\(Self.scheme)://\(Self.host)/\(owner)/\(repo)\(path.isEmpty ? "" : "/" + path)" }
 
+  /// GitHub repository names ignore case; a folder inside the repository does not.
+  public func matchesAddress(_ address: String) -> Bool {
+    guard let url = URL(string: address), url.query == nil, url.fragment == nil,
+          let other = Self(url), other.address == address else { return false }
+
+    return owner.lowercased() == other.owner.lowercased() && repo.lowercased() == other.repo.lowercased() && path == other.path
+  }
+
   /// 16 hex characters of the SHA-256 of host, owner, repo and path, so one app keeps one folder across updates. Owner and repo are
   /// lowercased, as GitHub ignores their case.
   public var id: String {

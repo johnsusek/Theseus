@@ -35,6 +35,8 @@ final class ExtensionLoader {
   /// Each app's last `send_to_app`, by folder: the data files it replaced and what it wrote, for one undo.
   @ObservationIgnored var sends: [String: (old: [String: Data], new: [String: Data])] = [:]
   /// Folders turned off for a crash whose notice no window has shown yet.
+  @ObservationIgnored var conversationBudgets: [String: ExtensionConversationBudget] = [:]
+
   @ObservationIgnored private var unnoticed: [String] = []
   /// Changes with any artifact's state, build or windows, so the lists that show artifacts follow.
   private(set) var revision = 0
@@ -83,6 +85,33 @@ final class ExtensionLoader {
   /// Whether the user approved the app's manifest rather than Theseus writing it.
   func isShared(_ folder: URL) -> Bool { LocalArtifacts.isInLibrary(folder) || decisions.registry.artifacts[folder.standardizedFileURL.path]?.shared == true }
 
+  func webArtifactFolder(id: String) -> URL? {
+    guard let folder = localArtifacts.folder(id: id) else { return nil }
+
+    let resolved = folder.resolvingSymlinksInPath().standardizedFileURL
+    let index = resolved.appending(path: "index.html")
+    let indexPath = index.resolvingSymlinksInPath().path
+
+    do {
+      guard decisions.failure == nil, !isShared(folder), !isShared(resolved),
+            try AppSource.read(appFolder: resolved) == nil,
+            indexPath.hasPrefix(resolved.path + "/"),
+            try index.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return nil }
+
+      let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: resolved))
+      let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
+      guard grants.capabilities.isEmpty, grants.unknown.isEmpty else { return nil }
+
+      for path in Set([folder.path, resolved.path]) where decisions.registry.artifacts[path] != nil {
+        guard decisions.approval(of: URL(filePath: path), manifest: manifest) == .on else { return nil }
+      }
+
+      return resolved
+    } catch {
+      return nil
+    }
+  }
+
   /// What the running artifact was granted: what its approved manifest declares.
   func grants(of folder: URL) -> AppGrants {
     do {
@@ -116,7 +145,7 @@ final class ExtensionLoader {
     if let loaded = extensions[folder.path] { return loaded }
 
     do {
-      _ = try localArtifacts.open(folder)
+      _ = try localArtifacts.register(folder)
     } catch {
       log.error("Artifact \(folder.path, privacy: .public) not registered: \(error.localizedDescription, privacy: .public)")
     }
@@ -248,7 +277,11 @@ final class ExtensionLoader {
 
     if !loaded.parked, !quitting, case .built(let dylib, let generation) = loaded.build.result, generation > loaded.requested {
       loaded.requested = generation
-      Task { await send(loaded, dylib: dylib, generation: generation) }
+      let lease = loaded.build.retain(dylib)
+      Task {
+        defer { lease() }
+        await send(loaded, dylib: dylib, generation: generation)
+      }
     }
 
     loaded.announce()
@@ -299,6 +332,7 @@ final class ExtensionLoader {
         loaded.requested = loaded.generation
         buildChanged(loaded)
       } else if loaded.requested == generation {
+        loaded.build.reject(dylib)
         loaded.failedToLoad(generation: generation, reason: error.localizedDescription)
       }
     }
@@ -448,12 +482,18 @@ final class ExtensionLoader {
   /// The library's artifacts, then those each project has loaded, as Settings lists them.
   func entries(in projects: [URL]) -> [ExtensionEntry] {
     _ = revision
-    let library = LocalArtifacts.libraryFolders().map { ExtensionEntry(folder: $0, project: nil, name: name(of: $0), state: state(of: $0)) }
-    let projectEntries = projects.flatMap { project in
-      recorded(in: project).filter { !LocalArtifacts.isInLibrary($0) }.map { ExtensionEntry(folder: $0, project: project, name: name(of: $0), state: state(of: $0)) }
+    var seen = Set<String>()
+    let library = LocalArtifacts.libraryFolders().map { ($0, nil as URL?) }
+    let projectFolders = projects.sorted { $0.standardizedFileURL.path.count > $1.standardizedFileURL.path.count }.flatMap { project in
+      recorded(in: project).filter { !LocalArtifacts.isInLibrary($0) }.map { ($0, Optional(project)) }
     }
 
-    return library + projectEntries
+    return (library + projectFolders).compactMap { folder, project in
+      let folder = folder.standardizedFileURL
+      guard seen.insert(folder.path).inserted, LocalArtifact.isNative(folder) else { return nil }
+
+      return ExtensionEntry(folder: folder, project: project, name: name(of: folder), state: state(of: folder))
+    }
   }
 
   private func state(of folder: URL) -> ExtensionEntry.State {
@@ -464,7 +504,7 @@ final class ExtensionLoader {
     case .on: break
     }
 
-    guard let loaded = extensions[folder.path] else { return .building }
+    guard let loaded = extensions[folder.path] else { return .idle }
 
     switch loaded.build.result {
     case .failed, .unavailable:

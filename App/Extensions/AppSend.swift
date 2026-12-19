@@ -10,6 +10,8 @@ extension ExtensionLoader {
   /// Sends `files` and `text` into the app in `folder` as `instruction` says, and returns the fixed line the agent gets.
   func send(files: [URL], text: String, instruction: String, to folder: URL, in window: ProjectWindowController) async throws -> String {
     let folder = folder.standardizedFileURL
+    guard try LocalArtifact.read(folder).isNative else { throw ToolFailure("The folder does not contain a native artifact.") }
+
     let loaded = load(folder)
 
     try requireActive(loaded)

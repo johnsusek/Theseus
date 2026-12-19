@@ -21,6 +21,8 @@ public final class ExtensionBuild {
   private unowned let builds: ExtensionBuilds
   public private(set) var result: ExtensionBuildResult?
   public private(set) var isBuilding = false
+  private var latestBuild: URL?
+  private var retained: [URL: Int] = [:]
   private var builtStamp: String?
   private var needsBuild = false
   private var observers: [ObjectIdentifier: () -> Void] = [:]
@@ -81,7 +83,15 @@ public final class ExtensionBuild {
       guard stamp != builtStamp else { continue }
 
       builtStamp = stamp
-      result = await compile(files, generation: builds.nextGeneration())
+      let next = await compile(files, generation: builds.nextGeneration())
+
+      if case .built(let dylib, _) = next {
+        let previous = latestBuild
+        latestBuild = dylib
+        if let previous { prune(previous) }
+      }
+
+      result = next
       announce()
     }
 
@@ -91,6 +101,35 @@ public final class ExtensionBuild {
     idleWaiters = []
   }
 
+  /// Keeps a scheduled load's source file until the load finishes.
+  public func retain(_ dylib: URL) -> @MainActor () -> Void {
+    retained[dylib, default: 0] += 1
+
+    return {
+      if self.retained[dylib] == 1 { self.retained[dylib] = nil } else { self.retained[dylib]? -= 1 }
+      self.prune(dylib)
+    }
+  }
+
+  public func reject(_ dylib: URL) {
+    guard latestBuild == dylib else { return }
+
+    latestBuild = nil
+    if !isBuilding { builtStamp = nil }
+    prune(dylib)
+  }
+
+  private func prune(_ dylib: URL) {
+    guard latestBuild != dylib, retained[dylib] == nil else { return }
+
+    do {
+      try FileManager.default.removeItem(at: dylib)
+    } catch CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile {
+    } catch {
+      log.error("Could not remove a compiler output: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
   private func announce() {
     for changed in observers.values { changed() }
   }
@@ -98,6 +137,9 @@ public final class ExtensionBuild {
   private func compile(_ files: [URL], generation: Int) async -> ExtensionBuildResult {
     let entry = directory.appending(path: ExtensionSources.entryFilename)
     let output = directory.appending(path: "\(generation).dylib")
+
+    var compiledSuccessfully = false
+    defer { if !compiledSuccessfully { prune(output) } }
 
     do {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -132,6 +174,7 @@ public final class ExtensionBuild {
 
       guard compiled.terminationStatus.isSuccess else { return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, entry: entry), output: printed) }
 
+      compiledSuccessfully = true
       return .built(dylib: output, generation: generation)
     } catch {
       log.error("Could not compile the artifact in \(self.folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")

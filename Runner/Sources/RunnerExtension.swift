@@ -50,7 +50,7 @@ struct TabRoot: View {
         })
         .id(running.generation)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .top, spacing: 0) {
+        .overlay(alignment: .bottomTrailing) {
           ArtifactSaveStatus(data: Runner.shared.data(for: scene.folder))
         }
         .background(SceneAnchor(scene: scene.id))

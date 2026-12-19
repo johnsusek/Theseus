@@ -161,16 +161,8 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalNewer)], folder: loaded.folder.path, manifestHash: nil) }
 
-    let lines = grants.capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
-      switch capability {
-      case .conversations: String(localized: .artifactApprovalConversations)
-      case .open: String(localized: .artifactApprovalLinks)
-      case .fetch: String(localized: .artifactApprovalFetch(hosts: grants.hosts.isEmpty ? "-" : grants.hosts.formatted(.list(type: .and))))
-      case .ask: String(localized: .artifactApprovalAsk)
-      }
-    }
-
-    return .approval(name: manifest.name, lines: from + (lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines), folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data))
+    let lines = grants.approvalLines + [String(localized: .artifactApprovalSidebarMayAdd)]
+    return .approval(name: manifest.name, lines: from + lines, folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data))
   }
 
   /// Records the manifest as approved. The artifact's first tab then shows its first list instead when it has no tab.
@@ -261,5 +253,21 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     log.error("Extension \(self.surface.rawValue, privacy: .public) \(self.url.absoluteString, privacy: .public) lost its scene: \(error.localizedDescription, privacy: .public)")
     scene = nil
+  }
+}
+
+
+extension AppGrants {
+  var approvalLines: [String] {
+    let lines = capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
+      switch capability {
+      case .conversations: String(localized: .artifactApprovalConversations)
+      case .open: String(localized: .artifactApprovalLinks)
+      case .fetch: String(localized: .artifactApprovalFetch(hosts: hosts.isEmpty ? "-" : hosts.formatted(.list(type: .and))))
+      case .ask: String(localized: .artifactApprovalAsk)
+      }
+    }
+
+    return lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines
   }
 }

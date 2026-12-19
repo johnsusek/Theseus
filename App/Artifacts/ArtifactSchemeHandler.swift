@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 import WebKit
 
-/// Serves `artifact://<id>/` from the artifact's folder to any web view in the app. A data request must come from a page of the same
+/// Serves `artifact://<id>/` from eligible local web artifacts. A data request must come from a page of the same
 /// artifact, so another site open in the Viewer cannot read or write its files. Change-event streams stay open, one folder watch per
 /// artifact while any page listens.
 @MainActor
@@ -13,7 +13,7 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
   private var watches: [String: Task<Void, Never>] = [:]
 
   func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-    guard let url = task.request.url, let id = url.host(), let folder = (NSApp.delegate as? AppDelegate)?.localArtifacts.folder(id: id) else { return send(.status(404), to: task) }
+    guard let url = task.request.url, let id = url.host(), let folder = (NSApp.delegate as? AppDelegate)?.extensionLoader.webArtifactFolder(id: id) else { return send(.status(404), to: task) }
 
     let path = url.path(percentEncoded: false).isEmpty ? "/" : url.path(percentEncoded: false)
 
