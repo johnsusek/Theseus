@@ -14,6 +14,9 @@ extension ExtensionPage {
   /// Runs one tool, first waiting for a build an edit just started. When that build failed the tool still runs on the build before,
   /// and its reply starts with the compiler's errors.
   func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
+    // A shared app's views are written by someone else, so what they show never reaches Claude as page text or pictures.
+    guard !loader.isShared(loaded.folder) else { throw ToolFailure("\(title) is an app the user approved from elsewhere; Claude's page tools do not read or drive it.") }
+
     let errors = try await loader.settle(loaded)
     var result = try await perform(tool, input)
 
@@ -79,7 +82,7 @@ extension ExtensionPage {
   private func ask(_ action: RunnerAction) async throws -> RunnerAnswer {
     guard let scene else { throw ToolFailure("Tab \(id) is not running; read_console_messages says why.") }
 
-    return try await loader.runner.act(action, on: scene)
+    return try await loader.runner(for: loaded.folder).act(action, on: scene)
   }
 
   // MARK: Reading

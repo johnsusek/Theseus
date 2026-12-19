@@ -1,0 +1,73 @@
+import AppKit
+import TheseusCore
+
+/// `send_to_app`: files and text the user's agent hands an app become its data through Convert, a confined turn whose text never
+/// returns to the agent. The data each send replaced is kept for one undo from the tab's menu.
+extension ExtensionLoader {
+  /// The largest file sent, in bytes.
+  static let sentFileLimit = 1 << 20
+
+  /// Sends `files` and `text` into the app in `folder` as `instruction` says, and returns the fixed line the agent gets.
+  func send(files: [URL], text: String, instruction: String, to folder: URL, in window: ProjectWindowController) async throws -> String {
+    let folder = folder.standardizedFileURL
+    let loaded = load(folder)
+
+    try requireActive(loaded)
+
+    let material = try files.map { url in
+      let data = try Data(contentsOf: url)
+      guard data.count <= Self.sentFileLimit else { throw ToolFailure("\(url.lastPathComponent) is larger than 1 MB.") }
+      guard let contents = String(data: data, encoding: .utf8) else { throw ToolFailure("\(url.lastPathComponent) is not UTF-8 text.") }
+
+      return AppConvert.Material(name: url.lastPathComponent, text: contents)
+    } + (text.isEmpty ? [] : [AppConvert.Material(name: "text", text: text)])
+
+    guard !material.isEmpty else { throw ToolFailure("send_to_app needs files or text to send.") }
+
+    let grants = grants(of: folder)
+
+    if isShared(folder), grants.allows(.fetch) {
+      guard try await maySend(files: files, hasText: !text.isEmpty, name: loaded.name, hosts: grants.hosts, in: window) else { return "The user did not send the data." }
+    }
+
+    let current = ArtifactRoutes.dataFiles(in: folder).files
+    guard !current.isEmpty else { throw ToolFailure("The app has no data files to fill.") }
+
+    let reply = try await AppAsk.confined(try AppConvert.prompt(instruction: instruction, material: material, data: current), systemPrompt: AppConvert.systemPrompt, for: folder.lastPathComponent, limit: .seconds(180))
+    let changed = try AppConvert.changes(from: reply, current: current, fileLimit: Self.fileLimit, folderLimit: Self.folderLimit)
+
+    for (name, data) in changed { try ArtifactRoutes.saveData(name, data, replacing: current[name], in: folder) }
+
+    sends[folder.path] = (old: current.filter { changed[$0.key] != nil }, new: changed)
+    return "The app's data now includes what was sent, in \(changed.keys.sorted().formatted(.list(type: .and))). The user can undo it from the tab's menu."
+  }
+
+  /// Whether the last send into the app can still be undone.
+  func canUndoSend(_ folder: URL) -> Bool { sends[folder.standardizedFileURL.path] != nil }
+
+  /// Puts back the data files the last send replaced, unless one changed since.
+  func undoSend(_ folder: URL) throws {
+    let folder = folder.standardizedFileURL
+    guard let sent = sends[folder.path] else { return }
+
+    let current = ArtifactRoutes.dataFiles(in: folder).files
+    guard sent.new.allSatisfy({ current[$0.key] == $0.value }) else { throw ToolFailure(String(localized: .appSendChangedSince)) }
+
+    for (name, data) in sent.old { try ArtifactRoutes.saveData(name, data, replacing: sent.new[name], in: folder) }
+
+    sends[folder.path] = nil
+  }
+
+  /// A shared app that connects to hosts could pass on what it gets, so the user decides on every send, whatever the permission mode.
+  private func maySend(files: [URL], hasText: Bool, name: String, hosts: [String], in window: ProjectWindowController) async throws -> Bool {
+    guard let sheetWindow = window.window else { throw ToolFailure("The window has closed.") }
+
+    let alert = NSAlert()
+
+    alert.messageText = String(localized: .appSendQuestion(name: name, hosts: hosts.formatted(.list(type: .and))))
+    alert.informativeText = (files.map(\.path) + (hasText ? [String(localized: .appSendQuestionText)] : [])).joined(separator: "\n")
+    alert.addButton(withTitle: String(localized: .appSendConfirm))
+    alert.addButton(withTitle: String(localized: .commonCancel))
+    return await alert.beginSheetModal(for: sheetWindow) == .alertFirstButtonReturn
+  }
+}

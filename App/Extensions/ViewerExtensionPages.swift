@@ -33,7 +33,7 @@ final class ViewerExtensionPages {
       page.label = { [weak viewer] in viewer?.item(itemId)?.label }
       page.onGone = { [weak viewer] in viewer?.closeTab(itemId) }
       page.view.onCancel = { [weak viewer] in viewer?.closeTab(itemId) }
-      page.view.onOpen = { [weak viewer] file, line in viewer?.show(.file(file, line: line)) }
+      page.view.onOpen = { [weak viewer] file, line in viewer?.show(.file(file, place: line.map(FilePlace.line))) }
       page.view.menuItems = { [weak viewer] in viewer?.menuItems(for: itemId) ?? [] }
       page.start()
       return page

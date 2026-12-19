@@ -200,6 +200,10 @@ extension Viewer: NSMenuItemValidation {
 
     if item.kind == .page { entries.insert(contentsOf: [(.viewerItemCopyAddress, #selector(copyItemAddress(_:))), (.viewerItemOpenInBrowser, #selector(openItemInBrowser(_:)))], at: 0) }
 
+    if let folder = appFolder(item), conversation.host.app.extensionLoader.canUndoSend(folder) { entries.append((.artifactMenuUndoSend, #selector(undoSend(_:)))) }
+
+    if linkedApp(item) != nil { entries += [(.artifactMenuShowSource, #selector(showAppSource(_:))), (.artifactMenuRemove, #selector(removeApp(_:)))] }
+
     let own = entries.map { title, action in
       let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
 
@@ -229,6 +233,52 @@ extension Viewer: NSMenuItemValidation {
 
   @objc func showItemInConversation(_ sender: Any?) {
     if let turn = target(sender)?.turn { conversation.showTurn(turn) }
+  }
+
+  /// The folder of the native artifact a tab shows.
+  private func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(conversation.host.app.extensionLoader.folder(for:)) }
+
+  /// Puts back the data the agent's last `send_to_app` replaced.
+  @objc func undoSend(_ sender: Any?) {
+    guard let folder = target(sender).flatMap(appFolder) else { return }
+
+    do {
+      try conversation.host.app.extensionLoader.undoSend(folder)
+    } catch {
+      showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
+    }
+  }
+
+  /// The folder and source of the app a tab shows, when it came from a link.
+  private func linkedApp(_ item: ViewerItem) -> (folder: URL, source: AppSource)? {
+    guard let folder = appFolder(item) else { return nil }
+
+    do {
+      return try AppSource.read(appFolder: folder).map { (folder, $0) }
+    } catch {
+      log.error("Source of \(folder.path, privacy: .public) unreadable: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
+  /// Opens the app's folder on GitHub at the commit it came from.
+  @objc func showAppSource(_ sender: Any?) {
+    guard let item = target(sender), let (_, source) = linkedApp(item), let link = URL(string: source.address).flatMap(AppLink.init) else { return }
+
+    let tree = link.path.isEmpty ? "" : "/" + link.path
+    conversation.showInViewer(.page("https://github.com/\(link.owner)/\(link.repo)/tree/\(source.commit)\(tree)"))
+  }
+
+  @objc func removeApp(_ sender: Any?) {
+    guard let id = itemId(sender), let item = item(id), let (folder, _) = linkedApp(item) else { return }
+
+    closeTab(id)
+
+    do {
+      try conversation.host.app.extensionLoader.removeLinkedApp(folder)
+    } catch {
+      showError(error, as: String(localized: .appLinkFailed), on: conversation.window)
+    }
   }
 
   // MARK: Servers

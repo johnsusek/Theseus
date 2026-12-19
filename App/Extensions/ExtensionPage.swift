@@ -43,21 +43,27 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     host.delegate = self
     host.placeholderView = NSView()
     view.onRestart = { [weak loaded, weak loader] in
-      guard let loaded, let loader else { return }
+      guard let loaded, let loader, loader.approval(of: loaded.folder) == .crashed else { return }
 
-      if loader.approval(of: loaded.folder) == .crashed { loader.setEnabled(true, loaded.folder) }
-      if loader.runnerStopped { loader.retryRunner() }
+      loader.setEnabled(true, loaded.folder)
     }
     view.onApprove = { [weak self] in self?.approve() }
+    // A tab coming on screen wakes an artifact that gave up its runner.
+    view.onWindow = { [weak self] in self?.refresh() }
+    view.onClipboard = { [weak self] action in self?.clipboard(action) }
     loaded.observe(self) { [weak self] in self?.refresh() }
   }
 
   /// Starts following the extension, once its place has set the callbacks.
-  func start() { refresh() }
+  func start() {
+    loader.attach(loaded)
+    refresh()
+  }
 
   /// Stops following the extension and lets go of the scene, as when the tab closes or goes cold.
   func stop() {
     loaded.stopObserving(self)
+    loader.detach(loaded)
     show(nil)
   }
 
@@ -81,10 +87,13 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
       break
     }
 
-    if loader.runnerStopped {
-      show(nil)
-      view.status = .stopped(title: String(localized: .extensionCannotRun), detail: ExtensionLoader.runnerStoppedReason, restartable: true)
-      return
+    // Waking announces to the observers this page is one of, so it waits a turn.
+    if view.window != nil, loaded.parked {
+      Task { [weak self] in
+        guard let self, view.window != nil else { return }
+
+        loader.wake(loaded)
+      }
     }
 
     switch loaded.build.result {
@@ -133,16 +142,28 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     let lines = grants.capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
       switch capability {
       case .conversations: String(localized: .artifactApprovalConversations)
+      case .open: String(localized: .artifactApprovalLinks)
+      case .fetch: String(localized: .artifactApprovalFetch(hosts: grants.hosts.isEmpty ? "-" : grants.hosts.formatted(.list(type: .and))))
+      case .ask: String(localized: .artifactApprovalAsk)
       }
     }
+    let source: AppSource?
 
-    return .approval(name: manifest.name, lines: lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines, folder: loaded.folder.path, canOpen: true)
+    do {
+      source = try AppSource.read(appFolder: loaded.folder)
+    } catch {
+      return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
+    }
+
+    let from = source.map { [String(localized: .artifactApprovalSource(address: $0.address, commit: $0.shortCommit))] } ?? []
+
+    return .approval(name: manifest.name, lines: from + (lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines), folder: loaded.folder.path, canOpen: true)
   }
 
   /// Records the manifest as approved. The artifact's first tab then shows its first list instead when it has no tab.
   private func approve() {
     do {
-      try loader.trust(loaded.folder)
+      try loader.trust(loaded.folder, shared: true)
     } catch {
       view.status = .stopped(title: String(localized: .extensionCannotRun), detail: error.localizedDescription)
       return
@@ -161,17 +182,46 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     }
   }
 
+  /// Runs Copy, Cut or Paste for the app's focused text field, since the runner's sandbox keeps it off the clipboard.
+  private func clipboard(_ action: ExtensionPageView.ClipboardAction) {
+    guard let scene else { return }
+
+    let folder = loaded.folder
+
+    Task {
+      do {
+        let runner = try loader.runner(for: folder)
+
+        switch action {
+        case .copy, .cut:
+          guard let text = try await runner.act(.copySelection(cut: action == .cut), on: scene).value, !text.isEmpty else { return }
+
+          NSPasteboard.general.clearContents()
+          NSPasteboard.general.setString(text, forType: .string)
+        case .paste:
+          guard let text = NSPasteboard.general.string(forType: .string) else { return }
+
+          _ = try await runner.act(.insert(text), on: scene)
+        }
+      } catch {
+        log.error("\(String(describing: action), privacy: .public) in \(folder.path, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+  }
+
   /// Points the host at a scene. ExtensionKit takes a new configuration only outside its own callbacks, so it waits a turn.
   private func show(_ wanted: RunnerScene?) {
     guard wanted != scene else { return }
 
     scene = wanted
+    if wanted != nil { loaded.lastShown = .now }
+
     DispatchQueue.main.async { [self] in
       guard scene == wanted else { return }
 
       // A scene whose runner exited is set again from nothing, which starts it in the new runner.
       host.configuration = nil
-      guard let wanted, let identity = loader.runnerIdentity else { return }
+      guard let wanted, let identity = loader.identity(of: loaded.folder) else { return }
 
       host.configuration = EXHostViewController.Configuration(appExtension: identity, sceneID: wanted.id)
     }

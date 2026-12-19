@@ -25,25 +25,27 @@ struct FilePathsTests {
     #expect(target(URL(filePath: "/tmp/a.swift#L12")) == "/tmp/a.swift")
   }
 
-  @Test func linksKeepTheirLine() {
-    #expect(FilePaths.line(ofLink: URL(string: "App/Markdown.swift:42")!) == 42)
-    #expect(FilePaths.line(ofLink: URL(string: "Package.swift:12:3")!) == 12)
-    #expect(FilePaths.line(ofLink: URL(string: "notes/plan.md#L7")!) == 7)
-    #expect(FilePaths.line(ofLink: URL(filePath: "/tmp/a.swift:42")) == 42)
-    #expect(FilePaths.line(ofLink: URL(filePath: "/tmp/a.swift#L12")) == 12)
-    #expect(FilePaths.line(ofLink: "README.md") == nil)
-    #expect(FilePaths.line(ofLink: "notes/plan.md#usage") == nil)
-    #expect(FilePaths.line(ofLink: URL(string: "file:///tmp/Foo.swift#L12")!) == 12)
-    #expect(FilePaths.line(ofLink: "Foo.swift#L12") == 12)
+  @Test func linksKeepTheirPlace() {
+    #expect(FilePaths.place(ofLink: URL(string: "App/Markdown.swift:42")!) == .line(42))
+    #expect(FilePaths.place(ofLink: URL(string: "Package.swift:12:3")!) == .line(12))
+    #expect(FilePaths.place(ofLink: URL(string: "notes/plan.md#L7")!) == .line(7))
+    #expect(FilePaths.place(ofLink: URL(filePath: "/tmp/a.swift:42")) == .line(42))
+    #expect(FilePaths.place(ofLink: URL(filePath: "/tmp/a.swift#L12")) == .line(12))
+    #expect(FilePaths.place(ofLink: "README.md") == nil)
+    #expect(FilePaths.place(ofLink: "notes/plan.md#usage") == .anchor("usage"))
+    #expect(FilePaths.place(ofLink: "notes/plan.md#Line-2") == .anchor("Line-2"))
+    #expect(FilePaths.place(ofLink: URL(string: "file:///tmp/plan.md#getting-started")!) == .anchor("getting-started"))
+    #expect(FilePaths.place(ofLink: URL(string: "file:///tmp/Foo.swift#L12")!) == .line(12))
+    #expect(FilePaths.place(ofLink: "Foo.swift#L12") == .line(12))
   }
 
   @Test func escapedHashesStayInTheName() {
     #expect(target(URL(string: "file:///tmp/project/a%23b.txt")!) == "/tmp/project/a#b.txt")
     #expect(target(URL(string: "file:///tmp/project/a%23b.txt#L3")!) == "/tmp/project/a#b.txt")
-    #expect(FilePaths.line(ofLink: URL(string: "file:///tmp/project/a%23b.txt#L3")!) == 3)
+    #expect(FilePaths.place(ofLink: URL(string: "file:///tmp/project/a%23b.txt#L3")!) == .line(3))
     #expect(target("a%23b.txt") == "/Users/me/project/a#b.txt")
     #expect(target("a%23b.txt#L3") == "/Users/me/project/a#b.txt")
-    #expect(FilePaths.line(ofLink: "a%23b.txt") == nil)
+    #expect(FilePaths.place(ofLink: "a%23b.txt") == nil)
   }
 
   @Test func webAndMailLinksAreLeftAlone() {

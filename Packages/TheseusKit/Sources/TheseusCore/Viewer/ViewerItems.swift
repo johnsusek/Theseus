@@ -125,8 +125,8 @@ public struct ViewerHomeContent: Equatable {
 public enum ViewerTarget: Equatable {
   /// A page, by an address or a file path.
   case page(String)
-  /// A file, scrolled to a line when one is given.
-  case file(URL, line: Int? = nil)
+  /// A file, scrolled to a place when one is given.
+  case file(URL, place: FilePlace? = nil)
 }
 
 /// Which items a conversation's Viewer keeps for its start page, and how their ids are made.

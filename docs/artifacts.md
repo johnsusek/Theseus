@@ -9,6 +9,7 @@ An artifact is a folder with an `artifact.json` that names it. A folder with an 
 - A sidebar list adds a segment to the picker above the sidebar. Right-click the picker to hide any segment, which also takes that list out of the View menu.
 - Saving a file recompiles a native artifact in about two seconds and swaps the running views, which resets their `@State`.
 - An artifact's data lives in JSON files at the top of its folder, so Claude can change what it shows by editing those files.
+- A `theseus://` link opens an app someone published on GitHub, after you approve what it asks for.
 
 ## With Claude
 
@@ -18,6 +19,10 @@ Ask in plain words: "Make an artifact that scales this recipe to any number of s
 - It reads the text and controls of a tab or sidebar list, takes screenshots, and clicks, types and sets sliders, fields and pop-up menus with the same tools it uses on web pages.
 - It reads the lines the artifact writes with `theseus.log`.
 - After it edits a file, its next look at the tab waits for the compiler and starts with the errors if there are any.
+- `send_to_app` turns files or text into an app's data: "add these recipes to this app". A separate Claude turn sees only what is sent and the app's data files, and writes the new data. Undo Send on the tab's menu puts the old data back.
+- `edit_app` changes an app's code through a separate Claude run that can read and write only the app's folder. Use it for apps you didn't write, such as one from a link.
+
+An app you opened from its approval page is code Claude didn't write, so Claude's page tools and `show_artifact` won't read or open it. `send_to_app` and `edit_app` tell Claude only which data files changed or whether the build passed, so text in the app's files never reaches your conversation.
 
 ## Creating a native artifact
 
@@ -77,11 +82,14 @@ A web artifact reads and writes the same files over HTTP: `GET /_data/<name>.jso
 
 ## Capabilities
 
-An artifact can use its own folder, its console, its own tabs and lists, and `open(_:)` without asking. Anything more is listed under `capabilities` in `artifact.json`. Today there is one:
+An artifact can use its own folder, its console, its own tabs and lists, and `copy(_:)` without asking. Anything more is listed under `capabilities` in `artifact.json`:
 
 | Capability | What it allows |
 | --- | --- |
-| `conversations` | `project`, `conversations`, `currentConversation`, `transcript(of:)`, `events`, `send(_:to:)`, `startConversation(prompt:)` and `insertIntoPrompt(_:)`. |
+| `conversations` | `project`, `conversations`, `currentConversation`, `transcript(of:)`, `events`, `send(_:to:)`, `startConversation(prompt:)`, `insertIntoPrompt(_:)`, and `open(_:)` for the project's files. |
+| `open` | `open(_:)` for http and https pages. An app from a link shows the full address and asks before each one opens. |
+| `fetch` | `fetch(_:)` to the hosts listed as `"fetch": {"hosts": ["api.example.com", "*.example.org"]}`. A leading `*.` matches subdomains. |
+| `ask` | `ask(_:)`, which asks Claude a question, 50 times a day. |
 
 Without the capability, those members read as empty or nil, the calls fail, and the console says which capability was missing. If `artifact.json` names a capability this version of Theseus doesn't recognize, the artifact won't open.
 
@@ -99,7 +107,10 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 | `send(_ prompt:, to: id)` | Sends a prompt to a conversation of the project, opening it in the window if no window has it open. |
 | `startConversation(prompt:)` | Starts a conversation in the window with a prompt and shows it. |
 | `insertIntoPrompt(_ text:)` | Adds text to the end of the shown conversation's prompt without sending it. |
-| `open(_ url:)` | Opens a file, or an http or https page, in the Viewer. |
+| `open(_ url:)` | Opens a file, or an http or https page, in the Viewer. SwiftUI's `Link` and `openURL` come here too. |
+| `fetch(_ request:) async throws` | Makes an HTTPS request to a listed host with no cookies or stored credentials, and returns `status`, `headers` and `body`. Plain http, unlisted hosts, names that resolve to this Mac or the local network, and redirects to any of those are refused. A response stops at 10 MB and 30 seconds, and an app has at most four requests running at once. |
+| `ask(_ prompt:) async throws` | Asks Claude (Haiku) and returns the answer as text. Claude sees only the prompt, with no tools, files or memory. The question runs on your account and carries its email address. |
+| `copy(_ text:)` | Puts text on the clipboard. Apps can't read the clipboard; Command-C, X and V and the Edit menu work in their text fields because Theseus runs them. |
 | `open(tab:)` | Opens one of the artifact's own Viewer tabs by its id. |
 | `show(list:)` | Shows one of the artifact's own sidebar lists by its id, bringing back its segment if it was hidden. |
 | `task { ... }` | Runs async work that is cancelled when the artifact reloads, is turned off or its window closes. |
@@ -131,11 +142,19 @@ Theseus records each `artifact.json` it writes or you approve. When Claude shows
 
 Editing `artifact.json` outside Theseus, by hand or with `git pull`, stops the artifact and shows the page again, because the new manifest may ask for more. Edits to the Swift files and data files run without a question.
 
-Native code runs in a sandbox that cannot read your files or use the network. It can still draw anything in its tab, such as a fake sign-in form, and use as much CPU and memory as it likes, so open only code you asked for or have read.
+Native code runs in a sandbox that can't read your files, use the network, read the clipboard, open URLs or start other programs. The compiler runs in a sandbox too, with no network and no access to your files outside the app's folder. An app can still draw anything in its tab, such as a fake sign-in form, and use as much CPU and memory as it likes, so open only code you asked for or have read.
+
+## Apps from links
+
+An address such as `theseus://github.com/owner/repo/path?ref=main` names a folder in a public GitHub repository; `ref` is a branch, tag or commit and defaults to the default branch. Opening it downloads that commit, keeps only the folder's `.swift`, `.json` and `.md` files, and puts the app in the Library. A folder with a symbolic link, more than 200 files or more than 5 MB is refused.
+
+The app opens on the approval page, which also names its address and commit. Opening the link again when the repository has a newer commit offers to update the app, which keeps its data files. An app `edit_app` changed stops taking updates.
+
+The tab's menu has Show Source, which opens the folder on GitHub at that commit, and Remove App, which moves the app to the Trash.
 
 ## Crashes
 
-Every native artifact runs in one shared process, so a crash in one stops the others for a moment but leaves the app running. Theseus turns off the artifact that crashed, names it in a notice and starts the others again. Restart in its tab or Turn On in the notice starts it again, and so does Claude calling `show_artifact` after a fix. Settings > Artifacts lists every artifact with its state and a checkbox to turn it off.
+Each native artifact runs in a process of its own, and up to eight run at once; past that, the one shown least recently gives up its process until you show it again. A crash stops only that artifact. Theseus turns it off and names it in a notice. Restart in its tab or Turn On in the notice starts it again, and so does Claude calling `show_artifact` after a fix. Settings > Artifacts lists every artifact with its state and a checkbox to turn it off.
 
 ## Requirements
 

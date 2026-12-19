@@ -3,71 +3,69 @@ import ExtensionKit
 import Foundation
 import TheseusCore
 
-/// Theseus's connection to the runner, the sandboxed process every extension's code runs in. It starts the process on first use,
-/// loads builds into it and says when it exits; ExtensionKit reports any exit, a crash or not, the same way.
+/// Theseus's connection to one runner of the pool, a sandboxed process that runs one artifact's code. It starts the process on first
+/// use, loads builds into it and says when it exits; ExtensionKit reports any exit, a crash or not, the same way. Everything the
+/// process sends is taken as coming from the artifact the pool gave it, whatever folder the message names.
 @MainActor
 final class ExtensionRunner {
-  static let bundleIdentifier = "net.johnsolo.Theseus.runner"
-
-  /// The runner in this app's bundle. ExtensionKit finds it once LaunchServices has registered the app.
+  let slot: Int
+  var bundleIdentifier: String { "net.johnsolo.Theseus.runner.\(slot)" }
+  /// This slot's runner appex. ExtensionKit finds it once LaunchServices has registered the app.
   private(set) var identity: AppExtensionIdentity?
-  /// When the running process started, which its crash report comes after.
-  private(set) var startedAt = Date.distantPast
-  private(set) var startedUptime = ContinuousClock.now
   private var process: AppExtensionProcess?
   private var connection: NSXPCConnection?
   private var starting: Task<Void, Error>?
   private var token: UUID?
-  private let onLog: @MainActor (String, String) -> Void
-  private let onWrite: @MainActor (String, String, Data, Data?) -> (Data?, String?)
-  private let onRequest: @MainActor (String, String, Data) async throws -> Data
-  private let onConnect: () -> Void
-  private let onExit: () -> Void
+  private let host: RunnerHostCalls
 
-  /// `onRequest` answers a context's request from an extension's view in a window; `onConnect` runs once a new runner is connected,
-  /// before any build loads in it.
-  init(onLog: @escaping @MainActor (_ folder: String, _ line: String) -> Void, onWrite: @escaping @MainActor (_ folder: String, _ name: String, _ data: Data, _ expected: Data?) -> (Data?, String?), onRequest: @escaping @MainActor (_ folder: String, _ window: String, _ request: Data) async throws -> Data, onConnect: @escaping () -> Void, onExit: @escaping () -> Void) {
-    self.onLog = onLog
-    self.onWrite = onWrite
-    self.onRequest = onRequest
-    self.onConnect = onConnect
-    self.onExit = onExit
+  init(slot: Int, host: RunnerHostCalls) {
+    self.slot = slot
+    self.host = host
   }
 
   var isConnected: Bool { connection != nil }
 
-  /// Sends a window's state, or nil once it closed. Nothing is sent while the runner is not running; `onConnect` sends every window
-  /// again to the next one.
-  func setWindow(id: String, snapshot: Data?) {
-    (connection?.remoteObjectProxy as? ExtensionRunnerProtocol)?.setWindow(id: id, snapshot: snapshot)
-  }
+  private var proxy: ExtensionRunnerProtocol? { connection?.remoteObjectProxy as? ExtensionRunnerProtocol }
 
-  func stopTasks(folder: URL) {
-    (connection?.remoteObjectProxy as? ExtensionRunnerProtocol)?.stopTasks(folder: folder.path)
-  }
+  /// Sends a window's state, or nil once it closed. Nothing is sent while the runner is not running.
+  func setWindow(id: String, snapshot: Data?) { proxy?.setWindow(id: id, snapshot: snapshot) }
+
+  func stopTasks(folder: URL) { proxy?.stopTasks(folder: folder.path) }
 
   /// Nothing is sent while the runner is not running; the next load carries the capabilities.
   func setCapabilities(folder: URL, capabilities: Set<AppCapability>) {
-    (connection?.remoteObjectProxy as? ExtensionRunnerProtocol)?.setCapabilities(folder: folder.path, capabilities: capabilities.map(\.rawValue).sorted())
+    proxy?.setCapabilities(folder: folder.path, capabilities: capabilities.map(\.rawValue).sorted())
   }
 
-  /// Hands a native artifact its data files. Nothing is sent while the runner is not running; the loader sends them again before a
-  /// build loads in the next one.
+  /// Hands the artifact its data files. Nothing is sent while the runner is not running; the loader sends them again before a build
+  /// loads in the next one.
   func setFiles(folder: URL, files: RunnerFiles) {
-    let encoded: Data
-
     do {
-      encoded = try JSONEncoder().encode(files)
+      proxy?.setFiles(folder: folder.path, files: try JSONEncoder().encode(files))
     } catch {
-      return log.error("Artifact data for \(folder.path, privacy: .public) not encoded: \(error.localizedDescription, privacy: .public)")
+      log.error("Artifact data for \(folder.path, privacy: .public) not encoded: \(error.localizedDescription, privacy: .public)")
     }
-
-    (connection?.remoteObjectProxy as? ExtensionRunnerProtocol)?.setFiles(folder: folder.path, files: encoded)
   }
 
-  /// Loads a build into the runner, starting the runner first when it is not running. A native artifact's data files go first, so its
+  /// Loads a build into the runner, starting the runner first when it is not running. The artifact's data files go first, so its
   /// first view reads them.
   func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () throws -> RunnerFiles?) async throws -> RunnerContents {
+    var attempt = 0
+
+    while true {
+      do {
+        return try await loadOnce(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: capabilities, prepare: prepare)
+      } catch let failure as ToolFailure where failure.errorDescription == runnerHoldsAnotherArtifact && attempt < 5 {
+        // The process is exiting; a new one starts once ExtensionKit has seen it go.
+        attempt += 1
+        log.info("Runner \(self.slot) held another artifact; starting a new process")
+        stop()
+        try await Task.sleep(for: .milliseconds(300 * attempt))
+      }
+    }
+  }
+
+  private func loadOnce(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () throws -> RunnerFiles?) async throws -> RunnerContents {
     if connection == nil {
       if starting == nil {
         let token = UUID()
@@ -82,14 +80,14 @@ final class ExtensionRunner {
       try await starting?.value
     }
 
-    guard let connection else { throw ToolFailure("The extension runner is not running.") }
+    guard let connection else { throw ToolFailure("The artifact's runner is not running.") }
 
     let files = try prepare().map { try JSONEncoder().encode($0) }
 
     return try await withCheckedThrowingContinuation { continuation in
       let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerProtocol
 
-      guard let proxy else { return continuation.resume(throwing: ToolFailure("The extension runner is disconnected.")) }
+      guard let proxy else { return continuation.resume(throwing: ToolFailure("The artifact's runner is disconnected.")) }
 
       // NSXPC calls exactly one of the reply and the error handler.
       proxy.load(folder: folder.path, dylib: dylib.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), files: files) { data, failure in
@@ -106,14 +104,14 @@ final class ExtensionRunner {
 
   /// Runs one of Claude's tools on a scene in the runner, which owns its views.
   func act(_ action: RunnerAction, on scene: RunnerScene) async throws -> RunnerAnswer {
-    guard let connection else { throw ToolFailure("The extension runner is not running.") }
+    guard let connection else { throw ToolFailure("The artifact's runner is not running.") }
 
     let encoded = try JSONEncoder().encode(action)
 
     return try await withCheckedThrowingContinuation { continuation in
       let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerProtocol
 
-      guard let proxy else { return continuation.resume(throwing: ToolFailure("The extension runner is disconnected.")) }
+      guard let proxy else { return continuation.resume(throwing: ToolFailure("The artifact's runner is disconnected.")) }
 
       // NSXPC calls exactly one of the reply and the error handler.
       proxy.act(scene: scene.id, action: encoded) { data, failure in
@@ -135,8 +133,6 @@ final class ExtensionRunner {
     nonisolated(unsafe) let configuration = AppExtensionProcess.Configuration(appExtensionIdentity: identity, onInterruption: { @Sendable [weak self] in
       Task { @MainActor in self?.exited(token: token) }
     })
-    startedAt = .now
-    startedUptime = .now
     let process = try await AppExtensionProcess(configuration: configuration)
     guard self.token == token else {
       process.invalidate()
@@ -144,34 +140,16 @@ final class ExtensionRunner {
     }
 
     let connection = try process.makeXPCConnection()
-    let onLog = onLog
-    let onWrite = onWrite
-    let onRequest = onRequest
+    let host = host
+    let current: @MainActor @Sendable () -> Bool = { [weak self] in self?.token == token }
 
     connection.remoteObjectInterface = NSXPCInterface(with: ExtensionRunnerProtocol.self)
     connection.exportedInterface = NSXPCInterface(with: ExtensionRunnerHostProtocol.self)
-    connection.exportedObject = RunnerHost(onLog: { folder, line in Task { @MainActor in onLog(folder, line) } }, onWrite: { [weak self] folder, name, data, expected, reply in
-      Task { @MainActor in
-        guard self?.token == token else { return reply(nil, "The extension runner has stopped.") }
-
-        let (snapshot, failure) = onWrite(folder, name, data, expected)
-        reply(snapshot, failure)
-      }
-    }, onRequest: { [weak self] folder, window, request, reply in
-      Task { @MainActor in
-        guard self?.token == token else { return reply(nil, "The extension runner has stopped.") }
-
-        do {
-          reply(try await onRequest(folder, window, request), nil)
-        } catch {
-          reply(nil, error.localizedDescription)
-        }
-      }
-    })
+    connection.exportedObject = RunnerHost(slot: slot, host: host, current: current)
     connection.resume()
     self.process = process
     self.connection = connection
-    onConnect()
+    host.connected(slot)
   }
 
   private func findIdentity() async throws -> AppExtensionIdentity {
@@ -179,21 +157,25 @@ final class ExtensionRunner {
 
     let point = try AppExtensionPoint(identifier: "net.johnsolo.Theseus.extension")
     let monitor = try await AppExtensionPoint.Monitor(appExtensionPoint: point)
-    guard let found = monitor.identities.first(where: { $0.bundleIdentifier == Self.bundleIdentifier }) else {
-      throw ToolFailure("ExtensionKit does not list Theseus's extension runner, \(Self.bundleIdentifier).")
+    guard let found = monitor.identities.first(where: { $0.bundleIdentifier == bundleIdentifier }) else {
+      throw ToolFailure("ExtensionKit does not list Theseus's artifact runner, \(bundleIdentifier).")
     }
 
     identity = found
     return found
   }
 
+  /// The identity before the runner has started, so a page can show the scene of a runner that is starting.
+  func resolveIdentity() async throws -> AppExtensionIdentity { try await findIdentity() }
+
   private func exited(token: UUID) {
     guard self.token == token else { return }
 
     stop()
-    onExit()
+    host.exited(slot)
   }
 
+  /// Ends the process. Its exit then reports nothing, since Theseus asked for it.
   func stop() {
     token = nil
     starting?.cancel()
@@ -205,27 +187,56 @@ final class ExtensionRunner {
   }
 }
 
-/// Takes what extensions log, the data files they write and their contexts' requests, which arrive off the main thread.
+/// What a runner's process may ask of Theseus, answered for the artifact its slot holds.
+struct RunnerHostCalls: Sendable {
+  var log: @MainActor @Sendable (_ slot: Int, _ line: String) -> Void
+  var write: @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data, _ expected: Data?) -> (Data?, String?)
+  var request: @MainActor @Sendable (_ slot: Int, _ window: String, _ request: Data) async throws -> Data
+  /// A new process connected, before any build loads in it.
+  var connected: @MainActor @Sendable (_ slot: Int) -> Void
+  /// The process exited without Theseus asking.
+  var exited: @MainActor @Sendable (_ slot: Int) -> Void
+}
+
+/// Takes what an artifact logs, the data files it writes and its context's requests, which arrive off the main thread. Calls from a
+/// process the slot has since let go of are refused.
 private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
-  typealias Reply = @Sendable (Data?, String?) -> Void
+  private let slot: Int
+  private let host: RunnerHostCalls
+  private let current: @MainActor @Sendable () -> Bool
 
-  private let onLog: @Sendable (String, String) -> Void
-  private let onWrite: @Sendable (String, String, Data, Data?, @escaping Reply) -> Void
-  private let onRequest: @Sendable (String, String, Data, @escaping Reply) -> Void
-
-  init(onLog: @escaping @Sendable (String, String) -> Void, onWrite: @escaping @Sendable (String, String, Data, Data?, @escaping Reply) -> Void, onRequest: @escaping @Sendable (String, String, Data, @escaping Reply) -> Void) {
-    self.onLog = onLog
-    self.onWrite = onWrite
-    self.onRequest = onRequest
+  init(slot: Int, host: RunnerHostCalls, current: @escaping @MainActor @Sendable () -> Bool) {
+    self.slot = slot
+    self.host = host
+    self.current = current
   }
 
-  func log(folder: String, line: String) { onLog(folder, line) }
+  func log(line: String) {
+    Task { @MainActor [slot, host, current] in
+      guard current() else { return }
 
-  func write(folder: String, name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    onWrite(folder, name, data, expected, reply)
+      host.log(slot, line)
+    }
   }
 
-  func request(folder: String, window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    onRequest(folder, window, request, reply)
+  func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    Task { @MainActor [slot, host, current] in
+      guard current() else { return reply(nil, "The artifact's runner has stopped.") }
+
+      let (snapshot, failure) = host.write(slot, name, data, expected)
+      reply(snapshot, failure)
+    }
+  }
+
+  func request(window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    Task { @MainActor [slot, host, current] in
+      guard current() else { return reply(nil, "The artifact's runner has stopped.") }
+
+      do {
+        reply(try await host.request(slot, window, request), nil)
+      } catch {
+        reply(nil, error.localizedDescription)
+      }
+    }
   }
 }

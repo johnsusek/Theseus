@@ -40,8 +40,15 @@ struct TabRoot: View {
 
   var body: some View {
     if let running = Runner.shared.extensions[scene.folder], let content = running.content(for: scene) {
+      let context = Runner.shared.context(for: scene.folder, window: scene.window)
+
+      // The sandbox denies opening URLs, so `Link` and `openURL` go through Theseus.
       content
-        .environment(\.theseus, Runner.shared.context(for: scene.folder, window: scene.window))
+        .environment(\.theseus, context)
+        .environment(\.openURL, OpenURLAction { url in
+          context.open(url)
+          return .handled
+        })
         .id(running.generation)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .top, spacing: 0) {

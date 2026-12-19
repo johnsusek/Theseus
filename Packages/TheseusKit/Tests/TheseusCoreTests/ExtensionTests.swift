@@ -121,20 +121,6 @@ import Testing
     #expect(decisions.notice == nil)
   }
 
-  @Test func briefRunnerUptimeDoesNotResetTheRestartLimit() {
-    var recovery = ExtensionRecovery()
-    let states = [
-      recovery.recordExit(uptime: .seconds(3), identified: false),
-      recovery.recordExit(uptime: .seconds(3), identified: false),
-      recovery.recordExit(uptime: .seconds(3), identified: false),
-      recovery.recordExit(uptime: .seconds(30), identified: false),
-      recovery.recordExit(uptime: .seconds(3), identified: false),
-      recovery.recordExit(uptime: .seconds(3), identified: true)
-    ]
-
-    #expect(states == [false, false, true, false, false, false])
-  }
-
   @Test func aFolderWithoutAPageOrSwiftIsNoArtifact() throws {
     let folder = try folder(["README.md": "", "build/Old.swift": ""])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }

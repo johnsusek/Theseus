@@ -1,0 +1,211 @@
+import Foundation
+import Testing
+@testable import TheseusCore
+
+@Suite struct AppLinkTests {
+  @Test func readsOwnerRepoPathAndRef() throws {
+    let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/kitchen/pantry?ref=v1.2")!))
+
+    #expect(link.owner == "someone")
+    #expect(link.repo == "apps")
+    #expect(link.path == "kitchen/pantry")
+    #expect(link.ref == "v1.2")
+    #expect(link.address == "theseus://github.com/someone/apps/kitchen/pantry")
+    #expect(link.id.count == 16)
+    #expect(link.folder.lastPathComponent == "app")
+  }
+
+  @Test func theRepoRootNeedsNoPathAndRefIsOptional() throws {
+    let link = try #require(AppLink(URL(string: "theseus://github.com/someone/pantry")!))
+
+    #expect(link.path.isEmpty)
+    #expect(link.ref == nil)
+  }
+
+  @Test func idIgnoresRefAndOwnerCase() throws {
+    let first = try #require(AppLink(URL(string: "theseus://github.com/Someone/Apps/pantry?ref=main")!))
+    let second = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/pantry")!))
+    let other = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/timers")!))
+
+    #expect(first.id == second.id)
+    #expect(first.id != other.id)
+  }
+
+  @Test(arguments: [
+    "https://github.com/someone/apps",
+    "theseus://gitlab.com/someone/apps",
+    "theseus://github.com/someone",
+    "theseus://github.com/someone/apps/../secrets",
+    "theseus://github.com/someone/apps/a%2Fb",
+    "theseus://github.com/someone/apps//pantry",
+    "theseus://github.com/someone/apps?ref=--upload-pack",
+    "theseus://github.com/someone/apps?ref=a..b",
+    "theseus://github.com/someone/apps?ref=",
+  ])
+  func refusesOtherAddresses(_ address: String) {
+    #expect(AppLink(URL(string: address)!) == nil)
+  }
+
+  @Test func sourceSitsBesideTheAppFolder() throws {
+    let entry = FileManager.default.temporaryDirectory.appending(path: "AppLinkTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let app = entry.appending(path: "app", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: entry) } }
+
+    #expect(try AppSource.read(appFolder: app) == nil)
+
+    let source = AppSource(address: "theseus://github.com/someone/apps", ref: nil, commit: "0123456789abcdef")
+    try source.write(in: entry)
+
+    #expect(try AppSource.read(appFolder: app) == source)
+    #expect(source.shortCommit == "0123456")
+  }
+}
+
+@Suite struct AppDownloadTests {
+  private let manager = FileManager.default
+  private let commit = String(repeating: "ab", count: 20)
+
+  /// A folder laid out like GitHub's API for `someone/apps`: the default branch's commit, and that commit's tarball holding one top
+  /// folder with `apps/pantry` in it.
+  private func fixture(symlink: Bool = false) throws -> URL {
+    let base = manager.temporaryDirectory.appending(path: "AppDownloadTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let repo = base.appending(path: "repos/someone/apps", directoryHint: .isDirectory)
+    let source = base.appending(path: "source", directoryHint: .isDirectory)
+    let app = source.appending(path: "someone-apps-abababa/apps/pantry", directoryHint: .isDirectory)
+
+    for folder in [repo.appending(path: "commits"), repo.appending(path: "tarball"), app] { try manager.createDirectory(at: folder, withIntermediateDirectories: true) }
+
+    try Data("\(commit)\n".utf8).write(to: repo.appending(path: "commits/HEAD"))
+    try Data(#"{"name": "Pantry"}"#.utf8).write(to: app.appending(path: "artifact.json"))
+    try Data("struct Main {}".utf8).write(to: app.appending(path: "Main.swift"))
+
+    if symlink { try manager.createSymbolicLink(atPath: app.appending(path: "hosts.swift").path, withDestinationPath: "/etc/hosts") }
+
+    let tar = Process()
+    tar.executableURL = URL(filePath: "/usr/bin/tar")
+    tar.arguments = ["-czf", repo.appending(path: "tarball/\(commit)").path, "-C", source.path, "someone-apps-abababa"]
+    try tar.run()
+    tar.waitUntilExit()
+    #expect(tar.terminationStatus == 0)
+
+    return base
+  }
+
+  @Test func stagesTheDefaultBranchCommit() async throws {
+    let base = try fixture()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
+
+    let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/apps/pantry")!))
+    let download = AppDownload(base: base)
+    let commit = try await download.commit(of: link)
+    let staged = try await download.stage(link, commit: commit)
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
+
+    #expect(commit == self.commit)
+    #expect(try AppImport.files(in: staged.root, path: link.path) == ["Main.swift", "artifact.json"])
+  }
+
+  @Test func aRepoWithASymlinkIsRefused() async throws {
+    let base = try fixture(symlink: true)
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
+
+    let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/apps/pantry")!))
+    let staged = try await AppDownload(base: base).stage(link, commit: commit)
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
+
+    #expect(throws: AppImport.Refusal("hosts.swift is a symbolic link.")) { try AppImport.files(in: staged.root, path: link.path) }
+  }
+
+  @Test func aRefThatIsNoCommitIsRefused() async throws {
+    let base = try fixture()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
+
+    try Data("not a commit".utf8).write(to: base.appending(path: "repos/someone/apps/commits/HEAD"))
+
+    let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps")!))
+    await #expect(throws: AppImport.Refusal.self) { try await AppDownload(base: base).commit(of: link) }
+  }
+}
+
+@Suite struct AppImportTests {
+  private let manager = FileManager.default
+
+  private func archive() throws -> URL {
+    let root = manager.temporaryDirectory.appending(path: "AppImportTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let app = root.appending(path: "apps/pantry", directoryHint: .isDirectory)
+
+    try manager.createDirectory(at: app.appending(path: "Views"), withIntermediateDirectories: true)
+    try Data(#"{"name": "Pantry"}"#.utf8).write(to: app.appending(path: "artifact.json"))
+    try Data("struct Main {}".utf8).write(to: app.appending(path: "Main.swift"))
+    try Data("struct Row {}".utf8).write(to: app.appending(path: "Views/Row.swift"))
+    try Data("[]".utf8).write(to: app.appending(path: "items.json"))
+    try Data("# Pantry".utf8).write(to: app.appending(path: "README.md"))
+    try Data("binary".utf8).write(to: app.appending(path: "icon.png"))
+    try Data("echo".utf8).write(to: root.appending(path: "build.sh"))
+    return root
+  }
+
+  @Test func copiesOnlySwiftJSONAndMarkdown() throws {
+    let root = try archive()
+    let destination = root.appending(path: "out", directoryHint: .isDirectory)
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    try AppImport.copy(from: root, path: "apps/pantry", to: destination)
+
+    let copied = manager.enumerator(atPath: destination.path)?.allObjects.compactMap { $0 as? String }.filter { !$0.hasSuffix("Views") }.sorted()
+    #expect(copied == ["README.md", "Views/Row.swift", "artifact.json", "items.json", "Main.swift"].sorted())
+  }
+
+  @Test func aSymlinkAnywhereRefusesTheApp() throws {
+    let root = try archive()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    try manager.createSymbolicLink(atPath: root.appending(path: "apps/pantry/Views/secrets.swift").path, withDestinationPath: "/etc/hosts")
+
+    #expect(throws: AppImport.Refusal("Views/secrets.swift is a symbolic link.")) { try AppImport.files(in: root, path: "apps/pantry") }
+  }
+
+  @Test func aSymlinkWithAnIgnoredNameStillRefuses() throws {
+    let root = try archive()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    try manager.createSymbolicLink(atPath: root.appending(path: "apps/pantry/link.png").path, withDestinationPath: "/etc/hosts")
+
+    #expect(throws: AppImport.Refusal.self) { try AppImport.files(in: root, path: "apps/pantry") }
+  }
+
+  @Test func aHardLinkRefusesTheApp() throws {
+    let root = try archive()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    try manager.linkItem(at: root.appending(path: "build.sh"), to: root.appending(path: "apps/pantry/linked.swift"))
+
+    #expect(throws: AppImport.Refusal("linked.swift is a hard link.")) { try AppImport.files(in: root, path: "apps/pantry") }
+  }
+
+  @Test func aFolderWithoutAManifestIsRefused() throws {
+    let root = try archive()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    #expect(throws: AppImport.Refusal("The folder has no artifact.json.")) { try AppImport.files(in: root, path: "apps") }
+  }
+
+  @Test func tooManyFilesAreRefused() throws {
+    let root = try archive()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    for index in 0..<AppImport.fileLimit { try Data().write(to: root.appending(path: "apps/pantry/Extra\(index).swift")) }
+
+    #expect(throws: AppImport.Refusal("The app has more than 200 files.")) { try AppImport.files(in: root, path: "apps/pantry") }
+  }
+
+  @Test func tooManyBytesAreRefused() throws {
+    let root = try archive()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    try Data(count: AppImport.byteLimit).write(to: root.appending(path: "apps/pantry/big.json"))
+
+    #expect(throws: AppImport.Refusal("The app's files pass 5 MB.")) { try AppImport.files(in: root, path: "apps/pantry") }
+  }
+}

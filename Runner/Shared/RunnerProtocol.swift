@@ -18,15 +18,20 @@ protocol ExtensionRunnerProtocol {
   func act(scene: String, action: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
 }
 
-/// What the runner tells Theseus over the same connection.
+/// What the runner tells Theseus over the same connection. Each runner holds one artifact, and Theseus knows which, so no call names
+/// a folder.
 @objc(ExtensionRunnerHostProtocol)
 protocol ExtensionRunnerHostProtocol {
-  func log(folder: String, line: String)
-  /// A native artifact set one of its data files; Theseus checks the name and the JSON before writing it.
-  func write(folder: String, name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+  func log(line: String)
+  /// The artifact set one of its data files; Theseus checks the name, the size and the JSON before writing it.
+  func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// A context's call on behalf of a view in `window`: an encoded ContextRequest, answered with JSON or why it failed.
-  func request(folder: String, window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
+  func request(window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
 }
+
+/// A runner process runs one artifact for its whole life. Asked to load another, it replies with this failure and exits, and Theseus
+/// starts a new process, since ExtensionKit can hand back a process Theseus already let go of.
+let runnerHoldsAnotherArtifact = "The runner already runs another artifact."
 
 struct RunnerFiles: Codable, Sendable {
   var revision: Int
@@ -62,6 +67,10 @@ enum RunnerAction: Codable, Sendable {
   case keys([RunnerKey])
   case scroll(x: Double, y: Double, deltaX: Double, deltaY: Double)
   case picture
+  /// The focused text field's selection, removed from the field with `cut`, for Theseus to put on the clipboard.
+  case copySelection(cut: Bool)
+  /// Text from Theseus's clipboard typed over the focused text field's selection.
+  case insert(String)
 }
 
 struct RunnerKey: Codable, Sendable {

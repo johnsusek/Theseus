@@ -112,10 +112,56 @@ public enum ExtensionSources {
     "Ext_\(String(id.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }))_\(generation)"
   }
 
-  /// The arguments `xcrun` takes to compile `files` into `output`.
-  public static func compilerArguments(files: [URL], entry: URL, output: URL, module: String, sdk: ExtensionSDK) -> [String] {
-    ["--sdk", "macosx", "swiftc", "-emit-library", "-parse-as-library", "-Onone", "-module-name", module, "-I", sdk.modules.path, "-F", sdk.frameworks.path, "-framework", kitName,
-     "-diagnostic-style", "llvm", "-no-color-diagnostics", "-o", output.path] + files.map(\.path) + [entry.path]
+  /// The sandbox every compile runs in: reads of the system, the developer tools, the kit and the sources; writes to the build folder
+  /// and the module cache; no network.
+  public static let compileProfile = """
+    (version 1)
+    (deny default)
+    (import "system.sb")
+    (allow process-fork)
+    (allow process-exec)
+    (allow sysctl-read)
+    (allow mach-lookup)
+    (allow ipc-posix-shm)
+    (allow file-read-metadata)
+    (allow file-read* (subpath "/System") (subpath "/usr") (subpath "/private/var/db") (subpath "/private/etc") (subpath "/dev")
+      (subpath (param "TOOLS")) (subpath (param "KIT")) (subpath (param "FRAMEWORKS")) (subpath (param "SOURCES"))
+      (subpath (param "OUT")) (subpath (param "CACHE")))
+    (allow file-write* (subpath (param "OUT")) (subpath (param "CACHE")) (literal "/dev/null") (literal "/dev/dtracehelper"))
+    (deny network*)
+    """
+
+  /// The arguments `sandbox-exec` takes to compile `files` into `output` with the profile in `profile`. swiftc runs its macro plugins
+  /// in a sandbox of its own, which cannot start inside this one, so `-disable-sandbox` turns that off; the plugins stay inside this
+  /// sandbox.
+  public static func compilerArguments(files: [URL], entry: URL, output: URL, module: String, sdk: ExtensionSDK, toolchain: Toolchain, profile: URL, sources: URL, cache: URL) -> [String] {
+    // Sandbox rules match real paths, so /var/folders must be named as /private/var/folders.
+    let real = { (url: URL) in realpath(url.path, nil).map { pointer in defer { free(pointer) }; return String(cString: pointer) } ?? url.path }
+
+    return ["-f", profile.path, "-D", "TOOLS=\(real(toolchain.root))", "-D", "KIT=\(real(sdk.modules))", "-D", "FRAMEWORKS=\(real(sdk.frameworks))", "-D", "SOURCES=\(real(sources))",
+     "-D", "OUT=\(real(output.deletingLastPathComponent()))", "-D", "CACHE=\(real(cache))",
+     toolchain.swiftc.path, "-sdk", toolchain.sdk.path, "-emit-library", "-disable-sandbox", "-parse-as-library", "-Onone", "-module-name", module, "-module-cache-path", cache.path,
+     "-I", sdk.modules.path, "-F", sdk.frameworks.path, "-framework", kitName, "-diagnostic-style", "llvm", "-no-color-diagnostics", "-o", output.path] + files.map(\.path) + [entry.path]
+  }
+
+  /// The compiler and SDK `xcrun` finds, looked up outside the sandbox, since `xcrun` writes a cache the sandbox refuses.
+  public struct Toolchain: Equatable, Sendable {
+    public var swiftc: URL
+    public var sdk: URL
+
+    public init(swiftc: URL, sdk: URL) {
+      self.swiftc = swiftc
+      self.sdk = sdk
+    }
+
+    /// The developer folder that holds both: the Xcode app, or the Command Line Tools.
+    public var root: URL {
+      let path = swiftc.path
+
+      if let app = path.range(of: ".app/") { return URL(filePath: String(path[..<app.lowerBound]) + ".app", directoryHint: .isDirectory) }
+
+      return URL(filePath: "/Library/Developer", directoryHint: .isDirectory)
+    }
   }
 
   /// The errors, warnings and notes in the compiler's output, in its order. A message about the entry file means the folder declares

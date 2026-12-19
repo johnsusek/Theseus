@@ -1,0 +1,73 @@
+import Foundation
+
+/// Copies a linked app's files out of an unpacked archive. Only regular `*.swift`, `*.json` and `*.md` files come across; a symlink,
+/// hard link, device or other special file anywhere under the app's path refuses the whole app.
+public enum AppImport {
+  public static let fileLimit = 200
+  public static let byteLimit = 5 << 20
+  static let kept: Set = ["swift", "json", "md"]
+
+  public struct Refusal: LocalizedError, Equatable {
+    public let errorDescription: String?
+
+    init(_ message: String) { errorDescription = message }
+  }
+
+  /// The app's files under `path` in `root`, relative to that folder, after every check passed.
+  public static func files(in root: URL, path: String) throws -> [String] {
+    let base = path.isEmpty ? root : root.appending(path: path, directoryHint: .isDirectory)
+    var found: [String] = []
+    var bytes = 0
+
+    try walk(base, relative: "") { relative, size in
+      found.append(relative)
+      bytes += size
+
+      guard found.count <= fileLimit else { throw Refusal("The app has more than \(fileLimit) files.") }
+      guard bytes <= byteLimit else { throw Refusal("The app's files pass 5 MB.") }
+    }
+
+    guard found.contains(LocalArtifact.manifestFilename) else { throw Refusal("The folder has no \(LocalArtifact.manifestFilename).") }
+
+    return found.sorted()
+  }
+
+  /// Checks the app under `path` in `root`, then copies its files into `destination`, which must not exist yet.
+  public static func copy(from root: URL, path: String, to destination: URL) throws {
+    let base = path.isEmpty ? root : root.appending(path: path, directoryHint: .isDirectory)
+    let manager = FileManager.default
+
+    for relative in try files(in: root, path: path) {
+      let target = destination.appending(path: relative)
+
+      try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data(contentsOf: base.appending(path: relative)).write(to: target, options: .withoutOverwriting)
+    }
+  }
+
+  private static func walk(_ folder: URL, relative: String, found: (String, Int) throws -> Void) throws {
+    var info = stat()
+    guard lstat(folder.path, &info) == 0 else { throw Refusal("The app's folder is missing from the repo.") }
+    guard info.st_mode & S_IFMT == S_IFDIR else { throw Refusal("The app's path is not a folder.") }
+
+    for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+      let item = folder.appending(path: name)
+      let path = relative.isEmpty ? name : "\(relative)/\(name)"
+
+      guard lstat(item.path, &info) == 0 else { throw Refusal("\(path) could not be read.") }
+
+      switch info.st_mode & S_IFMT {
+      case S_IFDIR:
+        try walk(item, relative: path, found: found)
+      case S_IFREG:
+        guard info.st_nlink == 1 else { throw Refusal("\(path) is a hard link.") }
+
+        if kept.contains(item.pathExtension.lowercased()) { try found(path, Int(info.st_size)) }
+      case S_IFLNK:
+        throw Refusal("\(path) is a symbolic link.")
+      default:
+        throw Refusal("\(path) is not a regular file.")
+      }
+    }
+  }
+}

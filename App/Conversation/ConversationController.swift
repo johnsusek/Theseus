@@ -735,7 +735,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
 
     let url = file(ofLink: link) ?? target
-    ViewerLink.file(url, line: FilePaths.line(ofLink: link)).open(externally: isCommand, show: showInViewer, missing: showMissingLink)
+    ViewerLink.file(url, place: FilePaths.place(ofLink: link)).open(externally: isCommand, show: showInViewer, missing: showMissingLink)
 
     return true
   }

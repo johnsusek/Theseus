@@ -1,4 +1,5 @@
 import AppKit
+import MarkdownEngine
 import TheseusCore
 
 /// An editor for one file's draft: plain text with syntax colors, or Markdown with live styling.
@@ -323,10 +324,22 @@ package final class ViewerFileView: NSView {
     shown = nil
   }
 
-  /// Selects line `line` of the shown text and scrolls it to the middle, once the text view has its size.
-  package func reveal(line: Int) {
+  /// Scrolls to `place` once the text view has its size: a line is selected and centered, a Markdown heading anchor is left to the
+  /// engine, which puts the caret at its heading.
+  package func reveal(_ place: FilePlace) {
     guard let textView = (shown as? any ViewerEditorView)?.editingText else { return }
 
+    switch place {
+    case .line(let line):
+      reveal(line: line, in: textView)
+    case .anchor(let anchor):
+      DispatchQueue.main.async {
+        if !textView.revealMarkdownAnchor(anchor) { NSSound.beep() }
+      }
+    }
+  }
+
+  private func reveal(line: Int, in textView: NSTextView) {
     DispatchQueue.main.async {
       let text = textView.string as NSString
       var range = NSRange(location: 0, length: 0)

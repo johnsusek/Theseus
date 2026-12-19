@@ -90,4 +90,35 @@ public enum ContextRequest: Codable, Sendable {
   case open(URL)
   case openTab(String)
   case showList(String)
+  case fetch(TheseusRequest)
+  case ask(String)
+  case copy(String)
+}
+
+/// An HTTPS request an app makes through `theseus.fetch`, to a host its artifact.json lists under `fetch`'s `hosts`.
+public struct TheseusRequest: Codable, Sendable {
+  public var url: URL
+  public var method: String
+  public var headers: [String: String]
+  public var body: Data?
+
+  public init(url: URL, method: String = "GET", headers: [String: String] = [:], body: Data? = nil) {
+    self.url = url
+    self.method = method
+    self.headers = headers
+    self.body = body
+  }
+}
+
+/// What a `theseus.fetch` request got back.
+public struct TheseusResponse: Codable, Sendable {
+  public var status: Int
+  public var headers: [String: String]
+  public var body: Data
+
+  public init(status: Int, headers: [String: String], body: Data) {
+    self.status = status
+    self.headers = headers
+    self.body = body
+  }
 }

@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var requestNotifications = RequestNotifications(workspace: workspace)
   let localArtifacts = LocalArtifacts()
   private(set) lazy var extensionLoader = ExtensionLoader(localArtifacts: localArtifacts)
+  private lazy var appLinks = AppLinks(app: self)
   let triggers = Triggers()
   private var projectFiles: [String: ProjectFiles] = [:]
   #if DEBUG
@@ -175,7 +176,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// A folder opened from Finder or the Dock answers an open Open panel, so the panel goes. A folder that launched the app waits for
   /// the first scan, since its conversation saves records.json and would replace the records the scan has not read yet.
   func application(_ application: NSApplication, open urls: [URL]) {
-    let folders = urls.filter(\.hasDirectoryPath)
+    let links = urls.filter { $0.scheme == AppLink.scheme }
+
+    if !links.isEmpty {
+      Task {
+        await firstScan.value
+
+        for link in links { await appLinks.open(link) }
+      }
+    }
+
+    let folders = urls.filter { $0.isFileURL && $0.hasDirectoryPath }
     guard !folders.isEmpty else { return }
 
     projectPanel?.cancel(nil)

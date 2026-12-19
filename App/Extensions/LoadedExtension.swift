@@ -19,6 +19,14 @@ final class LoadedExtension {
   private(set) var failure: (generation: Int, reason: String)?
   /// What the artifact logged, the newest last.
   private(set) var console: [String] = []
+  /// Nothing shows the artifact, so it holds no runner and its builds wait. A tab or list showing it, or `show_artifact`, wakes it.
+  var parked = true
+  /// The tabs and lists that show the artifact now. When the last one goes, the artifact gives up its runner.
+  var pages = 0
+  /// When a tab or list last showed it, which picks the artifact that gives up its runner when every runner is taken.
+  var lastShown = Date.distantPast
+  /// Lines logged in the current second, so a looping artifact cannot flood the console.
+  var logBudget = (second: 0, count: 0)
   private var observers: [ObjectIdentifier: () -> Void] = [:]
 
   var folder: URL { build.folder }

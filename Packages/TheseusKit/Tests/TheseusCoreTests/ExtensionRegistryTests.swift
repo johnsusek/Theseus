@@ -35,10 +35,17 @@ import Testing
 
   @Test func anUnknownCapabilityIsNeverApproved() {
     let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
-    let manifest = Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)
+    let manifest = Data(#"{"name": "Pantry", "capabilities": {"teleport": {}}}"#.utf8)
     let registry = ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest))])
 
     #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
+  }
+
+  @Test func fetchGrantsItsHosts() throws {
+    let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["API.example.com", "*.cdn.example"]}}}"#.utf8)).grants
+
+    #expect(grants.capabilities == [.fetch])
+    #expect(grants.hosts == ["api.example.com", "*.cdn.example"])
   }
 
   @Test func grantsAllowOnlyWhatTheManifestDeclares() throws {
@@ -85,55 +92,6 @@ import Testing
 
     try store.writeRegistry(registry)
     #expect(try store.readRegistry() == registry)
-  }
-
-  /// A report cut down to the fields read: the header line, then a body whose crashed thread has frames in the runner and an extension.
-  private let report = """
-    {"app_name":"TheseusRunner","bug_type":"309","name":"TheseusRunner"}
-    {
-      "faultingThread": 1,
-      "threads": [
-        {"frames": [{"imageIndex": 0}]},
-        {"triggered": true, "frames": [{"imageIndex": 1, "symbol": "Main.body"}, {"imageIndex": 0}, {"imageIndex": 9}]}
-      ],
-      "usedImages": [
-        {"uuid": "11111111-2222-3333-4444-555555555555", "name": "TheseusRunner"},
-        {"uuid": "2b3c0d6a-3e7f-3c62-9a5b-0d1e2f3a4b5c", "path": "/build/4.dylib"},
-        {"uuid": "99999999-2222-3333-4444-555555555555", "path": "/build/3.dylib"}
-      ]
-    }
-    """
-
-  @Test func aReportNamesTheImagesOnTheCrashedThread() {
-    #expect(CrashReport.crashedImages(in: report) == [UUID(uuidString: "11111111-2222-3333-4444-555555555555")!, UUID(uuidString: "2B3C0D6A-3E7F-3C62-9A5B-0D1E2F3A4B5C")!])
-    #expect(CrashReport.crashedImages(in: "not a report").isEmpty)
-  }
-
-  @Test func onlyTheFaultingExtensionIsNamedDuringOverlappingLoads() {
-    let images = ["99999999-2222-3333-4444-555555555555": "healthy"]
-    let dylibs = ["/build/3.dylib": "healthy", "/build/4.dylib": "faulting"]
-
-    #expect(CrashReport.crashedExtensions(in: report, images: images, dylibs: dylibs) == ["faulting"])
-  }
-
-  @Test func theNewestReportSinceADateIsRead() throws {
-    let folder = temporaryFolder()
-    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
-
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-
-    let since = Date.now
-    let files = [("Theseus-old.ips", "old", since.addingTimeInterval(-60)), ("Theseus-new.ips", "new", since.addingTimeInterval(20)), ("Theseus-newer.ips", "newer", since.addingTimeInterval(40)), ("Other-newest.ips", "other", since.addingTimeInterval(60))]
-
-    #expect(CrashReport.newest(in: folder, process: "Theseus", since: since) == nil)
-
-    for (name, text, date) in files {
-      let url = folder.appending(path: name)
-      try Data(text.utf8).write(to: url)
-      try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
-    }
-
-    #expect(CrashReport.newest(in: folder, process: "Theseus", since: since) == "newer")
   }
 
   @Test func libraryEntriesAreTheVisibleFolders() throws {

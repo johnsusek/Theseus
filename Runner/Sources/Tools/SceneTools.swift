@@ -85,6 +85,20 @@ final class SceneTools {
       return RunnerAnswer(value: scroll(at: try point(x, y, in: content), by: deltaX, deltaY, in: content) ? "moved" : nil)
     case .picture:
       return try picture(content)
+    case .copySelection(let cut):
+      guard let field = MenuWatch.shared.frontWindow(over: window).firstResponder as? NSTextView else { return RunnerAnswer() }
+
+      let range = field.selectedRange()
+      let text = (field.string as NSString).substring(with: range)
+
+      if cut, !text.isEmpty, field.isEditable { field.insertText("", replacementRange: range) }
+
+      return RunnerAnswer(value: text)
+    case .insert(let text):
+      guard let field = MenuWatch.shared.frontWindow(over: window).firstResponder as? NSTextView, field.isEditable else { return RunnerAnswer() }
+
+      field.insertText(text, replacementRange: field.selectedRange())
+      return RunnerAnswer(value: text)
     }
   }
 

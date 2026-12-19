@@ -5061,6 +5061,17 @@
         }
       }
     },
+    "extension.state.idle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Shown"
+          }
+        }
+      }
+    },
     "extension.state.unapproved": {
       "extractionState": "manual",
       "localizations": {
@@ -5134,6 +5145,215 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open"
+          }
+        }
+      }
+    },
+    "artifact.approval.links": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens web links in the Viewer once you agree."
+          }
+        }
+      }
+    },
+    "artifact.link.question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ wants to open this link."
+          }
+        }
+      }
+    },
+    "app.send.question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ connects to %(hosts)@, so what you send can leave this Mac."
+          }
+        }
+      }
+    },
+    "app.send.questionText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text from the conversation"
+          }
+        }
+      }
+    },
+    "app.send.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        }
+      }
+    },
+    "app.send.changedSince": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app's data changed after it was sent, so the send can't be undone."
+          }
+        }
+      }
+    },
+    "app.send.undoFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Send Could Not Be Undone"
+          }
+        }
+      }
+    },
+    "artifact.menu.undoSend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo Send"
+          }
+        }
+      }
+    },
+    "app.link.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(address)@ is not a link to an app on GitHub."
+          }
+        }
+      }
+    },
+    "app.link.noWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a project, then open the link again."
+          }
+        }
+      }
+    },
+    "app.link.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Could Not Be Opened"
+          }
+        }
+      }
+    },
+    "app.link.update.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update %(name)@?"
+          }
+        }
+      }
+    },
+    "app.link.update.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its source has a newer commit, %(commit)@. Its data files are kept."
+          }
+        }
+      }
+    },
+    "app.link.update": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update"
+          }
+        }
+      }
+    },
+    "artifact.approval.ask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asks Claude up to 50 questions a day on your plan. Each question carries your account's email address."
+          }
+        }
+      }
+    },
+    "artifact.approval.fetch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sends and receives data from %(hosts)@."
+          }
+        }
+      }
+    },
+    "artifact.approval.source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %(address)@ at commit %(commit)@."
+          }
+        }
+      }
+    },
+    "artifact.menu.showSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Source"
+          }
+        }
+      }
+    },
+    "artifact.menu.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove App"
           }
         }
       }

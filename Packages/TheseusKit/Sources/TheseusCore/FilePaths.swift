@@ -19,14 +19,17 @@ public enum FilePaths {
     return isAbsolute ? URL(filePath: file).standardizedFileURL : resolve(file, in: base)
   }
 
-  /// The line a transcript link names with a `:line` or `:line:column` suffix or a `#L12` fragment, or nil for none.
-  public static func line(ofLink link: Any) -> Int? {
+  /// Where in its file a link points: a line from a `:line` or `:line:column` suffix or a `#L12` fragment, a heading anchor from any
+  /// other fragment, or nil for none.
+  public static func place(ofLink link: Any) -> FilePlace? {
     guard let (path, _, fragment) = parts(ofLink: link) else { return nil }
 
-    if let fragment { return fragment.hasPrefix("L") ? Int(fragment.dropFirst().prefix { $0.isNumber }) : nil }
+    if let fragment, let match = fragment.wholeMatch(of: /L(\d+)/) { return Int(match.1).map(FilePlace.line) }
+
+    if let fragment { return fragment.isEmpty ? nil : .anchor(fragment) }
 
     let numbers = path.split(separator: ":", omittingEmptySubsequences: false).dropFirst().reversed().prefix { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
-    return numbers.last.flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+    return numbers.last.flatMap { Int($0) }.flatMap { $0 > 0 ? .line($0) : nil }
   }
 
   /// A file link's decoded path and its fragment, which is split off before decoding so an escaped `%23` stays in the name. A code
@@ -93,4 +96,11 @@ public enum FilePaths {
 
     return path
   }
+}
+
+/// A place in a file a link points to.
+public enum FilePlace: Equatable, Sendable {
+  case line(Int)
+  /// A Markdown heading's GitHub-style anchor, without `#`.
+  case anchor(String)
 }

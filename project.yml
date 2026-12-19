@@ -18,7 +18,7 @@ settings:
 packages:
   ClaudeEngine:
     url: https://github.com/johnsusek/ClaudeEngine
-    exactVersion: 0.12.0
+    exactVersion: 0.13.0
   TheseusKit:
     path: Packages/TheseusKit
   SwiftTerm:
@@ -32,7 +32,7 @@ packages:
     exactVersion: 0.3.4
   MarkdownEngine:
     url: https://github.com/johnsusek/swift-markdown-engine
-    exactVersion: 0.16.0-theseus.3
+    exactVersion: 0.16.0-theseus.4
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.10.1
@@ -141,7 +141,14 @@ targets:
       - target: TheseusWidgets
       - target: TheseusExtensionKit
         embed: true
-      - target: TheseusRunner
+      - target: TheseusRunner1
+      - target: TheseusRunner2
+      - target: TheseusRunner3
+      - target: TheseusRunner4
+      - target: TheseusRunner5
+      - target: TheseusRunner6
+      - target: TheseusRunner7
+      - target: TheseusRunner8
       - package: TheseusKit
         product: Triggers
       - package: SwiftTerm
@@ -164,6 +171,11 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
           NSAllowsLocalNetworking: true
+        # theseus://github.com/<owner>/<repo>/<path> links open a shared app's approval page.
+        CFBundleURLTypes:
+          - CFBundleURLName: net.johnsolo.Theseus.app-link
+            CFBundleURLSchemes:
+              - theseus
         CFBundleDocumentTypes:
           - CFBundleTypeName: Folder
             CFBundleTypeRole: Viewer
@@ -216,39 +228,15 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.ExtensionKit
         SKIP_INSTALL: YES
-  # The sandboxed process every extension runs in. It loads builds Theseus compiled on this Mac, which the linker signs ad hoc and
-  # library validation refuses, and reads them only from Theseus's build folder.
-  TheseusRunner:
-    type: extensionkit-extension
-    platform: macOS
-    sources:
-      - path: Runner/Sources
-      - path: Runner/Shared
-    dependencies:
-      - target: TheseusExtensionKit
-        embed: false
-    info:
-      path: Runner/Info.plist
-      properties:
-        CFBundleDisplayName: Theseus Artifacts
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        EXAppExtensionAttributes:
-          EXExtensionPointIdentifier: net.johnsolo.Theseus.extension
-    entitlements:
-      path: Runner/TheseusRunner.entitlements
-      properties:
-        com.apple.security.app-sandbox: true
-        com.apple.security.cs.disable-library-validation: true
-        com.apple.security.temporary-exception.files.home-relative-path.read-only:
-          - /Library/Caches/net.johnsolo.Theseus/Extensions/
-    settings:
-      base:
-        PRODUCT_NAME: TheseusRunner
-        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.runner
-        # The kit is the one in the app's Frameworks folder.
-        LD_RUNPATH_SEARCH_PATHS: "@executable_path/../../../../Frameworks"
-        SKIP_INSTALL: YES
+  # Eight copies of the runner, so each artifact runs in a process of its own. Bundled appexes register with no step from the user.
+  TheseusRunner1: { templates: [Runner], templateAttributes: { slot: "1" } }
+  TheseusRunner2: { templates: [Runner], templateAttributes: { slot: "2" } }
+  TheseusRunner3: { templates: [Runner], templateAttributes: { slot: "3" } }
+  TheseusRunner4: { templates: [Runner], templateAttributes: { slot: "4" } }
+  TheseusRunner5: { templates: [Runner], templateAttributes: { slot: "5" } }
+  TheseusRunner6: { templates: [Runner], templateAttributes: { slot: "6" } }
+  TheseusRunner7: { templates: [Runner], templateAttributes: { slot: "7" } }
+  TheseusRunner8: { templates: [Runner], templateAttributes: { slot: "8" } }
   WidgetViews:
     type: library.static
     platform: macOS
@@ -327,3 +315,42 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.TheseusTests
+targetTemplates:
+  # The sandboxed process an artifact runs in. It loads builds Theseus compiled on this Mac, which the linker signs ad hoc and
+  # library validation refuses, and reads them only from Theseus's build folder.
+  Runner:
+    type: extensionkit-extension
+    platform: macOS
+    sources:
+      - path: Runner/Sources
+      - path: Runner/Shared
+    dependencies:
+      - target: TheseusExtensionKit
+        embed: false
+    info:
+      path: Runner/Info.plist
+      properties:
+        CFBundleDisplayName: Theseus Artifacts
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: net.johnsolo.Theseus.extension
+    entitlements:
+      path: Runner/TheseusRunner.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.cs.disable-library-validation: true
+        com.apple.security.temporary-exception.files.home-relative-path.read-only:
+          - /Library/Caches/net.johnsolo.Theseus/Extensions/
+        # App code opens URLs and starts processes only through Theseus. These rules need the team signature; ad hoc, the runner does not launch.
+        com.apple.security.temporary-exception.sbpl:
+          - (deny lsopen)
+          - (deny process-fork)
+          - (deny mach-lookup (global-name "com.apple.pasteboard.1"))
+    settings:
+      base:
+        PRODUCT_NAME: TheseusRunner${slot}
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.runner.${slot}
+        # The kit is the one in the app's Frameworks folder.
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path/../../../../Frameworks"
+        SKIP_INSTALL: YES

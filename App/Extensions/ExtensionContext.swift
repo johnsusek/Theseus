@@ -4,19 +4,20 @@ import ClaudeWorkspace
 import TheseusCore
 @_spi(Host) import TheseusExtensionKit
 
-/// A project window as the extension runner knows it: an id that scenes in the window carry, and the state last sent for it.
+/// A project window as the runners know it: an id that scenes in the window carry, and the state last sent to each runner.
 @MainActor
 final class ExtensionWindowMirror {
   let id = UUID().uuidString
   weak var window: ProjectWindowController?
-  var sent: WindowSnapshot?
+  /// The snapshot each runner slot last got.
+  var sent: [Int: WindowSnapshot] = [:]
 
   init(window: ProjectWindowController) { self.window = window }
 }
 
-/// The Theseus side of every extension's `TheseusContext`: the windows mirrored in the runner, and the answers to what contexts ask.
+/// The Theseus side of every artifact's `TheseusContext`: the windows mirrored in the runners, and the answers to what contexts ask.
 extension ExtensionLoader {
-  /// The id the runner knows the window by, which starts mirroring the window there on first use.
+  /// The id the runners know the window by, which starts mirroring the window there on first use.
   func windowId(for window: ProjectWindowController) -> String {
     if let mirror = mirrors.first(where: { $0.window === window }) { return mirror.id }
 
@@ -27,26 +28,33 @@ extension ExtensionLoader {
     return mirror.id
   }
 
-  /// Sends the window's state when it changed. Reading it here is what keeps the mirror current.
-  private func sync(_ mirror: ExtensionWindowMirror) {
+  /// Sends the window's state where it changed, to each runner whose artifact declared `conversations` and belongs to the window. Other
+  /// runners never get the project or its conversations. Reading the state here is what keeps the mirror current.
+  private func sync(_ mirror: ExtensionWindowMirror, only slot: Int? = nil) {
     guard mirrors.contains(where: { $0 === mirror }), let window = mirror.window else { return }
 
     let snapshot = window.extensionSnapshot
-    guard snapshot != mirror.sent, runnerIsConnected else { return }
+    let encoded: Data
 
     do {
-      sendWindow(mirror.id, try JSONEncoder().encode(snapshot))
-      mirror.sent = snapshot
+      encoded = try JSONEncoder().encode(snapshot)
     } catch {
-      log.error("Window state for extensions not encoded: \(error.localizedDescription, privacy: .public)")
+      return log.error("Window state for artifacts not encoded: \(error.localizedDescription, privacy: .public)")
+    }
+
+    for (runner, folder) in pool.busy where (slot == nil || runner.slot == slot) && runner.isConnected && mirror.sent[runner.slot] != snapshot {
+      guard Self.isInScope(folder, project: window.project), grants(of: folder).allows(.conversations) else { continue }
+
+      runner.setWindow(id: mirror.id, snapshot: encoded)
+      mirror.sent[runner.slot] = snapshot
     }
   }
 
-  /// A new runner has none of the windows, so each is sent again.
-  func resendWindows() {
+  /// A new runner, or one whose artifact's grants changed, gets the windows it may see again.
+  func resendWindows(slot: Int) {
     for mirror in mirrors {
-      mirror.sent = nil
-      sync(mirror)
+      mirror.sent[slot] = nil
+      sync(mirror, only: slot)
     }
   }
 
@@ -54,14 +62,16 @@ extension ExtensionLoader {
     guard let mirror = mirrors.first(where: { $0.window === window }) else { return }
 
     mirrors.removeAll { $0 === mirror }
-    sendWindow(mirror.id, nil)
+
+    for runner in pool.runners where runner.isConnected { runner.setWindow(id: mirror.id, snapshot: nil) }
   }
 
-  /// Answers a context's request from a view of the extension in `folder` shown in the window with id `windowId`.
+  /// Answers a context's request from a view of the artifact in `folder` shown in the window with id `windowId`. The folder is the one
+  /// the request's runner holds, never one the runner names.
   func answer(folder: String, windowId: String, request encoded: Data) async throws -> Data {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
     guard let loaded = loadedExtension(at: folder), approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
-    guard let window = mirrors.first(where: { $0.id == windowId })?.window else { throw ToolFailure("The artifact's window has closed.") }
+    guard let window = mirrors.first(where: { $0.id == windowId })?.window, Self.isInScope(loaded.folder, project: window.project) else { throw ToolFailure("The artifact's window has closed.") }
 
     // Running means the manifest is the approved one, so what it declares now is what was granted.
     if let needed = request.capability {
@@ -92,9 +102,17 @@ extension ExtensionLoader {
 
       conversation.content.prompt.draft += text
     case .open(let url):
-      guard url.isFileURL || ["http", "https"].contains(url.scheme?.lowercased()) else { throw ToolFailure("open(_:) takes a file URL or an http or https address.") }
+      if url.isFileURL {
+        guard url.standardizedFileURL.path.hasPrefix(window.project.standardizedFileURL.path + "/") else { throw ToolFailure("open(_:) opens only files inside the project.") }
 
-      window.current?.showInViewer(url.isFileURL ? .file(url) : .page(url.absoluteString))
+        window.current?.showInViewer(.file(url))
+        break
+      }
+
+      guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("open(_:) takes a file URL or an http or https address.") }
+      guard try await mayOpen(url, for: loaded, in: window) else { throw ToolFailure("The user did not open \(url.absoluteString).") }
+
+      window.current?.showInViewer(.page(url.absoluteString))
     case .openTab(let id):
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The artifact has no tab with the id \(id).") }
 
@@ -103,9 +121,33 @@ extension ExtensionLoader {
       guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The artifact has no sidebar list with the id \(id).") }
 
       window.split.showSidebar(.extensionList(address(of: loaded.folder, mount: id)))
+    case .fetch(let call):
+      let response = try await fetcher(for: loaded.folder).fetch(call.url, method: call.method, headers: call.headers, body: call.body)
+
+      return try JSONEncoder().encode(TheseusResponse(status: response.status, headers: response.headers, body: response.body))
+    case .ask(let prompt):
+      return try JSONEncoder().encode(try await asks.ask(prompt, for: loaded.folder))
+    case .copy(let text):
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
     }
 
     return Data("null".utf8)
+  }
+
+  /// A local app opens links without a question. A shared app's link shows its full address first, since the address can carry
+  /// anything the app read.
+  private func mayOpen(_ url: URL, for loaded: LoadedExtension, in window: ProjectWindowController) async throws -> Bool {
+    guard isShared(loaded.folder) else { return true }
+    guard let sheetWindow = window.window else { throw ToolFailure("The artifact's window has closed.") }
+
+    let alert = NSAlert()
+
+    alert.messageText = String(localized: .artifactLinkQuestion(name: loaded.name))
+    alert.informativeText = url.absoluteString
+    alert.addButton(withTitle: String(localized: .artifactApprovalOpen))
+    alert.addButton(withTitle: String(localized: .commonCancel))
+    return await alert.beginSheetModal(for: sheetWindow) == .alertFirstButtonReturn
   }
 
   /// The transcript as messages: each prompt, then what Claude wrote and the tools it used until the next prompt.

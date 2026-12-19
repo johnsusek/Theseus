@@ -115,16 +115,34 @@ public final class ExtensionBuild {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       try Data(ExtensionSources.entrySource.utf8).write(to: entry, options: .atomic)
 
-      let arguments = ExtensionSources.compilerArguments(files: files, entry: entry, output: output, module: ExtensionSources.moduleName(id: id, generation: generation), sdk: builds.sdk)
-      let compiled = try await Subprocess.run(.path("/usr/bin/xcrun"), arguments: Arguments(arguments), output: .string(limit: 1 << 20), error: .string(limit: 1 << 20))
+      let toolchain: ExtensionSources.Toolchain
+
+      do {
+        toolchain = try await builds.toolchain()
+      } catch {
+        return .unavailable(error.localizedDescription)
+      }
+
+      let profile = try builds.profile()
+      let module = ExtensionSources.moduleName(id: id, generation: generation)
+      let arguments = ExtensionSources.compilerArguments(files: files, entry: entry, output: output, module: module, sdk: builds.sdk, toolchain: toolchain, profile: profile, sources: folder, cache: builds.moduleCache)
+      let environment = Environment.inherit.updating(["TMPDIR": directory.path + "/"])
+
+      let compiled = try await withThrowingTaskGroup { group in
+        group.addTask { try await Subprocess.run(.path("/usr/bin/sandbox-exec"), arguments: Arguments(arguments), environment: environment, output: .string(limit: 1 << 20), error: .string(limit: 1 << 20)) }
+        group.addTask {
+          try await Task.sleep(for: ExtensionBuilds.timeLimit)
+          throw ToolFailure("The compile ran past \(ExtensionBuilds.timeLimit) and was stopped.")
+        }
+
+        // The first to finish wins; cancelling the other stops the compiler or the timer.
+        defer { group.cancelAll() }
+
+        return try await group.next()!
+      }
       let printed = [compiled.standardError, compiled.standardOutput].compactMap(\.self).joined().trimmingCharacters(in: .whitespacesAndNewlines)
 
-      guard compiled.terminationStatus.isSuccess else {
-        // xcrun itself failing means there is no compiler to run.
-        if printed.hasPrefix("xcrun: error") { return .unavailable(printed) }
-
-        return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, entry: entry), output: printed)
-      }
+      guard compiled.terminationStatus.isSuccess else { return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, entry: entry), output: printed) }
 
       return .built(dylib: output, generation: generation)
     } catch {
@@ -159,6 +177,43 @@ public final class ExtensionBuilds {
   func nextGeneration() -> Int {
     generation += 1
     return generation
+  }
+
+  nonisolated static let timeLimit = Duration.seconds(60)
+
+  /// Clang modules the compiler builds from the SDK, shared by every artifact's compile.
+  var moduleCache: URL { directory.appending(path: "ModuleCache", directoryHint: .isDirectory) }
+
+  private var found: ExtensionSources.Toolchain?
+
+  /// The compiler and SDK, looked up once a launch.
+  func toolchain() async throws -> ExtensionSources.Toolchain {
+    if let found { return found }
+
+    async let swiftc = xcrun(["--sdk", "macosx", "--find", "swiftc"])
+    async let sdk = xcrun(["--sdk", "macosx", "--show-sdk-path"])
+    let toolchain = ExtensionSources.Toolchain(swiftc: URL(filePath: try await swiftc), sdk: URL(filePath: try await sdk, directoryHint: .isDirectory))
+
+    found = toolchain
+    return toolchain
+  }
+
+  private func xcrun(_ arguments: [String]) async throws -> String {
+    let result = try await Subprocess.run(.path("/usr/bin/xcrun"), arguments: Arguments(arguments), output: .string(limit: 1 << 16), error: .string(limit: 1 << 16))
+    let printed = result.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+
+    guard result.terminationStatus.isSuccess, !printed.isEmpty else { throw ToolFailure(result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)) }
+
+    return printed
+  }
+
+  /// The sandbox profile, written beside the builds.
+  func profile() throws -> URL {
+    let file = directory.appending(path: "compile.sb")
+
+    try FileManager.default.createDirectory(at: moduleCache, withIntermediateDirectories: true)
+    try Data(ExtensionSources.compileProfile.utf8).write(to: file, options: .atomic)
+    return file
   }
 
   public func build(for folder: URL) -> ExtensionBuild {

@@ -73,7 +73,7 @@ public final class TheseusContext {
     guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
 
     let request = ContextRequest.transcript(conversation: conversation)
-    guard declares(request.name) else { throw ContextFailure(message: Self.refusal(request.name)) }
+    guard declares(request.name) else { throw ContextFailure(message: Self.refusal(request.name, needs: "conversations")) }
 
     return try JSONDecoder().decode([TheseusMessage].self, from: try await host.request(request))
   }
@@ -88,8 +88,48 @@ public final class TheseusContext {
   /// Adds text to the end of the shown conversation's prompt without sending it.
   public func insertIntoPrompt(_ text: String) { perform(.insertIntoPrompt(text)) }
 
-  /// Opens a file, or an http or https page, in the shown conversation's Viewer.
+  /// Opens an http or https page in the shown conversation's Viewer, which needs the `open` capability, or a file of the project,
+  /// which needs `conversations`. SwiftUI's `Link` and `openURL` come here too, since the runner cannot open URLs itself.
   public func open(_ url: URL) { perform(.open(url)) }
+
+  /// Makes an HTTPS request to a host listed under `fetch`'s `hosts` in artifact.json, with no cookies or stored credentials. Needs the
+  /// `fetch` capability. Responses stop at 10 MB and 30 seconds, and an app has at most four requests running at once.
+  public func fetch(_ request: TheseusRequest) async throws -> TheseusResponse {
+    guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
+
+    let call = ContextRequest.fetch(request)
+    guard declares(call.name, "fetch") else { throw ContextFailure(message: Self.refusal(call.name, needs: "fetch")) }
+
+    do {
+      return try JSONDecoder().decode(TheseusResponse.self, from: try await host.request(call))
+    } catch {
+      log("fetch(_:) of \(request.url.absoluteString) failed: \(error.localizedDescription)")
+      throw error
+    }
+  }
+
+  /// Asks Claude a question and returns its answer. Claude has no tools, no files and nothing of the user's projects, only `prompt`.
+  /// Needs the `ask` capability; an app gets 50 a day.
+  public func ask(_ prompt: String) async throws -> String {
+    guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
+
+    let call = ContextRequest.ask(prompt)
+    guard declares(call.name, "ask") else { throw ContextFailure(message: Self.refusal(call.name, needs: "ask")) }
+
+    do {
+      return try JSONDecoder().decode(String.self, from: try await host.request(call))
+    } catch {
+      log("ask(_:) failed: \(error.localizedDescription)")
+      throw error
+    }
+  }
+
+  /// Puts text on the clipboard. The runner has no clipboard of its own; Command-C, X and V in an app's text fields go through
+  /// Theseus too.
+  public func copy(_ text: String) { perform(.copy(text)) }
+
+  /// Fetches `url` with GET.
+  public func fetch(_ url: URL) async throws -> TheseusResponse { try await fetch(TheseusRequest(url: url)) }
 
   /// Opens one of the artifact's own Viewer tabs, by its id, in the shown conversation's Viewer.
   public func open(tab: String) { perform(.openTab(tab)) }
@@ -121,18 +161,18 @@ public final class TheseusContext {
   }
 
   /// Whether the artifact declared the capability `member` needs. A member read without it logs that once and gets nothing.
-  private func declares(_ member: String) -> Bool {
-    guard host != nil, !granted.contains("conversations") else { return true }
+  private func declares(_ member: String, _ capability: String = "conversations") -> Bool {
+    guard host != nil, !granted.contains(capability) else { return true }
 
-    if refused.insert(member).inserted { log(Self.refusal(member)) }
+    if refused.insert(member).inserted { log(Self.refusal(member, needs: capability)) }
 
     return false
   }
 
-  static func refusal(_ member: String) -> String { "\(member) needs \"conversations\" under \"capabilities\" in artifact.json." }
+  static func refusal(_ member: String, needs capability: String) -> String { "\(member) needs \"\(capability)\" under \"capabilities\" in artifact.json." }
 
   private func perform(_ request: ContextRequest) {
-    guard let host, request.capability == nil || declares(request.name) else { return }
+    guard let host, request.capability.map({ declares(request.name, $0) }) ?? true else { return }
 
     Task {
       do {
@@ -160,6 +200,9 @@ extension ContextRequest {
     case .open: "open(_:)"
     case .openTab: "open(tab:)"
     case .showList: "show(list:)"
+    case .fetch: "fetch(_:)"
+    case .ask: "ask(_:)"
+    case .copy: "copy(_:)"
     }
   }
 
@@ -167,7 +210,11 @@ extension ContextRequest {
   @_spi(Host) public var capability: String? {
     switch self {
     case .transcript, .send, .startConversation, .insertIntoPrompt: "conversations"
-    case .open, .openTab, .showList: nil
+    // A file is the project's, which only an app that reads the project knows of.
+    case .open(let url): url.isFileURL ? "conversations" : "open"
+    case .openTab, .showList, .copy: nil
+    case .fetch: "fetch"
+    case .ask: "ask"
     }
   }
 }

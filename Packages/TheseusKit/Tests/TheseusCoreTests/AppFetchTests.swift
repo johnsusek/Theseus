@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+@testable import TheseusCore
+
+@Suite struct AppFetchTests {
+  @Test func hostsMatchExactlyOrBySubdomain() {
+    let hosts = ["api.example.com", "*.cdn.example"]
+
+    #expect(FetchRules.allows("api.example.com", in: hosts))
+    #expect(FetchRules.allows("API.Example.com", in: hosts))
+    #expect(FetchRules.allows("img.cdn.example", in: hosts))
+    #expect(!FetchRules.allows("cdn.example", in: hosts))
+    #expect(!FetchRules.allows("evilcdn.example", in: hosts))
+    #expect(!FetchRules.allows("example.com", in: hosts))
+    #expect(!FetchRules.allows("api.example.com.evil.net", in: hosts))
+  }
+
+  @Test(arguments: ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.1.1", "100.64.0.1", "0.0.0.0", "224.0.0.1",
+                    "::1", "::", "fe80::1", "fc00::1", "fd12::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:192.168.0.1", "not an address"])
+  func localAddressesAreNotPublic(_ address: String) {
+    #expect(!FetchRules.isPublic(address))
+  }
+
+  @Test(arguments: ["93.184.215.14", "172.32.0.1", "8.8.8.8", "2606:2800:21f:cb07:6820:80da:af6b:8b2c", "::ffff:8.8.8.8"])
+  func publicAddressesArePublic(_ address: String) {
+    #expect(FetchRules.isPublic(address))
+  }
+
+  @Test func onlyHTTPSToAListedHostPasses() throws {
+    let hosts = ["api.example.com"]
+
+    try FetchRules.check(URL(string: "https://api.example.com/items?page=2")!, hosts: hosts)
+    #expect(throws: FetchRules.Refusal.self) { try FetchRules.check(URL(string: "http://api.example.com/items")!, hosts: hosts) }
+    #expect(throws: FetchRules.Refusal.self) { try FetchRules.check(URL(string: "https://other.example.com/")!, hosts: hosts) }
+    #expect(throws: FetchRules.Refusal.self) { try FetchRules.check(URL(string: "https://user:pass@api.example.com/")!, hosts: hosts) }
+    #expect(throws: FetchRules.Refusal.self) { try FetchRules.check(URL(string: "file:///etc/hosts")!, hosts: hosts) }
+  }
+
+  @Test func aNameThatResolvesToThisMacIsRefused() async {
+    await #expect(throws: FetchRules.Refusal.self) { try await FetchRules.checkAddresses(of: "localhost") }
+  }
+
+  @Test func askAllowsFiftyCallsAnAppADay() {
+    var budget = AskBudget()
+    let morning = Date(timeIntervalSince1970: 1_800_000_000)
+    let tomorrow = morning.addingTimeInterval(86_400)
+
+    let spent = (0..<AskBudget.daily).map { _ in budget.spend("/apps/pantry", on: morning) }
+    let fiftyFirst = budget.spend("/apps/pantry", on: morning)
+    let otherApp = budget.spend("/apps/timers", on: morning)
+    let nextDay = budget.spend("/apps/pantry", on: tomorrow)
+
+    #expect(!spent.contains(false))
+    #expect(!fiftyFirst)
+    #expect(otherApp)
+    #expect(nextDay)
+    #expect(budget.counts == ["/apps/pantry": 1])
+  }
+
+  @Test func theFetcherRefusesBeforeConnecting() async {
+    let fetcher = AppFetcher(hosts: ["localhost", "api.example.com"])
+
+    await #expect(throws: FetchRules.Refusal.self) { _ = try await fetcher.fetch(URL(string: "https://localhost/")!, method: "GET", headers: [:], body: nil) }
+    await #expect(throws: FetchRules.Refusal.self) { _ = try await fetcher.fetch(URL(string: "http://api.example.com/")!, method: "GET", headers: [:], body: nil) }
+    await #expect(throws: FetchRules.Refusal.self) { _ = try await fetcher.fetch(URL(string: "https://example.org/")!, method: "GET", headers: [:], body: nil) }
+  }
+}

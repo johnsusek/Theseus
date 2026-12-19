@@ -26,6 +26,35 @@ final class ExtensionPageView: NSView {
   /// Nil leaves Cancel off the approval page, as in a sidebar list.
   var onCancel: (() -> Void)?
   var menuItems: () -> [NSMenuItem] = { [] }
+  /// The view came into a window or left one.
+  var onWindow: () -> Void = {}
+  /// Copy, Cut or Paste while the app has focus. The runner has no clipboard, so Theseus runs them.
+  var onClipboard: (ClipboardAction) -> Void = { _ in }
+
+  enum ClipboardAction { case copy, cut, paste }
+
+  /// Command-C, X and V reach the app's text fields only through Theseus, so they are taken before the remote view gets them.
+  private static let clipboardKeys: Any? = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+    let actions: [String: ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
+    guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, let action = event.charactersIgnoringModifiers.flatMap({ actions[$0] }) else { return event }
+
+    var view = event.window?.firstResponder as? NSView
+
+    while let current = view {
+      if let page = current as? ExtensionPageView {
+        page.onClipboard(action)
+        return nil
+      }
+
+      view = current.superview
+    }
+
+    return event
+  }
+
+  @objc func copy(_ sender: Any?) { onClipboard(.copy) }
+  @objc func cut(_ sender: Any?) { onClipboard(.cut) }
+  @objc func paste(_ sender: Any?) { onClipboard(.paste) }
   /// ExtensionKit's view of the scene, which takes the keyboard for the extension.
   let remote: NSView
   private let spinner = NSProgressIndicator()
@@ -58,6 +87,7 @@ final class ExtensionPageView: NSView {
     notice.onRestart = { [unowned self] in onRestart() }
     notice.onApprove = { [unowned self] in onApprove() }
     notice.onCancel = { [unowned self] in onCancel?() }
+    _ = Self.clipboardKeys
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
     setAccessibilityLabel(String(localized: .extensionLabel))
@@ -67,6 +97,11 @@ final class ExtensionPageView: NSView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ExtensionPageView is built in code") }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    onWindow()
+  }
 
   /// A scene came up. ExtensionKit puts its view inside the remote view, hugging its content, so that hugging gives way too.
   func remoteActivated() {

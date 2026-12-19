@@ -10,5 +10,11 @@
 	<array>
 		<string>/Library/Caches/net.johnsolo.Theseus/Extensions/</string>
 	</array>
+	<key>com.apple.security.temporary-exception.sbpl</key>
+	<array>
+		<string>(deny lsopen)</string>
+		<string>(deny process-fork)</string>
+		<string>(deny mach-lookup (global-name "com.apple.pasteboard.1"))</string>
+	</array>
 </dict>
 </plist>

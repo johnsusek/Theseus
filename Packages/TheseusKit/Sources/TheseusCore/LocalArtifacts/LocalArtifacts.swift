@@ -8,7 +8,7 @@ public final class LocalArtifacts {
 
   /// The artifacts that belong to the user rather than one project, each in `<id>/app/`. Theseus keeps its records of artifacts here
   /// too, outside every project.
-  public static let library = URL.applicationSupportDirectory.appending(path: "Theseus/Apps", directoryHint: .isDirectory)
+  nonisolated public static let library = URL.applicationSupportDirectory.appending(path: "Theseus/Apps", directoryHint: .isDirectory)
 
   private var folders: [String] {
     get { UserDefaults.standard.stringArray(forKey: defaultsKey) ?? [] }

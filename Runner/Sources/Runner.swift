@@ -23,6 +23,14 @@ final class Runner {
   @ObservationIgnored var host: NSXPCConnection?
 
   func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>) throws -> RunnerContents {
+    if let other = extensions.keys.first, other != folder {
+      // Exits once the reply has gone, so the old artifact's code and memory leave with this process.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { exit(0) }
+      throw RunnerFailure(description: runnerHoldsAnotherArtifact)
+    }
+
+    try Container.claim(for: folder)
+
     guard let handle = dlopen(dylib, RTLD_NOW | RTLD_LOCAL) else { throw RunnerFailure(description: String(cString: dlerror())) }
     guard let entry = dlsym(handle, symbol) else { throw RunnerFailure(description: "\(dylib) has no \(symbol).") }
 
@@ -156,11 +164,11 @@ final class ContextHost: ExtensionHost {
 
   private var proxy: ExtensionRunnerHostProtocol? { Runner.shared.host?.remoteObjectProxy as? ExtensionRunnerHostProtocol }
 
-  func log(_ line: String) { proxy?.log(folder: folder, line: line) }
+  func log(_ line: String) { proxy?.log(line: line) }
 
   func write(_ name: String, _ data: Data, replacing expected: Data?) async throws {
     // A failed save still sends the files as they are on disk.
-    let (snapshot, failure) = try await call { proxy, reply in proxy.write(folder: folder, name: name, data: data, replacing: expected, reply: reply) }
+    let (snapshot, failure) = try await call { proxy, reply in proxy.write(name: name, data: data, replacing: expected, reply: reply) }
 
     if let snapshot { try Runner.shared.setFiles(snapshot, for: folder) }
     if let failure { throw RunnerFailure(description: failure) }
@@ -171,7 +179,7 @@ final class ContextHost: ExtensionHost {
     guard let window else { throw RunnerFailure(description: "This context has no window.") }
 
     let encoded = try JSONEncoder().encode(request)
-    let (reply, failure) = try await call { proxy, reply in proxy.request(folder: folder, window: window, request: encoded, reply: reply) }
+    let (reply, failure) = try await call { proxy, reply in proxy.request(window: window, request: encoded, reply: reply) }
 
     if let failure { throw RunnerFailure(description: failure) }
     guard let reply else { throw RunnerFailure(description: "Theseus did not reply.") }

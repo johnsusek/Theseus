@@ -5,7 +5,12 @@ import Foundation
 public struct LocalArtifact: Equatable, Sendable {
   public struct Manifest: Codable, Equatable, Sendable {
     /// A capability's settings, such as `fetch`'s hosts, which later capabilities read.
-    public struct Options: Codable, Equatable, Sendable {}
+    public struct Options: Codable, Equatable, Sendable {
+      /// For `fetch`, the hosts the app may reach; a leading `*.` matches subdomains.
+      public var hosts: [String]?
+
+      public init(hosts: [String]? = nil) { self.hosts = hosts }
+    }
 
     public var name: String
     public var capabilities: [String: Options]?
@@ -15,7 +20,7 @@ public struct LocalArtifact: Equatable, Sendable {
       self.capabilities = capabilities
     }
 
-    public var grants: AppGrants { AppGrants(declared: (capabilities ?? [:]).keys) }
+    public var grants: AppGrants { AppGrants(declared: capabilities ?? [:]) }
   }
 
   public static let scheme = "artifact"

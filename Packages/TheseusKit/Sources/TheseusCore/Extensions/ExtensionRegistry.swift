@@ -11,12 +11,16 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     public var lists: [Mount] = []
     /// The hash of the manifest Theseus wrote or the user approved. Any other manifest opens on the approval page.
     public var manifestHash: String?
+    /// The user approved the manifest on the approval page, or the app came from a link, rather than Theseus writing it. Shared apps
+    /// ask before opening links and Claude's page tools do not read them.
+    public var shared: Bool?
 
-    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil) {
+    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, shared: Bool? = nil) {
       self.enabled = enabled
       self.crashed = crashed
       self.lists = lists
       self.manifestHash = manifestHash
+      self.shared = shared
     }
   }
 
@@ -87,89 +91,5 @@ public struct ExtensionStore: Sendable {
     encoder.dateEncodingStrategy = .iso8601
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     try encoder.encode(value).write(to: url, options: .atomic)
-  }
-}
-
-/// Reads macOS crash reports (`.ips`): a JSON header line, then the JSON body.
-public enum CrashReport {
-  private struct Body: Decodable {
-    struct Thread: Decodable {
-      struct Frame: Decodable { var imageIndex: Int? }
-
-      var triggered: Bool?
-      var frames: [Frame]?
-    }
-
-    struct Image: Decodable {
-      var uuid: String?
-      var path: String?
-    }
-
-    var faultingThread: Int?
-    var threads: [Thread]?
-    var usedImages: [Image]?
-  }
-
-  /// The text of the newest report of `process` in `folder` written after `date`, or nil when there is none yet.
-  public static func newest(in folder: URL, process: String, since date: Date) -> String? {
-    let found: [URL]
-
-    do {
-      found = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
-    } catch {
-      return nil
-    }
-
-    let dated = found.filter { $0.pathExtension == "ips" && $0.lastPathComponent.hasPrefix("\(process)-") }.compactMap { url -> (url: URL, date: Date)? in
-      do {
-        guard let modified = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, modified > date else { return nil }
-
-        return (url, modified)
-      } catch {
-        return nil
-      }
-    }
-
-    guard let newest = dated.max(by: { $0.date < $1.date }) else { return nil }
-
-    do {
-      return try String(contentsOf: newest.url, encoding: .utf8)
-    } catch {
-      log.error("Crash report \(newest.url.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
-
-  /// The UUIDs of the images with code on the crashed thread, or none when the text is no crash report.
-  public static func crashedImages(in text: String) -> Set<UUID> {
-    Set(faultingImages(in: text).compactMap { $0.uuid.flatMap(UUID.init(uuidString:)) })
-  }
-
-  /// Match by path as well as UUID, since an image's initializer can crash before the runner sends its UUID.
-  public static func crashedExtensions(in text: String, images: [String: String], dylibs: [String: String]) -> Set<String> {
-    Set(faultingImages(in: text).compactMap { image in
-      let known = image.uuid.flatMap { images[$0.uppercased()] }
-      return known ?? image.path.flatMap { dylibs[URL(filePath: $0).resolvingSymlinksInPath().path] }
-    })
-  }
-
-  private static func faultingImages(in text: String) -> [Body.Image] {
-    guard let newline = text.firstIndex(of: "\n") else { return [] }
-
-    let body: Body
-
-    do {
-      body = try JSONDecoder().decode(Body.self, from: Data(text[text.index(after: newline)...].utf8))
-    } catch {
-      return []
-    }
-
-    let threads = body.threads ?? []
-    let images = body.usedImages ?? []
-    guard let crashed = body.faultingThread.flatMap({ threads.indices.contains($0) ? threads[$0] : nil }) ?? threads.first(where: { $0.triggered == true }) else { return [] }
-
-    return (crashed.frames ?? []).compactMap { frame in
-      frame.imageIndex.flatMap { images.indices.contains($0) ? images[$0] : nil }
-    }
   }
 }

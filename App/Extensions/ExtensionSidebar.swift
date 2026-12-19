@@ -68,7 +68,7 @@ final class ExtensionSidebar: NSViewController {
 
     page.label = { [weak loaded] in loaded?.lists.first { $0.id == list }?.title }
     page.onGone = { [weak self] in self?.onGone(address) }
-    page.view.onOpen = { [weak window] file, line in window?.current?.viewer.show(.file(file, line: line)) }
+    page.view.onOpen = { [weak window] file, line in window?.current?.viewer.show(.file(file, place: line.map(FilePlace.line))) }
     pages[address] = page
     page.start()
     return page

@@ -149,7 +149,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       } else {
         guard let file = FilePaths.target(ofLink: link, in: source.deletingLastPathComponent()) else { return NSSound.beep() }
 
-        resolved = .file(file, line: FilePaths.line(ofLink: link))
+        resolved = .file(file, place: FilePaths.place(ofLink: link))
       }
     default:
       return NSSound.beep()
@@ -170,7 +170,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
     if let revealing = viewer.revealing, revealing.id == selected?.id {
       viewer.revealing = nil
-      content.file.reveal(line: revealing.line)
+      content.file.reveal(revealing.place)
     }
 
     if findPage !== viewer.shownPage?.webView { setFindPage(viewer.shownPage?.webView) }
