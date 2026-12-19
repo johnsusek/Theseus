@@ -103,6 +103,13 @@ public struct TranscriptText {
     var length: Int
     /// That newline with its attributes, to put back when the element stops being the last one.
     var terminator: NSAttributedString
+
+    init(element: TranscriptElement, start: Int, piece: NSAttributedString) {
+      self.element = element
+      self.start = start
+      length = piece.length
+      terminator = piece.length > 0 ? piece.attributedSubstring(from: NSRange(location: piece.length - 1, length: 1)) : NSAttributedString()
+    }
   }
 
   private var entries: [Entry] = []
@@ -169,7 +176,7 @@ public struct TranscriptText {
       written = written.map { NSRange(location: $0.location + replacement.length - change.length, length: $0.length) }
       written.append(NSRange(location: change.location, length: replacement.length))
       entries.replaceSubrange(edit.old, with: zip(edit.new, pieces).map { index, piece in
-        Entry(element: fresh[index], start: lower, length: piece.length, terminator: piece.length > 0 ? piece.attributedSubstring(from: NSRange(location: piece.length - 1, length: 1)) : NSAttributedString())
+        Entry(element: fresh[index], start: lower, piece: piece)
       })
     }
 
@@ -178,6 +185,30 @@ public struct TranscriptText {
     }
 
     return written
+  }
+
+  /// Inserts earlier turns ahead of already rendered text and returns the number of UTF-16 units inserted.
+  public mutating func prepend(_ older: [TranscriptElement], in storage: NSMutableAttributedString, render: (TranscriptElement) -> NSAttributedString) -> Int {
+    guard !older.isEmpty else { return 0 }
+
+    let before = storage.length
+
+    if isEmpty {
+      _ = update(to: older + entries.map(\.element), in: storage, render: render)
+      return storage.length - before
+    }
+
+    let text = NSMutableAttributedString()
+    let prefix = older.map { element in
+      let piece = render(element)
+      let entry = Entry(element: element, start: text.length, piece: piece)
+      text.append(piece)
+      return entry
+    }
+    storage.insert(text, at: 0)
+    entries.insert(contentsOf: prefix, at: 0)
+    updateOffsets(from: prefix.count)
+    return text.length
   }
 
   private mutating func updateOffsets(from first: Int) {

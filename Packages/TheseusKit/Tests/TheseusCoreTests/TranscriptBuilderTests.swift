@@ -32,6 +32,29 @@ struct TranscriptBuilderTests {
     }
   }
 
+  @Test func backfillingEarlierTurnsKeepsStreamingOffsetsAndMatchesAFullBuild() throws {
+    let transcript = try transcript([
+      prompt("First", at: "10:00:00"), said("One."), finished(),
+      prompt("Second", at: "10:05:00"), said("Two."), finished(),
+      prompt("Third", at: "10:10:00"), said("Three.")
+    ])
+    var input = TranscriptInput(transcript: transcript, isLive: true)
+    var builder = makeBuilder()
+    var shown = builder.elements(for: input, startingAt: 2)
+    #expect(shown.map(\.shape) == ["prompt(Third)", "reply(Three.)"])
+    #expect(builder.unloadedTurnCount == 2)
+
+    shown.insert(contentsOf: builder.earlierElements(1, for: input), at: 0)
+    #expect(builder.unloadedTurnCount == 1)
+    input.streaming = [.text("Streaming")]
+    let tail = try #require(builder.streamingElements(for: input))
+    shown.replaceSubrange(tail.start..., with: tail.elements)
+    shown.insert(contentsOf: builder.earlierElements(1, for: input), at: 0)
+    #expect(builder.unloadedTurnCount == 0)
+    var fresh = makeBuilder()
+    #expect(shown == fresh.elements(for: input))
+  }
+
   @Test func streamingRepliesRespectDisclosureChangesAfterCaching() throws {
     let reply = "Before.\n\n<details><summary>More</summary>Hidden.</details>"
     let transcript = try transcript([prompt("Go"), said(reply)])

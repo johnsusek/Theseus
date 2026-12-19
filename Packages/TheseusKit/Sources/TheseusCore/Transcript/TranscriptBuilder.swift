@@ -103,6 +103,8 @@ public struct TranscriptBuilder {
   }
 
   private struct Tail {
+    var firstTurn: Int
+    var backfillAnalysis: Analysis?
     var prefixCount: Int
     var running: Turn?
     var opening: Opening?
@@ -124,26 +126,71 @@ public struct TranscriptBuilder {
     }
   }
 
-  public mutating func elements(for input: TranscriptInput) -> [TranscriptElement] {
+  public var unloadedTurnCount: Int { tail?.firstTurn ?? 0 }
+
+  public mutating func elements(for input: TranscriptInput, startingAt firstTurn: Int = 0) -> [TranscriptElement] {
     let turns = input.transcript.turns
+    let firstTurn = min(max(0, firstTurn), max(0, turns.count - 1))
     let files = scope == .activity ? activityFiles.index(input.transcript, folder: input.folder) : ActivityFileCache.Index()
     let analysis = Analysis(input, files: files)
+    var context = analysis.context
+    var running: Turn?
+
+    if let last = turns.last {
+      context.layout = analysis.layout(for: last, next: nil, previousMode: permissionMode(before: turns.count - 1, in: turns))
+      if context.layout.isRunning { running = last }
+    }
+
+    let end = turns.count - (running == nil ? 0 : 1)
+    var (elements, placed) = history(in: firstTurn..<end, input: input, analysis: analysis)
+    let opening = running.flatMap { self.opening(of: $0, context: context) }
+    let promptExpanded = running.map { unfolded.contains("\($0.id)/prompt") } ?? false
+    let groups = scope == .conversation && running != nil ? RunningGroups() : nil
+    let tail = Tail(firstTurn: firstTurn, backfillAnalysis: firstTurn > 0 ? analysis : nil, prefixCount: elements.count, running: running, opening: opening, groups: groups, scope: scope, promptExpanded: promptExpanded, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
+    self.tail = tail
+
+    if firstTurn == 0, !elements.isEmpty { elements[0].spacing = 0 }
+
+    if running == nil && input.streaming.isEmpty { runningProse.prepare(nil) }
+
+    return elements + tailElements(for: input, tail: tail)
+  }
+
+  /// Builds only the earlier turns and shifts the index at which streaming updates begin.
+  public mutating func earlierElements(_ count: Int, for input: TranscriptInput) -> [TranscriptElement] {
+    guard var tail, let analysis = tail.backfillAnalysis, count > 0 else { return [] }
+
+    let first = max(0, tail.firstTurn - count)
+    var (elements, placed) = history(in: first..<tail.firstTurn, input: input, analysis: analysis)
+    tail.firstTurn = first
+    tail.prefixCount += elements.count
+    tail.placed.formUnion(placed)
+    if first == 0 { tail.backfillAnalysis = nil }
+
+    self.tail = tail
+
+    if first == 0, !elements.isEmpty { elements[0].spacing = 0 }
+
+    return elements
+  }
+
+  private func permissionMode(before index: Int, in turns: [Turn]) -> PermissionMode? {
+    turns[..<index].reversed().lazy.compactMap(\.permissionMode).first
+  }
+
+  private mutating func history(in range: Range<Int>, input: TranscriptInput, analysis: Analysis) -> ([TranscriptElement], Set<String>) {
+    let turns = input.transcript.turns
     let today = calendar.startOfDay(for: .now)
     var context = analysis.context
     var elements: [TranscriptElement] = []
     var placed: Set<String> = []
-    var running: Turn?
-    var mode: PermissionMode?
+    var mode = permissionMode(before: range.lowerBound, in: turns)
 
-    for (index, turn) in turns.enumerated() {
+    for index in range {
+      let turn = turns[index]
       let next = index + 1 < turns.count ? turns[index + 1] : nil
       context.layout = analysis.layout(for: turn, next: next, previousMode: mode)
       mode = turn.permissionMode ?? mode
-
-      if context.layout.isRunning {
-        running = turn
-        break
-      }
 
       let pending = input.pending.filter { request in request.toolUseId.map(turn.toolCallIds.contains) == true }
       let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, layout: context.layout, pending: pending, today: today)
@@ -160,17 +207,7 @@ public struct TranscriptBuilder {
       placed.formUnion(built.placed)
     }
 
-    let opening = running.flatMap { self.opening(of: $0, context: context) }
-    let promptExpanded = running.map { unfolded.contains("\($0.id)/prompt") } ?? false
-    let groups = scope == .conversation && running != nil ? RunningGroups() : nil
-    let tail = Tail(prefixCount: elements.count, running: running, opening: opening, groups: groups, scope: scope, promptExpanded: promptExpanded, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
-    self.tail = tail
-
-    if !elements.isEmpty { elements[0].spacing = 0 }
-
-    if running == nil && input.streaming.isEmpty { runningProse.prepare(nil) }
-
-    return elements + tailElements(for: input, tail: tail)
+    return (elements, placed)
   }
 
   /// A stream update can only change the running turn and the elements after it.
@@ -195,7 +232,7 @@ public struct TranscriptBuilder {
 
     // Activity lists only what turns did, never the prompts, lines and cards under them.
     if scope == .activity {
-      if tail.prefixCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
+      if tail.firstTurn == 0, tail.prefixCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
 
       return elements
     }
@@ -236,7 +273,7 @@ public struct TranscriptBuilder {
       elements.append(TranscriptElement(id: "permission/\(request.requestId)", kind: .permission(requestId: request.requestId)))
     }
 
-    if tail.prefixCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
+    if tail.firstTurn == 0, tail.prefixCount == 0, !elements.isEmpty { elements[0].spacing = 0 }
 
     return elements
   }

@@ -7,6 +7,12 @@ import TheseusRenderer
 /// and Copy leaves out the characters that stand in for attached views.
 final class TranscriptTextView: NSTextView {
   var onToggle: (String) -> Void = { _ in }
+  var onFind: () -> Void = {}
+
+  override func performTextFinderAction(_ sender: Any?) {
+    onFind()
+    super.performTextFinderAction(sender)
+  }
   /// The items for a right-click at a character offset. Empty gets the standard text menu.
   var contextItems: (Int) -> [NSMenuItem] = { _ in [] }
   /// The menu of a link right-clicked, empty for a link with none.

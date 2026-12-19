@@ -79,6 +79,19 @@ struct TranscriptTextTests {
     return NSAttributedString(string: text + "\n", attributes: [.toggle: element.id])
   }
 
+  @Test func prependingMovesExistingRangesAndKeepsTheFinalNewlineOut() {
+    let early = TranscriptElement(id: "early", kind: .reply("First"), turn: 1)
+    let late = TranscriptElement(id: "late", kind: .reply("Latest"), turn: 2)
+    let storage = NSMutableAttributedString()
+    var text = TranscriptText()
+    _ = text.update(to: [late], in: storage, render: render)
+
+    #expect(text.prepend([early], in: storage, render: render) == 6)
+    #expect(storage.string == "First\nLatest")
+    #expect(text.range(of: "late", in: storage.length) == NSRange(location: 6, length: 6))
+    #expect(text.firstElement(of: 1) == early)
+  }
+
   func whole(_ elements: [TranscriptElement]) -> NSAttributedString {
     let text = NSMutableAttributedString()
     for element in elements { text.append(render(element)) }

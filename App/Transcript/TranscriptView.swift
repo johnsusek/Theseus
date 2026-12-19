@@ -95,12 +95,21 @@ final class TranscriptView: NSView {
   private var promptActions: PromptActionsView?
   /// The buttons on the code block the pointer is on.
   private var codeButtons: CodeButtonsView?
-  private var suspendedScroll: (position: TranscriptScrollView.Position, selection: [NSValue])?
+  private var suspendedScroll: SavedScroll?
+  private var backfill: Task<Void, Never>?
+  private static let initialTurns = 12
+  private static let backfillTurns = 16
 
   /// A conversation's open rows and the reader's place among them.
   struct Place {
     fileprivate var builder: TranscriptBuilder
-    fileprivate var scroll: (position: TranscriptScrollView.Position, selection: [NSValue])?
+    fileprivate var scroll: SavedScroll?
+  }
+
+  fileprivate struct SavedScroll {
+    var position: TranscriptScrollView.Position
+    var selection: [NSValue]
+    var firstTurn: Int
   }
 
   private let spinner = NSProgressIndicator()
@@ -133,6 +142,7 @@ final class TranscriptView: NSView {
 
   init() {
     super.init(frame: .zero)
+    textView.onFind = { [weak self] in self?.finishBackfill() }
     textView.isEditable = false
     textView.drawsBackground = false
     textView.usesFindBar = true
@@ -272,13 +282,28 @@ final class TranscriptView: NSView {
   func show(_ input: TranscriptInput, requests: [PermissionRequest], projectName: String) {
     let known = Set(self.requests.map(\.requestId))
     let arrived = requests.first { !known.contains($0.requestId) }
+    let firstShow = self.input.transcript.turns.isEmpty && text.isEmpty
 
     self.input = input
     self.requests = requests
     self.projectName = projectName
     cardStates = cardStates.filter { state in requests.contains { $0.requestId == state.key } }
     questionStates = questionStates.filter { state in requests.contains { $0.requestId == state.key } }
-    update(keepsPosition: false)
+    var firstTurn = suspendedScroll?.firstTurn ?? builder.unloadedTurnCount
+
+    let startsAtEnd: Bool
+
+    switch suspendedScroll?.position {
+    case nil: startsAtEnd = firstShow
+    case .end?: startsAtEnd = suspendedScroll?.selection.allSatisfy { $0.rangeValue == NSRange(location: 0, length: 0) } == true
+    case .line?: startsAtEnd = false
+    }
+
+    if scope == .conversation, startsAtEnd {
+      firstTurn = max(0, input.transcript.turns.count - Self.initialTurns)
+    }
+
+    update(keepsPosition: false, startingAt: firstTurn)
 
     if let saved = suspendedScroll {
       suspendedScroll = nil
@@ -291,6 +316,8 @@ final class TranscriptView: NSView {
     }
 
     if let arrived, scrollView.isPinned { reveal("permission/\(arrived.requestId)") }
+
+    scheduleBackfill()
   }
 
   func showStreaming(_ blocks: [StreamingMessage.Block]) {
@@ -302,9 +329,11 @@ final class TranscriptView: NSView {
 
   /// Releases the rendered document while keeping the reader's place and open rows.
   func suspend() {
+    backfill?.cancel()
+    backfill = nil
     guard suspendedScroll == nil, let content = textView.textContentStorage, let storage = content.textStorage else { return }
 
-    suspendedScroll = (scrollView.position, textView.selectedRanges)
+    suspendedScroll = SavedScroll(position: scrollView.position, selection: textView.selectedRanges, firstTurn: builder.unloadedTurnCount)
     input = TranscriptInput()
     builder.discardCache()
     text = TranscriptText()
@@ -326,13 +355,71 @@ final class TranscriptView: NSView {
     var fresh = TranscriptBuilder()
     fresh.scope = builder.scope
     builder = place?.builder ?? fresh
-    suspendedScroll = place?.scroll ?? (.end, [])
+    suspendedScroll = place?.scroll ?? SavedScroll(position: .end, selection: [], firstTurn: 0)
   }
 
   /// Builds every turn again, so rows that name files catch up with files since deleted.
   func rebuild() {
+    let firstTurn = builder.unloadedTurnCount
     builder.discardCache()
-    keepingPlace { update(keepsPosition: false) }
+    keepingPlace { update(keepsPosition: false, startingAt: firstTurn) }
+  }
+
+  private func scheduleBackfill() {
+    guard backfill == nil, builder.unloadedTurnCount > 0 else { return }
+
+    backfill = Task(priority: .utility) { [weak self] in
+      while !Task.isCancelled {
+        do {
+          try await Task.sleep(for: .milliseconds(16))
+        } catch {
+          return
+        }
+
+        guard let self else { return }
+
+        if builder.unloadedTurnCount == 0 {
+          backfill = nil
+          return
+        }
+
+        prependHistory(Self.backfillTurns)
+      }
+    }
+  }
+
+  private func finishBackfill() {
+    backfill?.cancel()
+    backfill = nil
+
+    if builder.unloadedTurnCount > 0 { prependHistory(builder.unloadedTurnCount) }
+  }
+
+  private func prependHistory(_ count: Int) {
+    guard let content = textView.textContentStorage, let storage = content.textStorage else { return }
+
+    let earlier = builder.earlierElements(count, for: input)
+
+    keepingPlace {
+      let selected = textView.selectedRanges
+      var inserted = 0
+      content.performEditingTransaction {
+        inserted = text.prepend(earlier, in: storage) { renderer.attributedString(for: $0) }
+      }
+
+      if inserted > 0, selected.contains(where: { $0.rangeValue.length > 0 }) {
+        textView.selectedRanges = selected.map { NSValue(range: NSRange(location: $0.rangeValue.location + inserted, length: $0.rangeValue.length)) }
+      }
+
+      if !input.pending.isEmpty || earlier.isEmpty && builder.unloadedTurnCount == 0 {
+        update(keepsPosition: false, startingAt: builder.unloadedTurnCount)
+      } else if inserted > 0 {
+        layoutSubtreeIfNeeded()
+        scrollView.contentChanged(wasEmpty: false)
+        hoverPrompt(nil)
+        hoverCode()
+      }
+    }
   }
 
   /// Conversation > Allow and Deny answer the oldest request as its card's buttons would. For a question they are Answer,
@@ -359,12 +446,12 @@ final class TranscriptView: NSView {
 
   /// Rebuilds the elements and replaces the text of those that changed. Text above a change is not touched, so a selection there stays.
   /// `keepsPosition` is for a change the user made by clicking, which should not move what is under the pointer.
-  private func update(keepsPosition: Bool, streamingOnly: Bool = false) {
+  private func update(keepsPosition: Bool, streamingOnly: Bool = false, startingAt: Int? = nil) {
     guard let content = textView.textContentStorage, let storage = content.textStorage else { return assertionFailure("The transcript fell back to TextKit 1") }
 
     if keepsPosition { scrollView.beginPreservingPosition() }
 
-    let (start, elements) = (streamingOnly ? builder.streamingElements(for: input) : nil) ?? (0, builder.elements(for: input))
+    let (start, elements) = (streamingOnly ? builder.streamingElements(for: input) : nil) ?? (0, builder.elements(for: input, startingAt: startingAt ?? builder.unloadedTurnCount))
     let wasEmpty = storage.length == 0
     var written: [NSRange] = []
 
@@ -662,16 +749,23 @@ final class TranscriptView: NSView {
 
   /// Puts a turn's first line at the top and lets go of the bottom, for a Viewer item's Show in Conversation.
   func showTurn(_ turn: Int) {
+    guard hasTurn(turn) else { return NSSound.beep() }
+
     guard let frame = text.firstElement(of: turn).flatMap({ frame(of: $0.id) }) else { return NSSound.beep() }
 
     scrollView.showAtTop(frame.minY)
   }
 
-  func hasTurn(_ turn: Int) -> Bool { text.firstElement(of: turn) != nil }
+  func hasTurn(_ turn: Int) -> Bool {
+    if input.transcript.turns.prefix(builder.unloadedTurnCount).contains(where: { $0.id == turn }) { finishBackfill() }
+
+    return text.firstElement(of: turn) != nil
+  }
 
   /// Selects the first match of `query` from the start of `turn` and opens the Find bar with that match as its search string, so the
   /// bar counts and highlights every match and Find Next walks on from there. A query that only matched as separate words opens nothing.
   func find(_ query: String, from turn: Int) {
+    finishBackfill()
     let string = textView.string as NSString
     guard let element = text.firstElement(of: turn), let start = text.range(of: element.id, in: string.length)?.location else { return }
 
