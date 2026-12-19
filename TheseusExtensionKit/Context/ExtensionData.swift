@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// A folder's JSON data files as the runner mirrors them: an extension's `data/`, or the files at the top of a native artifact's
-/// folder. One per extension, shared by its contexts in every window. Edits go to Theseus, which checks and writes them.
+/// The JSON data files at the top of an artifact's folder as the runner mirrors them. One per artifact, shared by its contexts in every
+/// window. Edits go to Theseus, which checks and writes them.
 @_spi(Host)
 @MainActor @Observable
 public final class ExtensionData {
@@ -106,28 +106,5 @@ public final class ExtensionData {
 
       edits[name]?.expected = edit.data
     }
-  }
-}
-
-/// Codable values an extension keeps by key, each in `data/<key>.json` in its folder, which survive reloads and relaunches. A key is
-/// letters, digits, `_` and `-`. A native artifact's keys are the JSON files at the top of its folder, as `@ArtifactFile` uses them.
-///
-/// ```swift
-/// Button("Count") { theseus.storage["count", default: 0] += 1 }
-/// Toggle("Compact", isOn: theseus.storage.binding("compact", default: false))
-/// ```
-@MainActor
-public struct TheseusStorage {
-  let data: ExtensionData
-
-  public subscript<Value: Codable>(key: String, default initial: Value) -> Value {
-    get { data.value(key + ".json", initial: initial) }
-    nonmutating set { data.set(newValue, key + ".json") }
-  }
-
-  public func binding<Value: Codable>(_ key: String, default initial: Value) -> Binding<Value> {
-    let data = data
-
-    return Binding(get: { data.value(key + ".json", initial: initial) }, set: { data.set($0, key + ".json") })
   }
 }

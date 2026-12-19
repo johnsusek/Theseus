@@ -1,7 +1,7 @@
 import Foundation
 import Subprocess
 
-/// How the last compile of an extension ended.
+/// How the last compile of a native artifact ended.
 public enum ExtensionBuildResult: Equatable, Sendable {
   case built(dylib: URL, generation: Int)
   /// The compiler refused the sources. `output` is everything it printed.
@@ -10,14 +10,13 @@ public enum ExtensionBuildResult: Equatable, Sendable {
   case unavailable(String)
 }
 
-/// Compiles one extension folder whenever its Swift files change. A change during a build queues one more build, however many changes
-/// there were.
+/// Compiles one native artifact's folder whenever its Swift files change. A change during a build queues one more build, however many
+/// changes there were.
 @MainActor
 public final class ExtensionBuild {
   public let folder: URL
-  /// An extension's folder name, or a native artifact's `artifact-` and address id, so artifact folders of one name never share builds.
+  /// The artifact's id, a hash of its folder's path, so folders of one name never share builds.
   public let id: String
-  public let kind: ExtensionSources.Kind
   private let directory: URL
   private unowned let builds: ExtensionBuilds
   public private(set) var result: ExtensionBuildResult?
@@ -30,10 +29,9 @@ public final class ExtensionBuild {
   private var observers: [ObjectIdentifier: () -> Void] = [:]
   private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
-  init(folder: URL, id: String, kind: ExtensionSources.Kind, directory: URL, builds: ExtensionBuilds) {
+  init(folder: URL, id: String, directory: URL, builds: ExtensionBuilds) {
     self.folder = folder
     self.id = id
-    self.kind = kind
     self.directory = directory
     self.builds = builds
   }
@@ -115,7 +113,7 @@ public final class ExtensionBuild {
 
     do {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-      try Data(ExtensionSources.entrySource(kind).utf8).write(to: entry, options: .atomic)
+      try Data(ExtensionSources.entrySource.utf8).write(to: entry, options: .atomic)
 
       let arguments = ExtensionSources.compilerArguments(files: files, entry: entry, output: output, module: ExtensionSources.moduleName(id: id, generation: generation), sdk: builds.sdk)
       let compiled = try await Subprocess.run(.path("/usr/bin/xcrun"), arguments: Arguments(arguments), output: .string(limit: 1 << 20), error: .string(limit: 1 << 20))
@@ -125,19 +123,19 @@ public final class ExtensionBuild {
         // xcrun itself failing means there is no compiler to run.
         if printed.hasPrefix("xcrun: error") { return .unavailable(printed) }
 
-        return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, entry: entry, kind: kind), output: printed)
+        return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, entry: entry), output: printed)
       }
 
       return .built(dylib: output, generation: generation)
     } catch {
-      log.error("Could not compile the extension in \(self.folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      log.error("Could not compile the artifact in \(self.folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
       return .unavailable(error.localizedDescription)
     }
   }
 }
 
-/// The app's extension builds, one per folder. Build numbers count up across every extension for the whole launch, so no two builds
-/// loaded into the app share a module name or a file.
+/// The app's native artifact builds, one per folder. Build numbers count up across every artifact for the whole launch, so no two
+/// builds loaded into the runner share a module name or a file.
 @MainActor
 public final class ExtensionBuilds {
   let sdk: ExtensionSDK
@@ -145,7 +143,7 @@ public final class ExtensionBuilds {
   private var builds: [String: ExtensionBuild] = [:]
   private var generation = 0
 
-  /// `directory` holds a folder of builds per extension. What an earlier launch left there is removed, since only builds made in this
+  /// `directory` holds a folder of builds per artifact. What an earlier launch left there is removed, since only builds made in this
   /// launch are ever loaded.
   public init(sdk: ExtensionSDK, directory: URL) {
     self.sdk = sdk
@@ -163,14 +161,13 @@ public final class ExtensionBuilds {
     return generation
   }
 
-  /// The build of an extension folder, or with `kind` `.artifact`, of a native artifact's.
-  public func build(for folder: URL, kind: ExtensionSources.Kind = .extension) -> ExtensionBuild {
+  public func build(for folder: URL) -> ExtensionBuild {
     let folder = folder.standardizedFileURL
 
     if let build = builds[folder.path] { return build }
 
-    let id = kind == .artifact ? "artifact-" + LocalArtifact.id(for: folder) : folder.lastPathComponent
-    let build = ExtensionBuild(folder: folder, id: id, kind: kind, directory: directory.appending(path: id, directoryHint: .isDirectory), builds: self)
+    let id = LocalArtifact.id(for: folder)
+    let build = ExtensionBuild(folder: folder, id: id, directory: directory.appending(path: id, directoryHint: .isDirectory), builds: self)
     builds[folder.path] = build
     return build
   }

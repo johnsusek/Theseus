@@ -311,7 +311,7 @@ extension Viewer: NSMenuItemValidation {
       return target(menuItem)?.kind == .page && (isVisible || menuItem.representedObject != nil)
     case #selector(openItemInBrowser(_:)):
       // An artifact's, extension's or mod pane's address only resolves inside the app.
-      return target(menuItem).map { $0.kind == .page && ![LocalArtifact.scheme, ExtensionAddress.scheme, ModAddress.scheme].contains(URL(string: $0.address)?.scheme) } == true && (isVisible || menuItem.representedObject != nil)
+      return target(menuItem).map { $0.kind == .page && ![LocalArtifact.scheme, MountAddress.scheme, ModAddress.scheme].contains(URL(string: $0.address)?.scheme) } == true && (isVisible || menuItem.representedObject != nil)
     case #selector(showItemInConversation(_:)):
       return target(menuItem)?.turn != nil
     default:

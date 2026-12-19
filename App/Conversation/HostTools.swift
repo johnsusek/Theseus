@@ -69,73 +69,36 @@ enum HostTools {
         conversation.showInViewer(.file(url))
         return "Shown \(url.path) in the Viewer."
       },
-      tool("show_artifact", "Shows a folder as a local artifact in the Viewer at a stable artifact:// address, giving it an artifact.json naming it, either as a web page from its index.html or, with Swift files and no index.html, as a native SwiftUI artifact built and run in a sandbox, and replies with the compiler's errors when that build fails.", path) { [weak app] call, session in
+      tool("show_artifact", "Shows a folder as an artifact, giving it an artifact.json naming it, either as a web page from its index.html or, with Swift files and no index.html, as a native SwiftUI artifact built and run in a sandbox and opened at its first Viewer tab or else its first sidebar list, and replies with its tabs and lists or the compiler's errors.", path) { [weak app] call, session in
         let folder = try existingFile(call, session)
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
         let artifact = try app.localArtifacts.open(folder)
-        let shown = "Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer."
 
-        // Showing a native artifact again after an edit restarts one that crashed.
-        if artifact.isNative { app.extensionLoader.restartArtifact(artifact.folder) }
-
-        conversation.showInViewer(.page(artifact.url.absoluteString))
-        guard artifact.isNative else { return HostToolResult(shown) }
-
-        let loaded = app.extensionLoader.loadArtifact(artifact.folder)
-        let errors = try await app.extensionLoader.settle(loaded)
-
-        return HostToolResult(errors.isEmpty ? shown : "\(shown)\nThe newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))")
-      },
-      tool("load_extension", "Builds and loads the extension folder at a path, asking the user to approve one that is new, and replies with its contributions or the compiler's errors.", path) { [weak app] call, session in
-        let folder = try existingFile(call, session)
-        guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
-        guard ExtensionLoader.isExtensionFolder(folder, project: conversation.project) else {
-          throw ToolFailure("Extensions load only from \(ExtensionLoader.projectFolder(conversation.project).path)/<name> or \(ExtensionLoader.appFolder.path)/<name>.")
+        guard artifact.isNative else {
+          conversation.showInViewer(.page(artifact.url.absoluteString))
+          return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
         }
 
         let loader = app.extensionLoader
-        let name = loader.name(of: folder)
+        let (loaded, errors) = try await conversation.showNative(artifact.folder)
+        guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
 
-        switch loader.approval(of: folder) {
-        case .needsApproval:
-          guard let window = conversation.host.window else { throw ToolFailure("This conversation's window is closed.") }
-          guard try await loader.askToApprove(folder, on: window) else { throw ToolFailure("The user declined to load \(name), so it is not loaded.") }
-        case .off:
-          throw ToolFailure("\(name) is turned off. The user can turn it on in Settings > Extensions.")
-        case .crashed:
-          throw ToolFailure("\(name) is off because it crashed. The user can turn it on from the Extensions menu.")
-        case .on:
-          break
-        }
-
-        let loaded = loader.load(folder)
-        let errors = try await loader.settle(loaded)
-        guard let contents = loaded.contents else { throw ToolFailure("The extension did not load.") }
-
-        let tabs = contents.tabs
-        let failed = errors.isEmpty ? "" : "The newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))\n\n"
-
-        if let first = tabs.first {
-          conversation.viewer.show(ExtensionLoader.address(folder: loaded.folder, tab: first.id), title: first.title)
-        } else if let first = contents.lists.first {
-          conversation.host.split.showSidebar(.extensionList(ExtensionLoader.address(folder: loaded.folder, tab: first.id)))
-        }
-
-        let tabLines = tabs.map { tab in
-          let address = ExtensionLoader.address(folder: loaded.folder, tab: tab.id).url
+        let tabLines = contents.tabs.map { tab in
+          let address = loader.address(of: loaded.folder, mount: tab.id).url
           let page = ViewerItems.pageId(address).flatMap(conversation.viewer.extensionPages.page(for:))
 
-          return "- ViewerTab \"\(tab.title)\" at \(address.absoluteString)\(page.map { ", open as tab \($0.id)" } ?? "")"
+          return "- ViewerTab \"\(tab.title.isEmpty ? loaded.name : tab.title)\" at \(address.absoluteString)\(page.map { ", open as tab \($0.id)" } ?? "")"
         }
         let listLines = contents.lists.map { list in
-          let page = conversation.host.split.container?.extensionLists.page(for: ExtensionLoader.address(folder: loaded.folder, tab: list.id))
+          let page = conversation.host.split.container?.extensionLists.page(for: loader.address(of: loaded.folder, mount: list.id))
 
           return "- SidebarList \"\(list.title)\"\(page.map { ", open as tab \($0.id)" } ?? ", not shown yet")"
         }
         let lines = tabLines + listLines
+        let failed = errors.isEmpty ? "" : "The newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))\n\n"
 
-        return HostToolResult("\(failed)Loaded \(contents.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It contributes nothing." : "It contributes:\n" + lines.joined(separator: "\n")))
+        return HostToolResult("\(failed)Showing \(loaded.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It declares no tab or list." : "It declares:\n" + lines.joined(separator: "\n")))
       },
       tool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.") { [weak app] _, session in
         guard let viewer = app?.conversation(for: session)?.viewer else { throw ToolFailure("This conversation's window is closed.") }

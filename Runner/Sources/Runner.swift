@@ -25,7 +25,7 @@ final class Runner {
     guard let entry = dlsym(handle, symbol) else { throw RunnerFailure(description: "\(dylib) has no \(symbol).") }
 
     let make = unsafeBitCast(entry, to: (@convention(c) () -> UnsafeMutableRawPointer).self)
-    let main = Unmanaged<ExtensionBox>.fromOpaque(make()).takeRetainedValue().type.init()
+    let main = Unmanaged<ArtifactBox>.fromOpaque(make()).takeRetainedValue().type.init()
     let contributions = main.contributions
     let tabs = contributions.compactMap { $0 as? ViewerTab }
     let lists = contributions.compactMap { $0 as? SidebarList }
@@ -33,7 +33,6 @@ final class Runner {
     stopTasks(folder)
     extensions[folder] = RunningExtension(tabs: tabs, lists: lists, generation: generation)
     return RunnerContents(
-      name: main.name,
       tabs: tabs.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
       lists: lists.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
       image: Self.imageUUID(of: entry)?.uuidString

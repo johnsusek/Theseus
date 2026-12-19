@@ -139,7 +139,7 @@ public enum ViewerItems {
   public static func pageId(_ url: URL) -> String? {
     if url.isFileURL { return "page:" + url.standardizedFileURL.path }
 
-    if [ExtensionAddress.scheme, ModAddress.scheme].contains(url.scheme) { return "page:" + url.absoluteString }
+    if [MountAddress.scheme, ModAddress.scheme].contains(url.scheme) { return "page:" + url.absoluteString }
 
     guard let host = url.host()?.lowercased(), !host.isEmpty else { return nil }
 

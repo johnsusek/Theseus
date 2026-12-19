@@ -3,7 +3,7 @@ import ClaudeEngine
 import TheseusCore
 import TheseusUI
 
-/// What the browser tools do on an extension's tab, or a native artifact's, so Claude drives it with the tools it uses on web pages.
+/// What the browser tools do on a native artifact's tab or sidebar list, so Claude drives it with the tools it uses on web pages.
 /// The view runs in the runner, so the runner reads its accessibility elements, draws it and makes its input. Coordinates are the
 /// tab's points from its top left corner, which are a screenshot's pixels unless its reply says it was scaled.
 extension ExtensionPage {
@@ -66,11 +66,11 @@ extension ExtensionPage {
     case .readConsoleMessages:
       return HostToolResult(try consoleText(limit: input["limit"]?.int ?? 50, onlyErrors: input["onlyErrors"]?.bool ?? false, pattern: input["pattern"]?.string))
     case .navigate:
-      throw ToolFailure("An extension's tab has no address to load. load_extension opens an extension's tab, show_artifact a native artifact's, and tabs_create a web tab.")
+      throw ToolFailure("A native artifact's tab has no address to load. show_artifact opens a native artifact's tab, and tabs_create a web tab.")
     case .javascriptTool, .readNetworkRequests, .fileUpload:
       throw ToolFailure("\(tool.rawValue) works on web pages; this tab runs Swift, which has no page script, requests or file inputs.")
     default:
-      throw ToolFailure("\(tool.rawValue) works on web pages; an extension's tab always fills the Viewer.")
+      throw ToolFailure("\(tool.rawValue) works on web pages; a native artifact's tab always fills the Viewer.")
     }
   }
 
@@ -185,7 +185,7 @@ extension ExtensionPage {
       lines = lines.filter { $0.contains(expression) }
     }
 
-    guard !lines.isEmpty else { return onlyErrors ? "No errors in what the extension logged." : "The extension has logged nothing; it logs with theseus.log." }
+    guard !lines.isEmpty else { return onlyErrors ? "No errors in what the artifact logged." : "The artifact has logged nothing; it logs with theseus.log." }
 
     return (lines.suffix(limit) + (lines.count > limit ? ["(\(lines.count - limit) earlier lines left out; raise limit to see them)"] : [])).joined(separator: "\n")
   }

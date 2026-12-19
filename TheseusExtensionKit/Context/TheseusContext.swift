@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// What Theseus does for an extension's context, implemented by the runner for each extension and window it shows in.
+/// What Theseus does for an artifact's context, implemented by the runner for each artifact and window it shows in.
 @_spi(Host)
 @MainActor
 public protocol ExtensionHost: AnyObject, Sendable {
@@ -12,8 +12,8 @@ public protocol ExtensionHost: AnyObject, Sendable {
   func request(_ request: ContextRequest) async throws -> Data
 }
 
-/// An extension's way to Theseus in one window. Views read it as `@Environment(\.theseus)`. The project, conversations and
-/// conversation shown are those of the window the view is in; storage and the console are the extension's, shared by every window.
+/// An artifact's way to Theseus in one window. Views read it as `@Environment(\.theseus)`. The project, conversations and
+/// conversation shown are those of the window the view is in; data files and the console are the artifact's, shared by every window.
 @MainActor @Observable
 public final class TheseusContext {
   @ObservationIgnored nonisolated private let host: (any ExtensionHost)?
@@ -73,16 +73,13 @@ public final class TheseusContext {
   /// Opens a file, or an http or https page, in the shown conversation's Viewer.
   public func open(_ url: URL) { perform(.open(url)) }
 
-  /// Opens one of the extension's own Viewer tabs, by its id, in the shown conversation's Viewer.
+  /// Opens one of the artifact's own Viewer tabs, by its id, in the shown conversation's Viewer.
   public func open(tab: String) { perform(.openTab(tab)) }
 
-  /// Shows one of the extension's own sidebar lists, by its id, in the window's sidebar.
+  /// Shows one of the artifact's own sidebar lists, by its id, in the window's sidebar.
   public func show(list: String) { perform(.showList(list)) }
 
-  /// Codable values by key, kept in the extension's `data/` folder and surviving reloads.
-  public var storage: TheseusStorage { TheseusStorage(data: data) }
-
-  /// Runs async work that is cancelled when the extension reloads, is turned off or its window closes.
+  /// Runs async work that is cancelled when the artifact reloads, is turned off or its window closes.
   @discardableResult
   public func task(_ operation: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
     let id = UUID()
@@ -95,7 +92,7 @@ public final class TheseusContext {
     return task
   }
 
-  /// Adds a line to the extension's console, which Claude reads with read_console_messages. `print` goes to the runner's output,
+  /// Adds a line to the artifact's console, which Claude reads with read_console_messages. `print` goes to the runner's output,
   /// which nothing reads.
   public func log(_ line: String) { host?.log(line) }
 
@@ -143,7 +140,7 @@ extension EnvironmentValues {
 }
 
 @_spi(Host)
-extension TheseusExtension {
+extension Artifact {
   /// What `body` declares, in its order.
   public var contributions: [any Contribution] {
     let contribution: any Contribution = body

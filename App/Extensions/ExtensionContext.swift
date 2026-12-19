@@ -60,8 +60,8 @@ extension ExtensionLoader {
   /// Answers a context's request from a view of the extension in `folder` shown in the window with id `windowId`.
   func answer(folder: String, windowId: String, request encoded: Data) async throws -> Data {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
-    guard let loaded = loadedExtension(at: folder), approval(of: loaded.folder) == .on else { throw ToolFailure("The extension is not running.") }
-    guard let window = mirrors.first(where: { $0.id == windowId })?.window else { throw ToolFailure("The extension's window has closed.") }
+    guard let loaded = loadedExtension(at: folder), approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
+    guard let window = mirrors.first(where: { $0.id == windowId })?.window else { throw ToolFailure("The artifact's window has closed.") }
 
     let app = window.app
 
@@ -91,15 +91,13 @@ extension ExtensionLoader {
 
       window.current?.showInViewer(url.isFileURL ? .file(url) : .page(url.absoluteString))
     case .openTab(let id):
-      guard loaded.build.kind == .extension else { throw ToolFailure("A native artifact has one tab.") }
-      guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The extension has no tab with the id \(id).") }
+      guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The artifact has no tab with the id \(id).") }
 
-      window.current?.viewer.show(Self.address(folder: loaded.folder, tab: tab.id), title: tab.title)
+      window.current?.viewer.show(address(of: loaded.folder, mount: tab.id), title: tab.title.isEmpty ? loaded.name : tab.title)
     case .showList(let id):
-      guard loaded.build.kind == .extension else { throw ToolFailure("A native artifact has no sidebar lists.") }
-      guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The extension has no sidebar list with the id \(id).") }
+      guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The artifact has no sidebar list with the id \(id).") }
 
-      window.split.showSidebar(.extensionList(Self.address(folder: loaded.folder, tab: id)))
+      window.split.showSidebar(.extensionList(address(of: loaded.folder, mount: id)))
     }
 
     return Data("null".utf8)

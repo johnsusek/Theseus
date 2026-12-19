@@ -30,20 +30,19 @@ public struct ExtensionSDK: Sendable {
   }
 }
 
-/// The Swift files of an extension folder, and what Theseus adds to compile them.
+/// The Swift files of a native artifact's folder, and what Theseus adds to compile them.
 public enum ExtensionSources {
-  /// The type an extension declares for the app to load.
+  /// The type an artifact declares for the app to load.
   public static let entryType = "Main"
-  public static let entryFilename = "ExtensionEntry.swift"
-  /// The one function the app calls in a compiled extension.
-  public static let entrySymbol = "theseusExtension"
+  public static let entryFilename = "ArtifactEntry.swift"
+  /// The one function the app calls in a compiled artifact.
+  public static let entrySymbol = "theseusArtifact"
   public static let kitName = "TheseusExtensionKit"
 
-  /// Folders whose Swift files are not the extension's own: its stored values, dependencies and build output.
-  private static let skippedFolders: Set = ["data", "node_modules", "build", "DerivedData", "Pods", "vendor", "dist"]
+  /// Folders whose Swift files are not the artifact's own: dependencies and build output.
+  private static let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods", "vendor", "dist"]
 
-  /// The folder's Swift files and those of its subfolders, sorted by path; hidden files, `data/`, dependencies and build output are
-  /// left out.
+  /// The folder's Swift files and those of its subfolders, sorted by path; hidden files, dependencies and build output are left out.
   public static func files(in folder: URL) -> [URL] {
     guard let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
 
@@ -60,8 +59,7 @@ public enum ExtensionSources {
     return found.sorted { $0.path < $1.path }
   }
 
-  /// The extension folders in one of the places extensions live, sorted by name. Every visible folder there is one; files beside them,
-  /// such as the app-wide folder's registry, are not.
+  /// The visible folders in `parent`, sorted by name. Files beside them, such as the library's registry, are left out.
   public static func folders(in parent: URL) -> [URL] {
     let found: [URL]
 
@@ -97,48 +95,16 @@ public enum ExtensionSources {
     }.joined(separator: "|")
   }
 
-  /// What a folder compiles to: an extension, whose `Main` declares contributions, or a native artifact, whose `Main` is its one view.
-  public enum Kind: Sendable {
-    case `extension`, artifact
+  /// The function the app calls in a compiled folder, which hands it the type of the artifact's `Main`.
+  public static let entrySource = """
+    import \(kitName)
 
-    /// The protocol `Main` conforms to.
-    public var entryProtocol: String {
-      switch self {
-      case .extension: "TheseusExtension"
-      case .artifact: "Artifact"
-      }
+    @MainActor @_cdecl("\(entrySymbol)")
+    public func \(entrySymbol)() -> UnsafeMutableRawPointer {
+      Unmanaged.passRetained(ArtifactBox(\(entryType).self)).toOpaque()
     }
-  }
 
-  /// The one tab of a native artifact, which runs as an extension with that tab only.
-  public static let artifactTab = "main"
-
-  /// The function the app calls in a compiled folder, which hands it the type of an extension's `Main`. A native artifact's `Main`
-  /// is wrapped in an extension with one Viewer tab, so the runner loads both kinds the same way.
-  public static func entrySource(_ kind: Kind) -> String {
-    let wrapper = """
-
-      struct ArtifactMain: TheseusExtension {
-        let name = ""
-
-        var body: some Contribution {
-          ViewerTab("", systemImage: "", id: "\(artifactTab)") { \(entryType)() }
-        }
-      }
-
-      """
-    let type = kind == .artifact ? "ArtifactMain" : entryType
-
-    return """
-      import \(kitName)
-      \(kind == .artifact ? wrapper : "")
-      @MainActor @_cdecl("\(entrySymbol)")
-      public func \(entrySymbol)() -> UnsafeMutableRawPointer {
-        Unmanaged.passRetained(ExtensionBox(\(type).self)).toOpaque()
-      }
-
-      """
-  }
+    """
 
   /// A module name no other build loaded in this launch has, so the types of two builds never share a name: the extension's id with
   /// everything but letters and digits made an underscore, and the build's number.
@@ -154,13 +120,13 @@ public enum ExtensionSources {
 
   /// The errors, warnings and notes in the compiler's output, in its order. A message about the entry file means the folder declares
   /// no `Main`, and says so.
-  public static func diagnostics(in output: String, entry: URL? = nil, kind: Kind = .extension) -> [CompilerDiagnostic] {
+  public static func diagnostics(in output: String, entry: URL? = nil) -> [CompilerDiagnostic] {
     output.split(separator: "\n").compactMap { line -> CompilerDiagnostic? in
       if let match = line.firstMatch(of: /^(\/.+?):(\d+):\d+: (error|warning|note): (.*)$/), let severity = CompilerDiagnostic.Severity(rawValue: String(match.3)) {
         let file = URL(filePath: String(match.1))
 
         if let entry, file.standardizedFileURL == entry.standardizedFileURL {
-          return severity == .error ? CompilerDiagnostic(severity: .error, message: "No file declares struct \(entryType): \(kind.entryProtocol).") : nil
+          return severity == .error ? CompilerDiagnostic(severity: .error, message: "No file declares struct \(entryType): Artifact.") : nil
         }
 
         return CompilerDiagnostic(file: file, line: Int(match.2), severity: severity, message: String(match.4))

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The app-wide extensions and those of every open project, each with whether it is on. Approve and Reveal in Finder act on the
+/// The library's native artifacts and those every open project has loaded, each with whether it is on. Reveal in Finder acts on the
 /// selected one.
 struct ExtensionsPane: View {
   let loader: ExtensionLoader
@@ -16,10 +16,9 @@ struct ExtensionsPane: View {
 
       Table(entries, selection: $selection) {
         TableColumn(String(localized: .extensionColumnOn)) { entry in
-          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.needsApproval, .off, .crashed].contains(entry.state) }, set: { loader.setEnabled($0, entry.folder) }))
+          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed].contains(entry.state) }, set: { loader.setEnabled($0, entry.folder) }))
             .toggleStyle(.checkbox)
             .labelsHidden()
-            .disabled(entry.state == .needsApproval)
         }
         .width(28)
 
@@ -39,16 +38,11 @@ struct ExtensionsPane: View {
       }
       .contextMenu(forSelectionType: ExtensionEntry.ID.self) { ids in
         if let entry = entries.first(where: { ids.contains($0.id) }) {
-          Button(String(localized: .extensionApproveCommand)) { approve(entry) }
-            .disabled(entry.state != .needsApproval)
           Button(String(localized: .changesReveal)) { NSWorkspace.shared.activateFileViewerSelecting([entry.folder]) }
         }
       }
 
       HStack {
-        Button(String(localized: .extensionApproveCommand)) { selected.map(approve) }
-          .disabled(selected?.state != .needsApproval)
-
         Spacer()
 
         Button(String(localized: .changesReveal)) { selected.map { NSWorkspace.shared.activateFileViewerSelecting([$0.folder]) } }
@@ -57,18 +51,5 @@ struct ExtensionsPane: View {
     }
     .padding(20)
     .frame(width: 560, height: 340)
-  }
-
-  /// The sheet goes on the Settings window, which is key while its buttons are clicked.
-  private func approve(_ entry: ExtensionEntry) {
-    guard let window = NSApp.keyWindow else { return }
-
-    Task {
-      do {
-        _ = try await loader.askToApprove(entry.folder, on: window)
-      } catch {
-        showError(error, as: "Extension Approval Failed", on: window)
-      }
-    }
   }
 }

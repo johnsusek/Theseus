@@ -1,29 +1,41 @@
 import Foundation
 
-/// What the user decided about each extension folder, by path. It lives outside projects, so a cloned repo cannot approve itself.
+/// What Theseus knows of each native artifact folder that has loaded, by path: whether it is on, and what it last declared. It lives
+/// outside projects, so a cloned repo cannot edit it.
 public struct ExtensionRegistry: Codable, Equatable, Sendable {
   public struct Entry: Codable, Equatable, Sendable {
-    public var approvedAt: Date
     public var enabled = true
-    /// Set when the extension crashed the runner, which also turns it off.
+    /// Set when the artifact crashed the runner, which also turns it off.
     public var crashed = false
-    /// `Main.name` from the last build that loaded, for lists and notices while the extension is not running.
-    public var name: String?
+    /// The sidebar lists the last build that loaded declared, so a window shows their segments before the artifact builds again.
+    public var lists: [Mount] = []
 
-    public init(approvedAt: Date, enabled: Bool = true, crashed: Bool = false, name: String? = nil) {
-      self.approvedAt = approvedAt
+    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = []) {
       self.enabled = enabled
       self.crashed = crashed
-      self.name = name
+      self.lists = lists
     }
   }
 
-  public var extensions: [String: Entry] = [:]
+  /// A Viewer tab or sidebar list as a build declared it.
+  public struct Mount: Codable, Hashable, Sendable {
+    public var id: String
+    public var title: String
+    public var systemImage: String
 
-  public init(extensions: [String: Entry] = [:]) { self.extensions = extensions }
+    public init(id: String, title: String, systemImage: String) {
+      self.id = id
+      self.title = title
+      self.systemImage = systemImage
+    }
+  }
+
+  public var artifacts: [String: Entry] = [:]
+
+  public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }
 
   public func approval(of folder: URL) -> ExtensionApproval {
-    guard let entry = extensions[folder.standardizedFileURL.path] else { return .needsApproval }
+    guard let entry = artifacts[folder.standardizedFileURL.path] else { return .on }
 
     if entry.crashed { return .crashed }
 
@@ -31,12 +43,12 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
   }
 }
 
-/// Whether an extension may build and load.
+/// Whether a native artifact may build and load.
 public enum ExtensionApproval: Equatable, Sendable {
-  case needsApproval, off, crashed, on
+  case off, crashed, on
 }
 
-/// The registry's file in the app-wide extensions folder.
+/// The registry's file in the library folder.
 public struct ExtensionStore: Sendable {
   public let folder: URL
 

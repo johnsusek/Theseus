@@ -1,25 +1,36 @@
 import Foundation
 import SwiftUI
 
-/// What a native artifact declares in the one type named `Main`: the view its Viewer tab shows. The folder's `artifact.json`
-/// names it.
+/// What a native artifact declares in the one type named `Main`: the places its views show. The folder's `artifact.json` names it.
 ///
 /// ```swift
 /// struct Main: Artifact {
-///   @ArtifactFile("notes") var notes: [String] = []
-///
-///   var body: some View {
-///     List(notes, id: \.self) { Text($0) }
+///   var body: some Contribution {
+///     ViewerTab(systemImage: "basket") { PantryView() }
+///     SidebarList("Pantry", systemImage: "basket") { PantryList() }
 ///   }
 /// }
 /// ```
-public protocol Artifact: View {
+@MainActor
+public protocol Artifact {
+  associatedtype Body: Contribution
+
   init()
+
+  @ContributionBuilder var body: Body { get }
 }
 
-/// A value kept in a JSON file at the top of a native artifact's folder, such as `notes.json`. Setting it writes the file, and an edit
-/// to the file from outside, by Claude or anyone, updates every view that reads it. A missing file, or one that does not decode as
-/// `Value`, reads as the initial value.
+/// What a compiled artifact hands Theseus: the type of its `Main`. Theseus writes the function that returns it, so an artifact never
+/// makes one itself.
+public final class ArtifactBox {
+  public let type: any Artifact.Type
+
+  public init(_ type: any Artifact.Type) { self.type = type }
+}
+
+/// A value kept in a JSON file at the top of the artifact's folder, such as `notes.json`. Setting it writes the file, and an edit to the
+/// file from outside, by Claude or anyone, updates every view that reads it. A missing file, or one that does not decode as `Value`,
+/// reads as the initial value.
 @MainActor @propertyWrapper
 public struct ArtifactFile<Value: Codable>: DynamicProperty {
   @Environment(\.theseus) private var theseus

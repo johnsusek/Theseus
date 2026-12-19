@@ -41,7 +41,6 @@ struct RunnerContents: Codable, Equatable, Sendable {
     var systemImage: String
   }
 
-  var name: String
   var tabs: [Item]
   var lists: [Item]
   /// The Mach-O UUID of the build's image, which crash reports name images by.

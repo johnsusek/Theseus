@@ -1,16 +1,16 @@
 import AppKit
 import TheseusCore
 
-/// The sidebar lists of extensions in a project window: each list's runner scene filling the list area. A list keeps its page while the
-/// window is open, so its state lasts across picks, but only the shown page's view is in the window, since a hidden scene still takes
-/// the clicks meant for the one in front.
+/// The sidebar lists of native artifacts in a project window: each list's runner scene filling the list area. A list keeps its page
+/// while the window is open, so its state lasts across picks, but only the shown page's view is in the window, since a hidden scene
+/// still takes the clicks meant for the one in front.
 @MainActor
 final class ExtensionSidebar: NSViewController {
   weak var window: ProjectWindowController?
-  private var pages: [ExtensionAddress: ExtensionPage] = [:]
+  private var pages: [MountAddress: ExtensionPage] = [:]
   private(set) var shown: ExtensionPage?
   /// The list's build no longer declares it.
-  var onGone: (ExtensionAddress) -> Void = { _ in }
+  var onGone: (MountAddress) -> Void = { _ in }
   private static var made = 0
 
   var loaded: [ExtensionPage] { pages.values.sorted { $0.id < $1.id } }
@@ -19,10 +19,10 @@ final class ExtensionSidebar: NSViewController {
 
   func page(withId id: String) -> ExtensionPage? { pages.values.first { $0.id == id } }
 
-  func page(for address: ExtensionAddress) -> ExtensionPage? { pages[address] }
+  func page(for address: MountAddress) -> ExtensionPage? { pages[address] }
 
-  /// Shows the list at `address`, loading its extension when the list has no page yet.
-  func show(_ address: ExtensionAddress) {
+  /// Shows the list at `address`, loading its artifact when the list has no page yet.
+  func show(_ address: MountAddress) {
     loadViewIfNeeded()
     guard let page = pages[address] ?? make(address) else { return }
     guard page !== shown else { return }
@@ -46,7 +46,7 @@ final class ExtensionSidebar: NSViewController {
   }
 
   /// Lets go of the pages of lists that are not in `addresses`.
-  func keep(_ addresses: Set<ExtensionAddress>) {
+  func keep(_ addresses: Set<MountAddress>) {
     for (address, page) in pages where !addresses.contains(address) {
       if page === shown { hide() }
 
@@ -55,12 +55,14 @@ final class ExtensionSidebar: NSViewController {
     }
   }
 
-  private func make(_ address: ExtensionAddress) -> ExtensionPage? {
+  private func make(_ address: MountAddress) -> ExtensionPage? {
     guard let window else { return nil }
 
     let loader = window.app.extensionLoader
-    let loaded = loader.load(ExtensionLoader.folder(for: address, in: window.project))
-    let list = address.tab
+    guard let folder = loader.folder(for: address) else { return nil }
+
+    let loaded = loader.load(folder)
+    let list = address.mount
     Self.made += 1
     let page = ExtensionPage(id: "sidebar-\(Self.made)", itemId: address.url.absoluteString, loaded: loaded, surface: .list, item: list, url: address.url.appending(queryItems: [URLQueryItem(name: "surface", value: "list")]), loader: loader) { [weak window] in window }
 

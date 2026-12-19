@@ -1,9 +1,14 @@
 import Foundation
 
-/// The artifact folders opened so far, kept across launches so an `artifact://` address finds its folder again.
+/// The artifact folders opened so far, kept across launches so an `artifact://` or `mount://` address finds its folder again, and the
+/// library of artifacts every project sees.
 @MainActor
 public final class LocalArtifacts {
   private let defaultsKey = "localArtifactFolders"
+
+  /// The artifacts that belong to the user rather than one project, each in `<id>/app/`. Theseus keeps its records of artifacts here
+  /// too, outside every project.
+  public static let library = URL.applicationSupportDirectory.appending(path: "Theseus/Apps", directoryHint: .isDirectory)
 
   private var folders: [String] {
     get { UserDefaults.standard.stringArray(forKey: defaultsKey) ?? [] }
@@ -20,10 +25,17 @@ public final class LocalArtifacts {
     return artifact
   }
 
-  /// The registered folder an address's host names.
-  public func folder(id: String) -> URL? { registered.first { LocalArtifact.id(for: $0) == id } }
+  /// The folder an address's artifact id names: a registered one, or one in the library.
+  public func folder(id: String) -> URL? { (registered + Self.libraryFolders()).first { LocalArtifact.id(for: $0) == id } }
 
   public var registered: [URL] { folders.map { URL(filePath: $0, directoryHint: .isDirectory) } }
+
+  /// The library's artifact folders, sorted by their entry's name.
+  public static func libraryFolders() -> [URL] {
+    ExtensionSources.folders(in: library).map { $0.appending(path: "app", directoryHint: .isDirectory).standardizedFileURL }.filter { FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: $0).path) }
+  }
+
+  public static func isInLibrary(_ folder: URL) -> Bool { folder.standardizedFileURL.path.hasPrefix(library.standardizedFileURL.path + "/") }
 
   public init() {}
 }

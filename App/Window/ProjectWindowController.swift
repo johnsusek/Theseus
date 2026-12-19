@@ -192,13 +192,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     keepCurrent(self) { controller in controller.split.container?.skills.follow(controller.workspaceProject?.sessions.compactMap(\.live) ?? []) }
     container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
-    container.artifacts.onSelectTab = { [unowned self] tab in current?.viewer.show(tab.address, title: tab.title) }
     // Observation re-runs can call these after the window closes, so they hold the controller weakly.
-    container.artifacts.extensionTabs = { [weak self] in
-      guard let self else { return [] }
-
-      return app.extensionLoader.viewerTabs(in: self)
-    }
+    container.artifacts.library = { [weak self] in self?.app.extensionLoader.libraryArtifacts ?? [] }
     container.extensionLists.window = self
     container.extensionLists.onGone = { [weak container] address in container?.listGone(address) }
     container.listEntries = { [weak self] in
@@ -762,10 +757,21 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     showArtifact(folder)
   }
 
-  /// Registers the artifact so its address resolves, then shows its page.
+  /// Registers the artifact so its address resolves, then shows its page, or a native artifact's first tab or list.
   func showArtifact(_ folder: URL) {
+    guard let current else { return }
+
     do {
-      current?.showInViewer(.page(try app.localArtifacts.open(folder).url.absoluteString))
+      let artifact = try app.localArtifacts.open(folder)
+      guard artifact.isNative else { return current.showInViewer(.page(artifact.url.absoluteString)) }
+
+      Task {
+        do {
+          try await current.showNative(artifact.folder)
+        } catch {
+          log.error("Showing \(folder.path, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+        }
+      }
     } catch {
       presentError(error)
     }

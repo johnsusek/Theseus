@@ -2,9 +2,9 @@ import AppKit
 import ExtensionKit
 import TheseusCore
 
-/// An extension's Viewer tab or sidebar list, or a native artifact's tab: a scene of the runner showing the view from the newest build
-/// loaded there. The view's code runs in the runner, so a new build replaces it there with no step here. Claude's browser tools call
-/// it a tab, as they do a web page.
+/// A native artifact's Viewer tab or sidebar list: a scene of the runner showing the view from the newest build loaded there. The
+/// view's code runs in the runner, so a new build replaces it there with no step here. Claude's browser tools call it a tab, as they do
+/// a web page.
 @MainActor
 final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   let id: String
@@ -12,9 +12,9 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   var lastUsed = 0
   let loaded: LoadedExtension
   let surface: RunnerScene.Surface
-  /// The tab's or list's id.
+  /// The tab's or list's id; empty for the artifact's first tab.
   let item: String
-  /// The tab's address: `extension://` for an extension, `artifact://` for a native artifact.
+  /// The tab's or list's `mount://` address.
   let url: URL
   let view: ExtensionPageView
   let loader: ExtensionLoader
@@ -22,11 +22,11 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   private let window: () -> ProjectWindowController?
   /// The scene the host shows or is starting, nil when it shows none.
   private(set) var scene: RunnerScene?
-  /// The name its place gives it, such as a native artifact's manifest name; nil leaves the extension's name.
+  /// The name its place gives it, such as a list's title; nil or empty leaves the artifact's name.
   var label: () -> String? = { nil }
   /// The newest build no longer declares the tab or list.
   var onGone: () -> Void = {}
-  var title: String { label().flatMap { $0.isEmpty ? nil : $0 } ?? loaded.contents?.name ?? loaded.id }
+  var title: String { label().flatMap { $0.isEmpty ? nil : $0 } ?? loaded.name }
 
   init(id: String, itemId: String, loaded: LoadedExtension, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ExtensionLoader, window: @escaping () -> ProjectWindowController?) {
     self.id = id
@@ -45,7 +45,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     view.onRestart = { [weak loaded, weak loader] in
       guard let loaded, let loader else { return }
 
-      if loaded.build.kind == .artifact { loader.restartArtifact(loaded.folder) }
+      if loader.approval(of: loaded.folder) == .crashed { loader.setEnabled(true, loaded.folder) }
       if loader.runnerStopped { loader.retryRunner() }
     }
     loaded.observe(self) { [weak self] in self?.refresh() }
@@ -62,18 +62,18 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
   /// Shows what the newest build makes of this tab or list, or why it cannot. A build that no longer declares it calls `onGone`.
   private func refresh() {
-    let state: ExtensionEntry.State? = switch loader.approval(of: loaded.folder) {
-    case .needsApproval: .needsApproval
-    case .off: .off
-    case .crashed: .crashed
-    case .on: nil
-    }
-
-    // An extension that is not on shows no scene, so none of its code runs for the tab. A native artifact is only ever off for a crash.
-    if let state {
+    // An artifact that is not on shows no scene, so none of its code runs for the tab. A crashed one offers Restart.
+    switch loader.approval(of: loaded.folder) {
+    case .off:
       show(nil)
-      view.status = loaded.build.kind == .artifact ? .crashed(detail: loaded.folder.path) : .stopped(title: state.title, detail: loader.registryNotice ?? loaded.folder.path)
+      view.status = .stopped(title: ExtensionEntry.State.off.title, detail: loader.registryNotice ?? loaded.folder.path)
       return
+    case .crashed:
+      show(nil)
+      view.status = .crashed(detail: loaded.folder.path)
+      return
+    case .on:
+      break
     }
 
     if loader.runnerStopped {
@@ -100,7 +100,8 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
       return show(nil)
     }
 
-    guard (surface == .tab ? contents.tabs : contents.lists).contains(where: { $0.id == item }) else {
+    let mounts = surface == .tab ? contents.tabs : contents.lists
+    guard let mount = surface == .tab && item.isEmpty ? mounts.first : mounts.first(where: { $0.id == item }) else {
       // The page is in the middle of announcing to its observers.
       Task { [weak self] in self?.onGone() }
       return
@@ -108,7 +109,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
-    show(RunnerScene(folder: loaded.folder.path, surface: surface, item: item, window: loader.windowId(for: window)))
+    show(RunnerScene(folder: loaded.folder.path, surface: surface, item: mount.id, window: loader.windowId(for: window)))
   }
 
   /// Points the host at a scene. ExtensionKit takes a new configuration only outside its own callbacks, so it waits a turn.

@@ -27,7 +27,8 @@ public struct LocalArtifact: Equatable, Sendable {
 
   /// A hash of the folder's path, so each artifact is its own origin and keeps its address across launches.
   public var id: String { Self.id(for: folder) }
-  public var url: URL { URL(string: "\(Self.scheme)://\(id)/")! }
+  /// A web artifact's `artifact://` page, or a native artifact's first tab.
+  public var url: URL { isNative ? MountAddress(artifact: id).url : URL(string: "\(Self.scheme)://\(id)/")! }
 
   public static func id(for folder: URL) -> String { SHA256.hash(data: Data(folder.standardizedFileURL.path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() }
 

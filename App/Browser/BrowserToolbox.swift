@@ -86,8 +86,8 @@ final class BrowserToolbox {
     case .browserBatch:
       return try await batch(input["actions"]?.array ?? [])
     case .tabsContext:
-      let extensions = viewer.extensionPages.loaded.map { "\($0.id)\($0 === viewer.shownExtension ? " (in front)" : "")  \($0.title)  \($0.url.absoluteString) (\($0.loaded.noun))" }
-      let lists = (sidebar?.loaded ?? []).map { "\($0.id)\($0 === sidebar?.shown ? " (in the sidebar)" : "")  \($0.title)  \($0.url.absoluteString) (extension sidebar list)" }
+      let extensions = viewer.extensionPages.loaded.map { "\($0.id)\($0 === viewer.shownExtension ? " (in front)" : "")  \($0.title)  \($0.url.absoluteString) (native artifact tab)" }
+      let lists = (sidebar?.loaded ?? []).map { "\($0.id)\($0 === sidebar?.shown ? " (in the sidebar)" : "")  \($0.title)  \($0.url.absoluteString) (native artifact sidebar list)" }
       let lines = viewer.livePages.loaded.map { "\($0.id)\($0 === viewer.shownPage ? " (in front)" : "")  \($0.title)  \($0.url?.absoluteString ?? "")" } + extensions + lists
       return HostToolResult("The Viewer is \(viewer.isVisible ? "on screen" : "hidden").\n" + (lines.isEmpty ? "No tabs." : "tabId  title  address\n" + lines.joined(separator: "\n")))
     case .tabsCreate:
@@ -99,7 +99,7 @@ final class BrowserToolbox {
 
       return HostToolResult("Opened tab \(tab.id). " + (try await load(address, in: tab, viewer: viewer)))
     case .tabsSelect:
-      if let id = tabId, let address = sidebar?.page(withId: id).flatMap({ ExtensionAddress($0.itemId) }) {
+      if let id = tabId, let address = sidebar?.page(withId: id).flatMap({ MountAddress($0.itemId) }) {
         conversation.host.split.showSidebar(.extensionList(address))
         return "Sidebar list \(id) is showing."
       }

@@ -16,14 +16,14 @@ import Testing
     return folder
   }
 
-  private let main = "import TheseusExtensionKit\n\nstruct Main: TheseusExtension {\n  init() {}\n}\n"
+  private let main = "import TheseusExtensionKit\n\nstruct Main: Artifact {\n  init() {}\n}\n"
 
-  @Test func sourcesIncludeSubfoldersInPathOrderButNotData() throws {
-    let folder = try folder(["Main.swift": main, "Shared/Row.swift": "", "Shared/Deep/Cell.swift": "", "data/Old.swift": "", "build/Old.swift": "", "README.md": ""])
+  @Test func sourcesIncludeSubfoldersInPathOrderButNotBuildOutput() throws {
+    let folder = try folder(["Main.swift": main, "Shared/Row.swift": "", "Shared/Deep/Cell.swift": "", "data/Kept.swift": "", "build/Old.swift": "", "README.md": ""])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let root = folder.standardizedFileURL.path
-    #expect(ExtensionSources.files(in: folder).map { String($0.path.dropFirst(root.count + 1)) } == ["Main.swift", "Shared/Deep/Cell.swift", "Shared/Row.swift"])
+    #expect(ExtensionSources.files(in: folder).map { String($0.path.dropFirst(root.count + 1)) } == ["Main.swift", "Shared/Deep/Cell.swift", "Shared/Row.swift", "data/Kept.swift"])
   }
 
   @Test func theStampChangesWithAFile() throws {
@@ -41,24 +41,29 @@ import Testing
     #expect(ExtensionSources.moduleName(id: "Café 2", generation: 12) == "Ext_Caf__2_12")
   }
 
-  @Test func addressesNameTheExtensionAndItsTab() throws {
-    let address = ExtensionAddress(scope: .app, id: "serving scaler", tab: "Scaler Tab")
+  @Test func addressesNameTheArtifactAndItsMount() throws {
+    let address = MountAddress(artifact: "0a1b2c3d", mount: "Scaler Tab")
 
-    #expect(address.url.absoluteString == "extension://app/serving%20scaler/Scaler%20Tab")
-    #expect(ExtensionAddress(address.url.absoluteString) == address)
-    #expect(ExtensionAddress("artifact://abc/") == nil)
-    #expect(ViewerItems.pageId(address.url) == "page:extension://app/serving%20scaler/Scaler%20Tab")
-    #expect(ViewerItems.pageId(ExtensionAddress(scope: .app, id: "serving scaler", tab: "Other").url) != ViewerItems.pageId(address.url))
+    #expect(address.url.absoluteString == "mount://0a1b2c3d/Scaler%20Tab")
+    #expect(MountAddress(address.url.absoluteString) == address)
+    #expect(MountAddress("artifact://0a1b2c3d/") == nil)
+    #expect(MountAddress("mount://not-hex/tab") == nil)
+    #expect(ViewerItems.pageId(address.url) == "page:mount://0a1b2c3d/Scaler%20Tab")
+    #expect(ViewerItems.pageId(MountAddress(artifact: "0a1b2c3d", mount: "Other").url) != ViewerItems.pageId(address.url))
   }
 
-  @Test func equalExtensionFolderNamesKeepDistinctAddresses() {
-    for tab in ["notes", "a/b%2F"] {
-      let app = ExtensionAddress(scope: .app, id: "tools", tab: tab)
-      let project = ExtensionAddress(scope: .project, id: "tools", tab: tab)
-      #expect(ViewerItems.pageId(app.url) != ViewerItems.pageId(project.url))
-      #expect(ExtensionAddress(app.url.absoluteString) == app)
-      #expect(ExtensionAddress(project.url.absoluteString) == project)
-    }
+  @Test(arguments: ["", "notes", "a/b%2F"])
+  func mountAddressesDecodeOnce(mount: String) {
+    let address = MountAddress(artifact: "ff00", mount: mount)
+    #expect(MountAddress(address.url.absoluteString) == address)
+  }
+
+  @Test func aNativeArtifactOpensAtItsFirstTab() throws {
+    let folder = try folder(["Main.swift": main, "artifact.json": "{\"name\": \"Board\"}"])
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let artifact = try LocalArtifact.read(folder)
+    #expect(MountAddress(artifact.url.absoluteString) == MountAddress(artifact: artifact.id))
   }
 
   @Test(arguments: ["plain", "foo%2Fbar", "90%", "foo/bar"])
@@ -77,12 +82,13 @@ import Testing
     let added = folder.appending(path: "added")
     let before = try Data(contentsOf: store.registryFile)
 
-    #expect(!decisions.edit { $0.extensions[added.path] = .init(approvedAt: .now) })
+    #expect(decisions.approval(of: added) == .off)
+    #expect(!decisions.edit { $0.artifacts[added.path] = .init() })
     #expect(decisions.notice != nil)
     #expect(try Data(contentsOf: store.registryFile) == before)
 
-    try store.writeRegistry(ExtensionRegistry(extensions: [existing.path: .init(approvedAt: .now, enabled: false, crashed: true)]))
-    #expect(decisions.edit { $0.extensions[added.path] = .init(approvedAt: .now) })
+    try store.writeRegistry(ExtensionRegistry(artifacts: [existing.path: .init(enabled: false, crashed: true)]))
+    #expect(decisions.edit { $0.artifacts[added.path] = .init() })
     #expect(decisions.notice == nil)
     #expect(try store.readRegistry().approval(of: existing) == .crashed)
     #expect(try store.readRegistry().approval(of: added) == .on)
@@ -97,7 +103,7 @@ import Testing
 
     let store = ExtensionStore(folder: folder)
     let extensionFolder = folder.appending(path: "first")
-    try store.writeRegistry(.init(extensions: [extensionFolder.path: .init(approvedAt: .now)]))
+    try store.writeRegistry(.init(artifacts: [extensionFolder.path: .init()]))
     let decisions = ExtensionDecisions(store: store)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
@@ -127,7 +133,7 @@ import Testing
   }
 
   @Test func aFolderWithoutAPageOrSwiftIsNoArtifact() throws {
-    let folder = try folder(["README.md": "", "data/Old.swift": ""])
+    let folder = try folder(["README.md": "", "build/Old.swift": ""])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     #expect(throws: ToolFailure.self) { try LocalArtifact.adopt(folder) }
@@ -148,31 +154,22 @@ import Testing
     #expect(ExtensionSources.diagnostics(in: output, entry: entry) == [
       CompilerDiagnostic(file: URL(filePath: "/ext/Main.swift"), line: 12, severity: .error, message: "cannot convert value of type 'String' to specified type 'Int'"),
       CompilerDiagnostic(file: URL(filePath: "/ext/Shared/Row.swift"), line: 3, severity: .warning, message: "variable 'count' was never mutated"),
-      CompilerDiagnostic(severity: .error, message: "No file declares struct Main: TheseusExtension."),
+      CompilerDiagnostic(severity: .error, message: "No file declares struct Main: Artifact."),
       CompilerDiagnostic(severity: .error, message: "link command failed with exit code 1")
     ])
   }
 
-  @Test func anArtifactEntryWrapsMainInOneTab() {
-    let entry = URL(filePath: "/cache/ExtensionEntry.swift")
-    let source = ExtensionSources.entrySource(.artifact)
-
-    #expect(source.contains("ViewerTab(\"\", systemImage: \"\", id: \"main\") { Main() }"))
-    #expect(source.contains("ExtensionBox(ArtifactMain.self)"))
-    #expect(ExtensionSources.entrySource(.extension).contains("ExtensionBox(Main.self)"))
-    #expect(ExtensionSources.diagnostics(in: "/cache/ExtensionEntry.swift:8:5: error: cannot find 'Main' in scope", entry: entry, kind: .artifact) == [
-      CompilerDiagnostic(severity: .error, message: "No file declares struct Main: Artifact.")
-    ])
+  @Test func theEntryHandsOverMain() {
+    #expect(ExtensionSources.entrySource.contains("ArtifactBox(Main.self)"))
   }
 
   @Test func artifactBuildsAreKeptApartByFolder() {
     let builds = ExtensionBuilds(sdk: ExtensionSDK(modules: URL(filePath: "/sdk"), frameworks: URL(filePath: "/fw")), directory: FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-ids-\(UUID().uuidString)"))
-    let one = builds.build(for: URL(filePath: "/a/board"), kind: .artifact)
-    let two = builds.build(for: URL(filePath: "/b/board"), kind: .artifact)
+    let one = builds.build(for: URL(filePath: "/a/board"))
+    let two = builds.build(for: URL(filePath: "/b/board"))
 
     #expect(one.id != two.id)
-    #expect(one.id == "artifact-" + LocalArtifact.id(for: URL(filePath: "/a/board")))
-    #expect(builds.build(for: URL(filePath: "/c/board")).id == "board")
+    #expect(one.id == LocalArtifact.id(for: URL(filePath: "/a/board")))
   }
 
   /// A stand-in for the kit the app embeds: its module where the compiler looks for it, and its binary as a framework to link.
@@ -182,10 +179,10 @@ import Testing
     let framework = frameworks.appending(path: "TheseusExtensionKit.framework", directoryHint: .isDirectory)
     let source = root.appending(path: "Kit.swift")
     let kit = """
-      @MainActor public protocol TheseusExtension { init() }
+      @MainActor public protocol Artifact { init() }
 
-      public final class ExtensionBox {
-        public init(_ type: any TheseusExtension.Type) {}
+      public final class ArtifactBox {
+        public init(_ type: any Artifact.Type) {}
       }
 
       """

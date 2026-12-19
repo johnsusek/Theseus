@@ -4907,6 +4907,17 @@
         }
       }
     },
+    "sidebar.library": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library"
+          }
+        }
+      }
+    },
     "sidebar.artifacts": {
       "extractionState": "manual",
       "localizations": {
@@ -5017,50 +5028,6 @@
         }
       }
     },
-    "extension.approve.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Load the extension “%(name)@”?"
-          }
-        }
-      }
-    },
-    "extension.approve.text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Its code runs in a sandbox, without access to your files or the network."
-          }
-        }
-      }
-    },
-    "extension.approve.confirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Load"
-          }
-        }
-      }
-    },
-    "extension.approve.command": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Approve…"
-          }
-        }
-      }
-    },
     "extension.crashed.notice": {
       "extractionState": "manual",
       "localizations": {
@@ -5090,17 +5057,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Off"
-          }
-        }
-      }
-    },
-    "extension.state.needsApproval": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Needs Approval"
           }
         }
       }

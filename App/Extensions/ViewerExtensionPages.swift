@@ -15,28 +15,19 @@ final class ViewerExtensionPages {
   func page(withId id: String) -> ExtensionPage? { pages.page(withId: id) }
   func drive(_ page: ExtensionPage) { pages.drive(page) }
 
-  /// Makes the item's tab the most recent, loading its extension when the tab has no page.
-  func activate(_ item: ViewerItem, address: ExtensionAddress) {
+  /// Makes the item's tab the most recent, loading its artifact when the tab has no page. An address whose artifact Theseus cannot
+  /// find leaves the tab empty.
+  func activate(_ item: ViewerItem, address: MountAddress) {
     if let page = pages.mostRecent(for: item.id) { return pages.use(page) }
 
-    let folder = ExtensionLoader.folder(for: address, in: viewer.conversation.project)
+    let loader = viewer.conversation.app.extensionLoader
+    guard let folder = loader.folder(for: address) else { return log.error("No artifact has the id in \(address.url.absoluteString, privacy: .public)") }
 
-    open(item, loaded: viewer.conversation.app.extensionLoader.load(folder), tab: address.tab, url: address.url)
-  }
-
-  /// Makes a native artifact's tab the most recent, loading the artifact when the tab has no page.
-  func activate(_ item: ViewerItem, artifact: LocalArtifact) {
-    if let page = pages.mostRecent(for: item.id) { return pages.use(page) }
-
-    open(item, loaded: viewer.conversation.app.extensionLoader.loadArtifact(artifact.folder), tab: ExtensionSources.artifactTab, url: artifact.url)
-  }
-
-  private func open(_ item: ViewerItem, loaded: LoadedExtension, tab: String, url: URL) {
     _ = pages.open({ id in
       viewer.prepareToShowPage()
       let conversation = viewer.conversation
-      // Web tabs count from 1 too, and a tool names a tab of either kind by its id.
-      let page = ExtensionPage(id: "extension-\(id)", itemId: item.id, loaded: loaded, item: tab, url: url, loader: conversation.app.extensionLoader) { [weak conversation] in conversation?.host }
+      // Web tabs count from 1 too, and a tool names a tab of either kind by its id. An empty mount is the artifact's first tab.
+      let page = ExtensionPage(id: "extension-\(id)", itemId: item.id, loaded: loader.load(folder), item: address.mount, url: address.url, loader: loader) { [weak conversation] in conversation?.host }
       let itemId = item.id
 
       page.label = { [weak viewer] in viewer?.item(itemId)?.label }

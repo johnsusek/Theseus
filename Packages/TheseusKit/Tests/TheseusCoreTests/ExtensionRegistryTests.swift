@@ -6,18 +6,15 @@ import Testing
   private func temporaryFolder() -> URL { FileManager.default.temporaryDirectory.appending(path: "ExtensionRegistryTests-\(UUID().uuidString)", directoryHint: .isDirectory) }
 
   @Test func approvalFollowsTheEntry() {
-    let folder = URL(filePath: "/tmp/project/.claude/extensions/tip-calc", directoryHint: .isDirectory)
+    let folder = URL(filePath: "/tmp/project/artifacts/tip-calc", directoryHint: .isDirectory)
     var registry = ExtensionRegistry()
 
-    #expect(registry.approval(of: folder) == .needsApproval)
-
-    registry.extensions[folder.path] = ExtensionRegistry.Entry(approvedAt: .now)
     #expect(registry.approval(of: folder) == .on)
 
-    registry.extensions[folder.path]?.enabled = false
+    registry.artifacts[folder.path] = ExtensionRegistry.Entry(enabled: false)
     #expect(registry.approval(of: folder) == .off)
 
-    registry.extensions[folder.path]?.crashed = true
+    registry.artifacts[folder.path]?.crashed = true
     #expect(registry.approval(of: folder) == .crashed)
   }
 
@@ -27,7 +24,7 @@ import Testing
 
     #expect(try store.readRegistry() == ExtensionRegistry())
 
-    let registry = ExtensionRegistry(extensions: ["/a/b": ExtensionRegistry.Entry(approvedAt: Date(timeIntervalSince1970: 1_800_000_000), name: "Tip Calc")])
+    let registry = ExtensionRegistry(artifacts: ["/a/b": ExtensionRegistry.Entry(lists: [.init(id: "Bills", title: "Bills", systemImage: "list.bullet")])])
 
     try store.writeRegistry(registry)
     #expect(try store.readRegistry() == registry)
@@ -82,7 +79,7 @@ import Testing
     #expect(CrashReport.newest(in: folder, process: "Theseus", since: since) == "newer")
   }
 
-  @Test func extensionFoldersAreTheVisibleFolders() throws {
+  @Test func libraryEntriesAreTheVisibleFolders() throws {
     let parent = temporaryFolder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: parent) } }
 

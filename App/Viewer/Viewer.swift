@@ -251,7 +251,7 @@ final class Viewer: NSObject {
     guard let item = item(id) else { return TabItem(id: id, title: String(localized: .viewerUntitled), icon: .symbol("globe"), isPinned: pinned) }
 
     let buttons = supportsReload(item) ? [TabButton(id: "reload", symbol: "arrow.clockwise", label: String(localized: .viewerTabReload))] : []
-    let isPluggedIn = ExtensionAddress(item.address) != nil || ModAddress(item.address) != nil
+    let isPluggedIn = MountAddress(item.address) != nil || ModAddress(item.address) != nil
     let icon: TabItem.Icon = item.kind == .file ? .image(NSWorkspace.shared.icon(forFile: item.address)) : .symbol(isPluggedIn ? "puzzlepiece.extension" : "globe")
 
     return TabItem(id: id, title: title(of: item), icon: icon, toolTip: item.address, fieldText: item.address, buttons: buttons, isPinned: pinned)
@@ -394,18 +394,6 @@ final class Viewer: NSObject {
     refresh()
   }
 
-  /// The native artifact an `artifact://` address names, nil for a web artifact or any other address.
-  private func nativeArtifact(_ address: String) -> LocalArtifact? {
-    guard let url = URL(string: address), url.scheme == LocalArtifact.scheme, let folder = url.host().flatMap(conversation.app.localArtifacts.folder(id:)), LocalArtifact.isNative(folder) else { return nil }
-
-    do {
-      return try LocalArtifact.read(folder)
-    } catch {
-      log.error("Native artifact \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
-
   // MARK: Tabs
 
   /// Selects a tab, opening one when the item has none, loads its page when that has gone cold, and selects its file in the files
@@ -439,13 +427,11 @@ final class Viewer: NSObject {
     if tabs.contains(id) { tabs.group.select(id) } else { tabs.open(tabItem(id)) }
 
     if item.kind == .page {
-      if let address = ExtensionAddress(item.address) {
+      if let address = MountAddress(item.address) {
         extensionPages.activate(item, address: address)
       } else if let address = ModAddress(item.address) {
         modPages.activate(item, address: address)
-      } else if let artifact = nativeArtifact(item.address) {
-        extensionPages.activate(item, artifact: artifact)
-      } else if URL(string: item.address)?.scheme != ExtensionAddress.scheme {
+      } else if URL(string: item.address)?.scheme != MountAddress.scheme {
         livePages.activate(item)
       }
     }
@@ -561,10 +547,8 @@ final class Viewer: NSObject {
     modPages.close(for: id)
   }
 
-  /// Extension and native artifact tabs follow their files automatically.
-  func supportsReload(_ item: ViewerItem) -> Bool {
-    item.kind == .file || (URL(string: item.address)?.scheme != ExtensionAddress.scheme && nativeArtifact(item.address) == nil)
-  }
+  /// Native artifact tabs follow their files automatically.
+  func supportsReload(_ item: ViewerItem) -> Bool { item.kind == .file || URL(string: item.address)?.scheme != MountAddress.scheme }
 
   /// Reloads the page, mod drawing or file.
   func reload(_ id: String) {
@@ -675,10 +659,13 @@ final class Viewer: NSObject {
   /// Loads `url` for the user where its site already shows, in the blank page showing or in a new page, and selects it. The page it
   /// lands on is kept.
   private func open(_ url: URL, reloads: Bool) {
-    if url.scheme == ExtensionAddress.scheme {
-      guard let address = ExtensionAddress(url.absoluteString), let id = ViewerItems.pageId(url) else { return NSSound.beep() }
+    if url.scheme == MountAddress.scheme {
+      guard let address = MountAddress(url.absoluteString), let id = ViewerItems.pageId(url) else { return NSSound.beep() }
 
-      itemHistory.keep(ViewerEntry(id: id, address: url.absoluteString, title: item(id)?.title ?? address.tab), in: currentTranscript, folder: folder)
+      let loader = conversation.app.extensionLoader
+      let title = item(id)?.title ?? (address.mount.isEmpty ? loader.folder(for: address).map(loader.name(of:)) : nil) ?? address.mount
+
+      itemHistory.keep(ViewerEntry(id: id, address: url.absoluteString, title: title), in: currentTranscript, folder: folder)
       return present(id)
     }
 
@@ -686,8 +673,6 @@ final class Viewer: NSObject {
       itemHistory.keep(ViewerEntry(id: id, address: url.absoluteString, title: item(id)?.title ?? address.pane), in: currentTranscript, folder: folder)
       return present(id)
     }
-
-    if let artifact = nativeArtifact(url.absoluteString) { return show(artifact) }
 
     let page = livePages.page(showing: url, isUsers: true)
 
@@ -739,7 +724,7 @@ final class Viewer: NSObject {
   }
 
   /// Opens an extension's tab, titled with the tab's title, and brings the Viewer on screen.
-  func show(_ address: ExtensionAddress, title: String) {
+  func show(_ address: MountAddress, title: String) {
     let url = address.url
     guard let id = ViewerItems.pageId(url) else { return }
 
@@ -764,7 +749,7 @@ final class Viewer: NSObject {
     reveal()
   }
 
-  /// Opens a native artifact's tab, titled with its manifest's name, and brings the Viewer on screen.
+  /// Opens an artifact's page, or a native artifact's first tab, titled with its manifest's name, and brings the Viewer on screen.
   func show(_ artifact: LocalArtifact) {
     guard let id = ViewerItems.pageId(artifact.url) else { return }
 

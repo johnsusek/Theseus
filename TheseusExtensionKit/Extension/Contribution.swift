@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// Something an extension adds to Theseus, such as a Viewer tab. A contribution's id is its title unless it is given one.
+/// A place an artifact's view shows, such as a Viewer tab. A contribution's id is its title unless it is given one.
 public protocol Contribution {}
 
-/// A tab in the Viewer showing the extension's view.
+/// A tab in the Viewer showing the artifact's view. With no title, the tab takes the artifact's name.
 public struct ViewerTab: Contribution {
   @_spi(Host) public let id: String
   @_spi(Host) public let title: String
   @_spi(Host) public let systemImage: String
   @_spi(Host) public let content: @MainActor () -> AnyView
 
-  public init<Content: View>(_ title: String, systemImage: String, id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
+  public init<Content: View>(_ title: String = "", systemImage: String, id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
     self.id = id ?? title
     self.title = title
     self.systemImage = systemImage
@@ -18,7 +18,7 @@ public struct ViewerTab: Contribution {
   }
 }
 
-/// A list in the project window's sidebar, picked by its own segment above the sidebar, showing the extension's view.
+/// A list in the project window's sidebar, picked by its own segment above the sidebar, showing the artifact's view.
 public struct SidebarList: Contribution {
   @_spi(Host) public let id: String
   @_spi(Host) public let title: String

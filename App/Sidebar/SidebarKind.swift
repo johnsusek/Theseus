@@ -5,7 +5,7 @@ import TheseusUI
 /// Which list a project window's sidebar shows: a built-in one, or an extension's by its address.
 enum SidebarKind: Hashable {
   case sessions, files, run, triggers, artifacts, search, memories, skills
-  case extensionList(ExtensionAddress)
+  case extensionList(MountAddress)
 
   /// The built-in lists in picker order. View menu items tag each by its index here.
   static let builtIns: [SidebarKind] = [.sessions, .files, .run, .triggers, .artifacts, .search, .memories, .skills]
@@ -23,7 +23,7 @@ enum SidebarKind: Hashable {
       return
     }
 
-    guard let address = ExtensionAddress(key) else { return nil }
+    guard let address = MountAddress(key) else { return nil }
 
     self = .extensionList(address)
   }
@@ -63,7 +63,7 @@ enum SidebarKind: Hashable {
     case .run: String(localized: .sidebarRun)
     case .search: String(localized: .sidebarSearch)
     case .skills: String(localized: .sidebarSkills)
-    case .extensionList(let address): address.tab
+    case .extensionList(let address): address.mount
     }
   }
 }

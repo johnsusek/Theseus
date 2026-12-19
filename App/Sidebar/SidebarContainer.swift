@@ -67,7 +67,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   }
   /// The kinds the picker has a segment for, in its order.
   private var segments: [SidebarKind] = []
-  private var entries: [ExtensionAddress: ExtensionListEntry] = [:]
+  private var entries: [MountAddress: ExtensionListEntry] = [:]
   /// Each segment's tint, which outlasts the picker being rebuilt.
   private var tints: [SidebarKind: NSColor] = [:]
   var onVisibleKindChange: (SidebarKind?) -> Void = { _ in }
@@ -217,7 +217,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   }
 
   /// The list was removed from its extension, so the sidebar goes to the first list left.
-  func listGone(_ address: ExtensionAddress) {
+  func listGone(_ address: MountAddress) {
     extensionLists.keep(Set(entries.keys).subtracting([address]))
     guard kind == .extensionList(address), let first = segments.first(where: { $0 != kind }) else { return }
 

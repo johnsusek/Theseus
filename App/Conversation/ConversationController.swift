@@ -758,6 +758,27 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   /// all come through here.
   func showInViewer(_ target: ViewerTarget) { viewer.show(target) }
 
+  /// Loads a native artifact and shows its first Viewer tab, or else its first sidebar list, returning the newest build's errors.
+  @discardableResult
+  func showNative(_ folder: URL) async throws -> (loaded: LoadedExtension, errors: [CompilerDiagnostic]) {
+    let loader = host.app.extensionLoader
+
+    // Showing an artifact again after an edit restarts one that crashed.
+    if loader.approval(of: folder) == .crashed { loader.setEnabled(true, folder) }
+
+    let loaded = loader.load(folder)
+
+    // The first tab shows the build's progress; an artifact with no tab closes it once it loads.
+    if loaded.contents?.tabs.isEmpty != true { viewer.show(loader.address(of: loaded.folder, mount: ""), title: loaded.name) }
+
+    let errors = try await loader.settle(loaded)
+    guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
+
+    if contents.tabs.isEmpty, let first = contents.lists.first { host.split.showSidebar(.extensionList(loader.address(of: loaded.folder, mount: first.id))) }
+
+    return (loaded, errors)
+  }
+
   /// Scrolls the transcript to a turn and brings the conversation's window forward, for a Viewer item's Show in Conversation.
   func showTurn(_ turn: Int) {
     showsHistory = false

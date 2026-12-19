@@ -1,11 +1,14 @@
 import AppKit
 import TheseusCore
 
-/// One extension folder as the app runs it: its build, what the newest build loaded in the runner declares, and the lines it logged.
+/// One native artifact folder as the app runs it: its build, what the newest build loaded in the runner declares, and the lines it
+/// logged.
 @MainActor
 final class LoadedExtension {
   let build: ExtensionBuild
-  /// The newest build's name and tabs as the runner read them, nil until a build loads in the running runner.
+  /// The manifest's name, read again whenever a build loads.
+  private(set) var name: String
+  /// The newest build's tabs and lists as the runner read them, nil until a build loads in the running runner.
   private(set) var contents: RunnerContents?
   /// The sidebar lists the newest loaded build declared, kept when the runner exits so their segments stay and show why it stopped.
   private(set) var lists: [RunnerContents.Item] = []
@@ -14,19 +17,21 @@ final class LoadedExtension {
   var requested = 0
   /// The build that failed to load, and why; the build before it keeps running.
   private(set) var failure: (generation: Int, reason: String)?
-  /// What the extension logged, the newest last.
+  /// What the artifact logged, the newest last.
   private(set) var console: [String] = []
   private var observers: [ObjectIdentifier: () -> Void] = [:]
 
   var folder: URL { build.folder }
   var id: String { build.id }
-  /// What tool replies call it.
-  var noun: String { build.kind == .artifact ? "native artifact" : "extension" }
 
-  init(build: ExtensionBuild) { self.build = build }
+  init(build: ExtensionBuild, name: String) {
+    self.build = build
+    self.name = name
+  }
 
-  func loaded(_ contents: RunnerContents, generation: Int) {
+  func loaded(_ contents: RunnerContents, generation: Int, name: String) {
     self.contents = contents
+    self.name = name
     lists = contents.lists
     self.generation = generation
     failure = nil
@@ -34,7 +39,7 @@ final class LoadedExtension {
 
   func failedToLoad(generation: Int, reason: String) { failure = (generation, reason) }
 
-  /// The runner exited, so nothing of this extension runs until a build loads in the next one.
+  /// The runner exited, so nothing of this artifact runs until a build loads in the next one.
   func runnerExited() {
     contents = nil
     generation = 0
@@ -76,13 +81,13 @@ final class LoadedExtension {
 
       return []
     case .failed(let diagnostics, let output):
-      guard contents != nil else { throw ToolFailure("The \(noun) does not build:\n\(output)") }
+      guard contents != nil else { throw ToolFailure("The artifact does not build:\n\(output)") }
 
       return diagnostics.filter { $0.severity == .error }
     case .unavailable(let reason):
-      throw ToolFailure("The \(noun) cannot be built: \(reason)")
+      throw ToolFailure("The artifact cannot be built: \(reason)")
     case nil:
-      throw ToolFailure("The \(noun) has not been built.")
+      throw ToolFailure("The artifact has not been built.")
     }
   }
 

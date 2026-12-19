@@ -2,46 +2,22 @@ import AppKit
 import TheseusCore
 import TheseusUI
 
-/// A sidebar row, an artifact or an extension's Viewer tab; the outline takes objects as items.
+/// A sidebar row; the outline takes objects as items.
 private final class ArtifactRow {
-  enum Content {
-    case artifact(LocalArtifact)
-    case tab(ExtensionTabEntry)
-  }
+  let artifact: LocalArtifact
 
-  let content: Content
-
-  init(_ content: Content) { self.content = content }
-
-  var artifact: LocalArtifact? {
-    guard case .artifact(let artifact) = content else { return nil }
-
-    return artifact
-  }
+  init(_ artifact: LocalArtifact) { self.artifact = artifact }
 
   /// What keeps the row selected across a reload.
-  var key: String {
-    switch content {
-    case .artifact(let artifact): artifact.folder.path
-    case .tab(let tab): tab.address.url.absoluteString
-    }
-  }
-
-  var title: String {
-    switch content {
-    case .artifact(let artifact): artifact.manifest.name
-    case .tab(let tab): tab.title
-    }
-  }
+  var key: String { artifact.folder.path }
 }
 
-/// A project window's artifacts list: the folders in the project with an `artifact.json`, then the Viewer tabs of its running
-/// extensions, narrowed by the filter text, the pinned artifacts first under their own header. Picking a row shows it in the Viewer.
+/// A project window's artifacts list: the folders in the project with an `artifact.json`, then the library's, narrowed by the filter
+/// text, the pinned artifacts first under their own header. Picking a row shows it in the Viewer.
 final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, LinkSource {
   var onSelect: (LocalArtifact) -> Void = { _ in }
-  var onSelectTab: (ExtensionTabEntry) -> Void = { _ in }
-  /// The Viewer tabs of the window's running extensions; reading them follows the extensions' changes.
-  var extensionTabs: () -> [ExtensionTabEntry] = { [] }
+  /// The artifacts in the library, which every project lists; reading them follows the artifacts' changes.
+  var library: () -> [LocalArtifact] = { [] }
   /// Text from the filter field; only artifacts whose name or folder contains it list.
   var query = "" {
     didSet { if query != oldValue { relist() } }
@@ -53,11 +29,12 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
   private let empty = NSTextField(labelWithString: String(localized: .artifactsEmpty))
   /// Nil until the first search finishes.
   private var all: [LocalArtifact]?
-  private var tabs: [ExtensionTabEntry] = []
-  /// Artifact rows, under headers while something is pinned.
+  private var libraryArtifacts: [LocalArtifact] = []
+  /// Artifact rows, under headers while something is pinned or the library has artifacts.
   private var rows: [AnyObject] = []
   private let pinnedHeader = SidebarHeader(String(localized: SidebarSection.pinnedTitle))
   private let artifactsHeader = SidebarHeader(String(localized: .sidebarArtifacts))
+  private let libraryHeader = SidebarHeader(String(localized: .sidebarLibrary))
   /// The folder to select once the search finds it.
   private var pending: String?
   private var isReloading = false
@@ -74,7 +51,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
   private func link(_ artifact: LocalArtifact) -> ItemLink { ItemLink(.artifact, project: project, key: artifact.folder.path, title: artifact.manifest.name) }
 
-  var selectedLinks: [ItemLink] { outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? ArtifactRow)?.artifact.map(link) } }
+  var selectedLinks: [ItemLink] { outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? ArtifactRow).map { link($0.artifact) } } }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
@@ -103,7 +80,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     outline.menu?.delegate = self
     empty.textColor = .secondaryLabelColor
     empty.alignment = .center
-    empty.isHidden = all?.isEmpty != true || !tabs.isEmpty
+    empty.isHidden = all?.isEmpty != true || !libraryArtifacts.isEmpty
 
     let scroll = outline.sidebarScrollView()
     let root = NSView()
@@ -130,11 +107,11 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
       guard let self else { return }
 
       let found = discovery.artifacts
-      let foundTabs = extensionTabs()
-      guard all != found || tabs != foundTabs else { return }
+      let foundLibrary = library()
+      guard all != found || libraryArtifacts != foundLibrary else { return }
 
       all = found
-      tabs = foundTabs
+      libraryArtifacts = foundLibrary
       relist()
     }
   }
@@ -150,16 +127,17 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
     let selected = pending ?? (outline.item(atRow: outline.selectedRow) as? ArtifactRow)?.key
 
-    empty.isHidden = all?.isEmpty != true || !tabs.isEmpty
+    empty.isHidden = all?.isEmpty != true || !libraryArtifacts.isEmpty
 
     let pinned = pins.pins(in: project).filter { $0.kind == .artifact }.map(\.key)
     let split = pinnedFirst(artifacts(all ?? [], matching: query), pinned: pinned) { $0.folder.standardizedFileURL.path }
-    let matchingTabs = tabs.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.extensionName.localizedCaseInsensitiveContains(query) }
-    let rest = split.rest.map { ArtifactRow(.artifact($0)) } + matchingTabs.map { ArtifactRow(.tab($0)) }
+    let rest = split.rest.map(ArtifactRow.init)
+    let libraryRows = artifacts(libraryArtifacts, matching: query).map(ArtifactRow.init)
+    let pinnedRows: [AnyObject] = split.pinned.isEmpty ? [] : [pinnedHeader] + split.pinned.map(ArtifactRow.init)
+    let restHeader: [AnyObject] = rest.isEmpty || (pinnedRows.isEmpty && libraryRows.isEmpty) ? [] : [artifactsHeader]
+    let libraryHeaderRows: [AnyObject] = libraryRows.isEmpty ? [] : [libraryHeader]
 
-    let restHeader: [AnyObject] = rest.isEmpty ? [] : [artifactsHeader]
-
-    rows = split.pinned.isEmpty ? rest : [pinnedHeader] + split.pinned.map { ArtifactRow(.artifact($0)) } + restHeader + rest
+    rows = pinnedRows + restHeader + rest + libraryHeaderRows + libraryRows
     isReloading = true
     outline.reloadData()
 
@@ -192,7 +170,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { item is SidebarHeader ? 26 : outlineView.rowHeight + 12 }
 
-  func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? ArtifactRow)?.title }
+  func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? { (item as? ArtifactRow)?.artifact.manifest.name }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
     if let header = item as? SidebarHeader {
@@ -206,22 +184,15 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     let identifier = NSUserInterfaceItemIdentifier("artifact")
     let cell = outlineView.makeView(withIdentifier: identifier, owner: nil) as? ArtifactCell ?? ArtifactCell(identifier)
 
-    switch row.content {
-    case .artifact(let artifact): cell.show(artifact, in: project)
-    case .tab(let tab): cell.show(tab)
-    }
-
-    cell.bookmark.isBookmarked = row.artifact.map { pins.isBookmarked(.artifact, project: project, key: $0.folder.path) } ?? false
+    cell.show(row.artifact, in: project)
+    cell.bookmark.isBookmarked = pins.isBookmarked(.artifact, project: project, key: row.artifact.folder.path)
     return cell
   }
 
   func outlineViewSelectionDidChange(_ notification: Notification) {
     guard !isReloading, let row = outline.item(atRow: outline.selectedRow) as? ArtifactRow else { return }
 
-    switch row.content {
-    case .artifact(let artifact): onSelect(artifact)
-    case .tab(let tab): onSelectTab(tab)
-    }
+    onSelect(row.artifact)
   }
 }
 
@@ -265,12 +236,5 @@ private final class ArtifactCell: NSTableCellView {
     textField?.stringValue = artifact.manifest.name
     subtitle.stringValue = folder == project.path ? "." : relative
     toolTip = folder
-  }
-
-  /// An extension's tab: its title over the extension's name.
-  func show(_ tab: ExtensionTabEntry) {
-    textField?.stringValue = tab.title
-    subtitle.stringValue = tab.extensionName
-    toolTip = tab.address.url.absoluteString
   }
 }

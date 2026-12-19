@@ -17,7 +17,7 @@ public final class ExtensionDecisions {
   public func approval(of folder: URL) -> ExtensionApproval {
     if let crashed = pendingStops[folder.standardizedFileURL.path] { return crashed ? .crashed : .off }
 
-    return readFailed ? .needsApproval : registry.approval(of: folder)
+    return readFailed ? .off : registry.approval(of: folder)
   }
 
   @discardableResult
@@ -44,8 +44,8 @@ public final class ExtensionDecisions {
     var next = registry
 
     for (path, crashed) in pendingStops {
-      next.extensions[path]?.enabled = false
-      next.extensions[path]?.crashed = crashed
+      next.artifacts[path, default: .init()].enabled = false
+      next.artifacts[path, default: .init()].crashed = crashed
     }
 
     change(&next)
