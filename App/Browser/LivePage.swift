@@ -8,7 +8,7 @@ import WebKit
 final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   /// The content world the page scripts answer in, apart from the page's own scripts.
   static let world = WKContentWorld.world(name: "Theseus")
-  private static let contentScript = script("page-content")
+  static let requestWithReader = "\"use strict\";\nif (!globalThis.safaripilot) {\n\(script("page-content"))\n}\nreturn await safaripilot(request)"
   private static let captureScript = script("page-main")
 
   let id: String
@@ -99,14 +99,14 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     ]
   }
 
-  /// The capture of console messages and requests goes in the page's world before its scripts run; the script that reads and drives the page in its own.
+  /// Capture starts before the page's scripts run. The reader loads on the first request in the isolated world.
   private static func configuration() -> WKWebViewConfiguration {
     let configuration = WKWebViewConfiguration()
 
     configuration.applicationNameForUserAgent = safariName
     configuration.setURLSchemeHandler(ArtifactSchemeHandler.shared, forURLScheme: LocalArtifact.scheme)
     configuration.userContentController.addUserScript(WKUserScript(source: captureScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
-    configuration.userContentController.addUserScript(WKUserScript(source: contentScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
+    configuration.userContentController.addUserScript(WKUserScript(source: "performance.setResourceTimingBufferSize(2000)", injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
     return configuration
   }
 

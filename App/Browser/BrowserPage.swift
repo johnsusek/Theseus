@@ -17,17 +17,7 @@ extension LivePage {
     // A page whose script is busy never answers, and the call cannot be canceled, so a deadline settles it instead.
     let reply: Data = try await withCheckedThrowingContinuation { continuation in
       let reply = PageReply(continuation)
-
-      webView.callAsyncJavaScript("return await safaripilot(request)", arguments: ["request": request], in: nil, in: Self.world, completionHandler: { result in
-        switch result {
-        case .success(let value) where JSONSerialization.isValidJSONObject(value):
-          reply.resume(with: Result { try JSONSerialization.data(withJSONObject: value) })
-        case .success: reply.resume(with: .failure(ToolFailure("The page answered \(name) with nothing.")))
-        case .failure(let error): reply.resume(with: .failure(ToolFailure("The page did not answer \(name): \(Self.scriptMessage(error))")))
-        }
-      })
-
-      Task {
+      let timeout = Task {
         do {
           try await Task.sleep(for: .seconds(20))
         } catch {
@@ -35,6 +25,29 @@ extension LivePage {
         }
 
         reply.resume(with: .failure(ToolFailure("The page did not answer \(name) within 20 s, so its script may be stuck.")))
+      }
+
+      Task {
+        defer { timeout.cancel() }
+
+        do {
+          let arguments = ["request": request]
+          var value = try await webView.callAsyncJavaScript("return globalThis.safaripilot ? await safaripilot(request) : 'reader-missing'", arguments: arguments, in: nil, contentWorld: Self.world)
+
+          if value as? String == "reader-missing", reply.isPending {
+            // Another request may have installed the reader while this one was waiting for WebKit.
+            value = try await webView.callAsyncJavaScript(Self.requestWithReader, arguments: arguments, in: nil, contentWorld: Self.world)
+          }
+
+          guard let value, JSONSerialization.isValidJSONObject(value) else {
+            reply.resume(with: .failure(ToolFailure("The page answered \(name) with nothing.")))
+            return
+          }
+
+          reply.resume(with: Result { try JSONSerialization.data(withJSONObject: value) })
+        } catch {
+          reply.resume(with: .failure(ToolFailure("The page did not answer \(name): \(Self.scriptMessage(error))")))
+        }
       }
     }
 
@@ -102,6 +115,7 @@ extension LivePage {
 @MainActor
 private final class PageReply {
   private var continuation: CheckedContinuation<Data, any Error>?
+  var isPending: Bool { continuation != nil }
 
   init(_ continuation: CheckedContinuation<Data, any Error>) { self.continuation = continuation }
 
