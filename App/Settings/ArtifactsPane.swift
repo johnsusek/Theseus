@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The library's native artifacts and those every open project has loaded, each with whether it is on. Reveal in Finder acts on the
-/// selected one.
-struct ExtensionsPane: View {
+/// selected one. One waiting for approval is opened from its tab or list, not switched on here.
+struct ArtifactsPane: View {
   let loader: ExtensionLoader
   @State private var selection: ExtensionEntry.ID?
 
@@ -16,9 +16,10 @@ struct ExtensionsPane: View {
 
       Table(entries, selection: $selection) {
         TableColumn(String(localized: .extensionColumnOn)) { entry in
-          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed].contains(entry.state) }, set: { loader.setEnabled($0, entry.folder) }))
+          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed, .unapproved].contains(entry.state) }, set: { loader.setEnabled($0, entry.folder) }))
             .toggleStyle(.checkbox)
             .labelsHidden()
+            .disabled(entry.state == .unapproved)
         }
         .width(28)
 

@@ -10,7 +10,7 @@ The Activity panel lists each turn's prompts, edits and pages, and the Memories 
 
 ![A conversation waiting on a question about rounding, with the Activity panel listing recent edits and the Memories sidebar](docs/screenshots/activity.png)
 
-Artifacts written in Swift run as native views in the Viewer, and the Artifacts sidebar lists every artifact in the project.
+Artifacts written in Swift run as native views in the Viewer or the sidebar, and the Artifacts sidebar lists every artifact in the project. The guide is in [docs/artifacts.md](docs/artifacts.md).
 
 ![The Artifacts sidebar with Recipe Scaler selected, and its servings stepper and scaled ingredient list in the Viewer](docs/screenshots/artifacts.png)
 
@@ -70,9 +70,9 @@ These additional packages were written to support Theseus.
 | Theseus.app | `App/` | Windows, transcript, Viewer, sidebar, prompt, search, mods |
 | TheseusAgent | `Agent/` | Launch agent that runs triggers, collects stats and probes usage |
 | TheseusWidgets | `DesktopWidgets/` | Desktop widgets drawn from `StatsSnapshot` |
-| TheseusRunner | `Runner/` | Sandboxed process for Swift extensions and native artifacts |
+| TheseusRunner | `Runner/` | Sandboxed process for native artifacts |
 | TheseusUI | `TheseusUI/` | Static library of views the app and hostless tests share |
-| TheseusExtensionKit | `TheseusExtensionKit/` | Framework that extensions and native artifacts import |
+| TheseusExtensionKit | `TheseusExtensionKit/` | Framework that native artifacts import |
 | TheseusKit | `Packages/TheseusKit/` | AppKit-free libraries, tested with `swift test` |
 ## License
 

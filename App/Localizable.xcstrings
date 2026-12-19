@@ -4990,7 +4990,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extension"
+            "value": "Artifact"
           }
         }
       }
@@ -5012,7 +5012,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Extension Cannot Be Built"
+            "value": "The Artifact Cannot Be Built"
           }
         }
       }
@@ -5023,7 +5023,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Extension Cannot Run"
+            "value": "The Artifact Cannot Run"
           }
         }
       }
@@ -5226,13 +5226,13 @@
         }
       }
     },
-    "settings.extensions": {
+    "settings.artifacts": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extensions"
+            "value": "Artifacts"
           }
         }
       }

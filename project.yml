@@ -230,7 +230,7 @@ targets:
     info:
       path: Runner/Info.plist
       properties:
-        CFBundleDisplayName: Theseus Extensions
+        CFBundleDisplayName: Theseus Artifacts
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         EXAppExtensionAttributes:

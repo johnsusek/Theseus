@@ -60,7 +60,7 @@ final class SettingsWindowController: NSWindowController {
       Self.tab(Self.hosted(GeneralPane(settings: .shared)), .settingsGeneral, "gearshape"),
       Self.tab(Self.hosted(AccountPane(app: app, settings: .shared)), .settingsAccount, "person.crop.circle"),
       Self.tab(BookmarksPane(app: app), .menuBookmarks, "bookmark"),
-      Self.tab(Self.hosted(ExtensionsPane(loader: app.extensionLoader)), .settingsExtensions, "puzzlepiece.extension")
+      Self.tab(Self.hosted(ArtifactsPane(loader: app.extensionLoader)), .settingsArtifacts, "fossil.shell")
     ]
 
     let window = NSWindow(contentViewController: tabs)
