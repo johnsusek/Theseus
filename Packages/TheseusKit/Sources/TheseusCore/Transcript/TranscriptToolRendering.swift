@@ -73,7 +73,7 @@ extension TranscriptBuilder {
   /// first line, and shows the files and the text after that line.
 
   /// A run of calls as one summary sentence, "Ran 4 commands, edited a file, 1 failed", or as the `live` activity while the turn runs.
-  func group(_ run: [Entry], live: Activity?, into built: inout BuiltTurn, context: Context) {
+  func group(_ run: ArraySlice<Entry>, live: Activity?, into elements: inout [TranscriptElement], context: Context) {
     var rows: [(row: ToolRow, detail: [DetailBlock])] = []
     var calls: [(name: String, target: String)] = []
 
@@ -105,15 +105,15 @@ extension TranscriptBuilder {
     let reads = Set(calls.filter { $0.name == "Read" }.map { ($0.target as NSString).lastPathComponent })
     let file = reads.count == 1 && summary.hasSuffix("read \(reads.first!)") ? reads.first! : ""
     let header = GroupRow(id: id, summary: summary, file: file, added: rows.reduce(0) { $0 + $1.row.added }, removed: rows.reduce(0) { $0 + $1.row.removed }, isExpanded: isExpanded, activity: live, thumbnails: rows.flatMap(\.row.thumbnails))
-    built.elements.append(TranscriptElement(id: id, kind: .group(header)))
+    elements.append(TranscriptElement(id: id, kind: .group(header)))
     guard isExpanded else { return }
 
     for (index, entry) in rows.enumerated() {
       let isLast = index == rows.count - 1
-      built.elements.append(TranscriptElement(id: entry.row.id, kind: .tool(entry.row), spacing: index == 0 ? 8 : 0, box: BoxSlot(isFirst: index == 0, isLast: isLast && entry.detail.isEmpty)))
+      elements.append(TranscriptElement(id: entry.row.id, kind: .tool(entry.row), spacing: index == 0 ? 8 : 0, box: BoxSlot(isFirst: index == 0, isLast: isLast && entry.detail.isEmpty)))
 
       if !entry.detail.isEmpty {
-        built.elements.append(TranscriptElement(id: "\(entry.row.id)/detail", kind: .detail(entry.detail), spacing: 0, box: BoxSlot(isLast: isLast)))
+        elements.append(TranscriptElement(id: "\(entry.row.id)/detail", kind: .detail(entry.detail), spacing: 0, box: BoxSlot(isLast: isLast)))
       }
     }
   }

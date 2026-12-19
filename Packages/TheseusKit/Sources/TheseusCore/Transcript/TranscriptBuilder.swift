@@ -23,13 +23,23 @@ public struct TranscriptBuilder {
   /// Whether a file an Activity entry names still exists, read when its turn is built.
   public var fileExists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
   /// Rows and groups the user opened or closed against what the level shows, and the prompts' `<details>` blocks and recaps they opened.
-  public var toggled: Set<String> = [] { didSet { cache = [:] } }
+  public var toggled: Set<String> = [] {
+    didSet {
+      cache = [:]
+      tail?.groups = nil
+    }
+  }
   /// Tool calls whose capped output is shown in full, and long prompts shown in full.
-  public var unfolded: Set<String> = [] { didSet { cache = [:] } }
+  public var unfolded: Set<String> = [] {
+    didSet {
+      cache = [:]
+      tail?.groups = nil
+    }
+  }
   /// Next-step cards the user closed, which show as an earlier turn's question row.
   public var dismissed: Set<String> = [] { didSet { cache = [:] } }
   public var calendar = Calendar.current
-  public var locale = Locale.current
+  public var locale = Locale.current { didSet { tail?.groups = nil } }
 
   private var cache: [Int: CachedTurn] = [:]
   private var tail: Tail?
@@ -87,10 +97,16 @@ public struct TranscriptBuilder {
     var linked: [String] = []
   }
 
+  /// A group's entry range identifies it while the turn's committed frames stay fixed.
+  final class RunningGroups {
+    var entries: [Range<Int>: (activity: Activity?, elements: [TranscriptElement])] = [:]
+  }
+
   private struct Tail {
     var prefixCount: Int
     var running: Turn?
     var opening: Opening?
+    var groups: RunningGroups?
     var scope: TranscriptScope
     var promptExpanded: Bool
     var context: Context
@@ -146,7 +162,8 @@ public struct TranscriptBuilder {
 
     let opening = running.flatMap { self.opening(of: $0, context: context) }
     let promptExpanded = running.map { unfolded.contains("\($0.id)/prompt") } ?? false
-    let tail = Tail(prefixCount: elements.count, running: running, opening: opening, scope: scope, promptExpanded: promptExpanded, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
+    let groups = scope == .conversation && running != nil ? RunningGroups() : nil
+    let tail = Tail(prefixCount: elements.count, running: running, opening: opening, groups: groups, scope: scope, promptExpanded: promptExpanded, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
     self.tail = tail
 
     if !elements.isEmpty { elements[0].spacing = 0 }
@@ -170,7 +187,7 @@ public struct TranscriptBuilder {
     if let turn = tail.running {
       let promptExpanded = unfolded.contains("\(turn.id)/prompt")
       let opening = tail.scope == scope && tail.promptExpanded == promptExpanded ? tail.opening : self.opening(of: turn, context: context)
-      let built = buildTurn(turn, opening: opening, streaming: input.streaming, context: context)
+      let built = buildTurn(turn, opening: opening, streaming: input.streaming, context: context, groups: tail.groups)
       elements += built.elements
       placed.formUnion(built.placed)
       showsActivity = built.showsActivity

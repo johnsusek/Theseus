@@ -71,6 +71,41 @@ struct TranscriptBuilderTests {
     #expect(isExpanded)
   }
 
+  @Test func streamingGroupsFollowActivityAndDisclosureChanges() throws {
+    let transcript = try transcript([
+      prompt("Go"),
+      call("first", "Read", ["file_path": "/tmp/first"]), returned("first", "Contents"),
+      call("second", "Read", ["file_path": "/tmp/second"]), returned("second", "Contents")
+    ])
+    let activity = Activity(text: "Reading", since: .now)
+    var input = TranscriptInput(transcript: transcript, isLive: true, activity: activity)
+    var builder = makeBuilder()
+    let original = builder.elements(for: input)
+    #expect(original.map(\.shape) == ["prompt(Go)", "live(Reading)"])
+
+    let streamed: [[StreamingMessage.Block]] = [
+      [.text("Reviewing")], [.text("Reviewing the files")],
+      [.toolUse(id: "third", name: "Read", partialInput: "{\"file_path\":\"/tmp/third\"}")],
+      [.text("Finished reading")], []
+    ]
+
+    for blocks in streamed {
+      input.streaming = blocks
+      let tail = try #require(builder.streamingElements(for: input))
+      var fresh = makeBuilder()
+      #expect(tail.elements == fresh.elements(for: input))
+    }
+
+    builder.toggle("group/first")
+    builder.toggle("first")
+    var fresh = makeBuilder()
+    fresh.toggle("group/first")
+    fresh.toggle("first")
+    let expanded = try #require(builder.streamingElements(for: input)?.elements)
+    #expect(expanded.contains { $0.id == "first/detail" })
+    #expect(expanded == fresh.elements(for: input))
+  }
+
   @Test func turnReadsPromptReplyToolsAndFooter() throws {
     let transcript = try transcript([
       prompt("Add dates"),

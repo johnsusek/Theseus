@@ -79,7 +79,7 @@ extension TranscriptBuilder {
     return .element(TranscriptElement(id: id, kind: kind, spacing: 22))
   }
 
-  func buildTurn(_ turn: Turn, opening: Opening?, streaming: [StreamingMessage.Block], context: Context) -> BuiltTurn {
+  func buildTurn(_ turn: Turn, opening: Opening?, streaming: [StreamingMessage.Block], context: Context, groups: RunningGroups? = nil) -> BuiltTurn {
     if scope == .activity { return buildActivityTurn(turn, context: context) }
 
     if context.layout.isRunning {
@@ -92,7 +92,7 @@ extension TranscriptBuilder {
 
     // The CLI writes its message that a usage limit was hit as an assistant reply.
     let limits = Set(context.transcript.messages[turn.messageRange].filter { $0.raw["error"]?.string == "rate_limit" }.compactMap(\.uuid))
-    var built = blocks(leading + entries(turnId: String(turn.id), items: turn.items, streaming: streaming, limits: limits, context: context), context: context)
+    var built = blocks(leading + entries(turnId: String(turn.id), items: turn.items, streaming: streaming, limits: limits, context: context), context: context, groups: groups)
 
     if case .element(let promptElement) = opening {
       // The desktop app leaves more room under a prompt than between a turn's own blocks.
@@ -318,7 +318,7 @@ extension TranscriptBuilder {
   }
 
   /// Folds runs of finished tool calls into groups and lays the entries out as elements, with the task list card after them.
-  private func blocks(_ entries: [Entry], context: Context) -> BuiltTurn {
+  private func blocks(_ entries: [Entry], context: Context, groups: RunningGroups? = nil) -> BuiltTurn {
     var built = BuiltTurn()
     var index = 0
     var followsPrompt = false
@@ -332,7 +332,8 @@ extension TranscriptBuilder {
         while end < entries.count, folds(entries[end], context: context) { end += 1 }
       }
 
-      let run = Array(entries[index..<end])
+      let range = index..<end
+      let run = entries[range]
       // Subagent messages fold only with calls; on their own each shows as its row.
       let hasCall = run.contains { if case .tool = $0 { true } else { false } }
       // While the turn runs, its last calls fold under what it is doing, as the desktop app shows them.
@@ -351,7 +352,19 @@ extension TranscriptBuilder {
       if hasCall, run.count > 1 || live != nil {
         if live != nil { liveStart = built.elements.count }
 
-        group(run, live: live, into: &built, context: context)
+        var reusable = groups
+
+        // Only streamed tools can extend a committed group, and they are always at its end.
+        if case .tool(_, _, _, nil) = entries[end - 1] { reusable = nil }
+
+        if let cached = reusable?.entries[range], cached.activity == live {
+          built.elements += cached.elements
+        } else {
+          let groupStart = built.elements.count
+          group(run, live: live, into: &built.elements, context: context)
+          reusable?.entries[range] = (live, Array(built.elements[groupStart...]))
+        }
+
         built.showsActivity = live != nil
       } else {
         for entry in run { single(entry, into: &built, context: context) }
@@ -360,7 +373,7 @@ extension TranscriptBuilder {
       // A prompt taken mid-turn gets the room a turn's own prompt does.
       if followsPrompt, start < built.elements.count { built.elements[start].spacing = 34 }
 
-      if case .prompt = run[0], start < built.elements.count, case .prompt = built.elements[start].kind { followsPrompt = true } else { followsPrompt = false }
+      if case .prompt = entries[index], start < built.elements.count, case .prompt = built.elements[start].kind { followsPrompt = true } else { followsPrompt = false }
 
       index = end
     }
