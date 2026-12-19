@@ -100,7 +100,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     let jumpBar = split.slot.viewerSplit.jumpBar
     jumpBar.isHidden = UserDefaults.standard.bool(forKey: Self.hidesJumpBarKey)
-    jumpBar.fill = { [unowned self, unowned jumpBar] segment in segment === jumpBar.project ? projectMenu() : sessionMenu() }
+    jumpBar.fill = { [unowned self] index in index == 0 ? projectMenu() : sessionMenu() }
     let historyBar = split.slot.viewerSplit.historyBar
     historyBar.isHidden = UserDefaults.standard.bool(forKey: Self.hidesHistoryBarKey)
     historyBar.onPick = { [unowned self] session in app.showConversation(session, in: self) }

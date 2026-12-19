@@ -6,6 +6,8 @@ final class ViewerPanel: NSViewController {
   /// The Viewer's controls in the window's toolbar.
   let toolbar = ViewerToolbar()
   let activity = ActivityPanel()
+  /// The path of the file the Viewer shows, above the panel.
+  let fileBar = FileJumpBar()
   private(set) weak var viewer: ViewerViewController?
   /// The Activity list shows in place of the Viewer.
   var showsActivity = false {
@@ -14,6 +16,20 @@ final class ViewerPanel: NSViewController {
 
       apply()
     }
+  }
+
+  /// Shows the path of the Viewer's file, or hides the bar while there is none or the Activity list shows.
+  func refreshFileBar() {
+    let wasHidden = fileBar.isHidden
+
+    if let model = viewer?.viewer, !showsActivity {
+      fileBar.onPick = { [weak model] url in model?.show(.file(url)) }
+      fileBar.show(file: model.selected?.fileURL, root: model.conversation.project)
+    } else {
+      fileBar.show(file: nil, root: URL(filePath: "/"))
+    }
+
+    if fileBar.isHidden != wasHidden { viewer?.safeAreaChanged() }
   }
 
   override func loadView() {
@@ -39,6 +55,7 @@ final class ViewerPanel: NSViewController {
     guard let controller else {
       toolbar.controller = nil
       toolbar.content = .tabs
+      refreshFileBar()
       return
     }
     guard controller.parent !== self else { return }
@@ -61,6 +78,7 @@ final class ViewerPanel: NSViewController {
   private func apply() {
     activity.view.isHidden = !showsActivity
     toolbar.showsActivity = showsActivity
+    refreshFileBar()
 
     guard showsActivity, let window = view.window, let responder = window.firstResponder as? NSView, let viewer, responder.isDescendant(of: viewer.view) else { return }
 

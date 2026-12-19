@@ -7,7 +7,7 @@ final class ViewerSplit: NSSplitViewController {
   /// Holds the conversation on screen.
   let holder = NSView()
   let panel = ViewerPanel()
-  let jumpBar = JumpBar()
+  let jumpBar = ConversationJumpBar()
   let historyBar = HistoryBar()
   private let conversationItem: NSSplitViewItem
   private let viewerItem: NSSplitViewItem
@@ -26,6 +26,7 @@ final class ViewerSplit: NSSplitViewController {
     conversationItem.canCollapseFromWindowResize = false
     conversationItem.addTopAlignedAccessoryViewController(jumpBar)
     conversationItem.addTopAlignedAccessoryViewController(historyBar)
+    viewerItem.addTopAlignedAccessoryViewController(panel.fileBar)
     viewerItem.minimumThickness = 320
     // Keeps its width as the window resizes, which goes to the conversation.
     viewerItem.holdingPriority = .defaultLow + 20

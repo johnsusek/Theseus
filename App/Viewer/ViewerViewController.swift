@@ -178,6 +178,14 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     if editorHadFocus, selected?.kind == .file, content.file.isEditing, view.window?.firstResponder !== content.file.focusView { focusContent() }
 
     refreshToolbar()
+    (parent as? ViewerPanel)?.refreshFileBar()
+  }
+
+  /// The content lays itself out from the safe area, which AppKit changes without asking it to lay out again, as when the file bar
+  /// above the panel shows or hides.
+  func safeAreaChanged() {
+    content.needsLayout = true
+    content.file.needsLayout = true
   }
 
   func refreshHome() {
@@ -479,9 +487,15 @@ extension ViewerViewController: LinkSource {
 
     if address.scheme == "http" || address.scheme == "https" { return [ItemLink(.page, project: host.project, key: item.address, title: item.label)] }
 
+    let loader = host.app.extensionLoader
+
+    if let mount = MountAddress(item.address), let folder = loader.folder(for: mount) {
+      return [.artifact(folder, project: host.project, title: loader.name(of: folder))]
+    }
+
     guard address.scheme == LocalArtifact.scheme, let folder = address.host().flatMap(host.app.localArtifacts.folder(id:)) else { return [] }
 
-    return [ItemLink(.artifact, project: host.project, key: folder.path, title: item.label)]
+    return [.artifact(folder, project: host.project, title: loader.name(of: folder))]
   }
 }
 
