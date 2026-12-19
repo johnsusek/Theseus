@@ -4,6 +4,34 @@ import Foundation
 import Testing
 @testable import TheseusCore
 
+struct SearchCursorJournalTests {
+  @Test func replaysCompleteBatchesForTheCurrentCheckpoint() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "search-journal-\(UUID().uuidString)")
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let file = folder.appending(path: "batches.jsonl")
+    let journal = SearchCursorJournal<Int>(file: file)
+    let obsolete = UUID()
+    let current = UUID()
+    _ = try journal.append(["stale": 1], after: obsolete)
+    _ = try journal.append(["first": 2, "second": 3], after: current)
+
+    let torn = try FileHandle(forWritingTo: file)
+    _ = try torn.seekToEnd()
+    try torn.write(contentsOf: Data(#"{"checkpoint":"partial"#.utf8))
+    try torn.close()
+
+    let size = try journal.append(["second": 4], after: current)
+    #expect(size == UInt64(try Data(contentsOf: file).count))
+    #expect(journal.entries(after: current) == ["first": 2, "second": 4])
+    #expect(journal.entries(after: UUID()).isEmpty)
+
+    journal.clear()
+    #expect(journal.entries(after: current).isEmpty)
+  }
+}
+
 struct SearchHistoryCacheTests {
   @Test func keepsTheSnapshotAcrossIdlePassesAndReadsNewFrames() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "search-history-\(UUID().uuidString)")

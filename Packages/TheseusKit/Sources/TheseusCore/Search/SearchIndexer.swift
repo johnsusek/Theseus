@@ -75,6 +75,7 @@ public actor SearchIndexer {
     var version = SearchText.version
     /// Also the index's client state, so an index Spotlight reset or rebuilt is noticed.
     var generation = String(UUID().uuidString.prefix(8))
+    var checkpoint: UUID?
     /// Each indexed transcript's stamp and conversations, by its path.
     var entries: [String: Entry] = [:]
     var artifacts = Built()
@@ -108,7 +109,9 @@ public actor SearchIndexer {
 
   private let index = CSSearchableIndex(name: "Theseus")
   private let cursorURL: URL
+  private let journal: SearchCursorJournal<Entry>
   private var cursor: Cursor?
+  private var needsCheckpoint = false
   private var history = SearchHistoryCache()
   private var pending: (sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?)?
   private var isRunning = false
@@ -118,6 +121,7 @@ public actor SearchIndexer {
 
   public init(directory: URL, progress: SearchProgress) {
     cursorURL = directory.appending(path: "search.json")
+    journal = SearchCursorJournal(file: directory.appending(path: "search-batches.jsonl"))
     self.progress = progress
     index.indexDelegate = delegate
   }
@@ -312,15 +316,38 @@ public actor SearchIndexer {
 
     let entries = batch.entries
     let refused = batch.refused
-    let saved = keep(generation) { cursor in
-      for (path, entry) in entries {
-        cursor.entries[path] = refused.contains(path) ? Entry(stamp: entry.stamp, conversations: cursor.entries[path]?.conversations ?? [:]) : entry
-      }
-    }
-    guard saved else { return false }
+    guard keepBatch(generation, entries: entries, refused: refused) else { return false }
 
     batch = Batch(refused: refused.subtracting(entries.keys))
     await MainActor.run { [progress, count = entries.count] in progress.done += count }
+    return true
+  }
+
+  private func keepBatch(_ generation: String, entries: [String: Entry], refused: Set<String>) -> Bool {
+    var current = loadCursor()
+    guard current.generation == generation else { return false }
+    guard !entries.isEmpty else { return true }
+
+    var updates = entries
+
+    for path in refused {
+      if let entry = updates[path] { updates[path] = Entry(stamp: entry.stamp, conversations: current.entries[path]?.conversations ?? [:]) }
+    }
+
+    current.entries.merge(updates) { _, latest in latest }
+    cursor = current
+
+    if let checkpoint = current.checkpoint, !needsCheckpoint {
+      do {
+        if try journal.append(updates, after: checkpoint) >= 1_048_576 { save() }
+      } catch {
+        log.error("Search could not save its cursor batch: \(error.localizedDescription, privacy: .public)")
+        save()
+      }
+    } else {
+      save()
+    }
+
     return true
   }
 
@@ -427,7 +454,7 @@ public actor SearchIndexer {
   private func loadCursor() -> Cursor {
     if let cursor { return cursor }
 
-    let loaded: Cursor
+    var loaded: Cursor
 
     do {
       loaded = try JSONDecoder().decode(Cursor.self, from: Data(contentsOf: cursorURL))
@@ -438,16 +465,26 @@ public actor SearchIndexer {
       loaded = Cursor()
     }
 
+    if let checkpoint = loaded.checkpoint {
+      loaded.entries.merge(journal.entries(after: checkpoint)) { _, latest in latest }
+    }
+
     cursor = loaded
     return loaded
   }
 
   private func save() {
-    guard let cursor else { return }
+    guard var saved = cursor else { return }
+
+    saved.checkpoint = UUID()
 
     do {
-      try JSONEncoder().encode(cursor).write(to: cursorURL, options: .atomic)
+      try JSONEncoder().encode(saved).write(to: cursorURL, options: .atomic)
+      cursor = saved
+      needsCheckpoint = false
+      journal.clear()
     } catch {
+      needsCheckpoint = true
       log.error("Search could not save its cursor: \(error.localizedDescription, privacy: .public)")
     }
   }
