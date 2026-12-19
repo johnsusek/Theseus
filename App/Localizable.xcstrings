@@ -5061,6 +5061,83 @@
         }
       }
     },
+    "extension.state.unapproved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs Approval"
+          }
+        }
+      }
+    },
+    "artifact.approval.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open “%(name)@”?"
+          }
+        }
+      }
+    },
+    "artifact.approval.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its artifact.json was written or changed outside Theseus."
+          }
+        }
+      }
+    },
+    "artifact.approval.nothing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses only its own folder."
+          }
+        }
+      }
+    },
+    "artifact.approval.conversations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reads this project’s conversations and sends prompts to them."
+          }
+        }
+      }
+    },
+    "artifact.approval.newer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs a newer version of Theseus."
+          }
+        }
+      }
+    },
+    "artifact.approval.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        }
+      }
+    },
     "extension.state.crashed": {
       "extractionState": "manual",
       "localizations": {

@@ -6,8 +6,12 @@ import TheseusCore
 final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
   var onOpen: (URL, Int?) -> Void = { _, _ in }
   var onRestart: () -> Void = {}
+  var onApprove: () -> Void = {}
+  var onCancel: () -> Void = {}
   private let title = NSTextField(labelWithString: "")
   private let restart = NSButton(title: String(localized: .artifactRestart), target: nil, action: nil)
+  private let cancel = NSButton(title: String(localized: .commonCancel), target: nil, action: nil)
+  private let approve = NSButton(title: String(localized: .artifactApprovalOpen), target: nil, action: nil)
   private let text = NSTextView()
   private let scroll = NSScrollView()
 
@@ -33,8 +37,15 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
     restart.target = self
     restart.action = #selector(restartClicked)
     restart.isHidden = true
+    cancel.target = self
+    cancel.action = #selector(cancelClicked)
+    cancel.isHidden = true
+    // No Return equivalent: it would fire while the user types in the prompt of the same window.
+    approve.target = self
+    approve.action = #selector(approveClicked)
+    approve.isHidden = true
 
-    let heading = NSStackView(views: [title, restart])
+    let heading = NSStackView(views: [title, restart, cancel, approve])
     let column = NSStackView(views: [heading, scroll])
 
     heading.spacing = 12
@@ -87,11 +98,26 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
     show(title, NSAttributedString(string: detail, attributes: [.font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]), restartable: restartable)
   }
 
+  /// The approval page: a line per capability, then why Theseus asks and the folder, beside Cancel and Open.
+  func showApproval(name: String, lines: [String], folder: String, canOpen: Bool, canCancel: Bool) {
+    let body = NSMutableAttributedString(string: lines.joined(separator: "\n") + "\n\n", attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: NSColor.labelColor])
+
+    body.append(NSAttributedString(string: String(localized: .artifactApprovalReason) + "\n", attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor]))
+    body.append(NSAttributedString(string: folder, attributes: [.font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]))
+    show(String(localized: .artifactApprovalTitle(name: name)), body, approvable: canOpen, cancellable: canCancel)
+  }
+
   @objc private func restartClicked() { onRestart() }
 
-  private func show(_ heading: String, _ body: NSAttributedString, restartable: Bool = false) {
+  @objc private func approveClicked() { onApprove() }
+
+  @objc private func cancelClicked() { onCancel() }
+
+  private func show(_ heading: String, _ body: NSAttributedString, restartable: Bool = false, approvable: Bool = false, cancellable: Bool = false) {
     title.stringValue = heading
     restart.isHidden = !restartable
+    approve.isHidden = !approvable
+    cancel.isHidden = !cancellable
     text.textStorage?.setAttributedString(body)
     isHidden = false
   }

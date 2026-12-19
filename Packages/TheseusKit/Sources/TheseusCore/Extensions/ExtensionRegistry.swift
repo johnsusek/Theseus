@@ -9,11 +9,14 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     public var crashed = false
     /// The sidebar lists the last build that loaded declared, so a window shows their segments before the artifact builds again.
     public var lists: [Mount] = []
+    /// The hash of the manifest Theseus wrote or the user approved. Any other manifest opens on the approval page.
+    public var manifestHash: String?
 
-    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = []) {
+    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil) {
       self.enabled = enabled
       self.crashed = crashed
       self.lists = lists
+      self.manifestHash = manifestHash
     }
   }
 
@@ -34,8 +37,15 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 
   public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }
 
-  public func approval(of folder: URL) -> ExtensionApproval {
-    guard let entry = artifacts[folder.standardizedFileURL.path] else { return .on }
+  /// Whether the artifact in `folder` may run, given the bytes of its manifest now, nil when it does not read.
+  public func approval(of folder: URL, manifest: Data?) -> ExtensionApproval {
+    guard let manifest, let entry = artifacts[folder.standardizedFileURL.path], entry.manifestHash == LocalArtifact.hash(manifest) else { return .unapproved }
+
+    do {
+      guard try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants.unknown.isEmpty else { return .unapproved }
+    } catch {
+      return .unapproved
+    }
 
     if entry.crashed { return .crashed }
 
@@ -43,9 +53,9 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
   }
 }
 
-/// Whether a native artifact may build and load.
+/// Whether a native artifact may build and load. An unapproved one shows the approval page and builds nothing.
 public enum ExtensionApproval: Equatable, Sendable {
-  case off, crashed, on
+  case unapproved, off, crashed, on
 }
 
 /// The registry's file in the library folder.

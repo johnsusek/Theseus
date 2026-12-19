@@ -111,7 +111,7 @@ final class ExtensionLoader {
 
     if stores[path] == nil {
       let watch = Task { [weak self] in
-        for await _ in treeChanges(in: loaded.folder) { self?.sendFiles(path) }
+        for await _ in treeChanges(in: loaded.folder) { self?.folderChanged(path) }
       }
 
       stores[path] = (.init(), 0, watch)
@@ -144,6 +144,8 @@ final class ExtensionLoader {
       throw ToolFailure("\(loaded.name) is turned off.")
     case .crashed:
       throw ToolFailure("\(loaded.name) is off because it crashed.")
+    case .unapproved:
+      throw ToolFailure("\(loaded.name) waits for the user to click Open, because its artifact.json was written or changed outside Theseus.")
     }
   }
 
@@ -182,7 +184,8 @@ final class ExtensionLoader {
     dylibs[dylib.resolvingSymlinksInPath().path] = path
 
     do {
-      let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation) {
+      let capabilities = try LocalArtifact.read(loaded.folder).manifest.grants.capabilities
+      let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation, capabilities: capabilities) {
         guard epoch == self.epoch, approval(of: loaded.folder) == .on else { throw CancellationError() }
 
         return refreshFiles(path, always: true)
@@ -250,6 +253,14 @@ final class ExtensionLoader {
     let revision = current.revision + (changed ? 1 : 0)
     stores[path] = (snapshot, revision, current.watch)
     return RunnerFiles(revision: revision, files: snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure)
+  }
+
+  /// A manifest changed outside Theseus stops the artifact until it is approved again.
+  private func folderChanged(_ path: String) {
+    guard let loaded = extensions[path] else { return }
+    guard approval(of: loaded.folder) != .unapproved else { return stop(path) }
+
+    sendFiles(path)
   }
 
   private func sendFiles(_ path: String) {
@@ -345,6 +356,7 @@ final class ExtensionLoader {
 
   private func state(of folder: URL) -> ExtensionEntry.State {
     switch approval(of: folder) {
+    case .unapproved: return .unapproved
     case .off: return .off
     case .crashed: return .crashed
     case .on: break
@@ -409,6 +421,23 @@ final class ExtensionLoader {
   private func start(_ folder: URL) {
     _ = load(folder)
     revision += 1
+  }
+
+  /// Records the manifest as one Theseus wrote or the user approved, so the artifact runs with what it declares until the manifest
+  /// changes. A capability this Theseus does not know refuses it.
+  func trust(_ folder: URL) throws {
+    let folder = folder.standardizedFileURL
+    let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: folder))
+    let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
+
+    guard grants.unknown.isEmpty else { throw ToolFailure("\(name(of: folder)) declares \(grants.unknown.joined(separator: ", ")), which this Theseus does not know.") }
+
+    // A build already in the runner keeps it; the grants go ahead of the scenes that starting shows.
+    runner.setCapabilities(folder: folder, capabilities: grants.capabilities)
+
+    guard editRegistry({ $0.artifacts[folder.path, default: .init()].manifestHash = LocalArtifact.hash(manifest) }) else { throw ToolFailure(registryNotice ?? "The approval was not saved.") }
+
+    start(folder)
   }
 
   private func stop(_ path: String) {
@@ -575,10 +604,11 @@ final class ExtensionLoader {
 /// A native artifact as the Extensions menu and Settings list it.
 struct ExtensionEntry: Identifiable {
   enum State {
-    case off, crashed, building, buildFailed, running
+    case unapproved, off, crashed, building, buildFailed, running
 
     var title: String {
       switch self {
+      case .unapproved: String(localized: .extensionStateUnapproved)
       case .off: String(localized: .extensionStateOff)
       case .crashed: String(localized: .extensionStateCrashed)
       case .building: String(localized: .extensionStateBuilding)

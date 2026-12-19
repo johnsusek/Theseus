@@ -17,10 +17,12 @@ final class Runner {
   @ObservationIgnored private var files: [String: ExtensionData] = [:]
   /// The windows Theseus has sent, by id.
   @ObservationIgnored private var windows: [String: ExtensionWindow] = [:]
+  /// The capabilities Theseus granted each artifact with its newest build, by folder.
+  @ObservationIgnored private var grants: [String: Set<String>] = [:]
   /// The connection from Theseus, which takes what extensions log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
 
-  func load(folder: String, dylib: String, symbol: String, generation: Int) throws -> RunnerContents {
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>) throws -> RunnerContents {
     guard let handle = dlopen(dylib, RTLD_NOW | RTLD_LOCAL) else { throw RunnerFailure(description: String(cString: dlerror())) }
     guard let entry = dlsym(handle, symbol) else { throw RunnerFailure(description: "\(dylib) has no \(symbol).") }
 
@@ -31,6 +33,7 @@ final class Runner {
     let lists = contributions.compactMap { $0 as? SidebarList }
 
     stopTasks(folder)
+    setCapabilities(capabilities, for: folder)
     extensions[folder] = RunningExtension(tabs: tabs, lists: lists, generation: generation)
     return RunnerContents(
       tabs: tabs.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
@@ -44,6 +47,8 @@ final class Runner {
     if let context = contexts[folder]?[id] { return context }
 
     let context = TheseusContext(host: ContextHost(folder: folder, window: id), data: data(for: folder), window: window(id))
+
+    context.capabilities = grants[folder, default: []]
 
     contexts[folder, default: [:]][id] = context
     return context
@@ -89,6 +94,12 @@ final class Runner {
 
   func stopTasks(_ folder: String) {
     for context in contexts[folder, default: [:]].values { context.cancelTasks() }
+  }
+
+  func setCapabilities(_ capabilities: Set<String>, for folder: String) {
+    grants[folder] = capabilities
+
+    for context in contexts[folder, default: [:]].values { context.capabilities = capabilities }
   }
 
   /// The Mach-O UUID of the image holding `symbol`.
@@ -181,12 +192,12 @@ final class ContextHost: ExtensionHost {
 
 /// Takes Theseus's calls, which arrive off the main thread, onto it.
 final class RunnerService: NSObject, ExtensionRunnerProtocol {
-  func load(folder: String, dylib: String, symbol: String, generation: Int, files: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], files: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
     Task { @MainActor in
       do {
         if let files { try Runner.shared.setFiles(files, for: folder) }
 
-        reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation)), nil)
+        reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: Set(capabilities))), nil)
       } catch {
         reply(nil, String(describing: error))
       }
@@ -227,5 +238,9 @@ final class RunnerService: NSObject, ExtensionRunnerProtocol {
 
   func stopTasks(folder: String) {
     Task { @MainActor in Runner.shared.stopTasks(folder) }
+  }
+
+  func setCapabilities(folder: String, capabilities: [String]) {
+    Task { @MainActor in Runner.shared.setCapabilities(Set(capabilities), for: folder) }
   }
 }

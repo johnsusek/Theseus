@@ -12,6 +12,8 @@ final class ExtensionPageView: NSView {
     case stopped(title: String, detail: String, restartable: Bool = false)
     /// A native artifact crashed the runner, and the notice offers to restart it.
     case crashed(detail: String)
+    /// The approval page of an artifact whose manifest Theseus did not write: a line per capability, then why it asks.
+    case approval(name: String, lines: [String], folder: String, canOpen: Bool)
   }
 
   var status = Status.building {
@@ -20,6 +22,9 @@ final class ExtensionPageView: NSView {
   /// Opens a source file at a line of a compiler error.
   var onOpen: (URL, Int?) -> Void = { _, _ in }
   var onRestart: () -> Void = {}
+  var onApprove: () -> Void = {}
+  /// Nil leaves Cancel off the approval page, as in a sidebar list.
+  var onCancel: (() -> Void)?
   var menuItems: () -> [NSMenuItem] = { [] }
   /// ExtensionKit's view of the scene, which takes the keyboard for the extension.
   let remote: NSView
@@ -51,6 +56,8 @@ final class ExtensionPageView: NSView {
 
     notice.onOpen = { [unowned self] file, line in onOpen(file, line) }
     notice.onRestart = { [unowned self] in onRestart() }
+    notice.onApprove = { [unowned self] in onApprove() }
+    notice.onCancel = { [unowned self] in onCancel?() }
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
     setAccessibilityLabel(String(localized: .extensionLabel))
@@ -88,6 +95,9 @@ final class ExtensionPageView: NSView {
     case .crashed(let detail):
       spinner.stopAnimation(nil)
       notice.show(title: String(localized: .extensionStateCrashed), detail: detail, restartable: true)
+    case .approval(let name, let lines, let folder, let canOpen):
+      spinner.stopAnimation(nil)
+      notice.showApproval(name: name, lines: lines, folder: folder, canOpen: canOpen, canCancel: onCancel != nil)
     }
   }
 

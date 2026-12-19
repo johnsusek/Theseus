@@ -4,7 +4,18 @@ import Foundation
 /// A folder on disk shown in the app at `artifact://<id>/`. Its `artifact.json` names it.
 public struct LocalArtifact: Equatable, Sendable {
   public struct Manifest: Codable, Equatable, Sendable {
+    /// A capability's settings, such as `fetch`'s hosts, which later capabilities read.
+    public struct Options: Codable, Equatable, Sendable {}
+
     public var name: String
+    public var capabilities: [String: Options]?
+
+    public init(name: String, capabilities: [String: Options]? = nil) {
+      self.name = name
+      self.capabilities = capabilities
+    }
+
+    public var grants: AppGrants { AppGrants(declared: (capabilities ?? [:]).keys) }
   }
 
   public static let scheme = "artifact"
@@ -33,6 +44,9 @@ public struct LocalArtifact: Equatable, Sendable {
   public static func id(for folder: URL) -> String { SHA256.hash(data: Data(folder.standardizedFileURL.path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() }
 
   public static func manifestFile(in folder: URL) -> URL { folder.appending(path: manifestFilename) }
+
+  /// The SHA-256 of a manifest's bytes, which the registry keeps for a manifest Theseus wrote or the user approved.
+  public static func hash(_ manifest: Data) -> String { SHA256.hash(data: manifest).map { String(format: "%02x", $0) }.joined() }
 
   public static func read(_ folder: URL) throws -> LocalArtifact {
     let data = try Data(contentsOf: manifestFile(in: folder))

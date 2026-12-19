@@ -46,6 +46,11 @@ final class ExtensionRunner {
     (connection?.remoteObjectProxy as? ExtensionRunnerProtocol)?.stopTasks(folder: folder.path)
   }
 
+  /// Nothing is sent while the runner is not running; the next load carries the capabilities.
+  func setCapabilities(folder: URL, capabilities: Set<AppCapability>) {
+    (connection?.remoteObjectProxy as? ExtensionRunnerProtocol)?.setCapabilities(folder: folder.path, capabilities: capabilities.map(\.rawValue).sorted())
+  }
+
   /// Hands a native artifact its data files. Nothing is sent while the runner is not running; the loader sends them again before a
   /// build loads in the next one.
   func setFiles(folder: URL, files: RunnerFiles) {
@@ -62,7 +67,7 @@ final class ExtensionRunner {
 
   /// Loads a build into the runner, starting the runner first when it is not running. A native artifact's data files go first, so its
   /// first view reads them.
-  func load(folder: URL, dylib: URL, symbol: String, generation: Int, prepare: () throws -> RunnerFiles?) async throws -> RunnerContents {
+  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () throws -> RunnerFiles?) async throws -> RunnerContents {
     if connection == nil {
       if starting == nil {
         let token = UUID()
@@ -87,7 +92,7 @@ final class ExtensionRunner {
       guard let proxy else { return continuation.resume(throwing: ToolFailure("The extension runner is disconnected.")) }
 
       // NSXPC calls exactly one of the reply and the error handler.
-      proxy.load(folder: folder.path, dylib: dylib.path, symbol: symbol, generation: generation, files: files) { data, failure in
+      proxy.load(folder: folder.path, dylib: dylib.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), files: files) { data, failure in
         guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
 
         do {

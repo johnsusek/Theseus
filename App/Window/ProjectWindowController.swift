@@ -765,6 +765,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       let artifact = try app.localArtifacts.open(folder)
       guard artifact.isNative else { return current.showInViewer(.page(artifact.url.absoluteString)) }
 
+      let loader = app.extensionLoader
+
+      // An artifact whose manifest Theseus did not write builds nothing until its first tab's approval page is answered.
+      guard loader.approval(of: artifact.folder) != .unapproved else { return current.viewer.show(loader.address(of: artifact.folder, mount: ""), title: artifact.manifest.name) }
+
       Task {
         do {
           try await current.showNative(artifact.folder)

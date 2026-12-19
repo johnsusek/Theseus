@@ -63,6 +63,11 @@ extension ExtensionLoader {
     guard let loaded = loadedExtension(at: folder), approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
     guard let window = mirrors.first(where: { $0.id == windowId })?.window else { throw ToolFailure("The artifact's window has closed.") }
 
+    // Running means the manifest is the approved one, so what it declares now is what was granted.
+    if let needed = request.capability {
+      guard let capability = AppCapability(rawValue: needed), try LocalArtifact.read(loaded.folder).manifest.grants.allows(capability) else { throw ToolFailure("\(loaded.name) did not declare \(needed).") }
+    }
+
     let app = window.app
 
     switch request {

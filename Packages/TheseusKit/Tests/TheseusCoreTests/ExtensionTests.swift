@@ -87,11 +87,13 @@ import Testing
     #expect(decisions.notice != nil)
     #expect(try Data(contentsOf: store.registryFile) == before)
 
-    try store.writeRegistry(ExtensionRegistry(artifacts: [existing.path: .init(enabled: false, crashed: true)]))
-    #expect(decisions.edit { $0.artifacts[added.path] = .init() })
+    let manifest = Data(#"{"name": "Probe"}"#.utf8)
+
+    try store.writeRegistry(ExtensionRegistry(artifacts: [existing.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(manifest))]))
+    #expect(decisions.edit { $0.artifacts[added.path] = .init(manifestHash: LocalArtifact.hash(manifest)) })
     #expect(decisions.notice == nil)
-    #expect(try store.readRegistry().approval(of: existing) == .crashed)
-    #expect(try store.readRegistry().approval(of: added) == .on)
+    #expect(try store.readRegistry().approval(of: existing, manifest: manifest) == .crashed)
+    #expect(try store.readRegistry().approval(of: added, manifest: manifest) == .on)
   }
 
   @Test func aFailedStopIsEffectiveAndRetriedWithTheNextRegistrySave() throws {
@@ -103,18 +105,19 @@ import Testing
 
     let store = ExtensionStore(folder: folder)
     let extensionFolder = folder.appending(path: "first")
-    try store.writeRegistry(.init(artifacts: [extensionFolder.path: .init()]))
+    let manifest = Data(#"{"name": "Probe"}"#.utf8)
+    try store.writeRegistry(.init(artifacts: [extensionFolder.path: .init(manifestHash: LocalArtifact.hash(manifest))]))
     let decisions = ExtensionDecisions(store: store)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
     #expect(!decisions.edit(stopping: (extensionFolder.path, true)) { _ in })
     #expect(decisions.approval(of: extensionFolder) == .crashed)
     #expect(decisions.notice?.contains("has not been saved") == true)
-    #expect(try store.readRegistry().approval(of: extensionFolder) == .on)
+    #expect(try store.readRegistry().approval(of: extensionFolder, manifest: manifest) == .on)
 
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
     #expect(decisions.edit { _ in })
-    #expect(try store.readRegistry().approval(of: extensionFolder) == .crashed)
+    #expect(try store.readRegistry().approval(of: extensionFolder, manifest: manifest) == .crashed)
     #expect(decisions.notice == nil)
   }
 

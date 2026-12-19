@@ -48,6 +48,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
       if loader.approval(of: loaded.folder) == .crashed { loader.setEnabled(true, loaded.folder) }
       if loader.runnerStopped { loader.retryRunner() }
     }
+    view.onApprove = { [weak self] in self?.approve() }
     loaded.observe(self) { [weak self] in self?.refresh() }
   }
 
@@ -64,6 +65,10 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   private func refresh() {
     // An artifact that is not on shows no scene, so none of its code runs for the tab. A crashed one offers Restart.
     switch loader.approval(of: loaded.folder) {
+    case .unapproved:
+      show(nil)
+      view.status = approvalStatus
+      return
     case .off:
       show(nil)
       view.status = .stopped(title: ExtensionEntry.State.off.title, detail: loader.registryNotice ?? loaded.folder.path)
@@ -110,6 +115,50 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
     show(RunnerScene(folder: loaded.folder.path, surface: surface, item: mount.id, window: loader.windowId(for: window)))
+  }
+
+  /// What the manifest declares, or why it cannot open.
+  private var approvalStatus: ExtensionPageView.Status {
+    let manifest: LocalArtifact.Manifest
+
+    do {
+      manifest = try LocalArtifact.read(loaded.folder).manifest
+    } catch {
+      return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
+    }
+
+    let grants = manifest.grants
+    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: [String(localized: .artifactApprovalNewer)], folder: loaded.folder.path, canOpen: false) }
+
+    let lines = grants.capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
+      switch capability {
+      case .conversations: String(localized: .artifactApprovalConversations)
+      }
+    }
+
+    return .approval(name: manifest.name, lines: lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines, folder: loaded.folder.path, canOpen: true)
+  }
+
+  /// Records the manifest as approved. The artifact's first tab then shows its first list instead when it has no tab.
+  private func approve() {
+    do {
+      try loader.trust(loaded.folder)
+    } catch {
+      view.status = .stopped(title: String(localized: .extensionCannotRun), detail: error.localizedDescription)
+      return
+    }
+
+    guard surface == .tab, item.isEmpty, let conversation = window()?.current else { return }
+
+    let folder = loaded.folder
+
+    Task {
+      do {
+        try await conversation.showNative(folder)
+      } catch {
+        log.error("Showing \(folder.path, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+      }
+    }
   }
 
   /// Points the host at a scene. ExtensionKit takes a new configuration only outside its own callbacks, so it waits a turn.

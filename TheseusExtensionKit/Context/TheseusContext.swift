@@ -20,6 +20,10 @@ public final class TheseusContext {
   @ObservationIgnored nonisolated let data: ExtensionData
   @ObservationIgnored nonisolated private let window: ExtensionWindow
   @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
+  /// Observed, so views reading the project draw again when an approval changes the capabilities.
+  private var granted: Set<String> = []
+  /// The members read without their capability, each logged once.
+  @ObservationIgnored private var refused: Set<String> = []
 
   @_spi(Host) public init(host: any ExtensionHost, data: ExtensionData, window: ExtensionWindow) {
     self.host = host
@@ -36,28 +40,42 @@ public final class TheseusContext {
 
   nonisolated static let unloaded = TheseusContext()
 
-  /// The window's project, nil until Theseus has sent it.
-  public var project: TheseusProject? { window.snapshot?.project }
+  /// The capabilities Theseus granted the artifact, as declared in its artifact.json. Theseus checks requests too.
+  @_spi(Host) public var capabilities: Set<String> {
+    get { granted }
+    set { granted = newValue }
+  }
 
-  /// The project's conversations, the most recently active first. Subagents and archived conversations are left out.
-  public var conversations: [TheseusConversation] { window.snapshot?.conversations ?? [] }
+  /// The window's project, nil until Theseus has sent it. Needs the `conversations` capability.
+  public var project: TheseusProject? { declares("project") ? window.snapshot?.project : nil }
 
-  /// The conversation the window shows, nil for a new one that has not sent a prompt.
+  /// The project's conversations, the most recently active first. Subagents and archived conversations are left out. Needs the
+  /// `conversations` capability.
+  public var conversations: [TheseusConversation] { declares("conversations") ? window.snapshot?.conversations ?? [] : [] }
+
+  /// The conversation the window shows, nil for a new one that has not sent a prompt. Needs the `conversations` capability.
   public var currentConversation: TheseusConversation? {
-    guard let current = window.snapshot?.current else { return nil }
+    guard declares("currentConversation"), let current = window.snapshot?.current else { return nil }
 
-    return conversations.first { $0.id == current }
+    return window.snapshot?.conversations.first { $0.id == current }
   }
 
   /// Turns finishing and the conversation list changing in the window's project. Each read makes a new stream, which ends when the
-  /// window closes or the task iterating it is cancelled.
-  public var events: AsyncStream<TheseusEvent> { window.events() }
+  /// window closes or the task iterating it is cancelled. Needs the `conversations` capability; without it the stream ends at once.
+  public var events: AsyncStream<TheseusEvent> {
+    guard declares("events") else { return AsyncStream { $0.finish() } }
 
-  /// The conversation's prompts and replies, read from disk when Theseus has not loaded it.
+    return window.events()
+  }
+
+  /// The conversation's prompts and replies, read from disk when Theseus has not loaded it. Needs the `conversations` capability.
   public func transcript(of conversation: TheseusConversation.ID) async throws -> [TheseusMessage] {
     guard let host else { throw ContextFailure(message: "This view is not running in Theseus.") }
 
-    return try JSONDecoder().decode([TheseusMessage].self, from: try await host.request(.transcript(conversation: conversation)))
+    let request = ContextRequest.transcript(conversation: conversation)
+    guard declares(request.name) else { throw ContextFailure(message: Self.refusal(request.name)) }
+
+    return try JSONDecoder().decode([TheseusMessage].self, from: try await host.request(request))
   }
 
   /// Sends a prompt to a conversation of the window's project, showing it in the window when no window has it open. A failure is
@@ -102,8 +120,19 @@ public final class TheseusContext {
     tasks = [:]
   }
 
+  /// Whether the artifact declared the capability `member` needs. A member read without it logs that once and gets nothing.
+  private func declares(_ member: String) -> Bool {
+    guard host != nil, !granted.contains("conversations") else { return true }
+
+    if refused.insert(member).inserted { log(Self.refusal(member)) }
+
+    return false
+  }
+
+  static func refusal(_ member: String) -> String { "\(member) needs \"conversations\" under \"capabilities\" in artifact.json." }
+
   private func perform(_ request: ContextRequest) {
-    guard let host else { return }
+    guard let host, request.capability == nil || declares(request.name) else { return }
 
     Task {
       do {
@@ -131,6 +160,14 @@ extension ContextRequest {
     case .open: "open(_:)"
     case .openTab: "open(tab:)"
     case .showList: "show(list:)"
+    }
+  }
+
+  /// The capability the request needs, nil for one every artifact may make. Theseus checks the same.
+  @_spi(Host) public var capability: String? {
+    switch self {
+    case .transcript, .send, .startConversation, .insertIntoPrompt: "conversations"
+    case .open, .openTab, .showList: nil
     }
   }
 }

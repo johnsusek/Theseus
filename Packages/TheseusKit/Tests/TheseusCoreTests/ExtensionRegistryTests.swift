@@ -7,15 +7,72 @@ import Testing
 
   @Test func approvalFollowsTheEntry() {
     let folder = URL(filePath: "/tmp/project/artifacts/tip-calc", directoryHint: .isDirectory)
+    let manifest = Data(#"{"name": "Tip Calc"}"#.utf8)
     var registry = ExtensionRegistry()
 
-    #expect(registry.approval(of: folder) == .on)
+    #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
 
-    registry.artifacts[folder.path] = ExtensionRegistry.Entry(enabled: false)
-    #expect(registry.approval(of: folder) == .off)
+    registry.artifacts[folder.path] = ExtensionRegistry.Entry(manifestHash: LocalArtifact.hash(manifest))
+    #expect(registry.approval(of: folder, manifest: manifest) == .on)
+
+    registry.artifacts[folder.path]?.enabled = false
+    #expect(registry.approval(of: folder, manifest: manifest) == .off)
 
     registry.artifacts[folder.path]?.crashed = true
-    #expect(registry.approval(of: folder) == .crashed)
+    #expect(registry.approval(of: folder, manifest: manifest) == .crashed)
+  }
+
+  @Test func aManifestTheseusDidNotRecordIsUnapproved() {
+    let folder = URL(filePath: "/tmp/project/artifacts/tip-calc", directoryHint: .isDirectory)
+    let approved = Data(#"{"name": "Tip Calc"}"#.utf8)
+    let changed = Data(#"{"name": "Tip Calc", "capabilities": {"conversations": {}}}"#.utf8)
+    let registry = ExtensionRegistry(artifacts: [folder.path: .init(enabled: false, crashed: true, manifestHash: LocalArtifact.hash(approved))])
+
+    #expect(registry.approval(of: folder, manifest: changed) == .unapproved)
+    #expect(registry.approval(of: folder, manifest: nil) == .unapproved)
+    #expect(ExtensionRegistry(artifacts: [folder.path: .init()]).approval(of: folder, manifest: approved) == .unapproved)
+  }
+
+  @Test func anUnknownCapabilityIsNeverApproved() {
+    let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
+    let manifest = Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)
+    let registry = ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest))])
+
+    #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
+  }
+
+  @Test func grantsAllowOnlyWhatTheManifestDeclares() throws {
+    let declared = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Snippets", "capabilities": {"conversations": {}, "teleport": {}}}"#.utf8)).grants
+    let bare = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Tip Calc"}"#.utf8)).grants
+
+    #expect(declared.capabilities == [.conversations])
+    #expect(declared.unknown == ["teleport"])
+    #expect(declared.allows(.conversations))
+    #expect(declared.allows(nil))
+    #expect(!bare.allows(.conversations))
+    #expect(bare.allows(nil))
+    #expect(bare.unknown.isEmpty)
+  }
+
+  @Test @MainActor func theDecisionsReadTheManifestOnEveryCall() throws {
+    let library = temporaryFolder()
+    let folder = library.appending(path: "artifact", directoryHint: .isDirectory)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
+
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+    let manifest = Data(#"{"name": "Probe"}"#.utf8)
+    let store = ExtensionStore(folder: library)
+
+    try manifest.write(to: LocalArtifact.manifestFile(in: folder))
+    try store.writeRegistry(ExtensionRegistry(artifacts: [folder.standardizedFileURL.path: .init(manifestHash: LocalArtifact.hash(manifest))]))
+
+    let decisions = ExtensionDecisions(store: store)
+
+    #expect(decisions.approval(of: folder) == .on)
+
+    try Data(#"{"name": "Probe", "capabilities": {"conversations": {}}}"#.utf8).write(to: LocalArtifact.manifestFile(in: folder))
+    #expect(decisions.approval(of: folder) == .unapproved)
   }
 
   @Test func theStoreKeepsTheRegistry() throws {

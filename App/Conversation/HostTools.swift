@@ -81,6 +81,10 @@ enum HostTools {
         }
 
         let loader = app.extensionLoader
+
+        // Claude showing a folder adopts it, as the user's agent: it runs with what its manifest declares, without the approval page.
+        try loader.trust(artifact.folder)
+
         let (loaded, errors) = try await conversation.showNative(artifact.folder)
         guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
 

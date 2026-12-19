@@ -3,12 +3,15 @@ import Foundation
 /// What Theseus asks of its extension runner over the connection to the runner's process.
 @objc(ExtensionRunnerProtocol)
 protocol ExtensionRunnerProtocol {
-  /// Loads a build of the extension in `folder` and makes its `Main()`. Replies with a JSON `RunnerContents`, or why it failed.
-  func load(folder: String, dylib: String, symbol: String, generation: Int, files: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+  /// Loads a build of the artifact in `folder` and makes its `Main()`, with the capabilities it was granted. Replies with a JSON
+  /// `RunnerContents`, or why it failed.
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], files: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// Hands a native artifact its data files, an encoded RunnerFiles snapshot, whenever one changes on disk.
   func setFiles(folder: String, files: Data)
   /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
   func setWindow(id: String, snapshot: Data?)
+  /// Replaces the capabilities of an artifact the runner already loaded, as when the user approves a changed manifest.
+  func setCapabilities(folder: String, capabilities: [String])
   /// Cancels the tasks an extension started with `theseus.task`, as when it is turned off.
   func stopTasks(folder: String)
   /// Runs a JSON `RunnerAction` of Claude's tools on a scene. Replies with a JSON `RunnerAnswer`, or why it failed.
