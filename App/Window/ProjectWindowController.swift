@@ -74,7 +74,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   private var frameName: String { isQuick ? "Quick Conversation" : "Project \(project.path)" }
   var projectName: String { project.lastPathComponent }
-  var planMeter: PlanMeter { PlanMeter(app.workspace.planUsage, model: shownModel.id) }
+  var planMeter: PlanMeter { PlanMeter(app.workspace.planUsage, balance: app.workspace.creditBalance, model: shownModel.id) }
 
   init(app: AppDelegate, project: URL, isQuick: Bool = false) {
     self.app = app

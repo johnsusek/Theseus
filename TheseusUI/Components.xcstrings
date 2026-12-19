@@ -45,6 +45,17 @@
         }
       }
     },
+    "planUsage.balanceUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance unknown"
+          }
+        }
+      }
+    },
     "planUsage.credits": {
       "extractionState": "manual",
       "localizations": {

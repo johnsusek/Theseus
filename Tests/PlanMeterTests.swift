@@ -23,27 +23,37 @@ struct PlanMeterTests {
   }
 
   @Test func creditsPayOnlyWhileALimitIsFull() throws {
-    #expect(PlanMeter(try usage([fiveHour, full], credits: credits()), model: nil).isOnCredits)
-    #expect(!PlanMeter(try usage([fiveHour, weekly], credits: credits()), model: nil).isOnCredits)
-    #expect(!PlanMeter(try usage([fiveHour, full], credits: credits(enabled: false)), model: nil).isOnCredits)
-    #expect(!PlanMeter(try usage([fiveHour, full], credits: credits(capReached: true)), model: nil).isOnCredits)
-    #expect(!PlanMeter(try usage([fiveHour, full]), model: nil).isOnCredits)
+    #expect(PlanMeter(try usage([fiveHour, full], credits: credits()), balance: nil, model: nil).isOnCredits)
+    #expect(!PlanMeter(try usage([fiveHour, weekly], credits: credits()), balance: nil, model: nil).isOnCredits)
+    #expect(!PlanMeter(try usage([fiveHour, full], credits: credits(enabled: false)), balance: nil, model: nil).isOnCredits)
+    #expect(!PlanMeter(try usage([fiveHour, full], credits: credits(capReached: true)), balance: nil, model: nil).isOnCredits)
+    #expect(!PlanMeter(try usage([fiveHour, full]), balance: nil, model: nil).isOnCredits)
   }
 
+  /// 89.26 credits bought and 489.26 of the cap unspent: the balance is what is left, and the bar is its share of the month's 100.
   @Test func creditsRowLeadsWhileCreditsPay() throws {
-    let meter = PlanMeter(try usage([fiveHour, full], credits: credits()), model: nil)
+    let meter = PlanMeter(try usage([fiveHour, full], credits: credits()), balance: 89.26, model: nil)
     let rows = meter.rows()
 
     #expect(rows.map(\.title) == ["Credits", "5-hour limit", "Weekly · all models"])
-    #expect(rows[0].value == "489 left")
+    #expect(rows[0].value == "89 left")
     #expect(rows[0].detail == "10.74 of 500 used")
-    #expect(abs((rows[0].fraction ?? 0) - 489.26 / 500) < 0.0001)
-    #expect(meter.summary == "489 credits left, 5-hour limit 76%, Weekly · all models 100%")
-    #expect(PlanMeter(try usage([fiveHour, weekly], credits: credits()), model: nil).rows().map(\.title) == ["5-hour limit", "Weekly · all models"])
+    #expect(abs((rows[0].fraction ?? 0) - 89.26 / 100) < 0.0001)
+    #expect(meter.summary == "89 credits left, 5-hour limit 76%, Weekly · all models 100%")
+    #expect(PlanMeter(try usage([fiveHour, weekly], credits: credits()), balance: 89.26, model: nil).rows().map(\.title) == ["5-hour limit", "Weekly · all models"])
+  }
+
+  /// The cap decides when it is nearer than the balance, and an unread balance says so instead of guessing.
+  @Test func creditsLeftTakesTheNearerOfBalanceAndCap() throws {
+    #expect(PlanMeter(try usage([fiveHour, full], credits: credits(spent: 49000)), balance: 89.26, model: nil).creditsLeft == 10)
+    let unknown = PlanMeter(try usage([fiveHour, full], credits: credits()), balance: nil, model: nil)
+    #expect(unknown.creditsLeft == nil)
+    #expect(unknown.rows().first?.value == "Balance unknown")
+    #expect(unknown.summary == "5-hour limit 76%, Weekly · all models 100%")
   }
 
   @Test func creditsPaceReadsTheForecast() throws {
-    let meter = PlanMeter(try usage([fiveHour, full], credits: credits()), model: nil)
+    let meter = PlanMeter(try usage([fiveHour, full], credits: credits()), balance: 89.26, model: nil)
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let lasting = CreditsBurn(filledAt: now, resets: now.addingTimeInterval(86400), points: [], projection: [CreditsBurn.Point(hours: 24, credits: 401.6)], runsOut: nil)
     let short = CreditsBurn(filledAt: now, resets: now.addingTimeInterval(86400), points: [], projection: [], runsOut: now.addingTimeInterval(3600))
@@ -52,10 +62,10 @@ struct PlanMeterTests {
     #expect(meter.rows(now: now, burn: short).first?.pace?.hasPrefix("On pace to run out") == true)
   }
 
-  /// The dashed ring counts down: 489 of 500 left fills nearly all of it, and the center holds the count.
+  /// The dashed ring counts down: 489 left after 10.74 spent fills nearly all of it, and the center holds the count.
   @MainActor @Test func gaugeDrawsCreditsLeft() throws {
-    let meter = PlanMeter(try usage([fiveHour, full], credits: credits()), model: nil)
-    let low = PlanMeter(try usage([fiveHour, full], credits: credits(spent: 40000)), model: nil)
+    let meter = PlanMeter(try usage([fiveHour, full], credits: credits()), balance: 489, model: nil)
+    let low = PlanMeter(try usage([fiveHour, full], credits: credits(spent: 40000)), balance: 5, model: nil)
     let side = 28.0
     let scale = 4.0
     let pixels = Int(side * scale)
@@ -78,8 +88,8 @@ struct PlanMeterTests {
 
   @Test func modelScopedLimitShowsOnlyForThatModel() throws {
     let usage = try usage([fiveHour, weekly, fable])
-    let opus = PlanMeter(usage, model: "claude-opus-5-5")
-    let fableMeter = PlanMeter(usage, model: "claude-fable-5-2")
+    let opus = PlanMeter(usage, balance: nil, model: "claude-opus-5-5")
+    let fableMeter = PlanMeter(usage, balance: nil, model: "claude-fable-5-2")
 
     #expect(opus.rows().map(\.title) == ["5-hour limit", "Weekly · all models"])
     #expect(fableMeter.rows().map(\.title) == ["5-hour limit", "Weekly · all models", "Weekly · Fable"])
@@ -87,8 +97,8 @@ struct PlanMeterTests {
 
   @Test func gaugePartsPickTheirLimits() throws {
     let usage = try usage([fable, weekly, fiveHour])
-    let fableMeter = PlanMeter(usage, model: "claude-fable-5-2")
-    let opus = PlanMeter(usage, model: "claude-opus-5-5")
+    let fableMeter = PlanMeter(usage, balance: nil, model: "claude-fable-5-2")
+    let opus = PlanMeter(usage, balance: nil, model: "claude-opus-5-5")
 
     #expect(fableMeter.session?.percent == 76)
     #expect(fableMeter.weekly?.percent == 29)
@@ -100,7 +110,7 @@ struct PlanMeterTests {
   /// Alpha only, since the accent color follows the system setting. The pie runs to 76%, and the ring shows the fuller of the weekly (29%) and Fable (50%) limits.
   @MainActor @Test func gaugeDrawsPieAndFullerWeeklyRing() throws {
     let half = #"{"kind": "weekly_scoped", "group": "weekly", "percent": 50, "severity": "normal", "scope": {"model": {"display_name": "Fable"}}}"#
-    let meter = PlanMeter(try usage([fiveHour, weekly, half]), model: "claude-fable-5-2")
+    let meter = PlanMeter(try usage([fiveHour, weekly, half]), balance: nil, model: "claude-fable-5-2")
     let side = 28.0
     let scale = 4.0
     let pixels = Int(side * scale)
@@ -139,21 +149,21 @@ struct PlanMeterTests {
     let over = #"{"kind": "weekly", "group": "weekly", "percent": 104, "severity": "critical"}"#
     let rounding = #"{"kind": "weekly", "group": "weekly", "percent": 99.6, "severity": "critical"}"#
     let close = #"{"kind": "weekly", "group": "weekly", "percent": 99.4, "severity": "critical"}"#
-    let session = PlanMeter(try usage([spent, weekly]), model: nil)
-    let overMeter = PlanMeter(try usage([fiveHour, over]), model: nil)
+    let session = PlanMeter(try usage([spent, weekly]), balance: nil, model: nil)
+    let overMeter = PlanMeter(try usage([fiveHour, over]), balance: nil, model: nil)
 
     #expect(session.isFull)
     #expect(session.summary == "5-hour limit 100%, Weekly · all models 29%")
     #expect(session.rows().map(\.value) == ["100%", "29%"])
     #expect(overMeter.isFull)
     #expect(overMeter.rows().map(\.value) == ["76%", "104%"])
-    #expect(PlanMeter(try usage([fiveHour, rounding]), model: nil).isFull)
-    #expect(!PlanMeter(try usage([fiveHour, close]), model: nil).isFull)
-    #expect(!PlanMeter(try usage([fiveHour, weekly]), model: "claude-opus-5-5").isFull)
+    #expect(PlanMeter(try usage([fiveHour, rounding]), balance: nil, model: nil).isFull)
+    #expect(!PlanMeter(try usage([fiveHour, close]), balance: nil, model: nil).isFull)
+    #expect(!PlanMeter(try usage([fiveHour, weekly]), balance: nil, model: "claude-opus-5-5").isFull)
   }
 
   @Test func headerNamesThePlan() throws {
-    #expect(PlanMeter(try usage([weekly]), model: nil).header == "Plan usage limits · Max")
+    #expect(PlanMeter(try usage([weekly]), balance: nil, model: nil).header == "Plan usage limits · Max")
   }
 
   @Test func resetTimeTodayReadsAt() throws {
@@ -161,11 +171,11 @@ struct PlanMeterTests {
     let limit = #"{"kind": "session", "group": "session", "percent": 10, "severity": "normal", "resets_at": "2026-11-30T15:00:00Z"}"#
     let time = try Date("2026-11-30T15:00:00Z", strategy: .iso8601).formatted(date: .omitted, time: .shortened)
 
-    #expect(PlanMeter(try usage([limit]), model: nil).rows(now: now).first?.detail == "Resets at \(time)")
+    #expect(PlanMeter(try usage([limit]), balance: nil, model: nil).rows(now: now).first?.detail == "Resets at \(time)")
   }
 
   @Test func accountWithoutLimitsShowsNothing() throws {
-    let meter = PlanMeter(try usage([fiveHour], available: false), model: nil)
+    let meter = PlanMeter(try usage([fiveHour], available: false), balance: nil, model: nil)
 
     #expect(meter.limits.isEmpty)
     #expect(meter.summary == nil)

@@ -19,6 +19,9 @@ public final class Workspace {
   public private(set) var foldersError: (any Error)?
   /// The account's plan limits, as the live session that read them last reported.
   public private(set) var planUsage: PlanUsage?
+  /// The purchased usage credits left, read while credits are on; nil until read or when the read failed.
+  public private(set) var creditBalance: Double?
+  @ObservationIgnored private var balanceReadAt: Date?
 
   @ObservationIgnored public let projectsDirectory: URL
   /// Where every running CLI registers itself as `<pid>.json`.
@@ -701,14 +704,38 @@ public final class Workspace {
 
   private func makeLive(_ options: SessionOptions, _ session: Session) -> LiveSession {
     let live = LiveSession(options: options, session: session, hostServers: hostServers(session), onPlanUsage: { [weak self] usage in
-      self?.planUsage = usage
+      guard let self else { return }
 
-      Task.detached {
-        do {
-          try UsageHistory.record(usage)
-        } catch {
-          log.error("Usage history not written: \(error.localizedDescription, privacy: .public)")
+      planUsage = usage
+      // The balance is an HTTP read of its own, so it is read at most once a minute and only while credits are on.
+      let readBalance = usage.credits != nil && balanceReadAt.map { Date.now.timeIntervalSince($0) > 60 } != false
+
+      if readBalance { balanceReadAt = .now }
+
+      if usage.credits == nil { creditBalance = nil }
+
+      Task { [weak self] in
+        var balance = self?.creditBalance
+
+        if readBalance {
+          do {
+            balance = try await PrepaidCredits.balance()
+          } catch {
+            balance = nil
+            log.error("Credit balance not read: \(error.localizedDescription, privacy: .public)")
+          }
+
+          self?.creditBalance = balance
         }
+
+        let recorded = usage.credits == nil ? nil : balance
+        await Task.detached {
+          do {
+            try UsageHistory.record(usage, balance: recorded)
+          } catch {
+            log.error("Usage history not written: \(error.localizedDescription, privacy: .public)")
+          }
+        }.value
       }
     }) { [weak self] session in
       // A pick still in flight when `close` forgot a blank session must not bring its record back.

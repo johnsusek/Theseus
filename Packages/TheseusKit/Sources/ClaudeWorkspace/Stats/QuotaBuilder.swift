@@ -58,17 +58,17 @@ enum QuotaBuilder {
   }
 
   /// Credits left since the current window filled, and where the spend of the last 24 hours (or since the fill, when that is later)
-  /// leaves them at the reset. Credits left is cap minus spent at each reading, so a raised cap or a new month steps it up, and the
-  /// rate counts only rises in spent. Nil when the window is not full or no credits were read.
+  /// leaves them at the reset. Credits left is each reading's `creditsLeft`, so a purchase, a raised cap or a new month steps it up,
+  /// and the rate counts only rises in spent. Nil when the window is not full or no credits were read with a balance.
   static func credits(_ lines: [UsageHistory.Line], window: Window, now: Date) -> CreditsBurn? {
     guard window.resets > now, window.final >= 100, let filledAt = window.lines.first(where: { $0.percent >= 100 })?.at else { return nil }
 
-    let readings = lines.filter { $0.kind == "credits" && $0.spent != nil && $0.cap != nil }.sorted { $0.at < $1.at }
+    let readings = lines.filter { $0.kind == "credits" && $0.spent != nil && $0.creditsLeft != nil }.sorted { $0.at < $1.at }
     let atFill = readings.last { $0.at <= filledAt }
     let since = readings.filter { $0.at > filledAt }
     guard let latest = since.last ?? atFill else { return nil }
 
-    let left = { (line: UsageHistory.Line) in max((line.cap ?? 0) - (line.spent ?? 0), 0) }
+    let left = { (line: UsageHistory.Line) in line.creditsLeft ?? 0 }
     let hours = { (date: Date) in date.timeIntervalSince(filledAt) / 3600 }
     let elapsed = hours(now)
     let remaining = left(latest)

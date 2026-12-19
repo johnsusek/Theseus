@@ -9,7 +9,7 @@ struct AccountPane: View {
   @Bindable var settings: GeneralSettings
 
   var body: some View {
-    let meter = PlanMeter(app.workspace.planUsage)
+    let meter = PlanMeter(app.workspace.planUsage, balance: app.workspace.creditBalance)
 
     Form {
       if !meter.limits.isEmpty {

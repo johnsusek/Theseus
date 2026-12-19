@@ -72,8 +72,25 @@ import Testing
     #expect(StatsSnapshot(history: [lines[0]], largeContexts: [], now: start).fable == nil)
   }
 
-  func credits(_ hours: Double, spent: Double, cap: Double, from start: Date) -> UsageHistory.Line {
-    UsageHistory.Line(at: start.addingTimeInterval(hours * 3600), kind: "credits", percent: spent / cap * 100, spent: spent, cap: cap)
+  /// A balance well above the cap unless given, so the cap decides what is left.
+  func credits(_ hours: Double, spent: Double, cap: Double, balance: Double = 10_000, from start: Date) -> UsageHistory.Line {
+    UsageHistory.Line(at: start.addingTimeInterval(hours * 3600), kind: "credits", percent: spent / cap * 100, spent: spent, cap: cap, balance: balance)
+  }
+
+  /// With 81 credits bought and 485 of a 500 cap unspent, the balance decides: the curve counts down from it, and a reading without a
+  /// balance is left out.
+  @Test func balanceBelowTheCapDecides() throws {
+    let start = Date(timeIntervalSince1970: 1_797_000_000)
+    let lines = [
+      UsageHistory.Line(at: start, kind: "weekly_all", percent: 100, resetsAt: start.addingTimeInterval(10 * 3600)),
+      credits(0, spent: 15, cap: 500, balance: 85, from: start),
+      UsageHistory.Line(at: start.addingTimeInterval(1800), kind: "credits", percent: 3, spent: 17, cap: 500),
+      credits(1, spent: 19, cap: 500, balance: 81, from: start)
+    ]
+    let burn = try #require(StatsSnapshot.credits(history: lines, limit: .weekly, now: start.addingTimeInterval(3600)))
+
+    #expect(burn.points.map(\.credits) == [85, 81, 81])
+    #expect(burn.remaining == 81)
   }
 
   /// The weekly limit fills at hour 100 with 2 credits spent; 8 more in the 4 hours since leave 90 of 100, at 2 an hour, which runs

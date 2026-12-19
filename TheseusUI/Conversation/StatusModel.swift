@@ -61,20 +61,38 @@ package struct PlanMeter {
   package let limits: [PlanUsage.Limit]
   /// Nil when credits are off.
   package let credits: PlanUsage.Credits?
+  /// The purchased credits balance, which the usage reply leaves out; nil until read or when the read failed.
+  package let balance: Double?
 
   /// Every limit, whatever model it is scoped to.
-  package init(_ usage: PlanUsage?) {
+  package init(_ usage: PlanUsage?, balance: Double?) {
     plan = usage?.subscriptionType?.capitalized
     limits = usage?.rateLimitsAvailable == true ? usage?.limits ?? [] : []
     credits = usage?.credits
+    self.balance = balance
   }
 
   /// `model` is the resolved id the session runs, such as `claude-fable-5-2`.
-  package init(_ usage: PlanUsage?, model: String?) {
-    let all = PlanMeter(usage)
+  package init(_ usage: PlanUsage?, balance: Double?, model: String?) {
+    let all = PlanMeter(usage, balance: balance)
     plan = all.plan
     limits = all.limits.filter { limit in limit.scopeName.map { model?.lowercased().contains($0.lowercased()) == true } ?? true }
     credits = all.credits
+    self.balance = balance
+  }
+
+  /// What credits can still pay: the balance, or less when the monthly cap is nearer. Nil without a balance.
+  package var creditsLeft: Double? {
+    guard let credits, let balance else { return nil }
+
+    return min(balance, max((credits.cap ?? .infinity) - credits.spent, 0))
+  }
+
+  /// The share of this month's credits left, for the gauge's ring and the Credits row's bar: left against left plus spent.
+  package var creditsFraction: Double {
+    guard let credits, let left = creditsLeft, left + credits.spent > 0 else { return 0 }
+
+    return left / (left + credits.spent)
   }
 
   /// Whether credits are paying for work: a limit is used up, credits are on and their cap is not reached.
@@ -107,7 +125,7 @@ package struct PlanMeter {
     guard !limits.isEmpty else { return nil }
 
     let parts = limits.map { String(localized: .Components.planUsageSummary(limit: Self.title($0), percent: Int($0.percent.rounded()))) }
-    let left = isOnCredits ? credits?.remaining.map { String(localized: .Components.planUsageCreditsSummary(credits: Int($0))) } : nil
+    let left = isOnCredits ? creditsLeft.map { String(localized: .Components.planUsageCreditsSummary(credits: Int($0))) } : nil
     return ([left].compactMap { $0 } + parts).formatted(.list(type: .and, width: .narrow))
   }
 
@@ -130,9 +148,10 @@ package struct PlanMeter {
     }
   }
 
-  /// The Credits row while credits pay: credits left, a bar of the share of the cap left (matching the gauge's ring) and the forecast.
+  /// The Credits row while credits pay: credits left (or that the balance is unknown), a bar matching the gauge's ring, this month's
+  /// spend against the cap and the forecast.
   private func creditRows(burn: CreditsBurn?, now: Date) -> [MeterRow] {
-    guard isOnCredits, let credits, let remaining = credits.remaining, let cap = credits.cap else { return [] }
+    guard isOnCredits, let credits, let cap = credits.cap else { return [] }
 
     let amount = { (value: Double) in value.formatted(.number.precision(.fractionLength(0...2))) }
     let pace = burn.map { burn in
@@ -141,7 +160,7 @@ package struct PlanMeter {
       let time = Calendar.current.isDate(runsOut, inSameDayAs: now) ? runsOut.formatted(date: .omitted, time: .shortened) : runsOut.formatted(.dateTime.weekday(.abbreviated).hour().minute())
       return String(localized: .Components.planUsagePaceOver(time: time))
     }
-    let row = MeterRow(title: String(localized: .Components.planUsageCredits), value: String(localized: .Components.planUsageCreditsLeft(credits: Int(remaining))), fraction: cap > 0 ? remaining / cap : 0, detail: String(localized: .Components.planUsageCreditsUsed(spent: amount(credits.spent), cap: amount(cap))), level: MeterRow.Level(severity: credits.severity), pace: pace)
+    let row = MeterRow(title: String(localized: .Components.planUsageCredits), value: creditsLeft.map { String(localized: .Components.planUsageCreditsLeft(credits: Int($0))) } ?? String(localized: .Components.planUsageBalanceUnknown), fraction: creditsFraction, detail: String(localized: .Components.planUsageCreditsUsed(spent: amount(credits.spent), cap: amount(cap))), level: MeterRow.Level(severity: credits.severity), pace: pace)
     return [row]
   }
 

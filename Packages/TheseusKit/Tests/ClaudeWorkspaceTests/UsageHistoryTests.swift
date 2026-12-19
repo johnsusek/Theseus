@@ -4,18 +4,21 @@ import Testing
 @testable import ClaudeWorkspace
 
 @Suite struct UsageHistoryTests {
-  @Test func writesCreditsOnlyWhenSpentOrCapChange() throws {
+  @Test func writesCreditsOnlyWhenSpentCapOrBalanceChange() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "usage-\(UUID().uuidString)/usage.jsonl")
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file.deletingLastPathComponent()) } }
 
-    let first = try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (291, 1000)), in: file)
+    let first = try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (291, 1000)), balance: 89.26, in: file)
     #expect(first.last?.kind == "credits")
     #expect(first.last?.spent == 2.91)
     #expect(first.last?.cap == 10)
+    #expect(first.last?.balance == 89.26)
+    #expect(abs((first.last?.creditsLeft ?? 0) - 7.09) < 0.0001)
     #expect(UsageHistory.read(file).last?.spent == 2.91)
-    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (291, 1000)), in: file).isEmpty)
-    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (1074, 1000)), in: file).map(\.kind) == ["credits"])
-    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (1074, 50000)), in: file).map(\.cap) == [500])
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (291, 1000)), balance: 89.26, in: file).isEmpty)
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (1074, 1000)), balance: 89.26, in: file).map(\.kind) == ["credits"])
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (1074, 50000)), balance: 89.26, in: file).map(\.cap) == [500])
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 100, fable: 60, credits: (1074, 50000)), balance: 81.13, in: file).map(\.creditsLeft) == [81.13])
   }
 
   func usage(session: Double, weekly: Double, fable: Double, resets: String = "2026-12-13T19:00:00.025222+00:00", credits: (spent: Int, cap: Int)? = nil) throws -> PlanUsage {
@@ -43,15 +46,15 @@ import Testing
     let file = FileManager.default.temporaryDirectory.appending(path: "usage-\(UUID().uuidString)/usage.jsonl")
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file.deletingLastPathComponent()) } }
 
-    #expect(try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60), in: file).count == 3)
-    #expect(try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60), in: file).isEmpty)
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60), balance: nil, in: file).count == 3)
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60), balance: nil, in: file).isEmpty)
 
-    #expect(try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60, resets: "2026-12-13T19:00:00.031+00:00"), in: file).isEmpty)
+    #expect(try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60, resets: "2026-12-13T19:00:00.031+00:00"), balance: nil, in: file).isEmpty)
 
-    let changed = try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60), in: file)
+    let changed = try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60), balance: nil, in: file)
     #expect(changed.map(\.kind) == ["session"])
 
-    let reset = try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60, resets: "2026-12-20T19:00:00+00:00"), in: file)
+    let reset = try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60, resets: "2026-12-20T19:00:00+00:00"), balance: nil, in: file)
     #expect(reset.count == 3)
     #expect(reset.last?.scope == "Fable")
     #expect(reset.last?.resetsAt == Date(timeIntervalSince1970: 1_797_793_200))
@@ -64,14 +67,14 @@ import Testing
     let file = FileManager.default.temporaryDirectory.appending(path: "usage-\(UUID().uuidString)/usage.jsonl")
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: file.deletingLastPathComponent()) } }
 
-    try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60), in: file)
+    try UsageHistory.record(usage(session: 10, weekly: 50, fable: 60), balance: nil, in: file)
     let handle = try FileHandle(forWritingTo: file)
     _ = try handle.seekToEnd()
     try handle.write(contentsOf: Data((String(repeating: "?", count: 65_536) + "\n").utf8))
     try handle.close()
 
-    let changed = try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60), in: file)
+    let changed = try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60), balance: nil, in: file)
     #expect(changed.map(\.kind) == ["session"])
-    #expect(try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60), in: file).isEmpty)
+    #expect(try UsageHistory.record(usage(session: 12, weekly: 50, fable: 60), balance: nil, in: file).isEmpty)
   }
 }

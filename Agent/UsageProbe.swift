@@ -46,7 +46,18 @@ actor UsageProbe {
 
     do {
       try await session.start()
-      let lines = try UsageHistory.record(try await session.usage())
+      let usage = try await session.usage()
+      var balance: Double?
+
+      if usage.credits != nil {
+        do {
+          balance = try await PrepaidCredits.balance()
+        } catch {
+          log.error("Usage: credit balance not read: \(error.localizedDescription, privacy: .public)")
+        }
+      }
+
+      let lines = try UsageHistory.record(usage, balance: balance)
       log.info("Usage: read the plan limits, \(lines.count) changed")
     } catch {
       log.error("Usage: plan limits not read: \(error.localizedDescription, privacy: .public)")

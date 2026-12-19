@@ -79,7 +79,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   }
 
   /// Hidden until a session has read the limits, and for an account without any.
-  var plan = PlanMeter(nil) {
+  var plan = PlanMeter(nil, balance: nil) {
     didSet { showPlan() }
   }
 

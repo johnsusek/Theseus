@@ -15,10 +15,11 @@ package func planGauge(_ meter: PlanMeter, side: CGFloat, label: String, colored
     let width = 2.0
     let radius = side / 2 - 4 - width / 2
 
-    // Credits paying: a dashed ring of the share of the cap left, counting down, with the credits left in its center.
+    // Credits paying: a dashed ring of the share of this month's credits left, counting down, with the credits left in its center,
+    // or "?" while the balance is unknown.
     if meter.isOnCredits, let credits = meter.credits {
       let level = colored ? MeterRow.Level(severity: credits.severity) : .normal
-      let left = credits.cap.map { $0 > 0 ? (credits.remaining ?? 0) / $0 : 0 } ?? 1
+      let left = meter.creditsFraction
       let track = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
       let dash: [CGFloat] = [2, 1.5]
       track.lineWidth = width
@@ -35,9 +36,7 @@ package func planGauge(_ meter: PlanMeter, side: CGFloat, label: String, colored
         arc.stroke()
       }
 
-      guard let remaining = credits.remaining else { return true }
-
-      let text = remaining >= 1000 ? "\(Int(remaining / 1000))k" : "\(Int(remaining))"
+      let text = meter.creditsLeft.map { $0 >= 1000 ? "\(Int($0 / 1000))k" : "\(Int($0))" } ?? "?"
       let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 9, weight: .regular, width: .compressed), .foregroundColor: level.color]
       let size = text.size(withAttributes: attributes)
       text.draw(at: NSPoint(x: center.x - size.width / 2, y: center.y - size.height / 2), withAttributes: attributes)

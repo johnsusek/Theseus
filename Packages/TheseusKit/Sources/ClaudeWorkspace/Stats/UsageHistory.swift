@@ -12,9 +12,13 @@ public enum UsageHistory {
     public var percent: Double
     /// Rounded to the second, since the CLI's fractional seconds vary between readings of one window.
     public var resetsAt: Date?
-    /// A `credits` line's credits spent this month and its monthly cap.
+    /// A `credits` line's credits spent this month, its monthly cap and the purchased balance left.
     public var spent: Double?
     public var cap: Double?
+    public var balance: Double?
+
+    /// What a `credits` line can still spend: the balance, or less when the monthly cap is nearer. Nil without a balance.
+    public var creditsLeft: Double? { balance.map { min($0, max((cap ?? .infinity) - (spent ?? 0), 0)) } }
 
     var key: String { "\(kind)/\(scope ?? "")" }
   }
@@ -45,10 +49,10 @@ public enum UsageHistory {
     }
   }
 
-  /// Appends a line for each limit whose percent or reset differs from its last line, and a `credits` line when the credits spent or
-  /// their cap changed, and returns the lines written.
+  /// Appends a line for each limit whose percent or reset differs from its last line, and a `credits` line when the credits spent,
+  /// their cap or the balance changed, and returns the lines written.
   @discardableResult
-  public static func record(_ usage: PlanUsage, at date: Date = .now, in file: URL = file) throws -> [Line] {
+  public static func record(_ usage: PlanUsage, balance: Double?, at date: Date = .now, in file: URL = file) throws -> [Line] {
     var reported = usage.limits.map { limit in
       var resets: Date?
 
@@ -65,7 +69,7 @@ public enum UsageHistory {
 
     if let credits = usage.credits {
       let percent = credits.cap.map { $0 > 0 ? credits.spent / $0 * 100 : 100 } ?? 0
-      reported.append(Line(at: date, kind: "credits", percent: percent, spent: credits.spent, cap: credits.cap))
+      reported.append(Line(at: date, kind: "credits", percent: percent, spent: credits.spent, cap: credits.cap, balance: balance))
     }
 
     guard !reported.isEmpty else { return [] }
@@ -97,7 +101,7 @@ public enum UsageHistory {
     let changed = reported.filter { line in
       guard let previous = last[line.key] else { return true }
 
-      return previous.percent != line.percent || previous.resetsAt != line.resetsAt || previous.spent != line.spent || previous.cap != line.cap
+      return previous.percent != line.percent || previous.resetsAt != line.resetsAt || previous.spent != line.spent || previous.cap != line.cap || previous.balance != line.balance
     }
 
     guard !changed.isEmpty else { return [] }
