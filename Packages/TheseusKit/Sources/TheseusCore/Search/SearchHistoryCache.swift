@@ -18,7 +18,7 @@ struct SearchHistoryCache {
   }
 
   private var entries: [URL: Entry] = [:]
-  private var retained: [URL: Candidate] = [:]
+  private(set) var retained: [URL: Candidate] = [:]
 
   mutating func retain(_ candidates: [Candidate], listed: Set<String>) {
     // A running session is absent from the indexer's sources until its next turn finishes.
@@ -26,6 +26,11 @@ struct SearchHistoryCache {
     let recent = (candidates + unlisted).sorted { $0.updatedAt > $1.updatedAt }
     var keep: [URL: Candidate] = [:]
     var remainingBytes = Self.byteLimit
+
+    // Give one large conversation a slot of its own so each appended turn can reuse its reader.
+    if let large = recent.first(where: { $0.bytes > Self.byteLimit }) {
+      keep[large.file] = large
+    }
 
     for candidate in recent where candidate.bytes <= remainingBytes {
       keep[candidate.file] = candidate

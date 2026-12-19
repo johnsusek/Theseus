@@ -7,12 +7,33 @@ import TheseusRenderer
 /// and Copy leaves out the characters that stand in for attached views.
 final class TranscriptTextView: NSTextView {
   var onToggle: (String) -> Void = { _ in }
-  var onFind: () -> Void = {}
+  var onWholeDocument: () -> Void = {}
 
   override func performTextFinderAction(_ sender: Any?) {
-    onFind()
+    onWholeDocument()
     super.performTextFinderAction(sender)
   }
+
+  override func selectAll(_ sender: Any?) {
+    onWholeDocument()
+    super.selectAll(sender)
+  }
+
+  override func moveToBeginningOfDocument(_ sender: Any?) {
+    onWholeDocument()
+    super.moveToBeginningOfDocument(sender)
+  }
+
+  override func moveToBeginningOfDocumentAndModifySelection(_ sender: Any?) {
+    onWholeDocument()
+    super.moveToBeginningOfDocumentAndModifySelection(sender)
+  }
+
+  override func scrollToBeginningOfDocument(_ sender: Any?) {
+    onWholeDocument()
+    super.scrollToBeginningOfDocument(sender)
+  }
+
   /// The items for a right-click at a character offset. Empty gets the standard text menu.
   var contextItems: (Int) -> [NSMenuItem] = { _ in [] }
   /// The menu of a link right-clicked, empty for a link with none.

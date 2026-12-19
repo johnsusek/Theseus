@@ -111,7 +111,7 @@ public actor SearchIndexer {
   private struct FileStamp {
     let value: String
     let sizeAndDate: String
-    let bytes: Int
+    let bytes: Int?
   }
 
   /// A write holds at most this many items, or 20 transcripts, whichever comes first.
@@ -301,7 +301,9 @@ public actor SearchIndexer {
       return previous.metadata != metadata || !previous.hasContent(stamp, layout: layout, metadata: metadata)
     }.sorted { $0.source.updatedAt > $1.source.updatedAt }
     let alreadyIndexed = stamped.count - changed.count
-    history.retain(stamped.map { SearchHistoryCache.Candidate(file: $0.source.file, updatedAt: $0.source.updatedAt, bytes: $0.stamp.bytes) }, listed: listed)
+    history.retain(stamped.compactMap { source, stamp, _, _ in
+      stamp.bytes.map { SearchHistoryCache.Candidate(file: source.file, updatedAt: source.updatedAt, bytes: $0) }
+    }, listed: listed)
 
     await MainActor.run { [progress] in
       progress.total = stamped.count
@@ -460,17 +462,17 @@ public actor SearchIndexer {
   private func stamp(_ source: SearchSource) -> FileStamp {
     let files = [source.file] + source.agents.compactMap(\.file)
     let tooLarge = SearchHistoryCache.byteLimit + 1
-    var bytes = 0
+    var bytes: Int? = 0
     let stamps = files.map { file -> (value: String, sizeAndDate: String) in
       switch fileMetadata.stat(file) {
       case .present(let metadata):
-        bytes = min(tooLarge, bytes + min(metadata.size, tooLarge))
+        bytes = bytes.map { min(tooLarge, $0 + min(metadata.size, tooLarge)) }
         return (metadata.stamp, metadata.sizeAndDate)
       case .missing:
-        bytes = tooLarge
+        bytes = nil
         return ("missing", "-1:0")
       case .unreadable:
-        bytes = tooLarge
+        bytes = nil
         return ("unreadable", "unreadable")
       }
     }

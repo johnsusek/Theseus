@@ -142,7 +142,7 @@ final class TranscriptView: NSView {
 
   init() {
     super.init(frame: .zero)
-    textView.onFind = { [weak self] in self?.finishBackfill() }
+    textView.onWholeDocument = { [weak self] in self?.finishBackfill() }
     textView.isEditable = false
     textView.drawsBackground = false
     textView.usesFindBar = true
@@ -218,6 +218,7 @@ final class TranscriptView: NSView {
     keepCurrent(self) { $0.restyle(TranscriptSettings.shared.size, imageSize: TranscriptSettings.shared.imageSize) }
 
     scrollView.onDocumentResize = { [weak self] in self?.documentResized() }
+    scrollView.onApproachTop = { [weak self] in self?.scheduleBackfill() }
     addSubview(scrollView)
 
     spinner.style = .spinning
@@ -316,8 +317,6 @@ final class TranscriptView: NSView {
     }
 
     if let arrived, scrollView.isPinned { reveal("permission/\(arrived.requestId)") }
-
-    scheduleBackfill()
   }
 
   func showStreaming(_ blocks: [StreamingMessage.Block]) {
@@ -368,23 +367,12 @@ final class TranscriptView: NSView {
   private func scheduleBackfill() {
     guard backfill == nil, builder.unloadedTurnCount > 0 else { return }
 
-    backfill = Task(priority: .utility) { [weak self] in
-      while !Task.isCancelled {
-        do {
-          try await Task.sleep(for: .milliseconds(16))
-        } catch {
-          return
-        }
+    // Scroll notifications can arrive during TextKit layout. Edit the storage after the notification returns.
+    backfill = Task { [weak self] in
+      guard let self, !Task.isCancelled else { return }
 
-        guard let self else { return }
-
-        if builder.unloadedTurnCount == 0 {
-          backfill = nil
-          return
-        }
-
-        prependHistory(Self.backfillTurns)
-      }
+      backfill = nil
+      if scrollView.isNearTop { prependHistory(Self.backfillTurns) }
     }
   }
 
@@ -407,7 +395,7 @@ final class TranscriptView: NSView {
         inserted = text.prepend(earlier, in: storage) { renderer.attributedString(for: $0) }
       }
 
-      if inserted > 0, selected.contains(where: { $0.rangeValue.length > 0 }) {
+      if inserted > 0 {
         textView.selectedRanges = selected.map { NSValue(range: NSRange(location: $0.rangeValue.location + inserted, length: $0.rangeValue.length)) }
       }
 
@@ -757,7 +745,9 @@ final class TranscriptView: NSView {
   }
 
   func hasTurn(_ turn: Int) -> Bool {
-    if input.transcript.turns.prefix(builder.unloadedTurnCount).contains(where: { $0.id == turn }) { finishBackfill() }
+    if let index = input.transcript.turns.prefix(builder.unloadedTurnCount).firstIndex(where: { $0.id == turn }) {
+      prependHistory(builder.unloadedTurnCount - index)
+    }
 
     return text.firstElement(of: turn) != nil
   }

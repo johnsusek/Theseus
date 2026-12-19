@@ -304,7 +304,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       content.transcript.suspend()
       viewer.suspend()
 
-      if let session { releaseHistory(session) }
+      if let session, !isClosed { app.workspace.deferHistoryRelease(session) }
     }
   }
 
@@ -810,8 +810,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   /// The window is closing. A conversation that has run a turn keeps its process; one that never sent a prompt is discarded.
   func close() {
-    setShown(false)
     isClosed = true
+    setShown(false)
+    if let session { releaseHistory(session) }
+
     viewer.close(discarding: !hasSent)
 
     Task {

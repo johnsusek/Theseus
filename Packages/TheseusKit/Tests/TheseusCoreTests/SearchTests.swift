@@ -103,6 +103,23 @@ struct SearchCursorJournalTests {
 }
 
 struct SearchHistoryCacheTests {
+  @Test func givesTheMostRecentOversizedConversationOneSlot() {
+    let now = Date.now
+    let large = URL(filePath: "/large.jsonl")
+    let olderLarge = URL(filePath: "/older.jsonl")
+    let small = URL(filePath: "/small.jsonl")
+    let budget = SearchHistoryCache.byteLimit
+    let candidates = [
+      SearchHistoryCache.Candidate(file: olderLarge, updatedAt: now - 2, bytes: budget + 1),
+      SearchHistoryCache.Candidate(file: large, updatedAt: now - 1, bytes: budget + 1),
+      SearchHistoryCache.Candidate(file: small, updatedAt: now, bytes: 1)
+    ]
+    var cache = SearchHistoryCache()
+    cache.retain(candidates, listed: Set(candidates.map(\.file.path)))
+
+    #expect(Set(cache.retained.keys) == [large, small])
+  }
+
   @Test func keepsTheSnapshotAcrossIdlePassesAndReadsNewFrames() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "search-history-\(UUID().uuidString)")
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
@@ -111,7 +128,7 @@ struct SearchHistoryCacheTests {
     let file = folder.appending(path: "session.jsonl")
     let first = try prompt("First").encoded() + Data([10])
     try first.write(to: file)
-    let candidate = SearchHistoryCache.Candidate(file: file, updatedAt: .now, bytes: first.count)
+    let candidate = SearchHistoryCache.Candidate(file: file, updatedAt: .now, bytes: SearchHistoryCache.byteLimit + 1)
     var cache = SearchHistoryCache()
     cache.retain([candidate], listed: [file.path])
     #expect(try SearchText.turns(of: cache.read(file)).map(\.prompt) == ["First"])

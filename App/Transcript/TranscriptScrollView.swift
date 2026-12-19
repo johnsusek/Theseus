@@ -20,6 +20,8 @@ final class TranscriptScrollView: NSScrollView {
   private var clipSize = NSSize.zero
   private var documentHeight = 0.0
   var onDocumentResize: () -> Void = {}
+  var onApproachTop: () -> Void = {}
+  var isNearTop: Bool { clip.bounds.minY + contentInsets.top < clip.bounds.height / 2 }
 
   init(textView: TranscriptTextView) {
     self.textView = textView
@@ -149,6 +151,13 @@ final class TranscriptScrollView: NSScrollView {
 
   @objc private func jumpToBottom(_ sender: Any?) { followBottom() }
 
+  override func scrollWheel(with event: NSEvent) {
+    let origin = clip.bounds.origin
+    super.scrollWheel(with: event)
+
+    if event.scrollingDeltaY > 0, clip.bounds.origin == origin, isNearTop { onApproachTop() }
+  }
+
   /// Shown only while more than a few lines sit below the view.
   private func showJumpButton() {
     let hidden = isPinned || clip.bottomOrigin - clip.bounds.minY < 60
@@ -240,6 +249,8 @@ final class TranscriptScrollView: NSScrollView {
       if isPinned { scrollToBottom() }
     } else if !isPlacing, window != nil {
       isPinned = clip.isAtBottom
+
+      if !isPinned, isNearTop { onApproachTop() }
     }
 
     showJumpButton()

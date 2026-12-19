@@ -175,6 +175,34 @@ struct WorkspaceTests {
     #expect(session.transcript.messages.compactMap(\.uuid) == ["prompt"])
   }
 
+  @Test func keepsOnlyTheLastHiddenHistoryForQuickSwitching() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let fixture = message(cwd: "/tmp/repo")
+    try writeTranscript("first", folder: "-tmp-repo", lines: [fixture], age: 0)
+    try writeTranscript("second", folder: "-tmp-repo", lines: [fixture], age: 0)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let first = try #require(workspace.session("first"))
+    let second = try #require(workspace.session("second"))
+    try await workspace.loadHistory(first)
+    try await workspace.loadHistory(second)
+    let revision = first.transcriptRevision
+
+    workspace.deferHistoryRelease(first)
+    workspace.retainHistory(first)
+    try await workspace.loadHistory(first)
+    #expect(first.transcriptRevision == revision)
+
+    workspace.deferHistoryRelease(first)
+    workspace.deferHistoryRelease(second)
+    try await until { first.transcript.messages.isEmpty }
+    #expect(!second.transcript.messages.isEmpty)
+
+    await workspace.releaseHistory(second)
+    #expect(second.transcript.messages.isEmpty)
+  }
+
   @Test func concurrentOpensShareOneInitializedProcess() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("resume", folder: "-tmp-repo", lines: [message(cwd: root.path)], age: 0)

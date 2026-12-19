@@ -44,6 +44,7 @@ public final class Workspace {
   /// Called with each session whose turn was cut off when orphan recovery stopped a process an earlier launch of this app left running.
   @ObservationIgnored public var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   @ObservationIgnored private var sessionsById: [String: Session] = [:]
+  @ObservationIgnored private var deferredHistory: (session: Session, release: Task<Void, Never>)?
   @ObservationIgnored private var records: [String: Record] = [:]
   /// Each project's folders, by project path.
   @ObservationIgnored private var folders: [String: [SessionFolder]] = [:]
@@ -318,17 +319,55 @@ public final class Workspace {
   public func releaseHistory(_ session: Session) async {
     guard !Task.isCancelled else { return }
 
+    cancelDeferredRelease(of: session)
     session.releasesHistory = true
     await releaseHiddenHistory(session)
   }
 
+  /// Keeps one recently hidden history for quick switches between conversations.
+  public func deferHistoryRelease(_ session: Session) {
+    session.releasesHistory = true
+    guard session.live?.isRunning != true, !session.transcript.turns.isEmpty else {
+      Task { await releaseHiddenHistory(session) }
+      return
+    }
+
+    if let previous = deferredHistory {
+      guard previous.session !== session else { return }
+
+      previous.release.cancel()
+      Task { await releaseHiddenHistory(previous.session) }
+    }
+
+    deferredHistory = (session, Task { [weak self] in
+      do {
+        try await Task.sleep(for: .seconds(10))
+      } catch {
+        return
+      }
+
+      guard let self, !Task.isCancelled else { return }
+
+      deferredHistory = nil
+      await releaseHiddenHistory(session)
+    })
+  }
+
   public func retainHistory(_ session: Session) {
+    cancelDeferredRelease(of: session)
     session.releasesHistory = false
+  }
+
+  private func cancelDeferredRelease(of session: Session) {
+    guard deferredHistory?.session === session else { return }
+
+    deferredHistory?.release.cancel()
+    deferredHistory = nil
   }
 
   private func releaseHiddenHistory(_ session: Session) async {
     // A subagent on screen reads its parent's transcript.
-    guard session.releasesHistory, session.live?.isRunning != true, session.opening == nil, !session.children.contains(where: { $0.agent != nil && $0.historyLoad != nil }) else { return }
+    guard session.releasesHistory, deferredHistory?.session !== session, session.live?.isRunning != true, session.opening == nil, !session.children.contains(where: { $0.agent != nil && $0.historyLoad != nil }) else { return }
 
     if session.transcriptFile == nil, !session.transcript.turns.isEmpty,
        let summary = await Self.summaries(of: [session.id], in: projectsDirectory).first,
@@ -336,7 +375,7 @@ public final class Workspace {
       apply(summary)
     }
 
-    guard !Task.isCancelled, session.releasesHistory, session.transcriptFile != nil, session.live?.isRunning != true, session.opening == nil else { return }
+    guard !Task.isCancelled, session.releasesHistory, deferredHistory?.session !== session, session.transcriptFile != nil, session.live?.isRunning != true, session.opening == nil else { return }
 
     session.historyLoad?.cancel()
     session.historyLoad = nil
