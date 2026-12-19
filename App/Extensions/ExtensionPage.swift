@@ -27,6 +27,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   /// The newest build no longer declares the tab or list.
   var onGone: () -> Void = {}
   var title: String { label().flatMap { $0.isEmpty ? nil : $0 } ?? loaded.name }
+  var toolLabel: String { loader.isShared(loaded.folder) ? "App \(loaded.id)" : "\(title)  \(url.absoluteString)" }
 
   init(id: String, itemId: String, loaded: LoadedExtension, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ExtensionLoader, window: @escaping () -> ProjectWindowController?) {
     self.id = id

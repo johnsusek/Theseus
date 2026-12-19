@@ -124,8 +124,7 @@ public final class TheseusContext {
     }
   }
 
-  /// Puts text on the clipboard. The runner has no clipboard of its own; Command-C, X and V in an app's text fields go through
-  /// Theseus too.
+  /// Puts up to 64 KB of UTF-8 text on the clipboard after a click or keystroke in this app. Each interaction permits one request.
   public func copy(_ text: String) { perform(.copy(text)) }
 
   /// Fetches `url` with GET.

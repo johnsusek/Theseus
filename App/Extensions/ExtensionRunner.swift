@@ -78,6 +78,7 @@ final class ExtensionRunner {
     let files = try await prepare()
     guard self.connection === connection else { throw CancellationError() }
 
+    let image = try Data(contentsOf: dylib, options: .mappedIfSafe)
     let wipe = containerFolder != folder.path
     // A failed or interrupted load can have already written into the container.
     if wipe { containerFolder = nil }
@@ -91,7 +92,7 @@ final class ExtensionRunner {
         guard let proxy else { return continuation.resume(throwing: ToolFailure("The artifact's runner is disconnected.")) }
 
         // NSXPC calls exactly one of the reply and the error handler.
-        proxy.load(folder: folder.path, dylib: dylib.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), wipe: wipe, files: files) { data, failure in
+        proxy.load(folder: folder.path, image: image, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), wipe: wipe, files: files) { data, failure in
           guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
 
           do {

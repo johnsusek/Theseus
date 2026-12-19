@@ -15,7 +15,7 @@ extension ExtensionPage {
   /// and its reply starts with the compiler's errors.
   func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
     // A shared app's views are written by someone else, so what they show never reaches Claude as page text or pictures.
-    guard !loader.isShared(loaded.folder) else { throw ToolFailure("\(title) is an app the user approved from elsewhere; Claude's page tools do not read or drive it.") }
+    guard !loader.isShared(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(loaded.id).") }
 
     return try await loader.withSettled(loaded) { errors in
       var result = try await perform(tool, input)

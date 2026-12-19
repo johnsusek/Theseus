@@ -43,7 +43,8 @@ public enum ArtifactRoutes {
 
   /// The JSON file at the top of `folder` that a data name such as `notes.json` names: letters, digits, `_` and `-` before `.json`.
   public static func dataFile(_ name: String, in folder: URL) -> URL? {
-    guard name.hasSuffix(".json"), name.count > 5, name.dropLast(5).allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }) else { return nil }
+    guard name.caseInsensitiveCompare(LocalArtifact.manifestFilename) != .orderedSame,
+          name.hasSuffix(".json"), name.count > 5, name.dropLast(5).allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }) else { return nil }
 
     return folder.appending(path: name)
   }

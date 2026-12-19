@@ -11,6 +11,14 @@ public final class ExtensionData {
     var data: Data
     var expected: Data?
     var failure: String?
+    var validate: (Data) throws -> Void
+  }
+
+  public struct DecodeFailure: Identifiable {
+    public let id = UUID()
+    public let name: String
+    public let message: String
+    fileprivate var discarded = false
   }
 
   @ObservationIgnored nonisolated private let host: (any ExtensionHost)?
@@ -18,6 +26,8 @@ public final class ExtensionData {
   private var failures: [String: String] = [:]
   private var listingFailure: String?
   private var edits: [String: Edit] = [:]
+  @ObservationIgnored private var incompatible: [String: DecodeFailure] = [:]
+  private var decodeFailureRevision = 0
   @ObservationIgnored private var revision = -1
   @ObservationIgnored private var fileRevisions: [String: Int] = [:]
 
@@ -33,10 +43,22 @@ public final class ExtensionData {
 
   public var unsaved: [String] { edits.keys.sorted() }
 
+  public var decodeFailures: [DecodeFailure] {
+    _ = decodeFailureRevision
+    return incompatible.values.filter { !$0.discarded }.sorted { $0.name < $1.name }
+  }
+
+  public func discardSavedData(_ failure: DecodeFailure) {
+    guard incompatible[failure.name]?.id == failure.id else { return }
+
+    incompatible[failure.name]?.discarded = true
+    decodeFailureRevision += 1
+  }
+
   public func saveFailure(for name: String) -> String? { edits[name]?.failure }
 
   public func retry(_ name: String) {
-    guard let host, edits[name]?.failure != nil else { return }
+    guard let host, let edit = edits[name], edit.failure != nil, canReplace(name, validate: edit.validate) else { return }
 
     edits[name]?.expected = files[name]
     edits[name]?.failure = nil
@@ -60,7 +82,14 @@ public final class ExtensionData {
       currentFailures[name] = self.failures[name]
     }
 
-    if self.files != currentFiles { self.files = currentFiles }
+    if self.files != currentFiles {
+      for name in Array(incompatible.keys) where self.files[name] != currentFiles[name] {
+        incompatible[name] = nil
+        decodeFailureRevision += 1
+      }
+
+      self.files = currentFiles
+    }
     if self.failures != currentFailures { self.failures = currentFailures }
     if self.listingFailure != listingFailure { self.listingFailure = listingFailure }
   }
@@ -70,23 +99,33 @@ public final class ExtensionData {
 
     fileRevisions[name] = revision
 
-    if files[name] != data { files[name] = data }
+    if files[name] != data {
+      files[name] = data
+
+      if incompatible.removeValue(forKey: name) != nil { decodeFailureRevision += 1 }
+    }
+
     if failures[name] != failure { failures[name] = failure }
   }
 
   /// The value in the file `name`, or `initial` when the file is missing or does not decode as `Value`.
   func value<Value: Codable>(_ name: String, initial: Value) -> Value {
-    guard let data = edits[name]?.data ?? files[name] else { return initial }
+    if let edit = edits[name] { return (try? JSONDecoder().decode(Value.self, from: edit.data)) ?? initial }
+
+    guard let data = files[name], incompatible[name] == nil else { return initial }
 
     do {
       return try JSONDecoder().decode(Value.self, from: data)
     } catch {
-      host?.log("\(name) does not decode as \(Value.self), so it reads as the initial value: \(error)")
+      recordDecodeFailure(name, error)
       return initial
     }
   }
 
   func set<Value: Codable>(_ value: Value, _ name: String) {
+    let validate: (Data) throws -> Void = { data in _ = try JSONDecoder().decode(Value.self, from: data) }
+    guard let host, canReplace(name, validate: validate) else { return }
+
     let encoder = JSONEncoder()
     let data: Data
 
@@ -95,19 +134,43 @@ public final class ExtensionData {
     do {
       data = try encoder.encode(value)
     } catch {
-      host?.log("\(name) not written: \(error)")
+      host.log("\(name) not written: \(error)")
       return
     }
-
-    guard let host, listingFailure == nil, failures[name] == nil else { return }
 
     if edits[name] != nil {
       edits[name]?.data = data
+      edits[name]?.validate = validate
       return
     }
 
-    edits[name] = Edit(data: data, expected: files[name])
+    edits[name] = Edit(data: data, expected: files[name], validate: validate)
     Task { await save(name, host: host) }
+  }
+
+  private func canReplace(_ name: String, validate: (Data) throws -> Void) -> Bool {
+    guard listingFailure == nil, failures[name] == nil else { return false }
+    if let failure = incompatible[name] { return failure.discarded }
+    guard let saved = files[name] else { return true }
+
+    do {
+      try validate(saved)
+      return true
+    } catch {
+      recordDecodeFailure(name, error)
+      return false
+    }
+  }
+
+  private func recordDecodeFailure(_ name: String, _ error: Error) {
+    guard incompatible[name] == nil else { return }
+
+    let message = String(describing: error)
+    incompatible[name] = DecodeFailure(name: name, message: message)
+    host?.log("\(name) could not be decoded: \(message)")
+
+    // A getter can find the failure while SwiftUI is evaluating the artifact's body.
+    Task { decodeFailureRevision += 1 }
   }
 
   private func save(_ name: String, host: any ExtensionHost) async {

@@ -78,6 +78,26 @@ import Testing
     #expect(ArtifactRoutes.dataFiles(in: folder).files == ["notes.json": Data("{\"a\":1}".utf8), "todo-list.json": Data("[1]".utf8)])
   }
 
+  @Test func theManifestIsReservedAcrossDataRoutes() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let manifest = Data(#"{"name":"Fixture"}"#.utf8)
+    let file = LocalArtifact.manifestFile(in: folder)
+    try manifest.write(to: file)
+
+    for name in ["artifact.json", "ARTIFACT.json"] {
+      #expect(ArtifactRoutes.dataFile(name, in: folder) == nil)
+      #expect(throws: ToolFailure.self) { try ArtifactRoutes.readData(name, in: folder) }
+      #expect(throws: ToolFailure.self) { try ArtifactRoutes.saveData(name, Data("{}".utf8), replacing: manifest, in: folder) }
+      #expect(status(reply("GET", "/_data/\(name)", in: folder)) == 404)
+      #expect(status(reply("PUT", "/_data/\(name)", body: "{}", in: folder)) == 404)
+    }
+
+    #expect(ArtifactRoutes.dataFiles(in: folder).files.keys.sorted() == ["notes.json"])
+    #expect(try Data(contentsOf: file) == manifest)
+  }
+
   @Test func unreadableNativeDataSurvivesAnEdit() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }

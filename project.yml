@@ -317,7 +317,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.TheseusTests
 targetTemplates:
   # The sandboxed process an artifact runs in. It loads builds Theseus compiled on this Mac, which the linker signs ad hoc and
-  # library validation refuses, and reads them only from Theseus's build folder.
+  # library validation refuses. Theseus sends only the build it assigns to this runner.
   Runner:
     type: extensionkit-extension
     platform: macOS
@@ -340,8 +340,6 @@ targetTemplates:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.cs.disable-library-validation: true
-        com.apple.security.temporary-exception.files.home-relative-path.read-only:
-          - /Library/Caches/net.johnsolo.Theseus/Extensions/
         # App code opens URLs and starts processes only through Theseus. These rules need the team signature; ad hoc, the runner does not launch.
         com.apple.security.temporary-exception.sbpl:
           - (deny lsopen)

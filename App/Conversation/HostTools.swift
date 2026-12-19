@@ -82,6 +82,12 @@ enum HostTools {
         let folder = try existingFile(call, session)
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
+        let loader = app.extensionLoader
+
+        if loader.isShared(folder) {
+          throw ToolFailure("App \(LocalArtifact.id(for: folder)) is opened by the user.")
+        }
+
         let artifact = try app.localArtifacts.open(folder)
 
         guard artifact.isNative else {
@@ -89,14 +95,13 @@ enum HostTools {
           return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
         }
 
-        let loader = app.extensionLoader
+        let grants = artifact.manifest.grants
 
-        // An app from a link or one the user approved stays the user's to open; Claude does not approve it or read its pages.
-        if try AppSource.read(appFolder: artifact.folder) != nil || loader.isShared(artifact.folder) {
-          throw ToolFailure("\(artifact.manifest.name) is an app the user opens from its approval page; show_artifact does not open it.")
+        if !grants.capabilities.isEmpty || !grants.unknown.isEmpty {
+          conversation.viewer.show(MountAddress(artifact: artifact.id), title: artifact.manifest.name)
+          return "App \(artifact.id) is open to its approval page. The user can review its capabilities there."
         }
 
-        // Claude showing a folder adopts it, as the user's agent: it runs with what its manifest declares, without the approval page.
         try loader.trust(artifact.folder, shared: false)
 
         let (loaded, errors) = try await conversation.showNative(artifact.folder)
@@ -118,18 +123,35 @@ enum HostTools {
 
         return HostToolResult("\(failed)Showing \(loaded.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It declares no tab or list." : "It declares:\n" + lines.joined(separator: "\n")))
       },
-      tool("send_to_app", "Turns files and text into a native artifact's data as the instruction says, through a separate Claude turn that sees only what is sent and the app's data files, and replies with which data files changed.", ["app": ["type": "string", "description": "The app's folder, absolute or relative to the working directory; the native artifact selected in the Viewer when left out."], "files": ["type": "array", "items": ["type": "string"], "description": "Text files to send, absolute or relative to the working directory, at most 1 MB each."], "text": ["type": "string", "description": "Text to send, such as part of the conversation."], "instruction": ["type": "string", "description": "What to do with what is sent, such as \"add these recipes\"."]], optional: ["app", "files", "text"]) { [weak app] call, session in
+      tool("send_to_app", "Turns files and text into a native artifact's data through a separate Claude turn and reports the changes.", ["app": ["type": "string", "description": "The app's folder, absolute or relative to the working directory; the native artifact selected in the Viewer when left out."], "files": ["type": "array", "items": ["type": "string"], "description": "Text files to send, absolute or relative to the working directory, at most 1 MB each."], "text": ["type": "string", "description": "Text to send, such as part of the conversation."], "instruction": ["type": "string", "description": "What to do with what is sent, such as \"add these recipes\"."]], optional: ["app", "files", "text"], asksPermission: true) { [weak app] call, session in
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
         let instruction = try call.string("instruction")
         let files = (call.arguments["files"]?.array ?? []).compactMap(\.string).map { FilePaths.resolve($0, in: session.workingDirectory) }
 
-        return HostToolResult(try await app.extensionLoader.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: try appFolder(call, session, conversation), in: conversation.host))
+        let folder = try appFolder(call, session, conversation)
+        let loader = app.extensionLoader
+
+        do {
+          return HostToolResult(try await loader.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
+        } catch where loader.isShared(folder) {
+          log.error("Send to app failed: \(error.localizedDescription, privacy: .private)")
+          throw ToolFailure("Could not send data to app \(LocalArtifact.id(for: folder)).")
+        }
       },
       tool("edit_app", "Changes a native artifact's code as the instruction says, through a separate Claude run that can read and write only the app's folder, and replies once the app has rebuilt.", ["app": ["type": "string", "description": "The app's folder, absolute or relative to the working directory; the native artifact selected in the Viewer when left out."], "instruction": ["type": "string", "description": "The change to make, such as \"add a toolbar with a search field\"."]], optional: ["app"]) { [weak app] call, session in
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
-        return HostToolResult(try await app.extensionLoader.edit(try appFolder(call, session, conversation), instruction: try call.string("instruction")))
+        let folder = try appFolder(call, session, conversation)
+        let instruction = try call.string("instruction")
+        let loader = app.extensionLoader
+
+        do {
+          return HostToolResult(try await loader.edit(folder, instruction: instruction))
+        } catch where loader.isShared(folder) {
+          log.error("Editing app failed: \(error.localizedDescription, privacy: .private)")
+          throw ToolFailure("Could not edit app \(LocalArtifact.id(for: folder)).")
+        }
       },
       tool("viewer_item", "Says which file or page the Viewer has selected and whether the Viewer is on screen.") { [weak app] _, session in
         guard let viewer = app?.conversation(for: session)?.viewer else { throw ToolFailure("This conversation's window is closed.") }
@@ -138,6 +160,11 @@ enum HostTools {
         guard let item = viewer.selected else { return "The Viewer is \(state) and has nothing selected." }
 
         if item.kind == .file { return "The Viewer is \(state), showing the file \(item.address)." }
+
+        if let mount = MountAddress(item.address), let loader = app?.extensionLoader,
+           let folder = loader.folder(for: mount), loader.isShared(folder) {
+          return HostToolResult("The Viewer is \(state), showing app \(mount.artifact).")
+        }
 
         let address = viewer.shownPage?.url?.absoluteString ?? item.address
         return "The Viewer is \(state), showing the page \(item.title.isEmpty ? address : "\(item.title) at \(address)")."

@@ -21,11 +21,18 @@ public final class ExtensionDecisions {
     if readFailed { return .off }
 
     do {
-      return registry.approval(of: folder, manifest: try Data(contentsOf: LocalArtifact.manifestFile(in: folder)))
+      return approval(of: folder, manifest: try Data(contentsOf: LocalArtifact.manifestFile(in: folder)))
     } catch {
       log.error("Artifact manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
       return registry.approval(of: folder, manifest: nil)
     }
+  }
+
+  public func approval(of folder: URL, manifest: Data) -> ExtensionApproval {
+    if let crashed = pendingStops[folder.standardizedFileURL.path] { return crashed ? .crashed : .off }
+    if readFailed { return .off }
+
+    return registry.approval(of: folder, manifest: manifest)
   }
 
   @discardableResult

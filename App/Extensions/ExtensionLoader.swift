@@ -48,7 +48,6 @@ final class ExtensionLoader {
     let sdk = ExtensionSDK(modules: bundle.appending(path: "Resources/ExtensionSDK", directoryHint: .isDirectory), frameworks: bundle.appending(path: "Frameworks", directoryHint: .isDirectory))
 
     self.localArtifacts = localArtifacts
-    // The runners' sandbox reads builds from this folder only.
     builds = ExtensionBuilds(sdk: sdk, directory: URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Extensions", directoryHint: .isDirectory))
 
     if let notice = decisions.notice { log.error("\(notice, privacy: .public)") }
@@ -82,12 +81,15 @@ final class ExtensionLoader {
   func approval(of folder: URL) -> ExtensionApproval { decisions.approval(of: folder) }
 
   /// Whether the user approved the app's manifest rather than Theseus writing it.
-  func isShared(_ folder: URL) -> Bool { decisions.registry.artifacts[folder.standardizedFileURL.path]?.shared == true }
+  func isShared(_ folder: URL) -> Bool { LocalArtifacts.isInLibrary(folder) || decisions.registry.artifacts[folder.standardizedFileURL.path]?.shared == true }
 
   /// What the running artifact was granted: what its approved manifest declares.
   func grants(of folder: URL) -> AppGrants {
     do {
-      return try LocalArtifact.read(folder).manifest.grants
+      let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: folder))
+      guard decisions.approval(of: folder, manifest: manifest) == .on else { return AppGrants(declared: [:]) }
+
+      return try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
     } catch {
       return AppGrants(declared: [:])
     }
@@ -211,15 +213,17 @@ final class ExtensionLoader {
   }
 
   func requireActive(_ loaded: LoadedExtension) throws {
+    let name = isShared(loaded.folder) ? "App \(loaded.id)" : loaded.name
+
     switch approval(of: loaded.folder) {
     case .on:
       return
     case .off:
-      throw ToolFailure("\(loaded.name) is turned off.")
+      throw ToolFailure("\(name) is turned off.")
     case .crashed:
-      throw ToolFailure("\(loaded.name) is off because it crashed.")
+      throw ToolFailure("\(name) is off because it crashed.")
     case .unapproved:
-      throw ToolFailure("\(loaded.name) waits for the user to click Open, because its artifact.json was written or changed outside Theseus.")
+      throw ToolFailure("\(name) waits for the user to click Open on its approval page.")
     }
   }
 
@@ -539,6 +543,7 @@ final class ExtensionLoader {
     let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
 
     guard grants.unknown.isEmpty else { throw ToolFailure("\(name(of: folder)) declares \(grants.unknown.joined(separator: ", ")), which this Theseus does not know.") }
+    guard shared || grants.capabilities.isEmpty else { throw ToolFailure("An artifact that declares capabilities needs the user's approval.") }
 
     // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
     pool.runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants.capabilities)

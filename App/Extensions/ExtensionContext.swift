@@ -78,13 +78,16 @@ extension ExtensionLoader {
 
     // Running means the manifest is the approved one, so what it declares now is what was granted.
     if let needed = request.capability {
-      guard let capability = AppCapability(rawValue: needed), try LocalArtifact.read(loaded.folder).manifest.grants.allows(capability) else { throw ToolFailure("\(loaded.name) did not declare \(needed).") }
+      guard let capability = AppCapability(rawValue: needed), grants(of: loaded.folder).allows(capability) else { throw ToolFailure("\(loaded.name) was not granted \(needed).") }
     }
 
     switch request {
+    case .copy(let text):
+      guard text.utf8.count <= 64 * 1024 else { throw ToolFailure("Copied text is larger than 64 KB.") }
+      fallthrough
     case .open, .openTab, .showList:
       guard let input = loaded.lastInput.removeValue(forKey: windowId), input.duration(to: .now) <= .seconds(1) else {
-        throw ToolFailure("Interact with this app before it can open a link, tab or list.")
+        throw ToolFailure("Interact with this app before it can copy text or open a link, tab or list.")
       }
     default:
       break

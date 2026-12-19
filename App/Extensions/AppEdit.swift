@@ -36,8 +36,13 @@ extension ExtensionLoader {
 
     guard approval(of: folder) == .on else { return "The edit is saved. It changed artifact.json, so the app waits for the user to approve it again." }
 
-    return try await withSettled(loaded) { errors in
-      errors.isEmpty ? "The edit is saved and the app builds and runs." : "The edit is saved but the build fails; the app's tab shows the errors."
+    do {
+      return try await withSettled(loaded) { errors in
+        errors.isEmpty ? "The edit is saved and the app builds and runs." : "The edit is saved, but the app's tab shows a build error."
+      }
+    } catch where isShared(folder) {
+      log.error("App \(loaded.id, privacy: .public) did not settle after the edit: \(error.localizedDescription, privacy: .private)")
+      return "The edit is saved. Check the app's tab for its build status."
     }
   }
 }

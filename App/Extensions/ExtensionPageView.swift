@@ -51,14 +51,17 @@ final class ExtensionPageView: NSView {
 
     while let current = view {
       if let page = current as? ExtensionPageView, target?.isDescendant(of: page.remote) == true {
+        let actions: [String: ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
+
+        if event.type == .keyDown, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           let action = event.charactersIgnoringModifiers.flatMap({ actions[$0] }) {
+          page.onClipboard(action)
+          return nil
+        }
+
         if event.type != .keyDown || !event.isARepeat { page.onInput() }
 
-        let actions: [String: ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
-        guard event.type == .keyDown, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-              let action = event.charactersIgnoringModifiers.flatMap({ actions[$0] }) else { return event }
-
-        page.onClipboard(action)
-        return nil
+        return event
       }
 
       view = current.superview

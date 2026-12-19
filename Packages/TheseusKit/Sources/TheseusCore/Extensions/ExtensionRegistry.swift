@@ -46,7 +46,8 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     guard let manifest, let entry = artifacts[folder.standardizedFileURL.path], entry.manifestHash == LocalArtifact.hash(manifest) else { return .unapproved }
 
     do {
-      guard try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants.unknown.isEmpty else { return .unapproved }
+      let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
+      guard grants.unknown.isEmpty, entry.shared == true || grants.capabilities.isEmpty else { return .unapproved }
     } catch {
       return .unapproved
     }

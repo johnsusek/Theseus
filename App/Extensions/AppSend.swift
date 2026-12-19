@@ -13,6 +13,16 @@ extension ExtensionLoader {
     let loaded = load(folder)
 
     try requireActive(loaded)
+    guard !files.isEmpty || !text.isEmpty else { throw ToolFailure("send_to_app needs files or text to send.") }
+
+    let grants = grants(of: folder)
+
+    if isShared(folder), grants.allows(.fetch) {
+      guard try await maySend(files: files, hasText: !text.isEmpty, name: loaded.name, hosts: grants.hosts, in: window) else { return "The user did not send the data." }
+
+      try requireActive(loaded)
+      guard self.grants(of: folder) == grants else { throw ToolFailure("The app's grant changed while the send was waiting.") }
+    }
 
     let material = try files.map { url in
       let data = try Data(contentsOf: url)
@@ -22,25 +32,25 @@ extension ExtensionLoader {
       return AppConvert.Material(name: url.lastPathComponent, text: contents)
     } + (text.isEmpty ? [] : [AppConvert.Material(name: "text", text: text)])
 
-    guard !material.isEmpty else { throw ToolFailure("send_to_app needs files or text to send.") }
-
-    let grants = grants(of: folder)
-
-    if isShared(folder), grants.allows(.fetch) {
-      guard try await maySend(files: files, hasText: !text.isEmpty, name: loaded.name, hosts: grants.hosts, in: window) else { return "The user did not send the data." }
-    }
-
     let current = ArtifactRoutes.dataFiles(in: folder).files
     guard !current.isEmpty else { throw ToolFailure("The app has no data files to fill.") }
 
     let reply = try await AppAsk.confined(try AppConvert.prompt(instruction: instruction, material: material, data: current), systemPrompt: AppConvert.systemPrompt, for: folder.lastPathComponent, limit: .seconds(180))
     guard loadedExtension(at: folder.path) === loaded else { throw ToolFailure("This app was removed.") }
+    try requireActive(loaded)
+    guard self.grants(of: folder) == grants else { throw ToolFailure("The app's grant changed while the send was running.") }
 
     let changed = try AppConvert.changes(from: reply, current: current, fileLimit: Self.fileLimit, folderLimit: Self.folderLimit)
 
     for (name, data) in changed { try ArtifactRoutes.saveData(name, data, replacing: current[name], in: folder) }
 
     sends[folder.path] = (old: current.filter { changed[$0.key] != nil }, new: changed)
+
+    if isShared(folder) {
+      let files = changed.count == 1 ? "file" : "files"
+      return "Updated \(changed.count) data \(files). The user can undo the send from the tab's menu."
+    }
+
     return "The app's data now includes what was sent, in \(changed.keys.sorted().formatted(.list(type: .and))). The user can undo it from the tab's menu."
   }
 

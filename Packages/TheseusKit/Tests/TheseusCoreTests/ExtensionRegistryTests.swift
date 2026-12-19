@@ -36,9 +36,20 @@ import Testing
   @Test func anUnknownCapabilityIsNeverApproved() {
     let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
     let manifest = Data(#"{"name": "Pantry", "capabilities": {"teleport": {}}}"#.utf8)
-    let registry = ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest))])
+    let registry = ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest), shared: true)])
 
     #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
+  }
+
+  @Test func aCapabilityRequiresApprovalByTheUser() {
+    let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
+    let manifest = Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)
+    var registry = ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest))])
+
+    #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
+
+    registry.artifacts[folder.path]?.shared = true
+    #expect(registry.approval(of: folder, manifest: manifest) == .on)
   }
 
   @Test func fetchGrantsItsHosts() throws {

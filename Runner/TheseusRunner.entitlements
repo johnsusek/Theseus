@@ -6,10 +6,6 @@
 	<true/>
 	<key>com.apple.security.cs.disable-library-validation</key>
 	<true/>
-	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
-	<array>
-		<string>/Library/Caches/net.johnsolo.Theseus/Extensions/</string>
-	</array>
 	<key>com.apple.security.temporary-exception.sbpl</key>
 	<array>
 		<string>(deny lsopen)</string>
