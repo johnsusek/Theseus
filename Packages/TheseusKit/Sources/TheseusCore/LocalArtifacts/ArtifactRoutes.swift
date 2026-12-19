@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import UniformTypeIdentifiers
 
@@ -23,13 +24,19 @@ public enum ArtifactRoutes {
 
     let relative = path.hasSuffix("/") ? path + "index.html" : path
     let parts = relative.split(separator: "/")
-    guard !parts.contains(where: { $0.hasPrefix(".") }) else { return .status(404) }
+    guard !relative.utf8.contains(0), !parts.contains(where: { $0.hasPrefix(".") }) else { return .status(404) }
 
     let file = parts.reduce(folder) { $0.appending(path: String($1)) }
     let contents: Data
 
     do {
-      contents = try Data(contentsOf: file)
+      let root = try canonicalPath(folder)
+      let resolved = try canonicalPath(file)
+      let prefix = root == "/" ? root : root + "/"
+      guard resolved.hasPrefix(prefix),
+            !resolved.dropFirst(prefix.count).split(separator: "/").contains(where: { $0.hasPrefix(".") }) else { return .status(404) }
+
+      contents = try readRegularFile(resolved)
     } catch CocoaError.fileReadNoSuchFile {
       return .status(404)
     } catch {
@@ -87,15 +94,37 @@ public enum ArtifactRoutes {
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
 
     do {
-      let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-      guard attributes[.type] as? FileAttributeType == .typeRegular else { throw ToolFailure("\(name) is not a regular file.") }
-    } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+      let root = try canonicalPath(folder)
+      let data = try readRegularFile(URL(filePath: root, directoryHint: .isDirectory).appending(path: file.lastPathComponent).path)
+      _ = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+      return data
+    } catch CocoaError.fileReadNoSuchFile {
       return nil
     }
+  }
 
-    let data = try Data(contentsOf: file)
-    _ = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
-    return data
+  private static func canonicalPath(_ file: URL) throws -> String {
+    guard let path = realpath(file.path, nil) else { throw fileAccessError(errno) }
+
+    defer { free(path) }
+    return String(cString: path)
+  }
+
+  private static func fileAccessError(_ error: Int32) -> any Error {
+    if error == ENOENT || error == ENOTDIR { return CocoaError(.fileReadNoSuchFile) }
+
+    return POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
+  }
+
+  private static func readRegularFile(_ path: String) throws -> Data {
+    let descriptor = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW_ANY)
+    guard descriptor >= 0 else { throw fileAccessError(errno) }
+
+    let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    var info = stat()
+    guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw ToolFailure("The artifact path does not name a regular file.") }
+
+    return try handle.readToEnd() ?? Data()
   }
 
   /// Checks that the value edited is still readable and current before atomically replacing it.
@@ -122,9 +151,9 @@ public enum ArtifactRoutes {
     switch method {
     case "GET":
       do {
-        return .response(status: 200, type: "application/json", body: try Data(contentsOf: file))
-      } catch CocoaError.fileReadNoSuchFile {
-        return .status(404)
+        guard let data = try readData(name, in: folder) else { return .status(404) }
+
+        return .response(status: 200, type: "application/json", body: data)
       } catch {
         log.error("Artifact data not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         return .status(404)
@@ -134,6 +163,13 @@ public enum ArtifactRoutes {
         _ = try JSONSerialization.jsonObject(with: body, options: .fragmentsAllowed)
       } catch {
         return .status(400)
+      }
+
+      do {
+        _ = try readData(name, in: folder)
+      } catch {
+        log.error("Artifact data not replaced at \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        return .status(403)
       }
 
       do {

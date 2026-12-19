@@ -55,6 +55,36 @@ import Testing
     #expect(status(reply("PUT", "/_data/events", in: folder)) == 405)
   }
 
+  @Test func assetLinksStayInsideTheArtifactFolder() throws {
+    let folder = try folder()
+    let sibling = URL(filePath: folder.path + "-sibling", directoryHint: .isDirectory)
+    let manager = FileManager.default
+    try manager.createDirectory(at: sibling, withIntermediateDirectories: true)
+    defer { for directory in [folder, sibling] { #expect(throws: Never.self) { try manager.removeItem(at: directory) } } }
+
+    try Data("sibling".utf8).write(to: sibling.appending(path: "index.html"))
+    try manager.createSymbolicLink(at: folder.appending(path: "inside.html"), withDestinationURL: folder.appending(path: "index.html"))
+    try manager.createSymbolicLink(at: folder.appending(path: "sibling"), withDestinationURL: sibling)
+
+    #expect(status(reply("GET", "/inside.html", in: folder)) == 200)
+    #expect(status(reply("GET", "/sibling/index.html", in: folder)) == 404)
+    #expect(status(reply("HEAD", "/sibling/", in: folder)) == 404)
+  }
+
+  @Test func dataRoutesRequireARegularJSONFile() throws {
+    let folder = try folder()
+    let manager = FileManager.default
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: folder) } }
+
+    let notes = folder.appending(path: "notes.json")
+    try manager.createSymbolicLink(at: folder.appending(path: "alias.json"), withDestinationURL: notes)
+
+    #expect(status(reply("GET", "/_data/alias.json", in: folder)) == 404)
+    #expect(status(reply("PUT", "/_data/alias.json", body: "[]", in: folder)) == 403)
+    #expect(try String(contentsOf: notes, encoding: .utf8) == "{\"a\":1}")
+    #expect(status(reply("PUT", "/_data/new.json", body: "[]", in: folder)) == 204)
+  }
+
   @Test func aSwiftFolderWithoutAPageIsNative() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
