@@ -31,39 +31,6 @@ final class ProjectViewSettings {
   }
 }
 
-/// Which list a project window's sidebar shows.
-enum SidebarKind: Int, CaseIterable {
-  case sessions, files, run, triggers, artifacts, search, memories, skills
-
-  var symbol: String {
-    switch self {
-    case .sessions: "bubble.left.and.bubble.right"
-    case .files: "folder"
-    case .run: "play"
-    case .triggers: "bolt"
-    case .artifacts: "fossil.shell"
-    case .search: "magnifyingglass"
-    case .memories: "brain"
-    case .skills: "graduationcap"
-    }
-  }
-
-  var hasFilterBar: Bool { self != .run && self != .search }
-
-  var title: String {
-    switch self {
-    case .sessions: String(localized: SidebarSection.sessionsTitle)
-    case .files: String(localized: .sidebarFiles)
-    case .triggers: String(localized: .sidebarTriggers)
-    case .memories: String(localized: .sidebarMemories)
-    case .artifacts: String(localized: .sidebarArtifacts)
-    case .run: String(localized: .sidebarRun)
-    case .search: String(localized: .sidebarSearch)
-    case .skills: String(localized: .sidebarSkills)
-    }
-  }
-}
-
 /// Owns observations for as long as a sidebar list is shown.
 @MainActor
 final class SidebarActivation {
@@ -72,10 +39,11 @@ final class SidebarActivation {
   init(_ kind: SidebarKind) { self.kind = kind }
 }
 
-/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks or search results, as Xcode picks its
-/// navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the Run and Search lists
-/// have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query.
-final class SidebarContainer: NSViewController {
+/// A project window's sidebar: a segmented control picking sessions, files, triggers, memories, skills, artifacts, servers and tasks, search results or an extension's list, as
+/// Xcode picks its navigators, over the chosen list, over the filter bar. The choice is remembered, so new windows start on the list last picked. Each list keeps its own filter text; the
+/// Run, Search and extension lists have no filter bar: launch.json's servers and tasks.json's tasks come in handfuls, and the toolbar's search field is Search's query. The picker's
+/// context menu hides any list from it, in every window.
+final class SidebarContainer: NSViewController, NSMenuDelegate {
   private static let kindKey = "SidebarKind"
   let sessions: SessionSidebar
   let files: FileSidebar
@@ -85,13 +53,23 @@ final class SidebarContainer: NSViewController {
   let artifacts: ArtifactsSidebar
   let servers: ServerSidebar
   let search = SearchSidebar()
+  let extensionLists = ExtensionSidebar()
   let commands: SessionListCommands
-  private(set) var kind = SidebarKind(rawValue: UserDefaults.standard.integer(forKey: SidebarContainer.kindKey)) ?? .sessions
+  private(set) var kind = UserDefaults.standard.string(forKey: SidebarContainer.kindKey).flatMap(SidebarKind.init(key:)) ?? .sessions
   var refreshTriggers: () -> Void = {}
   /// Setting it after the view loads starts following, since the placeholder read nothing to observe.
   var triggerItems: () -> [TriggerItem] = { [] } {
     didSet { if isViewLoaded { keepCurrent(self) { $0.followTriggers() } } }
   }
+  /// The extension lists in the window's scope. Setting it after the view loads starts following, as `triggerItems` does.
+  var listEntries: () -> [ExtensionListEntry] = { [] } {
+    didSet { if isViewLoaded { keepCurrent(self) { $0.followLists() } } }
+  }
+  /// The kinds the picker has a segment for, in its order.
+  private var segments: [SidebarKind] = []
+  private var entries: [ExtensionAddress: ExtensionListEntry] = [:]
+  /// Each segment's tint, which outlasts the picker being rebuilt.
+  private var tints: [SidebarKind: NSColor] = [:]
   var onVisibleKindChange: (SidebarKind?) -> Void = { _ in }
   private var isShown = false
   private var activation: SidebarActivation?
@@ -127,15 +105,14 @@ final class SidebarContainer: NSViewController {
 
     if #available(macOS 27, *) { picker.role = .tabs }
 
-    picker.segmentCount = SidebarKind.allCases.count
     picker.target = self
     picker.action = #selector(pick(_:))
     picker.translatesAutoresizingMaskIntoConstraints = false
-
-    for kind in SidebarKind.allCases {
-      picker.setImage(NSImage(systemSymbolName: kind.symbol, accessibilityDescription: kind.title), forSegment: kind.rawValue)
-      picker.setToolTip(withShortcut(kind.title, #selector(ProjectSplitController.showSidebarKind(_:)), tag: kind.rawValue), forSegment: kind.rawValue)
-    }
+    picker.menu = NSMenu()
+    picker.menu?.delegate = self
+    picker.menu?.autoenablesItems = false
+    segments = visibleKinds()
+    rebuildPicker()
 
     filterBar.translatesAutoresizingMaskIntoConstraints = false
     filterBar.onQuery = { [unowned self] query in
@@ -146,7 +123,7 @@ final class SidebarContainer: NSViewController {
       case .memories: memories.query = query
       case .skills: skills.query = query
       case .artifacts: artifacts.query = query
-      case .run, .search: break
+      case .run, .search, .extensionList: break
       }
     }
     view.addSubview(picker)
@@ -170,15 +147,111 @@ final class SidebarContainer: NSViewController {
     keepCurrent(self) { $0.followFiles() }
     keepCurrent(self) { $0.followTriggers() }
     keepCurrent(self) { $0.followArtifacts() }
+    keepCurrent(self) { $0.followLists() }
   }
 
-  /// Draws `kind`'s segment symbol tinted as given; no color keeps the plain template look.
+  /// Tints `kind`'s segment symbol; no color keeps the plain template look.
   private func mark(_ kind: SidebarKind, color: NSColor?) {
-    var image = NSImage(systemSymbolName: kind.symbol, accessibilityDescription: kind.title)
+    tints[kind] = color
+    drawSegment(kind)
+  }
 
-    if let color { image = image?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [color])) }
+  private func title(of kind: SidebarKind) -> String {
+    guard case .extensionList(let address) = kind, let entry = entries[address] else { return kind.title }
 
-    picker.setImage(image, forSegment: kind.rawValue)
+    return entry.title
+  }
+
+  private func drawSegment(_ kind: SidebarKind) {
+    guard let index = segments.firstIndex(of: kind) else { return }
+
+    var symbol = kind.symbol
+
+    if case .extensionList(let address) = kind, let entry = entries[address], NSImage(systemSymbolName: entry.systemImage, accessibilityDescription: nil) != nil { symbol = entry.systemImage }
+
+    var image = NSImage(systemSymbolName: symbol, accessibilityDescription: title(of: kind))
+
+    if let color = tints[kind] { image = image?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [color])) }
+
+    picker.setImage(image, forSegment: index)
+  }
+
+  private func rebuildPicker() {
+    picker.segmentCount = segments.count
+
+    for (index, kind) in segments.enumerated() {
+      drawSegment(kind)
+      picker.setToolTip(kind.tag < 0 ? title(of: kind) : withShortcut(kind.title, #selector(ProjectSplitController.showSidebarKind(_:)), tag: kind.tag), forSegment: index)
+    }
+
+    picker.selectedSegment = segments.firstIndex(of: kind) ?? -1
+  }
+
+  /// Every list the window has: the built-ins, then each extension list in scope.
+  private var allKinds: [SidebarKind] { SidebarKind.builtIns + listEntries().map { .extensionList($0.address) } }
+
+  /// The lists the user has not hidden. One always stays, so the picker is never empty.
+  private func visibleKinds() -> [SidebarKind] {
+    let hidden = SidebarSettings.shared.hiddenLists
+    let visible = allKinds.filter { !hidden.contains($0.key) }
+
+    return visible.isEmpty ? [.sessions] : visible
+  }
+
+  /// Keeps the picker to the window's lists that are not hidden, and leaves a list once it is hidden. A shown extension list whose
+  /// extension has not loaded yet keeps its page and waits for its segment.
+  private func followLists() {
+    let listed = listEntries()
+
+    entries = Dictionary(listed.map { ($0.address, $0) }, uniquingKeysWith: { first, _ in first })
+    segments = visibleKinds()
+    rebuildPicker()
+
+    var kept = Set(listed.map(\.address))
+
+    if case .extensionList(let address) = kind { kept.insert(address) }
+
+    extensionLists.keep(kept)
+
+    if SidebarSettings.shared.hiddenLists.contains(kind.key), let first = segments.first { select(first) }
+  }
+
+  /// The list was removed from its extension, so the sidebar goes to the first list left.
+  func listGone(_ address: ExtensionAddress) {
+    extensionLists.keep(Set(entries.keys).subtracting([address]))
+    guard kind == .extensionList(address), let first = segments.first(where: { $0 != kind }) else { return }
+
+    select(first)
+  }
+
+  // MARK: Picker menu
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    let hidden = SidebarSettings.shared.hiddenLists
+    let kinds = allKinds
+    let visible = kinds.filter { !hidden.contains($0.key) }
+
+    menu.removeAllItems()
+
+    for kind in kinds {
+      if kind.tag < 0, menu.items.count == SidebarKind.builtIns.count { menu.addItem(.separator()) }
+
+      let item = NSMenuItem(title: title(of: kind), action: #selector(toggleShown(_:)), keyEquivalent: "")
+      let shown = !hidden.contains(kind.key)
+
+      item.target = self
+      item.representedObject = kind.key
+      item.state = shown ? .on : .off
+      item.isEnabled = !(shown && visible.count == 1)
+      menu.addItem(item)
+    }
+  }
+
+  /// Hides a list from the picker and the View menu in every window, or shows it again.
+  @objc private func toggleShown(_ sender: NSMenuItem) {
+    guard let key = sender.representedObject as? String else { return }
+
+    if SidebarSettings.shared.hiddenLists.remove(key) == nil { SidebarSettings.shared.hiddenLists.insert(key) }
   }
 
   /// Run is green while the project has servers or tasks.
@@ -211,6 +284,7 @@ final class SidebarContainer: NSViewController {
     case .artifacts: artifacts
     case .run: servers
     case .search: search
+    case .extensionList: extensionLists
     }
   }
 
@@ -234,9 +308,9 @@ final class SidebarContainer: NSViewController {
   }
 
   @objc private func pick(_ sender: NSSegmentedControl) {
-    guard let picked = SidebarKind(rawValue: sender.selectedSegment) else { return }
+    guard segments.indices.contains(sender.selectedSegment) else { return }
 
-    show(picked)
+    show(segments[sender.selectedSegment])
   }
 
   func setShown(_ shown: Bool) {
@@ -247,14 +321,19 @@ final class SidebarContainer: NSViewController {
     showKind()
   }
 
-  /// Shows `kind`'s list and moves the keyboard to it.
+  /// Shows `kind`'s list and moves the keyboard to it. A hidden list asked for by name gets its segment back.
   func show(_ kind: SidebarKind) {
+    SidebarSettings.shared.hiddenLists.remove(kind.key)
+    select(kind)
+    focus()
+  }
+
+  private func select(_ kind: SidebarKind) {
     self.kind = kind
-    UserDefaults.standard.set(kind.rawValue, forKey: Self.kindKey)
+    UserDefaults.standard.set(kind.key, forKey: Self.kindKey)
     guard isViewLoaded else { return }
 
     showKind()
-    focus()
   }
 
   func focus() {
@@ -269,11 +348,12 @@ final class SidebarContainer: NSViewController {
     case .artifacts: view.window?.makeFirstResponder(artifacts.outline)
     case .run: view.window?.makeFirstResponder(servers.outline)
     case .search: search.focus()
+    case .extensionList: view.window?.makeFirstResponder(extensionLists.shown?.view.remote)
     }
   }
 
   private func showKind() {
-    picker.selectedSegment = kind.rawValue
+    picker.selectedSegment = segments.firstIndex(of: kind) ?? -1
     let next = isShown ? kind : nil
     guard visibleKind != next else { return }
 
@@ -284,6 +364,7 @@ final class SidebarContainer: NSViewController {
       list(for: previous).view.isHidden = true
 
       if previous == .memories { memories.deactivate() }
+      if case .extensionList = previous { extensionLists.hide() }
     }
 
     guard let next else { return }
@@ -328,6 +409,7 @@ final class SidebarContainer: NSViewController {
       filterBar.show(query: artifacts.query, sortMenu: nil) { nil }
     case .run: servers.activate(activation)
     case .search: search.activate(activation)
+    case .extensionList(let address): extensionLists.show(address)
     }
   }
 

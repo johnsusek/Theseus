@@ -7,6 +7,8 @@ final class LoadedExtension {
   let build: ExtensionBuild
   /// The newest build's name and tabs as the runner read them, nil until a build loads in the running runner.
   private(set) var contents: RunnerContents?
+  /// The sidebar lists the newest loaded build declared, kept when the runner exits so their segments stay and show why it stopped.
+  private(set) var lists: [RunnerContents.Item] = []
   private(set) var generation = 0
   /// The newest build sent to the runner, loaded or not.
   var requested = 0
@@ -25,6 +27,7 @@ final class LoadedExtension {
 
   func loaded(_ contents: RunnerContents, generation: Int) {
     self.contents = contents
+    lists = contents.lists
     self.generation = generation
     failure = nil
   }

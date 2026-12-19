@@ -116,14 +116,24 @@ enum HostTools {
         let tabs = contents.tabs
         let failed = errors.isEmpty ? "" : "The newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))\n\n"
 
-        if let first = tabs.first { conversation.viewer.show(ExtensionLoader.address(folder: loaded.folder, tab: first.id), title: first.title) }
+        if let first = tabs.first {
+          conversation.viewer.show(ExtensionLoader.address(folder: loaded.folder, tab: first.id), title: first.title)
+        } else if let first = contents.lists.first {
+          conversation.host.split.showSidebar(.extensionList(ExtensionLoader.address(folder: loaded.folder, tab: first.id)))
+        }
 
-        let lines = tabs.map { tab in
+        let tabLines = tabs.map { tab in
           let address = ExtensionLoader.address(folder: loaded.folder, tab: tab.id).url
           let page = ViewerItems.pageId(address).flatMap(conversation.viewer.extensionPages.page(for:))
 
           return "- ViewerTab \"\(tab.title)\" at \(address.absoluteString)\(page.map { ", open as tab \($0.id)" } ?? "")"
         }
+        let listLines = contents.lists.map { list in
+          let page = conversation.host.split.container?.extensionLists.page(for: ExtensionLoader.address(folder: loaded.folder, tab: list.id))
+
+          return "- SidebarList \"\(list.title)\"\(page.map { ", open as tab \($0.id)" } ?? ", not shown yet")"
+        }
+        let lines = tabLines + listLines
 
         return HostToolResult("\(failed)Loaded \(contents.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It contributes nothing." : "It contributes:\n" + lines.joined(separator: "\n")))
       },

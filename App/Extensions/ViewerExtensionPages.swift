@@ -34,8 +34,17 @@ final class ViewerExtensionPages {
   private func open(_ item: ViewerItem, loaded: LoadedExtension, tab: String, url: URL) {
     _ = pages.open({ id in
       viewer.prepareToShowPage()
+      let conversation = viewer.conversation
       // Web tabs count from 1 too, and a tool names a tab of either kind by its id.
-      return ExtensionPage(id: "extension-\(id)", itemId: item.id, loaded: loaded, tab: tab, url: url, viewer: viewer)
+      let page = ExtensionPage(id: "extension-\(id)", itemId: item.id, loaded: loaded, item: tab, url: url, loader: conversation.app.extensionLoader) { [weak conversation] in conversation?.host }
+      let itemId = item.id
+
+      page.label = { [weak viewer] in viewer?.item(itemId)?.label }
+      page.onGone = { [weak viewer] in viewer?.closeTab(itemId) }
+      page.view.onOpen = { [weak viewer] file, line in viewer?.show(.file(file, line: line)) }
+      page.view.menuItems = { [weak viewer] in viewer?.menuItems(for: itemId) ?? [] }
+      page.start()
+      return page
     }, attach: viewer.viewController.add)
   }
 

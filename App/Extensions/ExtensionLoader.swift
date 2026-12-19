@@ -391,6 +391,21 @@ final class ExtensionLoader {
     }
   }
 
+  /// The sidebar lists of the extensions in the window's scope. One turned off or crashed keeps the lists it last declared, which then
+  /// say why it stopped.
+  func sidebarLists(in window: ProjectWindowController) -> [ExtensionListEntry] {
+    _ = revision
+    guard windows.contains(where: { $0 === window }) else { return [] }
+
+    return Self.scope(window.project).flatMap { folder -> [ExtensionListEntry] in
+      guard let loaded = extensions[folder.path], loaded.build.kind == .extension else { return [] }
+
+      let name = name(of: loaded.folder)
+
+      return loaded.lists.map { ExtensionListEntry(title: $0.title, systemImage: $0.systemImage, extensionName: name, folder: loaded.folder, address: Self.address(folder: loaded.folder, tab: $0.id)) }
+    }
+  }
+
   // MARK: Approval
 
   /// Asks in a sheet on `window` to load the extension in `folder`. Approving it builds and loads it. It has never been built, so the
@@ -645,5 +660,14 @@ struct ExtensionEntry: Identifiable {
 struct ExtensionTabEntry: Equatable {
   let title: String
   let extensionName: String
+  let address: ExtensionAddress
+}
+
+/// A sidebar list of an extension in a window's scope. Its address names the list in place of a tab and keys its segment.
+struct ExtensionListEntry: Hashable {
+  let title: String
+  let systemImage: String
+  let extensionName: String
+  let folder: URL
   let address: ExtensionAddress
 }

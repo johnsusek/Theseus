@@ -89,4 +89,5 @@ public enum ContextRequest: Codable, Sendable {
   case insertIntoPrompt(String)
   case open(URL)
   case openTab(String)
+  case showList(String)
 }

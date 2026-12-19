@@ -95,6 +95,11 @@ extension ExtensionLoader {
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The extension has no tab with the id \(id).") }
 
       window.current?.viewer.show(Self.address(folder: loaded.folder, tab: tab.id), title: tab.title)
+    case .showList(let id):
+      guard loaded.build.kind == .extension else { throw ToolFailure("A native artifact has no sidebar lists.") }
+      guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The extension has no sidebar list with the id \(id).") }
+
+      window.split.showSidebar(.extensionList(Self.address(folder: loaded.folder, tab: id)))
     }
 
     return Data("null".utf8)

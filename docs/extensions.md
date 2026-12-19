@@ -4,17 +4,18 @@ An extension is a folder of Swift files that Theseus compiles and runs in a sand
 
 ## Features
 
-- An extension adds a tab to the Viewer that shows a SwiftUI view. Viewer tabs are the one kind of contribution in this version.
-- The tab is listed under Artifacts in the sidebar and opens beside the conversation.
-- Saving a file in the folder recompiles the extension in about two seconds and swaps the running view. Its `@State` starts over each time.
+- An extension adds Viewer tabs and sidebar lists, each showing a SwiftUI view.
+- A tab is listed under Artifacts in the sidebar and opens beside the conversation.
+- A sidebar list adds a segment to the picker above the sidebar. Right-click the picker to hide any segment, which also takes that list out of the View menu.
+- Switching to another list and back leaves a sidebar list as it was. Saving a file in the folder recompiles the extension in about two seconds and swaps the running views, which resets their `@State`.
 - An extension works in one project or in every project, depending on where its folder is.
 
 ## With Claude
 
 Ask for one in plain words: "Make an extension that scales this recipe to any number of servings." Claude then works in a loop you can watch:
 
-- It writes the folder and calls `load_extension`, which compiles the extension and opens its tab, or replies with the compiler's errors.
-- It reads the tab's text and controls, takes screenshots, and clicks, types and sets sliders, fields and pop-up menus with the same tools it uses on web pages.
+- It writes the folder and calls `load_extension`, which compiles the extension and opens its first tab (or its first sidebar list when it has no tab), or replies with the compiler's errors.
+- It reads the text and controls of a tab or sidebar list, takes screenshots, and clicks, types and sets sliders, fields and pop-up menus with the same tools it uses on web pages.
 - It reads the lines the extension writes with `theseus.log`.
 - After it edits a file, its next look at the tab waits for the compiler and starts with the errors if there are any.
 
@@ -32,6 +33,7 @@ struct Main: TheseusExtension {
 
   var body: some Contribution {
     ViewerTab("Tips", systemImage: "percent") { TipView() }
+    SidebarList("Bills", systemImage: "list.bullet") { BillList() }
   }
 }
 
@@ -53,13 +55,15 @@ struct TipView: View {
 ```
 
 3. Approve it. A new extension is listed in the Extensions menu and in Settings > Extensions with an Approve command, and nothing in it is compiled until you approve. When Claude loads a new extension, the same question appears as a sheet.
-4. Open its tab from Artifacts in the sidebar.
+4. Open its tab from Artifacts in the sidebar, or click its list's segment above the sidebar.
+
+`BillList` can be any view; a `List` with `.listStyle(.sidebar)` matches the other sidebar lists. There is no filter bar under an extension's list, so add a search field to the view if it needs one.
 
 Files in subfolders are compiled too, except a folder named `data`. An extension can import the macOS SDK and `TheseusExtensionKit`, and no other packages.
 
 ## The `theseus` value
 
-A view reads it with `@Environment(\.theseus) private var theseus`. Each window has its own: the project, conversations and shown conversation are those of the window the tab is in. Storage, tasks and the console belong to the extension and are shared by its tabs in every window. Views that read `project`, `conversations` or `currentConversation` update when those change.
+A view reads it with `@Environment(\.theseus) private var theseus`. Each window has its own: the project, conversations and shown conversation are those of the window the view is in. Storage, tasks and the console belong to the extension and are shared by its tabs and lists in every window. Views that read `project`, `conversations` or `currentConversation` update when those change.
 
 | Member | Effect |
 | --- | --- |
@@ -73,11 +77,12 @@ A view reads it with `@Environment(\.theseus) private var theseus`. Each window 
 | `insertIntoPrompt(_ text:)` | Adds text to the end of the shown conversation's prompt without sending it. |
 | `open(_ url:)` | Opens a file, or an http or https page, in the Viewer. |
 | `open(tab:)` | Opens one of the extension's own Viewer tabs by its id. |
+| `show(list:)` | Shows one of the extension's own sidebar lists by its id, bringing back its segment if it was hidden. |
 | `storage` | Codable values by key, kept as JSON in the extension's `data/` folder. They survive reloads and relaunches: `theseus.storage["count", default: 0] += 1`, or `theseus.storage.binding("compact", default: false)` for a control. A key is letters, digits, `_` and `-`. |
 | `task { ... }` | Runs async work that is cancelled when the extension reloads, is turned off or its window closes. |
 | `log(_ line: String)` | Adds a line to the extension's console, where Claude can read it. The console keeps the last 500 lines. |
 
-The actions (`send`, `startConversation`, `insertIntoPrompt` and both `open`s) return at once; if one fails, the reason goes to the console. Output from `print` goes to the app's log, which Claude cannot read, so use `log` for anything Claude should see.
+The actions (`send`, `startConversation`, `insertIntoPrompt`, both `open`s and `show(list:)`) return at once; if one fails, the reason goes to the console. Output from `print` goes to the app's log, which Claude cannot read, so use `log` for anything Claude should see.
 
 ```swift
 struct Recent: View {

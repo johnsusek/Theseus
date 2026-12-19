@@ -1,6 +1,7 @@
 import Foundation
 import MachO
 import Observation
+import SwiftUI
 @_spi(Host) import TheseusExtensionKit
 
 /// The extensions loaded in this process, by folder path, each its newest build's `Main()`. A build is never unloaded, so every reload
@@ -25,11 +26,18 @@ final class Runner {
 
     let make = unsafeBitCast(entry, to: (@convention(c) () -> UnsafeMutableRawPointer).self)
     let main = Unmanaged<ExtensionBox>.fromOpaque(make()).takeRetainedValue().type.init()
-    let tabs = main.viewerTabs
+    let contributions = main.contributions
+    let tabs = contributions.compactMap { $0 as? ViewerTab }
+    let lists = contributions.compactMap { $0 as? SidebarList }
 
     stopTasks(folder)
-    extensions[folder] = RunningExtension(tabs: tabs, generation: generation)
-    return RunnerContents(name: main.name, tabs: tabs.map { RunnerContents.Tab(id: $0.id, title: $0.title, systemImage: $0.systemImage) }, image: Self.imageUUID(of: entry)?.uuidString)
+    extensions[folder] = RunningExtension(tabs: tabs, lists: lists, generation: generation)
+    return RunnerContents(
+      name: main.name,
+      tabs: tabs.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
+      lists: lists.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
+      image: Self.imageUUID(of: entry)?.uuidString
+    )
   }
 
   /// The extension's context in a window, made on first use.
@@ -104,10 +112,20 @@ final class Runner {
   }
 }
 
-/// One extension's newest build as its tabs show it.
+/// One extension's newest build as its tabs and lists show it.
 struct RunningExtension {
   let tabs: [ViewerTab]
+  let lists: [SidebarList]
   let generation: Int
+
+  /// The view of a scene's tab or list, nil once the build no longer declares it.
+  @MainActor
+  func content(for scene: RunnerScene) -> AnyView? {
+    switch scene.surface {
+    case .tab: tabs.first { $0.id == scene.item }?.content()
+    case .list: lists.first { $0.id == scene.item }?.content()
+    }
+  }
 }
 
 struct RunnerFailure: LocalizedError, CustomStringConvertible {

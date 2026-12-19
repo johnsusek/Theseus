@@ -1,7 +1,7 @@
 import Foundation
 
-/// A Viewer tab inside a project or app-wide extension folder.
-public struct ExtensionAddress: Equatable, Sendable {
+/// A Viewer tab or sidebar list inside a project or app-wide extension folder.
+public struct ExtensionAddress: Hashable, Sendable {
   public static let scheme = "extension"
 
   public enum Scope: String, Sendable { case project, app }

@@ -21,7 +21,7 @@ struct RunnerExtension: AppExtension {
   }
 }
 
-/// A scene for every id Theseus names, since an id carries the folder and tab it shows. Declared scenes have fixed ids, so this makes
+/// A scene for every id Theseus names, since an id carries the folder and the tab or list it shows. Declared scenes have fixed ids, so this makes
 /// them through `_makeScene(with:)`, the one requirement that sees the id.
 struct TabScenes: AppExtensionScene {
   var body: Never { fatalError("TabScenes makes its scenes by id") }
@@ -33,14 +33,14 @@ struct TabScenes: AppExtensionScene {
   }
 }
 
-/// The newest build's view for one tab, with the extension's context in the tab's window, which an extension that has not loaded yet
+/// The newest build's view for one tab or list, with the extension's context in its window, which an extension that has not loaded yet
 /// leaves empty.
 struct TabRoot: View {
   let scene: RunnerScene
 
   var body: some View {
-    if let running = Runner.shared.extensions[scene.folder], let tab = running.tabs.first(where: { $0.id == scene.tab }) {
-      tab.content()
+    if let running = Runner.shared.extensions[scene.folder], let content = running.content(for: scene) {
+      content
         .environment(\.theseus, Runner.shared.context(for: scene.folder, window: scene.window))
         .id(running.generation)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

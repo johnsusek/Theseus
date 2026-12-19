@@ -1,5 +1,6 @@
 import AppKit
 import TheseusCore
+import TheseusUI
 
 /// A project window's content: the sidebar of sessions, files and the other lists, and a slot that holds the conversation on screen
 /// and the Viewer over the bottom panel. Showing or hiding the sidebar is remembered for every window. The quick conversation has no sidebar.
@@ -91,9 +92,9 @@ final class ProjectSplitController: NSSplitViewController {
 
   /// View > Sessions, Files and Triggers.
   @objc func showSidebarKind(_ sender: NSMenuItem) {
-    guard let kind = SidebarKind(rawValue: sender.tag) else { return }
+    guard SidebarKind.builtIns.indices.contains(sender.tag) else { return }
 
-    showSidebar(kind)
+    showSidebar(SidebarKind.builtIns[sender.tag])
   }
 
   /// The toolbar's uncommitted item: the files narrowed to the changed ones, or back to sessions when they already show. Going back
@@ -146,9 +147,14 @@ final class ProjectSplitController: NSSplitViewController {
       return shows(.files)
     }
 
-    if item.action == #selector(showSidebarKind(_:)) {
-      (item as? NSMenuItem)?.state = shows(SidebarKind(rawValue: item.tag) ?? .sessions) ? .on : .off
-      return true
+    if item.action == #selector(showSidebarKind(_:)), SidebarKind.builtIns.indices.contains(item.tag) {
+      let kind = SidebarKind.builtIns[item.tag]
+      let menuItem = item as? NSMenuItem
+
+      menuItem?.state = shows(kind) ? .on : .off
+      // A list hidden from the picker leaves the View menu too, and so loses its shortcut.
+      menuItem?.isHidden = SidebarSettings.shared.hiddenLists.contains(kind.key)
+      return menuItem?.isHidden != true
     }
 
     if item.action == #selector(toggleSidebar(_:)), let sidebarItem {

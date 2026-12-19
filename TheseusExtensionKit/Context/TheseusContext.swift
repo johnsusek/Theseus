@@ -76,6 +76,9 @@ public final class TheseusContext {
   /// Opens one of the extension's own Viewer tabs, by its id, in the shown conversation's Viewer.
   public func open(tab: String) { perform(.openTab(tab)) }
 
+  /// Shows one of the extension's own sidebar lists, by its id, in the window's sidebar.
+  public func show(list: String) { perform(.showList(list)) }
+
   /// Codable values by key, kept in the extension's `data/` folder and surviving reloads.
   public var storage: TheseusStorage { TheseusStorage(data: data) }
 
@@ -130,6 +133,7 @@ extension ContextRequest {
     case .insertIntoPrompt: "insertIntoPrompt(_:)"
     case .open: "open(_:)"
     case .openTab: "open(tab:)"
+    case .showList: "show(list:)"
     }
   }
 }
@@ -140,10 +144,10 @@ extension EnvironmentValues {
 
 @_spi(Host)
 extension TheseusExtension {
-  /// The Viewer tabs `body` declares, in their order.
-  public var viewerTabs: [ViewerTab] {
+  /// What `body` declares, in its order.
+  public var contributions: [any Contribution] {
     let contribution: any Contribution = body
 
-    return ((contribution as? ContributionGroup)?.parts ?? [contribution]).compactMap { $0 as? ViewerTab }
+    return (contribution as? ContributionGroup)?.parts ?? [contribution]
   }
 }

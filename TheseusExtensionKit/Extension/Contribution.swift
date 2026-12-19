@@ -18,6 +18,21 @@ public struct ViewerTab: Contribution {
   }
 }
 
+/// A list in the project window's sidebar, picked by its own segment above the sidebar, showing the extension's view.
+public struct SidebarList: Contribution {
+  @_spi(Host) public let id: String
+  @_spi(Host) public let title: String
+  @_spi(Host) public let systemImage: String
+  @_spi(Host) public let content: @MainActor () -> AnyView
+
+  public init<Content: View>(_ title: String, systemImage: String, id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
+    self.id = id ?? title
+    self.title = title
+    self.systemImage = systemImage
+    self.content = { AnyView(content()) }
+  }
+}
+
 /// The contributions of one `body`, in their order.
 public struct ContributionGroup: Contribution {
   let parts: [any Contribution]

@@ -34,14 +34,16 @@ struct RunnerFiles: Codable, Sendable {
 
 /// What a loaded build declares, read from its `Main()` in the runner.
 struct RunnerContents: Codable, Equatable, Sendable {
-  struct Tab: Codable, Equatable, Sendable {
+  /// A Viewer tab or sidebar list.
+  struct Item: Codable, Equatable, Sendable {
     var id: String
     var title: String
     var systemImage: String
   }
 
   var name: String
-  var tabs: [Tab]
+  var tabs: [Item]
+  var lists: [Item]
   /// The Mach-O UUID of the build's image, which crash reports name images by.
   var image: String?
 }
@@ -95,16 +97,21 @@ struct RunnerAnswer: Codable, Sendable {
   var height: Double = 0
 }
 
-/// The runner's scene for one Viewer tab. Its id carries the folder, tab and window, so the runner shows the right view, with that
-/// window's context, with no message.
+/// The runner's scene for one Viewer tab or sidebar list. Its id carries the folder, surface, item and window, so the runner shows the
+/// right view, with that window's context, with no message.
 struct RunnerScene: Equatable, Sendable {
+  enum Surface: String, Sendable { case tab, list }
+
   var folder: String
-  var tab: String
+  var surface: Surface
+  /// The tab's or list's id.
+  var item: String
   var window: String
 
-  init(folder: String, tab: String, window: String) {
+  init(folder: String, surface: Surface, item: String, window: String) {
     self.folder = folder
-    self.tab = tab
+    self.surface = surface
+    self.item = item
     self.window = window
   }
 
@@ -118,16 +125,17 @@ struct RunnerScene: Equatable, Sendable {
       return nil
     }
 
-    guard parts.count == 3 else { return nil }
+    guard parts.count == 4, let surface = Surface(rawValue: parts[1]) else { return nil }
 
     folder = parts[0]
-    tab = parts[1]
-    window = parts[2]
+    self.surface = surface
+    item = parts[2]
+    window = parts[3]
   }
 
-  /// Folder, tab and window as a JSON array, which encoding strings cannot fail to make.
+  /// Folder, surface, item and window as a JSON array, which encoding strings cannot fail to make.
   var id: String {
-    let quoted = [folder, tab, window].map { part in "\"" + part.unicodeScalars.map { $0 == "\"" || $0 == "\\" || $0.value < 0x20 ? String(format: "\\u%04x", $0.value) : String($0) }.joined() + "\"" }
+    let quoted = [folder, surface.rawValue, item, window].map { part in "\"" + part.unicodeScalars.map { $0 == "\"" || $0 == "\\" || $0.value < 0x20 ? String(format: "\\u%04x", $0.value) : String($0) }.joined() + "\"" }
 
     return "[\(quoted.joined(separator: ","))]"
   }

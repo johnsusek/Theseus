@@ -88,6 +88,10 @@ package final class SidebarSettings {
   package var showsFilterBar = UserDefaults.standard.object(forKey: "ShowsSidebarFilterBar") as? Bool ?? true {
     didSet { UserDefaults.standard.set(showsFilterBar, forKey: "ShowsSidebarFilterBar") }
   }
+  /// The sidebar lists left out of the picker and the View menu, by key, in every window.
+  package var hiddenLists = Set(UserDefaults.standard.stringArray(forKey: "SidebarHiddenLists") ?? []) {
+    didSet { UserDefaults.standard.set(hiddenLists.sorted(), forKey: "SidebarHiddenLists") }
+  }
   /// Sessions marked read while on screen keep their unread rank until another session replaces them, or the sidebar loses focus if
   /// it opened them, or the app moves to the background.
   package var readInView: Set<String> = []
