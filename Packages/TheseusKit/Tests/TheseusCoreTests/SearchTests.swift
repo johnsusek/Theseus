@@ -2,7 +2,34 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 import Testing
-import TheseusCore
+@testable import TheseusCore
+
+struct SearchHistoryCacheTests {
+  @Test func keepsTheSnapshotAcrossIdlePassesAndReadsNewFrames() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "search-history-\(UUID().uuidString)")
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let file = folder.appending(path: "session.jsonl")
+    let first = try prompt("First").encoded() + Data([10])
+    try first.write(to: file)
+    let candidate = SearchHistoryCache.Candidate(file: file, updatedAt: .now, bytes: first.count)
+    var cache = SearchHistoryCache()
+    cache.retain([candidate], listed: [file.path])
+    #expect(try SearchText.turns(of: cache.read(file)).map(\.prompt) == ["First"])
+    #expect(try SearchText.turns(of: cache.read(file)).map(\.prompt) == ["First"])
+
+    cache.retain([], listed: [])
+    let handle = try FileHandle(forWritingTo: file)
+    _ = try handle.seekToEnd()
+    try handle.write(contentsOf: said("New reply").encoded() + Data([10]))
+    try handle.close()
+    cache.retain([candidate], listed: [file.path])
+    let incremental = try SearchText.turns(of: cache.read(file))
+    #expect(incremental == SearchText.turns(of: try Transcript(contentsOf: file)))
+    #expect(incremental.first?.text.contains("New reply") == true)
+  }
+}
 
 struct SearchTextTests {
   @Test func collapsedRowsKeepTheirSummaryButNotTheirDetail() throws {

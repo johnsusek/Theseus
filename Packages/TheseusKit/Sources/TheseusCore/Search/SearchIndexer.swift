@@ -109,6 +109,7 @@ public actor SearchIndexer {
   private let index = CSSearchableIndex(name: "Theseus")
   private let cursorURL: URL
   private var cursor: Cursor?
+  private var history = SearchHistoryCache()
   private var pending: (sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?)?
   private var isRunning = false
   public let progress: SearchProgress
@@ -247,10 +248,11 @@ public actor SearchIndexer {
       guard keep(generation, { $0.triggers = built }) else { return }
     }
 
-    let stamped = sources.map { ($0, stamp($0)) }
+    let stamped = sources.map { source in (source: source, stamp: stamp(source)) }
     let entries = loadCursor().entries
-    let changed = stamped.filter { entries[$0.0.file.path]?.stamp != $0.1 }.sorted { $0.0.updatedAt > $1.0.updatedAt }
+    let changed = stamped.filter { entries[$0.source.file.path]?.stamp != $0.stamp.value }.sorted { $0.source.updatedAt > $1.source.updatedAt }
     let alreadyIndexed = stamped.count - changed.count
+    history.retain(stamped.map { SearchHistoryCache.Candidate(file: $0.source.file, updatedAt: $0.source.updatedAt, bytes: $0.stamp.bytes) }, listed: listed)
 
     await MainActor.run { [progress] in
       progress.total = stamped.count
@@ -263,9 +265,9 @@ public actor SearchIndexer {
       let path = source.file.path
       let previous = loadCursor().entries[path]?.conversations ?? [:]
       // A transcript that cannot be read keeps the items it has.
-      var entry = Entry(stamp: stamp, conversations: previous)
+      var entry = Entry(stamp: stamp.value, conversations: previous)
 
-      if let conversations = Self.conversations(for: source) {
+      if let conversations = conversations(for: source) {
         let changes = SearchChanges(previous: previous, conversations: conversations, projectName: source.projectName)
         var items = changes.submit.map { Self.item($0, source: source) }
         batch.removing += changes.removing
@@ -368,29 +370,34 @@ public actor SearchIndexer {
   }
 
   /// The sizes and dates of the session's transcript files and its title, which change whenever what it shows could.
-  private func stamp(_ source: SearchSource) -> String {
+  private func stamp(_ source: SearchSource) -> (value: String, bytes: Int) {
     let files = [source.file] + source.agents.compactMap(\.file)
     let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+    let tooLarge = SearchHistoryCache.byteLimit + 1
+    var bytes = 0
     let stamps = files.map { file -> String in
       do {
         let values = try file.resourceValues(forKeys: keys)
+        bytes = min(tooLarge, bytes + min(values.fileSize ?? tooLarge, tooLarge))
         return "\(values.fileSize ?? -1):\(values.contentModificationDate?.timeIntervalSinceReferenceDate ?? 0)"
       } catch CocoaError.fileReadNoSuchFile {
+        bytes = tooLarge
         return "-1:0"
       } catch {
+        bytes = tooLarge
         log.error("Could not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         return "-1:0"
       }
     }
-    return ([source.title] + source.agents.map(\.title) + stamps).joined(separator: "|")
+    return (([source.title] + source.agents.map(\.title) + stamps).joined(separator: "|"), bytes)
   }
 
   /// The session and its subagents with their turns. Nil when its transcript cannot be read.
-  private static func conversations(for source: SearchSource) -> [SearchConversation]? {
+  private func conversations(for source: SearchSource) -> [SearchConversation]? {
     let transcript: Transcript
 
     do {
-      transcript = try Transcript(contentsOf: source.file)
+      transcript = try history.read(source.file)
     } catch {
       log.error("Search could not read \(source.file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
       return nil

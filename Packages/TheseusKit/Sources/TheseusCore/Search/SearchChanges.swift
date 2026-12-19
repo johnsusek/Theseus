@@ -60,11 +60,16 @@ public struct SearchChanges: Equatable {
       if indexed.hash != old?.hash { submit.append(head) }
 
       for turn in conversation.turns {
-        let parts = SearchText.parts(turn.text)
         let hash = Self.hash([conversation.title, projectName, turn.prompt, Self.stamp(turn.date), turn.text])
         let kept = old?.turns[turn.turn]
+
+        if let kept, kept.hash == hash {
+          indexed.turns[turn.turn] = kept
+          continue
+        }
+
+        let parts = SearchText.parts(turn.text)
         indexed.turns[turn.turn] = SearchIndexed.Turn(hash: hash, parts: parts.count)
-        guard kept?.hash != hash else { continue }
 
         submit += parts.enumerated().map { part, text in SearchItemText(target: .turn(session: session, turn: turn.turn, part: part), title: conversation.title, prompt: String(turn.prompt.prefix(300)), date: turn.date, text: text) }
         removing += (parts.count..<max(kept?.parts ?? 0, parts.count)).map { SearchTarget.turn(session: session, turn: turn.turn, part: $0).identifier }
