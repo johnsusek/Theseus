@@ -193,10 +193,19 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     container.memories.live = { [unowned self] in current?.session?.live ?? workspaceProject?.sessions.compactMap(\.live).first }
     container.artifacts.onSelect = { [unowned self] artifact in showArtifact(artifact.folder) }
     container.artifacts.onSelectTab = { [unowned self] tab in current?.viewer.show(tab.address, title: tab.title) }
-    container.artifacts.extensionTabs = { [unowned self] in app.extensionLoader.viewerTabs(in: self) }
+    // Observation re-runs can call these after the window closes, so they hold the controller weakly.
+    container.artifacts.extensionTabs = { [weak self] in
+      guard let self else { return [] }
+
+      return app.extensionLoader.viewerTabs(in: self)
+    }
     container.extensionLists.window = self
     container.extensionLists.onGone = { [weak container] address in container?.listGone(address) }
-    container.listEntries = { [unowned self] in app.extensionLoader.sidebarLists(in: self) }
+    container.listEntries = { [weak self] in
+      guard let self else { return [] }
+
+      return app.extensionLoader.sidebarLists(in: self)
+    }
     container.memories.session = { [unowned self] id in app.workspace.session(id) }
     container.memories.onOpenSession = { [unowned self] session in app.showConversation(session, in: self) }
   }
