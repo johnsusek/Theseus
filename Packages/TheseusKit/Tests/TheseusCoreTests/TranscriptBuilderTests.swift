@@ -50,6 +50,27 @@ struct TranscriptBuilderTests {
     #expect(tail.elements.contains { $0.shape == "reply(Next)" })
   }
 
+  @Test func streamingOpeningPromptKeepsAttachmentsAndCanExpand() throws {
+    let transcript = try transcript([prompt("Notes.txt\n\nRead this"), said("Reading.")])
+    let folder = URL(filePath: "/work/app", directoryHint: .isDirectory)
+    var input = TranscriptInput(transcript: transcript, isLive: true, folder: folder, attachedPaths: ["u-10:00:00": ["Notes.txt"]])
+    var builder = makeBuilder()
+    let original = try #require(builder.elements(for: input).first)
+    input.streaming = [.text("Next")]
+    #expect(builder.streamingElements(for: input)?.elements.first == original)
+
+    builder.toggle("\(original.id)/more")
+    let expanded = try #require(builder.streamingElements(for: input)?.elements.first)
+    guard case .prompt(let text, _, let files, _, let isExpanded) = expanded.kind else {
+      Issue.record("Expected the opening prompt")
+      return
+    }
+
+    #expect(text == "Read this")
+    #expect(files == [folder.appending(path: "Notes.txt")])
+    #expect(isExpanded)
+  }
+
   @Test func turnReadsPromptReplyToolsAndFooter() throws {
     let transcript = try transcript([
       prompt("Add dates"),

@@ -90,6 +90,9 @@ public struct TranscriptBuilder {
   private struct Tail {
     var prefixCount: Int
     var running: Turn?
+    var opening: Opening?
+    var scope: TranscriptScope
+    var promptExpanded: Bool
     var context: Context
     var placed: Set<String>
     var isQueuedBehind: Bool
@@ -133,7 +136,7 @@ public struct TranscriptBuilder {
       if let cached = cache[turn.id], cached.key == key, isCurrent(cached, context: context) {
         built = cached.built
       } else {
-        built = buildTurn(turn, streaming: [], context: context)
+        built = buildTurn(turn, opening: opening(of: turn, context: context), streaming: [], context: context)
         cache[turn.id] = CachedTurn(key: key, agents: built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) }, built: built)
       }
 
@@ -141,7 +144,9 @@ public struct TranscriptBuilder {
       placed.formUnion(built.placed)
     }
 
-    let tail = Tail(prefixCount: elements.count, running: running, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
+    let opening = running.flatMap { self.opening(of: $0, context: context) }
+    let promptExpanded = running.map { unfolded.contains("\($0.id)/prompt") } ?? false
+    let tail = Tail(prefixCount: elements.count, running: running, opening: opening, scope: scope, promptExpanded: promptExpanded, context: context, placed: placed, isQueuedBehind: analysis.isQueuedBehind, working: analysis.working)
     self.tail = tail
 
     if !elements.isEmpty { elements[0].spacing = 0 }
@@ -163,7 +168,9 @@ public struct TranscriptBuilder {
     var showsActivity = false
 
     if let turn = tail.running {
-      let built = buildTurn(turn, streaming: input.streaming, context: context)
+      let promptExpanded = unfolded.contains("\(turn.id)/prompt")
+      let opening = tail.scope == scope && tail.promptExpanded == promptExpanded ? tail.opening : self.opening(of: turn, context: context)
+      let built = buildTurn(turn, opening: opening, streaming: input.streaming, context: context)
       elements += built.elements
       placed.formUnion(built.placed)
       showsActivity = built.showsActivity

@@ -18,6 +18,11 @@ public func nextStep(of turn: Turn, in transcript: Transcript) -> NextStep? {
 }
 
 extension TranscriptBuilder {
+  enum Opening {
+    case element(TranscriptElement)
+    case entry(Entry)
+  }
+
   enum Entry {
     case reply(id: String, text: String)
     case thought(id: String, text: String)
@@ -50,31 +55,46 @@ extension TranscriptBuilder {
     context.transcript.messages[turn.messageRange].first { $0.raw["isReplay"]?.bool == true }?.uuid.flatMap { context.attachedPaths[$0] } ?? []
   }
 
-  func buildTurn(_ turn: Turn, streaming: [StreamingMessage.Block], context: Context) -> BuiltTurn {
+  func opening(of turn: Turn, context: Context) -> Opening? {
+    guard scope == .conversation else { return nil }
+
+    if let run = ShellRun(prompt: turn.prompt?.text) {
+      guard !context.layout.isAttached else { return nil }
+
+      return .element(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22))
+    }
+
+    let id = "\(turn.id)/prompt"
+    guard let prompt = turn.prompt else { return nil }
+
+    let text = prompt.text
+
+    // A subagent's message that opens the turn folds with the turn's first calls.
+    if !messages(id: id, text: text, handback: turn.handback, context: context).isEmpty {
+      return .entry(.prompt(id: id, text: text, images: [], origin: turn.origin, handback: turn.handback))
+    }
+
+    guard let kind = promptKind(text, images: thumbnails(prompt, id: id), paths: attachedPaths(of: turn, context: context), origin: turn.origin, id: id, folder: context.folder) else { return nil }
+
+    return .element(TranscriptElement(id: id, kind: kind, spacing: 22))
+  }
+
+  func buildTurn(_ turn: Turn, opening: Opening?, streaming: [StreamingMessage.Block], context: Context) -> BuiltTurn {
     if scope == .activity { return buildActivityTurn(turn, context: context) }
 
     if context.layout.isRunning {
       runningProse.prepare(.init(turn: turn.id, runs: context.layout.runs, toggled: toggled))
     }
 
-    var promptElement: TranscriptElement?
-    // A subagent's message that opens the turn folds with the turn's first calls.
     var leading: [Entry] = []
-    let paths = attachedPaths(of: turn, context: context)
 
-    if let run = ShellRun(prompt: turn.prompt?.text) {
-      if !context.layout.isAttached { promptElement = TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output), spacing: 22) }
-    } else if let prompt = turn.prompt?.text, !messages(id: "", text: prompt, handback: turn.handback, context: context).isEmpty {
-      leading = [.prompt(id: "\(turn.id)/prompt", text: prompt, images: [], origin: turn.origin, handback: turn.handback)]
-    } else if let prompt = turn.prompt, let kind = promptKind(prompt.text, images: thumbnails(prompt, id: "\(turn.id)/prompt"), paths: paths, origin: turn.origin, id: "\(turn.id)/prompt", folder: context.folder) {
-      promptElement = TranscriptElement(id: "\(turn.id)/prompt", kind: kind, spacing: 22)
-    }
+    if case .entry(let entry) = opening { leading.append(entry) }
 
     // The CLI writes its message that a usage limit was hit as an assistant reply.
     let limits = Set(context.transcript.messages[turn.messageRange].filter { $0.raw["error"]?.string == "rate_limit" }.compactMap(\.uuid))
     var built = blocks(leading + entries(turnId: String(turn.id), items: turn.items, streaming: streaming, limits: limits, context: context), context: context)
 
-    if let promptElement {
+    if case .element(let promptElement) = opening {
       // The desktop app leaves more room under a prompt than between a turn's own blocks.
       if !built.elements.isEmpty { built.elements[0].spacing = 34 }
 
