@@ -24,11 +24,7 @@ final class Runner {
   @ObservationIgnored private var containerFolder: String?
 
   func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data) throws -> RunnerContents {
-    if let other = containerFolder, other != folder {
-      // Exits once the reply has gone, so the old artifact's code and memory leave with this process.
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { exit(0) }
-      throw RunnerFailure(description: runnerHoldsAnotherArtifact)
-    }
+    guard containerFolder == nil || containerFolder == folder else { throw RunnerFailure(description: "The runner already runs another artifact.") }
 
     if containerFolder == nil {
       if wipe { try Container.empty() }
@@ -211,6 +207,8 @@ final class ContextHost: ExtensionHost {
 
 /// Takes Theseus's calls, which arrive off the main thread, onto it.
 final class RunnerService: NSObject, ExtensionRunnerProtocol {
+  func probe(reply: @escaping @Sendable () -> Void) { reply() }
+
   func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
     Task { @MainActor in
       do {

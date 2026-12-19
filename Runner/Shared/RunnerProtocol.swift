@@ -3,6 +3,8 @@ import Foundation
 /// What Theseus asks of its extension runner over the connection to the runner's process.
 @objc(ExtensionRunnerProtocol)
 protocol ExtensionRunnerProtocol {
+  /// Establishes the XPC transport without sharing artifact data.
+  func probe(reply: @escaping @Sendable () -> Void)
   /// Loads a build of the artifact in `folder` and makes its `Main()`, with the capabilities it was granted. Replies with a JSON
   /// `RunnerContents`, or why it failed.
   func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
@@ -26,10 +28,6 @@ protocol ExtensionRunnerHostProtocol {
   /// A context's call on behalf of a view in `window`: an encoded ContextRequest, answered with JSON or why it failed.
   func request(window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
 }
-
-/// A runner process runs one artifact for its whole life. Asked to load another, it replies with this failure and exits, and Theseus
-/// starts a new process, since ExtensionKit can hand back a process Theseus already let go of.
-let runnerHoldsAnotherArtifact = "The runner already runs another artifact."
 
 struct RunnerFileChange: Codable, Sendable {
   var revision: Int

@@ -1,3 +1,4 @@
+import Darwin
 import ExtensionFoundation
 import ExtensionKit
 import Foundation
@@ -17,6 +18,9 @@ final class ExtensionRunner {
   private(set) var identity: AppExtensionIdentity?
   private var process: AppExtensionProcess?
   private var connection: NSXPCConnection?
+  private var activeAttempt: UUID?
+  private var peer: RunnerProcessIdentity?
+  private var retired: RunnerProcessIdentity?
   private var starting: Task<Void, Error>?
   private var token: UUID?
   private var containerFolder: String?
@@ -46,22 +50,6 @@ final class ExtensionRunner {
   /// Loads a build into the runner, starting the runner first when it is not running. The artifact's data files go first, so its
   /// first view reads them.
   func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () async throws -> Data) async throws -> RunnerContents {
-    var attempt = 0
-
-    while true {
-      do {
-        return try await loadOnce(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: capabilities, prepare: prepare)
-      } catch let failure as ToolFailure where failure.errorDescription == runnerHoldsAnotherArtifact && attempt < 5 {
-        // The process is exiting; a new one starts once ExtensionKit has seen it go.
-        attempt += 1
-        log.info("Runner \(self.slot) held another artifact; starting a new process")
-        stop()
-        try await Task.sleep(for: .milliseconds(300 * attempt))
-      }
-    }
-  }
-
-  private func loadOnce(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () async throws -> Data) async throws -> RunnerContents {
     if connection == nil {
       if starting == nil {
         let token = UUID()
@@ -69,7 +57,7 @@ final class ExtensionRunner {
         starting = Task {
           defer { if self.token == token { starting = nil } }
 
-          try await start(token: token)
+          try await start()
         }
       }
 
@@ -151,33 +139,77 @@ final class ExtensionRunner {
     }
   }
 
-  private func start(token: UUID) async throws {
+  private func start() async throws {
     try removeBuildCopy(stagedBuilds)
     try FileManager.default.createDirectory(at: stagedBuilds, withIntermediateDirectories: true)
 
     let identity = try await findIdentity()
-    // The configuration is not marked Sendable, though nothing here touches it after the call. ExtensionKit calls onInterruption on
-    // its own queue, so the closure must not inherit this method's main actor isolation, which would trap.
-    nonisolated(unsafe) let configuration = AppExtensionProcess.Configuration(appExtensionIdentity: identity, onInterruption: { @Sendable [weak self] in
-      Task { @MainActor in self?.exited(token: token) }
-    })
-    let process = try await AppExtensionProcess(configuration: configuration)
-    guard self.token == token else {
-      process.invalidate()
-      throw CancellationError()
+    for _ in 0..<5 {
+      if let retired {
+        try await retired.waitForExit()
+        try Task.checkCancellation()
+        self.retired = nil
+      }
+
+      try Task.checkCancellation()
+      let attempt = UUID()
+      // ExtensionKit calls onInterruption on its own queue, outside the main actor.
+      nonisolated(unsafe) let configuration = AppExtensionProcess.Configuration(appExtensionIdentity: identity, onInterruption: { @Sendable [weak self] in
+        Task { @MainActor in self?.exited(attempt: attempt) }
+      })
+      let launchedAfter = RunnerProcessIdentity.now
+      let process = try await AppExtensionProcess(configuration: configuration)
+      var accepted = false
+      defer { if !accepted { process.invalidate() } }
+
+      try Task.checkCancellation()
+      let connection = try process.makeXPCConnection()
+      defer { if !accepted { connection.invalidate() } }
+
+      connection.remoteObjectInterface = NSXPCInterface(with: ExtensionRunnerProtocol.self)
+      connection.exportedInterface = NSXPCInterface(with: ExtensionRunnerHostProtocol.self)
+      let current: @MainActor @Sendable () -> Bool = { [weak self] in
+        guard let self, activeAttempt == attempt, let peer else { return false }
+
+        return self.connection?.processIdentifier == peer.pid && peer.isAlive
+      }
+      connection.exportedObject = RunnerHost(slot: slot, host: host, current: current)
+      connection.resume()
+
+      // Establish the transport before reading its kernel-supplied PID. The probe carries no artifact data.
+      if connection.processIdentifier <= 0 {
+        let proxy = connection.remoteObjectProxyWithErrorHandler { _ in } as? ExtensionRunnerProtocol
+        proxy?.probe(reply: {})
+      }
+
+      let deadline = ContinuousClock.now + .seconds(2)
+
+      while connection.processIdentifier <= 0, ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(20))
+      }
+
+      try Task.checkCancellation()
+
+      guard let peer = RunnerProcessIdentity(pid: connection.processIdentifier) else {
+        throw ToolFailure("The artifact's runner process could not be identified.")
+      }
+
+      guard peer.started >= launchedAfter else {
+        retired = peer
+        peer.kill()
+        continue
+      }
+
+      accepted = true
+      activeAttempt = attempt
+      self.peer = peer
+      self.process = process
+      self.connection = connection
+      host.connected(slot)
+      return
     }
 
-    let connection = try process.makeXPCConnection()
-    let host = host
-    let current: @MainActor @Sendable () -> Bool = { [weak self] in self?.token == token }
-
-    connection.remoteObjectInterface = NSXPCInterface(with: ExtensionRunnerProtocol.self)
-    connection.exportedInterface = NSXPCInterface(with: ExtensionRunnerHostProtocol.self)
-    connection.exportedObject = RunnerHost(slot: slot, host: host, current: current)
-    connection.resume()
-    self.process = process
-    self.connection = connection
-    host.connected(slot)
+    throw ToolFailure("ExtensionKit did not start a fresh artifact runner.")
   }
 
   private func findIdentity() async throws -> AppExtensionIdentity {
@@ -193,8 +225,8 @@ final class ExtensionRunner {
     return found
   }
 
-  private func exited(token: UUID) {
-    guard self.token == token else { return }
+  private func exited(attempt: UUID) {
+    guard activeAttempt == attempt else { return }
 
     stop()
     host.exited(slot)
@@ -203,8 +235,16 @@ final class ExtensionRunner {
   /// Ends the process. Its exit then reports nothing, since Theseus asked for it.
   func stop() {
     token = nil
+    activeAttempt = nil
     starting?.cancel()
     starting = nil
+
+    if let peer {
+      retired = peer
+      peer.kill()
+      self.peer = nil
+    }
+
     process?.invalidate()
     process = nil
     connection?.invalidate()
@@ -221,6 +261,42 @@ final class ExtensionRunner {
     do {
       try FileManager.default.removeItem(at: url)
     } catch CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile {}
+  }
+}
+
+/// The kernel's PID and start time identify a process even when ExtensionKit reuses it or macOS recycles its PID.
+private struct RunnerProcessIdentity: Equatable {
+  let pid: pid_t
+  let started: UInt64
+
+  static var now: UInt64 { clock_gettime_nsec_np(CLOCK_REALTIME) / 1_000 }
+  var isAlive: Bool { Self(pid: pid) == self }
+
+  init?(pid: pid_t) {
+    guard pid > 0 else { return nil }
+
+    var info = proc_bsdinfo()
+    let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+    guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+
+    self.pid = pid
+    started = info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
+  }
+
+  func kill() {
+    guard isAlive, Darwin.kill(pid, SIGKILL) == -1, errno != ESRCH else { return }
+
+    log.error("Could not terminate runner process \(pid): errno \(errno)")
+  }
+
+  func waitForExit() async throws {
+    let deadline = ContinuousClock.now + .seconds(2)
+
+    while isAlive {
+      guard ContinuousClock.now < deadline else { throw ToolFailure("The previous artifact runner did not exit.") }
+
+      try await Task.sleep(for: .milliseconds(20))
+    }
   }
 }
 
