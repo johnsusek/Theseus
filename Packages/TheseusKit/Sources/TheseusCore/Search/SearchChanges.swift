@@ -48,19 +48,19 @@ public struct SearchChanges: Equatable {
   public var removing: [String] = []
   public var indexed: [String: SearchIndexed] = [:]
 
-  public init(previous: [String: SearchIndexed], conversations: [SearchConversation], projectName: String) {
+  public init(previous: [String: SearchIndexed], conversations: [SearchConversation]) {
     for conversation in conversations {
       guard let first = conversation.turns.first else { continue }
 
       let session = conversation.session
       let old = previous[session]
       let head = SearchItemText(target: .conversation(session: session), title: conversation.title, prompt: String(first.prompt.prefix(300)), date: conversation.turns.last?.date, text: nil)
-      var indexed = SearchIndexed(hash: Self.hash([head.title, projectName, head.prompt, Self.stamp(head.date)]))
+      var indexed = SearchIndexed(hash: Self.hash([head.prompt, Self.stamp(head.date)]))
 
       if indexed.hash != old?.hash { submit.append(head) }
 
       for turn in conversation.turns {
-        let hash = Self.hash([conversation.title, projectName, turn.prompt, Self.stamp(turn.date), turn.text])
+        let hash = Self.hash([turn.prompt, Self.stamp(turn.date), turn.text])
         let kept = old?.turns[turn.turn]
 
         if let kept, kept.hash == hash {

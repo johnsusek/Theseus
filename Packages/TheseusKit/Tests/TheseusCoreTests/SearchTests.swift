@@ -4,6 +4,76 @@ import Foundation
 import Testing
 @testable import TheseusCore
 
+struct SearchFileMetadataTests {
+  @Test func watcherReportsTheChangedTranscriptPath() async throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "search-watch-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let project = root.appending(path: "project")
+    let session = project.appending(path: "session.jsonl")
+    try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+    try Data([1]).write(to: session)
+
+    let reported = try await withThrowingTaskGroup(of: Bool.self) { tasks in
+      tasks.addTask {
+        for await event in treeFileChanges(in: root) {
+          switch event {
+          case .watching: try Data([1, 2]).write(to: session)
+          case .paths(let files, _) where files.contains("project/session.jsonl"): return true
+          case .unavailable: return false
+          default: continue
+          }
+        }
+
+        return false
+      }
+      tasks.addTask {
+        try await Task.sleep(for: .seconds(5))
+        return false
+      }
+      defer { tasks.cancelAll() }
+      return try await tasks.next() ?? false
+    }
+
+    #expect(reported)
+  }
+
+  @Test func fileEventsInvalidateOnlyTheirFilesOrSubtrees() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "search-stats-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let project = root.appending(path: "project")
+    try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+    let session = project.appending(path: "session.jsonl")
+    let other = root.appending(path: "other.jsonl")
+    try Data([1]).write(to: session)
+    try Data([2]).write(to: other)
+    var cache = SearchFileMetadata(directory: root)
+    cache.update(.watching)
+    let original = cache.stat(session)
+    let otherOriginal = cache.stat(other)
+    #expect(original != .missing && original != .unreadable)
+    #expect(otherOriginal != .missing && otherOriginal != .unreadable)
+
+    try Data([1, 2]).write(to: session)
+    try Data([3, 4]).write(to: other)
+    cache.update(.paths(files: ["project/session.jsonl"], subtrees: []))
+    #expect(cache.stat(session) != original)
+    #expect(cache.stat(other) == otherOriginal)
+
+    try FileManager.default.removeItem(at: project)
+    cache.update(.paths(files: [], subtrees: ["project"]))
+    #expect(cache.stat(session) == .missing)
+    #expect(cache.stat(other) == otherOriginal)
+
+    cache.update(.rescan)
+    #expect(cache.stat(other) != otherOriginal)
+    cache.update(.unavailable)
+    try FileManager.default.removeItem(at: other)
+    #expect(cache.stat(other) == .missing)
+  }
+}
+
 struct SearchCursorJournalTests {
   @Test func replaysCompleteBatchesForTheCurrentCheckpoint() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "search-journal-\(UUID().uuidString)")
@@ -207,7 +277,7 @@ struct SearchChangesTests {
   func turn(_ number: Int, _ text: String) -> TurnText { TurnText(turn: number, date: day, prompt: "Prompt \(number)", text: text) }
 
   func changes(_ turns: [TurnText], title: String = "Fix the build", after previous: SearchChanges? = nil) -> SearchChanges {
-    SearchChanges(previous: previous?.indexed ?? [:], conversations: [SearchConversation(session: "s1", title: title, turns: turns)], projectName: "app")
+    SearchChanges(previous: previous?.indexed ?? [:], conversations: [SearchConversation(session: "s1", title: title, turns: turns)])
   }
 
   @Test func firstReadSubmitsEveryTurnAndTheConversation() {
@@ -250,20 +320,27 @@ struct SearchChangesTests {
   }
 
   @Test func removedTurnAndConversationRemoveTheirItems() {
-    let first = SearchChanges(previous: [:], conversations: [SearchConversation(session: "s1", title: "Main", turns: [turn(0, "one"), turn(1, "two")]), SearchConversation(session: "agent-a1", title: "Agent", turns: [turn(0, "three")])], projectName: "app")
-    let trimmed = SearchChanges(previous: first.indexed, conversations: [SearchConversation(session: "s1", title: "Main", turns: [turn(0, "one")])], projectName: "app")
+    let first = SearchChanges(previous: [:], conversations: [SearchConversation(session: "s1", title: "Main", turns: [turn(0, "one"), turn(1, "two")]), SearchConversation(session: "agent-a1", title: "Agent", turns: [turn(0, "three")])])
+    let trimmed = SearchChanges(previous: first.indexed, conversations: [SearchConversation(session: "s1", title: "Main", turns: [turn(0, "one")])])
 
     #expect(trimmed.submit.isEmpty)
     #expect(Set(trimmed.removing) == ["turn/s1/1/0", "conversation/agent-a1", "turn/agent-a1/0/0"])
     #expect(trimmed.indexed["agent-a1"] == nil)
   }
 
-  @Test func retitleSubmitsEveryItem() {
+  @Test func retitleChangesMetadataWithoutSubmittingTurnText() {
     let first = changes([turn(0, "one"), turn(1, "two")])
     let retitled = changes([turn(0, "one"), turn(1, "two")], title: "Fix the tests", after: first)
+    let project = URL(filePath: "/tmp/app")
+    var source = SearchSource(id: "s1", file: project.appending(path: "s1.jsonl"), project: project, projectName: "app", title: "Fix the build", updatedAt: day, agents: [])
+    let previous = SearchMetadata(source)
+    source.title = "Fix the tests"
+    let renamed = SearchMetadata(source)
+    let updates = renamed.updates(from: previous, indexed: retitled.indexed, excluding: ["turn/s1/1/0"])
 
-    #expect(retitled.submit.count == 3)
-    #expect(retitled.submit.allSatisfy { $0.title == "Fix the tests" })
+    #expect(retitled.submit.isEmpty)
     #expect(retitled.removing.isEmpty)
+    #expect(Set(updates.map(\.identifier)) == ["conversation/s1", "turn/s1/0/0"])
+    #expect(updates.allSatisfy { $0.title == "Fix the tests" })
   }
 }

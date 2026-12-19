@@ -15,7 +15,20 @@ typealias TreeEventFilter = @Sendable (_ relativePath: Substring, _ flags: FSEve
 
 func treeChanges(in directory: URL, matching subtree: URL?, filter: TreeEventFilter?) -> AsyncStream<Void> {
   AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
-    let watch = TreeWatch(directory: directory, subtree: subtree, filter: filter, continuation: continuation)
+    let watch = TreeWatch(directory: directory, subtree: subtree, filter: filter, detailed: false) { _ in continuation.yield() }
+    continuation.onTermination = { _ in watch.queue.async { watch.stop() } }
+    watch.queue.async { watch.start() }
+  }
+}
+
+enum TreeFileChange: Sendable {
+  case watching, rescan, unavailable
+  case paths(files: Set<String>, subtrees: Set<String>)
+}
+
+func treeFileChanges(in directory: URL) -> AsyncStream<TreeFileChange> {
+  AsyncStream { continuation in
+    let watch = TreeWatch(directory: directory, subtree: directory, filter: nil, detailed: true) { change in continuation.yield(change) }
     continuation.onTermination = { _ in watch.queue.async { watch.stop() } }
     watch.queue.async { watch.start() }
   }
@@ -27,27 +40,34 @@ private final class TreeWatch: @unchecked Sendable {
   private let directory: URL
   private let scope: URL?
   private let filter: TreeEventFilter?
+  private let detailed: Bool
   private var subtree: String?
-  private let continuation: AsyncStream<Void>.Continuation
+  private let changed: @Sendable (TreeFileChange) -> Void
   private var stream: FSEventStreamRef?
   private var isStopped = false
 
-  init(directory: URL, subtree: URL?, filter: TreeEventFilter?, continuation: AsyncStream<Void>.Continuation) {
+  init(directory: URL, subtree: URL?, filter: TreeEventFilter?, detailed: Bool, changed: @escaping @Sendable (TreeFileChange) -> Void) {
     self.directory = directory
     scope = subtree?.standardizedFileURL
     self.filter = filter
-    self.continuation = continuation
+    self.detailed = detailed
+    self.changed = changed
   }
 
   func start() {
     guard !isStopped else { return }
 
-    defer { continuation.yield() }
+    defer { changed(stream == nil ? .unavailable : .watching) }
     var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
     let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
       guard let info else { return }
 
       let watch = Unmanaged<TreeWatch>.fromOpaque(info).takeUnretainedValue()
+
+      if watch.detailed {
+        watch.fileEvents(count: count, paths: paths.assumingMemoryBound(to: UnsafePointer<CChar>.self), flags: flags)
+        return
+      }
 
       if let subtree = watch.subtree {
         let paths = paths.assumingMemoryBound(to: UnsafePointer<CChar>.self)
@@ -64,7 +84,7 @@ private final class TreeWatch: @unchecked Sendable {
         }) else { return }
       }
 
-      watch.continuation.yield()
+      watch.changed(.rescan)
     }
 
     var root = directory
@@ -85,7 +105,7 @@ private final class TreeWatch: @unchecked Sendable {
       subtree = (physical == "/" ? "" : physical) + suffix
     }
 
-    let flags = kFSEventStreamCreateFlagNoDefer | (subtree == nil ? 0 : kFSEventStreamCreateFlagFileEvents)
+    let flags = kFSEventStreamCreateFlagNoDefer | (subtree == nil ? 0 : kFSEventStreamCreateFlagFileEvents) | (detailed ? kFSEventStreamCreateFlagWatchRoot : 0)
     guard let stream = FSEventStreamCreate(nil, callback, &context, [root.path] as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.5, FSEventStreamCreateFlags(flags)) else {
       log.error("Could not create a file watcher for \(root.path, privacy: .public), \(openTreeStreams.withLock { $0 }) tree streams open")
       return
@@ -105,6 +125,39 @@ private final class TreeWatch: @unchecked Sendable {
       return count
     }
     log.debug("Watching \(root.path, privacy: .public), \(count) tree streams open")
+  }
+
+  private func fileEvents(count: Int, paths: UnsafePointer<UnsafePointer<CChar>>, flags: UnsafePointer<FSEventStreamEventFlags>) {
+    guard let subtree else { return }
+
+    let prefix = subtree == "/" ? "/" : subtree + "/"
+    let lost = FSEventStreamEventFlags(kFSEventStreamEventFlagRootChanged | kFSEventStreamEventFlagUnmount)
+    let rescan = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagEventIdsWrapped)
+    let moved = FSEventStreamEventFlags(kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved | kFSEventStreamEventFlagItemRenamed)
+    let directory = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir)
+    var files: Set<String> = []
+    var subtrees: Set<String> = []
+    var needsScan = false
+
+    for index in 0..<count {
+      let flag = flags[index]
+
+      if flag & lost != 0 { return changed(.unavailable) }
+
+      let path = String(cString: paths[index])
+
+      if flag & rescan != 0 || path == subtree || subtree.hasPrefix(path + "/") {
+        needsScan = true
+      } else if path.hasPrefix(prefix) {
+        if flag & directory == 0 {
+          files.insert(String(path.dropFirst(prefix.count)))
+        } else if flag & moved != 0 {
+          subtrees.insert(String(path.dropFirst(prefix.count)))
+        }
+      }
+    }
+
+    if needsScan { changed(.rescan) } else if !files.isEmpty || !subtrees.isEmpty { changed(.paths(files: files, subtrees: subtrees)) }
   }
 
   func stop() {

@@ -84,18 +84,34 @@ public actor SearchIndexer {
 
   private struct Entry: Codable, Equatable {
     var stamp: String
+    var metadata: SearchMetadata?
+    var layout: SearchTranscriptLayout?
     /// By session: the transcript's session and each of its subagents.
     var conversations: [String: SearchIndexed] = [:]
     var identifiers: [String] { conversations.flatMap { $0.value.identifiers(session: $0.key) } }
+
+    func hasContent(_ stamp: FileStamp, layout: SearchTranscriptLayout, metadata: SearchMetadata) -> Bool {
+      if let recorded = self.layout { return recorded == layout && self.stamp == stamp.value }
+
+      // Earlier cursors put titles before the file sizes and dates. Keep their indexed text if the files still match.
+      return self.stamp.hasSuffix("|" + stamp.sizeAndDate) && conversations.keys.allSatisfy { metadata.titles[$0] != nil }
+    }
   }
 
   /// Items written together, and the transcripts they complete.
   private struct Batch {
+    let revision: Int
     var items: [CSSearchableItem] = []
     var removing: [String] = []
     var entries: [String: Entry] = [:]
     /// Transcripts with a slice Spotlight refused, which keep the items they had.
     var refused: Set<String> = []
+  }
+
+  private struct FileStamp {
+    let value: String
+    let sizeAndDate: String
+    let bytes: Int
   }
 
   /// A write holds at most this many items, or 20 transcripts, whichever comes first.
@@ -113,15 +129,21 @@ public actor SearchIndexer {
   private var cursor: Cursor?
   private var needsCheckpoint = false
   private var history = SearchHistoryCache()
+  private let transcriptsDirectory: URL
+  private var fileMetadata: SearchFileMetadata
+  private var watcher: Task<Void, Never>?
+  private var revision = 0
   private var pending: (sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?)?
   private var isRunning = false
   public let progress: SearchProgress
 
   private let delegate = SearchIndexDelegate()
 
-  public init(directory: URL, progress: SearchProgress) {
+  public init(directory: URL, transcriptsDirectory: URL, progress: SearchProgress) {
     cursorURL = directory.appending(path: "search.json")
     journal = SearchCursorJournal(file: directory.appending(path: "search-batches.jsonl"))
+    self.transcriptsDirectory = transcriptsDirectory
+    fileMetadata = SearchFileMetadata(directory: transcriptsDirectory)
     self.progress = progress
     index.indexDelegate = delegate
   }
@@ -130,7 +152,23 @@ public actor SearchIndexer {
   public func setUp(onReindex: @escaping @Sendable () -> Void) {
     delegate.indexer = self
     delegate.onReindex = onReindex
+    watcher?.cancel()
+    fileMetadata.update(.unavailable)
+    watcher = Task { [weak self, transcriptsDirectory] in
+      for await change in treeFileChanges(in: transcriptsDirectory) {
+        guard !Task.isCancelled, let self else { return }
+
+        if case .paths(let files, let subtrees) = change, subtrees.isEmpty, !files.contains(where: { $0.hasSuffix(".jsonl") }) { continue }
+
+        await transcriptFilesChanged(change)
+        onReindex()
+      }
+    }
   }
+
+  deinit { watcher?.cancel() }
+
+  private func transcriptFilesChanged(_ change: TreeFileChange) { fileMetadata.update(change) }
 
   /// Brings the index up to date. Nil leaves a discovery result alone while its first scan is pending.
   public func update(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?) async {
@@ -157,6 +195,7 @@ public actor SearchIndexer {
   /// Forgets everything indexed. The new cursor's generation is not the index's, so the next pass empties the index and rebuilds it,
   /// and a pass under way ends at its next save. Spotlight asks for this when it lost the index.
   public func reset() {
+    revision += 1
     cursor = Cursor()
     save()
   }
@@ -185,6 +224,7 @@ public actor SearchIndexer {
 
   /// Marks what built the items Spotlight could not keep as changed, so the next pass indexes them again.
   public func forget(_ identifiers: [String]) {
+    revision += 1
     var current = loadCursor()
     let lost = Set(identifiers)
 
@@ -216,6 +256,7 @@ public actor SearchIndexer {
   /// Spotlight's reset and forget requests change the cursor while a pass waits on Spotlight, so the pass reads the cursor again after
   /// each wait and saves only its own changes to it.
   private func pass(_ sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?) async throws {
+    let revision = self.revision
     // A state that cannot be read ends the pass. Only one that reads as another generation, as a new or emptied index's does, starts over.
     let state = String(decoding: try await spotlight("reading the index's state") { [index] in try await index.fetchLastClientState() }, as: UTF8.self)
     var generation = loadCursor().generation
@@ -234,7 +275,7 @@ public actor SearchIndexer {
     let listed = Set(sources.map(\.file.path))
 
     // A transcript gone from disk takes its items along; one not listed because its turn is running keeps them.
-    let gone = loadCursor().entries.filter { !listed.contains($0.key) && !FileManager.default.fileExists(atPath: $0.key) }
+    let gone = loadCursor().entries.filter { !listed.contains($0.key) && fileMetadata.stat(URL(filePath: $0.key)) == .missing }
 
     if !gone.isEmpty {
       try await write([], removing: gone.values.flatMap(\.identifiers), generation: generation, call: "removing \(gone.count) deleted conversations")
@@ -252,9 +293,13 @@ public actor SearchIndexer {
       guard keep(generation, { $0.triggers = built }) else { return }
     }
 
-    let stamped = sources.map { source in (source: source, stamp: stamp(source)) }
     let entries = loadCursor().entries
-    let changed = stamped.filter { entries[$0.source.file.path]?.stamp != $0.stamp.value }.sorted { $0.source.updatedAt > $1.source.updatedAt }
+    let stamped = sources.map { source in (source: source, stamp: stamp(source), metadata: SearchMetadata(source), layout: SearchTranscriptLayout(source)) }
+    let changed = stamped.filter { source, stamp, metadata, layout in
+      guard let previous = entries[source.file.path] else { return true }
+
+      return previous.metadata != metadata || !previous.hasContent(stamp, layout: layout, metadata: metadata)
+    }.sorted { $0.source.updatedAt > $1.source.updatedAt }
     let alreadyIndexed = stamped.count - changed.count
     history.retain(stamped.map { SearchHistoryCache.Candidate(file: $0.source.file, updatedAt: $0.source.updatedAt, bytes: $0.stamp.bytes) }, listed: listed)
 
@@ -263,31 +308,45 @@ public actor SearchIndexer {
       progress.done = alreadyIndexed
     }
 
-    var batch = Batch()
+    var batch = Batch(revision: revision)
 
-    for (source, stamp) in changed {
+    for (source, stamp, metadata, layout) in changed {
+      guard revision == self.revision else { return }
+
       let path = source.file.path
-      let previous = loadCursor().entries[path]?.conversations ?? [:]
-      // A transcript that cannot be read keeps the items it has.
-      var entry = Entry(stamp: stamp.value, conversations: previous)
+      let previous = entries[path]
+      var entry = Entry(stamp: stamp.value, metadata: metadata, layout: layout, conversations: previous?.conversations ?? [:])
+      var items: [CSSearchableItem] = []
 
-      if let conversations = conversations(for: source) {
-        let changes = SearchChanges(previous: previous, conversations: conversations, projectName: source.projectName)
-        var items = changes.submit.map { Self.item($0, source: source) }
+      if previous?.hasContent(stamp, layout: layout, metadata: metadata) != true {
+        guard let conversations = conversations(for: source) else { continue }
+
+        let changes = SearchChanges(previous: entry.conversations, conversations: conversations)
+        items = changes.submit.map { Self.item($0, source: source) }
         batch.removing += changes.removing
         entry.conversations = changes.indexed
-
-        // A conversation with more items than a write holds is written in slices, and counts as indexed after the last one.
-        while batch.items.count + items.count > Self.batchItems {
-          let room = Self.batchItems - batch.items.count
-          batch.items += items.prefix(room)
-          items.removeFirst(room)
-          guard try await flush(&batch, generation: generation, open: path) else { return }
-        }
-
-        batch.items += items
       }
 
+      let legacyStamp = ([source.title] + source.agents.map(\.title) + [stamp.sizeAndDate]).joined(separator: "|")
+
+      if previous?.metadata != nil || previous?.stamp != legacyStamp {
+        let submitted = Set(items.map(\.uniqueIdentifier))
+        items += metadata.updates(from: previous?.metadata, indexed: entry.conversations, excluding: submitted).map { identifier, title in
+          Self.metadataItem(identifier: identifier, title: title, metadata: metadata)
+        }
+      }
+
+      // Large conversations complete only after their last slice is written.
+      var remaining = items[...]
+
+      while batch.items.count + remaining.count > Self.batchItems {
+        let room = Self.batchItems - batch.items.count
+        batch.items += remaining.prefix(room)
+        remaining = remaining.dropFirst(room)
+        guard try await flush(&batch, generation: generation, open: path) else { return }
+      }
+
+      batch.items += remaining
       batch.entries[path] = entry
 
       if batch.items.count >= Self.batchItems || batch.entries.count >= 20 {
@@ -303,22 +362,26 @@ public actor SearchIndexer {
   /// Writes `batch` and saves the transcripts it completes, then empties it. `open` is a transcript the batch holds only some of the
   /// items of. False when the cursor was reset meanwhile, which ends the pass.
   private func flush(_ batch: inout Batch, generation: String, open: String?) async throws -> Bool {
-    do {
-      try await write(batch.items, removing: batch.removing, generation: generation, call: "indexing \(batch.items.count) items")
-    } catch let error as CSIndexError where error.code == .invalidItemError {
-      // One refused item refuses the write, so its transcripts keep the items they have until they change again.
-      let paths = (Array(batch.entries.keys) + [open].compactMap { $0 }).joined(separator: ", ")
-      log.error("Search could not index \(paths, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      batch.refused.formUnion(batch.entries.keys)
+    guard batch.revision == revision else { return false }
 
-      if let open { batch.refused.insert(open) }
+    if !batch.items.isEmpty || !batch.removing.isEmpty {
+      do {
+        try await write(batch.items, removing: batch.removing, generation: generation, call: "indexing \(batch.items.count) items")
+      } catch let error as CSIndexError where error.code == .invalidItemError {
+        // Retain the cursor entries for this batch so the next pass can retry the write.
+        let paths = (Array(batch.entries.keys) + [open].compactMap { $0 }).joined(separator: ", ")
+        log.error("Search could not index \(paths, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        batch.refused.formUnion(batch.entries.keys)
+
+        if let open { batch.refused.insert(open) }
+      }
     }
 
     let entries = batch.entries
     let refused = batch.refused
-    guard keepBatch(generation, entries: entries, refused: refused) else { return false }
+    guard batch.revision == revision, keepBatch(generation, entries: entries, refused: refused) else { return false }
 
-    batch = Batch(refused: refused.subtracting(entries.keys))
+    batch = Batch(revision: batch.revision, refused: refused.subtracting(entries.keys))
     await MainActor.run { [progress, count = entries.count] in progress.done += count }
     return true
   }
@@ -328,11 +391,8 @@ public actor SearchIndexer {
     guard current.generation == generation else { return false }
     guard !entries.isEmpty else { return true }
 
-    var updates = entries
-
-    for path in refused {
-      if let entry = updates[path] { updates[path] = Entry(stamp: entry.stamp, conversations: current.entries[path]?.conversations ?? [:]) }
-    }
+    let updates = entries.filter { !refused.contains($0.key) }
+    guard !updates.isEmpty else { return true }
 
     current.entries.merge(updates) { _, latest in latest }
     cursor = current
@@ -396,27 +456,25 @@ public actor SearchIndexer {
     }
   }
 
-  /// The sizes and dates of the session's transcript files and its title, which change whenever what it shows could.
-  private func stamp(_ source: SearchSource) -> (value: String, bytes: Int) {
+  /// Stamps file content independently of indexed titles and project names.
+  private func stamp(_ source: SearchSource) -> FileStamp {
     let files = [source.file] + source.agents.compactMap(\.file)
-    let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
     let tooLarge = SearchHistoryCache.byteLimit + 1
     var bytes = 0
-    let stamps = files.map { file -> String in
-      do {
-        let values = try file.resourceValues(forKeys: keys)
-        bytes = min(tooLarge, bytes + min(values.fileSize ?? tooLarge, tooLarge))
-        return "\(values.fileSize ?? -1):\(values.contentModificationDate?.timeIntervalSinceReferenceDate ?? 0)"
-      } catch CocoaError.fileReadNoSuchFile {
+    let stamps = files.map { file -> (value: String, sizeAndDate: String) in
+      switch fileMetadata.stat(file) {
+      case .present(let metadata):
+        bytes = min(tooLarge, bytes + min(metadata.size, tooLarge))
+        return (metadata.stamp, metadata.sizeAndDate)
+      case .missing:
         bytes = tooLarge
-        return "-1:0"
-      } catch {
+        return ("missing", "-1:0")
+      case .unreadable:
         bytes = tooLarge
-        log.error("Could not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        return "-1:0"
+        return ("unreadable", "unreadable")
       }
     }
-    return (([source.title] + source.agents.map(\.title) + stamps).joined(separator: "|"), bytes)
+    return FileStamp(value: stamps.map(\.value).joined(separator: "|"), sizeAndDate: stamps.map(\.sizeAndDate).joined(separator: "|"), bytes: bytes)
   }
 
   /// The session and its subagents with their turns. Nil when its transcript cannot be read.
@@ -447,6 +505,17 @@ public actor SearchIndexer {
     if let body = text.text { attributes.setValue(body as NSString, forCustomKey: SearchKey.text) }
 
     let item = CSSearchableItem(uniqueIdentifier: text.target.identifier, domainIdentifier: nil, attributeSet: attributes)
+    item.expirationDate = .distantFuture
+    return item
+  }
+
+  private static func metadataItem(identifier: String, title: String, metadata: SearchMetadata) -> CSSearchableItem {
+    let attributes = CSSearchableItemAttributeSet(contentType: .text)
+    attributes.title = title
+    attributes.containerTitle = metadata.projectName
+    attributes.setValue(metadata.project as NSString, forCustomKey: SearchKey.project)
+    let item = CSSearchableItem(uniqueIdentifier: identifier, domainIdentifier: nil, attributeSet: attributes)
+    item.isUpdate = true
     item.expirationDate = .distantFuture
     return item
   }

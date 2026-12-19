@@ -15,7 +15,7 @@ final class Search {
 
   init(app: AppDelegate) {
     self.app = app
-    indexer = SearchIndexer(directory: app.workspace.recordsURL.deletingLastPathComponent(), progress: progress)
+    indexer = SearchIndexer(directory: app.workspace.recordsURL.deletingLastPathComponent(), transcriptsDirectory: app.workspace.projectsDirectory, progress: progress)
   }
 
   /// Indexes now, and a few seconds after the sessions or trigger files change. Changes while a pass waits join it, so a busy session elsewhere
@@ -28,7 +28,7 @@ final class Search {
     keepCurrent(self) { search in
       // A session started here gets its `transcriptFile` after its first turn may already have ended.
       for session in search.app.workspace.projects.flatMap(\.sessions) {
-        _ = (session.updatedAt, session.title, session.transcriptFile)
+        _ = (session.updatedAt, session.rowTitle, session.transcriptFile, session.children)
 
         if session.agent == nil { _ = session.live?.state }
       }
