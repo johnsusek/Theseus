@@ -34,6 +34,8 @@ extension ExtensionLoader {
     guard !current.isEmpty else { throw ToolFailure("The app has no data files to fill.") }
 
     let reply = try await AppAsk.confined(try AppConvert.prompt(instruction: instruction, material: material, data: current), systemPrompt: AppConvert.systemPrompt, for: folder.lastPathComponent, limit: .seconds(180))
+    guard loadedExtension(at: folder.path) === loaded else { throw ToolFailure("This app was removed.") }
+
     let changed = try AppConvert.changes(from: reply, current: current, fileLimit: Self.fileLimit, folderLimit: Self.folderLimit)
 
     for (name, data) in changed { try ArtifactRoutes.saveData(name, data, replacing: current[name], in: folder) }

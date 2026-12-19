@@ -3,8 +3,7 @@ import ExtensionKit
 import SwiftUI
 @_spi(Host) import TheseusExtensionKit
 
-/// The sandboxed process every Theseus extension runs in. Theseus connects to it once to load builds, and each extension tab in the
-/// Viewer is one of its scenes.
+/// One sandboxed artifact runner. Theseus connects to it to load builds and show the artifact's tabs and lists as remote scenes.
 @main
 struct RunnerExtension: AppExtension {
   var configuration: AppExtensionSceneConfiguration {

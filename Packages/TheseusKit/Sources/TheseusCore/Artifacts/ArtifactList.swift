@@ -4,12 +4,6 @@ import Foundation
 /// Folders the search does not enter: dependencies and build output.
 private let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods", "vendor", "dist"]
 
-/// The artifacts in `roots` and up to `depth` levels below them, found by their `artifact.json`, sorted by name. Hidden folders and
-/// dependency and build folders are not searched. A manifest that does not decode is logged and left out.
-public func findArtifacts(in roots: [URL], depth: Int = 3) -> [LocalArtifact] {
-  readArtifacts(in: roots.flatMap { ArtifactFolders(in: $0, depth: depth).folders.map(\.url) })
-}
-
 /// Session activity can prompt a rescan when no window watches the project. Reuse its directory listing until the tree changes.
 public actor ArtifactDiscovery {
   private let project: URL
@@ -39,7 +33,14 @@ private struct ArtifactFolders {
     var isCurrent: Bool { modified != nil && modified == Self.date(of: url) }
 
     private static func date(of folder: URL) -> Date? {
-      (try? FileManager.default.attributesOfItem(atPath: folder.path))?[.modificationDate] as? Date
+      do {
+        return try FileManager.default.attributesOfItem(atPath: folder.path)[.modificationDate] as? Date
+      } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+        return nil
+      } catch {
+        log.error("Could not read \(folder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
     }
   }
 

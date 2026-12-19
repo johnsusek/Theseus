@@ -16,6 +16,7 @@ final class ExtensionRunner {
   private var connection: NSXPCConnection?
   private var starting: Task<Void, Error>?
   private var token: UUID?
+  private var containerFolder: String?
   private let host: RunnerHostCalls
 
   init(slot: Int, host: RunnerHostCalls) {
@@ -30,8 +31,6 @@ final class ExtensionRunner {
   /// Sends a window's state, or nil once it closed. Nothing is sent while the runner is not running.
   func setWindow(id: String, snapshot: Data?) { proxy?.setWindow(id: id, snapshot: snapshot) }
 
-  func stopTasks(folder: URL) { proxy?.stopTasks(folder: folder.path) }
-
   /// Nothing is sent while the runner is not running; the next load carries the capabilities.
   func setCapabilities(folder: URL, capabilities: Set<AppCapability>) {
     proxy?.setCapabilities(folder: folder.path, capabilities: capabilities.map(\.rawValue).sorted())
@@ -39,17 +38,11 @@ final class ExtensionRunner {
 
   /// Hands the artifact its data files. Nothing is sent while the runner is not running; the loader sends them again before a build
   /// loads in the next one.
-  func setFiles(folder: URL, files: RunnerFiles) {
-    do {
-      proxy?.setFiles(folder: folder.path, files: try JSONEncoder().encode(files))
-    } catch {
-      log.error("Artifact data for \(folder.path, privacy: .public) not encoded: \(error.localizedDescription, privacy: .public)")
-    }
-  }
+  func setFiles(folder: URL, files: Data) { proxy?.setFiles(folder: folder.path, files: files) }
 
   /// Loads a build into the runner, starting the runner first when it is not running. The artifact's data files go first, so its
   /// first view reads them.
-  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () throws -> RunnerFiles?) async throws -> RunnerContents {
+  func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () async throws -> Data) async throws -> RunnerContents {
     var attempt = 0
 
     while true {
@@ -65,7 +58,7 @@ final class ExtensionRunner {
     }
   }
 
-  private func loadOnce(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () throws -> RunnerFiles?) async throws -> RunnerContents {
+  private func loadOnce(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, prepare: () async throws -> Data) async throws -> RunnerContents {
     if connection == nil {
       if starting == nil {
         let token = UUID()
@@ -82,24 +75,42 @@ final class ExtensionRunner {
 
     guard let connection else { throw ToolFailure("The artifact's runner is not running.") }
 
-    let files = try prepare().map { try JSONEncoder().encode($0) }
+    let files = try await prepare()
+    guard self.connection === connection else { throw CancellationError() }
 
-    return try await withCheckedThrowingContinuation { continuation in
-      let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerProtocol
+    let wipe = containerFolder != folder.path
+    // A failed or interrupted load can have already written into the container.
+    if wipe { containerFolder = nil }
 
-      guard let proxy else { return continuation.resume(throwing: ToolFailure("The artifact's runner is disconnected.")) }
+    let contents: RunnerContents
 
-      // NSXPC calls exactly one of the reply and the error handler.
-      proxy.load(folder: folder.path, dylib: dylib.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), files: files) { data, failure in
-        guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
+    do {
+      contents = try await withCheckedThrowingContinuation { continuation in
+        let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerProtocol
 
-        do {
-          continuation.resume(returning: try JSONDecoder().decode(RunnerContents.self, from: data))
-        } catch {
-          continuation.resume(throwing: error)
+        guard let proxy else { return continuation.resume(throwing: ToolFailure("The artifact's runner is disconnected.")) }
+
+        // NSXPC calls exactly one of the reply and the error handler.
+        proxy.load(folder: folder.path, dylib: dylib.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), wipe: wipe, files: files) { data, failure in
+          guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
+
+          do {
+            continuation.resume(returning: try JSONDecoder().decode(RunnerContents.self, from: data))
+          } catch {
+            continuation.resume(throwing: error)
+          }
         }
       }
+    } catch {
+      guard self.connection === connection else { throw CancellationError() }
+
+      throw error
     }
+
+    guard self.connection === connection else { throw CancellationError() }
+
+    containerFolder = folder.path
+    return contents
   }
 
   /// Runs one of Claude's tools on a scene in the runner, which owns its views.
@@ -165,9 +176,6 @@ final class ExtensionRunner {
     return found
   }
 
-  /// The identity before the runner has started, so a page can show the scene of a runner that is starting.
-  func resolveIdentity() async throws -> AppExtensionIdentity { try await findIdentity() }
-
   private func exited(token: UUID) {
     guard self.token == token else { return }
 
@@ -190,7 +198,7 @@ final class ExtensionRunner {
 /// What a runner's process may ask of Theseus, answered for the artifact its slot holds.
 struct RunnerHostCalls: Sendable {
   var log: @MainActor @Sendable (_ slot: Int, _ line: String) -> Void
-  var write: @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data, _ expected: Data?) -> (Data?, String?)
+  var write: @MainActor @Sendable (_ slot: Int, _ name: String, _ data: Data, _ expected: Data?) async -> (Data?, String?)
   var request: @MainActor @Sendable (_ slot: Int, _ window: String, _ request: Data) async throws -> Data
   /// A new process connected, before any build loads in it.
   var connected: @MainActor @Sendable (_ slot: Int) -> Void
@@ -223,8 +231,8 @@ private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
     Task { @MainActor [slot, host, current] in
       guard current() else { return reply(nil, "The artifact's runner has stopped.") }
 
-      let (snapshot, failure) = host.write(slot, name, data, expected)
-      reply(snapshot, failure)
+      let (change, failure) = await host.write(slot, name, data, expected)
+      reply(change, failure)
     }
   }
 

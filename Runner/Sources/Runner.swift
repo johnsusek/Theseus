@@ -4,8 +4,8 @@ import Observation
 import SwiftUI
 @_spi(Host) import TheseusExtensionKit
 
-/// The extensions loaded in this process, by folder path, each its newest build's `Main()`. A build is never unloaded, so every reload
-/// leaves the one before mapped until the process ends.
+/// The artifact this process runs and the scenes its newest build declares. Reloading a build leaves the previous build mapped
+/// until the process ends.
 @MainActor @Observable
 final class Runner {
   static let shared = Runner()
@@ -21,15 +21,22 @@ final class Runner {
   @ObservationIgnored private var grants: [String: Set<String>] = [:]
   /// The connection from Theseus, which takes what extensions log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
+  @ObservationIgnored private var containerFolder: String?
 
-  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>) throws -> RunnerContents {
-    if let other = extensions.keys.first, other != folder {
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data) throws -> RunnerContents {
+    if let other = containerFolder, other != folder {
       // Exits once the reply has gone, so the old artifact's code and memory leave with this process.
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { exit(0) }
       throw RunnerFailure(description: runnerHoldsAnotherArtifact)
     }
 
-    try Container.claim(for: folder)
+    if containerFolder == nil {
+      if wipe { try Container.empty() }
+
+      containerFolder = folder
+    }
+
+    try setFiles(files, for: folder)
 
     guard let handle = dlopen(dylib, RTLD_NOW | RTLD_LOCAL) else { throw RunnerFailure(description: String(cString: dlerror())) }
     guard let entry = dlsym(handle, symbol) else { throw RunnerFailure(description: "\(dylib) has no \(symbol).") }
@@ -50,7 +57,7 @@ final class Runner {
     )
   }
 
-  /// The extension's context in a window, made on first use.
+  /// The artifact's context in a window, made on first use.
   func context(for folder: String, window id: String) -> TheseusContext {
     if let context = contexts[folder]?[id] { return context }
 
@@ -100,7 +107,7 @@ final class Runner {
     window(id).update(snapshot)
   }
 
-  func stopTasks(_ folder: String) {
+  private func stopTasks(_ folder: String) {
     for context in contexts[folder, default: [:]].values { context.cancelTasks() }
   }
 
@@ -167,12 +174,16 @@ final class ContextHost: ExtensionHost {
   func log(_ line: String) { proxy?.log(line: line) }
 
   func write(_ name: String, _ data: Data, replacing expected: Data?) async throws {
-    // A failed save still sends the files as they are on disk.
-    let (snapshot, failure) = try await call { proxy, reply in proxy.write(name: name, data: data, replacing: expected, reply: reply) }
+    // A rejected save still returns the current file so Retry can use it.
+    let (encoded, failure) = try await call { proxy, reply in proxy.write(name: name, data: data, replacing: expected, reply: reply) }
 
-    if let snapshot { try Runner.shared.setFiles(snapshot, for: folder) }
+    if let encoded {
+      let change = try JSONDecoder().decode(RunnerFileChange.self, from: encoded)
+      Runner.shared.data(for: folder).setFile(change.name, data: change.data, failure: change.failure, revision: change.revision)
+    }
+
     if let failure { throw RunnerFailure(description: failure) }
-    guard snapshot != nil else { throw RunnerFailure(description: "Theseus did not confirm the save.") }
+    guard encoded != nil else { throw RunnerFailure(description: "Theseus did not confirm the save.") }
   }
 
   func request(_ request: ContextRequest) async throws -> Data {
@@ -200,12 +211,10 @@ final class ContextHost: ExtensionHost {
 
 /// Takes Theseus's calls, which arrive off the main thread, onto it.
 final class RunnerService: NSObject, ExtensionRunnerProtocol {
-  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], files: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
     Task { @MainActor in
       do {
-        if let files { try Runner.shared.setFiles(files, for: folder) }
-
-        reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: Set(capabilities))), nil)
+        reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: Set(capabilities), wipe: wipe, files: files)), nil)
       } catch {
         reply(nil, String(describing: error))
       }
@@ -242,10 +251,6 @@ final class RunnerService: NSObject, ExtensionRunnerProtocol {
         NSLog("Theseus sent a window that does not decode: %@", String(describing: error))
       }
     }
-  }
-
-  func stopTasks(folder: String) {
-    Task { @MainActor in Runner.shared.stopTasks(folder) }
   }
 
   func setCapabilities(folder: String, capabilities: [String]) {

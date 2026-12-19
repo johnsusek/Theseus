@@ -88,6 +88,11 @@ final class SceneTools {
     case .copySelection(let cut):
       guard let field = MenuWatch.shared.frontWindow(over: window).firstResponder as? NSTextView else { return RunnerAnswer() }
 
+      guard !(field.delegate is NSSecureTextField) else { return RunnerAnswer() }
+
+      let action = cut ? #selector(NSText.cut(_:)) : #selector(NSText.copy(_:))
+      guard field.validateMenuItem(NSMenuItem(title: "", action: action, keyEquivalent: "")) else { return RunnerAnswer() }
+
       let range = field.selectedRange()
       let text = (field.string as NSString).substring(with: range)
 

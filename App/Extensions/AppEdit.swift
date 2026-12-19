@@ -36,7 +36,8 @@ extension ExtensionLoader {
 
     guard approval(of: folder) == .on else { return "The edit is saved. It changed artifact.json, so the app waits for the user to approve it again." }
 
-    let errors = try await settle(loaded)
-    return errors.isEmpty ? "The edit is saved and the app builds and runs." : "The edit is saved but the build fails; the app's tab shows the errors."
+    return try await withSettled(loaded) { errors in
+      errors.isEmpty ? "The edit is saved and the app builds and runs." : "The edit is saved but the build fails; the app's tab shows the errors."
+    }
   }
 }

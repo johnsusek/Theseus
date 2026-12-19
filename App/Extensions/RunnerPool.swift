@@ -54,10 +54,4 @@ final class RunnerPool {
 
   /// The slot's process exited on its own; the slot is free again.
   func exited(_ slot: Int) { held[slot] = nil }
-
-  func stopAll() {
-    for runner in runners { runner.stop() }
-
-    held = [:]
-  }
 }

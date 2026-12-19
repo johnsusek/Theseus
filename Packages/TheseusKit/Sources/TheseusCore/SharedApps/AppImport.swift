@@ -16,6 +16,12 @@ public enum AppImport {
   /// The app's files under `path` in `root`, relative to that folder, after every check passed.
   public static func files(in root: URL, path: String) throws -> [String] {
     let base = path.isEmpty ? root : root.appending(path: path, directoryHint: .isDirectory)
+    let resolvedRoot = root.resolvingSymlinksInPath().standardizedFileURL.path
+    let resolvedBase = base.resolvingSymlinksInPath().standardizedFileURL.path
+    guard resolvedBase == resolvedRoot || resolvedBase.hasPrefix(resolvedRoot + "/") else {
+      throw Refusal("The app's folder is outside the repo.")
+    }
+
     var found: [String] = []
     var bytes = 0
 

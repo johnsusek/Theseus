@@ -5,15 +5,13 @@ import Foundation
 protocol ExtensionRunnerProtocol {
   /// Loads a build of the artifact in `folder` and makes its `Main()`, with the capabilities it was granted. Replies with a JSON
   /// `RunnerContents`, or why it failed.
-  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], files: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// Hands a native artifact its data files, an encoded RunnerFiles snapshot, whenever one changes on disk.
   func setFiles(folder: String, files: Data)
   /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
   func setWindow(id: String, snapshot: Data?)
   /// Replaces the capabilities of an artifact the runner already loaded, as when the user approves a changed manifest.
   func setCapabilities(folder: String, capabilities: [String])
-  /// Cancels the tasks an extension started with `theseus.task`, as when it is turned off.
-  func stopTasks(folder: String)
   /// Runs a JSON `RunnerAction` of Claude's tools on a scene. Replies with a JSON `RunnerAnswer`, or why it failed.
   func act(scene: String, action: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
 }
@@ -32,6 +30,13 @@ protocol ExtensionRunnerHostProtocol {
 /// A runner process runs one artifact for its whole life. Asked to load another, it replies with this failure and exits, and Theseus
 /// starts a new process, since ExtensionKit can hand back a process Theseus already let go of.
 let runnerHoldsAnotherArtifact = "The runner already runs another artifact."
+
+struct RunnerFileChange: Codable, Sendable {
+  var revision: Int
+  var name: String
+  var data: Data?
+  var failure: String?
+}
 
 struct RunnerFiles: Codable, Sendable {
   var revision: Int

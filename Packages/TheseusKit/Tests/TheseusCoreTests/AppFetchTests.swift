@@ -3,6 +3,15 @@ import Testing
 @testable import TheseusCore
 
 @Suite struct AppFetchTests {
+  @Test(arguments: ["*.com", "*.EXAMPLE.com", "-api.example.com", "api..example.com", "api.example.com.", "api.example.com/path", "api.\u{202e}com"])
+  func refusesInvalidManifestHosts(_ host: String) {
+    let grants = AppGrants(declared: ["fetch": .init(hosts: ["api.example.com", host])])
+
+    #expect(!grants.unknown.isEmpty)
+    #expect(!grants.allows(.fetch))
+    #expect(grants.hosts.isEmpty)
+  }
+
   @Test func hostsMatchExactlyOrBySubdomain() {
     let hosts = ["api.example.com", "*.cdn.example"]
 

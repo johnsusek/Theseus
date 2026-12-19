@@ -82,7 +82,7 @@ public enum ArtifactRoutes {
     return snapshot
   }
 
-  private static func readData(_ name: String, in folder: URL) throws -> Data? {
+  public static func readData(_ name: String, in folder: URL) throws -> Data? {
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
 
     do {

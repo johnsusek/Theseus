@@ -159,7 +159,7 @@ import Testing
     #expect(!affectsArtifactDiscovery("a/index.html", flags: fileEdit, depth: 3))
   }
 
-  @Test func findsManifestsBelowRootsButNotInHiddenOrDependencyFolders() throws {
+  @Test func findsManifestsBelowRootsButNotInHiddenOrDependencyFolders() async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "FindArtifacts-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
@@ -169,8 +169,9 @@ import Testing
       try Data("{\"name\":\"\(name)\"}".utf8).write(to: folder.appending(path: "artifact.json"))
     }
 
-    #expect(findArtifacts(in: [root, root]).map(\.manifest.name) == ["Nested", "Root"])
-    #expect(artifacts(findArtifacts(in: [root]), matching: "nest").map(\.manifest.name) == ["Nested"])
+    let found = await ArtifactDiscovery(project: root).scan()
+    #expect(found.map(\.manifest.name) == ["Nested", "Root"])
+    #expect(artifacts(found, matching: "nest").map(\.manifest.name) == ["Nested"])
   }
 
   @Test func repeatedDiscoveryFindsManifestEditsAndDirectoryChanges() async throws {

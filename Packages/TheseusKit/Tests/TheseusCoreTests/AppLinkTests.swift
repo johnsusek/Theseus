@@ -46,7 +46,7 @@ import Testing
     #expect(AppLink(URL(string: address)!) == nil)
   }
 
-  @Test func sourceSitsBesideTheAppFolder() throws {
+  @Test func aProjectSourceRecordIsIgnored() throws {
     let entry = FileManager.default.temporaryDirectory.appending(path: "AppLinkTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     let app = entry.appending(path: "app", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
@@ -57,7 +57,8 @@ import Testing
     let source = AppSource(address: "theseus://github.com/someone/apps", ref: nil, commit: "0123456789abcdef")
     try source.write(in: entry)
 
-    #expect(try AppSource.read(appFolder: app) == source)
+    #expect(try AppSource.read(appFolder: app) == nil)
+    #expect(try JSONDecoder().decode(AppSource.self, from: Data(contentsOf: AppSource.file(in: entry))) == source)
     #expect(source.shortCommit == "0123456")
   }
 }
@@ -68,7 +69,7 @@ import Testing
 
   /// A folder laid out like GitHub's API for `someone/apps`: the default branch's commit, and that commit's tarball holding one top
   /// folder with `apps/pantry` in it.
-  private func fixture(symlink: Bool = false) throws -> URL {
+  private func fixture(symlink: Bool = false, oversized: Bool = false) throws -> URL {
     let base = manager.temporaryDirectory.appending(path: "AppDownloadTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     let repo = base.appending(path: "repos/someone/apps", directoryHint: .isDirectory)
     let source = base.appending(path: "source", directoryHint: .isDirectory)
@@ -80,6 +81,10 @@ import Testing
     try Data(#"{"name": "Pantry"}"#.utf8).write(to: app.appending(path: "artifact.json"))
     try Data("struct Main {}".utf8).write(to: app.appending(path: "Main.swift"))
 
+    let other = source.appending(path: "someone-apps-abababa/unrelated.json")
+    try Data(count: AppImport.byteLimit + 1).write(to: other)
+
+    if oversized { try Data(count: AppImport.byteLimit + 1).write(to: app.appending(path: "large.json")) }
     if symlink { try manager.createSymbolicLink(atPath: app.appending(path: "hosts.swift").path, withDestinationPath: "/etc/hosts") }
 
     let tar = Process()
@@ -103,6 +108,7 @@ import Testing
     defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
 
     #expect(commit == self.commit)
+    #expect(!manager.fileExists(atPath: staged.root.appending(path: "unrelated.json").path))
     #expect(try AppImport.files(in: staged.root, path: link.path) == ["Main.swift", "artifact.json"])
   }
 
@@ -111,10 +117,15 @@ import Testing
     defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
 
     let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/apps/pantry")!))
-    let staged = try await AppDownload(base: base).stage(link, commit: commit)
-    defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
+    await #expect(throws: AppImport.Refusal.self) { try await AppDownload(base: base).stage(link, commit: commit) }
+  }
 
-    #expect(throws: AppImport.Refusal("hosts.swift is a symbolic link.")) { try AppImport.files(in: staged.root, path: link.path) }
+  @Test func refusesAnOversizedAppBeforeExtractingIt() async throws {
+    let base = try fixture(oversized: true)
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
+
+    let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/apps/pantry")!))
+    await #expect(throws: AppImport.Refusal("The app's files pass 5 MB.")) { try await AppDownload(base: base).stage(link, commit: commit) }
   }
 
   @Test func aRefThatIsNoCommitIsRefused() async throws {
@@ -164,6 +175,16 @@ import Testing
     try manager.createSymbolicLink(atPath: root.appending(path: "apps/pantry/Views/secrets.swift").path, withDestinationPath: "/etc/hosts")
 
     #expect(throws: AppImport.Refusal("Views/secrets.swift is a symbolic link.")) { try AppImport.files(in: root, path: "apps/pantry") }
+  }
+
+  @Test func refusesAnAppOutsideTheArchiveThroughAnIntermediateSymlink() throws {
+    let outside = try archive()
+    let root = try archive()
+    defer { for folder in [outside, root] { #expect(throws: Never.self) { try manager.removeItem(at: folder) } } }
+
+    try manager.createSymbolicLink(at: root.appending(path: "elsewhere"), withDestinationURL: outside.appending(path: "apps"))
+
+    #expect(throws: AppImport.Refusal("The app's folder is outside the repo.")) { try AppImport.files(in: root, path: "elsewhere/pantry") }
   }
 
   @Test func aSymlinkWithAnIgnoredNameStillRefuses() throws {

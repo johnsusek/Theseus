@@ -10,25 +10,31 @@ public final class LocalArtifacts {
   /// too, outside every project.
   nonisolated public static let library = URL.applicationSupportDirectory.appending(path: "Theseus/Apps", directoryHint: .isDirectory)
 
-  private var folders: [String] {
-    get { UserDefaults.standard.stringArray(forKey: defaultsKey) ?? [] }
-    set { UserDefaults.standard.set(newValue, forKey: defaultsKey) }
-  }
+  private var registered: Set<String> = []
+  private var byId: [String: URL] = [:]
 
   /// Registers a folder, writing its manifest when it has none.
   public func open(_ folder: URL) throws -> LocalArtifact {
     let folder = folder.standardizedFileURL
     let artifact = try LocalArtifact.adopt(folder)
 
-    if !folders.contains(folder.path) { folders.append(folder.path) }
+    byId[artifact.id] = folder
+
+    if !Self.isInLibrary(folder), registered.insert(folder.path).inserted { saveRegistered() }
 
     return artifact
   }
 
   /// The folder an address's artifact id names: a registered one, or one in the library.
-  public func folder(id: String) -> URL? { (registered + Self.libraryFolders()).first { LocalArtifact.id(for: $0) == id } }
+  public func folder(id: String) -> URL? { byId[id] }
 
-  public var registered: [URL] { folders.map { URL(filePath: $0, directoryHint: .isDirectory) } }
+  public func forget(_ folder: URL) {
+    byId[LocalArtifact.id(for: folder)] = nil
+
+    if registered.remove(folder.standardizedFileURL.path) != nil { saveRegistered() }
+  }
+
+  private func saveRegistered() { UserDefaults.standard.set(registered.sorted(), forKey: defaultsKey) }
 
   /// The library's artifact folders, sorted by their entry's name.
   public static func libraryFolders() -> [URL] {
@@ -37,5 +43,16 @@ public final class LocalArtifacts {
 
   public static func isInLibrary(_ folder: URL) -> Bool { folder.standardizedFileURL.path.hasPrefix(library.standardizedFileURL.path + "/") }
 
-  public init() {}
+  public init() {
+    let paths = UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []
+    let folders = paths.map { URL(filePath: $0, directoryHint: .isDirectory).standardizedFileURL }.filter {
+      !Self.isInLibrary($0) && FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: $0).path)
+    }
+
+    registered = Set(folders.map(\.path))
+
+    for folder in folders + Self.libraryFolders() { byId[LocalArtifact.id(for: folder)] = folder }
+
+    if registered != Set(paths) { saveRegistered() }
+  }
 }

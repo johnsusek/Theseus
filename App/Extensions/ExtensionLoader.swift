@@ -11,7 +11,7 @@ final class ExtensionLoader {
   @ObservationIgnored private let decisions = ExtensionDecisions(store: ExtensionStore(folder: LocalArtifacts.library))
   @ObservationIgnored private(set) lazy var pool = RunnerPool(calls: RunnerHostCalls(
     log: { [weak self] slot, line in self?.logged(slot, line) },
-    write: { [weak self] slot, name, data, expected in self?.write(slot, name, data, expected) ?? (nil, "Theseus is quitting.") },
+    write: { [weak self] slot, name, data, expected in await self?.write(slot, name, data, expected) ?? (nil, "Theseus is quitting.") },
     request: { [weak self] slot, window, request in
       guard let self else { throw ToolFailure("Theseus is quitting.") }
 
@@ -20,8 +20,8 @@ final class ExtensionLoader {
     connected: { [weak self] slot in self?.resendWindows(slot: slot) },
     exited: { [weak self] slot in self?.runnerExited(slot) }
   ))
-  /// Started artifacts by folder path, each with the data files the runner last got, and the watch that sends it changed ones.
-  @ObservationIgnored private var stores: [String: (snapshot: ArtifactRoutes.Snapshot, revision: Int, watch: Task<Void, Never>)] = [:]
+  @ObservationIgnored private var stores: [String: ArtifactDataStore] = [:]
+  @ObservationIgnored private var watches: [String: Task<Void, Never>] = [:]
   /// The windows whose state the runners mirror for artifacts' contexts.
   @ObservationIgnored var mirrors: [ExtensionWindowMirror] = []
   /// Every artifact met in this launch, by folder path; only those that are on build.
@@ -107,8 +107,7 @@ final class ExtensionLoader {
 
   // MARK: Loading
 
-  /// The artifact in `folder`, registered so its addresses find it again. One that is on builds on first use and is watched for edits
-  /// from then on; any other is never built. Its builds load in a runner once something shows it.
+  /// The artifact in `folder`, registered so its addresses find it again.
   func load(_ folder: URL) -> LoadedExtension {
     let folder = folder.standardizedFileURL
 
@@ -123,39 +122,42 @@ final class ExtensionLoader {
     let loaded = LoadedExtension(build: builds.build(for: folder), name: name(of: folder))
 
     extensions[folder.path] = loaded
-    guard approval(of: folder) == .on else { return loaded }
-
-    return start(loaded)
+    return loaded
   }
 
-  @discardableResult
-  private func start(_ loaded: LoadedExtension) -> LoadedExtension {
-    let path = loaded.folder.path
+  private func monitor(_ loaded: LoadedExtension) {
+    let folder = loaded.folder
+    let path = folder.path
+    let approval = approval(of: folder)
+    guard loaded.inUse, approval == .on || approval == .unapproved else { return }
 
-    if stores[path] == nil {
-      let watch = Task { [weak self] in
-        for await _ in treeChanges(in: loaded.folder) { self?.folderChanged(path) }
+    if watches[path] == nil {
+      watches[path] = Task { [weak self] in
+        for await change in treeFileChanges(in: folder.deletingLastPathComponent(), matching: folder) {
+          guard !Task.isCancelled else { return }
+
+          await self?.folderChanged(path, change)
+        }
       }
-
-      stores[path] = (.init(), 0, watch)
     }
 
+    guard approval == .on, stores[path] == nil else { return }
+
+    stores[path] = ArtifactDataStore(folder: folder)
     loaded.build.observe(self) { [weak self, weak loaded] in
       guard let self, let loaded else { return }
 
       buildChanged(loaded)
     }
-    Task {
-      guard approval(of: loaded.folder) == .on else { return }
-
-      await loaded.build.current()
-    }
+    Task { await loaded.build.current() }
     buildChanged(loaded)
-    return loaded
   }
 
   /// Gives the artifact a runner and loads its newest build there, as when a tab showing it comes on screen.
   func wake(_ loaded: LoadedExtension) {
+    guard loaded.inUse, approval(of: loaded.folder) == .on else { return }
+
+    monitor(loaded)
     loaded.lastShown = .now
     guard loaded.parked else { return }
 
@@ -164,23 +166,33 @@ final class ExtensionLoader {
   }
 
   /// A tab or list began showing the artifact.
-  func attach(_ loaded: LoadedExtension) { loaded.pages += 1 }
+  func attach(_ loaded: LoadedExtension) {
+    loaded.pages += 1
+    loaded.idleTask?.cancel()
+    loaded.idleTask = nil
+    monitor(loaded)
+  }
 
-  /// A tab or list stopped showing the artifact. Once none has shown it for a few seconds, it gives up its runner, so its process ends.
+  /// A tab or list stopped showing the artifact.
   func detach(_ loaded: LoadedExtension) {
     loaded.pages -= 1
-    guard loaded.pages == 0 else { return }
+    parkWhenIdle(loaded)
+  }
 
-    Task { [weak self, weak loaded] in
+  private func parkWhenIdle(_ loaded: LoadedExtension) {
+    guard !loaded.inUse, loaded.idleTask == nil else { return }
+
+    loaded.idleTask = Task { [weak self, weak loaded] in
       do {
         try await Task.sleep(for: .seconds(3))
       } catch {
         return
       }
 
-      guard let self, let loaded, loaded.pages == 0, !loaded.parked else { return }
+      guard let self, let loaded else { return }
 
-      park(loaded)
+      loaded.idleTask = nil
+      if !loaded.inUse { stop(loaded.folder.path) }
     }
   }
 
@@ -211,10 +223,19 @@ final class ExtensionLoader {
     }
   }
 
-  func settle(_ loaded: LoadedExtension) async throws -> [CompilerDiagnostic] {
+  func withSettled<Result>(_ loaded: LoadedExtension, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
     try requireActive(loaded)
+    loaded.toolUses += 1
+    loaded.idleTask?.cancel()
+    loaded.idleTask = nil
+    defer {
+      loaded.toolUses -= 1
+      parkWhenIdle(loaded)
+    }
+
     wake(loaded)
-    return try await loaded.settle { try self.requireActive(loaded) }
+    let errors = try await loaded.settle { try self.requireActive(loaded) }
+    return try await work(errors)
   }
 
   /// Sends a new build to the artifact's runner as soon as it is made; one that fails to load leaves the one before running.
@@ -251,9 +272,11 @@ final class ExtensionLoader {
     do {
       let capabilities = grants(of: loaded.folder).capabilities
       let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation, capabilities: capabilities) {
-        guard pool.runner(of: loaded.folder) === runner, approval(of: loaded.folder) == .on else { throw CancellationError() }
+        guard pool.runner(of: loaded.folder) === runner, approval(of: loaded.folder) == .on,
+              let store = stores[path], let files = try await store.files(always: true),
+              stores[path] === store, approval(of: loaded.folder) == .on else { throw CancellationError() }
 
-        return refreshFiles(path, always: true)
+        return files
       }
 
       guard pool.runner(of: loaded.folder) === runner else { return }
@@ -299,30 +322,17 @@ final class ExtensionLoader {
     loaded.print(String(line.prefix(2000)))
   }
 
-  private func write(_ slot: Int, _ name: String, _ data: Data, _ expected: Data?) -> (Data?, String?) {
-    guard let folder = pool.folder(in: slot) else { return (nil, "This artifact is stopped.") }
-
-    let path = folder.path
-    guard let current = stores[path], let loaded = extensions[path], approval(of: loaded.folder) == .on else { return (nil, "This artifact is stopped.") }
-
-    var failure: String?
-    let others = current.snapshot.files.filter { $0.key != name }.values.reduce(0) { $0 + $1.count }
+  private func write(_ slot: Int, _ name: String, _ data: Data, _ expected: Data?) async -> (Data?, String?) {
+    guard let folder = pool.folder(in: slot), let store = stores[folder.path], let loaded = extensions[folder.path],
+          approval(of: folder) == .on else { return (nil, "This artifact is stopped.") }
 
     do {
-      guard data.count <= Self.fileLimit else { throw ToolFailure("it is larger than 1 MB") }
-      guard others + data.count <= Self.folderLimit else { throw ToolFailure("the artifact's data files would pass 10 MB") }
+      let (change, failure) = try await store.write(name, data: data, expected: expected, fileLimit: Self.fileLimit, folderLimit: Self.folderLimit)
+      guard stores[folder.path] === store, pool.folder(in: slot) == folder else { return (nil, "This artifact is stopped.") }
 
-      try ArtifactRoutes.saveData(name, data, replacing: expected, in: loaded.folder)
-    } catch {
-      failure = "\(name) not written: \(error.localizedDescription)"
       if let failure { loaded.print(failure) }
-    }
 
-    do {
-      guard let files = refreshFiles(path, always: true) else { throw ToolFailure("Could not get the artifact's data files.") }
-
-      // Other views in the runner share the same context. The numbered snapshot also protects against delayed watch updates.
-      return (try JSONEncoder().encode(files), failure)
+      return (change, failure)
     } catch {
       return (nil, error.localizedDescription)
     }
@@ -337,30 +347,46 @@ final class ExtensionLoader {
 
   // MARK: Artifact data
 
-  private func refreshFiles(_ path: String, always: Bool = false) -> RunnerFiles? {
-    guard let current = stores[path], let loaded = extensions[path] else { return nil }
-
-    let snapshot = ArtifactRoutes.dataFiles(in: loaded.folder, keeping: current.snapshot)
-    let changed = snapshot != current.snapshot
-    guard always || changed else { return nil }
-
-    let revision = current.revision + (changed ? 1 : 0)
-    stores[path] = (snapshot, revision, current.watch)
-    return RunnerFiles(revision: revision, files: snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure)
-  }
-
-  /// A manifest changed outside Theseus stops the artifact until it is approved again.
-  private func folderChanged(_ path: String) {
+  /// The same watch handles approval, source builds and data for each visible or tool-used artifact.
+  private func folderChanged(_ path: String, _ change: TreeFileChange) async {
     guard let loaded = extensions[path] else { return }
-    guard approval(of: loaded.folder) != .unapproved else { return stop(path) }
+    guard approval(of: loaded.folder) == .on else {
+      if stores[path] != nil {
+        stopBuilding(loaded)
+      } else {
+        loaded.announce()
+      }
 
-    sendFiles(path)
-  }
+      return
+    }
 
-  private func sendFiles(_ path: String) {
-    guard let loaded = extensions[path], let runner = pool.runner(of: loaded.folder), let files = refreshFiles(path) else { return }
+    if stores[path] == nil {
+      monitor(loaded)
+      return
+    }
 
-    runner.setFiles(folder: loaded.folder, files: files)
+    let names: Set<String>?
+
+    switch change {
+    case .paths(let files, let subtrees):
+      names = files.union(subtrees).filter { !$0.contains("/") }
+      if !subtrees.isEmpty || files.contains(where: { $0.hasSuffix(".swift") }) { Task { await loaded.build.current() } }
+    case .watching, .rescan, .unavailable:
+      names = nil
+      Task { await loaded.build.current() }
+    }
+
+    guard names?.isEmpty != true, let runner = pool.runner(of: loaded.folder), let store = stores[path] else { return }
+
+    do {
+      guard let files = try await store.files(names: names), stores[path] === store, pool.runner(of: loaded.folder) === runner else { return }
+
+      runner.setFiles(folder: loaded.folder, files: files)
+    } catch is CancellationError {
+      return
+    } catch {
+      loaded.print(error.localizedDescription)
+    }
   }
 
   // MARK: Windows
@@ -493,15 +519,23 @@ final class ExtensionLoader {
   }
 
   private func start(_ folder: URL) {
-    _ = load(folder)
+    let loaded = load(folder)
+
+    monitor(loaded)
+    loaded.announce()
     revision += 1
   }
 
   /// Records the manifest as one Theseus wrote or, with `shared`, one the user approved, so the artifact runs with what it declares
   /// until the manifest changes. A capability this Theseus does not know refuses it.
-  func trust(_ folder: URL, shared: Bool) throws {
+  struct ManifestChanged: Error {}
+
+  func trust(_ folder: URL, shared: Bool, expectedHash: String? = nil) throws {
     let folder = folder.standardizedFileURL
     let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: folder))
+    let hash = LocalArtifact.hash(manifest)
+    guard !shared || expectedHash == hash else { throw ManifestChanged() }
+
     let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
 
     guard grants.unknown.isEmpty else { throw ToolFailure("\(name(of: folder)) declares \(grants.unknown.joined(separator: ", ")), which this Theseus does not know.") }
@@ -510,7 +544,7 @@ final class ExtensionLoader {
     pool.runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants.capabilities)
 
     let saved = editRegistry {
-      $0.artifacts[folder.path, default: .init()].manifestHash = LocalArtifact.hash(manifest)
+      $0.artifacts[folder.path, default: .init()].manifestHash = hash
       $0.artifacts[folder.path]?.shared = shared ? true : nil
     }
 
@@ -537,20 +571,35 @@ final class ExtensionLoader {
   func removeLinkedApp(_ folder: URL) throws {
     let folder = folder.standardizedFileURL
 
-    editRegistry(stopping: (folder.path, false)) { $0.artifacts[folder.path] = nil }
-    extensions[folder.path] = nil
+    guard try AppSource.read(appFolder: folder) != nil else { throw ToolFailure("This artifact has no linked app to remove.") }
+
     try FileManager.default.trashItem(at: folder.deletingLastPathComponent(), resultingItemURL: nil)
+    stop(folder.path)
+    extensions[folder.path] = nil
+    fetchers[folder.path] = nil
+    sends[folder.path] = nil
+    localArtifacts.forget(folder)
+    editRegistry(stopping: (folder.path, false)) { $0.artifacts[folder.path] = nil }
     revision += 1
   }
 
-  /// Stops the artifact's builds and ends its process.
+  /// Stops the artifact's builds, closes its watcher and ends its process.
   private func stop(_ path: String) {
+    watches.removeValue(forKey: path)?.cancel()
+
     if let loaded = extensions[path] {
-      loaded.build.stopObserving(self)
-      park(loaded)
+      loaded.idleTask?.cancel()
+      loaded.idleTask = nil
+      stopBuilding(loaded)
     }
 
     revision += 1
+  }
+
+  private func stopBuilding(_ loaded: LoadedExtension) {
+    stores.removeValue(forKey: loaded.folder.path)?.stop()
+    loaded.build.stopObserving(self)
+    park(loaded)
   }
 
   @discardableResult
@@ -561,7 +610,13 @@ final class ExtensionLoader {
     if let notice = decisions.notice { log.error("\(notice, privacy: .public)") }
 
     for (path, loaded) in extensions where prior[path] != approval(of: loaded.folder) {
-      if approval(of: loaded.folder) == .on { start(loaded) } else { self.stop(path) }
+      if approval(of: loaded.folder) == .on {
+        monitor(loaded)
+        loaded.announce()
+      } else {
+        self.stop(path)
+        monitor(loaded)
+      }
     }
 
     revision += 1

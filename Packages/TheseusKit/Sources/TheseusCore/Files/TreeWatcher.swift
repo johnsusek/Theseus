@@ -21,14 +21,14 @@ func treeChanges(in directory: URL, matching subtree: URL?, filter: TreeEventFil
   }
 }
 
-enum TreeFileChange: Sendable {
+public enum TreeFileChange: Sendable {
   case watching, rescan, unavailable
   case paths(files: Set<String>, subtrees: Set<String>)
 }
 
-func treeFileChanges(in directory: URL) -> AsyncStream<TreeFileChange> {
+public func treeFileChanges(in directory: URL, matching subtree: URL? = nil) -> AsyncStream<TreeFileChange> {
   AsyncStream { continuation in
-    let watch = TreeWatch(directory: directory, subtree: directory, filter: nil, detailed: true) { change in continuation.yield(change) }
+    let watch = TreeWatch(directory: directory, subtree: subtree ?? directory, filter: nil, detailed: true) { change in continuation.yield(change) }
     continuation.onTermination = { _ in watch.queue.async { watch.stop() } }
     watch.queue.async { watch.start() }
   }

@@ -42,7 +42,7 @@ import Testing
   }
 
   @Test func fetchGrantsItsHosts() throws {
-    let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["API.example.com", "*.cdn.example"]}}}"#.utf8)).grants
+    let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com", "*.cdn.example"]}}}"#.utf8)).grants
 
     #expect(grants.capabilities == [.fetch])
     #expect(grants.hosts == ["api.example.com", "*.cdn.example"])

@@ -19,6 +19,7 @@ public final class ExtensionData {
   private var listingFailure: String?
   private var edits: [String: Edit] = [:]
   @ObservationIgnored private var revision = -1
+  @ObservationIgnored private var fileRevisions: [String: Int] = [:]
 
   public init(host: any ExtensionHost) { self.host = host }
 
@@ -37,6 +38,7 @@ public final class ExtensionData {
   public func retry(_ name: String) {
     guard let host, edits[name]?.failure != nil else { return }
 
+    edits[name]?.expected = files[name]
     edits[name]?.failure = nil
     Task { await save(name, host: host) }
   }
@@ -49,9 +51,27 @@ public final class ExtensionData {
     guard revision > self.revision else { return }
 
     self.revision = revision
-    if self.files != files { self.files = files }
-    if self.failures != failures { self.failures = failures }
+    fileRevisions = fileRevisions.filter { $0.value > revision }
+    var currentFiles = files
+    var currentFailures = failures
+
+    for name in fileRevisions.keys {
+      currentFiles[name] = self.files[name]
+      currentFailures[name] = self.failures[name]
+    }
+
+    if self.files != currentFiles { self.files = currentFiles }
+    if self.failures != currentFailures { self.failures = currentFailures }
     if self.listingFailure != listingFailure { self.listingFailure = listingFailure }
+  }
+
+  public func setFile(_ name: String, data: Data?, failure: String?, revision: Int) {
+    guard revision > max(self.revision, fileRevisions[name] ?? -1) else { return }
+
+    fileRevisions[name] = revision
+
+    if files[name] != data { files[name] = data }
+    if failures[name] != failure { failures[name] = failure }
   }
 
   /// The value in the file `name`, or `initial` when the file is missing or does not decode as `Value`.

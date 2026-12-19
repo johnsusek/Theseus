@@ -5,11 +5,16 @@ import TheseusCore
 /// Answers an app's `theseus.ask` with one confined turn. Each app gets `AskBudget.daily` calls a day.
 @MainActor
 final class AppAsk {
+  private var inFlight: Set<String> = []
   private let file = LocalArtifacts.library.appending(path: "asks.json")
   private static let systemPrompt = "You answer questions from a small app. Reply with the answer only, in plain text, as briefly as the question allows."
 
   func ask(_ prompt: String, for folder: URL) async throws -> String {
     guard prompt.count <= 20_000 else { throw ToolFailure("ask(_:) takes at most 20,000 characters.") }
+    let path = folder.standardizedFileURL.path
+    guard inFlight.insert(path).inserted else { throw ToolFailure("This app already has a question in progress.") }
+    defer { inFlight.remove(path) }
+
     guard try spend(folder) else { throw ToolFailure("This app has asked \(AskBudget.daily) questions today, its daily limit.") }
 
     return try await Self.confined(prompt, systemPrompt: Self.systemPrompt, for: folder.lastPathComponent)
@@ -53,20 +58,25 @@ final class AppAsk {
       throw error
     }
 
-    let answer = try await withThrowingTaskGroup { group in
-      group.addTask { try await Self.answer(in: events, for: name) }
-      group.addTask {
-        try await Task.sleep(for: limit)
-        throw ToolFailure("Claude took longer than \(limit.formatted(.units(allowed: [.seconds, .minutes], width: .wide))) to answer.")
+    do {
+      let answer = try await withThrowingTaskGroup { group in
+        group.addTask { try await Self.answer(in: events, for: name) }
+        group.addTask {
+          try await Task.sleep(for: limit)
+          throw ToolFailure("Claude took longer than \(limit.formatted(.units(allowed: [.seconds, .minutes], width: .wide))) to answer.")
+        }
+
+        defer { group.cancelAll() }
+
+        return try await group.next()!
       }
 
-      defer { group.cancelAll() }
-
-      return try await group.next()!
+      await session.close()
+      return answer
+    } catch {
+      await session.close()
+      throw error
     }
-
-    await session.close()
-    return answer
   }
 
   /// The result's text. The init message's tools and MCP servers go to the log, so a check can see the session had none.

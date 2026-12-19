@@ -69,7 +69,11 @@ public struct AppSource: Codable, Equatable, Sendable {
 
   /// The source of the app in `folder`, nil for one that did not come from a link.
   public static func read(appFolder folder: URL) throws -> AppSource? {
-    let file = file(in: folder.standardizedFileURL.deletingLastPathComponent())
+    let folder = folder.standardizedFileURL
+    let entry = folder.deletingLastPathComponent()
+    guard folder.lastPathComponent == "app", entry.deletingLastPathComponent().path == LocalArtifacts.library.standardizedFileURL.path else { return nil }
+
+    let file = file(in: entry)
 
     do {
       return try JSONDecoder().decode(AppSource.self, from: Data(contentsOf: file))

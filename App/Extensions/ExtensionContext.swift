@@ -63,7 +63,10 @@ extension ExtensionLoader {
 
     mirrors.removeAll { $0 === mirror }
 
-    for runner in pool.runners where runner.isConnected { runner.setWindow(id: mirror.id, snapshot: nil) }
+    for (runner, folder) in pool.busy {
+      loadedExtension(at: folder.path)?.lastInput[mirror.id] = nil
+      runner.setWindow(id: mirror.id, snapshot: nil)
+    }
   }
 
   /// Answers a context's request from a view of the artifact in `folder` shown in the window with id `windowId`. The folder is the one
@@ -76,6 +79,15 @@ extension ExtensionLoader {
     // Running means the manifest is the approved one, so what it declares now is what was granted.
     if let needed = request.capability {
       guard let capability = AppCapability(rawValue: needed), try LocalArtifact.read(loaded.folder).manifest.grants.allows(capability) else { throw ToolFailure("\(loaded.name) did not declare \(needed).") }
+    }
+
+    switch request {
+    case .open, .openTab, .showList:
+      guard let input = loaded.lastInput.removeValue(forKey: windowId), input.duration(to: .now) <= .seconds(1) else {
+        throw ToolFailure("Interact with this app before it can open a link, tab or list.")
+      }
+    default:
+      break
     }
 
     let app = window.app
@@ -140,6 +152,10 @@ extension ExtensionLoader {
   private func mayOpen(_ url: URL, for loaded: LoadedExtension, in window: ProjectWindowController) async throws -> Bool {
     guard isShared(loaded.folder) else { return true }
     guard let sheetWindow = window.window else { throw ToolFailure("The artifact's window has closed.") }
+    guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
+
+    loaded.askingToOpenLink = true
+    defer { loaded.askingToOpenLink = false }
 
     let alert = NSAlert()
 

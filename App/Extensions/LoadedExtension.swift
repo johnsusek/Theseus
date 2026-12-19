@@ -23,6 +23,11 @@ final class LoadedExtension {
   var parked = true
   /// The tabs and lists that show the artifact now. When the last one goes, the artifact gives up its runner.
   var pages = 0
+  var toolUses = 0
+  var idleTask: Task<Void, Never>?
+  var inUse: Bool { pages > 0 || toolUses > 0 }
+  var lastInput: [String: ContinuousClock.Instant] = [:]
+  var askingToOpenLink = false
   /// When a tab or list last showed it, which picks the artifact that gives up its runner when every runner is taken.
   var lastShown = Date.distantPast
   /// Lines logged in the current second, so a looping artifact cannot flood the console.
@@ -49,6 +54,7 @@ final class LoadedExtension {
 
   /// The runner exited, so nothing of this artifact runs until a build loads in the next one.
   func runnerExited() {
+    lastInput.removeAll()
     contents = nil
     generation = 0
     requested = 0

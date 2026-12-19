@@ -17,12 +17,13 @@ extension ExtensionPage {
     // A shared app's views are written by someone else, so what they show never reaches Claude as page text or pictures.
     guard !loader.isShared(loaded.folder) else { throw ToolFailure("\(title) is an app the user approved from elsewhere; Claude's page tools do not read or drive it.") }
 
-    let errors = try await loader.settle(loaded)
-    var result = try await perform(tool, input)
+    return try await loader.withSettled(loaded) { errors in
+      var result = try await perform(tool, input)
 
-    if !errors.isEmpty { result.text = "The newest build failed, so the tab still runs the build before it:\n\(LoadedExtension.text(errors))\n\n\(result.text)" }
+      if !errors.isEmpty { result.text = "The newest build failed, so the tab still runs the build before it:\n\(LoadedExtension.text(errors))\n\n\(result.text)" }
 
-    return result
+      return result
+    }
   }
 
   private var heading: String { "\(title)  \(url.absoluteString)" }

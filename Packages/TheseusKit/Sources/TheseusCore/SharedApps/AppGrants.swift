@@ -17,13 +17,31 @@ public struct AppGrants: Equatable, Sendable {
   public var capabilities: Set<AppCapability>
   /// Declared names this Theseus does not know, which keep the artifact from opening.
   public var unknown: [String]
-  /// The hosts `fetch` may reach, lowercased.
+  /// The validated hosts `fetch` may reach.
   public var hosts: [String]
 
   public init(declared: [String: LocalArtifact.Manifest.Options]) {
     capabilities = Set(declared.keys.compactMap(AppCapability.init(rawValue:)))
     unknown = declared.keys.filter { AppCapability(rawValue: $0) == nil }.sorted()
-    hosts = (declared[AppCapability.fetch.rawValue]?.hosts ?? []).map { $0.lowercased() }
+    let listedHosts = declared[AppCapability.fetch.rawValue]?.hosts ?? []
+
+    if listedHosts.allSatisfy(Self.isHost) {
+      hosts = listedHosts
+    } else {
+      capabilities.remove(.fetch)
+      unknown.append("invalid fetch hosts")
+      hosts = []
+    }
+  }
+
+  private static func isHost(_ entry: String) -> Bool {
+    let wildcard = entry.hasPrefix("*.")
+    let host = entry.dropFirst(wildcard ? 2 : 0)
+    let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+    return host.utf8.count <= 253 && labels.count >= (wildcard ? 2 : 1) && labels.allSatisfy { label in
+      !label.isEmpty && label.utf8.count <= 63 && label.first != "-" && label.last != "-" &&
+        label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
+    }
   }
 
   /// Whether the artifact may make a request that needs `capability`; nil is a request every artifact may make.

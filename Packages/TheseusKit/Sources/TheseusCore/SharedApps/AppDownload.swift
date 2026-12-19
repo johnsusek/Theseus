@@ -8,6 +8,7 @@ public struct AppDownload: Sendable {
   public var base: URL
   public static let github = URL(string: "https://api.github.com")!
   static let archiveLimit = 50 << 20
+  private static let listingLimit = 8 << 20
 
   public init(base: URL = Self.github) { self.base = base }
 
@@ -36,19 +37,87 @@ public struct AppDownload: Sendable {
     let unpacked = staging.appending(path: "repo", directoryHint: .isDirectory)
     let archive = staging.appending(path: "repo.tar.gz")
 
-    try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
-    try await get(repo(link).appending(path: "tarball").appending(path: commit), accept: "application/vnd.github+json", limit: Self.archiveLimit).write(to: archive)
+    do {
+      try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
+      try await get(repo(link).appending(path: "tarball").appending(path: commit), accept: "application/vnd.github+json", limit: Self.archiveLimit).write(to: archive)
 
-    // bsdtar refuses absolute paths and `..` unless told otherwise; links it makes are refused by AppImport.
-    let result = try await Subprocess.run(.path("/usr/bin/tar"), arguments: ["-xzf", archive.path, "-C", unpacked.path, "--no-same-owner", "--no-same-permissions"], output: .discarded, error: .string(limit: 1 << 16))
+      let (root, selected) = try await Self.selection(in: archive, path: link.path)
+      let result = try await Subprocess.run(.path("/usr/bin/tar"), arguments: ["-xzf", archive.path, "-C", unpacked.path, "--no-same-owner", "--no-same-permissions", "--no-fflags", "--no-mac-metadata", "--no-acls", "--no-xattrs", "--", selected], output: .discarded, error: .string(limit: 1 << 16))
 
-    guard result.terminationStatus.isSuccess else { throw AppImport.Refusal("The repo's archive did not unpack: \(result.standardError.trimmingCharacters(in: .whitespacesAndNewlines))") }
+      guard result.terminationStatus.isSuccess else { throw AppImport.Refusal("The repo's archive did not unpack: \(result.standardError.trimmingCharacters(in: .whitespacesAndNewlines))") }
 
-    // GitHub's tarball holds one folder named for the repo and commit.
-    let top = try FileManager.default.contentsOfDirectory(at: unpacked, includingPropertiesForKeys: nil)
-    guard top.count == 1 else { throw AppImport.Refusal("The repo's archive is not laid out as GitHub's are.") }
+      return Staged(root: unpacked.appending(path: root, directoryHint: .isDirectory), commit: commit, staging: staging)
+    } catch {
+      do {
+        try FileManager.default.removeItem(at: staging)
+      } catch CocoaError.fileNoSuchFile {
+      } catch {
+        log.error("Could not remove staging folder \(staging.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      }
 
-    return Staged(root: top[0], commit: commit, staging: staging)
+      throw error
+    }
+  }
+
+  /// Checks the selected subtree's logical size before tar can create any files, including sparse files.
+  private static func selection(in archive: URL, path: String) async throws -> (root: String, selected: String) {
+    let listing = try await Subprocess.run(.path("/usr/bin/tar"), arguments: ["-tvzf", archive.path, "--numeric-owner"], environment: .inherit.updating(["LC_ALL": "C"]), output: .string(limit: listingLimit), error: .discarded)
+    guard listing.terminationStatus.isSuccess, listing.standardOutput.utf8.count < listingLimit else {
+      throw AppImport.Refusal("The repo's archive could not be listed within the size limit.")
+    }
+
+    let lines = listing.standardOutput.split(separator: "\n")
+    let layout = AppImport.Refusal("The repo's archive is not laid out as GitHub's are.")
+    var root: String?
+    var selected: String?
+    var bytes = 0
+    var count = 0
+
+    for line in lines {
+      // bsdtar prints escaped names after the mode, link count, owner, group, size and three date fields.
+      let fields = line.split(separator: " ", maxSplits: 8)
+      guard fields.count == 9, let kind = fields[0].first else { throw layout }
+
+      var name = fields[8]
+      if kind == "l", let separator = name.range(of: " -> ") { name = name[..<separator.lowerBound] }
+      if kind == "h", let separator = name.range(of: " link to ") { name = name[..<separator.lowerBound] }
+      if name.hasSuffix("/") { name = name.dropLast() }
+
+      let components = name.split(separator: "/", omittingEmptySubsequences: false)
+      guard let top = components.first, !top.isEmpty, top.utf8.allSatisfy({
+        (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || [45, 46, 95].contains($0)
+      }), components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw layout }
+
+      if root == nil {
+        root = String(top)
+        selected = path.isEmpty ? root : "\(top)/\(path)"
+      }
+
+      guard String(top) == root, let selected else { throw layout }
+
+      if selected.hasPrefix(String(name) + "/") {
+        guard kind == "d" else { throw layout }
+        continue
+      }
+
+      guard name == selected || name.hasPrefix(selected + "/") else { continue }
+      guard kind == "d" || kind == "-" else { throw AppImport.Refusal("The app's archive contains a link or special file.") }
+
+      count += 1
+      guard count <= AppImport.fileLimit * 4 else { throw AppImport.Refusal("The app's archive has too many entries.") }
+
+      if kind == "-" {
+        guard let size = Int(fields[4]), size >= 0, size <= AppImport.byteLimit - bytes else {
+          throw AppImport.Refusal("The app's files pass 5 MB.")
+        }
+
+        bytes += size
+      }
+    }
+
+    guard let root, let selected, count > 0 else { throw layout }
+
+    return (root, selected)
   }
 
   private func repo(_ link: AppLink) -> URL { base.appending(path: "repos").appending(path: link.owner).appending(path: link.repo) }

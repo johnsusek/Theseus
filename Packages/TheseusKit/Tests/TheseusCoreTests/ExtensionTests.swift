@@ -221,6 +221,8 @@ import Testing
     let first = build.result
     try Data((main + "let broken: Int = \"x\"\n").utf8).write(to: folder.appending(path: "Main.swift"))
 
+    await build.current()
+
     guard case .failed(let diagnostics, _) = try await settled(build, after: first) else { Issue.record("no failed build: \(String(describing: build.result))"); return }
 
     #expect(diagnostics.first?.file?.lastPathComponent == "Main.swift")

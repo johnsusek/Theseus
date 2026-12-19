@@ -771,12 +771,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     // The first tab shows the build's progress; an artifact with no tab closes it once it loads.
     if loaded.contents?.tabs.isEmpty != true { viewer.show(loader.address(of: loaded.folder, mount: ""), title: loaded.name) }
 
-    let errors = try await loader.settle(loaded)
-    guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
+    return try await loader.withSettled(loaded) { errors in
+      guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
 
-    if contents.tabs.isEmpty, let first = contents.lists.first { host.split.showSidebar(.extensionList(loader.address(of: loaded.folder, mount: first.id))) }
+      if contents.tabs.isEmpty, let first = contents.lists.first { host.split.showSidebar(.extensionList(loader.address(of: loaded.folder, mount: first.id))) }
 
-    return (loaded, errors)
+      return (loaded, errors)
+    }
   }
 
   /// Scrolls the transcript to a turn and brings the conversation's window forward, for a Viewer item's Show in Conversation.

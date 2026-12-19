@@ -50,6 +50,11 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     view.onApprove = { [weak self] in self?.approve() }
     // A tab coming on screen wakes an artifact that gave up its runner.
     view.onWindow = { [weak self] in self?.refresh() }
+    view.onInput = { [weak self] in
+      guard let self, let scene else { return }
+
+      loaded.lastInput[scene.window] = .now
+    }
     view.onClipboard = { [weak self] action in self?.clipboard(action) }
     loaded.observe(self) { [weak self] in self?.refresh() }
   }
@@ -128,16 +133,18 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
   /// What the manifest declares, or why it cannot open.
   private var approvalStatus: ExtensionPageView.Status {
+    let data: Data
     let manifest: LocalArtifact.Manifest
 
     do {
-      manifest = try LocalArtifact.read(loaded.folder).manifest
+      data = try Data(contentsOf: LocalArtifact.manifestFile(in: loaded.folder))
+      manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: data)
     } catch {
       return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
     }
 
     let grants = manifest.grants
-    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: [String(localized: .artifactApprovalNewer)], folder: loaded.folder.path, canOpen: false) }
+    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: [String(localized: .artifactApprovalNewer)], folder: loaded.folder.path, manifestHash: nil) }
 
     let lines = grants.capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
       switch capability {
@@ -157,13 +164,18 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     let from = source.map { [String(localized: .artifactApprovalSource(address: $0.address, commit: $0.shortCommit))] } ?? []
 
-    return .approval(name: manifest.name, lines: from + (lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines), folder: loaded.folder.path, canOpen: true)
+    return .approval(name: manifest.name, lines: from + (lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines), folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data))
   }
 
   /// Records the manifest as approved. The artifact's first tab then shows its first list instead when it has no tab.
   private func approve() {
+    guard case .approval(_, _, _, let hash?) = view.status else { return }
+
     do {
-      try loader.trust(loaded.folder, shared: true)
+      try loader.trust(loaded.folder, shared: true, expectedHash: hash)
+    } catch is ExtensionLoader.ManifestChanged {
+      view.status = approvalStatus
+      return
     } catch {
       view.status = .stopped(title: String(localized: .extensionCannotRun), detail: error.localizedDescription)
       return

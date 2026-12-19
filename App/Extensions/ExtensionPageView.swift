@@ -9,11 +9,11 @@ final class ExtensionPageView: NSView {
     case building
     case running
     case errors([CompilerDiagnostic], output: String)
-    case stopped(title: String, detail: String, restartable: Bool = false)
+    case stopped(title: String, detail: String)
     /// A native artifact crashed the runner, and the notice offers to restart it.
     case crashed(detail: String)
     /// The approval page of an artifact whose manifest Theseus did not write: a line per capability, then why it asks.
-    case approval(name: String, lines: [String], folder: String, canOpen: Bool)
+    case approval(name: String, lines: [String], folder: String, manifestHash: String?)
   }
 
   var status = Status.building {
@@ -33,15 +33,30 @@ final class ExtensionPageView: NSView {
 
   enum ClipboardAction { case copy, cut, paste }
 
-  /// Command-C, X and V reach the app's text fields only through Theseus, so they are taken before the remote view gets them.
-  private static let clipboardKeys: Any? = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-    let actions: [String: ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
-    guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, let action = event.charactersIgnoringModifiers.flatMap({ actions[$0] }) else { return event }
+  var onInput: () -> Void = {}
 
-    var view = event.window?.firstResponder as? NSView
+  private static let inputMonitor: Any? = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { event in
+    guard let window = event.window else { return event }
+
+    var view: NSView?
+
+    if event.type == .keyDown {
+      view = window.firstResponder as? NSView
+    } else if let content = window.contentView {
+      let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+      view = content.hitTest(point)
+    }
+
+    let target = view
 
     while let current = view {
-      if let page = current as? ExtensionPageView {
+      if let page = current as? ExtensionPageView, target?.isDescendant(of: page.remote) == true {
+        if event.type != .keyDown || !event.isARepeat { page.onInput() }
+
+        let actions: [String: ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
+        guard event.type == .keyDown, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+              let action = event.charactersIgnoringModifiers.flatMap({ actions[$0] }) else { return event }
+
         page.onClipboard(action)
         return nil
       }
@@ -87,7 +102,7 @@ final class ExtensionPageView: NSView {
     notice.onRestart = { [unowned self] in onRestart() }
     notice.onApprove = { [unowned self] in onApprove() }
     notice.onCancel = { [unowned self] in onCancel?() }
-    _ = Self.clipboardKeys
+    _ = Self.inputMonitor
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
     setAccessibilityLabel(String(localized: .extensionLabel))
@@ -124,15 +139,15 @@ final class ExtensionPageView: NSView {
     case .errors(let diagnostics, let output):
       spinner.stopAnimation(nil)
       notice.show(errors: diagnostics, output: output)
-    case .stopped(let title, let detail, let restartable):
+    case .stopped(let title, let detail):
       spinner.stopAnimation(nil)
-      notice.show(title: title, detail: detail, restartable: restartable)
+      notice.show(title: title, detail: detail)
     case .crashed(let detail):
       spinner.stopAnimation(nil)
       notice.show(title: String(localized: .extensionStateCrashed), detail: detail, restartable: true)
-    case .approval(let name, let lines, let folder, let canOpen):
+    case .approval(let name, let lines, let folder, let manifestHash):
       spinner.stopAnimation(nil)
-      notice.showApproval(name: name, lines: lines, folder: folder, canOpen: canOpen, canCancel: onCancel != nil)
+      notice.showApproval(name: name, lines: lines, folder: folder, canOpen: manifestHash != nil, canCancel: onCancel != nil)
     }
   }
 

@@ -21,11 +21,8 @@ public final class ExtensionBuild {
   private unowned let builds: ExtensionBuilds
   public private(set) var result: ExtensionBuildResult?
   public private(set) var isBuilding = false
-  /// When the folder last changed, which a tool call waits out before it reads a tab.
-  public private(set) var lastChange = ContinuousClock.now
   private var builtStamp: String?
   private var needsBuild = false
-  private var watch: Task<Void, Never>?
   private var observers: [ObjectIdentifier: () -> Void] = [:]
   private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
@@ -36,27 +33,19 @@ public final class ExtensionBuild {
     self.builds = builds
   }
 
-  /// Calls `changed` whenever a build starts or ends. The folder is watched while anyone observes.
+  /// Calls `changed` whenever a build starts or ends.
   public func observe(_ observer: AnyObject, changed: @escaping () -> Void) {
     observers[ObjectIdentifier(observer)] = changed
-    guard watch == nil else { return }
-
-    watch = Task { [weak self, folder] in
-      for await _ in treeChanges(in: folder) { self?.folderChanged() }
-    }
   }
 
   public func stopObserving(_ observer: AnyObject) {
     observers[ObjectIdentifier(observer)] = nil
     guard observers.isEmpty else { return }
 
-    watch?.cancel()
-    watch = nil
     needsBuild = false
   }
 
-  /// Returns once the newest files are built. A tool that reads a tab right after an edit calls this, since the folder's own change
-  /// event arrives a moment after the write.
+  /// Returns once the newest files are built. A tool that reads a tab right after an edit calls this before the folder watcher sees the write.
   public func current() async {
     guard !observers.isEmpty else { return }
 
@@ -74,7 +63,6 @@ public final class ExtensionBuild {
   private func folderChanged() {
     guard !observers.isEmpty else { return }
 
-    lastChange = .now
     needsBuild = true
     guard !isBuilding else { return }
 
