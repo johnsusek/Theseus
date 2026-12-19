@@ -198,6 +198,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
         window.setFrameOrigin(NSPoint(x: visible.midX - window.frame.width / 2, y: visible.minY + (visible.height - window.frame.height) * 2 / 3))
       }
 
+      window.setFrameAutosaveName(frameName)
       return window.makeKeyAndOrderFront(nil)
     }
 
@@ -220,6 +221,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       window.setFrame(frame, display: false)
     }
 
+    // A second window of the project finds the name taken and goes unsaved.
+    window.setFrameAutosaveName(frameName)
     window.makeKeyAndOrderFront(nil)
   }
 
@@ -818,15 +821,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     if !isQuick { refreshAges() }
   }
 
-  func windowDidMove(_ notification: Notification) {
-    window?.saveFrame(usingName: frameName)
-    app.saveWindows()
-  }
+  func windowDidMove(_ notification: Notification) { app.saveWindows() }
 
-  func windowDidResize(_ notification: Notification) {
-    window?.saveFrame(usingName: frameName)
-    app.saveWindows()
-  }
+  func windowDidResize(_ notification: Notification) { app.saveWindows() }
 
   /// A drag of the Viewer's divider changes the width a relaunch brings back.
   @objc private func viewerResized(_ notification: Notification) { app.saveWindows() }

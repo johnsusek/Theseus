@@ -2,14 +2,13 @@ import AppKit
 import TheseusCore
 
 /// Holds the conversation and the Viewer, and the bottom panel under both, between the sidebars.
-final class ConversationSlot: NSViewController, NSSplitViewDelegate {
-  private static let panelHeightKey = "BottomPanelHeight"
+final class ConversationSlot: NSSplitViewController {
   let panel: BottomPanel
   /// Runs when the panel hides while it has the keyboard.
   var onPanelFocusLost: () -> Void = {}
-  private let split = NSSplitView()
   let viewerSplit: ViewerSplit
   private let panelView: PanelView
+  private let panelItem: NSSplitViewItem
   /// A swipe under way: the conversation it goes to, in the holder with the one on screen, and the one of the two that slides.
   private var swiping: (other: ConversationView, isBack: Bool, slide: SwipeSlide)?
 
@@ -18,43 +17,51 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
     panel = BottomPanel(servers: servers)
     panelView = PanelView(panel: panel)
     servers.panel = panel
+    let panelController = NSViewController()
+    panelController.view = panelView
+    panelItem = NSSplitViewItem(viewController: panelController)
     super.init(nibName: nil, bundle: nil)
+    let viewerItem = NSSplitViewItem(viewController: viewerSplit)
+    viewerItem.canCollapseFromWindowResize = false
+    panelItem.minimumThickness = 120
+    // Keeps its height as the window resizes, which goes to the conversation.
+    panelItem.holdingPriority = .defaultLow + 20
+    panelItem.canCollapse = true
+    panelItem.canCollapseFromWindowResize = false
+    panelItem.isCollapsed = true
+    addSplitViewItem(viewerItem)
+    addSplitViewItem(panelItem)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ConversationSlot is built in code") }
 
-  override func loadView() {
-    split.isVertical = false
-    split.dividerStyle = .thin
-    split.delegate = self
-    addChild(viewerSplit)
-    split.addArrangedSubview(viewerSplit.view)
-    panelView.heightAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
-    view = split
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    splitView.isVertical = false
+    splitView.dividerStyle = .thin
+    splitView.autosaveName = "BottomPanel"
     keepCurrent(self) { $0.followPanel() }
   }
 
-  /// The panel is in the split view only while it shows, at the height it was last dragged to: a split view keeps the divider of a
-  /// hidden pane on screen. It is laid out before it shows its rows, so a new terminal's shell starts at the size it has on screen.
+  /// Opens or collapses the panel to match its model. It is laid out before it shows its rows, so a new terminal's shell starts at the
+  /// size it has on screen.
   private func followPanel() {
     let shows = panel.isShown
-    guard shows != (panelView.superview != nil) else { return }
+    guard shows == panelItem.isCollapsed else { return }
 
     guard shows else {
       let hadFocus = (view.window?.firstResponder as? NSView)?.isDescendant(of: panelView) == true
 
-      panelView.removeFromSuperview()
+      panelItem.isCollapsed = true
 
       if hadFocus { onPanelFocusLost() }
 
       return
     }
 
-    split.addArrangedSubview(panelView)
-    let height = UserDefaults.standard.object(forKey: Self.panelHeightKey) as? Double ?? 210
-    split.setPosition(split.bounds.height - height - split.dividerThickness, ofDividerAt: 0)
-    split.layoutSubtreeIfNeeded()
+    panelItem.isCollapsed = false
+    view.layoutSubtreeIfNeeded()
     panelView.refresh()
   }
 
@@ -62,13 +69,6 @@ final class ConversationSlot: NSViewController, NSSplitViewDelegate {
   func focusPanel() {
     followPanel()
     panelView.focusOutput()
-  }
-
-  /// Only a drag of the divider carries its index.
-  func splitViewDidResizeSubviews(_ notification: Notification) {
-    guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, panelView.superview != nil else { return }
-
-    UserDefaults.standard.set(panelView.frame.height, forKey: Self.panelHeightKey)
   }
 
   func show(_ content: NSView) {

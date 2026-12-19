@@ -28,6 +28,9 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
       table.addTableColumn(column)
     }
 
+    table.autosaveName = "Bookmarks"
+    table.autosaveTableColumns = true
+
     table.dataSource = self
     table.delegate = self
     table.style = .fullWidth

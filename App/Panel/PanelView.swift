@@ -8,7 +8,6 @@ final class PanelView: NSView {
   private let output: PanelOutput
   private let split = NSSplitView()
   private var following: Task<Void, Never>?
-  private var placedDivider = false
 
   init(panel: BottomPanel) {
     self.panel = panel
@@ -22,6 +21,7 @@ final class PanelView: NSView {
     split.addArrangedSubview(output)
     split.setHoldingPriority(.defaultLow + 10, forSubviewAt: 0)
     split.setHoldingPriority(.defaultLow, forSubviewAt: 1)
+    split.autosaveName = "BottomPanelList"
     split.translatesAutoresizingMaskIntoConstraints = false
     addSubview(split)
     NSLayoutConstraint.activate([
@@ -39,15 +39,6 @@ final class PanelView: NSView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("PanelView is built in code") }
-
-  /// The list starts 160 points wide once the panel first has a width.
-  override func layout() {
-    super.layout()
-    guard !placedDivider, split.bounds.width > 0 else { return }
-
-    placedDivider = true
-    split.setPosition(160, ofDividerAt: 0)
-  }
 
   /// Shows the model's rows with the selected one's output, and reads a running server's log again each second.
   /// The keyboard stays in the panel when the terminal that had it goes.
