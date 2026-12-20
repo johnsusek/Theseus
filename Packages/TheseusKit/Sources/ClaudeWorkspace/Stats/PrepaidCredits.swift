@@ -38,21 +38,29 @@ public enum PrepaidCredits {
     let organization: Organization
   }
 
-  /// The account's organization id, fetched once per process since it does not change.
+  /// The signed-in account's organization id, fetched again when the credits endpoint refuses it.
   private static let organization = Mutex<String?>(nil)
 
   /// Credits left to spend, such as 81.13.
   public static func balance() async throws -> Double {
     let token = try await accessToken()
-    var org = organization.withLock { $0 }
 
-    if org == nil {
-      let fetched = try await get("https://api.anthropic.com/api/oauth/profile", token: token, as: Profile.self).organization.uuid
-      organization.withLock { $0 = fetched }
-      org = fetched
+    if let cached = organization.withLock({ $0 }) {
+      do {
+        return try await credits(cached, token: token)
+      } catch Failure.status {
+        // The CLI may have signed in to another account since the id was fetched.
+        organization.withLock { $0 = nil }
+      }
     }
 
-    return try await get("https://api.anthropic.com/api/oauth/organizations/\(org ?? "")/prepaid/credits", token: token, as: Reply.self).balance.credits.value
+    let fetched = try await get("https://api.anthropic.com/api/oauth/profile", token: token, as: Profile.self).organization.uuid
+    organization.withLock { $0 = fetched }
+    return try await credits(fetched, token: token)
+  }
+
+  private static func credits(_ organization: String, token: String) async throws -> Double {
+    try await get("https://api.anthropic.com/api/oauth/organizations/\(organization)/prepaid/credits", token: token, as: Reply.self).balance.credits.value
   }
 
   /// Read through `security`, which created the item, so macOS asks nothing; `SecItemCopyMatching` would raise an access prompt.
