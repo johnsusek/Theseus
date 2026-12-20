@@ -160,7 +160,7 @@ enum HostTools {
           throw ToolFailure("Could not send data to app \(LocalArtifact.id(for: folder)).")
         }
       },
-      tool("edit_app", "Changes a native artifact's code as the instruction says, through a separate Claude run that can read and write only the app's folder, and replies once the app has rebuilt.", ["app": ["type": "string", "description": "The app's folder, absolute or relative to the working directory; the native artifact selected in the Viewer when left out."], "instruction": ["type": "string", "description": "The change to make, such as \"add a toolbar with a search field\"."]], optional: ["app"]) { [weak app] call, session in
+      tool("edit_app", "Changes a native artifact's code as the instruction says, through a separate Claude run that can read and write only the app's folder, and replies once the app has rebuilt.", ["app": ["type": "string", "description": "The app's folder, absolute or relative to the working directory; the native artifact selected in the Viewer when left out."], "instruction": ["type": "string", "description": "The change to make, such as \"add a toolbar with a search field\"."]], optional: ["app"], asksPermission: true) { [weak app] call, session in
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
         let folder = try appFolder(call, session, conversation)
