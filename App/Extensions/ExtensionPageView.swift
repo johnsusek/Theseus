@@ -76,6 +76,8 @@ final class ExtensionPageView: NSView {
   /// ExtensionKit's view of the scene, which takes the keyboard for the extension.
   let remote: NSView
   private let spinner = NSProgressIndicator()
+  /// Shown under the spinner while the shared module cache is empty, since that first compile takes about 20 seconds.
+  private let firstBuild = NSTextField(labelWithString: String(localized: .extensionFirstBuild))
   private let notice = ExtensionNotice()
 
   init(identifier: String, remote: NSView) {
@@ -85,8 +87,11 @@ final class ExtensionPageView: NSView {
     spinner.style = .spinning
     spinner.controlSize = .small
     spinner.isDisplayedWhenStopped = false
+    firstBuild.font = .preferredFont(forTextStyle: .callout)
+    firstBuild.textColor = .secondaryLabelColor
+    firstBuild.isHidden = true
 
-    for view in [remote, spinner, notice] {
+    for view in [remote, spinner, firstBuild, notice] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -97,6 +102,7 @@ final class ExtensionPageView: NSView {
     NSLayoutConstraint.activate(fill + [
       remote.leadingAnchor.constraint(equalTo: leadingAnchor), remote.topAnchor.constraint(equalTo: topAnchor),
       spinner.centerXAnchor.constraint(equalTo: centerXAnchor), spinner.centerYAnchor.constraint(equalTo: centerYAnchor),
+      firstBuild.centerXAnchor.constraint(equalTo: centerXAnchor), firstBuild.topAnchor.constraint(equalTo: spinner.bottomAnchor, constant: 8),
       notice.leadingAnchor.constraint(equalTo: leadingAnchor), notice.trailingAnchor.constraint(equalTo: trailingAnchor),
       notice.topAnchor.constraint(equalTo: topAnchor), notice.bottomAnchor.constraint(equalTo: bottomAnchor)
     ])
@@ -168,10 +174,13 @@ final class ExtensionPageView: NSView {
   }
 
   private func showStatus() {
+    firstBuild.isHidden = true
+
     switch status {
     case .building:
       notice.isHidden = true
       spinner.startAnimation(nil)
+      firstBuild.isHidden = !Self.moduleCacheEmpty()
     case .running:
       notice.isHidden = true
       spinner.stopAnimation(nil)
@@ -187,6 +196,15 @@ final class ExtensionPageView: NSView {
     case .approval(let name, let lines, let folder, let manifestHash):
       spinner.stopAnimation(nil)
       notice.showApproval(name: name, lines: lines, folder: folder, canOpen: manifestHash != nil, canCancel: onCancel != nil)
+    }
+  }
+
+  private static func moduleCacheEmpty() -> Bool {
+    do {
+      return try FileManager.default.contentsOfDirectory(atPath: ExtensionRunner.moduleCache.path).isEmpty
+    } catch {
+      // A missing folder means no build has run yet.
+      return true
     }
   }
 

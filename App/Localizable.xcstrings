@@ -5273,6 +5273,17 @@
         }
       }
     },
+    "extension.firstBuild": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First load takes a bit longer"
+          }
+        }
+      }
+    },
     "extension.runnersBusyDetail": {
       "extractionState": "manual",
       "localizations": {
