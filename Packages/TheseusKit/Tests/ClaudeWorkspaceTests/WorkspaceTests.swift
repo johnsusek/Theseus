@@ -154,6 +154,36 @@ struct WorkspaceTests {
     #expect(session.transcript.turns.count == 1)
   }
 
+  @Test func transcriptSnapshotsLeaveColdSessionsUnloaded() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let prompt: JSONValue = ["type": "user", "uuid": "prompt", "cwd": "/tmp/repo", "turnPosition": ["turnIndex": 1], "message": ["role": "user", "content": "Snapshot this"]]
+
+    for id in ["visible", "first", "second"] {
+      try writeTranscript(id, folder: "-tmp-repo", lines: [prompt], age: 0)
+    }
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let visible = try #require(workspace.session("visible"))
+    let first = try #require(workspace.session("first"))
+    let second = try #require(workspace.session("second"))
+    workspace.retainHistory(visible)
+    try await workspace.loadHistory(visible)
+
+    async let firstSnapshot = workspace.transcriptSnapshot(first)
+    async let duplicateSnapshot = workspace.transcriptSnapshot(first)
+    async let secondSnapshot = workspace.transcriptSnapshot(second)
+    let snapshots = try await [firstSnapshot, duplicateSnapshot, secondSnapshot]
+
+    #expect(snapshots.allSatisfy { $0.messages.compactMap(\.uuid) == ["prompt"] })
+    #expect(first.historyLoad == nil)
+    #expect(second.historyLoad == nil)
+    #expect(first.transcript.messages.isEmpty)
+    #expect(second.transcript.messages.isEmpty)
+    #expect(try await workspace.transcriptSnapshot(visible).messages.compactMap(\.uuid) == ["prompt"])
+    #expect(visible.transcript.messages.compactMap(\.uuid) == ["prompt"])
+  }
+
   @Test func releasesHiddenHistoryAndReloadsItOnReturn() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     let prompt: JSONValue = ["type": "user", "uuid": "prompt", "cwd": "/tmp/repo", "turnPosition": ["turnIndex": 1], "message": ["role": "user", "content": "Remember this"]]

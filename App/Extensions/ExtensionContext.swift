@@ -150,8 +150,8 @@ extension ExtensionLoader {
     case .transcript(let id):
       let session = try window.extensionSession(id)
 
-      try await app.workspace.loadHistory(session)
-      return try JSONEncoder().encode(Self.messages(session.transcript))
+      let transcript = try await app.workspace.transcriptSnapshot(session)
+      return try JSONEncoder().encode(Self.messages(transcript))
     case .send(let prompt, let id):
       try ExtensionConversationBudget.checkText(prompt)
       guard !id.isEmpty, id.utf8.count <= 128 else { throw ToolFailure("The app sent an invalid conversation id.") }

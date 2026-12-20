@@ -318,6 +318,30 @@ public final class Workspace {
     try await read(session, from: file).value
   }
 
+  /// Reads a transcript for a single request without adding it to the workspace's resident histories.
+  public func transcriptSnapshot(_ session: Session) async throws -> Transcript {
+    if let load = session.historyLoad {
+      do {
+        try await load.value
+      } catch is CancellationError where !Task.isCancelled {
+        // The conversation may have released its history while this request was waiting.
+      }
+
+      if session.historyLoad != nil { return session.transcript }
+    }
+
+    if let agent = session.agent, let parent = session.parent {
+      let transcript = try await transcriptSnapshot(parent)
+      return transcript.agentFrames(agent.toolUseId).map(transcript.agentTranscript) ?? Transcript()
+    }
+
+    if session.live?.isRunning == true { return session.transcript }
+    guard let file = session.transcriptFile else { return session.transcript }
+
+    let (transcript, _) = try await Self.readHistory(TranscriptHistoryReader(), file, leavesLastTurnOpen: session.owner?.isBusy == true, keepsAgentsActive: session.owner != nil)
+    return transcript ?? Transcript()
+  }
+
   /// Drops the decoded history of a conversation that is off screen and can be loaded from disk again.
   public func releaseHistory(_ session: Session) async {
     guard !Task.isCancelled else { return }
