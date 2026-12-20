@@ -112,9 +112,9 @@ final class Viewer: NSObject {
     }
   }
 
-  /// The tabs open in the other conversations the window's sidebar lists that are not open here, the most recently active conversation's first.
+  /// The tabs open in the other conversations the window's sidebar shows rows for that are not open here, the most recently active conversation's first.
   var elsewhere: [ViewerItem] {
-    let others = conversation.host.listedSessions.filter { $0.id != sessionId }.sorted { $0.lastActive > $1.lastActive }
+    let others = (conversation.host.sidebar?.shownSessions ?? []).filter { $0.id != sessionId }.sorted { $0.lastActive > $1.lastActive }
     let entries: [ViewerEntry] = others.flatMap { store[$0.id]?.tabs ?? [] }
     var seen = Set(tabs.group.items.map(\.id))
 
