@@ -34,19 +34,18 @@ struct SearchCursorJournal<Entry: Codable> {
     }
 
     var entries: [String: Entry] = [:]
-    var damaged = false
     let decoder = JSONDecoder()
 
     for line in data.split(separator: 10) {
-      guard let batch = try? decoder.decode(Batch.self, from: line) else {
-        damaged = true
-        continue
+      do {
+        let batch = try decoder.decode(Batch.self, from: line)
+
+        if batch.checkpoint == checkpoint { entries.merge(batch.entries) { _, latest in latest } }
+      } catch {
+        // A batch cut short by a crash; the ones after it still apply.
+        log.error("Search cursor journal has an unreadable batch: \(error.localizedDescription, privacy: .public)")
       }
-
-      if batch.checkpoint == checkpoint { entries.merge(batch.entries) { _, latest in latest } }
     }
-
-    if damaged { log.error("Search cursor journal has an unreadable batch") }
 
     return entries
   }
