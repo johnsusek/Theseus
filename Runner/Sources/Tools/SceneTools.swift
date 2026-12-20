@@ -84,6 +84,10 @@ final class SceneTools {
       return RunnerAnswer()
     case .scroll(let x, let y, let deltaX, let deltaY):
       return RunnerAnswer(value: scroll(at: try point(x, y, in: content), by: deltaX, deltaY, in: content) ? "moved" : nil)
+    case .scrollArea(let ref, let deltaX, let deltaY):
+      guard let scrollView = try element(ref) as? NSScrollView else { return RunnerAnswer() }
+
+      return RunnerAnswer(value: scroll(scrollView, by: deltaX, deltaY) ? "moved" : nil)
     case .picture:
       return try picture(content)
     case .copySelection(let cut):
@@ -143,7 +147,10 @@ final class SceneTools {
       refs[key] = ref
       kept[ref] = element
 
-      let frame = isFloating ? .zero : frame(of: Self.screenFrame(of: element), in: window, content)
+      let screen = (element as? NSScrollView).map { scroll in
+        window.convertToScreen(scroll.contentView.convert(scroll.contentView.bounds, to: nil))
+      } ?? Self.screenFrame(of: element)
+      let frame = isFloating ? .zero : frame(of: screen, in: window, content)
 
       found.append(RunnerElement(
         ref: ref, depth: depth, role: role ?? Self.role(of: element).replacingOccurrences(of: "AX", with: ""),
@@ -368,19 +375,22 @@ final class SceneTools {
     var view = content.hitTest(content.superview?.convert(location, from: nil) ?? location)
 
     while let scrollView = view?.enclosingScrollView {
-      let clip = scrollView.contentView
-      let moved = clip.constrainBoundsRect(clip.bounds.offsetBy(dx: deltaX, dy: clip.isFlipped ? deltaY : -deltaY))
-
-      if moved.origin != clip.bounds.origin {
-        clip.scroll(to: moved.origin)
-        scrollView.reflectScrolledClipView(clip)
-        return true
-      }
+      if scroll(scrollView, by: deltaX, deltaY) { return true }
 
       view = scrollView
     }
 
     return false
+  }
+
+  private func scroll(_ scrollView: NSScrollView, by deltaX: Double, _ deltaY: Double) -> Bool {
+    let clip = scrollView.contentView
+    let moved = clip.constrainBoundsRect(clip.bounds.offsetBy(dx: deltaX, dy: clip.isFlipped ? deltaY : -deltaY))
+    guard moved.origin != clip.bounds.origin else { return false }
+
+    clip.scroll(to: moved.origin)
+    scrollView.reflectScrolledClipView(clip)
+    return true
   }
 
   private func picture(_ content: NSView) throws -> RunnerAnswer {

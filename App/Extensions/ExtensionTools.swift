@@ -7,7 +7,12 @@ import TheseusUI
 /// The view runs in the runner, so the runner reads its accessibility elements, draws it and makes its input. Coordinates are the
 /// tab's points from its top left corner, which are a screenshot's pixels unless its reply says it was scaled.
 extension ExtensionPage {
-  private typealias Listed = (element: RunnerElement, isOffscreen: Bool)
+  private struct Listed {
+    var element: RunnerElement
+    var scrollAncestors: [RunnerElement]
+    var visibleFrame: CGRect
+    var isOffscreen: Bool { !element.isFloating && visibleFrame.isEmpty }
+  }
 
   private static let interactive: Set = ["Button", "PopUpButton", "MenuButton", "CheckBox", "RadioButton", "Slider", "TextField", "TextArea", "ComboBox", "Incrementor", "Link", "DisclosureTriangle", "ColorWell", "MenuItem"]
 
@@ -93,7 +98,7 @@ extension ExtensionPage {
   private func listed() async throws -> [Listed] {
     var kept: [Listed] = []
     var skipped: Int?
-    var clips: [(depth: Int, area: CGRect)] = []
+    var scrollAncestors: [RunnerElement] = []
 
     for element in try await ask(.read).elements {
       if let depth = skipped {
@@ -102,19 +107,19 @@ extension ExtensionPage {
         skipped = nil
       }
 
-      clips.removeAll { $0.depth >= element.depth }
+      scrollAncestors.removeAll { $0.depth >= element.depth }
 
       if ["ScrollBar", "ValueIndicator"].contains(element.role) {
         skipped = element.depth
         continue
       }
 
-      let frame = CGRect(x: element.x, y: element.y, width: element.width, height: element.height)
-      let clip = clips.last?.area ?? .infinite
+      let visibleFrame = scrollAncestors.reduce(element.frame.intersection(CGRect(origin: .zero, size: view.bounds.size))) {
+        $0.intersection($1.frame)
+      }
+      kept.append(Listed(element: element, scrollAncestors: scrollAncestors, visibleFrame: visibleFrame))
 
-      kept.append((element, !element.isFloating && (frame.isEmpty || !clip.intersects(frame))))
-
-      if element.role == "ScrollArea" { clips.append((element.depth, frame.intersection(clip))) }
+      if element.role == "ScrollArea" { scrollAncestors.append(element) }
     }
 
     return kept
@@ -308,24 +313,24 @@ extension ExtensionPage {
 
   /// Clicks what `input` names by ref, at its middle once it is in view, or by coordinate.
   private func click(_ input: JSONValue, clicks: Int, isRight: Bool) async throws -> String {
-    let target: RunnerElement?
+    let target: Listed?
     let spot: CGPoint
 
     if input["ref"].map({ $0 != .null }) == true {
-      let element = try await reveal(LivePage.ref(input["ref"]))
+      let entry = try await reveal(LivePage.ref(input["ref"]))
 
-      target = element
-      spot = CGPoint(x: element.x + element.width / 2, y: element.y + element.height / 2)
+      target = entry
+      spot = entry.element.isFloating ? .zero : CGPoint(x: entry.visibleFrame.midX, y: entry.visibleFrame.midY)
     } else {
       spot = try LivePage.point(input["coordinate"])
       // The deepest element under the point is the last one listed that holds it.
-      target = try await listed().last { !$0.isOffscreen && !$0.element.isFloating && CGRect(x: $0.element.x, y: $0.element.y, width: $0.element.width, height: $0.element.height).contains(spot) }?.element
+      target = try await listed().last { !$0.element.isFloating && $0.visibleFrame.contains(spot) }
     }
 
-    let name = target.map { Self.line(($0, false), indent: 0) } ?? "(\(Int(spot.x)), \(Int(spot.y)))"
+    let name = target.map { Self.line($0, indent: 0) } ?? "(\(Int(spot.x)), \(Int(spot.y)))"
 
     // A sheet, popover or menu has no place in the tab's points, and an open menu tracks the mouse itself, so their elements are pressed.
-    if let target, target.isFloating {
+    if let target = target?.element, target.isFloating {
       guard !isRight, clicks == 1 else { throw ToolFailure("ref \(target.ref) is in a sheet, popover or menu, where only a left_click reaches it.") }
 
       try await ask(.press(ref: target.ref))
@@ -336,26 +341,28 @@ extension ExtensionPage {
     return "\(isRight ? "Right-clicked" : ["Clicked", "Double-clicked", "Triple-clicked"][clicks - 1]) \(name)."
   }
 
-  /// Scrolls the area around an element until the element is inside it, and returns the element where it is then.
-  private func reveal(_ ref: Int) async throws -> RunnerElement {
-    let all = try await ask(.read).elements
-    guard let index = all.firstIndex(where: { $0.ref == ref }) else { throw ToolFailure("No element has ref \(ref); read the tab again.") }
+  /// Scrolls the element's own scroll areas, from the innermost out.
+  private func reveal(_ ref: Int) async throws -> Listed {
+    guard var entry = try await listed().first(where: { $0.element.ref == ref }) else { throw ToolFailure("No element has ref \(ref); read the tab again.") }
 
-    let element = all[index]
-    guard !element.isFloating, let area = all[..<index].last(where: { $0.role == "ScrollArea" && $0.depth < element.depth }) else { return element }
+    for ancestor in entry.scrollAncestors.reversed() where entry.isOffscreen {
+      guard let area = entry.scrollAncestors.first(where: { $0.ref == ancestor.ref }) else { continue }
 
-    let above = element.y - area.y
-    let below = (element.y + element.height) - (area.y + area.height)
-    let before = element.x - area.x
-    let after = (element.x + element.width) - (area.x + area.width)
-    let deltaY = above < 0 ? above : max(below, 0)
-    let deltaX = before < 0 ? before : max(after, 0)
-    guard deltaX != 0 || deltaY != 0 else { return element }
+      let frame = entry.element.frame
+      let deltaX = frame.minX < area.frame.minX ? frame.minX - area.frame.minX : max(frame.maxX - area.frame.maxX, 0)
+      let deltaY = frame.minY < area.frame.minY ? frame.minY - area.frame.minY : max(frame.maxY - area.frame.maxY, 0)
 
-    try await ask(.scroll(x: area.x + area.width / 2, y: area.y + area.height / 2, deltaX: deltaX, deltaY: deltaY))
-    guard let moved = try await ask(.read).elements.first(where: { $0.ref == ref }) else { throw ToolFailure("ref \(ref) went away while it was scrolled into view.") }
+      if deltaX == 0, deltaY == 0 { continue }
 
-    return moved
+      try await ask(.scrollArea(ref: area.ref, deltaX: deltaX, deltaY: deltaY))
+      guard let moved = try await listed().first(where: { $0.element.ref == ref }) else { throw ToolFailure("ref \(ref) went away while it was scrolled into view.") }
+
+      entry = moved
+    }
+
+    guard !entry.isOffscreen else { throw ToolFailure("ref \(ref) is still outside the visible tab.") }
+
+    return entry
   }
 
   /// Scrolls what is under a point, or under the tab's middle, by wheel ticks of 100 points.
@@ -370,4 +377,8 @@ extension ExtensionPage {
 
     return moved ? "Scrolled." : "Nothing scrolled; that edge is already reached, or nothing scrolls there."
   }
+}
+
+private extension RunnerElement {
+  var frame: CGRect { CGRect(x: x, y: y, width: width, height: height) }
 }

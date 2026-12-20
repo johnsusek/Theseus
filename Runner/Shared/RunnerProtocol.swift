@@ -92,6 +92,7 @@ enum RunnerAction: Codable, Sendable {
   case drag(fromX: Double, fromY: Double, toX: Double, toY: Double)
   case keys([RunnerKey])
   case scroll(x: Double, y: Double, deltaX: Double, deltaY: Double)
+  case scrollArea(ref: Int, deltaX: Double, deltaY: Double)
   case picture
   /// Reads the focused selection and checks editability for Cut.
   case copySelection(cut: Bool)
