@@ -415,8 +415,9 @@ final class Viewer: NSObject {
         log.error("Could not read \(item.address, privacy: .public): \(error.localizedDescription, privacy: .public)")
       }
 
+      // Revealed rather than opened, because opening a package such as an app launches it.
       if isFolder {
-        NSWorkspace.shared.open(URL(filePath: item.address))
+        NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: item.address)])
         return
       }
     }

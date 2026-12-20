@@ -22,7 +22,10 @@ enum ViewerLink {
       var isDirectory: ObjCBool = false
       guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return missing(url) }
 
-      if externally || isDirectory.boolValue {
+      // Revealed rather than opened, because opening a package such as an app launches it.
+      if isDirectory.boolValue {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+      } else if externally {
         NSWorkspace.shared.open(url)
       } else {
         show(.file(url, place: place))
