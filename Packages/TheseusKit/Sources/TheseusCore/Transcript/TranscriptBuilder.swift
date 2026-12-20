@@ -38,8 +38,8 @@ public struct TranscriptBuilder {
   }
   /// Next-step cards the user closed, which show as an earlier turn's question row.
   public var dismissed: Set<String> = [] { didSet { cache = [:] } }
-  public var calendar = Calendar.current
-  public var locale = Locale.current { didSet { tail?.groups = nil } }
+  public let calendar: Calendar
+  public let locale: Locale
 
   private var cache: [Int: CachedTurn] = [:]
   private var tail: Tail?
@@ -316,5 +316,8 @@ public struct TranscriptBuilder {
       && cached.built.linked.allSatisfy { !context.files.touched.contains($0) }
   }
 
-  public init() {}
+  public init(calendar: Calendar = .current, locale: Locale = .current) {
+    self.calendar = calendar
+    self.locale = locale
+  }
 }

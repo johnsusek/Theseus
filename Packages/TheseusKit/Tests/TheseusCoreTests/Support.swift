@@ -48,12 +48,9 @@ func finished(milliseconds: Int = 112_000) -> JSONValue {
 
 /// A builder whose dates and numbers read the same on every machine.
 func makeBuilder() -> TranscriptBuilder {
-  var builder = TranscriptBuilder()
   var calendar = Calendar(identifier: .gregorian)
   calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
-  builder.calendar = calendar
-  builder.locale = Locale(identifier: "en_US")
-  return builder
+  return TranscriptBuilder(calendar: calendar, locale: Locale(identifier: "en_US"))
 }
 
 extension TranscriptElement {
