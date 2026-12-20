@@ -23,6 +23,36 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   }
 }
 
+@MainActor
+final class ViewMenuDelegate: NSObject, NSMenuDelegate {
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    for item in menu.items where item.action == #selector(ProjectWindowController.showExtensionList(_:)) {
+      menu.removeItem(item)
+    }
+
+    let host = [NSApp.keyWindow, NSApp.mainWindow].lazy.compactMap { $0?.windowController as? ProjectWindowController }.first
+    guard let host, let lists = host.split.container?.visibleExtensionLists,
+          let anchor = menu.items.firstIndex(where: { $0.action == #selector(ProjectSplitController.showSidebarKind(_:)) && $0.tag == SidebarKind.skills.tag }) else { return }
+
+    for (index, list) in lists.enumerated() {
+      let item = NSMenuItem(title: list.title, action: #selector(ProjectWindowController.showExtensionList(_:)), keyEquivalent: "")
+      item.target = host
+      item.representedObject = list.address
+      item.state = host.split.shows(.extensionList(list.address)) ? .on : .off
+      menu.insertItem(item, at: anchor + index + 1)
+    }
+  }
+}
+
+extension ProjectWindowController {
+  @objc func showExtensionList(_ sender: NSMenuItem) {
+    guard let address = sender.representedObject as? MountAddress,
+          split.container?.visibleExtensionLists.contains(where: { $0.address == address }) == true else { return }
+
+    split.showSidebar(.extensionList(address))
+  }
+}
+
 /// The conversation the menu bar acts on. With a popover open the key window is the popover's, and the conversation is the main window.
 /// An inactive app has neither, and accessibility clients still open its menus, so the frontmost conversation answers.
 @MainActor
@@ -34,7 +64,7 @@ func frontConversation() -> ConversationController? {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, viewMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
   let session = NSMenu(title: String(localized: .menuConversation))
@@ -184,7 +214,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.menuViewCustomizeToolbar, #selector(NSWindow.runToolbarCustomizationPalette(_:))),
       .separator(),
       item(.menuViewEnterFullScreen, #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
-    ]),
+    ], delegate: viewMenus),
     menu(.menuViewer, [
       item(.menuViewerOpenLocation, #selector(Viewer.openViewerLocation(_:)), "l"),
       item(.menuViewerNewTab, #selector(Viewer.newViewerTab(_:)), "t"),
@@ -312,9 +342,10 @@ private func sessionSubmenu(_ title: LocalizedStringResource, _ kind: SessionMen
 }
 
 @MainActor
-private func menu(_ title: LocalizedStringResource, _ items: [NSMenuItem]) -> NSMenuItem {
+private func menu(_ title: LocalizedStringResource, _ items: [NSMenuItem], delegate: (any NSMenuDelegate)? = nil) -> NSMenuItem {
   let menu = NSMenu(title: String(localized: title))
   menu.items = items
+  menu.delegate = delegate
   return submenu(menu)
 }
 

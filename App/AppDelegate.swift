@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var quick: ProjectWindowController?
   var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
+  private let viewMenus = ViewMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private let bookmarkMenus = BookmarksMenuDelegate()
   private(set) lazy var settings = SettingsWindowController(app: self)
@@ -82,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
     bookmarkMenus.app = self
-    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
+    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
     NotificationCenter.default.addObserver(self, selector: #selector(showMenuBarShortcuts(_:)), name: NSMenu.didBeginTrackingNotification, object: nil)
   }
 

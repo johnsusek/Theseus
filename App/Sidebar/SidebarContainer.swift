@@ -198,6 +198,11 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     return visible.isEmpty ? [.sessions] : visible
   }
 
+  var visibleExtensionLists: [ExtensionListEntry] {
+    let hidden = SidebarSettings.shared.hiddenLists
+    return listEntries().filter { !hidden.contains(SidebarKind.extensionList($0.address).key) }
+  }
+
   /// Keeps the picker to the window's lists that are not hidden, and leaves a list once it is hidden. A shown extension list whose
   /// extension has not loaded yet keeps its page and waits for its segment.
   private func followLists() {

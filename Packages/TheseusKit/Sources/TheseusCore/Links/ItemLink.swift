@@ -34,6 +34,8 @@ public struct ItemLink: Codable, Equatable, Sendable {
   /// A file's link, titled with its name.
   public static func file(_ url: URL, project: URL) -> ItemLink { ItemLink(.file, project: project, key: url.path, title: url.lastPathComponent) }
 
+  public static func artifact(_ folder: URL, project: URL, title: String) -> ItemLink { ItemLink(.artifact, project: project, key: folder.path, title: title) }
+
   private static func bookmark(_ path: String) -> Data? {
     do {
       return try URL(filePath: path).bookmarkData()

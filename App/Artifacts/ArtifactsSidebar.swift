@@ -49,7 +49,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
   @objc private func pinsChanged() { relist() }
 
-  private func link(_ artifact: LocalArtifact) -> ItemLink { ItemLink(.artifact, project: project, key: artifact.folder.path, title: artifact.manifest.name) }
+  private func link(_ artifact: LocalArtifact) -> ItemLink { .artifact(artifact.folder, project: project, title: artifact.manifest.name) }
 
   var selectedLinks: [ItemLink] { outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? ArtifactRow).map { link($0.artifact) } } }
 
@@ -58,7 +58,9 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
     guard let artifact = (outline.item(atRow: outline.clickedRow) as? ArtifactRow)?.artifact else { return }
 
-    let show = NSMenuItem(title: String(localized: .artifactMenuShowFolder), action: #selector(showFolder(_:)), keyEquivalent: "")
+    let host = view.window?.windowController as? ProjectWindowController
+    let title = host?.files?.holds(artifact.folder) == true ? String(localized: .artifactMenuShowFolder) : String(localized: .changesReveal)
+    let show = NSMenuItem(title: title, action: #selector(showFolder(_:)), keyEquivalent: "")
     show.target = self
     show.representedObject = artifact.folder
     menu.items = linkMenuItems([link(artifact)]) + [.separator(), show]
@@ -66,7 +68,12 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
   @objc private func showFolder(_ sender: NSMenuItem) {
     guard let folder = sender.representedObject as? URL else { return }
-    (view.window?.windowController as? ProjectWindowController)?.revealInSidebar(folder)
+
+    if let host = view.window?.windowController as? ProjectWindowController, host.files?.holds(folder) == true {
+      host.revealInSidebar(folder)
+    } else {
+      NSWorkspace.shared.activateFileViewerSelecting([folder])
+    }
   }
 
   @available(*, unavailable)
