@@ -240,10 +240,22 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     discard(session)
     display.session = nil
-    worktree = worktree == nil ? "theseus-" + UUID().uuidString.prefix(8).lowercased() : nil
+    worktree = worktree == nil ? Self.worktreeName() : nil
     content.prompt.bar.usesWorktree = worktree != nil
     start()
   }
+
+  /// Starts the blank conversation's process over on `ref`, or on Claude when nil. Discarding the old process removes its worktree,
+  /// so the new one gets a worktree of its own.
+  func switchProvider(to ref: CustomModelRef?) {
+    customModel = ref
+
+    if worktree != nil { worktree = Self.worktreeName() }
+
+    start()
+  }
+
+  private static func worktreeName() -> String { "theseus-" + UUID().uuidString.prefix(8).lowercased() }
 
   /// A process that exited before its first prompt left nothing to resume, so it starts over like a failed start.
   func prepareSessionForSend() -> Task<Session, any Error>? {

@@ -45,16 +45,14 @@ extension ConversationController {
       content.prompt.consumePrefix(length)
       guard ref != current else { return refresh() }
 
-      customModel = ref
-      start()
+      switchProvider(to: ref)
     } else if current != nil {
       content.prompt.consumePrefix(length)
       SessionSettings.lastChosen.model = code.model
 
       if let effort = code.effort { SessionSettings.lastChosen.effort = effort }
 
-      customModel = nil
-      start()
+      switchProvider(to: nil)
     } else {
       pick(code)
       content.prompt.consumePrefix(length)
@@ -220,8 +218,7 @@ extension ConversationController {
       guard canSwitchProvider else { return }
 
       SessionSettings.lastChosen.model = value
-      customModel = nil
-      return start()
+      return switchProvider(to: nil)
     }
 
     change(String(localized: .conversationModelFailed)) { $0.model = value } with: { try await $0.setModel(value) }
@@ -231,8 +228,7 @@ extension ConversationController {
   @objc func pickCustomModel(_ sender: NSMenuItem) {
     guard let picked = sender.representedObject as? CustomModelRef, canSwitchProvider, picked != session?.customModel else { return }
 
-    customModel = picked
-    start()
+    switchProvider(to: picked)
   }
 
   @objc func pickEffort(_ sender: NSMenuItem) {
