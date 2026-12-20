@@ -65,12 +65,14 @@ final class ExtensionLoader {
     return runner
   }
 
-  /// The address of an artifact's tab or list. The first tab is named by an empty mount, which is how the Artifacts list opens it, so
+  /// The address of an artifact's Viewer tab. The first tab is named by an empty mount, which is how the Artifacts list opens it, so
   /// the artifact opening it by id lands in the same tab.
   func address(of folder: URL, mount: String) -> MountAddress {
     let first = extensions[folder.standardizedFileURL.path]?.contents?.tabs.first?.id
     return MountAddress(artifact: LocalArtifact.id(for: folder), mount: mount == first ? "" : mount)
   }
+
+  func address(of folder: URL, list: String) -> MountAddress { MountAddress(artifact: LocalArtifact.id(for: folder), mount: list) }
 
   /// The folder an address names, nil when no artifact Theseus knows has its id.
   func folder(for address: MountAddress) -> URL? { extensions.values.first { $0.id == address.artifact }?.folder ?? localArtifacts.folder(id: address.artifact) }
@@ -538,7 +540,7 @@ final class ExtensionLoader {
 
       let name = name(of: folder)
 
-      return lists.map { ExtensionListEntry(title: $0.title, systemImage: $0.systemImage, artifactName: name, folder: folder, address: address(of: folder, mount: $0.id)) }
+      return lists.map { ExtensionListEntry(title: $0.title, systemImage: $0.systemImage, artifactName: name, folder: folder, address: address(of: folder, list: $0.id)) }
     }
   }
 

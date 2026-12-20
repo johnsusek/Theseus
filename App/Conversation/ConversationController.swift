@@ -774,7 +774,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     return try await loader.withSettled(loaded) { errors in
       guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
 
-      if contents.tabs.isEmpty, let first = contents.lists.first { host.split.showSidebar(.extensionList(loader.address(of: loaded.folder, mount: first.id))) }
+      if contents.tabs.isEmpty, let first = contents.lists.first { host.split.showSidebar(.extensionList(loader.address(of: loaded.folder, list: first.id))) }
 
       return (loaded, errors)
     }

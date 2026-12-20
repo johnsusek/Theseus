@@ -207,7 +207,7 @@ extension ExtensionLoader {
     case .showList(let id):
       guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The artifact has no sidebar list with the id \(id).") }
 
-      window.split.showSidebar(.extensionList(address(of: loaded.folder, mount: id)))
+      window.split.showSidebar(.extensionList(address(of: loaded.folder, list: id)))
     case .fetch(let call):
       let response = try await fetcher(for: loaded.folder).fetch(call.url, method: call.method, headers: call.headers, body: call.body)
 

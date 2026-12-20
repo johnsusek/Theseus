@@ -114,7 +114,7 @@ enum HostTools {
           return "- ViewerTab \"\(tab.title.isEmpty ? loaded.name : tab.title)\" at \(address.absoluteString)\(page.map { ", open as tab \($0.id)" } ?? "")"
         }
         let listLines = contents.lists.map { list in
-          let page = conversation.host.split.container?.extensionLists.page(for: loader.address(of: loaded.folder, mount: list.id))
+          let page = conversation.host.split.container?.extensionLists.page(for: loader.address(of: loaded.folder, list: list.id))
 
           return "- SidebarList \"\(list.title)\"\(page.map { ", open as tab \($0.id)" } ?? ", not shown yet")"
         }
