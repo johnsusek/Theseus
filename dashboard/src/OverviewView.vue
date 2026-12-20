@@ -4,7 +4,8 @@ import comparison from "../.generated/comparison.md?raw";
 import { markdown } from "./markdown";
 import StatusTabs from "./StatusTabs.vue";
 
-let supportPattern = /^\|[^|]*\|\s*!\[[^\]]*\]\[(\w+)\]/;
+// Cells hold escaped pipes (`\|`), so a cell boundary is a pipe without a backslash before it.
+let supportPattern = /^\|(?:[^|\\]|\\.)*\|\s*!\[[^\]]*\]\[(\w+)\]/;
 let legendPattern = /^!\[.*$/m;
 let legend = comparison.match(legendPattern)?.[0] ?? "";
 let [intro, body] = comparison.split(legend);
@@ -24,7 +25,7 @@ let tabs = legend.split(" · ").map((part) => {
 let sections = body.split(/^(?=## )/m);
 let featureRows = body.split("\n").filter((line) => supportPattern.test(line));
 let plan = ref("");
-let planOf = (line: string) => line.split("|")[4]?.trim() ?? "";
+let planOf = (line: string) => line.split(/(?<!\\)\|/)[4]?.trim() ?? "";
 let planTabs = ["Yes", "No", "Undecided"].map((label) => ({
   status: label,
   label,

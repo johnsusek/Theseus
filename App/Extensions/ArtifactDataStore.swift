@@ -39,8 +39,16 @@ actor ArtifactDataStore {
     var updated = snapshot
     var failure: String?
 
+    let aliases = ArtifactRoutes.aliases(of: name, among: snapshot.files.keys, in: folder)
+
+    // A name that differs only in case is the same file, so it neither counts twice nor stays listed beside the new name.
+    for alias in aliases {
+      updated.files[alias] = nil
+      updated.failures[alias] = nil
+    }
+
     do {
-      let others = snapshot.files.reduce(0) { total, entry in total + (entry.key == name ? 0 : entry.value.count) }
+      let others = updated.files.reduce(0) { total, entry in total + (entry.key == name ? 0 : entry.value.count) }
       guard data.count <= fileLimit else { throw ToolFailure("it is larger than 1 MB") }
       guard others + data.count <= folderLimit else { throw ToolFailure("the artifact's data files would pass 10 MB") }
 

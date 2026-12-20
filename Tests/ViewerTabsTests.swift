@@ -102,6 +102,25 @@ import Testing
     #expect(tabs.closed == ["b"])
   }
 
+  @Test func closedTabsListEachTabOnceAndOnlyTheLatest() {
+    var tabs = ViewerTabs()
+
+    tabs.open(tab("a"))
+    tabs.close("a")
+    tabs.group.open(tab("a"))
+    tabs.close("a")
+    #expect(tabs.closed == ["a"])
+
+    for index in 0...ViewerTabs.closedLimit {
+      tabs.open(tab("\(index)"))
+      tabs.close("\(index)")
+    }
+
+    #expect(tabs.closed.count == ViewerTabs.closedLimit)
+    #expect(tabs.closed.last == "\(ViewerTabs.closedLimit)")
+    #expect(!tabs.closed.contains("a"))
+  }
+
   @Test func aDiscardedTabIsNotClosed() {
     var tabs = ViewerTabs()
 

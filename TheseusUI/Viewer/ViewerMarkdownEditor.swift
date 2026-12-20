@@ -23,7 +23,8 @@ final class ViewerMarkdownEditor: NSView, ViewerEditorView {
 
     var body: some View {
       let text = Binding(get: { document.text }, set: { text in
-        guard text != document.text else { return }
+        // Compared as bytes, as the draft does, so an edit that only changes Unicode normalization still reaches it.
+        guard !text.utf8.elementsEqual(document.text.utf8) else { return }
 
         document.text = text
         onEdit(text)

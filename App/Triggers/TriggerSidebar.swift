@@ -144,6 +144,11 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
       outline.reloadData()
     }
 
+    let paths = Set(items.map(\.path))
+    let runIds = Set(items.flatMap { $0.runs.prefix(20).map(\.id) })
+    triggerRows = triggerRows.filter { paths.contains($0.key) }
+    runRows = runRows.filter { runIds.contains($0.key) }
+
     for row in triggerRowsShown where expanded.contains(row.item.path) { outline.expandItem(row) }
 
     isReloading = false

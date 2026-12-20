@@ -309,8 +309,8 @@ public final class Workspace {
   }
 
   /// Files a conversation whose last reply came from a model that is not Claude, such as one `claude` ran in a terminal against
-  /// LM Studio, under the one server whose cached list has that model. With no such server, or several, it does not resume, since
-  /// Claude would take over another model's history.
+  /// LM Studio, under the one server whose cached list has that model. With several such servers it does not resume. With none it
+  /// resumes on Claude, since a gateway alias or Bedrock ARN names a Claude model without saying so.
   private func matchCustomModel(_ session: Session) throws {
     let reply = session.transcript.messages.last { message in
       guard case .assistant(let reply) = message.kind else { return false }
@@ -324,7 +324,7 @@ public final class Workspace {
 
     let servers = try modelServers.servers().filter { try modelServers.cachedModels(of: $0.id)?.contains { $0.id == modelId } == true }
     guard servers.count < 2 else { throw CustomModelLaunch.Failure.modelAmbiguous(modelId) }
-    guard let server = servers.first else { throw CustomModelLaunch.Failure.modelUnmatched(modelId) }
+    guard let server = servers.first else { return }
 
     let ref = CustomModelRef(serverId: server.id, modelId: modelId)
     try updateRecord(session.id) { $0.customModel = ref }
@@ -766,7 +766,7 @@ public final class Workspace {
     options.agentProgressSummaries = true
 
     if let custom = session.customModel {
-      guard let server = try modelServers.servers().first(where: { $0.id == custom.serverId }) else { throw CustomModelLaunch.Failure.serverMissing(custom) }
+      guard let server = try modelServers.server(custom.serverId) else { throw CustomModelLaunch.Failure.serverMissing(custom) }
 
       let model = try modelServers.cachedModels(of: server.id)?.first { $0.id == custom.modelId }
       try CustomModelLaunch.apply(to: &options, server: server, model: model, modelId: custom.modelId, apiKey: ModelServerStore.apiKey(for: server.id))
@@ -970,8 +970,6 @@ public final class Workspace {
       return nil
     }
   }
-
-
 
   /// Adds the sessions whose transcripts appeared since the last scan with no process registered for them, such as a short `claude -p`
   /// run that came and went between two reads. Only a project folder whose date moved, as it does when it gains a file, is listed.

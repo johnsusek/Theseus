@@ -486,6 +486,7 @@ package final class ViewerFileView: NSView {
     watch?.cancel()
     watch = nil
     reloading?.cancel()
+    diffing?.cancel()
     quickLook.clear()
   }
 

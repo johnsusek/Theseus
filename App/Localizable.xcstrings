@@ -1618,6 +1618,17 @@
         }
       }
     },
+    "menu.conversation.stopSubagents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Subagents"
+          }
+        }
+      }
+    },
     "menu.conversation.unarchive": {
       "extractionState": "manual",
       "localizations": {
@@ -2960,6 +2971,28 @@
         }
       }
     },
+    "viewerState.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viewer State Is Unreadable"
+          }
+        }
+      }
+    },
+    "viewerState.unreadable.reopen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen Theseus after repairing the file."
+          }
+        }
+      }
+    },
     "request.skip": {
       "extractionState": "manual",
       "localizations": {
@@ -3957,6 +3990,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copy Reply"
+          }
+        }
+      }
+    },
+    "transcript.copyPrompt": {
+      "comment": "Context menu item on a prompt or notice in the transcript.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Prompt"
+          }
+        }
+      }
+    },
+    "transcript.elapsed": {
+      "comment": "Accessibility label of the clock that counts a running turn's time.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elapsed"
+          }
+        }
+      }
+    },
+    "transcript.missingImage": {
+      "comment": "Shown in place of a sent image whose file is gone.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing image: %(name)@"
           }
         }
       }
@@ -5083,6 +5152,28 @@
         }
       }
     },
+    "extension.runnersBusy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All artifact runners are in use"
+          }
+        }
+      }
+    },
+    "extension.runnersBusyDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch away from another artifact and select this tab or list again."
+          }
+        }
+      }
+    },
     "extension.crashed.notice": {
       "extractionState": "manual",
       "localizations": {
@@ -5277,6 +5368,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "The Send Could Not Be Undone"
+          }
+        }
+      }
+    },
+    "app.send.dataUnreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app’s data couldn’t be read."
+          }
+        }
+      }
+    },
+    "app.edit.question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ connects to %(hosts)@, so what this edit puts in its code can leave this Mac."
+          }
+        }
+      }
+    },
+    "app.edit.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
           }
         }
       }
@@ -5871,17 +5995,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Set a context size for %(server)@ in Settings › Models."
-          }
-        }
-      }
-    },
-    "conversation.customModelUnmatched": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No server in Settings › Models lists %(model)@."
           }
         }
       }

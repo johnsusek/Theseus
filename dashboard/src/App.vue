@@ -13,9 +13,7 @@ function focusDashboard() {
 </script>
 
 <template>
-  <a class="skip-link" href="#dashboard-content" @click.prevent="focusDashboard"
-    >Skip to dashboard</a
-  >
+  <a class="skip-link" href="#dashboard-content" @click.prevent="focusDashboard">{{ strings.skipToDashboard }}</a>
   <header class="masthead">
     <div class="frame masthead-inner">
       <a href="#" class="brand">
@@ -25,9 +23,7 @@ function focusDashboard() {
       <nav class="navigation" aria-label="Dashboard">
         <a :href="dashboard.tracker">{{ strings.tracker }}</a>
       </nav>
-      <a class="repo-link" :href="dashboard.repository"
-        >GitHub <span aria-hidden="true">↗</span></a
-      >
+      <a class="repo-link" :href="dashboard.repository">{{ strings.github }} <span aria-hidden="true">↗</span></a>
     </div>
   </header>
 
@@ -36,8 +32,8 @@ function focusDashboard() {
 
     <footer v-if="!standalone" class="site-footer">
       <div class="download-links" aria-label="Downloads">
-        <a :href="artifact" download>Standalone HTML</a>
-        <a href="./comparison.md" download>Features Markdown</a>
+        <a :href="artifact" download>{{ strings.standaloneHtml }}</a>
+        <a href="./comparison.md" download>{{ strings.featuresMarkdown }}</a>
       </div>
     </footer>
   </main>

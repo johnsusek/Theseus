@@ -4,14 +4,10 @@ import ClaudeWorkspace
 import TheseusCore
 
 /// Return opens the selected session, or opens or closes the selected day. Esc leaves the history.
-final class HistoryOutlineView: NSOutlineView {
-  var onReturn: () -> Void = {}
+final class HistoryOutlineView: ReturnOutlineView {
   var onEscape: () -> Void = {}
 
   override func keyDown(with event: NSEvent) {
-    // Return and Enter.
-    if event.keyCode == 36 || event.keyCode == 76 { return onReturn() }
-
     if event.keyCode == 53 { return onEscape() }
 
     super.keyDown(with: event)

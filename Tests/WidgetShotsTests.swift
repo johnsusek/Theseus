@@ -6,8 +6,9 @@ import TheseusCore
 import WidgetViews
 
 /// Renders each widget at each size it supports, light and dark, from the sample snapshot into `build/widget-shots`, with a
-/// numbered contact sheet. The system's own vibrant and accented looks only show on a real desktop.
-@MainActor @Suite struct WidgetShotsTests {
+/// numbered contact sheet. The system's own vibrant and accented looks only show on a real desktop. It runs only when asked:
+/// `TEST_RUNNER_WIDGET_SHOTS=1 xcodebuild test ... -only-testing:TheseusTests/WidgetShotsTests`.
+@MainActor @Suite(.enabled(if: ProcessInfo.processInfo.environment["WIDGET_SHOTS"] != nil)) struct WidgetShotsTests {
   @Test func renderWidgets() throws {
     let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "build/widget-shots")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

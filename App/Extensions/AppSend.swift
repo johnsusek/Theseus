@@ -34,12 +34,12 @@ extension ExtensionLoader {
       return AppConvert.Material(name: url.lastPathComponent, text: contents)
     } + (text.isEmpty ? [] : [AppConvert.Material(name: "text", text: text)])
 
-    let snapshot = ArtifactRoutes.dataFiles(in: folder)
+    let snapshot = await Task.detached { ArtifactRoutes.dataFiles(in: folder) }.value
     let readFailures = snapshot.listingFailure.map { [$0] }
       ?? snapshot.failures.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
 
     if !readFailures.isEmpty {
-      let message = String(localized: "The app’s data couldn’t be read.")
+      let message = String(localized: .appSendDataUnreadable)
 
       if let sheetWindow = window.window {
         let alert = NSAlert()
@@ -72,7 +72,7 @@ extension ExtensionLoader {
     do {
       try await saveBatch(new, replacing: old, in: folder)
     } catch {
-      let files = ArtifactRoutes.dataFiles(in: folder).files
+      let files = await Task.detached { ArtifactRoutes.dataFiles(in: folder).files }.value
       if !new.contains(where: { files[$0.key] == $0.value }) { sends[folder.path] = nil }
 
       throw error
@@ -95,7 +95,7 @@ extension ExtensionLoader {
     let folder = folder.standardizedFileURL
     guard let sent = sends[folder.path] else { return }
 
-    let current = ArtifactRoutes.dataFiles(in: folder).files
+    let current = await Task.detached { ArtifactRoutes.dataFiles(in: folder).files }.value
     let pending = sent.new.filter { current[$0.key] != sent.old[$0.key] ?? nil }
     guard pending.allSatisfy({ current[$0.key] == $0.value }) else { throw ToolFailure(String(localized: .appSendChangedSince)) }
 

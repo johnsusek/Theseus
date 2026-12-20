@@ -67,6 +67,17 @@
         }
       }
     },
+    "app.import.noSwiftSources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app has no Swift source files."
+          }
+        }
+      }
+    },
     "app.import.unreadable": {
       "extractionState": "manual",
       "localizations": {
@@ -1053,6 +1064,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unread"
+          }
+        }
+      }
+    },
+    "transcript.codeReview": {
+      "comment": "Starts the summary row of a report on a code review's findings, followed by counts such as \"1 fixed, 5 skipped\".",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code review"
+          }
+        }
+      }
+    },
+    "transcript.compacted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversation compacted"
+          }
+        }
+      }
+    },
+    "transcript.compactedAutomatically": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversation compacted automatically"
+          }
+        }
+      }
+    },
+    "transcript.copyCommand": {
+      "comment": "Context menu item on a transcript row that copies the command it ran.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Command"
+          }
+        }
+      }
+    },
+    "transcript.copyPath": {
+      "comment": "Context menu item on a transcript row that copies the path of the file it acted on.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Path"
+          }
+        }
+      }
+    },
+    "transcript.messageFromSubagent": {
+      "comment": "Row for a subagent's hand-back, followed by the subagent's description.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message from subagent"
+          }
+        }
+      }
+    },
+    "transcript.moreLinesNotShown": {
+      "comment": "Note under a capped tool output; count is a formatted number.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(count)@ more lines not shown"
+          }
+        }
+      }
+    },
+    "transcript.pullRequest": {
+      "comment": "Notice for a pull request the CLI opened; reference reads like owner/repo#12.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pull request %(reference)@"
+          }
+        }
+      }
+    },
+    "transcript.ranACommand": {
+      "comment": "Row for a command the user ran from the prompt field.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ran a command"
+          }
+        }
+      }
+    },
+    "transcript.repliedInChat": {
+      "comment": "Note on a question row the user answered in the chat instead of the question card.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replied in chat"
+          }
+        }
+      }
+    },
+    "transcript.stopped": {
+      "comment": "Ends a turn's footer when the user interrupted the turn.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
           }
         }
       }

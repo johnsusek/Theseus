@@ -111,7 +111,8 @@ public final class ExtensionBuild {
     }
 
     isBuilding = false
-    verified = true
+    // A build that ends after the last observer left is not verified: the sources can change unwatched until the next observer.
+    verified = !observers.isEmpty
     announce()
     idleWaiters.forEach { $0.resume() }
     idleWaiters = []

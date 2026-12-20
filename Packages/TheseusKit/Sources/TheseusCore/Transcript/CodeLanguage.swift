@@ -18,7 +18,9 @@ public func codeLanguage(ofOutput text: String) -> String? {
     do {
       _ = try JSONSerialization.jsonObject(with: Data(trimmed.utf8))
       return "json"
-    } catch {}
+    } catch {
+      // Bracketed text that isn't JSON is an expected miss; the checks below read it.
+    }
   }
 
   if trimmed.hasPrefix("diff --git ") || trimmed.contains("\ndiff --git ") || (trimmed.contains("\n+++ ") && trimmed.contains("\n@@ -")) { return "diff" }

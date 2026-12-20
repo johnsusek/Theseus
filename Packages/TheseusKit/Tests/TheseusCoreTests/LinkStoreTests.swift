@@ -125,6 +125,24 @@ struct LinkStoreTests {
     #expect(LinkStore(directory: folder).bookmarks.map(\.key) == [renamed.path, deleted.path])
   }
 
+  @Test func leavesAnUnreadableFileAlone() throws {
+    defer { cleanUp() }
+
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let pinsFile = folder.appending(path: "pins.json")
+    let bookmarksFile = folder.appending(path: "bookmarks.json")
+    try Data("{broken".utf8).write(to: pinsFile)
+    try Data("[broken".utf8).write(to: bookmarksFile)
+    let store = LinkStore(directory: folder)
+    let link = ItemLink(.server, project: project, key: "dev", title: "dev")
+
+    #expect(throws: (any Error).self) { try store.togglePin([link]) }
+    #expect(throws: (any Error).self) { try store.toggleBookmark([link]) }
+    #expect(!store.isPinned(link))
+    #expect(try String(contentsOf: pinsFile, encoding: .utf8) == "{broken")
+    #expect(try String(contentsOf: bookmarksFile, encoding: .utf8) == "[broken")
+  }
+
   @Test func sectionsBookmarksFrontProjectFirst() {
     let link = { (project: String, key: String) in ItemLink(.task, project: URL(filePath: project), key: key, title: key) }
     let links = [link("/a/Zeta", "1"), link("/b/alpha", "2"), link("/c/Mid", "3"), link("/a/Zeta", "4")]

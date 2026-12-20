@@ -60,7 +60,7 @@ public enum AppImport {
     let retainedPaths = Set(retained.map { destination.appending(path: $0).standardizedFileURL.path })
 
     guard artifact.isNative, ExtensionSources.files(in: destination).contains(where: { retainedPaths.contains($0.path) }) else {
-      throw Refusal(String(localized: "The app has no Swift source files."))
+      throw Refusal(String(localized: .appImportNoSwiftSources))
     }
   }
 

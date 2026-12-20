@@ -85,6 +85,12 @@ extension ExtensionLoader {
     guard mirrors.contains(where: { $0 === mirror }), let window = mirror.window else { return }
 
     let snapshot = window.extensionSnapshot
+    let recipients = pool.busy.filter { runner, folder in
+      (slot == nil || runner.slot == slot) && runner.isConnected && mirror.sent[runner.slot] != snapshot
+        && Self.isInScope(folder, project: window.project) && grants(of: folder).allows(.conversations)
+    }
+    guard !recipients.isEmpty else { return }
+
     let encoded: Data
 
     do {
@@ -93,9 +99,7 @@ extension ExtensionLoader {
       return log.error("Window state for artifacts not encoded: \(error.localizedDescription, privacy: .public)")
     }
 
-    for (runner, folder) in pool.busy where (slot == nil || runner.slot == slot) && runner.isConnected && mirror.sent[runner.slot] != snapshot {
-      guard Self.isInScope(folder, project: window.project), grants(of: folder).allows(.conversations) else { continue }
-
+    for (runner, _) in recipients {
       runner.setWindow(id: mirror.id, snapshot: encoded)
       mirror.sent[runner.slot] = snapshot
     }

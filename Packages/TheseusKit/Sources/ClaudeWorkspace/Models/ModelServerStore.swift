@@ -42,9 +42,12 @@ public struct ModelServerStore: Sendable {
     try JSONEncoder().encode(models).write(to: cacheURL(serverId), options: .atomic)
   }
 
-  /// Whether `ref`'s model takes images: its cached entry's type, else its server's setting. False when the server is gone.
+  /// Nil when Settings has no server with that id.
+  public func server(_ id: UUID) throws -> ModelServer? { try servers().first { $0.id == id } }
+
+  /// Whether `ref`'s model takes images: its cached entry's type, else its server's setting.
   public func takesImages(_ ref: CustomModelRef) throws -> Bool {
-    guard let server = try servers().first(where: { $0.id == ref.serverId }) else { return false }
+    guard let server = try server(ref.serverId) else { throw CustomModelLaunch.Failure.serverMissing(ref) }
 
     return try cachedModels(of: server.id)?.first { $0.id == ref.modelId }?.images ?? server.images
   }

@@ -41,11 +41,14 @@ public enum FetchRules {
 
     let bytes = withUnsafeBytes(of: v6) { Array($0) }
 
-    // An IPv4 address mapped into IPv6 is judged as IPv4.
+    // An IPv4 address carried in IPv6 is judged as IPv4: mapped (::ffff:0:0/96), compatible (::/96, which holds :: and ::1), NAT64
+    // (64:ff9b::/96) and 6to4 (2002::/16). Local-use NAT64 (64:ff9b:1::/48) reaches only the local network's translator.
     if bytes[0..<10].allSatisfy({ $0 == 0 }), bytes[10] == 0xff, bytes[11] == 0xff { return isPublic(v4: Array(bytes[12..<16])) }
+    if bytes[0..<12].allSatisfy({ $0 == 0 }) { return isPublic(v4: Array(bytes[12..<16])) }
+    if bytes[0..<4] == [0, 0x64, 0xff, 0x9b], bytes[4..<12].allSatisfy({ $0 == 0 }) { return isPublic(v4: Array(bytes[12..<16])) }
+    if bytes[0..<6] == [0, 0x64, 0xff, 0x9b, 0, 1] { return false }
+    if bytes[0] == 0x20, bytes[1] == 0x02 { return isPublic(v4: Array(bytes[2..<6])) }
 
-    if bytes.allSatisfy({ $0 == 0 }) { return false }
-    if bytes[0..<15].allSatisfy({ $0 == 0 }), bytes[15] == 1 { return false }
     if bytes[0] & 0xfe == 0xfc { return false }
     if bytes[0] == 0xfe, bytes[1] & 0xc0 == 0x80 { return false }
     if bytes[0] == 0xff { return false }
@@ -181,8 +184,9 @@ struct FetchRequest: Sendable {
   }
 
   mutating func follow(_ target: URL, status: Int) {
+    // Any header an app sets can carry a credential, such as x-api-key, so another origin gets only the ones that describe the request.
     if url.host()?.lowercased() != target.host()?.lowercased() || (url.port ?? 443) != (target.port ?? 443) {
-      headers["authorization"] = nil
+      headers = headers.filter { ["accept", "accept-language", "content-language", "content-type", "content-encoding", "user-agent"].contains($0.key) }
     }
 
     if (status == 303 && method.uppercased() != "HEAD") || ([301, 302].contains(status) && method.uppercased() == "POST") {

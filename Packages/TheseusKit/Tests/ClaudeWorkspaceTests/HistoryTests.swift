@@ -65,6 +65,31 @@ struct HistoryTests {
     #expect(updated?.task("worker")?.messages.compactMap(\.uuid) == ["first", "second"])
   }
 
+  @Test func nestedAgentListedBeforeItsCallerWaitsForItsCall() throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString)")
+    let file = directory.appending(path: "session.jsonl")
+    let folder = directory.appending(path: "session/subagents")
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } }
+
+    let prompt: JSONValue = ["type": "user", "uuid": "first", "turnPosition": ["turnIndex": 1], "message": ["role": "user", "content": "Go"]]
+    try write([prompt, assistant("call", ["type": "tool_use", "id": "outer", "name": "Agent", "input": ["description": "Outer"]])], to: file)
+    try write([assistant("nested", ["type": "text", "text": "Inner work"])], to: folder.appending(path: "agent-a.jsonl"))
+    try Data(#"{"toolUseId":"inner"}"#.utf8).write(to: folder.appending(path: "agent-a.meta.json"))
+    try write([assistant("spawn", ["type": "tool_use", "id": "inner", "name": "Agent", "input": ["description": "Inner"]])], to: folder.appending(path: "agent-b.jsonl"))
+    try Data(#"{"toolUseId":"outer"}"#.utf8).write(to: folder.appending(path: "agent-b.meta.json"))
+
+    var reader = TranscriptHistoryReader()
+    let transcript = try #require(try reader.read(file, leavesLastTurnOpen: true, keepsAgentsActive: true))
+    #expect(transcript.turns.count == 1)
+    #expect(transcript.task("inner")?.messages.compactMap(\.uuid) == ["nested"])
+
+    let handle = try FileHandle(forWritingTo: folder.appending(path: "agent-a.jsonl"))
+    _ = try handle.seekToEnd()
+    try handle.write(contentsOf: Data([10]) + (try assistant("more", ["type": "text", "text": "Done"]).encoded()) + Data([10]))
+    try handle.close()
+    #expect(try reader.read(file, leavesLastTurnOpen: true, keepsAgentsActive: true)?.task("inner")?.messages.compactMap(\.uuid) == ["nested", "more"])
+  }
+
   @Test func readsForkHistoryThroughItsMessage() throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: "claude-history-\(UUID().uuidString)")
     let file = directory.appending(path: "session.jsonl")

@@ -29,6 +29,25 @@ struct ViewerFileDraftTests {
     }
   }
 
+  @Test func followsEachEditAndSaveInItsDirtyState() throws {
+    try withFolder { folder in
+      let file = folder.appending(path: "notes.md")
+      try Data("caf\u{E9}".utf8).write(to: file)
+      let draft = try ViewerFileDraft(contentsOf: file)
+
+      draft.text = "cafe\u{301}"
+      #expect(draft.isDirty)
+      draft.text = "caf\u{E9}"
+      #expect(!draft.isDirty)
+      draft.text = "tea"
+      #expect(draft.isDirty)
+      try draft.save()
+      #expect(!draft.isDirty)
+      draft.revert()
+      #expect(!draft.isDirty)
+    }
+  }
+
   @Test func recognizesExtensionlessTextAndRejectsBinaryOrMalformedFiles() throws {
     try withFolder { folder in
       let text = folder.appending(path: "Makefile")

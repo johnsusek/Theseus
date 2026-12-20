@@ -222,13 +222,7 @@ final class TranscriptView: NSView {
       ViewAttachment(size: size) { [unowned self] in
         ThumbnailView(thumbnail, size: size) { [unowned self] in
           // Every image the main thread's tool calls returned, in order, so Quick Look's arrow keys step through them. Ids match the rows'.
-          let images = input.transcript.turns.flatMap(\.toolCallIds).flatMap { callId in
-            (input.transcript.toolCall(callId)?.result ?? []).enumerated().compactMap { index, block in
-              guard case .image(.base64(let data, _)) = block else { return nil as Thumbnail? }
-
-              return Thumbnail(id: "\(callId)/\(index)", data: data)
-            }
-          }
+          let images = input.transcript.turns.flatMap(\.toolCallIds).flatMap { callId in thumbnails(input.transcript.toolCall(callId)?.result ?? [], id: callId) }
           let shown = images.contains(thumbnail) ? images : [thumbnail]
           textView.quickLook(shown.map { ImagePreview($0) }, at: shown.firstIndex(of: thumbnail) ?? 0)
         }
@@ -852,9 +846,9 @@ final class TranscriptView: NSView {
     let element = text.element(at: offset)
 
     switch element?.kind {
-    case .prompt(let text, _, _, let sent, _): source = CopySource(title: "Copy Prompt", text: sent ?? text)
-    case .notice(_, _, let text, _) where !text.isEmpty: source = CopySource(title: "Copy Prompt", text: text)
-    case .reply(let text): source = CopySource(title: "Copy Reply", text: element?.source ?? text)
+    case .prompt(let text, _, _, let sent, _): source = CopySource(title: String(localized: .transcriptCopyPrompt), text: sent ?? text)
+    case .notice(_, _, let text, _) where !text.isEmpty: source = CopySource(title: String(localized: .transcriptCopyPrompt), text: text)
+    case .reply(let text): source = CopySource(title: String(localized: .transcriptCopyReply), text: element?.source ?? text)
     case .tool(let row):
       source = row.copy
       file = row.file

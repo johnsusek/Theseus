@@ -65,7 +65,8 @@ final class ExtensionRunner {
       try await starting?.value
     }
 
-    guard let connection else { throw ToolFailure("The artifact's runner is not running.") }
+    // The start succeeded, so no connection means the pool stopped the runner since, which is no fault of the build.
+    guard let connection else { throw CancellationError() }
 
     let files = try await prepare()
     guard self.connection === connection else { throw CancellationError() }
@@ -107,8 +108,12 @@ final class ExtensionRunner {
       proxy.act(scene: scene.id, action: encoded, reply: reply)
     }
 
+    // A read of a large scene or a picture of a large tab stays well under this.
+    guard data.count <= 32 << 20 else { throw ToolFailure("The runner's reply is larger than 32 MB.") }
+
+    // The copied text is at most 64 KB, which JSON escaping can grow several times over.
     if case .copySelection = action, data.count > RunnerContents.replyLimit * 2 {
-      throw ToolFailure("The clipboard reply is larger than 64 KB.")
+      throw ToolFailure("The clipboard reply is larger than 512 KB.")
     }
 
     return try JSONDecoder().decode(RunnerAnswer.self, from: data)

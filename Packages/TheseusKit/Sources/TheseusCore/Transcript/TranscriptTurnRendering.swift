@@ -6,6 +6,8 @@ import Foundation
 /// An earlier turn's `wrap_up` leaves its question as a row.
 private let wrapUpToolNames: Set = [wrapUpToolName, "mcp__ccd_turn__wrap_up"]
 private let unshownToolNames = wrapUpToolNames.union([planToolName])
+/// The Local Network notice's link, which opens System Settings at that privacy pane.
+public let localNetworkSettingsLink = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
 
 /// The turn's last `wrap_up` call, read as its recap, question and reply buttons.
 public func nextStep(of turn: Turn, in transcript: Transcript) -> NextStep? {
@@ -15,6 +17,15 @@ public func nextStep(of turn: Turn, in transcript: Transcript) -> NextStep? {
   }.first
 
   return wrapUp.map { NextStep(input: $0.input) }
+}
+
+/// The images among a prompt's or a result's blocks, with the ids their rows use.
+public func thumbnails(_ blocks: [ContentBlock], id: String) -> [Thumbnail] {
+  blocks.enumerated().compactMap { index, block in
+    guard case .image(.base64(let data, _)) = block else { return nil }
+
+    return Thumbnail(id: "\(id)/\(index)", data: data)
+  }
 }
 
 extension TranscriptBuilder {
@@ -139,6 +150,9 @@ extension TranscriptBuilder {
     return blocks(entries(turnId: "tail", items: [], streaming: streaming, limits: [], blocked: [], context: context), context: context).elements
   }
 
+  /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude. A slash
+  /// command reads as typed, and what a local one printed as a notice. A prompt sent with attached files has their `paths` on its
+  /// first line, and shows the files and the text after that line.
   func promptKind(_ prompt: String, images: [Thumbnail], paths: [String], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
@@ -152,10 +166,7 @@ extension TranscriptBuilder {
       return .notice(symbol: "terminal", text: oneLine(output, limit: 120), source: output)
     }
 
-    if let name = prompt.firstMatch(of: /<command-name>([^<]*)<\/command-name>/) {
-      let arguments = prompt.firstMatch(of: /<command-args>([\s\S]*?)<\/command-args>/).map { String($0.1) } ?? ""
-      prompt = [String(name.1), arguments].filter { !$0.isEmpty }.joined(separator: " ")
-    }
+    if let command = prompt.slashCommand { prompt = command }
 
     guard !prompt.allSatisfy(\.isWhitespace) || !images.isEmpty else { return nil }
 
@@ -212,7 +223,7 @@ extension TranscriptBuilder {
     case "pr-link":
       guard let number = line["prNumber"]?.int, let repository = line["prRepository"]?.string, let link = line["prUrl"]?.string.flatMap(URL.init(string:)) else { return nil }
 
-      return ("arrow.triangle.pull", "Pull request \(repository)#\(number)", link.absoluteString, link)
+      return ("arrow.triangle.pull", String(localized: .transcriptPullRequest(reference: "\(repository)#\(number)")), link.absoluteString, link)
     case "model_fallback", "model_consent_fallback", "model_refusal_fallback":
       guard let text = line["content"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
 
@@ -250,7 +261,7 @@ extension TranscriptBuilder {
         guard !text.allSatisfy(\.isWhitespace) else { break }
 
         if blocked.contains(String(item.id.prefix { $0 != "#" })), text.contains(/\((EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|FailedToOpenSocket)\)/) {
-          entries.append(.notice(id: id, symbol: "network.slash", text: String(localized: .transcriptLocalNetworkDenied), source: text, link: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")))
+          entries.append(.notice(id: id, symbol: "network.slash", text: String(localized: .transcriptLocalNetworkDenied), source: text, link: URL(string: localNetworkSettingsLink)))
           break
         }
 
@@ -356,6 +367,10 @@ extension TranscriptBuilder {
         built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page), spacing: 10))
       }
 
+      for case .prompt(_, let text, _, _, _, _) in run {
+        for notice in text.matches(of: /<task-notification>[\s\S]*?<task-id>([^<]+)<\/task-id>/) { built.noticeHandbacks[String(notice.1)] = context.handedBack.contains(String(notice.1)) }
+      }
+
       if hasCall, run.count > 1 || live != nil {
         if live != nil { liveStart = built.elements.count }
 
@@ -400,12 +415,34 @@ extension TranscriptBuilder {
     return !context.pending.contains { $0.toolUseId == id }
   }
 
-  /// Each `<details>` block as a link that opens or closes it: a disclosure triangle and its summary, then its body while open.
+  /// Each `<details>` block as a link that opens or closes it: a disclosure triangle and its summary, then its body while open. A
+  /// block whose tags sit in fenced or inline code is an example and stays as written.
   private func details(_ text: String, id: String) -> String {
     guard text.contains("<details>") else { return text }
 
+    var code: [Range<String.Index>] = []
+    var fence = MarkdownFence()
+    var start = text.startIndex
+
+    while start < text.endIndex {
+      let end = text[start...].firstIndex(where: \.isNewline) ?? text.endIndex
+      let line = text[start..<end]
+
+      if fence.consume(line) == .prose {
+        code += line.matches(of: /(`+).+?\1/).map(\.range)
+      } else {
+        code.append(start..<end)
+      }
+
+      start = end < text.endIndex ? text.index(after: end) : end
+    }
+
     var number = 0
     return text.replacing(/(?s)<details>\s*(?:<summary>(.*?)<\/summary>)?(.*?)<\/details>/) { match in
+      let opening = match.range.lowerBound..<text.index(match.range.lowerBound, offsetBy: "<details>".count)
+      let closing = text.index(match.range.upperBound, offsetBy: -"</details>".count)..<match.range.upperBound
+      guard !code.contains(where: { $0.overlaps(opening) || $0.overlaps(closing) }) else { return String(match.0) }
+
       let detailsId = "\(id)/details\(number)"
       let isOpen = toggled.contains(detailsId)
       let summary = match.1.map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? "\u{2026}"
@@ -474,7 +511,7 @@ extension TranscriptBuilder {
 
       built.elements.append(TranscriptElement(id: id, kind: kind, spacing: isBubble ? 22 : 18))
     case .compaction(let id, let trigger):
-      built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "arrow.down.right.and.arrow.up.left", text: trigger == "auto" ? "Conversation compacted automatically" : "Conversation compacted", source: "")))
+      built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "arrow.down.right.and.arrow.up.left", text: String(localized: trigger == "auto" ? .transcriptCompactedAutomatically : .transcriptCompacted), source: "")))
     case .limit(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "hourglass", text: text.trimmingCharacters(in: .whitespacesAndNewlines), source: "")))
     case .notice(let id, let symbol, let text, let source, let link):
@@ -501,7 +538,7 @@ extension TranscriptBuilder {
           var row = row(id: sent.id, name: "SendUserFile", input: call.input, call: call, context: context)
           row.verb = "Sent"
           row.target = file.url.lastPathComponent
-          row.copy = CopySource(title: "Copy Path", text: sent.path)
+          row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: sent.path)
           row.file = sent.path
           row.opens = false
           row.isExpanded = false
@@ -514,7 +551,7 @@ extension TranscriptBuilder {
 
       // A finished command on its own with no description reads as a summary; its text is in the tooltip and the detail.
       if name == "Bash", row.verb == toolPhrase(for: name).past, !row.target.isEmpty {
-        row.verb = "Ran a command"
+        row.verb = String(localized: .transcriptRanACommand)
         row.target = ""
       }
 
@@ -530,15 +567,6 @@ extension TranscriptBuilder {
       let detail = toolDetail(id: id, name: name, input: input, call: call)
 
       if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
-    }
-  }
-
-  /// The images among a prompt's or a result's blocks.
-  func thumbnails(_ blocks: [ContentBlock], id: String) -> [Thumbnail] {
-    blocks.enumerated().compactMap { index, block in
-      guard case .image(.base64(let data, _)) = block else { return nil }
-
-      return Thumbnail(id: "\(id)/\(index)", data: data)
     }
   }
 
@@ -559,7 +587,7 @@ extension TranscriptBuilder {
 
     if !calendar.isDate(startedAt, equalTo: .now, toGranularity: .year) { style = style.year() }
 
-    return [startedAt.formatted(style), turn.duration.map(durationText), wasStopped ? "Stopped" : nil].compactMap { $0 }.joined(separator: " \u{B7} ")
+    return [startedAt.formatted(style), turn.duration.map(durationText), wasStopped ? String(localized: .transcriptStopped) : nil].compactMap { $0 }.joined(separator: " \u{B7} ")
   }
 
   /// "0.4s" under ten seconds, "1m 52s" above.

@@ -99,6 +99,17 @@
           }
         }
       }
+    },
+    "trigger.request.approvalRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Approve the current trigger before running it."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

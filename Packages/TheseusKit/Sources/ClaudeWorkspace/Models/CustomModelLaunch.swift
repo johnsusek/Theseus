@@ -9,8 +9,6 @@ public enum CustomModelLaunch {
     case serverMissing(CustomModelRef)
     /// Neither the model nor its server has a context size, so the CLI would assume a Claude-size window.
     case contextMissing(server: String)
-    /// A conversation started outside Theseus on this model, which no server's cached list has.
-    case modelUnmatched(String)
     /// A conversation started outside Theseus on this model, which more than one server's cached list has.
     case modelAmbiguous(String)
   }

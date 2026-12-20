@@ -6,7 +6,8 @@ final class PanelOutput: NSView {
   /// The terminal on screen.
   private(set) var terminal: EmbeddedTerminal?
   private let panel: BottomPanel
-  private let scroll = NSTextView.scrollableTextView()
+  private let scroll = NSScrollView()
+  private let text = NSTextView()
   /// The server and filter the text is from. A change of either shows the end of the new text.
   private struct LogSelection: Equatable {
     let server: String
@@ -23,18 +24,22 @@ final class PanelOutput: NSView {
   private var displayedLog: LogSelection?
   private var shownStamp: LogStamp?
   private var readingLog: Task<Void, Never>?
-  private var text: NSTextView { scroll.documentView as! NSTextView }
 
   var terminalHasFocus: Bool { terminal.map { ($0.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true } ?? false }
 
   init(panel: BottomPanel) {
     self.panel = panel
     super.init(frame: .zero)
+    text.autoresizingMask = .width
+    text.isVerticallyResizable = true
+    text.textContainer?.widthTracksTextView = true
     text.isEditable = false
     text.isRichText = false
     text.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
     text.textContainerInset = NSSize(width: 4, height: 6)
     text.setAccessibilityLabel(String(localized: .serverLogOutput))
+    scroll.documentView = text
+    scroll.hasVerticalScroller = true
     scroll.hasHorizontalScroller = false
     scroll.borderType = .noBorder
     scroll.translatesAutoresizingMaskIntoConstraints = false

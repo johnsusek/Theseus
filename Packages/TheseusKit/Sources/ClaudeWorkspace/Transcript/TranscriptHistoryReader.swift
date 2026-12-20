@@ -9,6 +9,8 @@ public struct TranscriptHistoryReader: Sendable {
     var cursor = HistoryCursor()
     var entries: [Transcript.HistoryEntry] = []
     var tail: [Transcript.HistoryEntry] = []
+    /// How many of `entries` the reduced history holds.
+    var applied = 0
   }
 
   private struct MainThread: Sendable {
@@ -47,6 +49,8 @@ public struct TranscriptHistoryReader: Sendable {
   private var file: URL?
   private var cursor = HistoryCursor()
   private var main = MainThread()
+  /// The main thread with the complete lines of every agent whose Agent call it holds, so a read applies only what is new.
+  private var reduced = MainThread()
   private var mainTail: [Transcript.HistoryEntry] = []
   private var agents: [URL: Agent] = [:]
   private var ownership: Ownership?
@@ -73,6 +77,8 @@ public struct TranscriptHistoryReader: Sendable {
 
   private mutating func update(_ file: URL, ownership: Ownership) throws -> Transcript? {
     var changed = self.ownership != ownership
+    // Set when the reduced history holds lines that are gone, so it starts again from the main thread.
+    var rebuilds = false
 
     if let batch = try cursor.read(file, parent: nil) {
       if batch.replacesFile { main = MainThread() }
@@ -87,6 +93,10 @@ public struct TranscriptHistoryReader: Sendable {
         main.apply(batch.entries)
         mainTail = batch.tail
       }
+
+      rebuilds = batch.replacesFile || forkPoint != nil
+
+      if !rebuilds { reduced.apply(batch.entries) }
 
       changed = true
     }
@@ -103,7 +113,11 @@ public struct TranscriptHistoryReader: Sendable {
       var agent = agents[agentFile].flatMap { $0.meta.toolUseId == parent ? $0 : nil } ?? Agent(meta: meta)
 
       if let batch = try agent.cursor.read(agentFile, parent: parent) {
-        if batch.replacesFile { agent.entries = [] }
+        if batch.replacesFile {
+          rebuilds = rebuilds || agent.applied > 0
+          agent.entries = []
+          agent.applied = 0
+        }
 
         agent.entries += batch.entries
         agent.tail = batch.tail
@@ -116,31 +130,39 @@ public struct TranscriptHistoryReader: Sendable {
     }
 
     changed = changed || Set(fresh.keys) != Set(agents.keys)
+    rebuilds = rebuilds || agents.contains { file, old in old.applied > 0 && fresh[file]?.applied != old.applied }
     agents = fresh
     self.file = file
     self.ownership = ownership
+
+    if rebuilds {
+      reduced = main
+      for file in agents.keys { agents[file]?.applied = 0 }
+    }
+
+    let ordered = agents.sorted { left, right in
+      let leftDepth = left.value.meta.spawnDepth ?? 0
+      let rightDepth = right.value.meta.spawnDepth ?? 0
+      return leftDepth == rightDepth ? left.key.path < right.key.path : leftDepth < rightDepth
+    }
+    let pending = ordered.filter { $0.value.applied < $0.value.entries.count }.map { ($0.key, $0.value.meta.toolUseId, Array($0.value.entries[$0.value.applied...])) }
+
+    for file in Self.apply(pending, to: &reduced.transcript, forkDate: forkDate) {
+      let count = agents[file]?.entries.count ?? 0
+      agents[file]?.applied = count
+    }
+
     guard changed else { return nil }
 
-    var snapshot = main
+    var snapshot = reduced
     snapshot.apply(mainTail)
 
     if !ownership.leavesLastTurnOpen || snapshot.stopped { snapshot.transcript.endTurn() }
 
-    // Parent Agent calls must be applied before the messages of the agents they started.
-    for agent in agents.sorted(by: { left, right in
-      let leftDepth = left.value.meta.spawnDepth ?? 0
-      let rightDepth = right.value.meta.spawnDepth ?? 0
-      return leftDepth == rightDepth ? left.key.path < right.key.path : leftDepth < rightDepth
-    }).map(\.value) {
-      // A fork holds only the agents its history started, as far as they had come by the fork's message.
-      if forkPoint != nil, !snapshot.transcript.tasks.contains(where: { $0.id == agent.meta.toolUseId }) { continue }
+    let unapplied = ordered.compactMap { file, _ in agents[file].map { (file, $0.meta.toolUseId, Array($0.entries[$0.applied...]) + $0.tail) } }
+    Self.apply(unapplied, to: &snapshot.transcript, forkDate: forkDate)
 
-      for case let message? in (agent.entries + agent.tail).map(\.message) {
-        if let forkDate, let date = message.timestamp, date > forkDate { break }
-
-        snapshot.transcript.apply(message)
-      }
-
+    for agent in agents.values {
       if agent.meta.finished == true, let index = snapshot.transcript.tasks.firstIndex(where: { $0.id == agent.meta.toolUseId }), snapshot.transcript.tasks[index].status.isActive, !snapshot.waiting.contains(snapshot.transcript.tasks[index].taskId ?? "") {
         snapshot.transcript.tasks[index].status = .completed
         snapshot.transcript.tasks[index].settleEnd(at: snapshot.transcript.tasks[index].messages.last?.timestamp)
@@ -151,6 +173,31 @@ public struct TranscriptHistoryReader: Sendable {
     if !ownership.leavesLastTurnOpen, !ownership.keepsAgentsActive { snapshot.transcript.stopActiveTasks() }
 
     return snapshot.transcript
+  }
+
+  /// Applies each agent's lines once `transcript` holds the Agent call that started it, which may sit in another agent's lines. An agent
+  /// whose call never shows stays out, as does all of a fork's agents' work after the fork's date. Returns the agents applied.
+  @discardableResult
+  private static func apply(_ agents: [(file: URL, toolUseId: String?, entries: [Transcript.HistoryEntry])], to transcript: inout Transcript, forkDate: Date?) -> Set<URL> {
+    var applied: Set<URL> = []
+    var progressed = true
+
+    while progressed {
+      progressed = false
+
+      for agent in agents where !applied.contains(agent.file) && transcript.tasks.contains(where: { $0.id == agent.toolUseId }) {
+        for case let message? in agent.entries.map(\.message) {
+          if let forkDate, let date = message.timestamp, date > forkDate { break }
+
+          transcript.apply(message)
+        }
+
+        applied.insert(agent.file)
+        progressed = true
+      }
+    }
+
+    return applied
   }
 }
 

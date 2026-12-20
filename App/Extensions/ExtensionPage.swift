@@ -118,7 +118,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     if loaded.capacityLimited {
       show(nil)
-      view.status = .stopped(title: String(localized: "All artifact runners are in use"), detail: String(localized: "Switch away from another artifact and select this tab or list again."))
+      view.status = .stopped(title: String(localized: .extensionRunnersBusy), detail: String(localized: .extensionRunnersBusyDetail))
       return
     }
 

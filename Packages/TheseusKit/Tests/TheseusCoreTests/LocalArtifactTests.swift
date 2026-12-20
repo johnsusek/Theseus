@@ -176,6 +176,16 @@ import Testing
     #expect(files["a.json"] == first && files["b.json"] == changed && files["c.json"] == nil)
   }
 
+  @Test func aDataNameInAnotherCaseIsAnAliasOnlyWhenItIsTheSameFile() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let caseSensitive = try folder.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames == true
+
+    #expect(ArtifactRoutes.aliases(of: "Notes.json", among: ["notes.json", "other.json"], in: folder) == (caseSensitive ? [] : ["notes.json"]))
+    #expect(ArtifactRoutes.aliases(of: "missing.json", among: ["Missing.json"], in: folder).isEmpty)
+  }
+
   @Test func aBatchCreatesAndRemovesFiles() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }

@@ -28,7 +28,14 @@ import UserNotifications
     categories[Self.permissionCategory] = UNNotificationCategory(identifier: Self.permissionCategory, actions: [allow, deny, Self.reply], intentIdentifiers: [])
   }
 
+  /// Withdraws the request notifications a previous run left, whose buttons no longer reach a waiting request, then follows sessions.
   func start() {
+    Task {
+      let center = UNUserNotificationCenter.current()
+      let identifiers = await center.deliveredNotifications().map(\.request.identifier)
+      let stale = identifiers.filter { ($0.hasPrefix("request.") || $0.hasPrefix("ask.")) && !posted.contains($0) }
+      center.removeDeliveredNotifications(withIdentifiers: stale)
+    }
     keepCurrent(self) { notifications in notifications.update() }
   }
 

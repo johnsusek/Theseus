@@ -110,6 +110,16 @@ struct TranscriptRendererTests {
     #expect(paragraphStyle(text)?.tailIndent == CGFloat(-Decoration.bubbleInset))
   }
 
+  @Test func aLongPromptFoldsAfterItsFirstLines() {
+    let prompt = (1...5000).map { "Line \($0)" }.joined(separator: "\n")
+    let folded = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt(prompt, images: []))).string
+    let expanded = renderer.attributedString(for: TranscriptElement(id: "p", kind: .prompt(prompt, images: [], isExpanded: true))).string
+
+    #expect(folded == (1...9).map { "Line \($0)\n" }.joined() + "Show more\n")
+    #expect(expanded.hasPrefix(prompt + "\n"))
+    #expect(expanded.hasSuffix("Show less\n"))
+  }
+
   @Test func shellRunsHoldOnlyTheirCommandAndOutput() {
     let text = renderer.attributedString(for: TranscriptElement(id: "s", kind: .shell(command: "ls", output: "a.txt\nb.txt")))
     let output = (text.string as NSString).range(of: "a.txt").location

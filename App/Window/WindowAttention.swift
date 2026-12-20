@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeWorkspace
 import Observation
 import TheseusCore
 
@@ -34,7 +35,7 @@ final class WindowAttention: NSObject {
     for window in NSApp.orderedWindows {
       guard let host = window.windowController as? ProjectWindowController else { continue }
 
-      for session in host.listedSessions {
+      for session in host.listedSessions where !session.isArchived {
         if session.activityState == .waiting { return .waiting }
 
         if session.isUnread { result = .unread }
@@ -43,4 +44,10 @@ final class WindowAttention: NSObject {
 
     return result
   }
+}
+
+/// A window's listed sessions, observable so the attention symbol follows each sidebar layout without laying the sidebar out again.
+@MainActor @Observable
+final class ListedSessions {
+  var sessions: [Session] = []
 }

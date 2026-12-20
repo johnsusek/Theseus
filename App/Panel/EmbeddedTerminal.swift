@@ -67,7 +67,12 @@ final class EmbeddedTerminal: LocalProcessTerminalView {
     String(decoding: getBufferAsData(kind: .normal), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).map { String($0.replacing(/\s+$/, with: "")) }
   }
 
+  /// An interactive shell ignores SIGTERM, so it first gets SIGHUP, which ends it and the jobs it started, as closing a Terminal window does.
   func close() {
+    let shell = process.shellPid
+
+    if shell > 0 { kill(shell, SIGHUP) }
+
     terminate()
     updateUiClosed()
   }

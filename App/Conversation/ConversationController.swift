@@ -14,11 +14,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   let content = ConversationView()
   var session: Session? { display.session }
   private var starting: Task<Session, any Error>?
-  private var startFailed = false
+  private(set) var startFailed = false
   /// The worktree a new conversation's process starts in, under `<repo>/.claude/worktrees/`.
   private var worktree: String?
   /// The server and model a new conversation's process starts on; nil for Claude.
   var customModel: CustomModelRef?
+  /// Whether the custom model's server needs Local Network access, read once for each process, which reads the server list as it launches.
+  private var localNetwork: (session: String, process: ObjectIdentifier?, isLocal: Bool)?
   /// The project folder a new conversation's session is filed in when it starts.
   var folderId: String?
   /// Only a project in a git repository can start a conversation in a worktree.
@@ -228,11 +230,9 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
         guard !(error is ProjectTrust.Declined) else { return }
 
         report(error, as: String(localized: .conversationStartFailed))
-        guard customModel != nil, !isClosed, self.generation == generation else { return }
+        guard !isClosed, self.generation == generation else { return }
 
-        // With no session the model menu is empty, so a blank conversation whose custom model failed to start goes back to Claude.
-        customModel = nil
-        start()
+        showPicks()
       }
     }
   }
@@ -243,10 +243,22 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     discard(session)
     display.session = nil
-    worktree = worktree == nil ? "theseus-" + UUID().uuidString.prefix(8).lowercased() : nil
+    worktree = worktree == nil ? Self.worktreeName() : nil
     content.prompt.bar.usesWorktree = worktree != nil
     start()
   }
+
+  /// Starts the blank conversation's process over on `ref`, or on Claude when nil. Discarding the old process removes its worktree,
+  /// so the new one gets a worktree of its own.
+  func switchProvider(to ref: CustomModelRef?) {
+    customModel = ref
+
+    if worktree != nil { worktree = Self.worktreeName() }
+
+    start()
+  }
+
+  private static func worktreeName() -> String { "theseus-" + UUID().uuidString.prefix(8).lowercased() }
 
   /// A process that exited before its first prompt left nothing to resume, so it starts over like a failed start.
   func prepareSessionForSend() -> Task<Session, any Error>? {
@@ -437,11 +449,17 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     busySince = busy ? busySince ?? .now : nil
 
     if let custom = session.customModel {
-      do {
-        input.isOnLocalNetwork = try app.workspace.modelServers.servers().first { $0.id == custom.serverId }?.isOnLocalNetwork == true
-      } catch {
-        log.error("Reading model servers failed: \(error.localizedDescription)")
+      let process = session.live.map(ObjectIdentifier.init)
+
+      if localNetwork?.session != session.id || localNetwork?.process != process {
+        do {
+          localNetwork = (session.id, process, try app.workspace.modelServers.server(custom.serverId)?.isOnLocalNetwork == true)
+        } catch {
+          log.error("Reading model servers failed: \(error.localizedDescription)")
+        }
       }
+
+      input.isOnLocalNetwork = localNetwork?.isLocal == true
     }
 
     if let busySince {
@@ -761,6 +779,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     if let url = link as? URL, url.scheme == turnLinkScheme {
       if let turn = Int(url.absoluteString.dropFirst(turnLinkScheme.count + 1)) { showTurn(turn) }
 
+      return true
+    }
+
+    if let url = link as? URL, url.absoluteString == localNetworkSettingsLink {
+      NSWorkspace.shared.open(url)
       return true
     }
 

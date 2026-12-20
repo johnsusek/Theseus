@@ -282,9 +282,13 @@ final class SceneTools {
     case NSAccessibility.Role.incrementor.rawValue:
       guard let number = Double(value) else { throw RunnerFailure(description: "ref \(ref) takes a number.") }
 
-      // A stepper takes no value, only steps, each of which its view must see before the next.
+      // A stepper takes no value, only steps, each of which its view must see before the next. The steps stop well inside the host's
+      // 10 second wait for a reply, which it would take for a crash.
+      let deadline = ContinuousClock.now + .seconds(5)
+
       for _ in 0..<500 {
         guard let current = Double(held()), current != number else { break }
+        guard ContinuousClock.now < deadline else { throw RunnerFailure(description: "ref \(ref) stopped at \(held()) after 5 seconds of steps; set it again to go on.") }
 
         _ = current < number ? element.accessibilityPerformIncrement?() : element.accessibilityPerformDecrement?()
         guard try await Self.until({ Double(held()) != current }) else { throw RunnerFailure(description: "ref \(ref) stopped at \(held()).") }

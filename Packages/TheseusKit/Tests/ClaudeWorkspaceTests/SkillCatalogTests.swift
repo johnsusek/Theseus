@@ -71,6 +71,18 @@ import Testing
     #expect(lost.description == "Gone.")
   }
 
+  @Test func resolvesNestedCommandsFromTheirSubfolder() throws {
+    let project = try temp()
+    let folder = project.appending(path: ".claude/commands/frontend")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try "---\ndescription: Make a component.\n---\n".write(to: folder.appending(path: "component.md"), atomically: true, encoding: .utf8)
+    let snapshot = SkillSnapshot(loadable: [], commands: [.init(name: "frontend:component", description: "Make a component. (project)")])
+    let skill = try #require(SkillCatalog.skills(from: snapshot, project: project, home: try temp()).first)
+
+    #expect(skill.group == .project)
+    #expect(skill.file?.lastPathComponent == "component.md")
+  }
+
   @Test func leavesOutBuiltInCommandsClaudeCannotLoad() throws {
     let snapshot = SkillSnapshot(loadable: [try loadable("code-review", "built-in")], commands: [.init(name: "clear", description: "Clear", builtin: true), .init(name: "code-review", description: "Review", argumentHint: "[low]", builtin: true)])
     let skills = SkillCatalog.skills(from: snapshot, project: try temp(), home: try temp())
@@ -95,5 +107,9 @@ import Testing
     snapshot.save(for: project, in: folder)
 
     #expect(SkillSnapshot.load(for: project, in: folder) == snapshot)
+  }
+
+  @Test func projectsDifferingOnlyInPunctuationKeepSeparateSnapshots() {
+    #expect(SkillSnapshot.file(for: URL(filePath: "/tmp/my-app")) != SkillSnapshot.file(for: URL(filePath: "/tmp/my_app")))
   }
 }

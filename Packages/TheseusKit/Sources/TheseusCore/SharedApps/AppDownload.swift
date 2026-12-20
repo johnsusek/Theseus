@@ -218,13 +218,24 @@ public struct AppDownload: Sendable {
 
     if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw HTTPFailure(status: http.statusCode, url: url) }
 
-    var data = Data()
+    let tooLarge = AppImport.Refusal(String(localized: .appDownloadDownloadSize(host: url.host() ?? "GitHub", limit: limit / 1024)))
+    guard response.expectedContentLength <= limit else { throw tooLarge }
+
+    var data = Data(capacity: Int(max(response.expectedContentLength, 0)))
+    var chunk: [UInt8] = []
+    chunk.reserveCapacity(1 << 16)
 
     for try await byte in bytes {
-      data.append(byte)
+      chunk.append(byte)
+      guard chunk.count == 1 << 16 else { continue }
 
-      guard data.count <= limit else { throw AppImport.Refusal(String(localized: .appDownloadDownloadSize(host: url.host() ?? "GitHub", limit: limit / 1024))) }
+      data.append(contentsOf: chunk)
+      chunk.removeAll(keepingCapacity: true)
+      guard data.count <= limit else { throw tooLarge }
     }
+
+    data.append(contentsOf: chunk)
+    guard data.count <= limit else { throw tooLarge }
 
     return data
   }

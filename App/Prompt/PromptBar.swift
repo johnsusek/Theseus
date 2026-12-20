@@ -39,6 +39,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private let fast = NSImageView()
   /// The items each pull-down lists after its title item.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
+  var modelMenuOpened: (NSMenu) -> Void = { _ in }
 
   /// Nil hides the pickers and the bolt: another app has the session open.
   var picks: PromptPicks? {
@@ -89,9 +90,11 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     didSet { showPlan() }
   }
 
+  private var hidesUsage: Bool { plan.limits.isEmpty || picks?.hidesPlan == true }
+
   private func showPlan() {
     let label = plan.summary ?? String(localized: .promptPlanUsage)
-    usage.isHidden = plan.limits.isEmpty || picks?.hidesPlan == true
+    usage.isHidden = hidesUsage
     usage.image = planGauge(plan, side: Self.side, label: label, colored: GeneralSettings.shared.usageThresholdColors)
     usage.toolTip = label
     usage.setAccessibilityValue(label)
@@ -201,6 +204,17 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     menu.items = [title] + menuItems(kind)
   }
 
+  func menuWillOpen(_ menu: NSMenu) {
+    guard model.menu === menu else { return }
+
+    modelMenuOpened(menu)
+  }
+
+  func menuDidClose(_ menu: NSMenu) { CustomModelMenu.closed(menu) }
+
+  /// The pull-downs' items have no shortcuts, so a key press need not rebuild them.
+  func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
+
   /// Send while there is a draft to send, Stop while a turn runs and the draft is empty.
   func showSend(stops: Bool, canSend: Bool) {
     let label = String(localized: stops ? .promptStop : .promptSend)
@@ -249,7 +263,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     title(model, picks.model, color: modelColor)
     title(effort, picks.effort, color: pulsing.contains(effort) ? .controlAccentColor : label)
     fast.isHidden = !picks.isFast
-    usage.isHidden = plan.limits.isEmpty || picks.hidesPlan
+    usage.isHidden = hidesUsage
     mode.isEnabled = picks.canPick
     model.isEnabled = picks.canPick && !picks.locksModel
     effort.isEnabled = picks.canPick

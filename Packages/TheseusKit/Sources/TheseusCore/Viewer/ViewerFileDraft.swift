@@ -84,10 +84,20 @@ public final class ViewerFileDraft {
   public var discardCheck: DiscardCheck { DiscardCheck(self) }
   /// The last save or disk read found a version on disk that the unsaved edits could not take in.
   public var hasConflict = false
-  private var baseline: Snapshot
+  private var baseline: Snapshot {
+    didSet { dirtyCheck = nil }
+  }
+  /// `isDirty` at a revision of the text, since every editor and tab asks after each keystroke and a large file compares slowly.
+  private var dirtyCheck: (revision: Int, isDirty: Bool)?
 
-  // String equality ignores differences between canonically equivalent Unicode sequences. Saving must preserve the bytes.
-  public var isDirty: Bool { !text.utf8.elementsEqual(baseline.text.utf8) }
+  public var isDirty: Bool {
+    if let dirtyCheck, dirtyCheck.revision == revision { return dirtyCheck.isDirty }
+
+    // String equality ignores differences between canonically equivalent Unicode sequences. Saving must preserve the bytes.
+    let isDirty = !text.utf8.elementsEqual(baseline.text.utf8)
+    dirtyCheck = (revision, isDirty)
+    return isDirty
+  }
   public var isWritable: Bool {
     let manager = FileManager.default
     let destination = baseline.destination
@@ -182,7 +192,9 @@ public final class ViewerFileDraft {
       let backup = staging.appending(path: "Original")
       try current.bytes.write(to: backup, options: .withoutOverwriting)
       let handle = try FileHandle(forWritingTo: destination)
-      defer { try? handle.close() }
+      defer {
+        do { try handle.close() } catch { log.error("Could not close \(destination.path, privacy: .public): \(error.localizedDescription, privacy: .public)") }
+      }
       var opened = stat()
       guard fstat(handle.fileDescriptor, &opened) == 0, Identity(opened) == current.identity,
             current.matches(try currentSnapshot()) else { throw Failure.changedOnDisk }

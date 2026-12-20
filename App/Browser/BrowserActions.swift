@@ -65,7 +65,11 @@ extension LivePage {
 
   /// Starts the page's log of input events, which `delivered` reads.
   private func watchInput() async {
-    do { try await ask(["op": "events", "clear": true, "arm": false, "watch": NSNull()]) } catch {}
+    do {
+      try await ask(["op": "events", "clear": true, "arm": false, "watch": NSNull()])
+    } catch {
+      log.error("Could not start the page's input log: \(error.localizedDescription, privacy: .public)")
+    }
   }
 
   /// Waits until the page has logged `count` events of `type` since `watchInput`. Input reaches the page a moment after it is sent, so what is

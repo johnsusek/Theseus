@@ -296,15 +296,6 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 }
 
 /// Return opens the selected row.
-final class SearchOutlineView: NSOutlineView {
-  var onReturn: () -> Void = {}
-
+final class SearchOutlineView: ReturnOutlineView {
   func isSelectable(row: Int) -> Bool { delegate?.outlineView?(self, shouldSelectItem: item(atRow: row) as Any) ?? true }
-
-  override func keyDown(with event: NSEvent) {
-    // Return and Enter.
-    if event.keyCode == 36 || event.keyCode == 76 { return onReturn() }
-
-    super.keyDown(with: event)
-  }
 }

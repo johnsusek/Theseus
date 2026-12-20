@@ -13,21 +13,24 @@ public final class LinkStore {
   private let bookmarksFile: URL
   private var pins: [String: [ItemLink]] = [:]
   public private(set) var bookmarks: [ItemLink] = []
+  /// Files that exist but could not be read. Saving over one would lose every entry it holds, so each save to it throws this error.
+  private var readErrors: [URL: any Error] = [:]
 
   public init(directory: URL) {
     pinsFile = directory.appending(path: "pins.json")
     bookmarksFile = directory.appending(path: "bookmarks.json")
-    pins = Self.read(pinsFile) ?? [:]
-    bookmarks = Self.read(bookmarksFile) ?? []
+    pins = read(pinsFile) ?? [:]
+    bookmarks = read(bookmarksFile) ?? []
   }
 
-  private static func read<Value: Decodable>(_ file: URL) -> Value? {
+  private func read<Value: Decodable>(_ file: URL) -> Value? {
     guard FileManager.default.fileExists(atPath: file.path) else { return nil }
 
     do {
       return try JSONDecoder().decode(Value.self, from: Data(contentsOf: file))
     } catch {
       log.error("Could not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      readErrors[file] = error
       return nil
     }
   }
@@ -160,6 +163,8 @@ public final class LinkStore {
   }
 
   private func save(_ value: some Encodable, to file: URL) throws {
+    if let error = readErrors[file] { throw error }
+
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -31,6 +31,8 @@ final class Viewer: NSObject {
   /// Claude showed something while the conversation was off screen, so the window's Viewer opens when it comes on screen.
   var opensWhenShown = false
   private var followedRevision: Int?
+  /// The transcript changed during a turn and the start page has not listed it yet.
+  private var homeIsStale = false
   /// Lets go of the pages of a conversation that has been off screen for a while.
   private var cooling: Task<Void, Never>?
   /// The SendUserFile calls already seen, so only one that finishes later opens its files; nil until the conversation first loads.
@@ -276,6 +278,11 @@ final class Viewer: NSObject {
 
     if !isBusy { finishDriving() }
 
+    if homeIsStale, !isBusy, !needsUpdate {
+      homeIsStale = false
+      return refreshHome()
+    }
+
     guard needsUpdate else { return }
 
     if changedSession || tabs.group.items.contains(where: { $0.id != ViewerTabs.homeId && itemHistory.place(for: $0.id) == nil }) { update() }
@@ -290,7 +297,9 @@ final class Viewer: NSObject {
       }
     }
 
-    refreshHome()
+    // Listing the start page rescans the whole transcript, so a turn that streams many messages lists it once, when it ends.
+    homeIsStale = isBusy && !changedSession
+    if !homeIsStale { refreshHome() }
   }
 
   /// Each live page holds a web process, so five minutes off screen cools every page and extension tab no running turn drives.
@@ -862,6 +871,8 @@ final class Viewer: NSObject {
   func close(discarding: Bool) {
     isClosed = true
     homeObservation = nil
+    cooling?.cancel()
+    cooling = nil
     // Something can keep the Viewer alive past its unowned conversation, so a later sidebar or store post must not reach it.
     NotificationCenter.default.removeObserver(self)
 

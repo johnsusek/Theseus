@@ -17,6 +17,7 @@ final class ProjectSplitController: NSSplitViewController {
   var minimumWidth: Double { (sidebarItem.map { max(0, $0.minimumThickness) + splitView.dividerThickness } ?? 0) + ViewerSplit.conversationMinimum }
   /// The toolbar's uncommitted item put the changed files filter on, and takes it off again when it goes back to sessions.
   private var filteredByUncommitted = false
+  private var collapseObservation: NSKeyValueObservation?
 
   init(state: ProjectWindowState, servers: WindowServers) {
     self.state = state
@@ -46,6 +47,15 @@ final class ProjectSplitController: NSSplitViewController {
 
     splitView.autosaveName = Self.autosaveName
     sidebarItem.isCollapsed = !(UserDefaults.standard.object(forKey: Self.showsSidebarKey) as? Bool ?? true)
+    // Covers View > Show Sidebar, the toolbar button and dragging the divider closed or open.
+    collapseObservation = sidebarItem.observe(\.isCollapsed) { [weak self] _, _ in
+      MainActor.assumeIsolated {
+        guard let self, let shows = self.sidebarItem.map({ !$0.isCollapsed }) else { return }
+
+        UserDefaults.standard.set(shows, forKey: Self.showsSidebarKey)
+        self.container?.setShown(shows)
+      }
+    }
   }
 
   /// View > Show Sidebar and the toolbar's sidebar button.
@@ -53,8 +63,8 @@ final class ProjectSplitController: NSSplitViewController {
     guard let sidebarItem else { return }
 
     let shows = sidebarItem.isCollapsed
-    UserDefaults.standard.set(shows, forKey: Self.showsSidebarKey)
     sidebarItem.animator().isCollapsed = !shows
+    // Before the animation ends, so a list shown by name can take the keyboard at once.
     container?.setShown(shows)
   }
 

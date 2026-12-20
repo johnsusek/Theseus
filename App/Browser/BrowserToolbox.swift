@@ -29,10 +29,7 @@ final class BrowserToolbox {
       return tab
     }
 
-    guard let tool = BrowserTools.Tool(rawValue: name) else {
-      _ = try drivenPage()
-      throw ToolFailure("The browser has no tool named \(name).")
-    }
+    guard let tool = BrowserTools.Tool(rawValue: name) else { throw ToolFailure("The browser has no tool named \(name).") }
 
     // Counts go to prefix and suffix, which trap on a negative one.
     for key in ["max_chars", "limit", "lines", "depth", "repeat"] where (input[key]?.int ?? 0) < 0 {
@@ -70,12 +67,17 @@ final class BrowserToolbox {
 
         return "\(run.id)  \(run.name)  \(url.absoluteString)  \(run.ending ?? "running")"
       }
-      var offered: [String] = []
+      let offered: String
 
-      // A project without a launch.json offers nothing.
-      do { offered = try PreviewServers.configurations(in: project).map(\.name) } catch {}
+      // A missing or malformed launch.json says so in the reply, with how to write one.
+      do {
+        let names = try PreviewServers.configurations(in: project).map(\.name)
+        offered = "launch.json offers: \(names.isEmpty ? "nothing" : names.joined(separator: ", "))"
+      } catch {
+        offered = error.localizedDescription
+      }
 
-      return HostToolResult((lines.isEmpty ? ["No servers started."] : ["serverId  name  address  state"] + lines).joined(separator: "\n") + "\nlaunch.json offers: \(offered.isEmpty ? "nothing" : offered.joined(separator: ", "))")
+      return HostToolResult((lines.isEmpty ? ["No servers started."] : ["serverId  name  address  state"] + lines).joined(separator: "\n") + "\n" + offered)
     case .previewLogs:
       let servers = app.previewServers
       let server = try servers.server(try input.text("serverId"), in: conversation.folder)
@@ -305,12 +307,15 @@ final class BrowserToolbox {
       guard path.hasPrefix("/") else { throw ToolFailure("\(path) is not an absolute path; nothing was uploaded.") }
 
       let url = URL(filePath: path)
-      var values: URLResourceValues?
+      let values: URLResourceValues
 
-      // A path that does not resolve fails the call below, which tells the model.
-      do { values = try url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]) } catch {}
+      do {
+        values = try url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
+      } catch {
+        throw ToolFailure("\(path) could not be read: \(error.localizedDescription); nothing was uploaded.")
+      }
 
-      guard let values, values.isRegularFile == true else { throw ToolFailure("\(path) is not a file that can be read; nothing was uploaded.") }
+      guard values.isRegularFile == true else { throw ToolFailure("\(path) is not a file that can be read; nothing was uploaded.") }
 
       total += values.fileSize ?? 0
       guard total <= 32 * 1_048_576 else { throw ToolFailure("The files come to more than 32 MB; nothing was uploaded.") }

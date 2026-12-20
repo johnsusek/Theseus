@@ -35,12 +35,11 @@ final class ExtensionLoader {
   @ObservationIgnored let asks = AppAsk()
   /// Each app's last `send_to_app`, by folder: the data files it replaced (nil for one it created) and what it wrote, for one undo.
   @ObservationIgnored var sends: [String: (old: [String: Data?], new: [String: Data?])] = [:]
-  /// Each artifact's unsaved edits as its runner last reported them, by folder, handed to its next process so parking, eviction or
-  /// a crash loses none.
+  /// Each artifact's unsaved edits as its runner last reported them, by folder, handed to its next process. The runner reports at
+  /// most every 200 ms, so parking, eviction or a crash loses only the edits of that last moment.
   @ObservationIgnored private var drafts: [String: Data] = [:]
-  /// Folders turned off for a crash whose notice no window has shown yet.
   @ObservationIgnored var conversationBudgets: [String: ExtensionConversationBudget] = [:]
-
+  /// Folders turned off for a crash whose notice no window has shown yet.
   @ObservationIgnored private var unnoticed: [String] = []
   /// Changes with any artifact's state, build or windows, so the lists that show artifacts follow.
   private(set) var revision = 0
@@ -105,7 +104,10 @@ final class ExtensionLoader {
       guard decisions.approval(of: folder, manifest: manifest) == .on else { return AppGrants(declared: [:]) }
 
       return try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
+    } catch CocoaError.fileReadNoSuchFile {
+      return AppGrants(declared: [:])
     } catch {
+      log.error("Grants of \(folder.path, privacy: .private) not read: \(error.localizedDescription, privacy: .public)")
       return AppGrants(declared: [:])
     }
   }
@@ -678,9 +680,10 @@ final class ExtensionLoader {
   func installLinkedApp(_ folder: URL, requiresApproval: Bool, install: () throws -> Void) throws {
     let path = folder.standardizedFileURL.path
 
-    try install()
+    // Stopped first, so no save lands in the old folder between copying its data files and swapping the entry.
     stop(path)
     defer { if extensions[path] != nil { start(folder) } }
+    try install()
 
     if requiresApproval {
       let saved = editRegistry(stopping: (path, false)) { $0.artifacts[path] = nil }

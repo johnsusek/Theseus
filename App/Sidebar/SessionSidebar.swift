@@ -543,8 +543,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 }
 
 /// The sidebar's outline handles Return and places the disclosure triangle on the row's title line.
-private final class SidebarOutlineView: NSOutlineView {
-  var onReturn: () -> Void = {}
+private final class SidebarOutlineView: ReturnOutlineView {
   var onResign: () -> Void = {}
   /// Where a session row's title line starts below the row's top, and its height.
   var titleLine: (top: Double, height: Double) = (0, 0)
@@ -577,12 +576,6 @@ private final class SidebarOutlineView: NSOutlineView {
   override func selectAll(_ sender: Any?) {
     let sessions = IndexSet((0..<numberOfRows).filter { item(atRow: $0) is Session })
     selectRowIndexes(sessions, byExtendingSelection: false)
-  }
-
-  override func keyDown(with event: NSEvent) {
-    guard event.keyCode == 36 || event.keyCode == 76 else { return super.keyDown(with: event) }
-
-    onReturn()
   }
 
   override func resignFirstResponder() -> Bool {

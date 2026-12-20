@@ -36,9 +36,31 @@ public struct TriggerFile: Equatable, Sendable {
 
   public static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 
+  /// The hash covers the project files the gate names too, so a pulled commit that rewrites a gate script needs a new approval.
   public static func read(_ url: URL) throws -> (file: TriggerFile, hash: String) {
     let data = try Data(contentsOf: url)
-    return (try parse(String(decoding: data, as: UTF8.self), path: url.path), hash(data))
+    let file = try parse(String(decoding: data, as: UTF8.self), path: url.path)
+    return (file, hash(data + (try gateFiles(file))))
+  }
+
+  /// The path and bytes of each file inside the project that a word of the gate names, such as `scripts/has-news.sh`.
+  static func gateFiles(_ file: TriggerFile) throws -> Data {
+    guard let gate = file.gate else { return Data() }
+
+    let project = file.project.standardizedFileURL.path + "/"
+    var data = Data()
+
+    for word in gate.split(whereSeparator: { $0.isWhitespace || ";|&()<>`".contains($0) }) {
+      let expanded = (unquoted(String(word)) as NSString).expandingTildeInPath
+      let url = (expanded.hasPrefix("/") ? URL(filePath: expanded) : file.project.appending(path: expanded)).standardizedFileURL
+      var isFolder: ObjCBool = false
+
+      guard url.path.hasPrefix(project), FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), !isFolder.boolValue else { continue }
+
+      data += Data(url.path.utf8) + (try Data(contentsOf: url))
+    }
+
+    return data
   }
 
   /// A new trigger file's text: a daily schedule with every key filled in, and an empty prompt.
@@ -78,6 +100,15 @@ public struct TriggerFile: Equatable, Sendable {
     return urls.filter { $0.pathExtension == "md" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
   }
 
+  /// The value inside one pair of matching quotes around all of it, or the value as written. `"a" "b"` stays whole, since its first
+  /// quote closes before the end.
+  static func unquoted(_ value: String) -> String {
+    guard value.count >= 2, let quote = value.first, quote == "\"" || quote == "'", value.last == quote else { return value }
+
+    let inner = value.dropFirst().dropLast()
+    return inner.contains(quote) ? value : String(inner)
+  }
+
   public static func parse(_ text: String, path: String) throws -> TriggerFile {
     let lines = text.components(separatedBy: "\n")
 
@@ -89,7 +120,7 @@ public struct TriggerFile: Equatable, Sendable {
       guard let colon = line.firstIndex(of: ":"), !line.hasPrefix("#") else { continue }
 
       let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-      keys[line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()] = value.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+      keys[line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()] = unquoted(value)
     }
 
     let project = URL(filePath: path).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

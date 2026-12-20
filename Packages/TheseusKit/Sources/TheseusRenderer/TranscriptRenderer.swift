@@ -133,10 +133,10 @@ public struct TranscriptRenderer {
     case .detail(let blocks):
       return detail(blocks, inset: inset)
     case .shell(let command, let output):
-      var lines = output.isEmpty ? ["No output"] : output.components(separatedBy: "\n")
+      var lines = output.isEmpty ? [String(localized: "transcript.noOutput", bundle: .module)] : output.components(separatedBy: "\n")
       let language = output.isEmpty ? nil : codeLanguage(ofOutput: output)
 
-      if lines.count > 16 { lines = lines.prefix(16) + ["\u{2026} \((lines.count - 16).formatted()) more lines"] }
+      if lines.count > 16 { lines = lines.prefix(16) + [String(format: String(localized: "transcript.moreLines", bundle: .module), (lines.count - 16).formatted())] }
 
       let commandLines = command.map { Markdown.codeLines($0, language: "bash", left: 0, right: 0, before: 0, width: columnWidth) } ?? []
       return commandLines + Markdown.codeLines(lines.joined(separator: "\n"), language: language, left: 0, right: 0, before: commandLines.isEmpty ? 0 : 6, color: .secondaryLabelColor, width: columnWidth, symbol: "apple.terminal")
@@ -249,10 +249,23 @@ public struct TranscriptRenderer {
   }
 
   private func bubble(_ text: String, id: String, isExpanded: Bool) -> [Paragraph] {
-    var lines = text.components(separatedBy: "\n").map { mentionChips(Markdown.codeSpans($0, font: TranscriptStyle.font, color: .labelColor)) }
     let textWidth = columnWidth - Decoration.bubbleLead - 2 * Decoration.bubbleInset - 1
-    let wrapped = lines.map { wrappedLines($0, width: textWidth) }
-    let isLong = wrapped.reduce(0) { $0 + $1.count } > Self.foldsAfter
+    var lines: [NSAttributedString] = []
+    var wrapped: [[NSAttributedString]] = []
+    var count = 0
+
+    // A folded prompt needs only enough wrapped lines to know it folds, so a long paste is not styled and typeset in full.
+    for source in text.split(separator: "\n", omittingEmptySubsequences: false) {
+      guard isExpanded || count <= Self.foldsAfter else { break }
+
+      let line = mentionChips(Markdown.codeSpans(String(source), font: TranscriptStyle.font, color: .labelColor))
+      let pieces = Markdown.lineRanges(line, width: textWidth, limit: isExpanded ? .max : Self.foldsAfter + 1 - count).map { line.attributedSubstring(from: $0) }
+      lines.append(line)
+      wrapped.append(pieces)
+      count += pieces.count
+    }
+
+    let isLong = count > Self.foldsAfter
     var more: NSAttributedString?
 
     if isLong, !isExpanded {
@@ -313,26 +326,6 @@ public struct TranscriptRenderer {
   private static let foldsAfter = 12
   private static let foldedLines = 9
 
-  /// A line's pieces as it wraps at `width`.
-  private func wrappedLines(_ line: NSAttributedString, width: CGFloat) -> [NSAttributedString] {
-    guard line.length > 0, ceil(line.size().width) > width else { return [line] }
-
-    let typesetter = CTTypesetterCreateWithAttributedString(line)
-    var pieces: [NSAttributedString] = []
-    var start = 0
-
-    while start < line.length {
-      var count = CTTypesetterSuggestLineBreak(typesetter, start, Double(width))
-
-      if count == 0 { count = max(CTTypesetterSuggestClusterBreak(typesetter, start, Double(width)), 1) }
-
-      pieces.append(line.attributedSubstring(from: NSRange(location: start, length: count)))
-      start += count
-    }
-
-    return pieces
-  }
-
   /// "Read TerminalView.swift", "Running swift test": a gray verb, what it acted on, line counts, and a chevron.
   private func toolRow(_ row: ToolRow, inset: CGFloat) -> [Paragraph] {
     let content = NSMutableAttributedString()
@@ -359,20 +352,16 @@ public struct TranscriptRenderer {
 
     let targetEnd = content.length
 
-    if let link = row.link, !row.target.isEmpty {
-      content.addAttributes([.link: link, .underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: NSColor.tertiaryLabelColor], range: NSRange(location: verbEnd + 1, length: targetEnd - verbEnd - 1))
-    }
-
     if !row.note.isEmpty { content.append(NSAttributedString(string: "  " + row.note, attributes: secondary)) }
 
     content.append(delta(added: row.added, removed: row.removed))
 
     // A call that did not do its work says so in its verb.
-    if row.state == .failed { content.append(TranscriptStyle.text("  Failed", color: .systemRed)) }
+    if row.state == .failed { content.append(TranscriptStyle.text("  " + String(localized: "transcript.row.failed", bundle: .module), color: .systemRed)) }
 
-    if row.state == .waiting { content.append(NSAttributedString(string: "  Needs Approval", attributes: secondary)) }
+    if row.state == .waiting { content.append(NSAttributedString(string: "  " + String(localized: "transcript.row.needsApproval", bundle: .module), attributes: secondary)) }
 
-    if row.state == .stopped { content.append(NSAttributedString(string: "  Stopped", attributes: secondary)) }
+    if row.state == .stopped { content.append(NSAttributedString(string: "  " + String(localized: "transcript.row.stopped", bundle: .module), attributes: secondary)) }
 
     if row.opens { content.append(chevron(isOpen: row.isExpanded)) }
 
@@ -411,7 +400,7 @@ public struct TranscriptRenderer {
   /// "Code review High effort, 6 findings" over the findings grouped by file. A finding is a badge, its title and a chevron, and opens to its full text.
   private func review(_ card: ReviewCard, inset: CGFloat) -> [Paragraph] {
     let font = NSFont.systemFont(ofSize: 14)
-    let header = NSMutableAttributedString(attributedString: TranscriptStyle.text("Code review", font: font))
+    let header = NSMutableAttributedString(attributedString: TranscriptStyle.text(String(localized: "transcript.codeReview", bundle: .module), font: font))
     header.append(TranscriptStyle.text(" " + card.heading, font: font, color: .secondaryLabelColor))
     var paragraphs = [line(header, indent: inset)]
     let badges = card.findings.map(badge)
@@ -468,15 +457,15 @@ public struct TranscriptRenderer {
 
     switch (finding.outcome, finding.severity) {
     case ("fixed", _):
-      text = "Fixed"
+      text = String(localized: "transcript.badge.fixed", bundle: .module)
       color = .systemGreen
     case (_, "important"):
-      text = "Important"
+      text = String(localized: "transcript.badge.important", bundle: .module)
       color = .systemOrange
     case (_, "nit"):
-      text = "Nit"
+      text = String(localized: "transcript.badge.nit", bundle: .module)
     case (_, "pre_existing"):
-      text = "Pre-existing"
+      text = String(localized: "transcript.badge.preExisting", bundle: .module)
     default:
       return nil
     }
@@ -575,9 +564,9 @@ public struct TranscriptRenderer {
       case .report(let text):
         added = Markdown.paragraphs(text, style: MarkdownStyle(font: NSFont.systemFont(ofSize: 13), color: .secondaryLabelColor, lineSpacing: 3, left: inset, right: inset, width: columnWidth))
       case .more(let id, let hidden):
-        added = [line(TranscriptStyle.text("Show \(hidden.formatted()) More Lines", font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset, toggle: id)]
+        added = [line(TranscriptStyle.text(String(format: String(localized: "transcript.showMoreLines", bundle: .module), hidden.formatted()), font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset, toggle: id)]
       case .less(let id):
-        added = [line(TranscriptStyle.text("Show Fewer Lines", font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset, toggle: id)]
+        added = [line(TranscriptStyle.text(String(localized: "transcript.showFewerLines", bundle: .module), font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset, toggle: id)]
       case .note(let text):
         added = [line(TranscriptStyle.text(text, font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset)]
       }

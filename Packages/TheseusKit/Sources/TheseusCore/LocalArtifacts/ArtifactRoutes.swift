@@ -57,6 +57,19 @@ public enum ArtifactRoutes {
     return folder.appending(path: name)
   }
 
+  /// The other names in `names` that reach the same file as `name`, as `Notes.json` does `notes.json` on a case-insensitive volume.
+  public static func aliases(of name: String, among names: some Sequence<String>, in folder: URL) -> Set<String> {
+    var target = stat()
+    guard lstat(folder.appending(path: name).path, &target) == 0 else { return [] }
+
+    return Set(names.filter { other in
+      var info = stat()
+      guard other != name, other.caseInsensitiveCompare(name) == .orderedSame, lstat(folder.appending(path: other).path, &info) == 0 else { return false }
+
+      return info.st_dev == target.st_dev && info.st_ino == target.st_ino
+    })
+  }
+
   public struct Snapshot: Equatable, Sendable {
     public var files: [String: Data] = [:]
     public var failures: [String: String] = [:]
@@ -166,8 +179,8 @@ public enum ArtifactRoutes {
       for name in written {
         do {
           try replaceData(name, previous[name] ?? nil, in: folder)
-        } catch {
-          stranded.append(name)
+        } catch let rollback {
+          stranded.append("\(name) (\(rollback.localizedDescription))")
         }
       }
 

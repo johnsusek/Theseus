@@ -39,6 +39,8 @@ final class SkillsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   /// Headers the user closed, by title.
   private var collapsed: Set<String> = []
   private var isReloading = false
+  /// The catalog read in progress, cancelled by a newer one so an older catalog never lands last.
+  private var reading: Task<Void, Never>?
 
   init(project: URL) {
     self.project = project
@@ -97,10 +99,13 @@ final class SkillsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
   /// Reads the catalog again, frontmatter included, since the CLI may not report an edit inside a skill's file.
   func reload() {
+    reading?.cancel()
     guard let snapshot else { return show([]) }
 
-    Task { [project] in
+    reading = Task { [project] in
       let skills = await Task.detached { SkillCatalog.skills(from: snapshot, project: project) }.value
+      guard !Task.isCancelled else { return }
+
       self.show(skills)
     }
   }
