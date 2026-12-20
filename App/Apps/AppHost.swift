@@ -180,6 +180,9 @@ final class AppHost {
     return (loaded, errors)
   }
 
+  /// The folders of the apps whose processes are connected.
+  var connectedFolders: [URL] { Array(Set(runners.values.map(\.folder))) }
+
   /// Theseus is quitting: every app quits first.
   func quitAll() async {
     quitting = true

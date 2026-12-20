@@ -20,6 +20,8 @@ final class AppListener: NSObject, NSXPCListenerDelegate, Sendable {
     case activation(active: Bool, frame: NSRect)
     case showPanel(frame: NSRect)
     case fixBuild
+    /// File > Revert To, by the version's id.
+    case revert(String)
   }
 
   private static let nextSlot = Mutex(1_000)
@@ -81,6 +83,13 @@ final class AppShellHost: RunnerHost, AppShellHostProtocol {
   func showPanel(frame: NSRect) { report(.showPanel(frame: frame)) }
 
   func fixBuild() { report(.fixBuild) }
+
+  /// Theseus acts only on an id it listed, so a longer one is dropped here.
+  func revert(to version: String) {
+    guard version.utf8.count <= 64 else { return }
+
+    report(.revert(version))
+  }
 
   private func report(_ event: AppListener.ShellEvent) {
     DispatchQueue.main.async { [shell, current] in

@@ -80,9 +80,14 @@ extension ConversationController {
         let live: LiveSession
 
         if let edited {
+          // Read before the rewind drops the later turns: an app's folder goes back to before the first of them that changed it.
+          let prompts = [edited.promptId] + session.transcript.turns.filter { $0.id > edited.turn }.compactMap(\.promptId)
+
           live = try await app.workspace.rewind(session, to: edited.resumeAt, replacing: edited.promptId, configure: GeneralSettings.configureLaunch, authorize: authorize)
           rewinding = nil
           refresh()
+
+          if case .appPanel = host.style { try await app.appHistory.restore(host.project, before: prompts) }
         } else {
           live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch, authorize: authorize)
         }
@@ -132,7 +137,7 @@ extension ConversationController {
 
       imported.append(PromptAttachment(pathOf: file))
 
-      if copy.isImage { imported.append(PromptAttachment(pathOf: folder.appending(path: ".previews/\(file.lastPathComponent).jpg"))) }
+      if copy.isImage { imported.append(PromptAttachment(pathOf: folder.appending(path: AppAttachments.previewPath(of: copy.path)))) }
     }
 
     return imported

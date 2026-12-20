@@ -1,4 +1,5 @@
 import AppKit
+import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 
@@ -6,12 +7,14 @@ import TheseusCore
 /// written change never reaches the app's windows; `build` builds on Claude's word, and the turn's end builds once more when the
 /// sources changed since. Outside a turn a save builds at once. Sources that do not build outside a turn put a banner in the app's
 /// windows, whose button starts a conversation to fix them. A conversation that asks a question brings up the panel, and a manifest
-/// that asks for more than the app was granted puts a card in it.
+/// that asks for more than the app was granted puts a card in it. Each turn saves a version as it starts, when the folder changed since
+/// the last, and one as it ends, named by its prompt.
 @MainActor
 final class AppSessions {
   private unowned let app: AppDelegate
-  /// The app folders whose conversations run a turn, and those whose conversations wait on the person, by path.
-  private var running: Set<String> = []
+  /// The conversations that run a turn, by session id, with their app folders' paths.
+  private var running: [String: (folder: String, session: Session)] = [:]
+  /// The app folders whose conversations wait on the person, by path.
   private var asking: Set<String> = []
   /// What each app's banner says now, by folder path, so a build's progress does not resend it.
   private var banners: [String: String] = [:]
@@ -25,32 +28,56 @@ final class AppSessions {
     app.appHost.onEvent = { [weak self] folder, event in self?.handle(event, of: folder) }
   }
 
-  /// The app folders with a session that works or waits now.
+  /// The app conversations that work or wait now. A subagent's session counts toward its app's turn but saves no version of its own.
   private func follow() {
-    var working: Set<String> = []
+    var working: [String: (folder: String, session: Session)] = [:]
     var waiting: Set<String> = []
 
     for project in app.workspace.projects where LocalArtifacts.isInLibrary(project.path) && AppBundle.isApp(project.path) {
       let path = project.path.standardizedFileURL.path
-      let states = project.sessions.map(\.activityState)
 
-      if states.contains(where: { $0 != .idle }) { working.insert(path) }
+      for session in project.sessions {
+        let state = session.activityState
 
-      if states.contains(.waiting) { waiting.insert(path) }
+        if state != .idle { working[session.id] = (path, session) }
+
+        if state == .waiting { waiting.insert(path) }
+      }
     }
 
-    for path in working.subtracting(running) { turnStarted(URL(filePath: path, directoryHint: .isDirectory)) }
+    let folders = Set(working.values.map(\.folder))
+    let before = Set(running.values.map(\.folder))
 
-    for path in running.subtracting(working) { turnEnded(URL(filePath: path, directoryHint: .isDirectory)) }
+    for path in folders.subtracting(before) { turnStarted(URL(filePath: path, directoryHint: .isDirectory)) }
 
-    for path in waiting.subtracting(asking) { app.appPanels.show(URL(filePath: path, directoryHint: .isDirectory)) }
+    for (id, entry) in working where running[id] == nil && entry.session.agent == nil {
+      app.appHistory.commit(URL(filePath: entry.folder, directoryHint: .isDirectory), AppVersions.editsMessage)
+    }
+
+    for (id, entry) in running where working[id] == nil && entry.session.agent == nil { saveTurn(of: entry.session, in: URL(filePath: entry.folder, directoryHint: .isDirectory)) }
+
+    for path in before.subtracting(folders) { turnEnded(URL(filePath: path, directoryHint: .isDirectory)) }
+
+    // The panel comes up on the conversation that asks, which may be a trigger's run working out of sight.
+    for path in waiting.subtracting(asking) {
+      guard let session = working.values.first(where: { $0.folder == path && $0.session.activityState == .waiting })?.session else { continue }
+
+      app.showConversation(session.agentRoot ?? session)
+    }
 
     running = working
     asking = waiting
   }
 
+  /// The version a finished turn saves: its prompt's first line, with the prompt's uuid, which Edit Prompt finds it by.
+  private func saveTurn(of session: Session, in folder: URL) {
+    let turn = session.transcript.turns.last
+
+    app.appHistory.commit(folder, AppVersions.message(forPrompt: turn?.prompt?.text ?? ""), prompt: turn?.promptId)
+  }
+
   /// Whether a turn runs in one of the app's conversations.
-  private func isRunning(_ folder: URL) -> Bool { running.contains(folder.standardizedFileURL.path) }
+  private func isRunning(_ folder: URL) -> Bool { running.values.contains { $0.folder == folder.standardizedFileURL.path } }
 
   private func turnStarted(_ folder: URL) {
     let loaded = loader.load(folder)
@@ -82,16 +109,21 @@ final class AppSessions {
       watch(loaded)
       showBanner(for: loaded)
 
+      Task { await app.appHistory.sendVersions(folder) }
+
       // A new app has nothing to show but its panel.
       if ExtensionSources.files(in: folder).isEmpty { app.appPanels.show(folder) }
     case .ended:
       app.appPanels.ended(folder)
+      app.appHistory.commit(folder, AppVersions.editsMessage)
     case .shell(.activation(let active, let frame)):
       app.appPanels.activated(folder, active: active, frame: frame)
     case .shell(.showPanel(let frame)):
       app.appPanels.show(folder, beside: frame)
     case .shell(.fixBuild):
       fixBuild(folder)
+    case .shell(.revert(let id)):
+      app.appHistory.revert(folder, to: id)
     }
   }
 

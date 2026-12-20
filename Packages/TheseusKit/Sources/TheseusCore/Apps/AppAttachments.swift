@@ -97,6 +97,9 @@ public struct AppAttachments: Sendable {
     if FileManager.default.fileExists(atPath: previewFile.path) { try FileManager.default.trashItem(at: previewFile, resultingItemURL: nil) }
   }
 
+  /// The path in the app's folder of the preview of the attachment at `path`, which exists only for an image.
+  public static func previewPath(of path: String) -> String { "\(previewsName)/\(URL(filePath: path).lastPathComponent).jpg" }
+
   private func preview(of file: URL) -> URL {
     file.deletingLastPathComponent().deletingLastPathComponent().appending(path: Self.previewsName).appending(path: file.lastPathComponent + ".jpg")
   }

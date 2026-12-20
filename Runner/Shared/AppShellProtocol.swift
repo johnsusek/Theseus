@@ -14,6 +14,19 @@ protocol AppShellHostProtocol: ExtensionRunnerHostProtocol {
   /// A file dropped on one of the app's windows, which Theseus copies into `attachments/`. Replies with the encoded
   /// TheseusAttachment, or why it was refused.
   func importAttachment(name: String, handle: FileHandle, reply: @escaping @Sendable (Data?, String?) -> Void)
+  /// The person chose a version in File > Revert To, by the id Theseus listed it under.
+  func revert(to version: String)
+}
+
+/// An item Theseus puts in one of the app's File menu's submenus. Choosing it sends its id back.
+struct ShellMenuItem: Codable, Equatable, Sendable {
+  var id: String
+  var title: String
+  var subtitle: String?
+  var isOn = false
+  var isEnabled = true
+  /// The item's tooltip, such as why a trigger cannot run.
+  var help: String?
 }
 
 /// What Theseus asks of an app's shell, which also answers everything a runner does.
@@ -27,4 +40,6 @@ protocol AppShellProtocol: ExtensionRunnerProtocol {
   func setBuildProblem(text: String?)
   /// The app's attachments, an encoded `[TheseusAttachment]`, sent at load and whenever they or the data files change.
   func setAttachments(folder: String, attachments: Data)
+  /// File > Revert To's items, an encoded `[ShellMenuItem]`, newest version first.
+  func setVersions(_ items: Data)
 }

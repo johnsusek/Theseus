@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var quick: ProjectWindowController?
   private(set) lazy var appPanels = AppPanels(app: self)
   private(set) lazy var appSessions = AppSessions(app: self)
+  private(set) lazy var appHistory = AppHistory(app: self)
   var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? []) + appPanels.controllers).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let viewMenus = ViewMenuDelegate()
@@ -276,7 +277,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       await servers
       await viewerStore.flush()
       // Apps run only while Theseus does, and quit before it so none asks the agent to start it again.
+      let apps = appHost.connectedFolders
       await appHost.quitAll()
+      await appHistory.commitAll(apps)
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
       UserDefaults.standard.set(waiting, forKey: Self.resumeWaitingKey)
       sender.reply(toApplicationShouldTerminate: true)

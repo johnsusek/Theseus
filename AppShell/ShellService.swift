@@ -48,6 +48,16 @@ final class ShellService: RunnerService, AppShellProtocol {
     }
   }
 
+  func setVersions(_ items: Data) {
+    Task { @MainActor in
+      do {
+        ShellMenus.versions.items = try JSONDecoder().decode([ShellMenuItem].self, from: items)
+      } catch {
+        ShellConnection.shared.note("Theseus sent versions that do not decode: \(error)")
+      }
+    }
+  }
+
   func quit(reply: @escaping @Sendable () -> Void) {
     reply()
     Task { @MainActor in ShellConnection.shared.quit() }

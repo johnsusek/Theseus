@@ -9,6 +9,8 @@
     "menu.quit": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Quit %(name)@" } } } },
     "menu.file": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "File" } } } },
     "menu.close": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Close" } } } },
+    "menu.revertTo": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Revert To" } } } },
+    "menu.noVersions": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Versions" } } } },
     "menu.edit": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Edit" } } } },
     "menu.undo": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Undo" } } } },
     "menu.redo": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Redo" } } } },

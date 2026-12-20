@@ -44,6 +44,18 @@ final class ProcessRunner: ArtifactRunner {
     proxy?.setAttachments(folder: folder.path, attachments: attachments)
   }
 
+  func setVersions(_ items: [ShellMenuItem]) { send(items) { $0.setVersions($1) } }
+
+  private func send(_ items: [ShellMenuItem], _ call: (AppShellProtocol, Data) -> Void) {
+    do {
+      guard let proxy else { return }
+
+      call(proxy, try JSONEncoder().encode(items))
+    } catch {
+      log.error("Menu items for \(self.folder.path, privacy: .public) not encoded: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
   func loadReport(folder: URL) async throws -> Data {
     let data = try await reply(within: .seconds(10)) { proxy, reply in proxy.loadReport(folder: folder.path, reply: reply) }
     guard data.count <= 1 << 20 else { throw ToolFailure("The load report is larger than 1 MB.") }
