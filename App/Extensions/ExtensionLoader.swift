@@ -104,7 +104,10 @@ final class ExtensionLoader {
       guard decisions.approval(of: folder, manifest: manifest) == .on else { return AppGrants(declared: [:]) }
 
       return try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
+    } catch CocoaError.fileReadNoSuchFile {
+      return AppGrants(declared: [:])
     } catch {
+      log.error("Grants of \(folder.path, privacy: .private) not read: \(error.localizedDescription, privacy: .public)")
       return AppGrants(declared: [:])
     }
   }
