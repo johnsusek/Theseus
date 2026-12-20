@@ -50,6 +50,7 @@ final class Runner {
     guard contents.isValid else { throw RunnerFailure(description: "The app declared invalid tabs or lists.") }
 
     stopTasks(folder)
+    data(for: folder).resetDecoders()
     setCapabilities(capabilities, for: folder)
     extensions[folder] = RunningExtension(tabs: tabs, lists: lists, generation: generation)
     return contents

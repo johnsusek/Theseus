@@ -74,6 +74,16 @@ public final class ExtensionData {
     pendingDecoded[name] = nil
   }
 
+  public func resetDecoders() {
+    decoded.removeAll()
+    pendingDecoded.removeAll()
+
+    if !incompatible.isEmpty {
+      incompatible.removeAll()
+      decodeFailureRevision += 1
+    }
+  }
+
   public func setFiles(_ files: [String: Data], failures: [String: String], listingFailure: String?, revision: Int) {
     guard revision > self.revision else { return }
 
