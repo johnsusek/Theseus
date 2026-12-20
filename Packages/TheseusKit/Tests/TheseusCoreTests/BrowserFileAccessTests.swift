@@ -23,4 +23,13 @@ struct BrowserFileAccessTests {
     #expect(BrowserFileAccess.outsideFiles("browser_batch", ["actions": [["name": "navigate", "input": ["url": "/etc/hosts"]]]], project: project).count == 1)
     #expect(BrowserFileAccess.outsideFiles("read_page", ["url": "/etc/hosts"], project: project).isEmpty)
   }
+
+  @Test func treatsTheNotesFolderAsTheProjects() throws {
+    let project = URL(filePath: "/Users/me/Code/App")
+    let notes = URL(filePath: "/Users/me/.theseus/notes/App")
+
+    #expect(BrowserFileAccess.outsideFiles("navigate", ["url": "/Users/me/.theseus/notes/App/report.html"], project: project, notes: notes).isEmpty)
+    #expect(BrowserFileAccess.outsideFiles("file_upload", ["paths": ["/Users/me/.theseus/notes/App/a.png", "/Users/me/.theseus/notes/Other/b.png"]], project: project, notes: notes) == ["/Users/me/.theseus/notes/Other/b.png"])
+    #expect(BrowserFileAccess.outsideFiles("navigate", ["url": "/Users/me/.theseus/notes/App/report.html"], project: project).count == 1)
+  }
 }

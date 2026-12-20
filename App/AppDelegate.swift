@@ -60,12 +60,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var openProjects: [URL] { windows.map(\.project) }
 
   /// A headless check passes a workspace that runs a stand-in CLI and keeps its records elsewhere.
-  init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"), summaryCache: URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/transcript-summaries-v1.plist"))) {
+  init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"), summaryCache: URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/transcript-summaries-v1.plist"), notes: .standard)) {
     self.workspace = workspace
     super.init()
     workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned self] session in HostTools.servers(for: session, app: self) }
-    workspace.appendSystemPrompt = HostTools.prompt
+    workspace.appendSystemPrompt = HostTools.prompt(notes:)
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
   }
 
@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     if let found = projectFiles[project.path] { return found }
 
-    let files = ProjectFiles(project: project)
+    let files = ProjectFiles(project: project, notes: workspace.notes)
     projectFiles[project.path] = files
     keepCurrent(files) { [unowned self] files in triggers.announceNew(in: files) }
     return files

@@ -19,7 +19,8 @@ final class ProjectWindowState {
   /// Ignored, because the jump bar's observer writes it while it watches the window's state.
   @ObservationIgnored var recent: [Session] = []
 
-  init(project: URL, servers: WindowServers, discovery: ProjectFiles?, pins: LinkStore) {
+  /// `notes` is the project's notes folder, which the Files sidebar lists above the project.
+  init(project: URL, notes: URL?, servers: WindowServers, discovery: ProjectFiles?, pins: LinkStore) {
     self.project = project
     viewSettings = ProjectViewSettings.of(project)
     commands = SessionListCommands()
@@ -29,7 +30,7 @@ final class ProjectWindowState {
     }
 
     let git = UncommittedFiles(root: project)
-    let files = FileSidebar(root: project, viewSettings: viewSettings, git: git, pins: pins)
+    let files = FileSidebar(root: project, notes: notes, viewSettings: viewSettings, git: git, pins: pins)
     container = SidebarContainer(sessions: SessionSidebar(links: pins), files: files, triggers: TriggerSidebar(project: project, pins: pins), memories: MemorySidebar(project: project, projects: Workspace.configDirectory.appending(path: "projects")), skills: SkillsSidebar(project: project), artifacts: ArtifactsSidebar(discovery: discovery, pins: pins), servers: ServerSidebar(servers: servers, pins: pins), commands: commands)
   }
 }

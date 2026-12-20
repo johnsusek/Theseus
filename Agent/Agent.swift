@@ -1,3 +1,4 @@
+import ClaudeWorkspace
 import CoreServices
 import Foundation
 import IOKit.pwr_mgt
@@ -365,6 +366,13 @@ actor Agent {
     if let effort = file.effort { arguments += ["--effort", effort] }
 
     if !file.allow.isEmpty { arguments += ["--allowedTools", file.allow.joined(separator: ",")] }
+
+    // The run can read and write the project's notes folder, as a conversation started in the app can.
+    do {
+      arguments += ["--add-dir", try ProjectNotes.standard.folder(for: file.project).path]
+    } catch {
+      log.error("No notes folder for \(file.project.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
 
     do {
       let result = try await runProcess(claude, arguments, environment: environment, directory: file.project, timeout: .seconds(60 * 60))

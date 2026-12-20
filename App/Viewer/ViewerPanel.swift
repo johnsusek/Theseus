@@ -26,9 +26,9 @@ final class ViewerPanel: NSViewController {
       let fileView = viewer?.fileView
       fileBar.onPick = { [weak model] url in model?.show(.file(url)) }
       fileBar.onPickLine = { [weak fileView] line in fileView?.reveal(.line(line)) }
-      fileBar.show(file: model.selected?.fileURL, root: model.conversation.project, markdown: model.selected?.kind == .file ? fileView?.markdownTextView : nil)
+      fileBar.show(file: model.selected?.fileURL, project: model.conversation.project, notes: model.conversation.host.files?.notesNode?.url, markdown: model.selected?.kind == .file ? fileView?.markdownTextView : nil)
     } else {
-      fileBar.show(file: nil, root: URL(filePath: "/"))
+      fileBar.show(file: nil, project: URL(filePath: "/"))
     }
 
     if fileBar.isHidden != wasHidden { viewer?.safeAreaChanged() }

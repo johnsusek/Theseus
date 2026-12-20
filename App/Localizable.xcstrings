@@ -826,6 +826,17 @@
         }
       }
     },
+    "files.notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        }
+      }
+    },
     "files.quickLook": {
       "extractionState": "manual",
       "localizations": {

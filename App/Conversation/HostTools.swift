@@ -22,6 +22,16 @@ enum HostTools {
     - Call notify only when a task that ran for several minutes finishes or when you are blocked on the user's answer, since they may have switched to another app.
     """
 
+  /// The prompt for a session whose project has a notes folder.
+  static func prompt(notes: URL?) -> String {
+    guard let notes else { return prompt }
+
+    return prompt + """
+
+      - This project has a notes folder outside its repository, \(notes.path), which the Files sidebar shows as Notes above the project's files. Working files meant for the user or for later sessions and not for the repository, such as plans, handoffs, research, drafts, sketches and spikes, go there unless the user's instructions name another place. You can read and write it without asking. Searches of the working directory do not cover it, so search it by its path when looking for earlier notes, and link to its files by absolute path.
+      """
+  }
+
   static let serverName = "theseus"
 
   static func servers(for session: Session, app: AppDelegate) -> [HostServer] {

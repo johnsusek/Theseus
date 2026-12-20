@@ -19,6 +19,7 @@ extension FileSidebar: NSMenuItemValidation {
       panelControl.show(from: outline)
     }
     actions.beginRename = { [weak self] url in self?.node(forPath: url.path).map { self?.beginRename($0) } }
+    actions.fixed = notesNode.map { [$0.url] } ?? []
     actions.newItemParent = { [weak self] urls in
       guard let self else { return nil }
       guard let anchor = urls.last.flatMap({ node(forPath: $0.path) }) else { return root }
@@ -143,7 +144,12 @@ extension FileSidebar: NSMenuItemValidation {
 
   // MARK: Drag and drop
 
-  func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? { ((item as? FileNode)?.url ?? (item as? PinnedFileRow)?.url) as NSURL? }
+  /// Notes stays where it is, so its row does not drag.
+  func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
+    if let node = item as? FileNode { return node === notesNode ? nil : node.url as NSURL }
+
+    return (item as? PinnedFileRow)?.url as NSURL?
+  }
 
   /// Drops land in a folder: on a folder row, or in the folder holding the row or gap under the pointer.
   func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {

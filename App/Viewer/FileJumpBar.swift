@@ -8,18 +8,19 @@ final class FileJumpBar: JumpBar, NSMenuDelegate {
   /// Scrolls the Markdown file to a heading picked from the last segment, by its 1-based line.
   var onPickLine: (Int) -> Void = { _ in }
 
-  /// Shows the path from `root` to `file`, or hides the bar for nil or a file outside `root`. A Markdown file's text view adds a last
-  /// segment for the heading at its caret, whose menu lists every heading.
-  func show(file: URL?, root: URL, markdown: NSTextView? = nil) {
-    let rootPath = root.standardizedFileURL.path
-    guard let file, file.standardizedFileURL.path.hasPrefix(rootPath + "/") else { return setHidden(true) }
+  /// Shows the path to `file` from the project, or from `notes`, the project's notes folder, whose segment reads Notes. Hides the bar
+  /// for nil or a file in neither. A Markdown file's text view adds a last segment for the heading at its caret, whose menu lists every heading.
+  func show(file: URL?, project: URL, notes: URL? = nil, markdown: NSTextView? = nil) {
+    let path = file?.standardizedFileURL.path ?? ""
+    guard let root = [project, notes].compactMap(\.self).first(where: { path.hasPrefix($0.standardizedFileURL.path + "/") }) else { return setHidden(true) }
 
+    let rootTitle = root == notes ? String(localized: .filesNotes) : root.lastPathComponent
     var urls = [root]
 
-    for name in file.standardizedFileURL.path.dropFirst(rootPath.count + 1).split(separator: "/") { urls.append(urls[urls.count - 1].appending(path: String(name))) }
+    for name in path.dropFirst(root.standardizedFileURL.path.count + 1).split(separator: "/") { urls.append(urls[urls.count - 1].appending(path: String(name))) }
 
     var segments = urls.enumerated().map { index, url in
-      let item = NSMenuItem(title: url.lastPathComponent, action: nil, keyEquivalent: "")
+      let item = NSMenuItem(title: index == 0 ? rootTitle : url.lastPathComponent, action: nil, keyEquivalent: "")
       item.image = index == 0 ? folderIcon(root) : NSWorkspace.shared.icon(forFile: url.path)
       return item
     }
@@ -50,7 +51,7 @@ final class FileJumpBar: JumpBar, NSMenuDelegate {
         return (items, current.map { items[$0] })
       }
 
-      let items = index == 0 ? [rootItem(root)] : items(in: urls[index - 1])
+      let items = index == 0 ? [rootItem(root, title: rootTitle)] : items(in: urls[index - 1])
       return (items, items.first { ($0.representedObject as? URL)?.standardizedFileURL == urls[index].standardizedFileURL })
     }
     setHidden(false)
@@ -60,9 +61,9 @@ final class FileJumpBar: JumpBar, NSMenuDelegate {
     if isHidden != hidden { isHidden = hidden }
   }
 
-  /// The project segment's menu: the project folder, whose submenu lists its top level.
-  private func rootItem(_ root: URL) -> NSMenuItem {
-    let item = NSMenuItem(title: root.lastPathComponent, action: nil, keyEquivalent: "")
+  /// The first segment's menu: the project or notes folder, whose submenu lists its top level.
+  private func rootItem(_ root: URL, title: String) -> NSMenuItem {
+    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
     item.image = titledIcon(folderIcon(root), side: 16)
     item.representedObject = root
     item.submenu = folderMenu(root)

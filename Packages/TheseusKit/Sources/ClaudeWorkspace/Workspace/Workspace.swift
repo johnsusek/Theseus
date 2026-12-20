@@ -42,8 +42,10 @@ public final class Workspace {
   @ObservationIgnored public var authorizeLaunch: LaunchAuthorization = { _ in }
   /// The in-process MCP servers each live session serves to its CLI.
   @ObservationIgnored public var hostServers: @MainActor (Session) -> [HostServer] = { _ in [] }
-  /// Added to every session's system prompt.
-  @ObservationIgnored public var appendSystemPrompt: String?
+  /// Where each project's notes folder is kept, which every launch can read and write. Nil gives projects none.
+  @ObservationIgnored public let notes: ProjectNotes?
+  /// Added to every session's system prompt, given the notes folder of the session's project.
+  @ObservationIgnored public var appendSystemPrompt: @MainActor (URL?) -> String? = { _ in nil }
   /// Whether launches ask for a suggested next prompt after each turn. Applies from a session's next start or resume.
   @ObservationIgnored public var promptSuggestions = false
   /// The servers custom-model conversations run on, read on every launch.
@@ -85,7 +87,7 @@ public final class Workspace {
   nonisolated public static let configDirectory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(filePath: $0) } ?? URL.homeDirectory.appending(path: ".claude")
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
-  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil) {
+  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil) {
     self.projectsDirectory = projectsDirectory ?? Self.configDirectory.appending(path: "projects")
     self.sessionsDirectory = sessionsDirectory ?? Self.configDirectory.appending(path: "sessions")
     self.recordsURL = recordsDirectory.appending(path: "records.json")
@@ -95,6 +97,26 @@ public final class Workspace {
     self.desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
     self.installation = installation
     self.summaryCache = summaryCache
+    self.notes = notes
+  }
+
+  /// The project a session run in `directory` files under: Scratch for a scratch folder, a worktree's project, else the directory.
+  private func project(of directory: URL) -> URL {
+    let isScratch = directory.pathComponents.contains { $0.wholeMatch(of: Self.scratchName) != nil }
+    return isScratch ? scratchDirectory : Self.worktree(of: directory)?.project ?? directory.standardizedFileURL
+  }
+
+  /// The notes folder of the project that `directory` files under, made on first use. Nil when the workspace keeps none, or when it
+  /// could not be made.
+  public func notesFolder(for directory: URL) -> URL? {
+    guard let notes else { return nil }
+
+    do {
+      return try notes.folder(for: project(of: directory))
+    } catch {
+      log.error("No notes folder for \(directory.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
   }
 
   public func session(_ id: String) -> Session? { sessionsById[id] }
@@ -872,7 +894,11 @@ public final class Workspace {
     options.model = session.settings.model
     options.effort = session.settings.effort
     options.permissionMode = session.settings.permissionMode
-    options.appendSystemPrompt = appendSystemPrompt
+    let notesFolder = notesFolder(for: session.workingDirectory)
+    options.appendSystemPrompt = appendSystemPrompt(notesFolder)
+
+    if let notesFolder { options.extraArguments += ["--add-dir", notesFolder.path] }
+
     options.promptSuggestions = promptSuggestions
     options.agentProgressSummaries = true
 
@@ -988,8 +1014,7 @@ public final class Workspace {
 
       let worktree = Self.worktree(of: session.workingDirectory)
       session.worktree = worktree?.name
-      let isScratch = session.workingDirectory.pathComponents.contains { $0.wholeMatch(of: Self.scratchName) != nil }
-      grouped[isScratch ? scratchDirectory : worktree?.project ?? session.workingDirectory.standardizedFileURL, default: []].append(session)
+      grouped[project(of: session.workingDirectory), default: []].append(session)
     }
 
     // Lists of objects wake their observers on every assignment, even an equal one, so only changed lists are assigned.

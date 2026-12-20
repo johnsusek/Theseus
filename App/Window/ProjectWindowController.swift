@@ -72,7 +72,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     showsViewer = isQuick ? false : UserDefaults.standard.bool(forKey: Self.showsViewerKey)
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
-    let state = ProjectWindowState(project: project, servers: servers, discovery: isQuick ? nil : app.files(in: project), pins: app.linkStore)
+    let state = ProjectWindowState(project: project, notes: isQuick ? nil : app.workspace.notesFolder(for: project), servers: servers, discovery: isQuick ? nil : app.files(in: project), pins: app.linkStore)
     split = ProjectSplitController(state: state, servers: servers)
     let quickWindow = isQuick ? QuickWindow() : nil
     let window = quickWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: ProjectWindowController.styleMask, backing: .buffered, defer: false)

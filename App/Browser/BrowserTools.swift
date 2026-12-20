@@ -159,8 +159,8 @@ enum BrowserTools {
       let schema = definition(for: tool)
 
       return hostTool(tool.rawValue, schema.description, schema.properties, optional: schema.optional, for: session) { call, session in
-        // The CLI runs this server's calls without asking, so a call that reaches a file outside the project asks here.
-        if !BrowserFileAccess.outsideFiles(tool.rawValue, call.arguments, project: session.workingDirectory).isEmpty {
+        // The CLI runs this server's calls without asking, so a call that reaches a file outside the project and its notes asks here.
+        if !BrowserFileAccess.outsideFiles(tool.rawValue, call.arguments, project: session.workingDirectory, notes: app.workspace.notesFolder(for: session.workingDirectory)).isEmpty {
           guard let live = session.live else { throw ToolFailure("The session has closed.") }
 
           let request = PermissionRequest(toolName: "mcp__\(serverName)__\(tool.rawValue)", input: call.arguments, toolUseId: call.toolUseId)
