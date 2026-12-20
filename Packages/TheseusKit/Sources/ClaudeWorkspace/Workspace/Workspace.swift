@@ -252,12 +252,13 @@ public final class Workspace {
     return session
   }
 
-  /// Starts a new session holding `source`'s conversation up to and including the message `messageId`, with that history read.
-  public func fork(_ source: Session, at messageId: String, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
+  /// Starts a new session holding `source`'s conversation up to and including the message `messageId`, with that history read. It runs
+  /// in `directory` when given, which the CLI allows since it finds the source's transcript by its id.
+  public func fork(_ source: Session, at messageId: String, in directory: URL? = nil, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
     guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: messageId) }
 
     let history = try await Self.history(of: file, through: messageId)
-    let session = try await start(in: source.workingDirectory, settings: source.settings, customModel: source.customModel, configure: {
+    let session = try await start(in: directory ?? source.workingDirectory, settings: source.settings, customModel: source.customModel, configure: {
       configure(&$0)
       $0.resume = file.deletingPathExtension().lastPathComponent
       $0.forkSession = true
@@ -267,6 +268,16 @@ public final class Workspace {
     session.transcript = history
     session.live?.seedTasks()
     return session
+  }
+
+  /// Forks `source` after its last reply into `directory`. Throws when the conversation has no finished turn to fork from.
+  public func forkLatest(_ source: Session, in directory: URL, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
+    guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: "last") }
+
+    let history = try await Self.latestHistory(of: file)
+    guard let turn = history.turns.last, let messageId = history.forkPoints(of: turn.id).after else { throw EngineError.forkPointMissing(messageId: "last") }
+
+    return try await fork(source, at: messageId, in: directory, configure: configure, authorize: authorize)
   }
 
   /// Takes the conversation back to the message `messageId`, for the prompt with the uuid `promptId` to be sent again from there. The
@@ -1076,6 +1087,12 @@ public final class Workspace {
 
   @concurrent
   private static func history(of file: URL, through messageId: String) async throws -> Transcript { try TranscriptHistoryReader.read(file, through: messageId) }
+
+  @concurrent
+  private static func latestHistory(of file: URL) async throws -> Transcript {
+    var reader = TranscriptHistoryReader()
+    return try reader.read(file, leavesLastTurnOpen: false, keepsAgentsActive: false) ?? Transcript()
+  }
 
   @concurrent
   private static func changedOwnerSummary(of file: URL, owner: SessionOwner?, since previous: HistoryStamp?) async -> (TranscriptSummary, HistoryStamp)? {
