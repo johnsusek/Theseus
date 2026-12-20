@@ -18,7 +18,7 @@ settings:
 packages:
   ClaudeEngine:
     url: https://github.com/johnsusek/ClaudeEngine
-    exactVersion: 0.14.0
+    exactVersion: 0.15.0
   TheseusKit:
     path: Packages/TheseusKit
   SwiftTerm:
