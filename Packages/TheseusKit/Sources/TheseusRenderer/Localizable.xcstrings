@@ -68,7 +68,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "… %@ more lines"
+            "value": "… %(count)@ more lines"
           }
         }
       }
@@ -139,7 +139,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show %@ More Lines"
+            "value": "Show %(count)@ More Lines"
           }
         }
       }
