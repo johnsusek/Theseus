@@ -202,6 +202,10 @@ final class Viewer: NSObject {
   func refresh() {
     for tab in tabs.group.items where tab.id != ViewerTabs.homeId { updateTab(tab) }
 
+    // Artifact, mount and mod addresses are internal, so their tabs offer no address field.
+    let scheme = selectedId.flatMap(item).flatMap { URLComponents(string: $0.address)?.scheme } ?? ""
+    viewController.strip.editsSelectedTab = ![LocalArtifact.scheme, MountAddress.scheme, ModAddress.scheme].contains(scheme)
+
     updateFileDraftIndicators()
     save()
     viewController.refresh()
