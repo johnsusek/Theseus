@@ -35,7 +35,10 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   }
   /// Tool calls driving the page now. A dialog the page raises meanwhile is dismissed and reported, since nobody may be there to answer it.
   var driving = 0
+  /// The first few dialogs dismissed since the last tool call took them, and how many came after, so a page raising them in a loop
+  /// can't grow the list without bound.
   private var dismissedDialogs: [String] = []
+  private var moreDismissedDialogs = 0
   /// Dialogs on screen, which block the page's script until the user answers them.
   private(set) var openDialogs = 0
   private var waiters: [LoadWaiter] = []
@@ -303,7 +306,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   }
 
   func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
-    guard let window = sheetWindow else { return dismissedDialogs.append("an alert saying \"\(message)\"") }
+    guard let window = sheetWindow else { return noteDismissed("an alert saying \"\(message)\"") }
 
     openDialogs += 1
     defer { openDialogs -= 1 }
@@ -313,7 +316,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
     guard let window = sheetWindow else {
-      dismissedDialogs.append("a confirmation asking \"\(message)\", which was canceled")
+      noteDismissed("a confirmation asking \"\(message)\", which was canceled")
       return false
     }
 
@@ -325,7 +328,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String? {
     guard let window = sheetWindow else {
-      dismissedDialogs.append("a prompt asking \"\(prompt)\", which was canceled")
+      noteDismissed("a prompt asking \"\(prompt)\", which was canceled")
       return nil
     }
 
@@ -343,7 +346,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
     guard let window = sheetWindow else {
-      dismissedDialogs.append("a file chooser, which was canceled")
+      noteDismissed("a file chooser, which was canceled")
       return nil
     }
 
@@ -359,8 +362,19 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
 
   /// What the page raised while a tool call drove it, for that call's reply.
   func takeDialogNotes() -> [String] {
-    defer { dismissedDialogs = [] }
-    return dismissedDialogs.map { "The page showed \($0)." }
+    defer {
+      dismissedDialogs = []
+      moreDismissedDialogs = 0
+    }
+
+    let notes = dismissedDialogs.map { "The page showed \($0)." }
+    return moreDismissedDialogs == 0 ? notes : notes + ["The page showed \(moreDismissedDialogs) more dialogs, which were dismissed."]
+  }
+
+  private func noteDismissed(_ note: String) {
+    guard dismissedDialogs.count < 5 else { return moreDismissedDialogs += 1 }
+
+    dismissedDialogs.append(note)
   }
 
   /// A picture of the page as shown, for its item's thumbnail.
