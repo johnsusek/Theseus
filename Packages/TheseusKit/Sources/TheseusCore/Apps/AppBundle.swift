@@ -17,6 +17,7 @@ public enum AppBundle {
     public var stub: String
     public var entitlements: String
     public var info: String
+    public var icon: String
 
     public var bundleURL: URL { URL(filePath: bundle, directoryHint: .isDirectory) }
   }
@@ -162,7 +163,7 @@ public enum AppBundle {
   /// Whether a bundle written from `source` now would differ from the one `record` describes.
   public static func isStale(_ record: Record, for source: Source) throws -> Bool {
     try record.theseus != source.theseus.standardizedFileURL.path || record.stub != codeHash(of: source.stub)
-      || record.entitlements != hash(entitlements(source)) || record.info != hash(info(source))
+      || record.entitlements != hash(entitlements(source)) || record.info != hash(info(source)) || record.icon != hash(Data(contentsOf: source.icon))
   }
 
   /// Writes the bundle at `bundle`, replacing what is there, signs it, records it in `bundle.json` beside the app's folder and returns
@@ -211,7 +212,8 @@ public enum AppBundle {
 
     let record = Record(
       bundle: bundle.standardizedFileURL.path, bundleIdentifier: identifier(for: source.id), codeHash: try codeHash(of: bundle),
-      theseus: source.theseus.standardizedFileURL.path, stub: try codeHash(of: source.stub), entitlements: hash(entitlements), info: hash(info)
+      theseus: source.theseus.standardizedFileURL.path, stub: try codeHash(of: source.stub), entitlements: hash(entitlements), info: hash(info),
+      icon: try hash(Data(contentsOf: source.icon))
     )
     let encoder = JSONEncoder()
 
