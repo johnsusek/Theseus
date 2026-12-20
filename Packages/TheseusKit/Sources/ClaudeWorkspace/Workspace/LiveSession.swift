@@ -151,6 +151,7 @@ public final class LiveSession {
   @discardableResult
   public func send(_ blocks: [InputBlock], uuid: String = UUID().uuidString.lowercased(), initiator: TurnInitiator? = nil) async throws -> String {
     let sent = try await engine.send(blocks, uuid: uuid, initiator: initiator)
+    session?.ask = nil
     guard initiator == nil else { return sent }
 
     let texts = blocks.compactMap { block in
@@ -328,7 +329,7 @@ public final class LiveSession {
 
               return assistant.message.content
             }
-            session.closing = TranscriptSummary.closing(of: replies)
+            (session.closing, session.ask) = TranscriptSummary.closing(of: replies)
           }
 
           do {

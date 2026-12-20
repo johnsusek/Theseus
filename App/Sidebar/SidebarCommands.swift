@@ -363,6 +363,32 @@ extension ProjectWindowController: NSMenuItemValidation {
     restoreFolders(moving.map { ($0, folderId, folderId == nil && $0.isPinned) })
   }
 
+  /// A row's button: picks the option of the one question the session waits on, or sends the choice as the reply to its `wrap_up`
+  /// question, opening its process first, as the transcript card's buttons do.
+  func answer(_ session: Session, with choice: String) {
+    guard let question = session.rowQuestion, question.choices.contains(choice) else { return }
+
+    if let requestId = question.requestId {
+      guard let request = session.live?.pendingPermissions.first(where: { $0.requestId == requestId }) else { return }
+
+      return session.answerQuestion(request, choice)
+    }
+
+    Task {
+      do {
+        let live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch) { [weak self] folder in try await ProjectTrust.confirm(folder, in: self?.window) }
+        // Something sent meanwhile, here or in the conversation, already moved past the question.
+        guard session.ask != nil else { return }
+
+        try await live.send(choice)
+      } catch {
+        guard !(error is ProjectTrust.Declined) else { return }
+
+        showError(error, as: String(localized: .conversationSendFailed), on: window)
+      }
+    }
+  }
+
   /// Puts each session in its folder and pins it back when `isPinned`, since filing unpins. A folder deleted since goes back to none.
   private func restoreFolders(_ moves: [(Session, String?, Bool)]) {
     let before = moves.map { ($0.0, $0.0.folderId, $0.0.isPinned) }

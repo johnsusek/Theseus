@@ -13,6 +13,8 @@ struct TranscriptSummary: Codable, Equatable, Sendable {
   let lastPrompt: String?
   /// The newest `wrap_up` recap in the tail, else the newest reply.
   let closing: String?
+  /// The last turn's `wrap_up` question when it has reply buttons.
+  let ask: NextStep?
 
   private struct HeadLine: Decodable {
     let cwd: String?
@@ -99,6 +101,7 @@ struct TranscriptSummary: Codable, Equatable, Sendable {
         return nil
       }
     }
+    let closing = closing(of: replies)
     var createdAt: Date?
 
     if let timestamp = head.timestamp {
@@ -120,23 +123,28 @@ struct TranscriptSummary: Codable, Equatable, Sendable {
       customTitle: tail.first { $0.type == "custom-title" }?.customTitle ?? sidecarTitle(of: url),
       // A process that quit before its first reply wrote no `last-prompt` line, and only the first prompt names the session.
       lastPrompt: isAgent ? head.message?.content : tail.first { $0.type == "last-prompt" }?.lastPrompt ?? head.message?.content,
-      closing: closing(of: replies)
+      closing: closing.text,
+      ask: closing.ask
     )
   }
 
-  /// The newest `wrap_up` recap, Theseus's or the desktop app's, else the newest reply text. `contents` runs newest first.
-  static func closing(of contents: some Sequence<[ContentBlock]>) -> String? {
+  /// The newest `wrap_up` recap, Theseus's or the desktop app's, else the newest reply text, with that call's question when it has
+  /// reply buttons. `contents` runs newest first.
+  static func closing(of contents: some Sequence<[ContentBlock]>) -> (text: String?, ask: NextStep?) {
     var reply: String?
 
     for content in contents {
       for block in content.reversed() {
-        if case .toolUse(_, let name, let input) = block, name.hasSuffix("__wrap_up"), let recap = input["recap"]?.string, !recap.isEmpty { return recap }
+        if case .toolUse(_, let name, let input) = block, name.hasSuffix("__wrap_up"), let recap = input["recap"]?.string, !recap.isEmpty {
+          let step = NextStep(input: input)
+          return (recap, step.isAnswerable ? step : nil)
+        }
 
         if reply == nil, case .text(let text) = block, !text.allSatisfy(\.isWhitespace) { reply = text }
       }
     }
 
-    return reply
+    return (reply, nil)
   }
 
   /// The title in `<session id>/custom-title.json`, which newer CLIs write next to the transcript.

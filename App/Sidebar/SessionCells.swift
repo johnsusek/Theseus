@@ -75,8 +75,16 @@ final class SidebarFolderCell: NSTableCellView {
 }
 
 /// A session's row. The style picks its parts: the title after its status mark, with a worktree symbol beside it, then the
-/// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height.
+/// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height, except
+/// a row with a question, which shows it in place of the response with a button per choice under it, wrapping to more lines.
 final class SidebarCell: NSTableCellView {
+  private static let buttonGap = 6.0
+  private static var buttonWidths: [String: Double] = [:]
+  private static let buttonHeight = {
+    let button = NSButton(title: "X", target: nil, action: nil)
+    button.controlSize = .small
+    return button.fittingSize.height
+  }()
   static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
   /// Closing text as a row shows it, by the text it came from, so a refresh parses only what changed.
   private static let previews = {
@@ -93,6 +101,10 @@ final class SidebarCell: NSTableCellView {
   private var style = SidebarStyle.standard
   private var size = NSTableView.RowSizeStyle.default
   private var session: Session?
+  private var question: RowQuestion?
+  private var buttons: [NSButton] = []
+  /// A choice's button pressed in the row.
+  var onAnswer: (Session, String) -> Void = { _, _ in }
   /// Counts the sessions the cell has shown, which ends the mark observer of the one before.
   private var markGeneration = 0
   /// While true the title is plain editable text across the row, and refreshes leave it alone.
@@ -141,8 +153,36 @@ final class SidebarCell: NSTableCellView {
   }
 
   /// The lines of text each part takes: title, prompt, response; zero for a part the style hides or the session has no text for.
-  private static func lineCounts(_ style: SidebarStyle, _ session: Session) -> [Int] {
-    [1, style.showsPrompt && !promptText(session).isEmpty ? 1 : 0, previewText(session).isEmpty ? 0 : style.responseLines]
+  /// A question takes a line even in a style that hides responses.
+  private static func lineCounts(_ style: SidebarStyle, _ session: Session, question: RowQuestion?) -> [Int] {
+    let response = question != nil ? max(style.responseLines, 1) : previewText(session).isEmpty ? 0 : style.responseLines
+    return [1, style.showsPrompt && !promptText(session).isEmpty ? 1 : 0, response]
+  }
+
+  /// Each choice's button frame in a block `width` wide, from the block's top left, wrapping to a new line when the next one would
+  /// pass the edge. A button wider than the block takes the whole width and truncates its title.
+  private static func buttonFrames(_ choices: [String], width: Double) -> [NSRect] {
+    var left = 0.0
+    var top = 0.0
+
+    return choices.map { title in
+      let measured = buttonWidths[title] ?? {
+        let button = NSButton(title: title, target: nil, action: nil)
+        button.controlSize = .small
+        buttonWidths[title] = button.fittingSize.width
+        return button.fittingSize.width
+      }()
+      let buttonWidth = min(measured, width)
+
+      if left > 0, left + buttonWidth > width {
+        left = 0
+        top += buttonHeight + buttonGap
+      }
+
+      defer { left += buttonWidth + buttonGap }
+
+      return NSRect(x: left, y: top, width: buttonWidth, height: buttonHeight)
+    }
   }
 
   /// What the session is doing, else its closing text on one line without Markdown.
@@ -188,11 +228,16 @@ final class SidebarCell: NSTableCellView {
   }
 
   /// A row's height: every line the style shows with 9 points above and below, so a row with less text keeps the same height.
-  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
-    if style.titleOnly { return sidebarMetrics(size).rowHeight }
-
+  /// A question adds its line where the style shows no response, then its buttons laid out in a row `width` wide.
+  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, question: RowQuestion? = nil, width: Double = 0) -> Double {
     let counts = [1, style.showsPrompt ? 1 : 0, style.responseLines].filter { $0 > 0 }
-    return 18 + Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
+    let base = style.titleOnly ? sidebarMetrics(size).rowHeight : 18 + Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
+
+    guard let question else { return base }
+
+    let questionLine = style.responseLines == 0 ? lineHeight(style, size) + 2 : 0
+    let buttons = buttonFrames(question.choices, width: width - 6).last?.maxY ?? 0
+    return base + questionLine + buttonGap + buttons
   }
 
   /// Where the first line starts below the row's top, centering the text in the row.
@@ -204,7 +249,7 @@ final class SidebarCell: NSTableCellView {
     guard let session else { return }
 
     let lineHeight = Self.lineHeight(style, size)
-    let counts = Self.lineCounts(style, session)
+    let counts = Self.lineCounts(style, session, question: question)
     let leading = 2.0
     let trailing = bounds.width - 4
     var top = Self.top(style, size)
@@ -228,6 +273,36 @@ final class SidebarCell: NSTableCellView {
       label.frame = NSRect(x: leading, y: top, width: max(0, trailing - leading), height: Double(count) * lineHeight)
       top += label.frame.height + 2
     }
+
+    let blockTop = top - 2 + Self.buttonGap
+
+    for (button, frame) in zip(buttons, Self.buttonFrames(question?.choices ?? [], width: trailing - leading)) { button.frame = frame.offsetBy(dx: leading, dy: blockTop) }
+  }
+
+  @objc private func pressed(_ sender: NSButton) {
+    guard let session else { return }
+
+    // The question goes away once the answer lands; until then a second press would answer it twice.
+    for button in buttons { button.isEnabled = false }
+
+    onAnswer(session, sender.title)
+  }
+
+  /// Puts a button in the row for each of the question's choices, enabled again for a new question.
+  private func showButtons(_ question: RowQuestion?) {
+    guard question != self.question else { return }
+
+    self.question = question
+
+    for button in buttons { button.removeFromSuperview() }
+
+    buttons = (question?.choices ?? []).map { title in
+      let button = NSButton(title: title, target: self, action: #selector(pressed(_:)))
+      button.controlSize = .small
+      button.lineBreakMode = .byTruncatingTail
+      addSubview(button)
+      return button
+    }
   }
 
   func show(_ session: Session, style: SidebarStyle, size: NSTableView.RowSizeStyle, isBookmarked: Bool) {
@@ -237,7 +312,10 @@ final class SidebarCell: NSTableCellView {
     self.session = session
     bookmark.isHidden = !isBookmarked
     let font = NSFont.systemFont(ofSize: style.textPoints(size))
-    let text = Self.previewText(session)
+    let question = session.rowQuestion
+    let text = question?.text ?? Self.previewText(session)
+
+    showButtons(question)
     let lastPrompt = Self.promptText(session)
 
     preview.font = font
@@ -247,8 +325,8 @@ final class SidebarCell: NSTableCellView {
 
     prompt.font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
     prompt.stringValue = lastPrompt
-    preview.maximumNumberOfLines = style.responseLines
-    preview.lineBreakMode = style.responseLines == 1 ? .byTruncatingTail : .byWordWrapping
+    preview.maximumNumberOfLines = max(style.responseLines, 1)
+    preview.lineBreakMode = style.responseLines > 1 ? .byWordWrapping : .byTruncatingTail
     preview.stringValue = text
     toolTip = [lastPrompt.isEmpty ? "" : "> " + tooltipText(lastPrompt), updatedText(session.lastActive, now: .now), tooltipText(text)].filter { !$0.isEmpty }.joined(separator: "\n\n")
     showTitle(withMark: rebinds)

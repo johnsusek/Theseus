@@ -15,9 +15,34 @@ public enum RequestKind {
   }
 }
 
+/// A question a sidebar row answers with a button per choice.
+public struct RowQuestion: Equatable {
+  public let text: String
+  public let choices: [String]
+  /// The request a choice answers; nil for a `wrap_up` question, which a choice answers as the next prompt.
+  public let requestId: String?
+}
+
 extension Session {
   /// The oldest request the running process waits on.
   public var request: PermissionRequest? { live?.isRunning == true ? live?.pendingPermissions.first : nil }
+
+  /// A request of one pick-one question, else the last turn's `wrap_up` question once nothing runs. Nil while another process
+  /// has the session open, since a reply here would not reach it.
+  public var rowQuestion: RowQuestion? {
+    guard agent == nil, owner == nil else { return nil }
+
+    if let request {
+      let questions = request.questions
+      guard RequestKind(request) == .question, questions.count == 1, !questions[0].multiSelect else { return nil }
+
+      return RowQuestion(text: questions[0].question, choices: questions[0].options.map(\.label), requestId: request.requestId)
+    }
+
+    guard activityState == .idle, lastTurnStatus != .running, let ask, let text = ask.ask else { return nil }
+
+    return RowQuestion(text: text, choices: ask.actions, requestId: nil)
+  }
 
   /// Answers a permission request a row listed, as its card's buttons would with the checkbox off. One answered meanwhile is left as it is.
   public func answerPermission(_ request: PermissionRequest, allow: Bool) {

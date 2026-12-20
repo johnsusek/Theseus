@@ -330,24 +330,6 @@ public let widgetToolName = "mcp__visualize__show_widget"
 /// How Theseus refuses a form of several questions when the user types a reply in the prompt instead, ahead of their words.
 public let ownWordsPrefix = "The user answered in their own words instead of picking options: "
 
-/// The last turn's recap, with a question and reply buttons. It goes away once anything is sent, as the desktop app's does.
-public struct NextStep: Equatable {
-  public var recap: String
-  public var ask: String?
-  public var actions: [String]
-
-  public init(input: JSONValue) {
-    recap = input["recap"]?.string ?? ""
-    ask = input["ask"]?.string.flatMap { $0.allSatisfy(\.isWhitespace) ? nil : $0 }
-    // The desktop app's actions are objects with a label, or with one of its own actions, which a button sends by name.
-    // Archiving and starting a session are not replies, so they get no button.
-    actions = Array((input["actions"]?.array ?? []).compactMap { $0.string ?? $0["label"]?.string ?? $0["action"]?.string.flatMap { appActions[$0] } }.prefix(2))
-  }
-}
-
-/// The desktop app's `wrap_up` actions that a reply can carry out, by the label its buttons show.
-private let appActions = ["commit": "Commit changes", "create_pr": "Create PR", "merge": "Merge PR", "fix_ci": "Fix CI", "address_comments": "Address comments", "resolve_conflicts": "Resolve conflicts", "verify": "Verify"]
-
 /// A permission prompt waiting for an answer.
 public struct PendingRequest: Equatable {
   public var requestId: String

@@ -102,16 +102,22 @@ struct WorkspaceTests {
       ["type": "assistant", "isSidechain": .bool(sidechain), "message": ["id": "m", "model": "claude", "role": "assistant", "content": content]]
     }
     let wrapUp: JSONValue = ["type": "tool_use", "id": "t", "name": "mcp__ccd_turn__wrap_up", "input": ["recap": "Fixed the login test."]]
+    let asking: JSONValue = ["type": "tool_use", "id": "t", "name": "mcp__theseus__wrap_up", "input": ["recap": "Added the flag.", "ask": "Commit it?", "actions": ["Commit", "Not Now"]]]
     try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo"), reply([["type": "text", "text": "Looking."], wrapUp]), reply([["type": "text", "text": "Also renamed a file."]])], age: 10)
     try writeTranscript("b", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo"), reply([["type": "text", "text": "It is **42**."]]), reply([["type": "text", "text": "Agent notes."]], sidechain: true)], age: 20)
     try writeTranscript("c", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 30)
     let stoppedPrompt: JSONValue = ["type": "user", "turnPosition": 1, "message": ["role": "user", "content": "Create hunt.txt"]]
     try writeTranscript("d", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo"), reply([["type": "text", "text": "Four files."]]), stoppedPrompt], age: 40)
+    try writeTranscript("e", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo"), reply([asking]), reply([["type": "text", "text": "Done."]])], age: 50)
 
     let workspace = try makeWorkspace()
     try await workspace.reload()
 
     #expect(workspace.session("a")?.closing == "Fixed the login test.")
+    #expect(workspace.session("a")?.ask == nil)
+    #expect(workspace.session("e")?.closing == "Added the flag.")
+    #expect(workspace.session("e")?.ask?.ask == "Commit it?")
+    #expect(workspace.session("e")?.ask?.actions == ["Commit", "Not Now"])
     #expect(workspace.session("b")?.closing == "It is **42**.")
     #expect(workspace.session("c")?.closing == nil)
     #expect(workspace.session("d")?.closing == nil)

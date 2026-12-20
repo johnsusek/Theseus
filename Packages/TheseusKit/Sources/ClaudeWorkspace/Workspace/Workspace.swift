@@ -168,6 +168,7 @@ public final class Workspace {
     session.customTitle = summary.customTitle
     session.lastPrompt = summary.lastPrompt
     session.closing = summary.closing
+    session.ask = summary.ask
     session.desktop = desktopMarks[summary.id]
     sessionsById[summary.id] = session
   }

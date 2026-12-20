@@ -29,6 +29,10 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   var onRenameFolder: (String, String) -> Void = { _, _ in }
   /// Sessions dropped on a folder, by its id, or outside the folders, nil.
   var onFile: ([Session], String?) -> Void = { _, _ in }
+  /// A choice picked with a row's button for the question that row shows.
+  var onAnswer: (Session, String) -> Void = { _, _ in }
+  /// The question each session row had when the outline last asked its height.
+  private var questions: [ObjectIdentifier: RowQuestion] = [:]
   /// The session whose title is being edited in its row; the rows hold still until the edit ends.
   private var renaming: Session?
   /// The id of the folder whose name is being edited in its row.
@@ -164,7 +168,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let unchanged = style == self.style && size == rowSize && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
       && nested.mapValues { $0.map(ObjectIdentifier.init) } == self.nested.mapValues { $0.map(ObjectIdentifier.init) }
 
-    guard !unchanged else { return refreshCells(style: style, size: size) }
+    guard !unchanged else {
+      refreshCells(style: style, size: size)
+      return noteQuestionHeights()
+    }
+
+    defer { noteQuestionHeights() }
 
     let selected = Set(selectedSessions.map(\.id))
     let selectedFolders = Set(outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? SidebarFolderItem)?.folder.id })
@@ -423,9 +432,33 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
     if item is SidebarFolderItem { return sidebarMetrics(rowSize).rowHeight }
 
-    guard item is Session else { return 26 }
+    guard let session = item as? Session else { return 26 }
 
-    return SidebarCell.height(style, rowSize)
+    let question = session.rowQuestion
+    questions[ObjectIdentifier(session)] = question
+
+    guard question != nil else { return SidebarCell.height(style, rowSize) }
+
+    let row = outline.row(forItem: session)
+    let width = row >= 0 ? outline.frameOfCell(atColumn: 0, row: row).width : outline.bounds.width
+    return SidebarCell.height(style, rowSize, question: question, width: width)
+  }
+
+  /// Gives new heights to the rows whose question came, went or changed since their height was last given, or every row with a
+  /// question when `all`, since its buttons wrap by the row's width.
+  private func noteQuestionHeights(all: Bool = false) {
+    let rows = IndexSet((0..<outline.numberOfRows).filter { row in
+      guard let session = outline.item(atRow: row) as? Session else { return false }
+
+      let question = session.rowQuestion
+      return question != questions[ObjectIdentifier(session)] || (all && question != nil)
+    })
+
+    if !rows.isEmpty { outline.noteHeightOfRows(withIndexesChanged: rows) }
+  }
+
+  func outlineViewColumnDidResize(_ notification: Notification) {
+    noteQuestionHeights(all: true)
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
@@ -444,6 +477,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard let session = item as? Session else { return nil }
 
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
+    cell.onAnswer = { [unowned self] in onAnswer($0, $1) }
     cell.show(session, style: style, size: rowSize, isBookmarked: links.isBookmarked(.conversation(session)))
     return cell
   }

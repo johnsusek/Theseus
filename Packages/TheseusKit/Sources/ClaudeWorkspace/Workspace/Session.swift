@@ -60,6 +60,8 @@ public final class Session: Identifiable {
   public internal(set) var lastPrompt: String?
   /// The last turn's `wrap_up` recap, else its last reply. Nil before any reply.
   public internal(set) var closing: String?
+  /// The last turn's `wrap_up` question when it has reply buttons.
+  public internal(set) var ask: NextStep?
   /// The title set through `Workspace.rename`, which wins over the CLI's.
   public internal(set) var appTitle: String?
   public internal(set) var isArchived = false
