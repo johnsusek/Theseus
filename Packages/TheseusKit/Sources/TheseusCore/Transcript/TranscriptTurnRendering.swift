@@ -19,6 +19,15 @@ public func nextStep(of turn: Turn, in transcript: Transcript) -> NextStep? {
   return wrapUp.map { NextStep(input: $0.input) }
 }
 
+/// The images among a prompt's or a result's blocks, with the ids their rows use.
+public func thumbnails(_ blocks: [ContentBlock], id: String) -> [Thumbnail] {
+  blocks.enumerated().compactMap { index, block in
+    guard case .image(.base64(let data, _)) = block else { return nil }
+
+    return Thumbnail(id: "\(id)/\(index)", data: data)
+  }
+}
+
 extension TranscriptBuilder {
   enum Opening {
     case element(TranscriptElement)
@@ -558,15 +567,6 @@ extension TranscriptBuilder {
       let detail = toolDetail(id: id, name: name, input: input, call: call)
 
       if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
-    }
-  }
-
-  /// The images among a prompt's or a result's blocks.
-  func thumbnails(_ blocks: [ContentBlock], id: String) -> [Thumbnail] {
-    blocks.enumerated().compactMap { index, block in
-      guard case .image(.base64(let data, _)) = block else { return nil }
-
-      return Thumbnail(id: "\(id)/\(index)", data: data)
     }
   }
 
