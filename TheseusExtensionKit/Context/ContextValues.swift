@@ -95,6 +95,9 @@ public enum ContextRequest: Codable, Sendable {
   case fetch(TheseusRequest)
   case ask(String)
   case copy(String)
+  /// JPEG data of an app's attachment, at most `size` pixels on the long edge.
+  case thumbnail(path: String, size: Int)
+  case trashAttachment(String)
 }
 
 /// An HTTPS request an app makes through `theseus.fetch`, to a host its artifact.json lists under `fetch`'s `hosts`.

@@ -11,6 +11,8 @@ final class AppListener: NSObject, NSXPCListenerDelegate, Sendable {
     let ended: @MainActor @Sendable (_ slot: Int) -> Void
     let isCurrent: @MainActor @Sendable (_ slot: Int) -> Bool
     let shell: @MainActor @Sendable (_ slot: Int, _ event: ShellEvent) -> Void
+    /// A file dropped on the app's window: copies it into the app's attachments and returns the encoded attachment.
+    let imported: @MainActor @Sendable (_ slot: Int, _ name: String, _ handle: FileHandle) async throws -> Data
   }
 
   /// What a shell reports of its app beyond a runner's messages.
@@ -44,7 +46,7 @@ final class AppListener: NSObject, NSXPCListenerDelegate, Sendable {
 
     connection.exportedInterface = NSXPCInterface(with: AppShellHostProtocol.self)
     connection.remoteObjectInterface = NSXPCInterface(with: AppShellProtocol.self)
-    connection.exportedObject = AppShellHost(slot: slot, host: events.calls, current: { events.isCurrent(slot) }, greeted: { events.greeted(slot) }, shell: { events.shell(slot, $0) }) {
+    connection.exportedObject = AppShellHost(slot: slot, host: events.calls, current: { events.isCurrent(slot) }, greeted: { events.greeted(slot) }, shell: { events.shell(slot, $0) }, imported: { name, handle in try await events.imported(slot, name, handle) }) {
       events.calls.log(slot, "The app stopped because it exceeded the host message limits.")
       events.ended(slot)
     }
@@ -58,16 +60,19 @@ final class AppListener: NSObject, NSXPCListenerDelegate, Sendable {
   }
 }
 
-/// What an app's process sends: a runner's messages, its hello and its reports for the Claude panel.
+/// What an app's process sends: a runner's messages, its hello, its reports for the Claude panel and the files dropped on its windows.
 final class AppShellHost: RunnerHost, AppShellHostProtocol {
   private let greeted: @MainActor @Sendable () -> Void
+  private let current: @MainActor @Sendable () -> Bool
   private let shell: @MainActor @Sendable (AppListener.ShellEvent) -> Void
-  private let isCurrent: @MainActor @Sendable () -> Bool
+  private let imported: @MainActor @Sendable (_ name: String, _ handle: FileHandle) async throws -> Data
+  private let importing = ImportGate()
 
-  init(slot: Int, host: RunnerHostCalls, current: @escaping @MainActor @Sendable () -> Bool, greeted: @escaping @MainActor @Sendable () -> Void, shell: @escaping @MainActor @Sendable (AppListener.ShellEvent) -> Void, overloaded: @escaping @MainActor @Sendable () -> Void) {
+  init(slot: Int, host: RunnerHostCalls, current: @escaping @MainActor @Sendable () -> Bool, greeted: @escaping @MainActor @Sendable () -> Void, shell: @escaping @MainActor @Sendable (AppListener.ShellEvent) -> Void, imported: @escaping @MainActor @Sendable (_ name: String, _ handle: FileHandle) async throws -> Data, overloaded: @escaping @MainActor @Sendable () -> Void) {
     self.greeted = greeted
+    self.current = current
     self.shell = shell
-    isCurrent = current
+    self.imported = imported
     super.init(slot: slot, host: host, current: current, overloaded: overloaded)
   }
 
@@ -78,11 +83,28 @@ final class AppShellHost: RunnerHost, AppShellHostProtocol {
   func fixBuild() { report(.fixBuild) }
 
   private func report(_ event: AppListener.ShellEvent) {
-    DispatchQueue.main.async { [shell, isCurrent] in
+    DispatchQueue.main.async { [shell, current] in
       MainActor.assumeIsolated {
-        guard isCurrent() else { return }
+        guard current() else { return }
 
         shell(event)
+      }
+    }
+  }
+
+  /// The shell sends a drop's files one at a time, so a second import while one runs is refused.
+  func importAttachment(name: String, handle: FileHandle, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    guard name.utf8.count <= 1_024 else { return reply(nil, "The file's name is too long.") }
+    guard importing.enter() else { return reply(nil, "Another file is being added.") }
+
+    Task { @MainActor [current, imported, importing] in
+      defer { importing.leave() }
+      guard current() else { return reply(nil, "The app is not connected.") }
+
+      do {
+        reply(try await imported(name, handle), nil)
+      } catch {
+        reply(nil, error.localizedDescription)
       }
     }
   }
@@ -93,4 +115,18 @@ final class AppShellHost: RunnerHost, AppShellHostProtocol {
       reply()
     }
   }
+}
+
+/// Lets one import run at a time for an app's process.
+private final class ImportGate: Sendable {
+  private let busy = Mutex(false)
+
+  func enter() -> Bool {
+    busy.withLock { busy in
+      defer { busy = true }
+      return !busy
+    }
+  }
+
+  func leave() { busy.withLock { $0 = false } }
 }

@@ -50,7 +50,7 @@ final class AppSessions {
   }
 
   /// Whether a turn runs in one of the app's conversations.
-  func isRunning(_ folder: URL) -> Bool { running.contains(folder.standardizedFileURL.path) }
+  private func isRunning(_ folder: URL) -> Bool { running.contains(folder.standardizedFileURL.path) }
 
   private func turnStarted(_ folder: URL) {
     let loaded = loader.load(folder)
@@ -108,7 +108,7 @@ final class AppSessions {
       problem = errors.isEmpty ? output : LoadedExtension.text(errors)
     }
 
-    guard banners[path] != problem, let process = loader.appProcess(loaded.folder) else { return }
+    guard banners[path] != problem, let process = loader.appProcess(of: loaded.folder)?.runner else { return }
 
     banners[path] = problem
     process.setBuildProblem(problem)

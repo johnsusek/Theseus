@@ -9,6 +9,8 @@ final class ProcessRunner: ArtifactRunner {
   let slot: Int
   let folder: URL
   private var connection: NSXPCConnection?
+  /// The attachments last sent, so an unchanged list is not sent again.
+  private var sentAttachments: Data?
 
   init(slot: Int, folder: URL, connection: NSXPCConnection) {
     self.slot = slot
@@ -33,6 +35,14 @@ final class ProcessRunner: ArtifactRunner {
   func setBuildProblem(_ text: String?) { proxy?.setBuildProblem(text: text) }
 
   func setFileChanges(folder: URL, changes: Data) { proxy?.setFileChanges(folder: folder.path, changes: changes) }
+
+  /// Sends an encoded `[TheseusAttachment]` unless it is the list sent last.
+  func setAttachments(_ attachments: Data) {
+    guard attachments != sentAttachments else { return }
+
+    sentAttachments = attachments
+    proxy?.setAttachments(folder: folder.path, attachments: attachments)
+  }
 
   func loadReport(folder: URL) async throws -> Data {
     let data = try await reply(within: .seconds(10)) { proxy, reply in proxy.loadReport(folder: folder.path, reply: reply) }

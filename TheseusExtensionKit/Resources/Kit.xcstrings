@@ -1,0 +1,18 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "browser.add": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Add" } } } },
+    "browser.addAttachment": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Add" } } } },
+    "browser.all": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All" } } } },
+    "browser.delete": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Delete" } } } },
+    "browser.inspector": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Inspector" } } } },
+    "browser.moveToTrash": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Move to Trash" } } } },
+    "browser.newFiles": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "New Files" } } } },
+    "browser.noSelection": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Selection" } } } },
+    "browser.none": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "None" } } } },
+    "browser.removeAttachment": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Remove" } } } },
+    "browser.removeSamples": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Remove Samples" } } } },
+    "browser.samples": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Sample records" } } } }
+  },
+  "version": "1.0"
+}

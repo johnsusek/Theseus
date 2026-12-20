@@ -52,7 +52,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   var activityPlace: TranscriptView.Place?
   /// The right panel shows the Activity list in place of the Viewer while this conversation is on screen. A new conversation starts
   /// as the last one set it.
-  lazy var panelShowsActivity = host.isProject &&UserDefaults.standard.bool(forKey: ProjectWindowController.showsActivityKey)
+  lazy var panelShowsActivity = host.isProject && UserDefaults.standard.bool(forKey: ProjectWindowController.showsActivityKey)
   private var historyRelease: Task<Void, Never>?
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?

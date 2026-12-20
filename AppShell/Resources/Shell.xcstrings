@@ -38,7 +38,11 @@
     "menu.help": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Help" } } } },
     "noTheseus": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(name)@ could not reach Theseus." } } } },
     "noTheseus.detail": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open Theseus, then open this app again." } } } },
-    "noTheseus.quit": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Quit" } } } }
+    "noTheseus.quit": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Quit" } } } },
+    "drop.refused": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Some Files Weren’t Added" } } } },
+    "drop.failure": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(name)@: %(reason)@" } } } },
+    "drop.folder": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Folders can’t be added." } } } },
+    "drop.tooLarge": { "extractionState": "manual", "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Larger than %(size)@." } } } }
   },
   "version": "1.0"
 }

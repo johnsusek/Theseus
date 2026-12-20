@@ -127,6 +127,7 @@ struct ShellRoot: View {
       .toolbar {
         ToolbarItem(placement: .primaryAction) { ShellClaudeButton() }
       }
+      .modifier(ShellDrop())
       .frame(minWidth: 320, minHeight: 200)
   }
 

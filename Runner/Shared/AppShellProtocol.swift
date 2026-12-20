@@ -11,6 +11,9 @@ protocol AppShellHostProtocol: ExtensionRunnerHostProtocol {
   func showPanel(frame: NSRect)
   /// The person pressed the build banner's button.
   func fixBuild()
+  /// A file dropped on one of the app's windows, which Theseus copies into `attachments/`. Replies with the encoded
+  /// TheseusAttachment, or why it was refused.
+  func importAttachment(name: String, handle: FileHandle, reply: @escaping @Sendable (Data?, String?) -> Void)
 }
 
 /// What Theseus asks of an app's shell, which also answers everything a runner does.
@@ -22,4 +25,6 @@ protocol AppShellProtocol: ExtensionRunnerProtocol {
   func quit(reply: @escaping @Sendable () -> Void)
   /// The app's newest sources do not build and no turn is running, which the banner says; nil takes the banner away.
   func setBuildProblem(text: String?)
+  /// The app's attachments, an encoded `[TheseusAttachment]`, sent at load and whenever they or the data files change.
+  func setAttachments(folder: String, attachments: Data)
 }

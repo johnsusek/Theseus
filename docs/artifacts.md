@@ -107,6 +107,29 @@ A field a file lacks takes its value from `Item()`, so you can add a field to th
 
 Records are part of an artifact's 10 MB of data. An app in the Library has no total limit, but each record is at most 256 KB, and a collection holds at most 50,000 records.
 
+## Attachments
+
+When you drop files on an app's window, each is copied into `attachments/` in its folder, up to 500 MB a file; a larger file, or a folder, is named in an alert instead. Each image also gets a JPEG preview in `.previews/` for Claude to read. Records hold the copy's path, such as `attachments/IMG_2031.heic`, and the original file is never read again.
+
+`theseus.attachments` lists them, newest first, each with `path`, `name`, `added`, `bytes`, `isImage` and `isUnused`. An attachment is unused until a record or data file holds its path. `AttachmentImage(path, size:)` shows one, and `theseus.trash(attachment:)` moves one and its preview to the Trash. An artifact shown in Theseus has no attachments.
+
+## Record browser
+
+`RecordBrowser` shows a collection in a sidebar, a table and an inspector:
+
+```swift
+AppWindow {
+  RecordBrowser($items, title: \.name, group: \.room) {
+    Column("Name", \.name)
+    Column("Category", \.category)
+    Column("Value", \.value)
+    Column("Photos", attachments: \.photos)
+  }
+}
+```
+
+The sidebar lists All, each value of `group` with its count, and New Files when some attachments are unused. You sort by clicking a header, edit a field in its cell or in the inspector, and search from the toolbar. Add puts the selected group's value in a new record, Delete removes the selected records, and Edit > Undo reverses any of these. A column takes a `String`, `Double`, `Int`, `Bool` or `Date` field, `attachment:` a field holding one attachment path, or `attachments:` a list of them. If any record's id starts with `sample-`, a bar above the table offers Remove Samples.
+
 ## Capabilities
 
 An artifact can use its own folder, its console, its own tabs and lists, and `copy(_:)` without asking. Anything more is listed under `capabilities` in `artifact.json`:

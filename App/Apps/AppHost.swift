@@ -201,6 +201,11 @@ final class AppHost {
         guard let self, let runner = runners[slot] else { return }
 
         onEvent(runner.folder, .shell(event))
+      },
+      imported: { [weak self] slot, name, handle in
+        guard let self, let runner = runners[slot] else { throw ToolFailure("The app is not connected.") }
+
+        return try await loader.importAttachment(named: name, from: handle, into: runner.folder)
       }
     )
 
