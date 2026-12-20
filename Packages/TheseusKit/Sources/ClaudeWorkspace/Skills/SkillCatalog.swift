@@ -46,11 +46,13 @@ public enum SkillCatalog {
 
   private static func userOnlyFile(_ name: String, project: URL, home: URL) -> (file: URL, group: Skill.Group)? {
     let claude = home.appending(path: ".claude")
+    // The CLI names a command in a subfolder of commands with a colon, such as `frontend:component`.
+    let command = name.replacingOccurrences(of: ":", with: "/")
     let candidates: [(URL, Skill.Group)] = [
       (claude.appending(path: "skills/\(name)/SKILL.md"), .personal),
-      (claude.appending(path: "commands/\(name).md"), .personal),
+      (claude.appending(path: "commands/\(command).md"), .personal),
       (project.appending(path: ".claude/skills/\(name)/SKILL.md"), .project),
-      (project.appending(path: ".claude/commands/\(name).md"), .project)
+      (project.appending(path: ".claude/commands/\(command).md"), .project)
     ]
 
     return candidates.first { FileManager.default.fileExists(atPath: $0.0.path) }.map { (file: $0.0, group: $0.1) }
