@@ -34,7 +34,26 @@ extension ExtensionLoader {
       return AppConvert.Material(name: url.lastPathComponent, text: contents)
     } + (text.isEmpty ? [] : [AppConvert.Material(name: "text", text: text)])
 
-    let current = ArtifactRoutes.dataFiles(in: folder).files
+    let snapshot = ArtifactRoutes.dataFiles(in: folder)
+    let readFailures = snapshot.listingFailure.map { [$0] }
+      ?? snapshot.failures.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+
+    if !readFailures.isEmpty {
+      let message = String(localized: "The app’s data couldn’t be read.")
+
+      if let sheetWindow = window.window {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = readFailures.joined(separator: "\n")
+        _ = await alert.beginSheetModal(for: sheetWindow)
+      } else {
+        log.error("Send could not read the app’s data: \(readFailures.joined(separator: ", "), privacy: .private)")
+      }
+
+      throw ToolFailure(message)
+    }
+
+    let current = snapshot.files
     guard !current.isEmpty else { throw ToolFailure("The app has no data files to fill.") }
 
     let reply = try await AppAsk.confined(try AppConvert.prompt(instruction: instruction, material: material, data: current), systemPrompt: AppConvert.systemPrompt, for: folder.lastPathComponent, limit: .seconds(180))
