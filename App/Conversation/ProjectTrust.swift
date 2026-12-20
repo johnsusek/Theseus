@@ -2,7 +2,7 @@ import AppKit
 import ClaudeWorkspace
 
 /// Asks before Claude starts in a folder the CLI has not trusted, because a project's settings can run commands (hooks, MCP servers,
-/// a status line) as soon as the process starts. Conversations waiting on the same folder share one sheet.
+/// a status line) as soon as the process starts. Conversations waiting on the same trust root share one sheet.
 @MainActor enum ProjectTrust {
   struct Declined: Error {}
   struct Required: LocalizedError {
@@ -21,13 +21,13 @@ import ClaudeWorkspace
   static func confirm(_ folder: URL, in window: NSWindow?) async throws {
     if try WorkspaceTrust.isTrusted(folder) { return }
 
-    let key = folder.path
+    let key = WorkspaceTrust.trustRoot(of: folder).path
     if let question = asking[key] { return try await question.value }
 
     let question = Task {
       guard await ask(about: folder, in: window) else { throw Declined() }
 
-      try WorkspaceTrust.trust(folder)
+      try await WorkspaceTrust.trust(folder)
     }
     asking[key] = question
     defer { asking[key] = nil }
