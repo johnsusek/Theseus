@@ -35,6 +35,9 @@ enum HostTools {
   static let serverName = "theseus"
 
   static func servers(for session: Session, app: AppDelegate) -> [HostServer] {
+    // An app's conversation is confined to its folder and gets only the app's own tools.
+    if LocalArtifacts.isInLibrary(session.workingDirectory) { return [AppTools.server(for: session, app: app)] }
+
     func tool(_ name: String, _ description: String, _ properties: [String: JSONValue] = [:], optional: Set<String> = [], asksPermission: Bool = false, _ body: @escaping @MainActor @Sendable (HostToolCall, Session) async throws -> HostToolResult) -> HostTool {
       hostTool(name, description, properties, optional: optional, asksPermission: asksPermission, for: session, body)
     }
