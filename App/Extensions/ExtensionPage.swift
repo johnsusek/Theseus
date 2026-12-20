@@ -20,6 +20,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   let loader: ExtensionLoader
   private let host = EXHostViewController()
   private let scenePage = UUID().uuidString
+  private var isStarted = false
   private var computerClipboard: (scene: RunnerScene, version: Int, text: String)?
   private let window: () -> ProjectWindowController?
   /// The scene the host shows or is starting, nil when it shows none.
@@ -51,8 +52,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
       loader.setEnabled(true, loaded.folder)
     }
     view.onApprove = { [weak self] in self?.approve() }
-    // A tab coming on screen wakes an artifact that gave up its runner.
-    view.onWindow = { [weak self] in self?.refresh() }
+    view.onPresentationChange = { [weak self] in self?.presentationChanged() }
     view.onInput = { [weak self] in
       guard let self, let scene else { return }
 
@@ -64,15 +64,36 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
   /// Starts following the extension, once its place has set the callbacks.
   func start() {
+    isStarted = true
     loader.attach(loaded)
+    presentationChanged()
     refresh()
   }
 
   /// Stops following the extension and lets go of the scene, as when the tab closes or goes cold.
   func stop() {
+    isStarted = false
+    loaded.visiblePages.remove(ObjectIdentifier(self))
     loaded.stopObserving(self)
     loader.detach(loaded)
     show(nil)
+  }
+
+  private func presentationChanged() {
+    guard isStarted else { return }
+
+    let page = ObjectIdentifier(self)
+    guard view.isPresented else {
+      loaded.visiblePages.remove(page)
+      return
+    }
+
+    loaded.visiblePages.insert(page)
+    Task { [weak self] in
+      guard let self, isStarted, view.isPresented else { return }
+
+      loader.wake(loaded)
+    }
   }
 
   /// Shows what the newest build makes of this tab or list, or why it cannot. A build that no longer declares it calls `onGone`.
@@ -95,13 +116,10 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
       break
     }
 
-    // Waking announces to the observers this page is one of, so it waits a turn.
-    if view.window != nil, loaded.parked {
-      Task { [weak self] in
-        guard let self, view.window != nil else { return }
-
-        loader.wake(loaded)
-      }
+    if loaded.capacityLimited {
+      show(nil)
+      view.status = .stopped(title: String(localized: "All artifact runners are in use"), detail: String(localized: "Switch away from another artifact and select this tab or list again."))
+      return
     }
 
     switch loaded.build.result {

@@ -2,7 +2,7 @@ import ExtensionFoundation
 import Foundation
 
 /// The eight runners bundled in the app, each running at most one artifact at a time, so artifacts never share a process. When every
-/// runner is taken, the artifact shown least recently gives up its runner.
+/// runner is taken, an idle artifact can give up its runner.
 @MainActor
 final class RunnerPool {
   let runners: [ExtensionRunner]
@@ -25,8 +25,8 @@ final class RunnerPool {
   var busy: [(runner: ExtensionRunner, folder: URL)] { runners.compactMap { runner in held[runner.slot].map { (runner, $0) } } }
 
   /// The artifact's runner: the one it has, a free one, or the one of the artifact `oldest` picks, which is stopped and named as
-  /// `evicted`.
-  func claim(_ folder: URL, oldest: ([URL]) -> URL?) -> (runner: ExtensionRunner, evicted: URL?) {
+  /// `evicted`. A nil choice leaves the pool as it is.
+  func claim(_ folder: URL, oldest: ([URL]) -> URL?) -> (runner: ExtensionRunner, evicted: URL?)? {
     let folder = folder.standardizedFileURL
 
     if let runner = runner(of: folder) { return (runner, nil) }
@@ -36,8 +36,7 @@ final class RunnerPool {
       return (free, nil)
     }
 
-    let evicted = oldest(Array(held.values)) ?? held.values.first!
-    let runner = runner(of: evicted)!
+    guard let evicted = oldest(Array(held.values)), let runner = runner(of: evicted) else { return nil }
 
     runner.stop()
     held[runner.slot] = folder

@@ -26,8 +26,8 @@ final class ExtensionPageView: NSView {
   /// Nil leaves Cancel off the approval page, as in a sidebar list.
   var onCancel: (() -> Void)?
   var menuItems: () -> [NSMenuItem] = { [] }
-  /// The view came into a window or left one.
-  var onWindow: () -> Void = {}
+  var onPresentationChange: () -> Void = {}
+  private(set) var isPresented = false
   /// Copy, Cut or Paste while the app has focus. The runner has no clipboard, so Theseus runs them.
   var onClipboard: (ClipboardAction) -> Void = { _ in }
 
@@ -118,7 +118,43 @@ final class ExtensionPageView: NSView {
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    onWindow()
+    let center = NotificationCenter.default
+    for name in [NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification] {
+      center.removeObserver(self, name: name, object: nil)
+
+      if let window {
+        center.addObserver(self, selector: #selector(windowChanged(_:)), name: name, object: window)
+      }
+    }
+
+    updatePresentation()
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    updatePresentation()
+  }
+
+  override func viewDidUnhide() {
+    super.viewDidUnhide()
+    updatePresentation()
+  }
+
+  override func layout() {
+    super.layout()
+    updatePresentation()
+  }
+
+  @objc private func windowChanged(_ notification: Notification) {
+    updatePresentation(gainedFocus: notification.name == NSWindow.didBecomeKeyNotification)
+  }
+
+  private func updatePresentation(gainedFocus: Bool = false) {
+    let visible = window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor && !visibleRect.isEmpty
+    guard visible != isPresented || (visible && gainedFocus) else { return }
+
+    isPresented = visible
+    onPresentationChange()
   }
 
   /// A scene came up. ExtensionKit puts its view inside the remote view, hugging its content, so that hugging gives way too.

@@ -21,6 +21,8 @@ final class LoadedExtension {
   private(set) var console: [String] = []
   /// Nothing shows the artifact, so it holds no runner and its builds wait. A tab or list showing it, or `show_artifact`, wakes it.
   var parked = true
+  var capacityLimited = false
+  var visiblePages: Set<ObjectIdentifier> = []
   /// The tabs and lists that show the artifact now. When the last one goes, the artifact gives up its runner.
   var pages = 0
   var toolUses = 0

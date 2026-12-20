@@ -196,6 +196,7 @@ final class ExtensionLoader {
     guard loaded.parked else { return }
 
     loaded.parked = false
+    loaded.capacityLimited = false
     buildChanged(loaded)
   }
 
@@ -233,6 +234,7 @@ final class ExtensionLoader {
   /// Ends the artifact's process; its builds wait until something shows it again.
   private func park(_ loaded: LoadedExtension) {
     pool.release(loaded.folder)
+    loaded.capacityLimited = false
     loaded.parked = true
     loaded.runnerExited()
     loaded.announce()
@@ -270,7 +272,10 @@ final class ExtensionLoader {
     }
 
     wake(loaded)
-    let errors = try await loaded.settle { try self.requireActive(loaded) }
+    let errors = try await loaded.settle {
+      try self.requireActive(loaded)
+      guard !loaded.capacityLimited else { throw ToolFailure("All artifact runners are in use.") }
+    }
     return try await work(errors)
   }
 
@@ -301,11 +306,26 @@ final class ExtensionLoader {
 
     let path = loaded.folder.path
     let started = ContinuousClock.now
-    let (runner, evicted) = pool.claim(loaded.folder) { [extensions] folders in folders.min { (extensions[$0.path]?.lastShown ?? .distantPast) < (extensions[$1.path]?.lastShown ?? .distantPast) } }
+    let claim = pool.claim(loaded.folder) { [extensions] folders in
+      folders.filter { folder in
+        guard let other = extensions[folder.path] else { return true }
+
+        return other.visiblePages.isEmpty && other.toolUses == 0
+      }.min { (extensions[$0.path]?.lastShown ?? .distantPast) < (extensions[$1.path]?.lastShown ?? .distantPast) }
+    }
+    guard let (runner, evicted) = claim else {
+      loaded.parked = true
+      loaded.capacityLimited = true
+      loaded.requested = loaded.generation
+      loaded.announce()
+      revision += 1
+      return
+    }
 
     if let evicted, let other = extensions[evicted.path] {
       log.info("Artifact \(other.id, privacy: .public) gave up its runner to \(loaded.id, privacy: .public)")
       other.parked = true
+      other.capacityLimited = true
       other.runnerExited()
       other.announce()
     }
@@ -573,7 +593,12 @@ final class ExtensionLoader {
   private func start(_ folder: URL) {
     let loaded = load(folder)
 
-    monitor(loaded)
+    if loaded.visiblePages.isEmpty {
+      monitor(loaded)
+    } else {
+      wake(loaded)
+    }
+
     loaded.announce()
     revision += 1
   }
@@ -692,8 +717,7 @@ final class ExtensionLoader {
 
     for (path, loaded) in extensions where prior[path] != approval(of: loaded.folder) {
       if approval(of: loaded.folder) == .on {
-        monitor(loaded)
-        loaded.announce()
+        start(loaded.folder)
       } else {
         self.stop(path)
         monitor(loaded)
