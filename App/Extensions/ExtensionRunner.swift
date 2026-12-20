@@ -84,37 +84,14 @@ final class ExtensionRunner {
     // A failed or interrupted load can have already written into the container.
     if wipe { containerFolder = nil }
 
-    let contents: RunnerContents
-
-    do {
-      contents = try await withCheckedThrowingContinuation { continuation in
-        let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerProtocol
-
-        guard let proxy else { return continuation.resume(throwing: ToolFailure("The artifact's runner is disconnected.")) }
-
-        // NSXPC calls exactly one of the reply and the error handler.
-        proxy.load(folder: folder.path, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), wipe: wipe, files: files) { data, failure in
-          guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
-
-          do {
-            guard data.count <= RunnerContents.replyLimit else { throw ToolFailure("The app declared too many tabs or lists.") }
-
-            let contents = try JSONDecoder().decode(RunnerContents.self, from: data)
-            guard contents.isValid else { throw ToolFailure("The app declared invalid tabs or lists.") }
-
-            continuation.resume(returning: contents)
-          } catch {
-            continuation.resume(throwing: error)
-          }
-        }
-      }
-    } catch {
-      guard self.connection === connection else { throw CancellationError() }
-
-      throw error
+    let capabilityNames = capabilities.map(\.rawValue).sorted()
+    let data = try await reply(from: connection, within: .seconds(20)) { proxy, reply in
+      proxy.load(folder: folder.path, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilityNames, wipe: wipe, files: files, reply: reply)
     }
+    guard data.count <= RunnerContents.replyLimit else { throw ToolFailure("The app declared too many tabs or lists.") }
 
-    guard self.connection === connection else { throw CancellationError() }
+    let contents = try JSONDecoder().decode(RunnerContents.self, from: data)
+    guard contents.isValid else { throw ToolFailure("The app declared invalid tabs or lists.") }
 
     containerFolder = folder.path
     return contents
@@ -125,31 +102,68 @@ final class ExtensionRunner {
     guard let connection else { throw ToolFailure("The artifact's runner is not running.") }
 
     let encoded = try JSONEncoder().encode(action)
-
-    let answer: RunnerAnswer = try await withCheckedThrowingContinuation { continuation in
-      let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerProtocol
-
-      guard let proxy else { return continuation.resume(throwing: ToolFailure("The artifact's runner is disconnected.")) }
-
-      // NSXPC calls exactly one of the reply and the error handler.
-      proxy.act(scene: scene.id, action: encoded) { data, failure in
-        guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
-
-        do {
-          if case .copySelection = action, data.count > RunnerContents.replyLimit * 2 {
-            throw ToolFailure("The clipboard reply is larger than 64 KB.")
-          }
-
-          continuation.resume(returning: try JSONDecoder().decode(RunnerAnswer.self, from: data))
-        } catch {
-          continuation.resume(throwing: error)
-        }
-      }
+    let data = try await reply(from: connection, within: .seconds(10)) { proxy, reply in
+      proxy.act(scene: scene.id, action: encoded, reply: reply)
     }
 
-    guard self.connection === connection else { throw CancellationError() }
+    if case .copySelection = action, data.count > RunnerContents.replyLimit * 2 {
+      throw ToolFailure("The clipboard reply is larger than 64 KB.")
+    }
 
-    return answer
+    return try JSONDecoder().decode(RunnerAnswer.self, from: data)
+  }
+
+  private struct ReplyTimeout: LocalizedError {
+    var errorDescription: String? { "The artifact's runner did not respond. Restart the artifact to try again." }
+  }
+
+  private func reply(
+    from connection: NSXPCConnection, within timeout: Duration,
+    send: (_ proxy: ExtensionRunnerProtocol, _ reply: @escaping @Sendable (Data?, String?) -> Void) -> Void
+  ) async throws -> Data {
+    try Task.checkCancellation()
+    guard let attempt = activeAttempt else { throw CancellationError() }
+
+    let (stream, result) = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    let deadline = Task {
+      do {
+        try await Task.sleep(for: timeout)
+        result.finish(throwing: ReplyTimeout())
+      } catch {}
+    }
+    defer { deadline.cancel() }
+
+    let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in
+      result.finish(throwing: error)
+    } as? ExtensionRunnerProtocol
+    guard let proxy else { throw ToolFailure("The artifact's runner is disconnected.") }
+
+    send(proxy) { data, failure in
+      guard let data else { return result.finish(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
+
+      result.yield(data)
+      result.finish()
+    }
+
+    var iterator = stream.makeAsyncIterator()
+
+    do {
+      guard let data = try await iterator.next() else { throw CancellationError() }
+      try Task.checkCancellation()
+      guard self.connection === connection else { throw CancellationError() }
+
+      return data
+    } catch {
+      guard self.connection === connection else { throw CancellationError() }
+
+      if error is ReplyTimeout || error is CancellationError {
+        let reason = error is ReplyTimeout ? "The artifact's runner did not respond." : "An in-progress runner call was cancelled."
+        host.log(slot, reason)
+        exited(attempt: attempt)
+      }
+
+      throw error
+    }
   }
 
   private func start() async throws {
