@@ -62,6 +62,8 @@ public final class Session: Identifiable {
   public internal(set) var closing: String?
   /// The last turn's `wrap_up` question when it has reply buttons.
   public internal(set) var ask: NextStep?
+  /// What the last turn left behind: an early stop, how full the context was and a scheduled wakeup.
+  public internal(set) var tail = TurnTail()
 
   /// Closing the next-step card drops its question from the sidebar row too.
   public func dismissAsk() { ask = nil }
@@ -112,6 +114,8 @@ public final class Session: Identifiable {
   /// streamed frame.
   public private(set) var lastTurnStatus: Turn.Status?
   public private(set) var lastTurnStartedAt: Date?
+  /// How many background tasks of each kind are active, kept apart from `transcript` for the same reason.
+  public private(set) var backgroundWork: [ClaudeTask.Kind: Int] = [:]
 
   public var firstPrompt: String? { unloadedHistory?.firstPrompt ?? transcript.turns.lazy.compactMap { $0.prompt?.text }.first }
 
@@ -172,5 +176,11 @@ public final class Session: Identifiable {
     if lastTurnStatus != status { lastTurnStatus = status }
 
     if lastTurnStartedAt != started { lastTurnStartedAt = started }
+
+    let work = transcript.tasks.reduce(into: [ClaudeTask.Kind: Int]()) { counts, task in
+      if task.isBackground, task.status.isActive, let kind = task.kind { counts[kind, default: 0] += 1 }
+    }
+
+    if backgroundWork != work { backgroundWork = work }
   }
 }

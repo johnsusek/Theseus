@@ -214,4 +214,41 @@ struct SessionStatusTests {
     #expect(updatedText(now.addingTimeInterval(-12 * 60), now: now, calendar: calendar) == "12 min ago")
     #expect(updatedText(now.addingTimeInterval(-26 * 3600), now: now, calendar: calendar) == "Yesterday")
   }
+
+  @Test func statusLineNamesWhatWasLeftOpen() {
+    let session = sessions([("a", 1)])[0]
+    #expect(session.statusLine(now: now) == "")
+
+    // A window nobody has reported leaves the context out.
+    session.tail = TurnTail(stop: .interrupted, contextTokens: 180_000, model: "claude-status-test")
+    #expect(session.statusLine(now: now) == "Stopped")
+
+    ContextWindows.tokens["claude-status-test"] = 200_000
+    #expect(session.statusLine(now: now) == "Stopped \u{B7} Context 90% full")
+
+    session.tail = TurnTail(stop: .failed, contextTokens: 100_000, model: "claude-status-test")
+    #expect(session.statusLine(now: now) == "Failed")
+
+    // A wakeup fires only while a process has the session open.
+    session.tail = TurnTail(wakeup: now.addingTimeInterval(600))
+    #expect(session.statusLine(now: now) == "")
+    session.owner = SessionOwner(pid: 1, status: "idle", entrypoint: "cli")
+    #expect(session.statusLine(now: now).hasPrefix("Wakes at "))
+    #expect(session.statusLine(now: now.addingTimeInterval(900)) == "")
+  }
+
+  @Test func statusLineCountsBackgroundWorkWhileAProcessIsUp() throws {
+    let session = sessions([("a", 1)])[0]
+    let launch = { (id: String) in [call(id, "Agent", ["description": "Scan"]), returned(id, "launched", output: ["status": "async_launched", "agentId": .string("x" + id)])] }
+    session.transcript = try transcript([prompt("Go")] + launch("a1") + launch("a2"))
+    #expect(session.backgroundWork == [.agent: 2])
+    #expect(session.statusLine(now: now) == "")
+
+    session.owner = SessionOwner(pid: 1, status: "idle", entrypoint: "cli")
+    #expect(session.statusLine(now: now) == "2 agents running")
+
+    let first: JSONValue = ["type": "system", "subtype": "task_notification", "task_id": "xa1", "tool_use_id": "a1", "status": "completed"]
+    session.transcript = try transcript([prompt("Go")] + launch("a1") + launch("a2") + [first])
+    #expect(session.statusLine(now: now) == "1 agent running")
+  }
 }

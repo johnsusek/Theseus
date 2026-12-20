@@ -36,6 +36,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   var onAnswer: (Session, String) -> Void = { _, _ in }
   /// The question each session row had when the outline last asked its height.
   private var questions: [ObjectIdentifier: RowQuestion] = [:]
+  /// The session rows that had a status line then.
+  private var statusRows: Set<ObjectIdentifier> = []
   /// The session whose title is being edited in its row; the rows hold still until the edit ends.
   private var renaming: Session?
   /// The id of the folder whose name is being edited in its row.
@@ -181,10 +183,10 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     guard !unchanged else {
       refreshCells(style: style, size: size)
-      return noteQuestionHeights()
+      return noteRowHeights()
     }
 
-    defer { noteQuestionHeights() }
+    defer { noteRowHeights() }
 
     let selected = Set(selectedSessions.map(\.id))
     let selectedFolders = Set(outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? SidebarFolderItem)?.folder.id })
@@ -448,30 +450,39 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     guard let session = item as? Session else { return 26 }
 
     let question = session.rowQuestion
+    let hasStatus = hasStatusLine(session)
     questions[ObjectIdentifier(session)] = question
 
-    guard question != nil else { return SidebarCell.height(style, rowSize) }
+    if hasStatus {
+      statusRows.insert(ObjectIdentifier(session))
+    } else {
+      statusRows.remove(ObjectIdentifier(session))
+    }
+
+    guard question != nil else { return SidebarCell.height(style, rowSize, hasStatus: hasStatus) }
 
     let row = outline.row(forItem: session)
     let width = row >= 0 ? outline.frameOfCell(atColumn: 0, row: row).width : outline.bounds.width
-    return SidebarCell.height(style, rowSize, question: question, width: width)
+    return SidebarCell.height(style, rowSize, question: question, width: width, hasStatus: hasStatus)
   }
 
-  /// Gives new heights to the rows whose question came, went or changed since their height was last given, or every row with a
-  /// question when `all`, since its buttons wrap by the row's width.
-  private func noteQuestionHeights(all: Bool = false) {
+  private func hasStatusLine(_ session: Session) -> Bool { style.hasStatusLine && !session.statusLine().isEmpty }
+
+  /// Gives new heights to the rows whose question or status line came, went or changed since their height was last given, or every
+  /// row with a question when `all`, since its buttons wrap by the row's width.
+  private func noteRowHeights(all: Bool = false) {
     let rows = IndexSet((0..<outline.numberOfRows).filter { row in
       guard let session = outline.item(atRow: row) as? Session else { return false }
 
       let question = session.rowQuestion
-      return question != questions[ObjectIdentifier(session)] || (all && question != nil)
+      return question != questions[ObjectIdentifier(session)] || hasStatusLine(session) != statusRows.contains(ObjectIdentifier(session)) || (all && question != nil)
     })
 
     if !rows.isEmpty { outline.noteHeightOfRows(withIndexesChanged: rows) }
   }
 
   func outlineViewColumnDidResize(_ notification: Notification) {
-    noteQuestionHeights(all: true)
+    noteRowHeights(all: true)
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {

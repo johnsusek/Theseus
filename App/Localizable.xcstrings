@@ -3050,6 +3050,17 @@
         }
       }
     },
+    "menu.view.hideStatusLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Status Line"
+          }
+        }
+      }
+    },
     "menu.view.hideSidebar": {
       "extractionState": "manual",
       "localizations": {
@@ -3233,6 +3244,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show Last Prompt"
+          }
+        }
+      }
+    },
+    "menu.view.showStatusLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Status Line"
           }
         }
       }
@@ -6482,7 +6504,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Theseus did not write this artifact.json."
+            "value": "Nothing in this folder runs until you open it."
           }
         }
       }
@@ -6674,28 +6696,6 @@
         }
       }
     },
-    "app.link.invalid": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(address)@ is not a link to an app on GitHub."
-          }
-        }
-      }
-    },
-    "app.link.noWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open a project, then open the link again."
-          }
-        }
-      }
-    },
     "artifact.approval.vouch": {
       "extractionState": "manual",
       "localizations": {
@@ -6736,6 +6736,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claude Could Not Be Allowed"
+          }
+        }
+      }
+    },
+    "app.link.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(address)@ is not a link to an app on GitHub."
+          }
+        }
+      }
+    },
+    "app.link.noWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a project, then open the link again."
           }
         }
       }

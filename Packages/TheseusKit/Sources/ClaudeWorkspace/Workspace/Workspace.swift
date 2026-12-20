@@ -193,6 +193,7 @@ public final class Workspace {
     session.lastPrompt = summary.lastPrompt
     session.closing = summary.closing
     session.ask = summary.ask
+    session.tail = summary.tail
     session.desktop = desktopMarks[summary.id]
     sessionsById[summary.id] = session
   }

@@ -76,7 +76,8 @@ final class SidebarFolderCell: NSTableCellView {
 
 /// A session's row. The style picks its parts: the title after its status mark, with a worktree symbol beside it, then the
 /// last prompt in italics and the last response or what the session is doing. Every row of a style has the same height, except
-/// a row with a question, which shows it in place of the response with a button per choice under it, wrapping to more lines.
+/// a row with a question, which shows it in place of the response with a button per choice under it, wrapping to more lines, and
+/// a row whose conversation left something open, which says what on a status line at its foot.
 final class SidebarCell: NSTableCellView {
   private static let buttonGap = 6.0
   private static var buttonWidths: [String: Double] = [:]
@@ -98,6 +99,7 @@ final class SidebarCell: NSTableCellView {
   private let bookmark = BookmarkBadge()
   private let prompt = sidebarLabel(.secondaryLabelColor)
   private let preview = sidebarLabel(.secondaryLabelColor)
+  private let status = sidebarLabel(.secondaryLabelColor)
   private var style = SidebarStyle.standard
   private var size = NSTableView.RowSizeStyle.default
   private var session: Session?
@@ -131,8 +133,10 @@ final class SidebarCell: NSTableCellView {
     title.lineBreakMode = .byTruncatingTail
     prompt.maximumNumberOfLines = 1
     prompt.lineBreakMode = .byTruncatingTail
+    status.maximumNumberOfLines = 1
+    status.lineBreakMode = .byTruncatingTail
 
-    for view in [title, mark, worktree, bookmark, prompt, preview] { addSubview(view) }
+    for view in [title, mark, worktree, bookmark, prompt, preview, status] { addSubview(view) }
   }
 
   @available(*, unavailable)
@@ -141,9 +145,12 @@ final class SidebarCell: NSTableCellView {
   private static var lineHeights: [Double: Double] = [:]
 
   /// A label's own line height, which runs a point above the layout manager's default at some sizes, so a second line would not fit.
-  static func lineHeight(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double {
-    let points = style.textPoints(size)
+  static func lineHeight(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double { lineHeight(points: style.textPoints(size)) }
 
+  /// The status line's text, two points under the row's other text.
+  static func statusPoints(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle) -> Double { style.textPoints(size) - 2 }
+
+  static func lineHeight(points: Double) -> Double {
     if let height = lineHeights[points] { return height }
 
     let label = NSTextField(labelWithString: "Xg")
@@ -230,16 +237,18 @@ final class SidebarCell: NSTableCellView {
   }
 
   /// A row's height: every line the style shows with 9 points above and below, so a row with less text keeps the same height.
-  /// A question adds its line where the style shows no response, then its buttons laid out in a row `width` wide.
-  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, question: RowQuestion? = nil, width: Double = 0) -> Double {
+  /// A question adds its line where the style shows no response, then its buttons laid out in a row `width` wide. A status line
+  /// adds one more line under those.
+  static func height(_ style: SidebarStyle, _ size: NSTableView.RowSizeStyle, question: RowQuestion? = nil, width: Double = 0, hasStatus: Bool = false) -> Double {
     let counts = [1, style.showsPrompt ? 1 : 0, style.responseLines].filter { $0 > 0 }
     let base = style.titleOnly ? sidebarMetrics(size).rowHeight : 18 + Double(counts.reduce(0, +)) * lineHeight(style, size) + 2 * Double(counts.count - 1)
+    let statusLine = hasStatus ? lineHeight(points: statusPoints(style, size)) + 2 : 0
 
-    guard let question else { return base }
+    guard let question else { return base + statusLine }
 
     let questionLine = style.responseLines == 0 ? lineHeight(style, size) + 2 : 0
     let buttons = buttonFrames(question.choices, width: width - 6).last?.maxY ?? 0
-    return base + questionLine + buttonGap + buttons
+    return base + questionLine + buttonGap + buttons + statusLine
   }
 
   /// Where the first line starts below the row's top, centering the text in the row.
@@ -277,8 +286,15 @@ final class SidebarCell: NSTableCellView {
     }
 
     let blockTop = top - 2 + Self.buttonGap
+    let frames = Self.buttonFrames(question?.choices ?? [], width: trailing - leading)
 
-    for (button, frame) in zip(buttons, Self.buttonFrames(question?.choices ?? [], width: trailing - leading)) { button.frame = frame.offsetBy(dx: leading, dy: blockTop) }
+    for (button, frame) in zip(buttons, frames) { button.frame = frame.offsetBy(dx: leading, dy: blockTop) }
+
+    guard !status.isHidden else { return }
+
+    if let last = frames.last { top = blockTop + last.maxY + 2 }
+
+    status.frame = NSRect(x: leading, y: top, width: max(0, trailing - leading), height: Self.lineHeight(points: Self.statusPoints(style, size)))
   }
 
   @objc private func pressed(_ sender: NSButton) {
@@ -319,8 +335,12 @@ final class SidebarCell: NSTableCellView {
 
     showButtons(question)
     let lastPrompt = Self.promptText(session)
+    let statusText = style.hasStatusLine ? session.statusLine() : ""
 
     preview.font = font
+    status.font = .systemFont(ofSize: Self.statusPoints(style, size))
+    status.stringValue = statusText
+    status.isHidden = statusText.isEmpty
 
     worktree.isHidden = session.worktree == nil
     worktree.toolTip = session.worktree.map { String(localized: .sidebarWorktreeNamed(name: $0)) }
@@ -330,7 +350,7 @@ final class SidebarCell: NSTableCellView {
     preview.maximumNumberOfLines = max(style.responseLines, 1)
     preview.lineBreakMode = style.responseLines > 1 ? .byWordWrapping : .byTruncatingTail
     preview.stringValue = text
-    toolTip = [lastPrompt.isEmpty ? "" : "> " + tooltipText(lastPrompt), updatedText(session.lastActive, now: .now), tooltipText(text)].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    toolTip = [lastPrompt.isEmpty ? "" : "> " + tooltipText(lastPrompt), updatedText(session.lastActive, now: .now), tooltipText(text), statusText].filter { !$0.isEmpty }.joined(separator: "\n\n")
     showTitle(withMark: rebinds)
     needsLayout = true
 

@@ -15,6 +15,7 @@ struct TranscriptSummary: Codable, Equatable, Sendable {
   let closing: String?
   /// The last turn's `wrap_up` question when it has reply buttons.
   let ask: NextStep?
+  let tail: TurnTail
 
   private struct HeadLine: Decodable {
     let cwd: String?
@@ -45,6 +46,48 @@ struct TranscriptSummary: Codable, Equatable, Sendable {
     let isSidechain: Bool?
     let turnPosition: JSONValue?
     let origin: JSONValue?
+    let isApiErrorMessage: Bool?
+    let toolUseResult: WakeupResult?
+  }
+
+  /// A ScheduleWakeup call's structured result. Any other tool's result reads as nil.
+  private struct WakeupResult: Decodable {
+    let scheduledFor: Double?
+
+    private enum CodingKeys: String, CodingKey { case scheduledFor, clampedDelaySeconds }
+
+    init(from decoder: any Decoder) throws {
+      do {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        scheduledFor = container.contains(.clampedDelaySeconds) ? try container.decode(Double.self, forKey: .scheduledFor) : nil
+      } catch {
+        scheduledFor = nil
+      }
+    }
+  }
+
+  /// A prompt or a line the CLI wrote in the user's name, when its content is blocks.
+  private struct SpokenLine: Decodable {
+    struct Body: Decodable {
+      let content: [ContentBlock]
+    }
+
+    let message: Body
+  }
+
+  private struct ReplyLine: Decodable {
+    struct Body: Decodable {
+      struct Usage: Decodable {
+        let input_tokens: Int?
+        let cache_read_input_tokens: Int?
+        let cache_creation_input_tokens: Int?
+      }
+
+      let model: String?
+      let usage: Usage?
+    }
+
+    let message: Body
   }
 
   private static let chunkSize = 65_536
@@ -124,8 +167,48 @@ struct TranscriptSummary: Codable, Equatable, Sendable {
       // A process that quit before its first reply wrote no `last-prompt` line, and only the first prompt names the session.
       lastPrompt: isAgent ? head.message?.content : tail.first { $0.type == "last-prompt" }?.lastPrompt ?? head.message?.content,
       closing: closing.text,
-      ask: closing.ask
+      ask: closing.ask,
+      tail: isAgent ? TurnTail() : turnTail(lastTurn: lastTurn, tail: lines)
     )
+  }
+
+  /// What the last turn left behind. `lastTurn` and `tail` run newest first; the context is the newest reply's anywhere in the tail.
+  private static func turnTail(lastTurn: ArraySlice<(data: Data, line: TailLine)>, tail: [(data: Data, line: TailLine)]) -> TurnTail {
+    let decoder = JSONDecoder()
+    var found = TurnTail()
+
+    // An interruption or a failed request is the last thing its turn says.
+    if let last = lastTurn.first(where: { $0.line.isSidechain != true && ($0.line.type == "assistant" || $0.line.type == "user") }) {
+      if last.line.type == "assistant" {
+        found.stop = last.line.isApiErrorMessage == true ? .failed : nil
+      } else {
+        do {
+          let content = try decoder.decode(SpokenLine.self, from: last.data).message.content
+          let wasInterrupted = content.contains { if case .text(let text) = $0 { EnglishMarkers.isInterruption(text) } else { false } }
+          found.stop = wasInterrupted ? .interrupted : nil
+        } catch {
+          // A prompt typed as plain text is not the CLI's interruption line.
+          found.stop = nil
+        }
+      }
+    }
+
+    let reply = tail.lazy.filter { $0.line.type == "assistant" && $0.line.isSidechain != true }.compactMap { entry -> ReplyLine.Body? in
+      do {
+        return try decoder.decode(ReplyLine.self, from: entry.data).message
+      } catch {
+        return nil
+      }
+    }.first { $0.model != "<synthetic>" && $0.usage != nil }
+
+    if let reply, let usage = reply.usage {
+      found.contextTokens = (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)
+      found.model = reply.model
+    }
+
+    let scheduled = lastTurn.first { $0.line.isSidechain != true && $0.line.toolUseResult?.scheduledFor != nil }
+    found.wakeup = TurnTail.wakeup(scheduledFor: scheduled?.line.toolUseResult?.scheduledFor)
+    return found
   }
 
   /// The newest `wrap_up` recap, Theseus's or the desktop app's, else the newest reply text, with that call's question when it has

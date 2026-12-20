@@ -132,6 +132,29 @@ struct WorkspaceTests {
     #expect(workspace.session("d")?.closing == nil)
   }
 
+  @Test func tailReadsEarlyStopsContextAndWakeups() throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    func prompt(_ text: String, _ position: Int) -> JSONValue { ["type": "user", "turnPosition": .number(Double(position)), "cwd": "/tmp/repo", "message": ["role": "user", "content": .string(text)]] }
+    func reply(_ text: String, cached: Double) -> JSONValue {
+      ["type": "assistant", "message": ["id": "m", "model": "claude-test", "role": "assistant", "content": [["type": "text", "text": .string(text)]], "usage": ["input_tokens": 10, "cache_read_input_tokens": .number(cached), "cache_creation_input_tokens": 5]]]
+    }
+    func result(_ output: JSONValue) -> JSONValue { ["type": "user", "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "t", "content": "Done"]]], "toolUseResult": output] }
+    let interruption: JSONValue = ["type": "user", "message": ["role": "user", "content": [["type": "text", "text": "[Request interrupted by user]"]]]]
+    let failure: JSONValue = ["type": "assistant", "isApiErrorMessage": true, "error": "server_error", "message": ["id": "e", "model": "<synthetic>", "role": "assistant", "content": [["type": "text", "text": "API Error: 500"]]]]
+    let scheduled = result(["scheduledFor": 1_784_737_560_000, "clampedDelaySeconds": 60, "wasClamped": false])
+    let ended = result(["scheduledFor": 0, "clampedDelaySeconds": 0, "stopped": true])
+    try writeTranscript("a", folder: "-tmp-repo", lines: [prompt("Go", 1), reply("Working.", cached: 900), interruption], age: 0)
+    try writeTranscript("b", folder: "-tmp-repo", lines: [prompt("Go", 1), reply("Working.", cached: 900), failure], age: 0)
+    try writeTranscript("c", folder: "-tmp-repo", lines: [prompt("Go", 1), reply("Looping.", cached: 1200), scheduled, result("plain text"), reply("Waiting.", cached: 1500)], age: 0)
+    try writeTranscript("d", folder: "-tmp-repo", lines: [prompt("Go", 1), reply("Looping.", cached: 100), scheduled, interruption, prompt("Again", 2), ended, reply("Done.", cached: 200)], age: 0)
+
+    func tail(_ id: String) throws -> TurnTail { try #require(try TranscriptSummary.read(projectsDirectory.appending(path: "-tmp-repo/\(id).jsonl"))).tail }
+    #expect(try tail("a") == TurnTail(stop: .interrupted, contextTokens: 915, model: "claude-test"))
+    #expect(try tail("b") == TurnTail(stop: .failed, contextTokens: 915, model: "claude-test"))
+    #expect(try tail("c") == TurnTail(contextTokens: 1515, model: "claude-test", wakeup: Date(timeIntervalSince1970: 1_784_737_560)))
+    #expect(try tail("d") == TurnTail(contextTokens: 215, model: "claude-test"))
+  }
+
   @Test func longLastReplyKeepsTheLastPromptAndClosing() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     func prompt(_ text: String, _ position: Int) -> JSONValue { ["type": "user", "turnPosition": .number(Double(position)), "cwd": "/tmp/repo", "message": ["role": "user", "content": .string(text)]] }

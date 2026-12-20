@@ -61,9 +61,13 @@ package struct SidebarStyle: Codable, Equatable {
   package var showsPrompt = true
   /// Lines of the last response, none to leave it out; rows that show it also get a bold title and separators.
   package var responseLines = 2
+  /// A line under a row for what its conversation left open.
+  package var showsStatus = true
 
   /// One title per row, sized like Finder and Safari's sidebars.
   package var titleOnly: Bool { !showsPrompt && responseLines == 0 }
+  /// A title-only row stays one line, so it has no status line.
+  package var hasStatusLine: Bool { showsStatus && !titleOnly }
   package func textPoints(_ size: NSTableView.RowSizeStyle) -> Double { titleOnly ? sidebarMetrics(size).textPoints : 13 }
 }
 
