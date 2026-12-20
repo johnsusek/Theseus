@@ -31,6 +31,15 @@ import Testing
     #expect(first.id != other.id)
   }
 
+  @Test func comparesRepositoryAndFolderBeforeReusingAnInstall() throws {
+    let link = try #require(AppLink(URL(string: "theseus://github.com/Someone/Apps/Pantry?ref=main")!))
+
+    #expect(link.matchesAddress("theseus://github.com/someone/apps/Pantry"))
+    #expect(!link.matchesAddress("theseus://github.com/someone/apps/pantry"))
+    #expect(!link.matchesAddress("theseus://github.com/another/apps/Pantry"))
+    #expect(!link.matchesAddress("theseus://github.com/someone/apps/Pantry?ref=main"))
+  }
+
   @Test(arguments: [
     "https://github.com/someone/apps",
     "theseus://gitlab.com/someone/apps",
@@ -71,7 +80,7 @@ import Testing
   private let commit = String(repeating: "ab", count: 20)
 
   /// A tarball holding one top folder with `apps/pantry` in it.
-  private func fixture(symlink: Bool = false, oversized: Bool = false) throws -> URL {
+  private func fixture(symlink: Bool = false, largeFile: String? = nil) throws -> URL {
     let base = manager.temporaryDirectory.appending(path: "AppDownloadTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     let repo = base.appending(path: "repos/someone/apps", directoryHint: .isDirectory)
     let source = base.appending(path: "source", directoryHint: .isDirectory)
@@ -85,7 +94,7 @@ import Testing
     let other = source.appending(path: "someone-apps-abababa/unrelated.json")
     try Data(count: AppImport.byteLimit + 1).write(to: other)
 
-    if oversized { try Data(count: AppImport.byteLimit + 1).write(to: app.appending(path: "large.json")) }
+    if let largeFile { try Data(count: AppImport.byteLimit + 1).write(to: app.appending(path: largeFile)) }
     if symlink { try manager.createSymbolicLink(atPath: app.appending(path: "hosts.swift").path, withDestinationPath: "/etc/hosts") }
 
     let tar = Process()
@@ -103,8 +112,7 @@ import Testing
     defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
 
     let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/apps/pantry")!))
-    let download = AppDownload(base: base)
-    let staged = try await download.stage(link, commit: commit)
+    let staged = try await stage(link, from: base)
     defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
 
     #expect(staged.commit == commit)
@@ -117,15 +125,30 @@ import Testing
     defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
 
     let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/apps/pantry")!))
-    await #expect(throws: AppImport.Refusal.self) { try await AppDownload(base: base).stage(link, commit: commit) }
+    await #expect(throws: AppImport.Refusal.self) { try await stage(link, from: base) }
   }
 
   @Test func refusesAnOversizedAppBeforeExtractingIt() async throws {
-    let base = try fixture(oversized: true)
+    let base = try fixture(largeFile: "large.json")
     defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
 
     let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/apps/pantry")!))
-    await #expect(throws: AppImport.Refusal("The app's files pass 5 MB.")) { try await AppDownload(base: base).stage(link, commit: commit) }
+    await #expect(throws: AppImport.Refusal("The app has more than 5 MiB of importable files.")) { try await stage(link, from: base) }
+  }
+
+  @Test func ignoredFilesDoNotCountAgainstTheAppByteLimit() async throws {
+    let base = try fixture(largeFile: "large.png")
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: base) } }
+
+    let link = try #require(AppLink(URL(string: "theseus://github.com/someone/apps/apps/pantry")!))
+    let staged = try await stage(link, from: base)
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: staged.staging) } }
+
+    #expect(try AppImport.files(in: staged.root, path: link.path) == ["Main.swift", "artifact.json"])
+  }
+
+  private func stage(_ link: AppLink, from base: URL) async throws -> AppDownload.Staged {
+    try await AppDownload(base: base).stage(link, commit: commit) { try Data(contentsOf: $0) }
   }
 
   private var metadata: Data { Data(#"{"full_name":"Someone/Apps","default_branch":"main"}"#.utf8) }
@@ -269,7 +292,7 @@ import Testing
 
     for index in 0..<AppImport.fileLimit { try Data().write(to: root.appending(path: "apps/pantry/Extra\(index).swift")) }
 
-    #expect(throws: AppImport.Refusal("The app has more than 200 files.")) { try AppImport.files(in: root, path: "apps/pantry") }
+    #expect(throws: AppImport.Refusal("The app has more than 200 importable files.")) { try AppImport.files(in: root, path: "apps/pantry") }
   }
 
   @Test func tooManyBytesAreRefused() throws {
@@ -278,6 +301,6 @@ import Testing
 
     try Data(count: AppImport.byteLimit).write(to: root.appending(path: "apps/pantry/big.json"))
 
-    #expect(throws: AppImport.Refusal("The app's files pass 5 MB.")) { try AppImport.files(in: root, path: "apps/pantry") }
+    #expect(throws: AppImport.Refusal("The app has more than 5 MiB of importable files.")) { try AppImport.files(in: root, path: "apps/pantry") }
   }
 }

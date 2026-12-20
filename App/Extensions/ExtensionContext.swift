@@ -15,6 +15,57 @@ final class ExtensionWindowMirror {
   init(window: ProjectWindowController) { self.window = window }
 }
 
+@MainActor
+final class ExtensionConversationBudget {
+  private var turns: [ContinuousClock.Instant] = []
+  private var inserts: [ContinuousClock.Instant] = []
+  private weak var lastConversation: ConversationController?
+  private weak var lastSession: Session?
+
+  func admitTurn() throws {
+    let now = ContinuousClock.now
+    turns.removeAll { $0.duration(to: now) >= .seconds(600) }
+
+    guard turns.count < 3, turns.last.map({ $0.duration(to: now) >= .seconds(30) }) ?? true else {
+      throw ToolFailure("The app can send one prompt every 30 seconds and three every 10 minutes.")
+    }
+
+    let session = lastConversation?.session ?? lastSession
+    guard lastConversation?.sent.isEmpty ?? true, (session?.activityState ?? .idle) == .idle else {
+      throw ToolFailure("Wait for the app's previous prompt to finish.")
+    }
+  }
+
+  func recordTurn(in conversation: ConversationController) {
+    let now = ContinuousClock.now
+    turns.append(now)
+    lastConversation = conversation
+    lastSession = conversation.session
+
+    if lastSession == nil, let sending = conversation.sending {
+      Task { [weak self] in
+        await sending.value
+
+        if self?.turns.last == now { self?.lastSession = conversation.session }
+      }
+    }
+  }
+
+  func admitInsert() throws {
+    let now = ContinuousClock.now
+    inserts.removeAll { $0.duration(to: now) >= .seconds(60) }
+    guard inserts.count < 10 else { throw ToolFailure("The app can add to a prompt ten times per minute.") }
+
+    inserts.append(now)
+  }
+
+  static func checkText(_ text: String) throws {
+    guard text.utf8.count <= 64 << 10, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      throw ToolFailure("The app's prompt must contain between 1 byte and 64 KB of text.")
+    }
+  }
+}
+
 /// The Theseus side of every artifact's `TheseusContext`: the windows mirrored in the runners, and the answers to what contexts ask.
 extension ExtensionLoader {
   /// The id the runners know the window by, which starts mirroring the window there on first use.
@@ -83,7 +134,7 @@ extension ExtensionLoader {
 
     switch request {
     case .copy(let text):
-      guard text.utf8.count <= 64 * 1024 else { throw ToolFailure("Copied text is larger than 64 KB.") }
+      guard text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copied text is larger than 64 KB.") }
       fallthrough
     case .open, .openTab, .showList:
       guard let input = loaded.lastInput.removeValue(forKey: windowId), input.duration(to: .now) <= .seconds(1) else {
@@ -102,19 +153,40 @@ extension ExtensionLoader {
       try await app.workspace.loadHistory(session)
       return try JSONEncoder().encode(Self.messages(session.transcript))
     case .send(let prompt, let id):
+      try ExtensionConversationBudget.checkText(prompt)
+      guard !id.isEmpty, id.utf8.count <= 128 else { throw ToolFailure("The app sent an invalid conversation id.") }
+
       let session = try window.extensionSession(id)
+      let budget = conversationBudget(for: loaded.folder)
+      try budget.admitTurn()
+      guard session.activityState == .idle else { throw ToolFailure("Wait for the conversation to become idle before sending a prompt.") }
 
       if app.conversation(for: session) == nil { app.showConversation(session, in: window) }
 
       guard let conversation = app.conversation(for: session) else { throw ToolFailure("The conversation \(id) could not be opened.") }
 
-      conversation.send(prompt)
-    case .startConversation(let prompt):
-      window.newConversation(nil)
-      window.current?.send(prompt)
-    case .insertIntoPrompt(let text):
-      guard let conversation = window.current else { throw ToolFailure("The window shows no conversation.") }
+      guard conversation.sent.isEmpty else { throw ToolFailure("The conversation already has a prompt waiting to send.") }
 
+      conversation.send(prompt)
+      budget.recordTurn(in: conversation)
+    case .startConversation(let prompt):
+      try ExtensionConversationBudget.checkText(prompt)
+      let budget = conversationBudget(for: loaded.folder)
+      try budget.admitTurn()
+
+      window.newConversation(nil)
+      guard let conversation = window.current else { throw ToolFailure("The new conversation could not be opened.") }
+
+      conversation.send(prompt)
+      budget.recordTurn(in: conversation)
+    case .insertIntoPrompt(let text):
+      try ExtensionConversationBudget.checkText(text)
+      guard let conversation = window.current else { throw ToolFailure("The window shows no conversation.") }
+      guard conversation.content.prompt.draft.utf8.count + text.utf8.count <= 64 << 10 else {
+        throw ToolFailure("The app cannot extend the draft past 64 KB.")
+      }
+
+      try conversationBudget(for: loaded.folder).admitInsert()
       conversation.content.prompt.draft += text
     case .open(let url):
       if url.isFileURL {
@@ -167,6 +239,14 @@ extension ExtensionLoader {
     alert.addButton(withTitle: String(localized: .artifactApprovalOpen))
     alert.addButton(withTitle: String(localized: .commonCancel))
     return await alert.beginSheetModal(for: sheetWindow) == .alertFirstButtonReturn
+  }
+
+  private func conversationBudget(for folder: URL) -> ExtensionConversationBudget {
+    if let budget = conversationBudgets[folder.path] { return budget }
+
+    let budget = ExtensionConversationBudget()
+    conversationBudgets[folder.path] = budget
+    return budget
   }
 
   /// The transcript as messages: each prompt, then what Claude wrote and the tools it used until the next prompt.

@@ -42,7 +42,7 @@ final class ExtensionLoader {
   private(set) var revision = 0
 
   /// The largest data file an artifact may write, and all its data files together.
-  static let fileLimit = 1 << 20
+  static let fileLimit = RunnerLimits.file
   static let folderLimit = 10 << 20
 
   init(localArtifacts: LocalArtifacts) {
@@ -93,8 +93,8 @@ final class ExtensionLoader {
     let indexPath = index.resolvingSymlinksInPath().path
 
     do {
-      guard decisions.failure == nil, !isShared(folder), !isShared(resolved),
-            try AppSource.read(appFolder: resolved) == nil,
+      let paths = Set([folder.path, resolved.path])
+      guard decisions.failure == nil, !paths.contains(where: { decisions.registry.artifacts[$0]?.shared == true }),
             indexPath.hasPrefix(resolved.path + "/"),
             try index.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return nil }
 
@@ -102,8 +102,10 @@ final class ExtensionLoader {
       let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
       guard grants.capabilities.isEmpty, grants.unknown.isEmpty else { return nil }
 
-      for path in Set([folder.path, resolved.path]) where decisions.registry.artifacts[path] != nil {
-        guard decisions.approval(of: URL(filePath: path), manifest: manifest) == .on else { return nil }
+      for path in paths {
+        let location = URL(filePath: path, directoryHint: .isDirectory)
+        guard try AppSource.read(appFolder: location) == nil else { return nil }
+        guard decisions.registry.artifacts[path] == nil || decisions.approval(of: location, manifest: manifest) == .on else { return nil }
       }
 
       return resolved
@@ -275,9 +277,9 @@ final class ExtensionLoader {
   private func buildChanged(_ loaded: LoadedExtension) {
     guard approval(of: loaded.folder) == .on else { return }
 
-    if !loaded.parked, !quitting, case .built(let dylib, let generation) = loaded.build.result, generation > loaded.requested {
+    if !loaded.parked, !quitting, case .built(let dylib, let generation) = loaded.build.result,
+       generation > loaded.requested, let lease = loaded.build.retain(dylib) {
       loaded.requested = generation
-      let lease = loaded.build.retain(dylib)
       Task {
         defer { lease() }
         await send(loaded, dylib: dylib, generation: generation)
@@ -520,6 +522,10 @@ final class ExtensionLoader {
     return loaded.contents == nil ? .building : .running
   }
 
+  func knownSidebarTitles(of folder: URL) -> [String] {
+    decisions.registry.artifacts[folder.standardizedFileURL.path]?.lists.map(\.title) ?? []
+  }
+
   /// The sidebar lists of the artifacts in the window's scope, as their last loaded builds declared them. One turned off or crashed
   /// keeps its lists, which then say why it stopped.
   func sidebarLists(in window: ProjectWindowController) -> [ExtensionListEntry] {
@@ -597,7 +603,7 @@ final class ExtensionLoader {
       $0.artifacts[folder.path]?.shared = shared ? true : nil
     }
 
-    guard saved else { throw ToolFailure(registryNotice ?? "The approval was not saved.") }
+    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
 
     if let slot = pool.runner(of: folder)?.slot { resendWindows(slot: slot) }
 
@@ -622,7 +628,7 @@ final class ExtensionLoader {
     if requiresApproval {
       let saved = editRegistry { $0.artifacts[path] = nil }
       guard saved else {
-        throw ToolFailure(registryNotice ?? "The old approval could not be removed.")
+        throw ToolFailure(registryNotice ?? String(localized: .appLinkOldApprovalNotRemoved))
       }
     }
 

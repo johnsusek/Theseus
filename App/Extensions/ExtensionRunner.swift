@@ -97,7 +97,12 @@ final class ExtensionRunner {
           guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
 
           do {
-            continuation.resume(returning: try JSONDecoder().decode(RunnerContents.self, from: data))
+            guard data.count <= RunnerContents.replyLimit else { throw ToolFailure("The app declared too many tabs or lists.") }
+
+            let contents = try JSONDecoder().decode(RunnerContents.self, from: data)
+            guard contents.isValid else { throw ToolFailure("The app declared invalid tabs or lists.") }
+
+            continuation.resume(returning: contents)
           } catch {
             continuation.resume(throwing: error)
           }
@@ -121,7 +126,7 @@ final class ExtensionRunner {
 
     let encoded = try JSONEncoder().encode(action)
 
-    return try await withCheckedThrowingContinuation { continuation in
+    let answer: RunnerAnswer = try await withCheckedThrowingContinuation { continuation in
       let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerProtocol
 
       guard let proxy else { return continuation.resume(throwing: ToolFailure("The artifact's runner is disconnected.")) }
@@ -131,12 +136,20 @@ final class ExtensionRunner {
         guard let data else { return continuation.resume(throwing: ToolFailure(failure ?? "The runner did not reply.")) }
 
         do {
+          if case .copySelection = action, data.count > RunnerContents.replyLimit * 2 {
+            throw ToolFailure("The clipboard reply is larger than 64 KB.")
+          }
+
           continuation.resume(returning: try JSONDecoder().decode(RunnerAnswer.self, from: data))
         } catch {
           continuation.resume(throwing: error)
         }
       }
     }
+
+    guard self.connection === connection else { throw CancellationError() }
+
+    return answer
   }
 
   private func start() async throws {
@@ -173,7 +186,12 @@ final class ExtensionRunner {
 
         return self.connection?.processIdentifier == peer.pid && peer.isAlive
       }
-      connection.exportedObject = RunnerHost(slot: slot, host: host, current: current)
+      connection.exportedObject = RunnerHost(slot: slot, host: host, current: current) { [weak self] in
+        guard current(), let self else { return }
+
+        self.host.log(self.slot, "The app stopped because its runner exceeded the host message limits.")
+        self.exited(attempt: attempt)
+      }
       connection.resume()
 
       // Establish the transport before reading its kernel-supplied PID. The probe carries no artifact data.
@@ -317,15 +335,21 @@ private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
   private let slot: Int
   private let host: RunnerHostCalls
   private let current: @MainActor @Sendable () -> Bool
+  private let overloaded: @MainActor @Sendable () -> Void
+  private let gate = RunnerMessageGate()
 
-  init(slot: Int, host: RunnerHostCalls, current: @escaping @MainActor @Sendable () -> Bool) {
+  init(slot: Int, host: RunnerHostCalls, current: @escaping @MainActor @Sendable () -> Bool, overloaded: @escaping @MainActor @Sendable () -> Void) {
     self.slot = slot
     self.host = host
     self.current = current
+    self.overloaded = overloaded
   }
 
   func log(line: String) {
-    Task { @MainActor [slot, host, current] in
+    guard admit(line.utf8.count <= 8 << 10) else { return }
+
+    Task { @MainActor [slot, host, current, gate] in
+      defer { gate.finish() }
       guard current() else { return }
 
       host.log(slot, line)
@@ -333,7 +357,12 @@ private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
   }
 
   func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    Task { @MainActor [slot, host, current] in
+    guard admit(name.utf8.count <= 255 && data.count <= RunnerLimits.file && (expected?.count ?? 0) <= RunnerLimits.file) else {
+      return reply(nil, "The app exceeded its runner write limits.")
+    }
+
+    Task { @MainActor [slot, host, current, gate] in
+      defer { gate.finish() }
       guard current() else { return reply(nil, "The artifact's runner has stopped.") }
 
       let (change, failure) = await host.write(slot, name, data, expected)
@@ -342,7 +371,12 @@ private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
   }
 
   func request(window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    Task { @MainActor [slot, host, current] in
+    guard admit(window.utf8.count <= 64 && request.count <= 1 << 20) else {
+      return reply(nil, "The app exceeded its runner request limits.")
+    }
+
+    Task { @MainActor [slot, host, current, gate] in
+      defer { gate.finish() }
       guard current() else { return reply(nil, "The artifact's runner has stopped.") }
 
       do {
@@ -351,5 +385,59 @@ private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
         reply(nil, error.localizedDescription)
       }
     }
+  }
+
+  private func admit(_ valid: Bool) -> Bool {
+    switch gate.admit(valid) {
+    case .accepted: return true
+    case .rejected: return false
+    case .stop:
+      Task { @MainActor [overloaded] in overloaded() }
+      return false
+    }
+  }
+}
+
+private final class RunnerMessageGate: @unchecked Sendable {
+  enum Admission { case accepted, rejected, stop }
+
+  private let lock = NSLock()
+  private var window = ContinuousClock.now
+  private var count = 0
+  private var pending = 0
+  private var rejected = 0
+  private var stopped = false
+
+  func admit(_ valid: Bool) -> Admission {
+    lock.lock()
+    defer { lock.unlock() }
+
+    guard !stopped else { return .rejected }
+
+    let now = ContinuousClock.now
+
+    if window.duration(to: now) >= .seconds(1) {
+      window = now
+      count = 0
+      rejected = 0
+    }
+
+    guard valid, count < 64, pending < 16 else {
+      rejected += 1
+      guard rejected >= 128 else { return .rejected }
+
+      stopped = true
+      return .stop
+    }
+
+    count += 1
+    pending += 1
+    return .accepted
+  }
+
+  func finish() {
+    lock.lock()
+    pending -= 1
+    lock.unlock()
   }
 }

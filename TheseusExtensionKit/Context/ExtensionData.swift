@@ -8,7 +8,6 @@ import SwiftUI
 @MainActor @Observable
 public final class ExtensionData {
   private struct Edit {
-    var decoded: Any
     var data: Data
     var expected: Data?
     var failure: String?
@@ -28,6 +27,7 @@ public final class ExtensionData {
   private var listingFailure: String?
   private var edits: [String: Edit] = [:]
   @ObservationIgnored private var incompatible: [String: DecodeFailure] = [:]
+  @ObservationIgnored private var pendingDecoded: [String: [ObjectIdentifier: Result<Any, Error>]] = [:]
   @ObservationIgnored private var decoded: [String: [ObjectIdentifier: Result<Any, Error>]] = [:]
   private var decodeFailureRevision = 0
   @ObservationIgnored private var revision = -1
@@ -68,7 +68,10 @@ public final class ExtensionData {
   }
 
   public func discard(_ name: String) {
-    if edits[name]?.failure != nil { edits[name] = nil }
+    guard edits[name]?.failure != nil else { return }
+
+    edits[name] = nil
+    pendingDecoded[name] = nil
   }
 
   public func setFiles(_ files: [String: Data], failures: [String: String], listingFailure: String?, revision: Int) {
@@ -111,27 +114,39 @@ public final class ExtensionData {
 
   /// The value in the file `name`, or `initial` when the file is missing or does not decode as `Value`.
   func value<Value: Codable>(_ name: String, initial: Value) -> Value {
-    if let edit = edits[name] {
-      if let value = edit.decoded as? Value { return value }
-
-      host?.log("\(name) has an unsaved edit of a different type.")
-      return initial
-    }
-
-    guard let data = files[name] else { return initial }
+    let edit = edits[name]
+    guard let data = edit?.data ?? files[name] else { return initial }
 
     do {
-      return try decode(Value.self, name: name, data: data)
+      return try decode(Value.self, name: name, data: data, pending: edit != nil)
     } catch {
-      recordDecodeFailure(name, error)
+      if edit == nil {
+        recordDecodeFailure(name, error)
+      }
+
       return initial
     }
   }
 
-  private func decode<Value: Decodable>(_ type: Value.Type, name: String, data: Data) throws -> Value {
+  private func decode<Value: Decodable>(_ type: Value.Type, name: String, data: Data, pending: Bool = false) throws -> Value {
     let key = ObjectIdentifier(type)
-    let result = decoded[name]?[key] ?? Result { try JSONDecoder().decode(type, from: data) }
-    decoded[name, default: [:]][key] = result
+    let cached = pending ? pendingDecoded[name]?[key] : decoded[name]?[key]
+    if let cached {
+      guard let value = try cached.get() as? Value else { throw CocoaError(.coderReadCorrupt) }
+
+      return value
+    }
+
+    let result = Result { try JSONDecoder().decode(type, from: data) }.map { $0 as Any }
+
+    if pending {
+      pendingDecoded[name, default: [:]][key] = result
+
+      if case .failure(let error) = result { host?.log("\(name) has an unsaved value that could not be decoded: \(error)") }
+    } else {
+      decoded[name, default: [:]][key] = result
+    }
+
     guard let value = try result.get() as? Value else { throw CocoaError(.coderReadCorrupt) }
 
     return value
@@ -158,14 +173,15 @@ public final class ExtensionData {
       return
     }
 
+    pendingDecoded[name] = nil
+
     if edits[name] != nil {
       edits[name]?.data = data
-      edits[name]?.decoded = value
       edits[name]?.validate = validate
       return
     }
 
-    edits[name] = Edit(decoded: value, data: data, expected: files[name], validate: validate)
+    edits[name] = Edit(data: data, expected: files[name], validate: validate)
     Task { await save(name, host: host) }
   }
 
@@ -205,6 +221,7 @@ public final class ExtensionData {
 
       if edits[name]?.data == edit.data {
         edits[name] = nil
+        pendingDecoded[name] = nil
         return
       }
 

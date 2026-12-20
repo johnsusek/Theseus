@@ -1,6 +1,72 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "artifact.approval.sidebarKnown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previously added sidebar lists: %(titles)@."
+          }
+        }
+      }
+    },
+    "artifact.approval.notSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The approval was not saved."
+          }
+        }
+      }
+    },
+    "app.link.oldApprovalNotRemoved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The old approval could not be removed."
+          }
+        }
+      }
+    },
+    "app.link.installedChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The installed app changed while this link was opening."
+          }
+        }
+      }
+    },
+    "app.link.sourceMismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Library entry belongs to a different app or has no source record."
+          }
+        }
+      }
+    },
+    "artifact.approval.sidebarMayAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "May add lists to the sidebar."
+          }
+        }
+      }
+    },
     "bookmark.add": {
       "extractionState": "manual",
       "localizations": {

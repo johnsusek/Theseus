@@ -10,6 +10,7 @@ struct ArtifactSaveStatus: View {
     let readFailures = data.readFailures
     let decodeFailures = data.decodeFailures
     let failedSaves = data.unsaved.filter { data.saveFailure(for: $0) != nil }
+    let detailAction = showsDetails ? String(localized: .artifactSaveHideIssues) : String(localized: .artifactSaveShowIssues)
     let hasIssues = !readFailures.isEmpty || !decodeFailures.isEmpty || !failedSaves.isEmpty
 
     Group {
@@ -18,24 +19,24 @@ struct ArtifactSaveStatus: View {
           if showsDetails {
             let details = VStack(alignment: .leading, spacing: 10) {
               ForEach(readFailures, id: \.self) { failure in
-                Text("Could not read data files. \(failure)")
+                Text(.artifactSaveReadFailed(reason: failure))
               }
 
               ForEach(decodeFailures) { failure in
                 VStack(alignment: .leading, spacing: 4) {
-                  Text("Could not decode \(failure.name). \(failure.message)")
+                  Text(.artifactSaveDecodeFailed(name: failure.name, reason: failure.message))
 
                   if discard?.id == failure.id {
-                    Text("The next save will replace \(failure.name).")
+                    Text(.artifactSaveDiscardDetail(name: failure.name))
                     HStack {
-                      Button("Discard Saved Data", role: .destructive) {
+                      Button(String(localized: .artifactSaveDiscardConfirm), role: .destructive) {
                         data.discardSavedData(failure)
                         discard = nil
                       }
-                      Button("Cancel") { discard = nil }
+                      Button(String(localized: .artifactSaveCancel)) { discard = nil }
                     }
                   } else {
-                    Button("Discard Saved Data…") { discard = failure }
+                    Button(String(localized: .artifactSaveDiscardRequest)) { discard = failure }
                   }
                 }
               }
@@ -43,10 +44,10 @@ struct ArtifactSaveStatus: View {
               ForEach(failedSaves, id: \.self) { name in
                 if let failure = data.saveFailure(for: name) {
                   VStack(alignment: .leading, spacing: 4) {
-                    Text("Could not save \(name). \(failure)")
+                    Text(.artifactSaveSaveFailed(name: name, reason: failure))
                     HStack {
-                      Button("Retry") { data.retry(name) }
-                      Button("Discard Edit") { data.discard(name) }
+                      Button(String(localized: .artifactSaveRetry)) { data.retry(name) }
+                      Button(String(localized: .artifactSaveDiscardEdit)) { data.discard(name) }
                     }
                   }
                 }
@@ -74,8 +75,8 @@ struct ArtifactSaveStatus: View {
           .buttonStyle(.bordered)
           .buttonBorderShape(.capsule)
           .background(.regularMaterial, in: .capsule)
-          .accessibilityLabel(showsDetails ? "Hide Artifact Data Issues" : "Show Artifact Data Issues")
-          .help(showsDetails ? "Hide Artifact Data Issues" : "Show Artifact Data Issues")
+          .accessibilityLabel(detailAction)
+          .help(detailAction)
         }
         .controlSize(.small)
         .font(.callout)

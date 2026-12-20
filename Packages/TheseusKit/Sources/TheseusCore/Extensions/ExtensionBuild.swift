@@ -102,7 +102,9 @@ public final class ExtensionBuild {
   }
 
   /// Keeps a scheduled load's source file until the load finishes.
-  public func retain(_ dylib: URL) -> @MainActor () -> Void {
+  public func retain(_ dylib: URL) -> (@MainActor () -> Void)? {
+    guard latestBuild == dylib else { return nil }
+
     retained[dylib, default: 0] += 1
 
     return {

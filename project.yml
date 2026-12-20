@@ -326,6 +326,8 @@ targetTemplates:
     sources:
       - path: Runner/Sources
       - path: Runner/Shared
+      - path: Runner/Resources
+        buildPhase: resources
     dependencies:
       - target: TheseusExtensionKit
         embed: false

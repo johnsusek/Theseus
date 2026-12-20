@@ -19,6 +19,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   let view: ExtensionPageView
   let loader: ExtensionLoader
   private let host = EXHostViewController()
+  private var computerClipboard: (scene: RunnerScene, version: Int, text: String)?
   private let window: () -> ProjectWindowController?
   /// The scene the host shows or is starting, nil when it shows none.
   private(set) var scene: RunnerScene?
@@ -161,7 +162,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalNewer)], folder: loaded.folder.path, manifestHash: nil) }
 
-    let lines = grants.approvalLines + [String(localized: .artifactApprovalSidebarMayAdd)]
+    let lines = grants.approvalLines + [loader.sidebarApprovalLine(for: loaded.folder)]
     return .approval(name: manifest.name, lines: from + lines, folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data))
   }
 
@@ -201,28 +202,62 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
   /// Runs Copy, Cut or Paste for the app's focused text field, since the runner's sandbox keeps it off the clipboard.
   private func clipboard(_ action: ExtensionPageView.ClipboardAction) {
-    guard let scene else { return }
-
-    let folder = loaded.folder
-
     Task {
       do {
-        let runner = try loader.runner(for: folder)
-
-        switch action {
-        case .copy, .cut:
-          guard let text = try await runner.act(.copySelection(cut: action == .cut), on: scene).value, !text.isEmpty else { return }
-
-          NSPasteboard.general.clearContents()
-          NSPasteboard.general.setString(text, forType: .string)
-        case .paste:
-          guard let text = NSPasteboard.general.string(forType: .string) else { return }
-
-          _ = try await runner.act(.insert(text), on: scene)
-        }
+        try await performClipboard(action)
       } catch {
-        log.error("\(String(describing: action), privacy: .public) in \(folder.path, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+        log.error("\(String(describing: action), privacy: .public) in \(self.loaded.folder.path, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
       }
+    }
+  }
+
+  func performClipboard(_ action: ExtensionPageView.ClipboardAction, computer: Bool = false) async throws {
+    guard let scene, loader.approval(of: loaded.folder) == .on, !computer || !loader.isShared(loaded.folder) else {
+      throw ToolFailure("The app cannot use the clipboard.")
+    }
+
+    let runner = try loader.runner(for: loaded.folder)
+    let pasteboard = NSPasteboard.general
+
+    switch action {
+    case .copy, .cut:
+      guard let text = try await runner.act(.copySelection(cut: action == .cut), on: scene).value,
+            !text.isEmpty, text.utf8.count <= RunnerContents.clipboardLimit else {
+        throw ToolFailure("Select up to 64 KB of text to copy.")
+      }
+
+      guard self.scene == scene, loader.approval(of: loaded.folder) == .on, !computer || !loader.isShared(loaded.folder) else {
+        throw ToolFailure("The app cannot use the clipboard.")
+      }
+
+      pasteboard.clearContents()
+      guard pasteboard.setString(text, forType: .string) else { throw ToolFailure("The clipboard could not be written.") }
+
+      computerClipboard = computer ? (scene, pasteboard.changeCount, text) : nil
+
+      if action == .cut {
+        guard try await runner.act(.deleteSelection(matching: text), on: scene).value == "deleted" else {
+          throw ToolFailure("The selection changed after it was copied.")
+        }
+      }
+    case .paste:
+      let insertedText: String?
+
+      if computer {
+        guard let copy = computerClipboard, copy.scene == scene, copy.version == pasteboard.changeCount else {
+          throw ToolFailure("Use the computer tool to copy text from this app before pasting.")
+        }
+
+        insertedText = copy.text
+      } else {
+        insertedText = pasteboard.string(forType: .string)
+      }
+
+      guard let text = insertedText, !text.isEmpty, text.utf8.count <= RunnerContents.clipboardLimit else {
+        throw ToolFailure("The clipboard must contain up to 64 KB of text.")
+      }
+
+      guard try await runner.act(.insert(text), on: scene).value == "inserted" else { throw ToolFailure("Focus an editable text field to paste.") }
     }
   }
 
@@ -230,6 +265,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   private func show(_ wanted: RunnerScene?) {
     guard wanted != scene else { return }
 
+    computerClipboard = nil
     scene = wanted
     if wanted != nil { loaded.lastShown = .now }
 
@@ -269,5 +305,14 @@ extension AppGrants {
     }
 
     return lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines
+  }
+}
+
+extension ExtensionLoader {
+  func sidebarApprovalLine(for folder: URL) -> String {
+    let titles = knownSidebarTitles(of: folder)
+    guard !titles.isEmpty else { return String(localized: .artifactApprovalSidebarMayAdd) }
+
+    return String(localized: .artifactApprovalSidebarKnown(titles: titles.formatted(.list(type: .and))))
   }
 }

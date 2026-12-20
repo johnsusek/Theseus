@@ -146,11 +146,21 @@ Native code runs in a sandbox that can't read your files, use the network, read 
 
 ## Apps from links
 
-An address such as `theseus://github.com/owner/repo/path?ref=main` names a folder in a public GitHub repository; `ref` is a branch, tag or commit and defaults to the default branch. Opening it downloads that commit, keeps only the folder's `.swift`, `.json` and `.md` files, and puts the app in the Library. A folder with a symbolic link, more than 200 files or more than 5 MB is refused.
+An address such as `theseus://github.com/owner/repo/path?ref=main` names a folder in a public GitHub repository. Set `ref` to a branch or tag, or omit it to use the repository's default branch.
 
-The app opens on the approval page, which also names its address and commit. Opening the link again when the repository has a newer commit offers to update the app, which keeps its data files. An app `edit_app` changed stops taking updates.
+Put this `artifact.json` in the same folder as the Swift files. The app can read and write its data files. Linked apps cannot request the `conversations` capability.
 
-The tab's menu has Show Source, which opens the folder on GitHub at that commit, and Remove App, which moves the app to the Trash.
+```json
+{
+  "name": "Tip Calculator"
+}
+```
+
+Review the requested capabilities and the GitHub address pinned to the commit. Click Open to add the app to your Library. Cancel discards the download. Opening the link again after a new commit offers an update. Your data files stay in the Library. Theseus skips updates after `edit_app` changes an app.
+
+Theseus imports `.swift`, `.json` and `.md` files. The import limit is 200 files and 5 MiB total. The compressed archive and the unpacked app subtree each have a 50 MiB limit. The archive listing has an 8 MiB limit. The app subtree can have up to 800 entries. That count includes directories and every file in the subtree. Theseus rejects symbolic links, hard links and special files in the app subtree.
+
+The tab's menu has Show Source, which opens the folder on GitHub at that commit, and Remove App, which trashes the Library copy.
 
 ## Crashes
 

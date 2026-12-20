@@ -54,7 +54,7 @@ public struct AppDownload: Sendable {
   func source(of link: AppLink, fetch: (URL) async throws -> Data?) async throws -> AppSource {
     let repository = repo(link)
     let decoder = JSONDecoder()
-    let invalid = AppImport.Refusal("GitHub did not name a commit for \(link.address).")
+    let invalid = AppImport.Refusal(String(localized: .appDownloadRefInvalid(address: link.address)))
     guard let metadata = try await fetch(repository) else { throw invalid }
 
     let details = try decoder.decode(Repository.self, from: metadata)
@@ -92,23 +92,29 @@ public struct AppDownload: Sendable {
       throw invalid
     }
 
-    throw AppImport.Refusal("GitHub has no branch or tag named \(name) in \(link.address).")
+    throw AppImport.Refusal(String(localized: .appDownloadRefMissing(name: name, address: link.address)))
   }
 
   /// Downloads and unpacks `commit`.
   public func stage(_ link: AppLink, commit: String) async throws -> Staged {
+    try await stage(link, commit: commit) { url in
+      try await get(url, accept: "application/vnd.github+json", limit: Self.archiveLimit)
+    }
+  }
+
+  func stage(_ link: AppLink, commit: String, fetch: (URL) async throws -> Data) async throws -> Staged {
     let staging = FileManager.default.temporaryDirectory.appending(path: "theseus-app-\(UUID().uuidString)", directoryHint: .isDirectory)
     let unpacked = staging.appending(path: "repo", directoryHint: .isDirectory)
     let archive = staging.appending(path: "repo.tar.gz")
 
     do {
       try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
-      try await get(repo(link).appending(path: "tarball").appending(path: commit), accept: "application/vnd.github+json", limit: Self.archiveLimit).write(to: archive)
+      try await fetch(repo(link).appending(path: "tarball").appending(path: commit)).write(to: archive)
 
       let (root, selected) = try await Self.selection(in: archive, path: link.path)
       let result = try await Subprocess.run(.path("/usr/bin/tar"), arguments: ["-xzf", archive.path, "-C", unpacked.path, "--no-same-owner", "--no-same-permissions", "--no-fflags", "--no-mac-metadata", "--no-acls", "--no-xattrs", "--", selected], output: .discarded, error: .string(limit: 1 << 16))
 
-      guard result.terminationStatus.isSuccess else { throw AppImport.Refusal("The repo's archive did not unpack: \(result.standardError.trimmingCharacters(in: .whitespacesAndNewlines))") }
+      guard result.terminationStatus.isSuccess else { throw AppImport.Refusal(String(localized: .appDownloadUnpack(reason: result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)))) }
 
       return Staged(root: unpacked.appending(path: root, directoryHint: .isDirectory), commit: commit, staging: staging)
     } catch {
@@ -127,14 +133,15 @@ public struct AppDownload: Sendable {
   private static func selection(in archive: URL, path: String) async throws -> (root: String, selected: String) {
     let listing = try await Subprocess.run(.path("/usr/bin/tar"), arguments: ["-tvzf", archive.path, "--numeric-owner"], environment: .inherit.updating(["LC_ALL": "C"]), output: .string(limit: listingLimit), error: .discarded)
     guard listing.terminationStatus.isSuccess, listing.standardOutput.utf8.count < listingLimit else {
-      throw AppImport.Refusal("The repo's archive could not be listed within the size limit.")
+      throw AppImport.Refusal(String(localized: .appDownloadListing))
     }
 
     let lines = listing.standardOutput.split(separator: "\n")
-    let layout = AppImport.Refusal("The repo's archive is not laid out as GitHub's are.")
+    let layout = AppImport.Refusal(String(localized: .appDownloadLayout))
     var root: String?
     var selected: String?
     var bytes = 0
+    var importBytes = 0
     var count = 0
 
     for line in lines {
@@ -165,17 +172,23 @@ public struct AppDownload: Sendable {
       }
 
       guard name == selected || name.hasPrefix(selected + "/") else { continue }
-      guard kind == "d" || kind == "-" else { throw AppImport.Refusal("The app's archive contains a link or special file.") }
+      guard kind == "d" || kind == "-" else { throw AppImport.Refusal(String(localized: .appDownloadSpecialFile)) }
 
       count += 1
-      guard count <= AppImport.fileLimit * 4 else { throw AppImport.Refusal("The app's archive has too many entries.") }
+      guard count <= AppImport.fileLimit * 4 else { throw AppImport.Refusal(String(localized: .appDownloadEntryCount)) }
 
       if kind == "-" {
-        guard let size = Int(fields[4]), size >= 0, size <= AppImport.byteLimit - bytes else {
-          throw AppImport.Refusal("The app's files pass 5 MB.")
+        guard let size = Int(fields[4]), size >= 0, size <= archiveLimit - bytes else {
+          throw AppImport.Refusal(String(localized: .appDownloadExpandedSize))
         }
 
         bytes += size
+
+        if AppImport.kept.contains(URL(filePath: String(name)).pathExtension.lowercased()) {
+          guard size <= AppImport.byteLimit - importBytes else { throw AppImport.byteLimitRefusal }
+
+          importBytes += size
+        }
       }
     }
 
@@ -190,7 +203,7 @@ public struct AppDownload: Sendable {
     let status: Int
     let url: URL
 
-    var errorDescription: String? { "GitHub answered \(status) for \(url.path())." }
+    var errorDescription: String? { String(localized: .appDownloadHttp(status: status, path: url.path())) }
   }
 
   private func get(_ url: URL, accept: String, limit: Int) async throws -> Data {
@@ -210,7 +223,7 @@ public struct AppDownload: Sendable {
     for try await byte in bytes {
       data.append(byte)
 
-      guard data.count <= limit else { throw AppImport.Refusal("The download from \(url.host() ?? "GitHub") passed its size limit.") }
+      guard data.count <= limit else { throw AppImport.Refusal(String(localized: .appDownloadDownloadSize(host: url.host() ?? "GitHub", limit: limit / 1024))) }
     }
 
     return data

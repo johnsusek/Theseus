@@ -4,6 +4,7 @@ import AppKit
 /// draw or send input to. Elements come from SwiftUI's own accessibility objects, walked in process, which needs no grant.
 @MainActor
 final class SceneTools {
+  private var cutSelection: (field: NSTextView, range: NSRange)?
   private static var all: [String: SceneTools] = [:]
   private static var isAccessible = false
 
@@ -86,6 +87,7 @@ final class SceneTools {
     case .picture:
       return try picture(content)
     case .copySelection(let cut):
+      cutSelection = nil
       guard let field = MenuWatch.shared.frontWindow(over: window).firstResponder as? NSTextView else { return RunnerAnswer() }
 
       guard !(field.delegate is NSSecureTextField) else { return RunnerAnswer() }
@@ -96,14 +98,32 @@ final class SceneTools {
       let range = field.selectedRange()
       let text = (field.string as NSString).substring(with: range)
 
-      if cut, !text.isEmpty, field.isEditable { field.insertText("", replacementRange: range) }
+      guard !text.isEmpty, text.utf8.count <= RunnerContents.clipboardLimit else { return RunnerAnswer() }
+
+      if cut { cutSelection = (field, range) }
 
       return RunnerAnswer(value: text)
+    case .deleteSelection(let text):
+      let selection = cutSelection
+      cutSelection = nil
+
+      guard let selection, let field = MenuWatch.shared.frontWindow(over: window).firstResponder as? NSTextView,
+            field === selection.field, field.isEditable, let storage = field.textStorage, field.selectedRange() == selection.range,
+            (field.string as NSString).substring(with: selection.range) == text,
+            field.shouldChangeText(in: selection.range, replacementString: "") else { return RunnerAnswer() }
+
+      storage.replaceCharacters(in: selection.range, with: "")
+      field.didChangeText()
+      return RunnerAnswer(value: "deleted")
     case .insert(let text):
-      guard let field = MenuWatch.shared.frontWindow(over: window).firstResponder as? NSTextView, field.isEditable else { return RunnerAnswer() }
+      guard !text.isEmpty, text.utf8.count <= RunnerContents.clipboardLimit,
+            let field = MenuWatch.shared.frontWindow(over: window).firstResponder as? NSTextView, field.isEditable,
+            !(field.delegate is NSSecureTextField), let storage = field.textStorage,
+            field.shouldChangeText(in: field.selectedRange(), replacementString: text) else { return RunnerAnswer() }
 
-      field.insertText(text, replacementRange: field.selectedRange())
-      return RunnerAnswer(value: text)
+      storage.replaceCharacters(in: field.selectedRange(), with: text)
+      field.didChangeText()
+      return RunnerAnswer(value: "inserted")
     }
   }
 
@@ -313,12 +333,16 @@ final class SceneTools {
     }
   }
 
-  private static let editing: [String: Selector] = ["a": #selector(NSText.selectAll(_:)), "c": #selector(NSText.copy(_:)), "x": #selector(NSText.cut(_:)), "v": #selector(NSText.paste(_:)), "z": Selector(("undo:")), "Z": Selector(("redo:"))]
+  private static let editing: [String: Selector] = ["a": #selector(NSText.selectAll(_:)), "z": Selector(("undo:")), "Z": Selector(("redo:"))]
 
   /// Presses a key at what the window has focused. The runner has no main menu, so a command key that edits text is sent as the
   /// command it stands for.
   private func press(_ key: RunnerKey, in window: NSWindow) throws {
     let modifiers = NSEvent.ModifierFlags(rawValue: key.modifiers)
+
+    if modifiers.contains(.command), ["c", "x", "v"].contains(key.characters.lowercased()) {
+      throw RunnerFailure(description: "Clipboard shortcuts require the host clipboard.")
+    }
 
     if modifiers.contains(.command), let command = Self.editing[modifiers.contains(.shift) ? key.characters.uppercased() : key.characters] {
       guard window.firstResponder?.tryToPerform(command, with: nil) == true else { throw RunnerFailure(description: "Nothing focused takes \(NSStringFromSelector(command)).") }

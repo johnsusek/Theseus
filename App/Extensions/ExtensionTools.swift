@@ -287,7 +287,23 @@ extension ExtensionPage {
   }
 
   private func press(_ strokes: [KeyStroke]) async throws {
-    try await ask(.keys(strokes.map { RunnerKey(code: $0.code, characters: $0.characters, modifiers: $0.modifiers.rawValue) }))
+    let clipboard: [String: ExtensionPageView.ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
+    var pending: [RunnerKey] = []
+
+    for stroke in strokes {
+      if stroke.modifiers == .command, let action = clipboard[stroke.characters.lowercased()] {
+        if !pending.isEmpty {
+          try await ask(.keys(pending))
+          pending.removeAll()
+        }
+
+        try await performClipboard(action, computer: true)
+      } else {
+        pending.append(RunnerKey(code: stroke.code, characters: stroke.characters, modifiers: stroke.modifiers.rawValue))
+      }
+    }
+
+    if !pending.isEmpty { try await ask(.keys(pending)) }
   }
 
   /// Clicks what `input` names by ref, at its middle once it is in view, or by coordinate.

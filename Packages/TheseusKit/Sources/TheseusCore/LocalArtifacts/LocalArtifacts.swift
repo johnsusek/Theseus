@@ -15,16 +15,17 @@ public final class LocalArtifacts {
 
   /// Registers a folder, writing its manifest when it has none.
   public func open(_ folder: URL) throws -> LocalArtifact {
-    _ = try LocalArtifact.adopt(folder.standardizedFileURL)
-    return try register(folder)
+    register(try LocalArtifact.adopt(folder.standardizedFileURL))
   }
 
   /// Registers an existing artifact without writing its manifest.
   @discardableResult
   public func register(_ folder: URL) throws -> LocalArtifact {
-    let folder = folder.standardizedFileURL
-    let artifact = try LocalArtifact.read(folder)
+    register(try LocalArtifact.read(folder.standardizedFileURL))
+  }
 
+  private func register(_ artifact: LocalArtifact) -> LocalArtifact {
+    let folder = artifact.folder
     byId[artifact.id] = folder
 
     if !Self.isInLibrary(folder), registered.insert(folder.path).inserted { saveRegistered() }

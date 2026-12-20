@@ -45,7 +45,7 @@ public final class ExtensionDecisions {
       return true
     } catch {
       readFailed = true
-      failure = "Could not read \(store.registryFile.path): \(error.localizedDescription)"
+      failure = String(localized: .extensionRegistryRead(path: store.registryFile.path, reason: error.localizedDescription))
       return false
     }
   }
@@ -73,7 +73,7 @@ public final class ExtensionDecisions {
       failure = nil
       return true
     } catch {
-      failure = "Could not save \(store.registryFile.path): \(error.localizedDescription)"
+      failure = String(localized: .extensionRegistrySave(path: store.registryFile.path, reason: error.localizedDescription))
       return false
     }
   }
@@ -81,6 +81,6 @@ public final class ExtensionDecisions {
   public var notice: String? {
     guard let failure else { return nil }
 
-    return pendingStops.isEmpty ? failure : "\(failure) A stop decision has not been saved and may be lost when Theseus quits."
+    return pendingStops.isEmpty ? failure : String(localized: .extensionRegistryStop(failure: failure))
   }
 }

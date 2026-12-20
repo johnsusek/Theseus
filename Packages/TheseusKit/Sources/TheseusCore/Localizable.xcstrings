@@ -1,6 +1,259 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "app.import.outside": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app's folder is outside the repo."
+          }
+        }
+      }
+    },
+    "app.import.fileCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app has more than %(count)lld importable files."
+          }
+        }
+      }
+    },
+    "app.import.byteCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app has more than 5 MiB of importable files."
+          }
+        }
+      }
+    },
+    "app.import.manifestMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The folder has no %(name)@."
+          }
+        }
+      }
+    },
+    "app.import.folderMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app's folder is missing from the repo."
+          }
+        }
+      }
+    },
+    "app.import.notFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app's path is not a folder."
+          }
+        }
+      }
+    },
+    "app.import.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ could not be read."
+          }
+        }
+      }
+    },
+    "app.import.hardLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ is a hard link."
+          }
+        }
+      }
+    },
+    "app.import.symbolicLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ is a symbolic link."
+          }
+        }
+      }
+    },
+    "app.import.specialFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ is not a regular file."
+          }
+        }
+      }
+    },
+    "app.download.refInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub did not name a commit for %(address)@."
+          }
+        }
+      }
+    },
+    "app.download.refMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub has no branch or tag named %(name)@ in %(address)@."
+          }
+        }
+      }
+    },
+    "app.download.unpack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The repo's archive did not unpack: %(reason)@"
+          }
+        }
+      }
+    },
+    "app.download.listing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The repo's archive could not be listed within the 8 MiB limit."
+          }
+        }
+      }
+    },
+    "app.download.layout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The repo's archive is not laid out as GitHub's are."
+          }
+        }
+      }
+    },
+    "app.download.specialFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app's archive contains a link or special file."
+          }
+        }
+      }
+    },
+    "app.download.entryCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app's archive subtree has more than 800 entries."
+          }
+        }
+      }
+    },
+    "app.download.expandedSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app's archive subtree expands to more than 50 MiB."
+          }
+        }
+      }
+    },
+    "app.download.http": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub answered %(status)lld for %(path)@."
+          }
+        }
+      }
+    },
+    "app.download.downloadSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The download from %(host)@ passed %(limit)lld KiB."
+          }
+        }
+      }
+    },
+    "extension.registry.read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read %(path)@: %(reason)@"
+          }
+        }
+      }
+    },
+    "extension.registry.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save %(path)@: %(reason)@"
+          }
+        }
+      }
+    },
+    "extension.registry.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(failure)@ A stop decision has not been saved and may be lost when Theseus quits."
+          }
+        }
+      }
+    },
     "activity.retrying": {
       "extractionState": "manual",
       "localizations": {

@@ -42,15 +42,17 @@ final class Runner {
     let contributions = main.contributions
     let tabs = contributions.compactMap { $0 as? ViewerTab }
     let lists = contributions.compactMap { $0 as? SidebarList }
-
-    stopTasks(folder)
-    setCapabilities(capabilities, for: folder)
-    extensions[folder] = RunningExtension(tabs: tabs, lists: lists, generation: generation)
-    return RunnerContents(
+    let contents = RunnerContents(
       tabs: tabs.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
       lists: lists.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
       image: Self.imageUUID(of: entry)?.uuidString
     )
+    guard contents.isValid else { throw RunnerFailure(description: "The app declared invalid tabs or lists.") }
+
+    stopTasks(folder)
+    setCapabilities(capabilities, for: folder)
+    extensions[folder] = RunningExtension(tabs: tabs, lists: lists, generation: generation)
+    return contents
   }
 
   /// The artifact's context in a window, made on first use.

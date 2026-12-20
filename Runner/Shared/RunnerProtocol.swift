@@ -1,5 +1,7 @@
 import Foundation
 
+enum RunnerLimits { static let file = 1 << 20 }
+
 /// What Theseus asks of its extension runner over the connection to the runner's process.
 @objc(ExtensionRunnerProtocol)
 protocol ExtensionRunnerProtocol {
@@ -45,6 +47,27 @@ struct RunnerFiles: Codable, Sendable {
 
 /// What a loaded build declares, read from its `Main()` in the runner.
 struct RunnerContents: Codable, Equatable, Sendable {
+  static let replyLimit = 256 << 10
+  static let clipboardLimit = 64 << 10
+  static let maxMounts = 64
+
+  var isValid: Bool {
+    Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && (image == nil || image.flatMap(UUID.init(uuidString:)) != nil)
+  }
+
+  private static func valid(_ items: [Item], allowsDefault: Bool) -> Bool {
+    guard items.count <= maxMounts, Set(items.map(\.id)).count == items.count else { return false }
+
+    return items.enumerated().allSatisfy { index, item in
+      (!item.id.isEmpty || (allowsDefault && index == 0))
+        && valid(item.id, bytes: 128) && valid(item.title, bytes: 512) && valid(item.systemImage, bytes: 128)
+    }
+  }
+
+  private static func valid(_ value: String, bytes: Int) -> Bool {
+    value.utf8.count <= bytes && !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+  }
+
   /// A Viewer tab or sidebar list.
   struct Item: Codable, Equatable, Sendable {
     var id: String
@@ -70,8 +93,9 @@ enum RunnerAction: Codable, Sendable {
   case keys([RunnerKey])
   case scroll(x: Double, y: Double, deltaX: Double, deltaY: Double)
   case picture
-  /// The focused text field's selection, removed from the field with `cut`, for Theseus to put on the clipboard.
+  /// Reads the focused selection and checks editability for Cut.
   case copySelection(cut: Bool)
+  case deleteSelection(matching: String)
   /// Text from Theseus's clipboard typed over the focused text field's selection.
   case insert(String)
 }

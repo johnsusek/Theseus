@@ -6,18 +6,26 @@ import TheseusCore
 final class AppLinks {
   private unowned let app: AppDelegate
   private let download = AppDownload()
-  private var opening: Set<String> = []
+  private var opening: [String: String] = [:]
 
   init(app: AppDelegate) { self.app = app }
 
   func open(_ url: URL) async {
     let conversation = frontConversation
+    let origin = conversation?.window
 
     do {
       guard let link = AppLink(url) else { throw ToolFailure(String(localized: .appLinkInvalid(address: url.absoluteString))) }
       guard let conversation else { throw ToolFailure(String(localized: .appLinkNoWindow)) }
-      guard opening.insert(link.id).inserted else { return }
-      defer { opening.remove(link.id) }
+
+      if let pending = opening[link.id] {
+        guard link.matchesAddress(pending) else { throw ToolFailure(String(localized: .appLinkSourceMismatch)) }
+
+        return
+      }
+
+      opening[link.id] = link.address
+      defer { opening[link.id] = nil }
 
       let existing = try installedSource(for: link)
       if existing?.edited == true { return show(link.folder, in: conversation) }
@@ -45,10 +53,11 @@ final class AppLinks {
       let currentManifest = existing == nil ? nil : try Data(contentsOf: LocalArtifact.manifestFile(in: link.folder))
       let requiresApproval = !sameRef || currentManifest != manifestData || loader.approval(of: link.folder) == .unapproved
 
-      guard await confirm(source, manifest: manifest, updating: existing != nil, requiresApproval: requiresApproval, in: conversation),
+      guard await confirm(source, manifest: manifest, folder: link.folder, updating: existing != nil, requiresApproval: requiresApproval, in: conversation),
             conversation.window != nil else { return }
 
       try validateInstalledSource(existing, for: link)
+
       if !requiresApproval, try Data(contentsOf: LocalArtifact.manifestFile(in: link.folder)) != manifestData {
         throw ToolFailure(String(localized: .appLinkInstalledChanged))
       }
@@ -57,16 +66,20 @@ final class AppLinks {
         try install(candidate, link: link, source: source, updating: existing != nil)
       }
 
-      if requiresApproval { try loader.trust(link.folder, shared: true, expectedHash: LocalArtifact.hash(manifestData)) }
-
-      show(link.folder, in: conversation)
+      if requiresApproval {
+        try loader.trust(link.folder, shared: true, expectedHash: LocalArtifact.hash(manifestData))
+        conversation.window?.makeKeyAndOrderFront(nil)
+        _ = try await conversation.showNative(link.folder)
+      } else {
+        show(link.folder, in: conversation)
+      }
     } catch {
       let alert = NSAlert()
       alert.messageText = String(localized: .appLinkFailed)
       alert.informativeText = error.localizedDescription
 
-      if let window = conversation?.window {
-        _ = await alert.beginSheetModal(for: window)
+      if let origin, app.windows.contains(where: { $0.window === origin }) {
+        _ = await alert.beginSheetModal(for: origin)
       } else if conversation == nil {
         alert.runModal()
       } else {
@@ -76,13 +89,17 @@ final class AppLinks {
   }
 
   private func installedSource(for link: AppLink) throws -> AppSource? {
+    let attributes: [FileAttributeKey: Any]
+
     do {
-      _ = try FileManager.default.attributesOfItem(atPath: link.entry.path)
-    } catch CocoaError.fileNoSuchFile {
+      attributes = try FileManager.default.attributesOfItem(atPath: link.entry.path)
+    } catch CocoaError.fileReadNoSuchFile {
       return nil
     }
 
-    guard let source = try AppSource.read(appFolder: link.folder), link.matchesAddress(source.address) else {
+    guard attributes[.type] as? FileAttributeType == .typeDirectory,
+          try FileManager.default.attributesOfItem(atPath: link.folder.path)[.type] as? FileAttributeType == .typeDirectory,
+          let source = try AppSource.read(appFolder: link.folder), link.matchesAddress(source.address) else {
       throw ToolFailure(String(localized: .appLinkSourceMismatch))
     }
 
@@ -128,17 +145,28 @@ final class AppLinks {
     _ = try manager.replaceItemAt(link.entry, withItemAt: entry)
   }
 
-  private func confirm(_ source: AppSource, manifest: LocalArtifact.Manifest, updating: Bool, requiresApproval: Bool, in conversation: ConversationController) async -> Bool {
+  private func confirm(_ source: AppSource, manifest: LocalArtifact.Manifest, folder: URL, updating: Bool, requiresApproval: Bool, in conversation: ConversationController) async -> Bool {
     guard let window = conversation.window else { return false }
 
     let alert = NSAlert()
     alert.messageText = String(localized: updating ? .appLinkUpdateTitle(name: manifest.name) : .artifactApprovalTitle(name: manifest.name))
     var lines = [source.approvalDescription]
     if updating { lines.append(String(localized: .appLinkUpdateDetail)) }
-    if requiresApproval { lines += manifest.grants.approvalLines + [String(localized: .artifactApprovalSidebarMayAdd)] }
+    if requiresApproval { lines += manifest.grants.approvalLines + [app.extensionLoader.sidebarApprovalLine(for: folder)] }
     alert.informativeText = lines.joined(separator: "\n\n")
     alert.addButton(withTitle: String(localized: updating ? .appLinkUpdate : .artifactApprovalOpen))
     alert.addButton(withTitle: String(localized: .commonCancel)).keyEquivalent = "\u{1b}"
+    let sheet = alert.window
+    let center = NotificationCenter.default
+    let closing = center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak window, weak sheet] _ in
+      MainActor.assumeIsolated {
+        guard let window, let sheet, sheet.sheetParent === window else { return }
+
+        window.endSheet(sheet, returnCode: .abort)
+      }
+    }
+    defer { center.removeObserver(closing) }
+
     return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
   }
 
