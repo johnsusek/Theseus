@@ -122,8 +122,8 @@ final class AppLinks {
     return conversation
   }
 
-  /// Copies the app's files into the library. An update replaces every file but the top-level data files the app already had, so the
-  /// user's data stays.
+  /// Copies the app's files into the library. An update replaces every file but the data files and records the app already had, so
+  /// the user's data stays.
   private func install(_ candidate: URL, link: AppLink, source: AppSource, updating: Bool) throws {
     let manager = FileManager.default
     let library = link.entry.deletingLastPathComponent()
@@ -141,12 +141,25 @@ final class AppLinks {
       return
     }
 
-    for data in try manager.contentsOfDirectory(at: link.folder, includingPropertiesForKeys: nil) where ArtifactRoutes.dataFile(data.lastPathComponent, in: link.folder) != nil {
-      let target = next.appending(path: data.lastPathComponent)
+    var names: [String] = []
 
+    for name in try manager.contentsOfDirectory(atPath: link.folder.path) {
+      var isFolder: ObjCBool = false
+
+      if ArtifactRoutes.isCollection(name), manager.fileExists(atPath: link.folder.appending(path: name).path, isDirectory: &isFolder), isFolder.boolValue {
+        names += try manager.contentsOfDirectory(atPath: link.folder.appending(path: name).path).map { "\(name)/\($0)" }
+      } else {
+        names.append(name)
+      }
+    }
+
+    for name in names where ArtifactRoutes.dataFile(name, in: link.folder) != nil {
+      let target = next.appending(path: name)
+
+      try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
       if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
 
-      try manager.copyItem(at: data, to: target)
+      try manager.copyItem(at: link.folder.appending(path: name), to: target)
     }
 
     _ = try manager.replaceItemAt(link.entry, withItemAt: entry)

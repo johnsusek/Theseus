@@ -78,7 +78,34 @@ Files in subfolders are compiled too. An artifact can import the macOS SDK and `
 
 `@ArtifactFile("percent")` stores a `Codable` value in `percent.json` at the top of the folder. Setting the value writes the file, and when Claude or an editor changes the file, the view updates to match. A missing file reads as the initial value, and so does one that fails to decode. Every tab and list of the artifact, in every window, sees the same files.
 
-A web artifact reads and writes the same files over HTTP: `GET /_data/<name>.json` reads one, `PUT` replaces it with a JSON body, and `GET /_data/events` streams a `change` event whenever a file in the folder changes.
+A web artifact reads and writes the same files over HTTP: `GET /_data/<name>.json` reads one, `PUT` replaces it with a JSON body, and `GET /_data/events` streams a `change` event whenever a file in the folder changes. A record, `/_data/<collection>/<id>.json`, works the same way.
+
+## Collections
+
+A collection is a folder at the top of the artifact's folder with one JSON file per record, so adding an item to a list of thousands writes one small file.
+
+```swift
+struct Item: ArtifactRecord {
+  var id = ""
+  var name = ""
+  var value = 0.0
+}
+
+struct ItemList: View {
+  @ArtifactCollection("items") private var items: [Item]
+
+  var body: some View {
+    List(items) { item in Text(item.name) }
+      .toolbar { Button("Add") { $items.insert(Item()) } }
+  }
+}
+```
+
+`items` holds the records in `items/`, sorted by id. `$items.insert(_:)` writes a record and gives it a new id when its id is empty; the new id sorts after earlier ones. `update(_:)`, `remove(_:)` and `binding(for:)` take a record or an id. The file's name is the record's id, so `items/lamp.json` reads as `lamp` whatever its `id` field holds. Collection names and ids use lowercase letters, digits, `-` and `_`, up to 64 characters.
+
+A field a file lacks takes its value from `Item()`, so you can add a field to the type without touching the files. When the app writes a record, any key `Item` doesn't have is left in the file. If a file doesn't decode, the list leaves it out, the app never writes over it, and the artifact's console names it with the reason.
+
+Records are part of an artifact's 10 MB of data. An app in the Library has no total limit, but each record is at most 256 KB, and a collection holds at most 50,000 records.
 
 ## Capabilities
 

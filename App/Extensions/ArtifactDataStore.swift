@@ -5,36 +5,44 @@ import TheseusCore
 /// Serializes a runner's writes with its folder watcher off the main actor.
 actor ArtifactDataStore {
   private let folder: URL
+  private let limits: ArtifactDataLimits
   private let active = Mutex(true)
   private var snapshot = ArtifactRoutes.Snapshot()
   private var revision = -1
 
-  init(folder: URL) { self.folder = folder }
+  init(folder: URL) {
+    self.folder = folder
+    limits = .of(folder)
+  }
 
   nonisolated func stop() { active.withLock { $0 = false } }
 
-  func files(always: Bool = false, names: Set<String>? = nil) throws -> Data? {
+  /// Every data file, read again: the snapshot a build loads with.
+  func files() throws -> Data {
     guard active.withLock({ $0 }) else { throw CancellationError() }
 
-    var updated = snapshot
-
-    if let names, snapshot.listingFailure == nil {
-      for name in names where ArtifactRoutes.dataFile(name, in: folder) != nil {
-        read(name, into: &updated)
-      }
-    } else {
-      updated = ArtifactRoutes.dataFiles(in: folder, keeping: snapshot)
-    }
-
-    guard always || updated != snapshot else { return nil }
-
-    snapshot = updated
+    snapshot = ArtifactRoutes.dataFiles(in: folder, keeping: snapshot)
     return try JSONEncoder().encode(RunnerFiles(revision: nextRevision(), files: snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure))
   }
 
-  func write(_ name: String, data: Data, expected: Data?, fileLimit: Int, folderLimit: Int) throws -> (Data, String?) {
+  /// The data files among `names` that changed since the last snapshot or change sent, or among all of them when `names` is nil, as
+  /// an encoded RunnerFileChanges; nil when none did. A collection's name lists its folder again.
+  func changes(names: Set<String>?) throws -> Data? {
     guard active.withLock({ $0 }) else { throw CancellationError() }
-    guard ArtifactRoutes.dataFile(name, in: folder) != nil else { throw ToolFailure("\(name) is not a data file name.") }
+
+    let updated = names.map { snapshot.reading($0, in: folder) } ?? ArtifactRoutes.dataFiles(in: folder, keeping: snapshot)
+    let changed = updated.changedNames(from: snapshot)
+    guard !changed.isEmpty || updated.listingFailure != snapshot.listingFailure else { return nil }
+
+    snapshot = updated
+    return try encodedChanges(changed)
+  }
+
+  /// Writes a data file, or with nil data removes a record, when it still holds `expected`. Returns the file as it is afterwards, and
+  /// why the change failed.
+  func write(_ name: String, data: Data?, expected: Data?) throws -> (Data, String?) {
+    guard active.withLock({ $0 }) else { throw CancellationError() }
+    guard ArtifactRoutes.dataFile(name, in: folder) != nil, data != nil || ArtifactRoutes.record(name) != nil else { throw ToolFailure("\(name) is not a data file name.") }
 
     var updated = snapshot
     var failure: String?
@@ -48,9 +56,7 @@ actor ArtifactDataStore {
     }
 
     do {
-      let others = updated.files.reduce(0) { total, entry in total + (entry.key == name ? 0 : entry.value.count) }
-      guard data.count <= fileLimit else { throw ToolFailure("it is larger than 1 MB") }
-      guard others + data.count <= folderLimit else { throw ToolFailure("the artifact's data files would pass 10 MB") }
+      if let data { try limits.check(name, data, among: updated.files) }
 
       try active.withLock { running in
         guard running else { throw CancellationError() }
@@ -60,13 +66,12 @@ actor ArtifactDataStore {
       updated.files[name] = data
       updated.failures[name] = nil
     } catch {
-      failure = "\(name) not written: \(error.localizedDescription)"
-      read(name, into: &updated)
+      failure = "\(name) not \(data == nil ? "removed" : "written"): \(error.localizedDescription)"
+      ArtifactRoutes.read(name, in: folder, into: &updated, keeping: snapshot)
     }
 
     snapshot = updated
-    let change = RunnerFileChange(revision: nextRevision(), name: name, data: snapshot.files[name], failure: snapshot.failures[name])
-    return (try JSONEncoder().encode(change), failure)
+    return (try encodedChanges(aliases.union([name])), failure)
   }
 
   /// Runs a batch between the runner's own writes, so neither sees the other half done.
@@ -78,13 +83,9 @@ actor ArtifactDataStore {
     }
   }
 
-  private func read(_ name: String, into updated: inout ArtifactRoutes.Snapshot) {
-    do {
-      updated.files[name] = try ArtifactRoutes.readData(name, in: folder)
-      updated.failures[name] = nil
-    } catch {
-      updated.failures[name] = error.localizedDescription
-    }
+  private func encodedChanges(_ names: Set<String>) throws -> Data {
+    let files = names.sorted().map { RunnerFileChanges.File(name: $0, data: snapshot.files[$0], failure: snapshot.failures[$0]) }
+    return try JSONEncoder().encode(RunnerFileChanges(revision: nextRevision(), files: files, listingFailure: snapshot.listingFailure))
   }
 
   private func nextRevision() -> Int {

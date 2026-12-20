@@ -2,13 +2,14 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// The JSON data files at the top of an artifact's folder as the runner mirrors them. One per artifact, shared by its contexts in every
-/// window. Edits go to Theseus, which checks and writes them.
+/// The data files of an artifact's folder as the runner mirrors them: those at the top and the records of its collections. One per
+/// artifact, shared by its contexts in every window. Edits go to Theseus, which checks and writes them.
 @_spi(Host)
 @MainActor @Observable
 public final class ExtensionData {
-  private struct Edit {
-    var data: Data
+  struct Edit {
+    /// Nil for a record being removed.
+    var data: Data?
     var expected: Data?
     var failure: String?
     var validate: (Data) throws -> Void
@@ -16,7 +17,7 @@ public final class ExtensionData {
 
   /// An edit not yet saved, which Theseus keeps so it outlives the runner's process.
   public struct Draft: Codable, Sendable {
-    public var data: Data
+    public var data: Data?
     public var expected: Data?
   }
 
@@ -27,12 +28,17 @@ public final class ExtensionData {
     fileprivate var discarded = false
   }
 
-  @ObservationIgnored nonisolated private let host: (any ExtensionHost)?
-  private var files: [String: Data] = [:]
-  private var failures: [String: String] = [:]
+  @ObservationIgnored nonisolated let host: (any ExtensionHost)?
+  private(set) var files: [String: Data] = [:] {
+    didSet { changes += 1 }
+  }
+  private(set) var failures: [String: String] = [:]
   private var listingFailure: String?
-  private var edits: [String: Edit] = [:] {
-    didSet { reportDrafts() }
+  private(set) var edits: [String: Edit] = [:] {
+    didSet {
+      changes += 1
+      reportDrafts()
+    }
   }
   @ObservationIgnored private var reportingDrafts = false
   @ObservationIgnored private var incompatible: [String: DecodeFailure] = [:]
@@ -41,6 +47,17 @@ public final class ExtensionData {
   private var decodeFailureRevision = 0
   @ObservationIgnored private var revision = -1
   @ObservationIgnored private var fileRevisions: [String: Int] = [:]
+  /// Counts every change to the files and edits, so a collection's sorted records are made again only after one.
+  @ObservationIgnored private(set) var changes = 0
+  /// Each collection a view has read, by name, with what the kit learned of its record type.
+  @ObservationIgnored var collections: [String: RecordCollection] = [:]
+  /// Collection names a view read that cannot be one, each logged once.
+  @ObservationIgnored var refusedCollections: Set<String> = []
+  /// The time in an id made last, so the next one sorts after it.
+  @ObservationIgnored var lastIdTime = 0
+  /// Each collection's report as the console last showed it, and the pending check for a new one.
+  @ObservationIgnored var loggedReports: [String: ArtifactLoadReport.Collection] = [:]
+  @ObservationIgnored var reportCheck: Task<Void, Never>?
 
   public init(host: any ExtensionHost) { self.host = host }
 
@@ -83,9 +100,13 @@ public final class ExtensionData {
     pendingDecoded[name] = nil
   }
 
+  /// Forgets what the previous build decoded, record types included, as a new build loads.
   public func resetDecoders() {
     decoded.removeAll()
     pendingDecoded.removeAll()
+    collections.removeAll()
+    refusedCollections.removeAll()
+    loggedReports.removeAll()
 
     if !incompatible.isEmpty {
       incompatible.removeAll()
@@ -115,31 +136,44 @@ public final class ExtensionData {
     }
     if self.failures != currentFailures { self.failures = currentFailures }
     if self.listingFailure != listingFailure { self.listingFailure = listingFailure }
+
+    checkReports()
   }
 
-  public func setFile(_ name: String, data: Data?, failure: String?, revision: Int) {
-    guard revision > max(self.revision, fileRevisions[name] ?? -1) else { return }
+  /// Takes the files that changed since the snapshot: each name's bytes, nil for a file that is gone, and its read failure.
+  public func setFileChanges(_ changed: [String: Data?], failures: [String: String], listingFailure: String?, revision: Int) {
+    for (name, data) in changed where revision > max(self.revision, fileRevisions[name] ?? -1) {
+      fileRevisions[name] = revision
 
-    fileRevisions[name] = revision
+      if files[name] != data {
+        files[name] = data
+        invalidateDecoded(name)
+      }
 
-    if files[name] != data {
-      files[name] = data
-
-      invalidateDecoded(name)
+      if self.failures[name] != failures[name] { self.failures[name] = failures[name] }
     }
 
-    if failures[name] != failure { failures[name] = failure }
+    if revision > self.revision, self.listingFailure != listingFailure { self.listingFailure = listingFailure }
+
+    checkReports()
+  }
+
+  /// The bytes the file `name` holds with any unsaved edit, nil for a file that is missing or being removed.
+  func current(_ name: String) -> Data? {
+    if let edit = edits[name] { return edit.data }
+
+    return files[name]
   }
 
   /// The value in the file `name`, or `initial` when the file is missing or does not decode as `Value`.
   func value<Value: Codable>(_ name: String, initial: Value) -> Value {
-    let edit = edits[name]
-    guard let data = edit?.data ?? files[name] else { return initial }
+    let pending = edits[name] != nil
+    guard let data = current(name) else { return initial }
 
     do {
-      return try decode(Value.self, name: name, data: data, pending: edit != nil)
+      return try decode(Value.self, name: name, pending: pending) { try JSONDecoder().decode(Value.self, from: data) }
     } catch {
-      if edit == nil {
+      if !pending {
         recordDecodeFailure(name, error)
       }
 
@@ -147,7 +181,8 @@ public final class ExtensionData {
     }
   }
 
-  private func decode<Value: Decodable>(_ type: Value.Type, name: String, data: Data, pending: Bool = false) throws -> Value {
+  /// The value `make` decodes from the file `name`, made once for each type until the file or its unsaved edit changes.
+  func decode<Value>(_ type: Value.Type, name: String, pending: Bool = false, make: () throws -> Value) throws -> Value {
     let key = ObjectIdentifier(type)
     let cached = pending ? pendingDecoded[name]?[key] : decoded[name]?[key]
     if let cached {
@@ -156,7 +191,7 @@ public final class ExtensionData {
       return value
     }
 
-    let result = Result { try JSONDecoder().decode(type, from: data) }.map { $0 as Any }
+    let result = Result { try make() }.map { $0 as Any }
 
     if pending {
       pendingDecoded[name, default: [:]][key] = result
@@ -177,7 +212,7 @@ public final class ExtensionData {
   }
 
   func set<Value: Codable>(_ value: Value, _ name: String) {
-    let validate: (Data) throws -> Void = { [weak self] data in _ = try self?.decode(Value.self, name: name, data: data) }
+    let validate: (Data) throws -> Void = { [weak self] data in _ = try self?.decode(Value.self, name: name) { try JSONDecoder().decode(Value.self, from: data) } }
     guard let host, canReplace(name, validate: validate) else { return }
 
     let encoder = JSONEncoder()
@@ -192,13 +227,12 @@ public final class ExtensionData {
       return
     }
 
-    pendingDecoded[name] = nil
     stage(data, name, validate: validate, host: host)
   }
 
   /// The text of the markdown file `name`, empty when the file is missing.
   func text(_ name: String) -> String {
-    guard let data = edits[name]?.data ?? files[name] else { return "" }
+    guard let data = current(name) else { return "" }
 
     return String(decoding: data, as: UTF8.self)
   }
@@ -210,7 +244,10 @@ public final class ExtensionData {
     stage(Data(text.utf8), name, validate: validate, host: host)
   }
 
-  private func stage(_ data: Data, _ name: String, validate: @escaping (Data) throws -> Void, host: any ExtensionHost) {
+  /// Keeps `data` as the file's unsaved value, nil to remove a record, and saves it unless a save is already running.
+  func stage(_ data: Data?, _ name: String, validate: @escaping (Data) throws -> Void, host: any ExtensionHost) {
+    pendingDecoded[name] = nil
+
     if edits[name] != nil {
       edits[name]?.data = data
       edits[name]?.validate = validate
@@ -221,7 +258,9 @@ public final class ExtensionData {
     Task { await save(name, host: host) }
   }
 
-  private func canReplace(_ name: String, validate: (Data) throws -> Void) -> Bool {
+  /// Whether the file can take a new value: it reads, and what it holds on disk passes `validate`. A data file that fails is offered
+  /// to the user to discard; a record that fails is never replaced.
+  func canReplace(_ name: String, validate: (Data) throws -> Void) -> Bool {
     guard listingFailure == nil, failures[name] == nil else { return false }
     if let failure = incompatible[name] { return failure.discarded }
     guard let saved = files[name] else { return true }
@@ -230,7 +269,12 @@ public final class ExtensionData {
       try validate(saved)
       return true
     } catch {
-      recordDecodeFailure(name, error)
+      if name.contains("/") {
+        host?.log("\(name) does not decode, so it is left as it is: \(RecordCoding.reason(error))")
+      } else {
+        recordDecodeFailure(name, error)
+      }
+
       return false
     }
   }
@@ -281,7 +325,11 @@ public final class ExtensionData {
   private func save(_ name: String, host: any ExtensionHost) async {
     while let edit = edits[name] {
       do {
-        try await host.write(name, edit.data, replacing: edit.expected)
+        if let data = edit.data {
+          try await host.write(name, data, replacing: edit.expected)
+        } else {
+          try await host.remove(name, replacing: edit.expected)
+        }
       } catch {
         edits[name]?.failure = error.localizedDescription
         return

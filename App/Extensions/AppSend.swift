@@ -61,7 +61,8 @@ extension ExtensionLoader {
     try requireActive(loaded)
     guard self.grants(of: folder) == grants else { throw ToolFailure("The app's grant changed while the send was running.") }
 
-    let changed = try AppConvert.changes(from: reply, current: current, fileLimit: Self.fileLimit, folderLimit: Self.folderLimit)
+    let limits = ArtifactDataLimits.artifact
+    let changed = try AppConvert.changes(from: reply, current: current, fileLimit: limits.file, folderLimit: limits.folder ?? .max)
 
     let old = Dictionary(uniqueKeysWithValues: changed.keys.map { ($0, current[$0]) })
     let new = changed.mapValues { Optional($0) }

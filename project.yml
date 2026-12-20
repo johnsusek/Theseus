@@ -314,6 +314,7 @@ targets:
     dependencies:
       - target: TheseusUI
       - target: WidgetViews
+      - target: TheseusExtensionKit
       - sdk: WidgetKit.framework
     settings:
       base:
