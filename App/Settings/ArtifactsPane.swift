@@ -1,11 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// The library's native artifacts and those every open project has loaded, each with whether it is on. Reveal in Finder acts on the
-/// selected one. One waiting for approval is opened from its tab or list, not switched on here.
+/// The library's native artifacts and apps, and those every open project has loaded, each with whether it is on. Reveal in Finder acts
+/// on the selected one, and Move to Trash on a selected app. One waiting for approval is opened from its tab or list, not switched on here.
 struct ArtifactsPane: View {
   let loader: ExtensionLoader
+  let apps: AppHost
   @State private var selection: ExtensionEntry.ID?
+  @State private var trashFailure: (name: String, reason: String)?
 
   var body: some View {
     let entries = loader.entries(in: loader.projects)
@@ -29,7 +31,7 @@ struct ArtifactsPane: View {
         }
 
         TableColumn(String(localized: .extensionColumnScope)) { entry in
-          Text(entry.project?.lastPathComponent ?? String(localized: .extensionScopeAllProjects))
+          Text(entry.isApp ? String(localized: .extensionScopeApp) : entry.project?.lastPathComponent ?? String(localized: .extensionScopeAllProjects))
         }
 
         TableColumn(String(localized: .extensionColumnState)) { entry in
@@ -40,17 +42,38 @@ struct ArtifactsPane: View {
       .contextMenu(forSelectionType: ExtensionEntry.ID.self) { ids in
         if let entry = entries.first(where: { ids.contains($0.id) }) {
           Button(String(localized: .changesReveal)) { NSWorkspace.shared.activateFileViewerSelecting([entry.folder]) }
+          Button(String(localized: .filesMoveToTrash)) { trash(entry) }
+            .disabled(!entry.isApp)
         }
       }
 
       HStack {
         Spacer()
 
+        Button(String(localized: .filesMoveToTrash)) { selected.map(trash) }
+          .disabled(selected?.isApp != true)
         Button(String(localized: .changesReveal)) { selected.map { NSWorkspace.shared.activateFileViewerSelecting([$0.folder]) } }
           .disabled(selected == nil)
       }
     }
     .padding(20)
     .frame(width: 560, height: 340)
+    .alert(String(localized: .appTrashFailed(name: trashFailure?.name ?? "")), isPresented: Binding(get: { trashFailure != nil }, set: { if !$0 { trashFailure = nil } })) {
+      Button(String(localized: .commonOk)) { trashFailure = nil }
+    } message: {
+      Text(trashFailure?.reason ?? "")
+    }
+  }
+
+  /// Quits the app and moves its bundle and library entry to the Trash together.
+  private func trash(_ entry: ExtensionEntry) {
+    Task {
+      do {
+        try await apps.trash(entry.folder)
+        selection = nil
+      } catch {
+        trashFailure = (entry.name, error.localizedDescription)
+      }
+    }
   }
 }

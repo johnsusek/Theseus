@@ -101,6 +101,19 @@ enum HostTools {
 
         let loader = app.extensionLoader
 
+        if AppBundle.isApp(folder) {
+          guard let (loaded, errors) = try await app.appHost.show(folder) else { return HostToolResult("Opened the app at \(folder.path). It has no Swift files yet, so it shows no window.") }
+
+          let contents = loaded.contents
+          let windows = contents?.windows ?? []
+          let lines = windows.isEmpty
+            ? contents?.tabs.first.map { ["- one window showing its first ViewerTab \"\($0.title.isEmpty ? loaded.name : $0.title)\""] } ?? []
+            : windows.map { "- AppWindow \"\($0.title.isEmpty ? loaded.name : $0.title)\"\($0.id.isEmpty ? "" : " with id \"\($0.id)\"")" }
+          let failed = errors.isEmpty ? "" : "The newest build failed, and the build before it still runs:\n\(LoadedExtension.text(errors))\n\n"
+
+          return HostToolResult("\(failed)Opened the app \(loaded.name) from \(loaded.folder.path) in its own process.\n" + (lines.isEmpty ? "It declares no window." : "It declares:\n" + lines.joined(separator: "\n")))
+        }
+
         if loader.isShared(folder) {
           throw ToolFailure("App \(LocalArtifact.id(for: folder)) is opened by the user.")
         }

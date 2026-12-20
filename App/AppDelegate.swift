@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let localArtifacts = LocalArtifacts()
   private(set) lazy var extensionLoader = ExtensionLoader(localArtifacts: localArtifacts)
   private(set) lazy var artifactScheme = ArtifactSchemeHandler(loader: extensionLoader)
+  private(set) lazy var appHost = AppHost(loader: extensionLoader)
   private lazy var appLinks = AppLinks(app: self)
   let triggers = Triggers()
   private var projectFiles: [String: ProjectFiles] = [:]
@@ -48,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let viewMenus = ViewMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
   private let bookmarkMenus = BookmarksMenuDelegate()
+  private let appMenus = OpenAppMenuDelegate()
   private(set) lazy var settings = SettingsWindowController(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
@@ -89,7 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func applicationWillFinishLaunching(_ notification: Notification) {
     NSWindow.allowsAutomaticWindowTabbing = false
     bookmarkMenus.app = self
-    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
+    appMenus.app = self
+    NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, appMenus: appMenus, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
     // The delegate must be set before launch finishes, or a notification click that launched the app is dropped. Creating the
     // center checks the app's signature on the main thread, which Security flags, but a later set would lose that click.
     UNUserNotificationCenter.current().delegate = self
@@ -109,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
     triggers.start()
+    appHost.start()
     requestNotifications.start()
 
     keepCurrent(self) { app in
@@ -267,6 +271,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
       await servers
       await viewerStore.flush()
+      // Apps run only while Theseus does, and quit before it so none asks the agent to start it again.
+      await appHost.quitAll()
       UserDefaults.standard.set(working, forKey: Self.resumeKey)
       UserDefaults.standard.set(waiting, forKey: Self.resumeWaitingKey)
       sender.reply(toApplicationShouldTerminate: true)

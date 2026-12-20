@@ -53,7 +53,7 @@ final class SettingsWindowController: NSWindowController {
       Self.tab(Self.hosted(GeneralPane(settings: .shared)), .settingsGeneral, "gearshape"),
       Self.tab(Self.hosted(AccountPane(app: app, settings: .shared)), .settingsAccount, "person.crop.circle"),
       Self.tab(BookmarksPane(app: app), .menuBookmarks, "bookmark"),
-      Self.tab(Self.hosted(ArtifactsPane(loader: app.extensionLoader)), .settingsArtifacts, "fossil.shell"),
+      Self.tab(Self.hosted(ArtifactsPane(loader: app.extensionLoader, apps: app.appHost)), .settingsArtifacts, "fossil.shell"),
       Self.tab(Self.hosted(ModelsPane(store: app.workspace.modelServers)), .settingsModels, "cpu")
     ]
 
