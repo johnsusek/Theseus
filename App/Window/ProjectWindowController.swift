@@ -10,8 +10,8 @@ import TheseusUI
 final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private static let showsViewerKey = "ShowsViewer"
   static let showsActivityKey = "ShowsActivity"
-  private static let hidesJumpBarKey = "HidesJumpBar"
-  private static let hidesHistoryBarKey = "HidesHistoryBar"
+  private static let showsJumpBarKey = "ShowsJumpBar"
+  private static let showsHistoryBarKey = "ShowsHistoryBar"
   var project: URL { projectState.project }
   unowned let app: AppDelegate
   let isQuick: Bool
@@ -106,10 +106,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     let jumpBar = split.slot.viewerSplit.jumpBar
-    jumpBar.isHidden = UserDefaults.standard.bool(forKey: Self.hidesJumpBarKey)
+    jumpBar.isHidden = !UserDefaults.standard.bool(forKey: Self.showsJumpBarKey)
     jumpBar.fill = { [unowned self] index in index == 0 ? projectMenu() : sessionMenu() }
     let historyBar = split.slot.viewerSplit.historyBar
-    historyBar.isHidden = UserDefaults.standard.bool(forKey: Self.hidesHistoryBarKey)
+    historyBar.isHidden = !UserDefaults.standard.bool(forKey: Self.showsHistoryBarKey)
     historyBar.onPick = { [unowned self] session in app.showConversation(session, in: self) }
     historyBar.menuItems = { [unowned self] session in conversationMenuItems([session]) }
 
@@ -798,14 +798,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   @objc func toggleJumpBar(_ sender: Any?) {
     let jumpBar = split.slot.viewerSplit.jumpBar
     jumpBar.animator().isHidden.toggle()
-    UserDefaults.standard.set(jumpBar.isHidden, forKey: Self.hidesJumpBarKey)
+    UserDefaults.standard.set(!jumpBar.isHidden, forKey: Self.showsJumpBarKey)
   }
 
   /// View > Show History Bar, under the jump bar. New windows take the last choice.
   @objc func toggleHistoryBar(_ sender: Any?) {
     let historyBar = split.slot.viewerSplit.historyBar
     historyBar.animator().isHidden.toggle()
-    UserDefaults.standard.set(historyBar.isHidden, forKey: Self.hidesHistoryBarKey)
+    UserDefaults.standard.set(!historyBar.isHidden, forKey: Self.showsHistoryBarKey)
   }
 
   func windowDidChangeOcclusionState(_ notification: Notification) {
