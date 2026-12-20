@@ -1,11 +1,22 @@
 import AppKit
 import TheseusCore
 
+/// What a `PanelOutput` shows: a terminal, or a server's log with only its error lines or all of them, while it is on screen.
+@MainActor
+protocol PanelOutputSource: AnyObject {
+  var selectedTerminal: EmbeddedTerminal? { get }
+  var selectedServer: PreviewServers.Run? { get }
+  var onlyErrors: Bool { get }
+  var isShown: Bool { get }
+}
+
+extension BottomPanel: PanelOutputSource {}
+
 /// The selected row's output: a server's last lines, selectable and following new output while scrolled to the end, or a terminal.
 final class PanelOutput: NSView {
   /// The terminal on screen.
   private(set) var terminal: EmbeddedTerminal?
-  private let panel: BottomPanel
+  private let panel: any PanelOutputSource
   private let scroll = NSScrollView()
   private let text = NSTextView()
   /// The server and filter the text is from. A change of either shows the end of the new text.
@@ -27,7 +38,7 @@ final class PanelOutput: NSView {
 
   var terminalHasFocus: Bool { terminal.map { ($0.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true } ?? false }
 
-  init(panel: BottomPanel) {
+  init(panel: any PanelOutputSource) {
     self.panel = panel
     super.init(frame: .zero)
     text.autoresizingMask = .width
