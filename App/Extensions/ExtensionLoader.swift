@@ -30,6 +30,9 @@ final class ExtensionLoader {
   /// The open project windows.
   @ObservationIgnored private var windows: [ProjectWindowController] = []
   @ObservationIgnored private var quitting = false
+  @ObservationIgnored private let launchedExecutable = ExtensionLoader.executableStamp()
+  /// The executable each artifact was last restarted for, by folder, so a runner that keeps exiting after a replacement counts as a crash.
+  @ObservationIgnored private var restartedAfterReplacement: [String: String] = [:]
   /// Each app's fetches, by folder, made again when its approved hosts change.
   @ObservationIgnored private var fetchers: [String: (hosts: [String], fetcher: AppFetcher)] = [:]
   @ObservationIgnored let asks = AppAsk()
@@ -751,12 +754,38 @@ final class ExtensionLoader {
 
   // MARK: Crashes
 
-  /// A runner holds one artifact, so the one it held crashed, whatever it was doing.
+  /// The app's executable as it is on disk now: its file number and modification time, or nothing while it is being replaced.
+  private static func executableStamp() -> String {
+    guard let path = Bundle.main.executablePath else { return "" }
+
+    do {
+      let attributes = try FileManager.default.attributesOfItem(atPath: path)
+      return "\(attributes[.systemFileNumber] as? Int ?? 0) \((attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+    } catch {
+      return ""
+    }
+  }
+
+  /// A runner holds one artifact, so the one it held crashed, whatever it was doing. An install or update that replaces the app on
+  /// disk makes the system end its runners, so an artifact's first exit after each replacement is no crash and it starts again.
   private func runnerExited(_ slot: Int) {
     guard let folder = pool.folder(in: slot) else { return }
 
     pool.exited(slot)
     guard !quitting, let loaded = extensions[folder.path] else { return }
+
+    let stamp = Self.executableStamp()
+
+    if stamp != launchedExecutable, restartedAfterReplacement[folder.path] != stamp {
+      log.notice("Artifact \(loaded.id, privacy: .public) lost runner \(slot) when the app was replaced on disk")
+      restartedAfterReplacement[folder.path] = stamp
+      loaded.runnerExited()
+      loaded.parked = true
+      loaded.announce()
+      revision += 1
+      wake(loaded)
+      return
+    }
 
     log.error("Artifact \(loaded.id, privacy: .public) crashed runner \(slot)")
     loaded.runnerExited()
