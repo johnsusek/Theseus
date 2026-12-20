@@ -4,6 +4,8 @@ import Foundation
 let agent = Agent(store: .standard)
 let stats = Stats()
 let usageProbe = UsageProbe()
+let appRendezvous = AppRendezvous()
+appRendezvous.start()
 Task { await agent.start() }
 Task { await stats.start() }
 Task { await usageProbe.start() }
