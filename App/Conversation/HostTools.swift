@@ -40,6 +40,13 @@ enum HostTools {
       return live
     }
 
+    /// A custom-model session's model, effort and fast mode are fixed by its server launch.
+    func claudeLive(_ session: Session) throws -> LiveSession {
+      if let custom = session.customModel { throw ToolFailure("This session runs on \(custom.modelId), whose model, effort and fast mode can't change.") }
+
+      return try live(session)
+    }
+
     func setPane(_ call: HostToolCall, _ session: Session, shown: Bool, app: AppDelegate?) throws -> HostToolResult {
       guard let conversation = app?.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
       guard let pane = ProjectWindowController.Pane(rawValue: try call.string("pane")) else { throw ToolFailure("No pane named \(try call.string("pane")).") }
@@ -210,7 +217,7 @@ enum HostTools {
         return "Notification posted."
       },
       tool("set_model", "Switches this session's model from the next request on.", ["model": ["type": "string", "description": "A model id or alias, such as opus or sonnet."]]) { call, session in
-        let live = try live(session)
+        let live = try claudeLive(session)
         let name = try call.string("model")
         let models = live.initializeInfo?.models ?? []
         guard let model = models.first(where: { [$0.value, $0.displayName].contains { $0.caseInsensitiveCompare(name) == .orderedSame } }) else {
@@ -221,7 +228,7 @@ enum HostTools {
         return "Model set to \(model.displayName)."
       },
       tool("set_effort", "Changes this session's reasoning effort.", ["level": ["type": "string", "description": "low, medium, high, xhigh or max, as the model supports."]]) { call, session in
-        let live = try live(session)
+        let live = try claudeLive(session)
         let level = try call.string("level")
         let levels = live.modelInfo?.supportedEffortLevels ?? []
         guard levels.contains(level) else { throw ToolFailure("This model does not take effort \(level). Choose one of: \(levels.joined(separator: ", ")).") }
@@ -230,7 +237,7 @@ enum HostTools {
         return "Effort set to \(effortName(level))."
       },
       tool("set_fast_mode", "Turns this session's fast mode on or off.", ["enabled": ["type": "boolean"]]) { call, session in
-        let live = try live(session)
+        let live = try claudeLive(session)
         guard let enabled = call.arguments["enabled"]?.bool else { throw ToolFailure("enabled must be true or false.") }
         guard !enabled || live.modelInfo?.supportsFastMode == true else { throw ToolFailure("This model does not support fast mode.") }
 
@@ -263,30 +270,44 @@ enum HostTools {
         let prompt = try call.string("prompt")
         guard let app else { throw ToolFailure("Theseus is quitting.") }
 
-        var model = caller.modelInfo
+        let custom = session.customModel
+        let settings: SessionSettings
+        let modelName: String
 
-        if let name = call.arguments["model"]?.string {
-          let models = caller.initializeInfo?.models ?? []
-          model = models.first { [$0.value, $0.displayName].contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
-          guard model != nil else { throw ToolFailure("Unknown model \(name). Choose one of: \(models.map(\.value).joined(separator: ", ")).") }
+        // A custom-model child runs on its parent's server and model, which have no effort or fast mode.
+        if let custom {
+          guard call.arguments["model"] == nil, call.arguments["effort"] == nil else { throw ToolFailure("This session runs on \(custom.modelId), so its sessions do too; leave out model and effort.") }
+
+          settings = SessionSettings(permissionMode: caller.permissionMode)
+          modelName = custom.modelId
+        } else {
+          var model = caller.modelInfo
+
+          if let name = call.arguments["model"]?.string {
+            let models = caller.initializeInfo?.models ?? []
+            model = models.first { [$0.value, $0.displayName].contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
+            guard model != nil else { throw ToolFailure("Unknown model \(name). Choose one of: \(models.map(\.value).joined(separator: ", ")).") }
+          }
+
+          let levels = model?.supportedEffortLevels ?? []
+          var effort = caller.effort.flatMap { levels.contains($0) ? $0 : nil }
+
+          if let level = call.arguments["effort"]?.string {
+            guard levels.contains(level) else { throw ToolFailure("This model does not take effort \(level). Choose one of: \(levels.joined(separator: ", ")).") }
+            effort = level
+          }
+
+          settings = SessionSettings(model: model?.value ?? caller.model, effort: effort, permissionMode: caller.permissionMode, fastMode: caller.fastMode && model?.supportsFastMode == true)
+          modelName = model?.displayName ?? settings.model ?? "the default model"
         }
 
-        let levels = model?.supportedEffortLevels ?? []
-        var effort = caller.effort.flatMap { levels.contains($0) ? $0 : nil }
-
-        if let level = call.arguments["effort"]?.string {
-          guard levels.contains(level) else { throw ToolFailure("This model does not take effort \(level). Choose one of: \(levels.joined(separator: ", ")).") }
-          effort = level
-        }
-
-        let settings = SessionSettings(model: model?.value ?? caller.model, effort: effort, permissionMode: caller.permissionMode, fastMode: caller.fastMode && model?.supportsFastMode == true)
-        let child = try await app.workspace.start(in: session.workingDirectory, parent: session, settings: settings, configure: GeneralSettings.configureLaunch)
+        let child = try await app.workspace.start(in: session.workingDirectory, parent: session, settings: settings, customModel: custom, configure: GeneralSettings.configureLaunch)
         let title = call.arguments["title"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if let title, !title.isEmpty { try app.workspace.rename(child, to: title) }
 
         _ = try await child.live?.send(prompt)
-        return "Started \(child.rowTitle) (\(child.id)) on \(model?.displayName ?? settings.model ?? "the default model"); it is working on the prompt."
+        return "Started \(child.rowTitle) (\(child.id)) on \(modelName); it is working on the prompt."
       },
       tool("list_sessions", "Lists this project's other conversations, most recent first, with the ids archive_session and unarchive_session take.", ["include_archived": ["type": "boolean", "description": "Also list archived conversations; false when left out."]], optional: ["include_archived"]) { call, session in
         let archived = call.arguments["include_archived"]?.bool == true
