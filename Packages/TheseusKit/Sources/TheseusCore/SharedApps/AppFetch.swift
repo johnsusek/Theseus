@@ -184,8 +184,9 @@ struct FetchRequest: Sendable {
   }
 
   mutating func follow(_ target: URL, status: Int) {
+    // Any header an app sets can carry a credential, such as x-api-key, so another origin gets only the ones that describe the request.
     if url.host()?.lowercased() != target.host()?.lowercased() || (url.port ?? 443) != (target.port ?? 443) {
-      headers["authorization"] = nil
+      headers = headers.filter { ["accept", "accept-language", "content-language", "content-type", "content-encoding", "user-agent"].contains($0.key) }
     }
 
     if (status == 303 && method.uppercased() != "HEAD") || ([301, 302].contains(status) && method.uppercased() == "POST") {

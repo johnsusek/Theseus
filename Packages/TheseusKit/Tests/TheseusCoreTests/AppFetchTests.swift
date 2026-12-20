@@ -63,6 +63,16 @@ import Testing
     #expect(request.headers.isEmpty)
   }
 
+  @Test func crossHostRedirectKeepsOnlyDescriptiveHeaders() throws {
+    let original = URL(string: "https://api.example.com/items")!
+    let target = URL(string: "https://cdn.example.com/items")!
+    var request = try FetchRequest(url: original, method: "POST", headers: ["X-Api-Key": "secret", "Authorization": "test", "Content-Type": "application/json"], body: Data([42]))
+
+    request.follow(target, status: 307)
+
+    #expect(request.headers == ["content-type": "application/json"])
+  }
+
   @Test func sameOriginTemporaryRedirectPreservesMethodAndBody() throws {
     let original = URL(string: "https://api.example.com/items")!
     let target = URL(string: "https://api.example.com:443/other")!
