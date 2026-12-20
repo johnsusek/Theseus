@@ -22,6 +22,8 @@ final class AppListener: NSObject, NSXPCListenerDelegate, Sendable {
     case fixBuild
     /// File > Revert To, by the version's id.
     case revert(String)
+    /// File > Triggers, by the trigger file's path.
+    case chooseTrigger(String)
   }
 
   private static let nextSlot = Mutex(1_000)
@@ -89,6 +91,12 @@ final class AppShellHost: RunnerHost, AppShellHostProtocol {
     guard version.utf8.count <= 64 else { return }
 
     report(.revert(version))
+  }
+
+  func chooseTrigger(_ trigger: String) {
+    guard trigger.utf8.count <= 4_096 else { return }
+
+    report(.chooseTrigger(trigger))
   }
 
   private func report(_ event: AppListener.ShellEvent) {

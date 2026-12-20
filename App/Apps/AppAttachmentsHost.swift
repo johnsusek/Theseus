@@ -23,9 +23,11 @@ extension ExtensionLoader {
     return try await importAttachment(handle, named: url.lastPathComponent, into: folder)
   }
 
-  /// A file dropped on one of the app's windows, which its shell opened. Returns the encoded attachment.
-  func importAttachment(named name: String, from handle: FileHandle, into folder: URL) async throws -> Data {
-    try JSONEncoder().encode(Self.kitAttachment(try await importAttachment(handle, named: name, into: folder)))
+  /// A file dropped on one of the app's windows, which its shell opened. Returns the encoded attachment and its path in the app.
+  func importAttachment(named name: String, from handle: FileHandle, into folder: URL) async throws -> (encoded: Data, path: String) {
+    let attachment = try await importAttachment(handle, named: name, into: folder)
+
+    return (try JSONEncoder().encode(Self.kitAttachment(attachment)), attachment.path)
   }
 
   private func importAttachment(_ handle: FileHandle, named name: String, into folder: URL) async throws -> AppAttachments.Attachment {

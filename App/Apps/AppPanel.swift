@@ -104,31 +104,43 @@ final class AppPanels {
   func open(for folder: URL) -> ProjectWindowController? { panels[AppBundle.id(of: folder.standardizedFileURL)] }
 }
 
-/// The card under a panel's title bar for capabilities the app's manifest added: the approval page's line for each, and one button
-/// that grants them. The app runs with its old grants until then.
+/// A card under a panel's title bar for something that waits on the person's click: capabilities the app's manifest added, which the
+/// app runs without until then, or a trigger Claude wrote or changed, which never runs until it is approved. Each kind has one card.
 @MainActor
-enum AppGrantCard {
-  private static let identifier = NSUserInterfaceItemIdentifier("app-grant-card")
+enum AppPanelCard {
+  enum Kind: String {
+    case grant = "app-grant-card"
+    case trigger = "app-trigger-card"
 
-  /// Shows `lines` in the panel, or takes the card away when there are none.
-  static func show(_ lines: [String], in panel: ProjectWindowController, allow: @escaping () -> Void) {
+    var symbol: String {
+      switch self {
+      case .grant: "lock.open"
+      case .trigger: "bolt"
+      }
+    }
+  }
+
+  /// Shows `lines` and a button titled `button` in the panel, or takes the card of that kind away when there are no lines.
+  static func show(_ kind: Kind, _ lines: [String], button: String, in panel: ProjectWindowController, action: @escaping () -> Void) {
     guard let window = panel.window else { return }
+
+    let identifier = NSUserInterfaceItemIdentifier(kind.rawValue)
 
     if let index = window.titlebarAccessoryViewControllers.firstIndex(where: { $0.view.identifier == identifier }) { window.removeTitlebarAccessoryViewController(at: index) }
 
     guard !lines.isEmpty else { return }
 
     let text = NSTextField(wrappingLabelWithString: lines.joined(separator: "\n"))
-    let button = NSButton(title: String(localized: .appGrantAllow), target: nil, action: nil)
-    let icon = NSImageView(image: NSImage(systemSymbolName: "lock.open", accessibilityDescription: nil) ?? NSImage())
-    let row = NSStackView(views: [icon, text, button])
+    let control = NSButton(title: button, target: nil, action: nil)
+    let icon = NSImageView(image: NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil) ?? NSImage())
+    let row = NSStackView(views: [icon, text, control])
     let controller = Card()
 
-    controller.allow = allow
+    controller.action = action
     text.isSelectable = true
     text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    button.target = controller
-    button.action = #selector(Card.allowPressed(_:))
+    control.target = controller
+    control.action = #selector(Card.pressed(_:))
     row.identifier = identifier
     row.alignment = .centerY
     row.spacing = 8
@@ -140,8 +152,8 @@ enum AppGrantCard {
 
   /// The window keeps its accessories, so the card's controller holds the button's action.
   private final class Card: NSTitlebarAccessoryViewController {
-    var allow: () -> Void = {}
+    var action: () -> Void = {}
 
-    @objc func allowPressed(_ sender: Any?) { allow() }
+    @objc func pressed(_ sender: Any?) { action() }
   }
 }

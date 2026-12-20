@@ -182,7 +182,8 @@ public struct TriggerRun: Codable, Equatable, Sendable {
   }
 
   public enum Cause: String, Codable, Sendable {
-    case schedule, file, request
+    /// `attachments` is an app trigger's run on files dropped into the app, which Theseus runs itself.
+    case schedule, file, request, attachments
   }
 
   public var id = UUID()

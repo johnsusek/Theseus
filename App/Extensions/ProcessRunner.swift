@@ -46,6 +46,10 @@ final class ProcessRunner: ArtifactRunner {
 
   func setVersions(_ items: [ShellMenuItem]) { send(items) { $0.setVersions($1) } }
 
+  func setTriggers(_ items: [ShellMenuItem]) { send(items) { $0.setTriggers($1) } }
+
+  func setTriggerRunning(_ running: Bool) { proxy?.setTriggerRunning(running) }
+
   private func send(_ items: [ShellMenuItem], _ call: (AppShellProtocol, Data) -> Void) {
     do {
       guard let proxy else { return }

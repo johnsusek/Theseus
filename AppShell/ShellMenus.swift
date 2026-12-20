@@ -8,6 +8,8 @@ enum ShellMenus {
   private static let claudeCommand = ClaudeCommand()
   /// File > Revert To, the newest versions Theseus sent.
   static let versions = ShellListMenu(empty: .Shell.menuNoVersions) { id in ShellConnection.shared.tell { $0.revert(to: id) } }
+  /// File > Triggers, the app's triggers, checked while they run on new files.
+  static let triggers = ShellListMenu(empty: .Shell.menuNoTriggers) { id in ShellConnection.shared.tell { $0.chooseTrigger(id) } }
 
   static func install() {
     let name = ShellApp.name
@@ -50,7 +52,8 @@ enum ShellMenus {
       menu(.Shell.menuFile, [
         item(.Shell.menuClose, #selector(NSWindow.performClose(_:)), "w"),
         .separator(),
-        versions.item(.Shell.menuRevertTo)
+        versions.item(.Shell.menuRevertTo),
+        triggers.item(.Shell.menuTriggers)
       ]),
       menu(.Shell.menuEdit, [
         item(.Shell.menuUndo, Selector(("undo:")), "z"),

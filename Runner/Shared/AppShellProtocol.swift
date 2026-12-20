@@ -16,6 +16,8 @@ protocol AppShellHostProtocol: ExtensionRunnerHostProtocol {
   func importAttachment(name: String, handle: FileHandle, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// The person chose a version in File > Revert To, by the id Theseus listed it under.
   func revert(to version: String)
+  /// The person chose a trigger in File > Triggers, by the id Theseus listed it under.
+  func chooseTrigger(_ trigger: String)
 }
 
 /// An item Theseus puts in one of the app's File menu's submenus. Choosing it sends its id back.
@@ -42,4 +44,8 @@ protocol AppShellProtocol: ExtensionRunnerProtocol {
   func setAttachments(folder: String, attachments: Data)
   /// File > Revert To's items, an encoded `[ShellMenuItem]`, newest version first.
   func setVersions(_ items: Data)
+  /// File > Triggers' items, an encoded `[ShellMenuItem]`.
+  func setTriggers(_ items: Data)
+  /// Whether a trigger's run works now, which the Claude button shows.
+  func setTriggerRunning(_ running: Bool)
 }

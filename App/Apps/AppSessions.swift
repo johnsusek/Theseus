@@ -25,6 +25,7 @@ final class AppSessions {
 
   func start() {
     keepCurrent(self) { $0.follow() }
+    app.appTriggers.start()
     app.appHost.onEvent = { [weak self] folder, event in self?.handle(event, of: folder) }
   }
 
@@ -77,7 +78,7 @@ final class AppSessions {
   }
 
   /// Whether a turn runs in one of the app's conversations.
-  private func isRunning(_ folder: URL) -> Bool { running.values.contains { $0.folder == folder.standardizedFileURL.path } }
+  func isRunning(_ folder: URL) -> Bool { running.values.contains { $0.folder == folder.standardizedFileURL.path } }
 
   private func turnStarted(_ folder: URL) {
     let loaded = loader.load(folder)
@@ -110,11 +111,13 @@ final class AppSessions {
       showBanner(for: loaded)
 
       Task { await app.appHistory.sendVersions(folder) }
+      app.appTriggers.connected(folder)
 
       // A new app has nothing to show but its panel.
       if ExtensionSources.files(in: folder).isEmpty { app.appPanels.show(folder) }
     case .ended:
       app.appPanels.ended(folder)
+      app.appTriggers.ended(folder)
       app.appHistory.commit(folder, AppVersions.editsMessage)
     case .shell(.activation(let active, let frame)):
       app.appPanels.activated(folder, active: active, frame: frame)
@@ -124,6 +127,10 @@ final class AppSessions {
       fixBuild(folder)
     case .shell(.revert(let id)):
       app.appHistory.revert(folder, to: id)
+    case .shell(.chooseTrigger(let path)):
+      app.appTriggers.choose(path, in: folder)
+    case .imported(let path):
+      app.appTriggers.imported(path, into: folder)
     }
   }
 
@@ -158,13 +165,15 @@ final class AppSessions {
     panel.current?.send("The app's newest sources do not build. Fix them, then call build until it succeeds.\n\n\(problem)")
   }
 
-  /// Shows the panel's card for what the app's manifest asks beyond its grants, or takes it away when nothing waits.
+  /// Shows the panel's cards for what the app's manifest asks beyond its grants and for a trigger that waits for approval, or takes
+  /// them away when nothing waits.
   func refreshCard(for folder: URL) {
     guard let panel = app.appPanels.open(for: folder) else { return }
 
     let lines = loader.pendingGrantLines(of: folder)
 
-    AppGrantCard.show(lines, in: panel) { [weak self] in
+    app.appTriggers.refreshCard(for: folder)
+    AppPanelCard.show(.grant, lines, button: String(localized: .appGrantAllow), in: panel) { [weak self] in
       guard let self else { return }
 
       do {

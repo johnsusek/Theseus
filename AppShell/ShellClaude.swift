@@ -10,6 +10,8 @@ final class ShellClaude {
 
   /// What Theseus said of the newest sources that do not build, nil while they build or a turn runs.
   var buildProblem: String?
+  /// A trigger's run works on new files, which the Claude button shows.
+  var isWorking = false
 
   /// The key window's frame, which Theseus places the panel beside the first time.
   private var keyFrame: NSRect { (NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible })?.frame ?? .zero }
@@ -38,15 +40,25 @@ final class ShellClaude {
   func fixBuild() { ShellConnection.shared.tell { $0.fixBuild() } }
 }
 
-/// The toolbar button every app window gets.
+/// The toolbar button every app window gets. While a trigger's run works it shows a spinner in place of its symbol.
 struct ShellClaudeButton: View {
+  private var claude = ShellClaude.shared
+
   var body: some View {
     Button {
       ShellClaude.shared.showPanel()
     } label: {
-      Label(String(localized: .Shell.claude), systemImage: "sparkle")
+      if claude.isWorking {
+        Label {
+          Text(.Shell.claude)
+        } icon: {
+          ProgressView().controlSize(.small)
+        }
+      } else {
+        Label(String(localized: .Shell.claude), systemImage: "sparkle")
+      }
     }
-    .help(String(localized: .Shell.claudeHelp))
+    .help(String(localized: claude.isWorking ? .Shell.claudeWorking : .Shell.claudeHelp))
   }
 }
 
