@@ -67,7 +67,7 @@ final class AppLinks {
       }
 
       if requiresApproval {
-        try loader.trust(link.folder, expectedHash: LocalArtifact.hash(manifestData))
+        try loader.trust(link.folder, expectedHash: LocalArtifact.hash(manifestData), vouch: false)
         conversation.window?.makeKeyAndOrderFront(nil)
         _ = try await conversation.showNative(link.folder)
       } else {
@@ -122,7 +122,7 @@ final class AppLinks {
     return conversation
   }
 
-  /// Copies the app's files into the library. An update replaces every file but the top-level data files the app already had, so the
+  /// Copies the app's files into the library. An update replaces every file but the data files the app already had in `data`, so the
   /// user's data stays.
   private func install(_ candidate: URL, link: AppLink, source: AppSource, updating: Bool) throws {
     let manager = FileManager.default
@@ -141,8 +141,11 @@ final class AppLinks {
       return
     }
 
-    for data in try manager.contentsOfDirectory(at: link.folder, includingPropertiesForKeys: nil) where ArtifactRoutes.dataFile(data.lastPathComponent, in: link.folder) != nil {
-      let target = next.appending(path: data.lastPathComponent)
+    let kept = try ArtifactRoutes.checkDataFolder(in: link.folder) ? try manager.contentsOfDirectory(at: ArtifactRoutes.dataFolder(of: link.folder), includingPropertiesForKeys: nil) : []
+
+    for data in kept where ArtifactRoutes.dataFile(data.lastPathComponent, in: link.folder) != nil {
+      try ArtifactRoutes.checkDataFolder(in: next, creating: true)
+      let target = ArtifactRoutes.dataFolder(of: next).appending(path: data.lastPathComponent)
 
       if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
 

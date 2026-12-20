@@ -53,6 +53,8 @@ public final class Workspace {
   @ObservationIgnored public var modelServers = ModelServerStore()
   /// Called with each session whose turn was cut off when orphan recovery stopped a process an earlier launch of this app left running.
   @ObservationIgnored public var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
+  /// Called with each file a session's own Write, Edit, MultiEdit or NotebookEdit call saved, its subagents' calls included.
+  @ObservationIgnored public var onFileWritten: @MainActor (URL) -> Void = { _ in }
   @ObservationIgnored private var sessionsById: [String: Session] = [:]
   @ObservationIgnored private var deferredHistory: (session: Session, release: Task<Void, Never>)?
   @ObservationIgnored private var records: StoredValue<[String: Record]>
@@ -932,6 +934,7 @@ public final class Workspace {
     }
 
     live.onExit = { [weak self] session in
+    live.onFileWritten = { [weak self] file in self?.onFileWritten(file) }
       self?.stoppedSinceAgentRead.insert(session.id)
       Task { await self?.releaseHiddenHistory(session) }
     }

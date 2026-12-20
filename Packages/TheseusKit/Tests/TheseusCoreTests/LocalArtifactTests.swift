@@ -8,11 +8,14 @@ import Testing
   private func folder() throws -> URL {
     let folder = FileManager.default.temporaryDirectory.appending(path: "LocalArtifactTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder.appending(path: ".hidden"), withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: ArtifactRoutes.dataFolder(of: folder), withIntermediateDirectories: true)
     try Data("<title>Page</title>".utf8).write(to: folder.appending(path: "index.html"))
-    try Data("{\"a\":1}".utf8).write(to: folder.appending(path: "notes.json"))
+    try Data("{\"a\":1}".utf8).write(to: data(folder, "notes.json"))
     try Data("secret".utf8).write(to: folder.appending(path: ".hidden/key"))
     return folder
   }
+
+  private func data(_ folder: URL, _ name: String) -> URL { ArtifactRoutes.dataFolder(of: folder).appending(path: name) }
 
   private func reply(_ method: String, _ path: String, body: String = "", in folder: URL) -> ArtifactReply {
     ArtifactRoutes.reply(method: method, path: path, body: Data(body.utf8), folder: folder)
@@ -46,7 +49,7 @@ import Testing
 
     #expect(status(reply("PUT", "/_data/notes.json", body: "{\"a\":", in: folder)) == 400)
     #expect(status(reply("PUT", "/_data/notes.json", body: "{\"a\":2}", in: folder)) == 204)
-    #expect(try String(contentsOf: folder.appending(path: "notes.json"), encoding: .utf8) == "{\"a\":2}")
+    #expect(try String(contentsOf: data(folder, "notes.json"), encoding: .utf8) == "{\"a\":2}")
 
     guard case .response(200, "application/json", let body) = reply("GET", "/_data/notes.json", in: folder) else { Issue.record("no data"); return }
 
@@ -79,13 +82,62 @@ import Testing
     let manager = FileManager.default
     defer { #expect(throws: Never.self) { try manager.removeItem(at: folder) } }
 
-    let notes = folder.appending(path: "notes.json")
-    try manager.createSymbolicLink(at: folder.appending(path: "alias.json"), withDestinationURL: notes)
+    let notes = data(folder, "notes.json")
+    try manager.createSymbolicLink(at: data(folder, "alias.json"), withDestinationURL: notes)
 
     #expect(status(reply("GET", "/_data/alias.json", in: folder)) == 404)
     #expect(status(reply("PUT", "/_data/alias.json", body: "[]", in: folder)) == 403)
     #expect(try String(contentsOf: notes, encoding: .utf8) == "{\"a\":1}")
     #expect(status(reply("PUT", "/_data/new.json", body: "[]", in: folder)) == 204)
+  }
+
+  @Test func dataFilesLiveOnlyInTheDataFolder() throws {
+    let folder = try folder()
+    let manager = FileManager.default
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: folder) } }
+
+    try Data("# Instructions".utf8).write(to: folder.appending(path: "CLAUDE.md"))
+    try Data("{}".utf8).write(to: folder.appending(path: "package.json"))
+
+    #expect(ArtifactRoutes.dataFiles(in: folder).files.keys.sorted() == ["notes.json"])
+    #expect(try ArtifactRoutes.readData("package.json", in: folder) == nil)
+    #expect(status(reply("GET", "/_data/CLAUDE.md", in: folder)) == 404)
+
+    try ArtifactRoutes.writeData("CLAUDE.md", Data("# Data".utf8), in: folder)
+    #expect(try String(contentsOf: folder.appending(path: "CLAUDE.md"), encoding: .utf8) == "# Instructions")
+    #expect(try String(contentsOf: data(folder, "CLAUDE.md"), encoding: .utf8) == "# Data")
+  }
+
+  @Test func theDataFolderIsMadeOnTheFirstWrite() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    try FileManager.default.removeItem(at: ArtifactRoutes.dataFolder(of: folder))
+    #expect(ArtifactRoutes.dataFiles(in: folder) == ArtifactRoutes.Snapshot())
+    #expect(try ArtifactRoutes.readData("notes.json", in: folder) == nil)
+
+    try ArtifactRoutes.writeData("notes.json", Data("[1]".utf8), in: folder)
+    #expect(ArtifactRoutes.dataFiles(in: folder).files == ["notes.json": Data("[1]".utf8)])
+  }
+
+  @Test func aSymlinkedDataFolderIsRefused() throws {
+    let folder = try folder()
+    let elsewhere = URL(filePath: folder.path + "-elsewhere", directoryHint: .isDirectory)
+    let manager = FileManager.default
+    try manager.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+    defer { for directory in [folder, elsewhere] { #expect(throws: Never.self) { try manager.removeItem(at: directory) } } }
+
+    try Data("[1]".utf8).write(to: elsewhere.appending(path: "notes.json"))
+    try manager.removeItem(at: ArtifactRoutes.dataFolder(of: folder))
+    try manager.createSymbolicLink(at: ArtifactRoutes.dataFolder(of: folder), withDestinationURL: elsewhere)
+
+    #expect(ArtifactRoutes.dataFiles(in: folder).listingFailure != nil)
+    #expect(throws: (any Error).self) { try ArtifactRoutes.readData("notes.json", in: folder) }
+    #expect(throws: (any Error).self) { try ArtifactRoutes.writeData("other.json", Data("[2]".utf8), in: folder) }
+    #expect(throws: (any Error).self) { try ArtifactRoutes.saveBatch(["notes.json": nil], replacing: ["notes.json": Data("[1]".utf8)], in: folder) }
+    #expect(status(reply("GET", "/_data/notes.json", in: folder)) == 404)
+    #expect(status(reply("PUT", "/_data/other.json", body: "[]", in: folder)) == 403)
+    #expect(try manager.contentsOfDirectory(atPath: elsewhere.path) == ["notes.json"])
   }
 
   @Test func aSwiftFolderWithoutAPageIsNative() throws {
@@ -100,11 +152,11 @@ import Testing
     #expect(try LocalArtifact.adopt(folder).isNative)
   }
 
-  @Test func nativeDataFilesAreTopLevelJSON() throws {
+  @Test func nativeDataFilesAreNamedJSON() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    try Data("{}".utf8).write(to: folder.appending(path: "bad name.json"))
+    try Data("{}".utf8).write(to: data(folder, "bad name.json"))
     try ArtifactRoutes.writeData("todo-list.json", Data("[1]".utf8), in: folder)
     #expect(throws: (any Error).self) { try ArtifactRoutes.writeData("todo.json", Data("[1".utf8), in: folder) }
     #expect(throws: (any Error).self) { try ArtifactRoutes.writeData("../todo.json", Data("[1]".utf8), in: folder) }
@@ -135,7 +187,7 @@ import Testing
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    let file = folder.appending(path: "notes.json")
+    let file = data(folder, "notes.json")
     let original = Data("[1]".utf8)
     let edit = Data("[1,2]".utf8)
     try original.write(to: file)
@@ -205,19 +257,20 @@ import Testing
 
   @Test func aNativeSaveCanRetryAfterWritePermissionReturns() throws {
     let folder = try folder()
+    let dataFolder = ArtifactRoutes.dataFolder(of: folder)
     defer {
-      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dataFolder.path)
       #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) }
     }
 
     let original = Data("[1]".utf8)
     let edit = Data("[2]".utf8)
     try ArtifactRoutes.writeData("notes.json", original, in: folder)
-    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dataFolder.path)
     #expect(throws: (any Error).self) { try ArtifactRoutes.saveData("notes.json", edit, replacing: original, in: folder) }
     #expect(ArtifactRoutes.dataFiles(in: folder).files["notes.json"] == original)
 
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dataFolder.path)
     try ArtifactRoutes.saveData("notes.json", edit, replacing: original, in: folder)
     #expect(ArtifactRoutes.dataFiles(in: folder).files["notes.json"] == edit)
     #expect(throws: ToolFailure.self) { try ArtifactRoutes.saveData("notes.json", Data("[3]".utf8), replacing: original, in: folder) }
@@ -291,7 +344,7 @@ import Testing
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let big = Data("[1\(String(repeating: " ", count: 1 << 20))]".utf8)
-    try big.write(to: folder.appending(path: "big.json"))
+    try big.write(to: data(folder, "big.json"))
 
     let snapshot = ArtifactRoutes.dataFiles(in: folder)
     #expect(snapshot.files["big.json"] == nil)
@@ -306,11 +359,11 @@ import Testing
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
-    try FileManager.default.removeItem(at: folder.appending(path: "notes.json"))
+    try FileManager.default.removeItem(at: data(folder, "notes.json"))
     let body = Data("\"\(String(repeating: "a", count: 999_998))\"".utf8)
     let names = (10...21).map { "file\($0).json" }
 
-    for name in names { try body.write(to: folder.appending(path: name)) }
+    for name in names { try body.write(to: data(folder, name)) }
 
     let snapshot = ArtifactRoutes.dataFiles(in: folder)
     #expect(snapshot.files.keys.sorted() == Array(names.prefix(10)))

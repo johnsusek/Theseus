@@ -15,10 +15,15 @@ public enum ArtifactReply: Equatable, Sendable {
 
 /// Routes requests for one artifact folder: its files, and the data bridge under `/_data/`.
 ///
-/// - `GET /_data/<name>.json` reads a JSON file at the top of the folder, `PUT` replaces it with a valid JSON body. A `<name>.md`
-///   markdown file works the same with a UTF-8 body.
-/// - `GET /_data/events` streams a `change` event whenever a file in the folder changes.
+/// - `GET /_data/<name>.json` reads a JSON file in the folder's `data` subfolder, `PUT` replaces it with a valid JSON body. A
+///   `<name>.md` markdown file works the same with a UTF-8 body.
+/// - `GET /_data/events` streams a `change` event whenever a file in `data` changes.
 public enum ArtifactRoutes {
+  /// The subfolder of an artifact's folder that holds its data files, the only place an artifact reads or writes them.
+  public static let dataFolderName = "data"
+
+  public static func dataFolder(of folder: URL) -> URL { folder.appending(path: dataFolderName, directoryHint: .isDirectory) }
+
   /// The largest data file a native artifact reads or writes, and all its data files together.
   public static let fileLimit = 1 << 20
   public static let folderLimit = 10 << 20
@@ -56,15 +61,35 @@ public enum ArtifactRoutes {
     return .asset(type: type.hasPrefix("text/") ? type + "; charset=utf-8" : type, size: asset.size, handle: method == "GET" ? asset.handle : nil)
   }
 
-  /// The file at the top of `folder` that a data name such as `notes.json` or `notes.md` names: letters, digits, `_` and `-` before
-  /// `.json` or `.md`.
+  /// The file in the `data` subfolder of `folder` that a data name such as `notes.json` or `notes.md` names: letters, digits, `_` and
+  /// `-` before `.json` or `.md`.
   public static func dataFile(_ name: String, in folder: URL) -> URL? {
     let suffix = [".json", ".md"].first { name.hasSuffix($0) } ?? ""
     let stem = name.dropLast(suffix.count)
     guard name.caseInsensitiveCompare(LocalArtifact.manifestFilename) != .orderedSame,
           !suffix.isEmpty, !stem.isEmpty, stem.allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }) else { return nil }
 
-    return folder.appending(path: name)
+    return dataFolder(of: folder).appending(path: name)
+  }
+
+  /// Throws unless `data` is missing or a real directory directly inside `folder`, never a symlink to one; with `creating`, makes it
+  /// when it is missing. Returns whether it exists.
+  @discardableResult
+  public static func checkDataFolder(in folder: URL, creating: Bool = false) throws -> Bool {
+    let path = dataFolder(of: folder).path
+    var info = stat()
+
+    guard lstat(path, &info) == 0 else {
+      guard errno == ENOENT else { throw fileAccessError(errno) }
+      guard creating else { return false }
+
+      try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: false)
+      return true
+    }
+
+    guard info.st_mode & S_IFMT == S_IFDIR else { throw ToolFailure("The artifact's \(dataFolderName) is not a folder.") }
+
+    return true
   }
 
   /// Throws unless `data` is what the data file `name` holds: JSON for a `.json` file, UTF-8 text for a `.md` file.
@@ -79,12 +104,13 @@ public enum ArtifactRoutes {
 
   /// The other names in `names` that reach the same file as `name`, as `Notes.json` does `notes.json` on a case-insensitive volume.
   public static func aliases(of name: String, among names: some Sequence<String>, in folder: URL) -> Set<String> {
+    let data = dataFolder(of: folder)
     var target = stat()
-    guard lstat(folder.appending(path: name).path, &target) == 0 else { return [] }
+    guard lstat(data.appending(path: name).path, &target) == 0 else { return [] }
 
     return Set(names.filter { other in
       var info = stat()
-      guard other != name, other.caseInsensitiveCompare(name) == .orderedSame, lstat(folder.appending(path: other).path, &info) == 0 else { return false }
+      guard other != name, other.caseInsensitiveCompare(name) == .orderedSame, lstat(data.appending(path: other).path, &info) == 0 else { return false }
 
       return info.st_dev == target.st_dev && info.st_ino == target.st_ino
     })
@@ -104,7 +130,7 @@ public enum ArtifactRoutes {
     let names: [String]
 
     do {
-      names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+      names = try checkDataFolder(in: folder) ? try FileManager.default.contentsOfDirectory(atPath: dataFolder(of: folder).path) : []
     } catch {
       var snapshot = previous
       snapshot.listingFailure = error.localizedDescription
@@ -146,8 +172,9 @@ public enum ArtifactRoutes {
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
 
     do {
+      // The open follows no symlink after the folder itself, so neither `data` nor the file can point elsewhere.
       let root = try canonicalPath(folder)
-      let opened = try openRegularFile(URL(filePath: root, directoryHint: .isDirectory).appending(path: file.lastPathComponent).path)
+      let opened = try openRegularFile(dataFolder(of: URL(filePath: root, directoryHint: .isDirectory)).appending(path: file.lastPathComponent).path)
       guard !limited || opened.size <= fileLimit else { throw ToolFailure("it is larger than 1 MB") }
 
       // The file can grow between the size check and the read.
@@ -234,17 +261,19 @@ public enum ArtifactRoutes {
     if let body { return try writeData(name, body, in: folder) }
 
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
+    guard try checkDataFolder(in: folder) else { return }
 
     do {
       try FileManager.default.removeItem(at: file)
     } catch CocoaError.fileNoSuchFile {}
   }
 
-  /// Writes a data file after checking its name and contents.
+  /// Writes a data file after checking its name and contents, making `data` on the first write.
   public static func writeData(_ name: String, _ body: Data, in folder: URL) throws {
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
 
     try checkContents(body, of: name)
+    try checkDataFolder(in: folder, creating: true)
     try body.write(to: file, options: .atomic)
   }
 
@@ -278,7 +307,7 @@ public enum ArtifactRoutes {
       }
 
       do {
-        try body.write(to: file, options: .atomic)
+        try writeData(name, body, in: folder)
       } catch {
         log.error("Artifact data not written to \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         return .status(500)

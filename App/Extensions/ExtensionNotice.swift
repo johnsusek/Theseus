@@ -12,7 +12,10 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
   private let restart = NSButton(title: String(localized: .artifactRestart), target: nil, action: nil)
   private let cancel = NSButton(title: String(localized: .commonCancel), target: nil, action: nil)
   private let approve = NSButton(title: String(localized: .artifactApprovalOpen), target: nil, action: nil)
+  private let vouch = NSButton(checkboxWithTitle: String(localized: .artifactApprovalVouch), target: nil, action: nil)
   private let text = NSTextView()
+  /// Whether the approval page's checkbox lets Claude read and control the artifact.
+  var vouchChecked: Bool { !vouch.isHidden && vouch.state == .on }
   private let scroll = NSScrollView()
 
   init() {
@@ -44,9 +47,10 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
     approve.target = self
     approve.action = #selector(approveClicked)
     approve.isHidden = true
+    vouch.isHidden = true
 
     let heading = NSStackView(views: [title, restart, cancel, approve])
-    let column = NSStackView(views: [heading, scroll])
+    let column = NSStackView(views: [heading, vouch, scroll])
 
     heading.spacing = 12
 
@@ -98,13 +102,16 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
     show(title, NSAttributedString(string: detail, attributes: [.font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]), restartable: restartable)
   }
 
-  /// The approval page: a line per capability, then why Theseus asks and the folder, beside Cancel and Open.
-  func showApproval(name: String, lines: [String], reason: String, folder: String, canOpen: Bool, canCancel: Bool) {
+  /// The approval page: a line per capability, then why Theseus asks and the folder, beside Cancel and Open. With `vouch`, a checkbox
+  /// starting in that state lets Claude read and control the artifact.
+  func showApproval(name: String, lines: [String], reason: String, folder: String, canOpen: Bool, canCancel: Bool, vouch checked: Bool?) {
     let body = NSMutableAttributedString(string: lines.joined(separator: "\n") + "\n\n", attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .foregroundColor: NSColor.labelColor])
 
     body.append(NSAttributedString(string: reason + "\n", attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.secondaryLabelColor]))
     body.append(NSAttributedString(string: folder, attributes: [.font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]))
     show(String(localized: .artifactApprovalTitle(name: name)), body, approvable: canOpen, cancellable: canCancel)
+    vouch.state = checked == true ? .on : .off
+    vouch.isHidden = checked == nil
   }
 
   @objc private func restartClicked() { onRestart() }
@@ -118,6 +125,7 @@ final class ExtensionNotice: NSVisualEffectView, NSTextViewDelegate {
     restart.isHidden = !restartable
     approve.isHidden = !approvable
     cancel.isHidden = !cancellable
+    vouch.isHidden = true
     text.textStorage?.setAttributedString(body)
     isHidden = false
   }

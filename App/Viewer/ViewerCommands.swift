@@ -250,6 +250,7 @@ extension Viewer: NSMenuItemValidation {
   func artifactMenuItems(folder: URL, tabId: String? = nil) -> [NSMenuItem] {
     let actions: [(LocalizedStringResource, Selector)] = [
       (.artifactMenuUndoSend, #selector(undoSend(_:))),
+      (.artifactVouchAllow, #selector(vouchForApp(_:))),
       (.artifactMenuShowSource, #selector(showAppSource(_:))),
       (.artifactMenuRemove, #selector(removeApp(_:)))
     ]
@@ -273,6 +274,13 @@ extension Viewer: NSMenuItemValidation {
         showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
       }
     }
+  }
+
+  /// Vouches again for an artifact whose sources changed outside Claude, so Claude can read and control it.
+  @objc func vouchForApp(_ sender: Any?) {
+    guard let folder = commandAppFolder(sender) else { return }
+
+    conversation.host.app.extensionLoader.vouch(for: folder, window: conversation.window)
   }
 
   private func linkedApp(_ folder: URL) -> AppSource? {
@@ -395,6 +403,9 @@ extension Viewer: NSMenuItemValidation {
       return target(menuItem)?.turn != nil
     case #selector(undoSend(_:)):
       return commandAppFolder(menuItem).map(conversation.host.app.extensionLoader.canUndoSend) == true
+    case #selector(vouchForApp(_:)):
+      let loader = conversation.host.app.extensionLoader
+      return commandAppFolder(menuItem).map { loader.approval(of: $0) == .on && loader.vouchIsStale($0) } == true
     case #selector(showAppSource(_:)), #selector(removeApp(_:)):
       return commandAppFolder(menuItem).flatMap(linkedApp) != nil
     default:

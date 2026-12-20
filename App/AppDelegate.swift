@@ -111,6 +111,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     previewServers.stopLeftovers()
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
+    // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
+    workspace.onFileWritten = { [unowned self] file in extensionLoader.sessionWrote(file) }
     triggers.start()
     requestNotifications.start()
 

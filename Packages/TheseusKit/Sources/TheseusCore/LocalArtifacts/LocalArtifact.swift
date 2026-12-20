@@ -70,12 +70,35 @@ public struct LocalArtifact: Equatable, Sendable {
   /// A web artifact's `artifact://` page, or a native artifact's first tab.
   public var url: URL { isNative ? MountAddress(artifact: id).url : URL(string: "\(Self.scheme)://\(id)/")! }
 
-  public static func id(for folder: URL) -> String { SHA256.hash(data: Data(folder.standardizedFileURL.path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() }
+  public static func id(for folder: URL) -> String { SHA256.hash(data: Data(canonicalFolder(folder).path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() }
+
+  /// The folder's real path, with symlinks resolved and each name in the letter case the volume keeps, so every spelling of one folder
+  /// is one artifact. It is standardized as the source list is, which writes /private/var as /var. A folder that does not exist keeps
+  /// its standardized path.
+  public static func canonicalFolder(_ folder: URL) -> URL {
+    guard let resolved = realpath(folder.path, nil) else { return folder.standardizedFileURL }
+
+    defer { free(resolved) }
+    return URL(filePath: String(cString: resolved), directoryHint: .isDirectory).standardizedFileURL
+  }
 
   public static func manifestFile(in folder: URL) -> URL { folder.appending(path: manifestFilename) }
 
-  /// The SHA-256 of a manifest's bytes, which the registry keeps for a manifest Theseus wrote or the user approved.
-  public static func hash(_ manifest: Data) -> String { SHA256.hash(data: manifest).map { String(format: "%02x", $0) }.joined() }
+  /// The SHA-256 of a file's bytes, which the registry keeps for a manifest the user approved and for each source the user vouched for.
+  public static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
+
+  /// The hash of artifact.json and of each Swift file the build compiles, by path inside the folder.
+  public static func sourceHashes(in folder: URL) throws -> [String: String] {
+    let folder = canonicalFolder(folder)
+    let root = folder.path + "/"
+    var hashes = [manifestFilename: hash(try manifestData(in: folder))]
+
+    for file in ExtensionSources.files(in: folder) where file.path.hasPrefix(root) {
+      hashes[String(file.path.dropFirst(root.count))] = hash(try Data(contentsOf: file))
+    }
+
+    return hashes
+  }
 
   /// The bytes of the folder's artifact.json, refused by its size before any read when it passes 64 KB.
   public static func manifestData(in folder: URL) throws -> Data {

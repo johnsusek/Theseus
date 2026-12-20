@@ -5935,6 +5935,50 @@
         }
       }
     },
+    "artifact.approval.vouch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let Claude read and control this app"
+          }
+        }
+      }
+    },
+    "artifact.vouch.stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its files changed outside Claude, so Claude can’t read or control it."
+          }
+        }
+      }
+    },
+    "artifact.vouch.allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Claude"
+          }
+        }
+      }
+    },
+    "artifact.vouch.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Could Not Be Allowed"
+          }
+        }
+      }
+    },
     "app.link.failed": {
       "extractionState": "manual",
       "localizations": {

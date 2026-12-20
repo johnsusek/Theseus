@@ -19,8 +19,8 @@ extension ExtensionPage {
   /// Runs one tool, first waiting for a build an edit just started. When that build failed the tool still runs on the build before,
   /// which the user cannot see under the errors, and its reply starts with the compiler's errors and says so.
   func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
-    // A shared app's views are written by someone else, so what they show never reaches Claude as page text or pictures.
-    guard !loader.isShared(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(loaded.id).") }
+    // Only an app the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
+    guard loader.isVouched(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(loaded.id).") }
 
     return try await loader.withSettled(loaded) { errors in
       var result = try await perform(tool, input)

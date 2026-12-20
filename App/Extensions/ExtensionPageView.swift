@@ -12,13 +12,27 @@ final class ExtensionPageView: NSView, NSMenuItemValidation {
     case stopped(title: String, detail: String)
     /// A native artifact crashed the runner, and the notice offers to restart it.
     case crashed(detail: String)
-    /// The approval page of an artifact whose manifest Theseus did not write: a line per capability, then why it asks.
-    case approval(name: String, lines: [String], reason: String, folder: String, manifestHash: String?)
+    /// The approval page of an artifact the user has not approved: a line per capability, then why it asks. `vouch` is how the
+    /// checkbox that lets Claude read and control the artifact starts, nil for an app that can never be vouched for.
+    case approval(name: String, lines: [String], reason: String, folder: String, manifestHash: String?, vouch: Bool?)
   }
 
   var status = Status.building {
     didSet { if status != oldValue { showStatus() } }
   }
+  /// Shows the bar that says the sources changed outside Claude, with the button that vouches for them again.
+  var vouchIsStale = false {
+    didSet {
+      guard vouchIsStale != oldValue else { return }
+
+      vouchBar.isHidden = !vouchIsStale
+      remoteAtTop.isActive = !vouchIsStale
+      remoteBelowBar.isActive = vouchIsStale
+    }
+  }
+  var onVouch: () -> Void = {}
+  /// Whether the approval page's checkbox lets Claude read and control the artifact.
+  var vouchChecked: Bool { notice.vouchChecked }
   /// Opens a source file at a line of a compiler error.
   var onOpen: (URL, Int?) -> Void = { _, _ in }
   var onRestart: () -> Void = {}
@@ -85,11 +99,37 @@ final class ExtensionPageView: NSView, NSMenuItemValidation {
   /// Shown under the spinner while the shared module cache is empty, since that first compile takes about 20 seconds.
   private let firstBuild = NSTextField(labelWithString: String(localized: .extensionFirstBuild))
   private let notice = ExtensionNotice()
+  private let vouchBar: NSStackView
+  private let remoteAtTop: NSLayoutConstraint
+  private let remoteBelowBar: NSLayoutConstraint
 
   init(identifier: String, remote: NSView) {
     self.remote = remote
+
+    let staleLabel = NSTextField(labelWithString: String(localized: .artifactVouchStale))
+    let allow = NSButton(title: String(localized: .artifactVouchAllow), target: nil, action: nil)
+    let row = NSStackView(views: [staleLabel, allow])
+    let separator = NSBox()
+
+    staleLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    staleLabel.lineBreakMode = .byTruncatingTail
+    staleLabel.toolTip = staleLabel.stringValue
+    staleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    staleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    allow.controlSize = .small
+    row.edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
+    separator.boxType = .separator
+    vouchBar = NSStackView(views: [row, separator])
+    vouchBar.orientation = .vertical
+    vouchBar.alignment = .width
+    vouchBar.spacing = 0
+    vouchBar.isHidden = true
+    remoteAtTop = remote.topAnchor.constraint(equalTo: vouchBar.topAnchor)
+    remoteBelowBar = remote.topAnchor.constraint(equalTo: vouchBar.bottomAnchor)
     super.init(frame: .zero)
 
+    allow.target = self
+    allow.action = #selector(vouchClicked)
     spinner.style = .spinning
     spinner.controlSize = .small
     spinner.isDisplayedWhenStopped = false
@@ -97,16 +137,18 @@ final class ExtensionPageView: NSView, NSMenuItemValidation {
     firstBuild.textColor = .secondaryLabelColor
     firstBuild.isHidden = true
 
-    for view in [remote, spinner, firstBuild, notice] {
+    for view in [vouchBar, remote, spinner, firstBuild, notice] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
 
-    // The remote view asks for its content's size and hugs it, which would resize the Viewer, so the tab sets the size.
-    let fill = [remote.widthAnchor.constraint(equalTo: widthAnchor), remote.heightAnchor.constraint(equalTo: heightAnchor)]
+    // The remote view asks for its content's size and hugs it, which would resize the Viewer, so the tab sets the size. It starts
+    // below the vouch bar while that shows.
+    let fill = [remote.widthAnchor.constraint(equalTo: widthAnchor), remote.bottomAnchor.constraint(equalTo: bottomAnchor), remoteAtTop]
 
     NSLayoutConstraint.activate(fill + [
-      remote.leadingAnchor.constraint(equalTo: leadingAnchor), remote.topAnchor.constraint(equalTo: topAnchor),
+      vouchBar.leadingAnchor.constraint(equalTo: leadingAnchor), vouchBar.trailingAnchor.constraint(equalTo: trailingAnchor), vouchBar.topAnchor.constraint(equalTo: topAnchor),
+      remote.leadingAnchor.constraint(equalTo: leadingAnchor),
       spinner.centerXAnchor.constraint(equalTo: centerXAnchor), spinner.centerYAnchor.constraint(equalTo: centerYAnchor),
       firstBuild.centerXAnchor.constraint(equalTo: centerXAnchor), firstBuild.topAnchor.constraint(equalTo: spinner.bottomAnchor, constant: 8),
       notice.leadingAnchor.constraint(equalTo: leadingAnchor), notice.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -200,11 +242,13 @@ final class ExtensionPageView: NSView, NSMenuItemValidation {
     case .crashed(let detail):
       spinner.stopAnimation(nil)
       notice.show(title: String(localized: .extensionStateCrashed), detail: detail, restartable: true)
-    case .approval(let name, let lines, let reason, let folder, let manifestHash):
+    case .approval(let name, let lines, let reason, let folder, let manifestHash, let vouch):
       spinner.stopAnimation(nil)
-      notice.showApproval(name: name, lines: lines, reason: reason, folder: folder, canOpen: manifestHash != nil, canCancel: onCancel != nil)
+      notice.showApproval(name: name, lines: lines, reason: reason, folder: folder, canOpen: manifestHash != nil, canCancel: onCancel != nil, vouch: manifestHash == nil ? nil : vouch)
     }
   }
+
+  @objc private func vouchClicked() { onVouch() }
 
   private static func moduleCacheEmpty() -> Bool {
     do {

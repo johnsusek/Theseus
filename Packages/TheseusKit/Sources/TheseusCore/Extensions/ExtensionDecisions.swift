@@ -16,7 +16,7 @@ public final class ExtensionDecisions {
 
   /// Reads the manifest on every call, so one changed outside Theseus takes effect at once.
   public func approval(of folder: URL) -> ExtensionApproval {
-    if let crashed = pendingStops[folder.standardizedFileURL.path] { return crashed ? .crashed : .off }
+    if let crashed = pendingStops[ExtensionRegistry.key(for: folder)] { return crashed ? .crashed : .off }
 
     if readFailed { return .off }
 
@@ -29,7 +29,7 @@ public final class ExtensionDecisions {
   }
 
   public func approval(of folder: URL, manifest: Data) -> ExtensionApproval {
-    if let crashed = pendingStops[folder.standardizedFileURL.path] { return crashed ? .crashed : .off }
+    if let crashed = pendingStops[ExtensionRegistry.key(for: folder)] { return crashed ? .crashed : .off }
     if readFailed { return .off }
 
     return registry.approval(of: folder, manifest: manifest, library: store.folder)

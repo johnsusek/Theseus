@@ -230,10 +230,10 @@ extension ExtensionLoader {
     return Data("null".utf8)
   }
 
-  /// A local app opens links without a question. A shared app's link shows its full address first, since the address can carry
-  /// anything the app read.
+  /// An app the user vouched for opens links without a question. Any other app's link shows its full address first, since the address
+  /// can carry anything the app read.
   private func mayOpen(_ url: URL, for loaded: LoadedExtension, in window: ProjectWindowController) async throws -> Bool {
-    guard isShared(loaded.folder) else { return true }
+    guard !isVouched(loaded.folder) else { return true }
     guard let sheetWindow = window.window else { throw ToolFailure("The artifact's window has closed.") }
     guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
 

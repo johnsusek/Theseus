@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// The JSON data files at the top of an artifact's folder as the runner mirrors them. One per artifact, shared by its contexts in every
-/// window. Edits go to Theseus, which checks and writes them.
+/// The data files in the `data` subfolder of an artifact's folder as the runner mirrors them. One per artifact, shared by its contexts in
+/// every window. Edits go to Theseus, which checks and writes them.
 @_spi(Host)
 @MainActor @Observable
 public final class ExtensionData {
