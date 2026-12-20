@@ -1,0 +1,83 @@
+import ClaudeEngine
+import ClaudeWorkspace
+import Foundation
+import TheseusCore
+
+/// A row of a config pane's table: what its columns show, the file it opens, and the text under the table.
+struct ConfigRow: Equatable, Sendable {
+  let id: String
+  let name: String
+  /// Where the item applies, a memory's type, or a server's status.
+  let kind: String
+  /// Nil for an item every project shares.
+  let project: URL?
+  let detail: String
+  /// The last column: a version or a tool count, unless `date` fills it.
+  var note = ""
+  var date: Date?
+  /// What a double-click opens, and what shows under the table unless `text` does.
+  let file: URL?
+  /// Shown under the table in place of the file, for an MCP server, whose file holds much else.
+  var text: String?
+
+  var projectName: String { project?.lastPathComponent ?? String(localized: .projectsConfigAllProjects) }
+
+  /// Every item of `section` at user scope and in those of `projects` whose folder exists, read from disk. `transcripts` is the CLI's
+  /// folder of per-project folders, which hold the memories; `reports` is what running conversations report about their MCP servers,
+  /// by project path.
+  static func read(_ section: ProjectsSection, projects: [URL], transcripts: URL, reports: [String: [McpServerStatus]]) -> [ConfigRow] {
+    let config = Workspace.configDirectory
+    let projects = projects.filter { FileManager.default.fileExists(atPath: $0.path) }
+
+    switch section {
+    case .skills:
+      return ClaudeConfig.skills(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url) }
+    case .memories:
+      return projects.flatMap { project in
+        Memory.all(in: Memory.folder(of: project, in: transcripts)).map { ConfigRow(id: $0.url.path, name: $0.name, kind: $0.typeTitle, project: project, detail: $0.summary, date: $0.modified, file: $0.url) }
+      }
+    case .instructions:
+      let managed = URL(filePath: "/Library/Application Support/ClaudeCode", directoryHint: .isDirectory)
+      return ClaudeConfig.instructions(config: config, managed: managed, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: ($0.url.path as NSString).abbreviatingWithTildeInPath, date: $0.modified, file: $0.url) }
+    case .plugins:
+      return ClaudeConfig.plugins(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, note: $0.version, file: $0.file) }
+    case .mcpServers:
+      return ClaudeConfig.servers(state: WorkspaceTrust.configURL, projects: projects).map { server in
+        let status = server.status(in: reports)
+        var text = server.definition
+
+        if let tools = status?.tools, !tools.isEmpty { text += "\n\n" + String(localized: .projectsConfigTools(names: tools.map(\.name).formatted(.list(type: .and)))) }
+
+        if let error = status?.error { text += "\n\n" + error }
+
+        return ConfigRow(id: server.id, name: server.name, kind: status.map { statusTitle($0.status) } ?? "", project: server.project, detail: server.launch, note: status.map { ($0.tools?.count ?? 0).formatted() } ?? "", file: server.file, text: text)
+      }
+    case .bookmarks, .search, .artifacts, .servers, .triggers, .doctor:
+      return []
+    }
+  }
+
+  /// connected, failed, needs-auth, pending or disabled; any other status shows as the CLI wrote it.
+  private static func statusTitle(_ status: String) -> String {
+    switch status {
+    case "connected": String(localized: .projectsConfigStatusConnected)
+    case "failed": String(localized: .projectsConfigStatusFailed)
+    case "needs-auth": String(localized: .projectsConfigStatusNeedsAuth)
+    case "pending": String(localized: .projectsConfigStatusPending)
+    case "disabled": String(localized: .projectsConfigStatusDisabled)
+    default: status
+    }
+  }
+}
+
+extension ClaudeConfig.Scope {
+  var title: String {
+    switch self {
+    case .user: String(localized: .projectsConfigScopeUser)
+    case .claudeAI: String(localized: .projectsConfigScopeClaudeAI)
+    case .managed: String(localized: .projectsConfigScopeManaged)
+    case .project: String(localized: .projectsConfigScopeProject)
+    case .local: String(localized: .projectsConfigScopeLocal)
+    }
+  }
+}

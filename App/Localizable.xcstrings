@@ -67,6 +67,130 @@
         }
       }
     },
+    "projects.config.column.name": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Name" } } }
+    },
+    "projects.config.column.scope": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Scope" } } }
+    },
+    "projects.config.column.type": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Type" } } }
+    },
+    "projects.config.column.description": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Description" } } }
+    },
+    "projects.config.column.path": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Path" } } }
+    },
+    "projects.config.column.command": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Command" } } }
+    },
+    "projects.config.column.version": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Version" } } }
+    },
+    "projects.config.column.tools": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Tools" } } }
+    },
+    "projects.config.noFile": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No File Selected" } } }
+    },
+    "projects.config.allProjects": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All Projects" } } }
+    },
+    "projects.config.empty.skills": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Skills" } } }
+    },
+    "projects.config.empty.memories": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Memories" } } }
+    },
+    "projects.config.empty.instructions": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Instructions" } } }
+    },
+    "projects.config.empty.plugins": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Plugins" } } }
+    },
+    "projects.config.empty.mcpServers": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No MCP Servers" } } }
+    },
+    "projects.config.count.skills": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld skill" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld skills" } } } } } }
+    },
+    "projects.config.count.memories": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld memory" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld memories" } } } } } }
+    },
+    "projects.config.count.instructions": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld instruction file" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld instruction files" } } } } } }
+    },
+    "projects.config.count.plugins": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld plugin" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld plugins" } } } } } }
+    },
+    "projects.config.count.mcpServers": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld MCP server" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld MCP servers" } } } } } }
+    },
+    "projects.config.scope.user": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "User" } } }
+    },
+    "projects.config.scope.claudeAI": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "claude.ai" } } }
+    },
+    "projects.config.scope.managed": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Managed" } } }
+    },
+    "projects.config.scope.project": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Project" } } }
+    },
+    "projects.config.scope.local": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Local" } } }
+    },
+    "projects.config.status.connected": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Connected" } } }
+    },
+    "projects.config.status.failed": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Failed" } } }
+    },
+    "projects.config.status.needsAuth": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Needs Auth" } } }
+    },
+    "projects.config.status.pending": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Pending" } } }
+    },
+    "projects.config.status.disabled": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Disabled" } } }
+    },
+    "projects.config.tools": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Tools: %(names)@" } } }
+    },
     "projects.column.activity": {
       "extractionState": "manual",
       "localizations": {
