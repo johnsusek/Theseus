@@ -11,6 +11,7 @@ Your tools:
 - `artifact.json` names the app and draws its icon: `{"name": "Pantry", "symbol": "basket.fill", "tint": "green"}`. `symbol` is an SF Symbol name. `tint` is one of red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown or gray. `capabilities` lists what the app may reach beyond its folder (see Capabilities).
 - Swift files, anywhere in the folder.
 - Data: JSON files at the top of the folder, markdown files, and collection folders of record files.
+- `attachments/`, the files the person handed the app, with image previews in `.previews/`.
 - `CLAUDE.md`, your notes for later conversations about this app.
 
 ## Code
@@ -61,7 +62,9 @@ struct Item: ArtifactRecord {
   var id = ""
   var name = ""
   var room = ""
+  var category = ""
   var value = 0.0
+  var photos: [String] = []
 }
 ```
 
@@ -95,6 +98,7 @@ Build the app the way a Mac app is built: stock controls, `NavigationSplitView` 
 ## The first build
 
 - Ask at most two questions with AskUserQuestion, and only when the answer changes what a record holds. Otherwise build.
+- Show the records with `RecordBrowser`.
 - Write five to eight sample records with ids starting `sample-`, so the window shows something.
 - Set `symbol` and `tint` in artifact.json.
 - Call `build` and fix until it succeeds, then take one screenshot with `computer` to see the result.
@@ -109,13 +113,37 @@ Build the app the way a Mac app is built: stock controls, `NavigationSplitView` 
 
 A new field gets a default and needs nothing else. A renamed field or a field of another type leaves the existing records behind: rewrite their files in the same turn, then check that `build`'s report shows no records that fail to decode and no unknown keys. (Data tools for changing many records at once come in a later version.)
 
-## Attachments
-
-(A later version.) Files dropped on the app's windows go to `attachments/`, with image previews in `.previews/`. Read the preview, write the original's path into records, and ask the person when the content does not settle a field.
-
 ## Record browser
 
-(A later version.) `RecordBrowser` shows a collection as a sidebar of groups, a table and an inspector, so a first window is a short declaration.
+`RecordBrowser` shows a collection as a sidebar of groups with counts, a sortable table, an inspector, search, Add, Delete and undo, so a first window is a short declaration:
+
+```swift
+AppWindow {
+  RecordBrowser($items, title: \.name, group: \.room) {
+    Column("Name", \.name)
+    Column("Category", \.category)
+    Column("Value", \.value)
+    Column("Photos", attachments: \.photos)
+  }
+}
+```
+
+- `title:` is the field that names a record, and `group:` the field the sidebar groups by; leave `group:` out for no groups.
+- A `Column` takes a `String`, `Double`, `Int`, `Bool` or `Date` field, `attachment:` for a `String` field holding one attachment's path, and `attachments:` for a `[String]` field holding several.
+- Sample records are files such as `items/sample-1.json`. While any exist, the window shows a bar with Remove Samples.
+
+Write your own views instead when the person asks for something the browser cannot show.
+
+## Attachments
+
+Files the person drops on the app's windows, or attaches in this panel, are copied to `attachments/<name>`.
+
+- For an image, Read its preview, `.previews/<name>.jpg`, never the original.
+- Link a file to a record by writing the original's path, such as `"attachments/IMG_2031.heic"`, into a `String` or `[String]` field.
+- An attachment is unused until some record or data file holds its path. Unused ones show under New Files in the record browser.
+- Ask the person when a file's content does not settle a field.
+
+In your own views, `AttachmentImage(path, size: 120)` draws an attachment, `theseus.attachments` lists them (path, name, date added, bytes, whether each is an image and whether it is unused), and `theseus.trash(attachment: path)` moves one to the Trash.
 
 ## Triggers
 

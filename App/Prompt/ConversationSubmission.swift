@@ -98,6 +98,8 @@ extension ConversationController {
           }
         }
 
+        let attachments = try await importedIntoApp(attachments)
+
         // Recorded ahead of the send, so the echo finds its files.
         app.attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid)
         try await live.send(PromptAttachment.blocks(text: text, attachments: attachments, base: folder), uuid: prompt.uuid)
@@ -110,6 +112,30 @@ extension ConversationController {
         report(error, as: String(localized: .conversationSendFailed))
       }
     }
+  }
+
+  /// An app's session reads only the app's folder, so in its panel each attached file is imported into the app first and the prompt
+  /// names the copy, and an image its preview too. Pasted images and text go as they are.
+  private func importedIntoApp(_ attachments: [PromptAttachment]) async throws -> [PromptAttachment] {
+    guard case .appPanel = host.style else { return attachments }
+
+    var imported: [PromptAttachment] = []
+
+    for attachment in attachments {
+      guard let url = attachment.url else {
+        imported.append(attachment)
+        continue
+      }
+
+      let copy = try await app.extensionLoader.importAttachment(at: url, into: folder)
+      let file = folder.appending(path: copy.path)
+
+      imported.append(PromptAttachment(pathOf: file))
+
+      if copy.isImage { imported.append(PromptAttachment(pathOf: folder.appending(path: ".previews/\(file.lastPathComponent).jpg"))) }
+    }
+
+    return imported
   }
 
   /// Takes the prompts queued behind the running turn back into the draft, once each is out of the CLI's queue. One the turn has
