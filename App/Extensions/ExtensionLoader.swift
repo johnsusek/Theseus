@@ -79,7 +79,10 @@ final class ExtensionLoader {
 
   /// Whether a project window shows the artifact in `folder`: one inside the project, or one in the library.
   static func isInScope(_ folder: URL, project: URL) -> Bool {
-    LocalArtifacts.isInLibrary(folder) || folder.standardizedFileURL.path.hasPrefix(project.standardizedFileURL.path + "/")
+    let folderPath = folder.standardizedFileURL.path
+    let projectPath = project.standardizedFileURL.path
+    let descendantPrefix = projectPath.hasSuffix("/") ? projectPath : projectPath + "/"
+    return LocalArtifacts.isInLibrary(folder) || folderPath == projectPath || folderPath.hasPrefix(descendantPrefix)
   }
 
   func approval(of folder: URL) -> ExtensionApproval { decisions.approval(of: folder) }
