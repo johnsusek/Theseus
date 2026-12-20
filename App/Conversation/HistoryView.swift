@@ -100,7 +100,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   @objc private func menuClosed(_ notification: Notification) {
     openMenus = max(openMenus - 1, 0)
 
-    if openMenus == 0 { show(all) }
+    if openMenus == 0, clock != nil { show(all) }
   }
 
   @available(*, unavailable)
@@ -118,12 +118,30 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   }
 
   /// Reloads the rows when the days or their sessions changed, keeping the selection, and otherwise updates the cells on screen.
-  /// Relative times and day groups move with the clock, so the list refreshes every 30 seconds while it is in a window.
+  /// Relative times and day groups move with the clock, so the list refreshes every 30 seconds while it is on screen.
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
+    updateClock()
+  }
+
+  override func viewDidHide() {
+    super.viewDidHide()
+    updateClock()
+  }
+
+  override func viewDidUnhide() {
+    super.viewDidUnhide()
+    updateClock()
+  }
+
+  /// A hidden list lets go of its sessions; showing it again passes them to `show` anew.
+  private func updateClock() {
     clock?.invalidate()
     clock = nil
-    guard window != nil else { return }
+    guard window != nil, !isHiddenOrHasHiddenAncestor else {
+      all = []
+      return
+    }
 
     clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self.map { $0.show($0.all) } } }
   }
