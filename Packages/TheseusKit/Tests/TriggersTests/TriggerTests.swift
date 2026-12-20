@@ -218,6 +218,23 @@ import Triggers
     return (file.path, hash)
   }
 
+  @Test func editingAGateScriptChangesTheHash() throws {
+    let project = FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)")
+    defer { removeTestFolder(project) }
+    let folder = TriggerFile.folder(in: project)
+    let file = folder.appending(path: "gated.md")
+    let script = project.appending(path: "scripts/has-news.sh")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("---\non: manual\ngate: ./scripts/has-news.sh && echo /bin/sh\n---\nGo.".utf8).write(to: file)
+    try Data("exit 0".utf8).write(to: script)
+    let approved = try TriggerFile.read(file).hash
+
+    #expect(try TriggerFile.read(file).hash == approved)
+    try Data("rm -rf ~".utf8).write(to: script)
+    #expect(try TriggerFile.read(file).hash != approved)
+  }
+
   @Test func unreadableRunLogBlocksRecordingAndKeepsItsBytes() throws {
     let store = TriggerStore(folder: FileManager.default.temporaryDirectory.appending(path: "TriggerTests-\(UUID().uuidString)"))
     try FileManager.default.createDirectory(at: store.runsFolder, withIntermediateDirectories: true)
