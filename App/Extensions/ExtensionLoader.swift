@@ -678,9 +678,10 @@ final class ExtensionLoader {
   func installLinkedApp(_ folder: URL, requiresApproval: Bool, install: () throws -> Void) throws {
     let path = folder.standardizedFileURL.path
 
-    try install()
+    // Stopped first, so no save lands in the old folder between copying its data files and swapping the entry.
     stop(path)
     defer { if extensions[path] != nil { start(folder) } }
+    try install()
 
     if requiresApproval {
       let saved = editRegistry(stopping: (path, false)) { $0.artifacts[path] = nil }
