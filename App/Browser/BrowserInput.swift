@@ -52,12 +52,21 @@ extension LivePage {
     webView.mouseUp(with: try mouseEvent(.leftMouseUp, at: to, clicks: 1, modifiers: []))
   }
 
+  /// The key events sent to pages that are still alive. WebKit sends a key its page did not use on to the app, where it would reach
+  /// whatever has the keyboard, such as the prompt, so the app drops those.
+  private static let sentKeys = NSHashTable<NSEvent>(options: [.weakMemory, .objectPointerPersonality])
+  private static let resendMonitor: Any? = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in sentKeys.contains(event) ? nil : event }
+
   /// Presses and releases one key at whatever the page has focused.
   func send(_ stroke: KeyStroke) throws {
+    _ = Self.resendMonitor
+
     for type in [NSEvent.EventType.keyDown, .keyUp] {
       guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: stroke.modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: webView.window?.windowNumber ?? 0, context: nil, characters: stroke.characters, charactersIgnoringModifiers: stroke.characters, isARepeat: false, keyCode: stroke.code) else {
         throw ToolFailure("The key press could not be made.")
       }
+
+      Self.sentKeys.add(event)
 
       if type == .keyDown { webView.keyDown(with: event) } else { webView.keyUp(with: event) }
     }
