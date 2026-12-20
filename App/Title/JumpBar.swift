@@ -46,6 +46,7 @@ class JumpBar: NSSplitViewItemAccessoryViewController {
       (segment.cell as? NSPopUpButtonCell)?.menuItem = item
     }
 
+    spaceChevrons()
   }
 
   private func rebuild(count: Int) {
@@ -66,9 +67,6 @@ class JumpBar: NSSplitViewItemAccessoryViewController {
       segment.widthAnchor.constraint(lessThanOrEqualToConstant: Self.maxWidth).isActive = true
       NotificationCenter.default.addObserver(self, selector: #selector(willPopUp(_:)), name: NSPopUpButton.willPopUpNotification, object: segment)
       NotificationCenter.default.addObserver(self, selector: #selector(menuClosed(_:)), name: NSMenu.didEndTrackingNotification, object: segment.menu)
-      // The bar may not lay out again when only a segment's width changes, as when it was hidden while its labels changed.
-      segment.postsFrameChangedNotifications = true
-      NotificationCenter.default.addObserver(self, selector: #selector(segmentResized), name: NSView.frameDidChangeNotification, object: segment)
       segment.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: ["index": segments.count]))
       segments.append(segment)
       let chevron = NSImageView(image: NSImage(systemSymbolName: "chevron.compact.right", accessibilityDescription: nil) ?? NSImage())
@@ -94,36 +92,32 @@ class JumpBar: NSSplitViewItemAccessoryViewController {
   }
 
   /// Pulls each chevron left into the arrow space of the segment before it, so the gap from that name to the chevron matches the
-  /// gap from the chevron to the next name.
-  override func viewDidLayout() {
-    super.viewDidLayout()
-    spaceChevrons()
-  }
-
-  @objc private func segmentResized() { spaceChevrons() }
-
+  /// gap from the chevron to the next name. Measured at each segment's natural size, never its laid-out frame: a compressed
+  /// segment's width depends on this spacing, so measuring the frame loops layout until AppKit raises.
   private func spaceChevrons() {
-    let scale = view.window?.backingScaleFactor ?? 2
+    let scale = view.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+    let natural = { (segment: NSPopUpButton) in
+      NSRect(origin: .zero, size: segment.frame(forAlignmentRect: NSRect(x: 0, y: 0, width: min(segment.intrinsicContentSize.width, Self.maxWidth), height: segment.intrinsicContentSize.height)).size)
+    }
 
     for index in segments.indices.dropLast() {
       let before = segments[index], after = segments[index + 1], chevron = chevrons[index]
-      guard before.bounds.width > 0, after.bounds.width > 0, let beforeCell = before.cell as? NSPopUpButtonCell, let afterCell = after.cell as? NSPopUpButtonCell, let font = before.font else { continue }
+      guard let beforeCell = before.cell as? NSPopUpButtonCell, let afterCell = after.cell as? NSPopUpButtonCell, let font = before.font else { continue }
 
+      let beforeBounds = natural(before), afterBounds = natural(after)
       // Glyph ink, not advance widths, so the side bearings of the last and first letters don't skew the gaps.
       let ink = { (title: String?) in (title ?? "").boundingRect(with: .zero, options: [.usesLineFragmentOrigin, .usesDeviceMetrics], attributes: [.font: font]) }
-      let textEnd = beforeCell.titleRect(forBounds: before.bounds).minX + ink(beforeCell.menuItem?.title).maxX
+      let textEnd = beforeCell.titleRect(forBounds: beforeBounds).minX + ink(beforeCell.menuItem?.title).maxX
       // The next segment starts at its icon when it has one, else at its name.
-      let start = afterCell.menuItem?.image == nil ? afterCell.titleRect(forBounds: after.bounds).minX + ink(afterCell.menuItem?.title).minX : afterCell.imageRect(forBounds: after.bounds).minX
+      let start = afterCell.menuItem?.image == nil ? afterCell.titleRect(forBounds: afterBounds).minX + ink(afterCell.menuItem?.title).minX : afterCell.imageRect(forBounds: afterBounds).minX
       // The stack spaces alignment rects, and the hover bezel fills the alignment rect. From the name before to its bezel edge,
       // and from the next segment's alignment edge to its start:
-      let arrows = before.bounds.width - before.alignmentRectInsets.right - textEnd
+      let arrows = beforeBounds.width - before.alignmentRectInsets.right - textEnd
       let lead = start - after.alignmentRectInsets.left
       // Both gaps around the chevron stay equal and wide enough that the bezel ends 3 points before the next segment's start.
-      let gap = (max(lead, (3 + arrows - chevron.bounds.width) / 2) * scale).rounded(.up) / scale
-
-      if row.customSpacing(after: before) != gap - arrows { row.setCustomSpacing(gap - arrows, after: before) }
-
-      if row.customSpacing(after: chevron) != gap - lead { row.setCustomSpacing(gap - lead, after: chevron) }
+      let gap = (max(lead, (3 + arrows - chevron.intrinsicContentSize.width) / 2) * scale).rounded(.up) / scale
+      row.setCustomSpacing(gap - arrows, after: before)
+      row.setCustomSpacing(gap - lead, after: chevron)
     }
   }
 
