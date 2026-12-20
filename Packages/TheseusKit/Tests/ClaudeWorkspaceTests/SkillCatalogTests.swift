@@ -96,4 +96,8 @@ import Testing
 
     #expect(SkillSnapshot.load(for: project, in: folder) == snapshot)
   }
+
+  @Test func projectsDifferingOnlyInPunctuationKeepSeparateSnapshots() {
+    #expect(SkillSnapshot.file(for: URL(filePath: "/tmp/my-app")) != SkillSnapshot.file(for: URL(filePath: "/tmp/my_app")))
+  }
 }

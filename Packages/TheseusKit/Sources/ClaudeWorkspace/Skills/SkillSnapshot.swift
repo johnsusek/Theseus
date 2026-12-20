@@ -1,4 +1,5 @@
 import ClaudeEngine
+import CryptoKit
 import Foundation
 
 /// What the CLI last reported about a project's skills, saved so a window with no process running still lists them.
@@ -34,10 +35,10 @@ public struct SkillSnapshot: Codable, Equatable, Sendable {
 
   public static let folder = URL.applicationSupportDirectory.appending(path: "Theseus/Skills", directoryHint: .isDirectory)
 
-  /// One file per project, named for its path as the CLI names its project folders.
+  /// One file per project, named for a hash of its path so paths that differ only in punctuation keep separate files.
   public static func file(for project: URL, in folder: URL = folder) -> URL {
-    let slug = String(project.standardizedFileURL.path.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
-    return folder.appending(path: "\(slug).json")
+    let hash = SHA256.hash(data: Data(project.standardizedFileURL.path.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+    return folder.appending(path: "\(hash).json")
   }
 
   public static func load(for project: URL, in folder: URL = folder) -> SkillSnapshot? {
