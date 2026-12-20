@@ -14,7 +14,7 @@ public actor ArtifactDiscovery {
   public func scan() -> [LocalArtifact] {
     if let snapshot, snapshot.isCurrent { return readArtifacts(in: snapshot.folders.lazy.map(\.url)) }
 
-    let found = ArtifactFolders(in: project, depth: 3)
+    let found = ArtifactFolders(in: project)
     snapshot = found
     return readArtifacts(in: found.folders.lazy.map(\.url))
   }
@@ -49,7 +49,7 @@ private struct ArtifactFolders {
 
   var isCurrent: Bool { complete && folders.allSatisfy(\.isCurrent) }
 
-  init(in root: URL, depth: Int) {
+  init(in root: URL) {
     var folders = [Folder(root)]
     var complete = true
 
@@ -71,11 +71,12 @@ private struct ArtifactFolders {
           continue
         }
 
-        let skipped = skippedFolders.contains(url.lastPathComponent)
+        if skippedFolders.contains(url.lastPathComponent) {
+          walk.skipDescendants()
+          continue
+        }
 
-        if skipped || walk.level >= depth { walk.skipDescendants() }
-
-        if !skipped { folders.append(Folder(url)) }
+        folders.append(Folder(url))
       }
     }
 
@@ -104,17 +105,17 @@ private func readArtifacts(in folders: some Sequence<URL>) -> [LocalArtifact] {
 }
 
 /// Yields when a manifest changes or a directory that could contain one moves in or out.
-public func artifactChanges(in project: URL, depth: Int = 3) -> AsyncStream<Void> {
+public func artifactChanges(in project: URL) -> AsyncStream<Void> {
   treeChanges(in: project, matching: project) { path, flags in
-    affectsArtifactDiscovery(path, flags: flags, depth: depth)
+    affectsArtifactDiscovery(path, flags: flags)
   }
 }
 
-func affectsArtifactDiscovery(_ path: Substring, flags: FSEventStreamEventFlags, depth: Int) -> Bool {
+func affectsArtifactDiscovery(_ path: Substring, flags: FSEventStreamEventFlags) -> Bool {
   let components = path.split(separator: "/")
   let isManifest = components.last?.caseInsensitiveCompare(LocalArtifact.manifestFilename) == .orderedSame
   let folders = isManifest ? components.dropLast() : components[...]
-  guard folders.count <= depth, folders.allSatisfy({ !$0.hasPrefix(".") && !skippedFolders.contains(String($0)) }) else { return false }
+  guard folders.allSatisfy({ !$0.hasPrefix(".") && !skippedFolders.contains(String($0)) }) else { return false }
 
   if isManifest { return true }
 

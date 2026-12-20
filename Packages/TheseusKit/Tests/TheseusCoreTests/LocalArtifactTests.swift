@@ -200,27 +200,28 @@ import Testing
     let fileEdit = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsFile | kFSEventStreamEventFlagItemModified)
     let directoryMove = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir | kFSEventStreamEventFlagItemRenamed)
 
-    #expect(affectsArtifactDiscovery("artifact.json", flags: fileEdit, depth: 3))
-    #expect(affectsArtifactDiscovery("a/b/c/artifact.json", flags: fileEdit, depth: 3))
-    #expect(affectsArtifactDiscovery("a/b/c", flags: directoryMove, depth: 3))
-    #expect(!affectsArtifactDiscovery("a/b/c/d/artifact.json", flags: fileEdit, depth: 3))
-    #expect(!affectsArtifactDiscovery(".claude/triggers/report.md", flags: fileEdit, depth: 3))
-    #expect(!affectsArtifactDiscovery("node_modules/a", flags: directoryMove, depth: 3))
-    #expect(!affectsArtifactDiscovery("a/index.html", flags: fileEdit, depth: 3))
+    #expect(affectsArtifactDiscovery("artifact.json", flags: fileEdit))
+    #expect(affectsArtifactDiscovery("a/b/c/artifact.json", flags: fileEdit))
+    #expect(affectsArtifactDiscovery("a/b/c", flags: directoryMove))
+    #expect(affectsArtifactDiscovery("a/b/c/d/artifact.json", flags: fileEdit))
+    #expect(affectsArtifactDiscovery("a/b/c/d", flags: directoryMove))
+    #expect(!affectsArtifactDiscovery(".claude/triggers/report.md", flags: fileEdit))
+    #expect(!affectsArtifactDiscovery("node_modules/a", flags: directoryMove))
+    #expect(!affectsArtifactDiscovery("a/index.html", flags: fileEdit))
   }
 
   @Test func findsManifestsBelowRootsButNotInHiddenOrDependencyFolders() async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "FindArtifacts-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
 
-    for (path, name) in [("", "Root"), ("a/b", "Nested"), ("node_modules/x", "Dependency"), (".hidden", "Hidden"), ("a/b/c/d", "Too deep")] {
+    for (path, name) in [("", "Root"), ("a/b", "Nested"), ("node_modules/x", "Dependency"), (".hidden", "Hidden"), ("a/b/c/d", "Deep")] {
       let folder = root.appending(path: path, directoryHint: .isDirectory)
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       try Data("{\"name\":\"\(name)\"}".utf8).write(to: folder.appending(path: "artifact.json"))
     }
 
     let found = await ArtifactDiscovery(project: root).scan()
-    #expect(found.map(\.manifest.name) == ["Nested", "Root"])
+    #expect(found.map(\.manifest.name) == ["Deep", "Nested", "Root"])
     #expect(artifacts(found, matching: "nest").map(\.manifest.name) == ["Nested"])
   }
 
