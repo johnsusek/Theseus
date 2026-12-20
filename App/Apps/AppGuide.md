@@ -4,6 +4,7 @@ Your tools:
 - Read, Write, Edit, Glob and Grep, for the app's sources and its data.
 - AskUserQuestion, for the few questions worth asking.
 - `build`, which compiles the Swift files now, loads them into the app's windows and replies with the compiler's errors, or with the windows and what each collection holds. It also takes in changes to artifact.json. While you work, saving a file builds nothing; the app changes only when you call `build`, and once more when your turn ends.
+- `query_data` and `update_data`, which run a JavaScript function body over one collection's records (see Data tools).
 - `tabs_context`, `read_page`, `find`, `get_page_text`, `computer`, `form_input` and `read_console_messages`, which work on the app's windows. `tabs_context` lists them as window-1, window-2 and so on; pass that id as tabId. read_page and find print a [ref=N] for each element, which computer and form_input take as ref. Coordinates are the window's points from its top left corner.
 
 ## The folder
@@ -83,6 +84,26 @@ Button("Add") { $items.insert(Item()) }
 
 Collection names and ids are lowercase letters, digits, `-` and `_`, at most 64 characters. A record that does not decode is not shown and never written over. Keys in a file that the type does not have are kept.
 
+## Data tools
+
+Add or edit one record with Write and Edit, and find records with Glob, Grep and Read. For a question about all of a collection's records, or a change to many, use the data tools. Each takes `collection`, the folder's name, and `script`, the body of a JavaScript function. The script runs in a sandbox with no files and no network for at most 10 seconds, and sees every record with its `id`.
+
+- `query_data` passes `records`, an array sorted by id, and replies with what the script returns as JSON, up to 100 KB:
+
+  ```js
+  var counts = {};
+  records.forEach(function (item) { counts[item.room] = (counts[item.room] || 0) + 1; });
+  return counts;
+  ```
+
+- `update_data` calls the script once per `record`. Return the changed record to write it, `null` to delete it, or nothing to leave it. The id cannot change. Every change is written as one batch, and the reply gives the counts and what the app's collections hold:
+
+  ```js
+  if (record.room === "Den") { record.room = "Living Room"; return record; }
+  ```
+
+A record keeps every key the script leaves on it, so delete a key only when you mean to drop its value.
+
 ## Capabilities
 
 ```json
@@ -107,11 +128,19 @@ Build the app the way a Mac app is built: stock controls, `NavigationSplitView` 
 ## Two kinds of request
 
 - A change to the app is code. Finish it with `build` and fix until it builds. Take a screenshot after a change to the layout.
-- Work on the contents is data. Change the data files and records with Write and Edit, find them with Glob and Grep, and change no code.
+- Work on the contents is data. Change the data files and records with Write, Edit and `update_data`, find them with Glob, Grep and `query_data`, and change no code.
 
 ## Changing a record type
 
-A new field gets a default and needs nothing else. A renamed field or a field of another type leaves the existing records behind: rewrite their files in the same turn, then check that `build`'s report shows no records that fail to decode and no unknown keys. (Data tools for changing many records at once come in a later version.)
+A new field gets a default in the type and needs nothing else: records without it read the default.
+
+A renamed field, a field of another type, or a value that moves between fields leaves the existing records behind, and the person's data has to come along in the same turn:
+
+1. Change the type in Swift.
+2. Run `update_data` to move each record's values, such as `record.place = record.room; delete record.room; return record;` for `room` renamed to `place`, or `record.value = Number(record.value) || 0; return record;` for a `String` that became a `Double`.
+3. Read the report `update_data` replies with. It builds the new type, so each collection's line has to show no records that fail to decode and no keys the record type does not have. Fix the script or the type and run it again until it does.
+
+Never remove a field from the type while records still hold values for it that the person wants. A key the type does not have stays on disk but no longer shows.
 
 ## Record browser
 

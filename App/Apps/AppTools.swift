@@ -4,8 +4,8 @@ import ClaudeWorkspace
 import TheseusCore
 @_spi(Host) import TheseusExtensionKit
 
-/// The only tools an app's conversation gets: `build`, and the page tools on the app's windows, named window-1, window-2 and so on in
-/// the order the app declares them.
+/// The only tools an app's conversation gets: `build`, the data tools, and the page tools on the app's windows, named window-1,
+/// window-2 and so on in the order the app declares them.
 @MainActor
 enum AppTools {
   static let serverName = "app"
@@ -55,7 +55,7 @@ enum AppTools {
       }
     }
 
-    return HostServer(name: serverName, tools: [build, context] + page)
+    return HostServer(name: serverName, tools: [build, context] + dataTools(for: session, in: folder, app: app) + page)
   }
 
   private struct Window {
@@ -123,12 +123,11 @@ enum AppTools {
       guard errors.isEmpty else { return (notes + ["The build failed, and the build before it still runs in the app's windows:\n\(LoadedExtension.text(errors))"]).joined(separator: "\n\n") }
 
       let windows = try windows(of: folder, app: app)
-      let report = try await loader.loadReport(of: folder)
       var lines = ["Built and loaded."]
 
       lines.append(windows.isEmpty ? "It declares no window." : "Windows:\n" + windows.map { "- \($0.id): \($0.title)" }.joined(separator: "\n"))
 
-      if !report.collections.isEmpty { lines.append("Collections the windows read:\n" + report.collections.map { "- \($0.summary)" }.joined(separator: "\n")) }
+      if let report = describe(try await loader.loadReport(of: folder)) { lines.append(report) }
 
       return (notes + [lines.joined(separator: "\n")]).joined(separator: "\n\n")
     }
