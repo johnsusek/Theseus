@@ -44,12 +44,17 @@ import Testing
   @Test func aCapabilityRequiresApprovalByTheUser() {
     let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
     let manifest = Data(#"{"name": "Pantry", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)
-    var registry = ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(manifest))])
+    var registry = ExtensionRegistry(artifacts: [folder.path: .init(shared: false)])
 
     #expect(registry.approval(of: folder, manifest: manifest) == .unapproved)
 
-    registry.artifacts[folder.path]?.shared = true
+    registry.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), userConfirmed: true)
     #expect(registry.approval(of: folder, manifest: manifest) == .on)
+    #expect(!registry.isShared(folder))
+
+    var external = ExtensionRegistry()
+    external.recordApproval(of: folder, manifestHash: LocalArtifact.hash(manifest), userConfirmed: true)
+    #expect(external.isShared(folder))
   }
 
   @Test func sharedOriginFollowsTheSourceRecordInsteadOfTheLibraryFolder() throws {

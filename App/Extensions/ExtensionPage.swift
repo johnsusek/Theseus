@@ -179,7 +179,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     }
 
     do {
-      try loader.trust(loaded.folder, shared: true, expectedHash: hash)
+      try loader.trust(loaded.folder, expectedHash: hash)
     } catch is ExtensionLoader.ManifestChanged {
       view.status = approvalStatus
       return

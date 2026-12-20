@@ -584,11 +584,23 @@ final class ExtensionLoader {
   /// until the manifest changes. A capability this Theseus does not know refuses it.
   struct ManifestChanged: Error {}
 
-  func trust(_ folder: URL, shared: Bool, expectedHash: String? = nil) throws {
+  func recordLocalOrigin(_ folder: URL) throws {
+    let path = folder.standardizedFileURL.path
+    guard decisions.registry.artifacts[path]?.shared == nil else { return }
+
+    let saved = editRegistry { registry in
+      if registry.artifacts[path]?.shared == nil {
+        registry.artifacts[path, default: .init()].shared = false
+      }
+    }
+    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
+  }
+
+  func trust(_ folder: URL, expectedHash: String? = nil) throws {
     let folder = folder.standardizedFileURL
     let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: folder))
     let hash = LocalArtifact.hash(manifest)
-    guard !shared || expectedHash == hash else { throw ManifestChanged() }
+    if let expectedHash, expectedHash != hash { throw ManifestChanged() }
 
     let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
 
@@ -597,15 +609,12 @@ final class ExtensionLoader {
       throw ToolFailure(String(localized: .artifactApprovalLinkedConversations))
     }
 
-    guard shared || grants.capabilities.isEmpty else { throw ToolFailure("An artifact that declares capabilities needs the user's approval.") }
+    guard expectedHash != nil || grants.capabilities.isEmpty else { throw ToolFailure("An artifact that declares capabilities needs the user's approval.") }
 
     // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
     pool.runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants.capabilities)
 
-    let saved = editRegistry {
-      $0.artifacts[folder.path, default: .init()].manifestHash = hash
-      $0.artifacts[folder.path]?.shared = shared ? true : nil
-    }
+    let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: hash, userConfirmed: expectedHash != nil) }
 
     guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
 

@@ -11,8 +11,7 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     public var lists: [Mount] = []
     /// The hash of the manifest Theseus wrote or the user approved. Any other manifest opens on the approval page.
     public var manifestHash: String?
-    /// The user approved the manifest on the approval page, or the app came from a link, rather than Theseus writing it. Shared apps
-    /// ask before opening links and Claude's page tools do not read them.
+    /// Whether the app came from an external author. Nil means Theseus has yet to record its origin.
     public var shared: Bool?
 
     public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, shared: Bool? = nil) {
@@ -41,6 +40,15 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 
   public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }
 
+  public mutating func recordApproval(of folder: URL, manifestHash: String, userConfirmed: Bool) {
+    let path = folder.standardizedFileURL.path
+    artifacts[path, default: Entry()].manifestHash = manifestHash
+
+    if artifacts[path]?.shared == nil {
+      artifacts[path]?.shared = userConfirmed
+    }
+  }
+
   public func isShared(_ folder: URL, library: URL = LocalArtifacts.library) -> Bool {
     if artifacts[folder.standardizedFileURL.path]?.shared == true { return true }
 
@@ -58,7 +66,7 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 
     do {
       let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
-      guard grants.unknown.isEmpty, entry.shared == true || grants.capabilities.isEmpty else { return .unapproved }
+      guard grants.unknown.isEmpty else { return .unapproved }
 
       if grants.allows(.conversations), try AppSource.read(appFolder: folder, library: library) != nil { return .unapproved }
     } catch {

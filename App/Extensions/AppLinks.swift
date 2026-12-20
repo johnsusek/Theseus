@@ -68,7 +68,7 @@ final class AppLinks {
       }
 
       if requiresApproval {
-        try loader.trust(link.folder, shared: true, expectedHash: LocalArtifact.hash(manifestData))
+        try loader.trust(link.folder, expectedHash: LocalArtifact.hash(manifestData))
         conversation.window?.makeKeyAndOrderFront(nil)
         _ = try await conversation.showNative(link.folder)
       } else {

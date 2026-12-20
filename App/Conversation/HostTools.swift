@@ -98,11 +98,15 @@ enum HostTools {
         let grants = artifact.manifest.grants
 
         if !grants.capabilities.isEmpty || !grants.unknown.isEmpty {
-          conversation.viewer.show(MountAddress(artifact: artifact.id), title: artifact.manifest.name)
-          return "App \(artifact.id) is open to its approval page. The user can review its capabilities there."
-        }
+          try loader.recordLocalOrigin(artifact.folder)
 
-        try loader.trust(artifact.folder, shared: false)
+          if loader.approval(of: artifact.folder) == .unapproved {
+            conversation.viewer.show(MountAddress(artifact: artifact.id), title: artifact.manifest.name)
+            return "App \(artifact.id) is open to its approval page. The user can review its capabilities there."
+          }
+        } else {
+          try loader.trust(artifact.folder)
+        }
 
         let (loaded, errors) = try await conversation.showNative(artifact.folder)
         guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
