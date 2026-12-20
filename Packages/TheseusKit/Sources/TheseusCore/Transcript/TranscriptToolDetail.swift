@@ -116,7 +116,7 @@ extension TranscriptBuilder {
   private func bounded(_ text: String) -> (text: String, trailer: [DetailBlock]) {
     let lines = text.components(separatedBy: "\n")
     let shown = lines.prefix(Self.mostLines).map { $0.count > 2000 ? String($0.prefix(2000)) + "\u{2026}" : $0 }
-    let trailer: [DetailBlock] = lines.count > Self.mostLines ? [.note("\((lines.count - Self.mostLines).formatted(.number.locale(locale))) more lines not shown")] : []
+    let trailer: [DetailBlock] = lines.count > Self.mostLines ? [.note(String(localized: .transcriptMoreLinesNotShown(count: (lines.count - Self.mostLines).formatted(.number.locale(locale)))))] : []
     return (shown.joined(separator: "\n"), trailer)
   }
 
@@ -129,7 +129,7 @@ extension TranscriptBuilder {
 
     if lines.count > limit, !isUnfolded { trailer.append(.more(id: "\(id)/more", hidden: lines.count - limit)) }
 
-    if lines.count > limit, isUnfolded { trailer.append(.note("\((lines.count - limit).formatted(.number.locale(locale))) more lines not shown")) }
+    if lines.count > limit, isUnfolded { trailer.append(.note(String(localized: .transcriptMoreLinesNotShown(count: (lines.count - limit).formatted(.number.locale(locale)))))) }
 
     if lines.count > Self.cappedLines, isUnfolded { trailer.append(.less(id: "\(id)/more")) }
 

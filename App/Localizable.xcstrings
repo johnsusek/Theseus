@@ -3961,6 +3961,42 @@
         }
       }
     },
+    "transcript.copyPrompt": {
+      "comment": "Context menu item on a prompt or notice in the transcript.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Prompt"
+          }
+        }
+      }
+    },
+    "transcript.elapsed": {
+      "comment": "Accessibility label of the clock that counts a running turn's time.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elapsed"
+          }
+        }
+      }
+    },
+    "transcript.missingImage": {
+      "comment": "Shown in place of a sent image whose file is gone.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing image: %(name)@"
+          }
+        }
+      }
+    },
     "transcript.editPrompt": {
       "extractionState": "manual",
       "localizations": {

@@ -133,10 +133,10 @@ public struct TranscriptRenderer {
     case .detail(let blocks):
       return detail(blocks, inset: inset)
     case .shell(let command, let output):
-      var lines = output.isEmpty ? ["No output"] : output.components(separatedBy: "\n")
+      var lines = output.isEmpty ? [String(localized: "transcript.noOutput", bundle: .module)] : output.components(separatedBy: "\n")
       let language = output.isEmpty ? nil : codeLanguage(ofOutput: output)
 
-      if lines.count > 16 { lines = lines.prefix(16) + ["\u{2026} \((lines.count - 16).formatted()) more lines"] }
+      if lines.count > 16 { lines = lines.prefix(16) + [String(format: String(localized: "transcript.moreLines", bundle: .module), (lines.count - 16).formatted())] }
 
       let commandLines = command.map { Markdown.codeLines($0, language: "bash", left: 0, right: 0, before: 0, width: columnWidth) } ?? []
       return commandLines + Markdown.codeLines(lines.joined(separator: "\n"), language: language, left: 0, right: 0, before: commandLines.isEmpty ? 0 : 6, color: .secondaryLabelColor, width: columnWidth, symbol: "apple.terminal")
@@ -357,11 +357,11 @@ public struct TranscriptRenderer {
     content.append(delta(added: row.added, removed: row.removed))
 
     // A call that did not do its work says so in its verb.
-    if row.state == .failed { content.append(TranscriptStyle.text("  Failed", color: .systemRed)) }
+    if row.state == .failed { content.append(TranscriptStyle.text("  " + String(localized: "transcript.row.failed", bundle: .module), color: .systemRed)) }
 
-    if row.state == .waiting { content.append(NSAttributedString(string: "  Needs Approval", attributes: secondary)) }
+    if row.state == .waiting { content.append(NSAttributedString(string: "  " + String(localized: "transcript.row.needsApproval", bundle: .module), attributes: secondary)) }
 
-    if row.state == .stopped { content.append(NSAttributedString(string: "  Stopped", attributes: secondary)) }
+    if row.state == .stopped { content.append(NSAttributedString(string: "  " + String(localized: "transcript.row.stopped", bundle: .module), attributes: secondary)) }
 
     if row.opens { content.append(chevron(isOpen: row.isExpanded)) }
 
@@ -400,7 +400,7 @@ public struct TranscriptRenderer {
   /// "Code review High effort, 6 findings" over the findings grouped by file. A finding is a badge, its title and a chevron, and opens to its full text.
   private func review(_ card: ReviewCard, inset: CGFloat) -> [Paragraph] {
     let font = NSFont.systemFont(ofSize: 14)
-    let header = NSMutableAttributedString(attributedString: TranscriptStyle.text("Code review", font: font))
+    let header = NSMutableAttributedString(attributedString: TranscriptStyle.text(String(localized: "transcript.codeReview", bundle: .module), font: font))
     header.append(TranscriptStyle.text(" " + card.heading, font: font, color: .secondaryLabelColor))
     var paragraphs = [line(header, indent: inset)]
     let badges = card.findings.map(badge)
@@ -457,15 +457,15 @@ public struct TranscriptRenderer {
 
     switch (finding.outcome, finding.severity) {
     case ("fixed", _):
-      text = "Fixed"
+      text = String(localized: "transcript.badge.fixed", bundle: .module)
       color = .systemGreen
     case (_, "important"):
-      text = "Important"
+      text = String(localized: "transcript.badge.important", bundle: .module)
       color = .systemOrange
     case (_, "nit"):
-      text = "Nit"
+      text = String(localized: "transcript.badge.nit", bundle: .module)
     case (_, "pre_existing"):
-      text = "Pre-existing"
+      text = String(localized: "transcript.badge.preExisting", bundle: .module)
     default:
       return nil
     }
@@ -564,9 +564,9 @@ public struct TranscriptRenderer {
       case .report(let text):
         added = Markdown.paragraphs(text, style: MarkdownStyle(font: NSFont.systemFont(ofSize: 13), color: .secondaryLabelColor, lineSpacing: 3, left: inset, right: inset, width: columnWidth))
       case .more(let id, let hidden):
-        added = [line(TranscriptStyle.text("Show \(hidden.formatted()) More Lines", font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset, toggle: id)]
+        added = [line(TranscriptStyle.text(String(format: String(localized: "transcript.showMoreLines", bundle: .module), hidden.formatted()), font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset, toggle: id)]
       case .less(let id):
-        added = [line(TranscriptStyle.text("Show Fewer Lines", font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset, toggle: id)]
+        added = [line(TranscriptStyle.text(String(localized: "transcript.showFewerLines", bundle: .module), font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset, toggle: id)]
       case .note(let text):
         added = [line(TranscriptStyle.text(text, font: TranscriptStyle.callout, color: .secondaryLabelColor), indent: inset)]
       }

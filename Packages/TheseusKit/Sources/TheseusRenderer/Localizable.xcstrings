@@ -1,6 +1,149 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "transcript.badge.fixed": {
+      "comment": "Badge on a code review finding that was fixed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed"
+          }
+        }
+      }
+    },
+    "transcript.badge.important": {
+      "comment": "Badge on an important code review finding.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Important"
+          }
+        }
+      }
+    },
+    "transcript.badge.nit": {
+      "comment": "Badge on a minor code review finding.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nit"
+          }
+        }
+      }
+    },
+    "transcript.badge.preExisting": {
+      "comment": "Badge on a code review finding the reviewed change did not introduce.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pre-existing"
+          }
+        }
+      }
+    },
+    "transcript.codeReview": {
+      "comment": "Starts a code review card's header, followed by the effort and the number of findings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code review"
+          }
+        }
+      }
+    },
+    "transcript.moreLines": {
+      "comment": "Last line of a command output cut short; the argument is a formatted number.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "… %@ more lines"
+          }
+        }
+      }
+    },
+    "transcript.noOutput": {
+      "comment": "Shown for a command that printed nothing.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No output"
+          }
+        }
+      }
+    },
+    "transcript.row.failed": {
+      "comment": "After a tool row whose call failed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed"
+          }
+        }
+      }
+    },
+    "transcript.row.needsApproval": {
+      "comment": "After a tool row whose call waits on a permission card.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs Approval"
+          }
+        }
+      }
+    },
+    "transcript.row.stopped": {
+      "comment": "After a tool row whose call was stopped.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        }
+      }
+    },
+    "transcript.showFewerLines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Fewer Lines"
+          }
+        }
+      }
+    },
+    "transcript.showMoreLines": {
+      "comment": "Unfolds a capped tool output; the argument is the formatted number of hidden lines.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %@ More Lines"
+          }
+        }
+      }
+    },
     "transcript.showLess": {
       "extractionState": "manual",
       "localizations": {

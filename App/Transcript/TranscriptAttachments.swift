@@ -100,7 +100,7 @@ final class ClockView: NSTextField {
     isBordered = false
     drawsBackground = false
     textColor = .secondaryLabelColor
-    setAccessibilityLabel("Elapsed")
+    setAccessibilityLabel(String(localized: .transcriptElapsed))
     tick()
   }
 
@@ -215,7 +215,7 @@ final class SentImageView: RoundedFrame {
 
     guard let picture = NSImage(contentsOfFile: image.path) else {
       log.error("Could not read the sent image \(image.path, privacy: .public)")
-      let label = NSTextField(labelWithString: "Missing image: \(URL(filePath: image.path).lastPathComponent)")
+      let label = NSTextField(labelWithString: String(localized: .transcriptMissingImage(name: URL(filePath: image.path).lastPathComponent)))
       label.font = TranscriptStyle.callout
       label.textColor = .systemRed
       label.frame = bounds

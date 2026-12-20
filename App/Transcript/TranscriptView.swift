@@ -843,9 +843,9 @@ final class TranscriptView: NSView {
     let element = text.element(at: offset)
 
     switch element?.kind {
-    case .prompt(let text, _, _, let sent, _): source = CopySource(title: "Copy Prompt", text: sent ?? text)
-    case .notice(_, _, let text, _) where !text.isEmpty: source = CopySource(title: "Copy Prompt", text: text)
-    case .reply(let text): source = CopySource(title: "Copy Reply", text: element?.source ?? text)
+    case .prompt(let text, _, _, let sent, _): source = CopySource(title: String(localized: .transcriptCopyPrompt), text: sent ?? text)
+    case .notice(_, _, let text, _) where !text.isEmpty: source = CopySource(title: String(localized: .transcriptCopyPrompt), text: text)
+    case .reply(let text): source = CopySource(title: String(localized: .transcriptCopyReply), text: element?.source ?? text)
     case .tool(let row):
       source = row.copy
       file = row.file

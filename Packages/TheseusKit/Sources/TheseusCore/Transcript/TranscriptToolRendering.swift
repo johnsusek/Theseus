@@ -23,7 +23,7 @@ extension TranscriptBuilder {
   func messages(id: String, text: String, handback: Handback?, context: Context) -> [(row: ToolRow, detail: [DetailBlock], name: String)] {
     if let handback {
       let task = context.agents.values.first { $0.taskId == handback.agentId }
-      let row = ToolRow(id: id, verb: "Message from subagent", target: task?.description ?? "", isExpanded: isOpen(id))
+      let row = ToolRow(id: id, verb: String(localized: .transcriptMessageFromSubagent), target: task?.description ?? "", isExpanded: isOpen(id))
       return [(row, [.report(handback.report)], "SubagentMessage")]
     }
 
@@ -128,7 +128,7 @@ extension TranscriptBuilder {
       row.verb = "Asked " + questions.map { "\u{201C}\($0.header)\u{201D}" }.joined(separator: ", ")
       row.target = ""
       row.state = .completed
-      row.note = "Replied in chat"
+      row.note = String(localized: .transcriptRepliedInChat)
       built.elements.append(TranscriptElement(id: id, kind: .tool(row)))
 
       if row.isExpanded { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail([.report(questions.map(\.text).joined(separator: "\n\n"))]), spacing: 8)) }
@@ -168,7 +168,7 @@ extension TranscriptBuilder {
     }
     let rowId = "\(id)/outcome"
     let isExpanded = isOpen(rowId, hasRows: true)
-    built.elements.append(TranscriptElement(id: rowId, kind: .group(GroupRow(id: rowId, summary: ["Code review", counts.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: " "), isExpanded: isExpanded))))
+    built.elements.append(TranscriptElement(id: rowId, kind: .group(GroupRow(id: rowId, summary: [String(localized: .transcriptCodeReview), counts.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: " "), isExpanded: isExpanded))))
 
     if isExpanded {
       var open = card
@@ -268,13 +268,13 @@ extension TranscriptBuilder {
     }
 
     if let command = input["command"]?.string, name == "Bash" || name == terminalRun {
-      row.copy = CopySource(title: "Copy Command", text: command)
+      row.copy = CopySource(title: String(localized: .transcriptCopyCommand), text: command)
       tips.append(command)
     } else if let path = toolPath(name, input: input) {
-      row.copy = CopySource(title: "Copy Path", text: path)
+      row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: path)
       tips.append(path)
     } else if name == ViewerItems.showFileToolName, let path = input["path"]?.string {
-      row.copy = CopySource(title: "Copy Path", text: path)
+      row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: path)
       row.file = path
       row.opens = false
       row.isExpanded = false

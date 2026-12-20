@@ -55,7 +55,7 @@ extension TranscriptBuilder {
           linked.insert(path)
           built.linked.append(path)
           flushImages()
-          let row = ToolRow(id: "\(turn.id)/linked:\(path)", verb: linkedVerb, target: url.lastPathComponent, opens: false, tooltip: path, copy: CopySource(title: "Copy Path", text: path), file: path)
+          let row = ToolRow(id: "\(turn.id)/linked:\(path)", verb: linkedVerb, target: url.lastPathComponent, opens: false, tooltip: path, copy: CopySource(title: String(localized: .transcriptCopyPath), text: path), file: path)
           add { built.elements.append(TranscriptElement(id: row.id, kind: .tool(row))) }
         }
       case .prompt(let blocks, let origin, let handback):

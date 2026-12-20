@@ -223,7 +223,7 @@ extension TranscriptBuilder {
     case "pr-link":
       guard let number = line["prNumber"]?.int, let repository = line["prRepository"]?.string, let link = line["prUrl"]?.string.flatMap(URL.init(string:)) else { return nil }
 
-      return ("arrow.triangle.pull", "Pull request \(repository)#\(number)", link.absoluteString, link)
+      return ("arrow.triangle.pull", String(localized: .transcriptPullRequest(reference: "\(repository)#\(number)")), link.absoluteString, link)
     case "model_fallback", "model_consent_fallback", "model_refusal_fallback":
       guard let text = line["content"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
 
@@ -511,7 +511,7 @@ extension TranscriptBuilder {
 
       built.elements.append(TranscriptElement(id: id, kind: kind, spacing: isBubble ? 22 : 18))
     case .compaction(let id, let trigger):
-      built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "arrow.down.right.and.arrow.up.left", text: trigger == "auto" ? "Conversation compacted automatically" : "Conversation compacted", source: "")))
+      built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "arrow.down.right.and.arrow.up.left", text: String(localized: trigger == "auto" ? .transcriptCompactedAutomatically : .transcriptCompacted), source: "")))
     case .limit(let id, let text):
       built.elements.append(TranscriptElement(id: id, kind: .notice(symbol: "hourglass", text: text.trimmingCharacters(in: .whitespacesAndNewlines), source: "")))
     case .notice(let id, let symbol, let text, let source, let link):
@@ -538,7 +538,7 @@ extension TranscriptBuilder {
           var row = row(id: sent.id, name: "SendUserFile", input: call.input, call: call, context: context)
           row.verb = "Sent"
           row.target = file.url.lastPathComponent
-          row.copy = CopySource(title: "Copy Path", text: sent.path)
+          row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: sent.path)
           row.file = sent.path
           row.opens = false
           row.isExpanded = false
@@ -551,7 +551,7 @@ extension TranscriptBuilder {
 
       // A finished command on its own with no description reads as a summary; its text is in the tooltip and the detail.
       if name == "Bash", row.verb == toolPhrase(for: name).past, !row.target.isEmpty {
-        row.verb = "Ran a command"
+        row.verb = String(localized: .transcriptRanACommand)
         row.target = ""
       }
 
@@ -587,7 +587,7 @@ extension TranscriptBuilder {
 
     if !calendar.isDate(startedAt, equalTo: .now, toGranularity: .year) { style = style.year() }
 
-    return [startedAt.formatted(style), turn.duration.map(durationText), wasStopped ? "Stopped" : nil].compactMap { $0 }.joined(separator: " \u{B7} ")
+    return [startedAt.formatted(style), turn.duration.map(durationText), wasStopped ? String(localized: .transcriptStopped) : nil].compactMap { $0 }.joined(separator: " \u{B7} ")
   }
 
   /// "0.4s" under ten seconds, "1m 52s" above.
