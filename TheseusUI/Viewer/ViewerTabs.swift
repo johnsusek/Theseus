@@ -8,8 +8,9 @@ package struct ViewerTabs {
   package static let homeItem = TabItem(id: homeId, title: String(localized: .Components.viewerHome), icon: .symbol("square.grid.2x2"))
 
   package var group = TabGroup()
-  /// The ids of the closed tabs, the latest last, for Reopen Closed Tab.
+  /// The ids of the closed tabs, the latest last, for Reopen Closed Tab. Each is listed once, and only the latest `closedLimit` are kept.
   package private(set) var closed: [String] = []
+  package static let closedLimit = 50
   /// The tabs that took the start page's place, where Back brings the start page back.
   package private(set) var fromHome: Set<String> = []
   /// The tab Back left for the start page, which Forward opens again.
@@ -102,8 +103,9 @@ package struct ViewerTabs {
 
     if case .release = action {} else {
       let open = Set(group.items.map(\.id))
+      let gone = before.filter { $0 != Self.homeId && !open.contains($0) }
 
-      closed += before.filter { $0 != Self.homeId && !open.contains($0) }
+      closed = Array((closed.filter { !gone.contains($0) } + gone).suffix(Self.closedLimit))
     }
 
     if group.items.isEmpty { openHome() }
