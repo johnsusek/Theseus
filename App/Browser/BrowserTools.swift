@@ -158,15 +158,18 @@ enum BrowserTools {
     return HostServer(name: serverName, instructions: instructions, tools: Tool.allCases.map { tool in
       let schema = definition(for: tool)
 
-      return hostTool(tool.rawValue, schema.description, schema.properties, optional: schema.optional, asksPermission: BrowserFileAccess.tools.contains(tool.rawValue), for: session) { call, _ in try await toolbox.run(tool.rawValue, call.arguments) }
+      return hostTool(tool.rawValue, schema.description, schema.properties, optional: schema.optional, for: session) { call, session in
+        // The CLI runs this server's calls without asking, so a call that reaches a file outside the project asks here.
+        if !BrowserFileAccess.outsideFiles(tool.rawValue, call.arguments, project: session.workingDirectory).isEmpty {
+          guard let live = session.live else { throw ToolFailure("The session has closed.") }
+
+          let request = PermissionRequest(toolName: "mcp__\(serverName)__\(tool.rawValue)", input: call.arguments, toolUseId: call.toolUseId)
+
+          if case .deny(let message, _) = await live.ask(request) { throw ToolFailure(message) }
+        }
+
+        return try await toolbox.run(tool.rawValue, call.arguments)
+      }
     })
-  }
-
-  /// The tools that can open or upload a local file ask through the CLI, and run without a prompt unless a file is outside the project.
-  static func allowsWithoutAsking(_ session: Session, _ request: PermissionRequest) -> Bool {
-    let prefix = "mcp__\(serverName)__"
-    guard request.toolName.hasPrefix(prefix) else { return false }
-
-    return BrowserFileAccess.outsideFiles(String(request.toolName.dropFirst(prefix.count)), request.input, project: session.workingDirectory).isEmpty
   }
 }

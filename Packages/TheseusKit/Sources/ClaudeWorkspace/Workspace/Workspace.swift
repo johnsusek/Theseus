@@ -42,8 +42,6 @@ public final class Workspace {
   @ObservationIgnored public var authorizeLaunch: LaunchAuthorization = { _ in }
   /// The in-process MCP servers each live session serves to its CLI.
   @ObservationIgnored public var hostServers: @MainActor (Session) -> [HostServer] = { _ in [] }
-  /// Allows a host tool's permission request without showing it, such as a call that asks only when its input reaches outside the project.
-  @ObservationIgnored public var allowsWithoutAsking: @MainActor (Session, PermissionRequest) -> Bool = { _, _ in false }
   /// Added to every session's system prompt.
   @ObservationIgnored public var appendSystemPrompt: String?
   /// Whether launches ask for a suggested next prompt after each turn. Applies from a session's next start or resume.
@@ -828,11 +826,6 @@ public final class Workspace {
     live.onExit = { [weak self] session in
       self?.stoppedSinceAgentRead.insert(session.id)
       Task { await self?.releaseHiddenHistory(session) }
-    }
-    live.allowsWithoutAsking = { [weak self, weak session] request in
-      guard let self, let session else { return false }
-
-      return allowsWithoutAsking(session, request)
     }
     return live
   }

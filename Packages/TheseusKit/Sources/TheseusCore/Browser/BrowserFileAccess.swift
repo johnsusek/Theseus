@@ -4,9 +4,6 @@ import Foundation
 /// Which local files a browser tool call would open in a page or upload to one. A page can read what it opens and send on what it is
 /// given, so a call that reaches a file outside the project goes to the user first.
 public enum BrowserFileAccess {
-  /// The browser tools whose calls can reach a local file.
-  public static let tools: Set = ["navigate", "tabs_create", "preview_start", "file_upload", "browser_batch"]
-
   /// The resolved paths outside `project` that a call of `tool` with `input` would open or upload.
   public static func outsideFiles(_ tool: String, _ input: JSONValue, project: URL) -> [String] {
     let root = project.standardizedFileURL.resolvingSymlinksInPath().path

@@ -17,6 +17,7 @@ struct BrowserFileAccessTests {
     #expect(BrowserFileAccess.outsideFiles("navigate", ["url": "index.html"], project: project).isEmpty)
     #expect(BrowserFileAccess.outsideFiles("preview_start", ["url": .string(inside)], project: project).isEmpty)
     #expect(BrowserFileAccess.outsideFiles("navigate", ["url": "~/.aws/credentials"], project: project) == [home + "/.aws/credentials"])
+    #expect(BrowserFileAccess.outsideFiles("navigate", ["url": "file:///etc/hosts"], project: project).count == 1)
     #expect(BrowserFileAccess.outsideFiles("tabs_create", ["url": .string(project.path + "/../secret.txt")], project: project).count == 1)
     #expect(BrowserFileAccess.outsideFiles("file_upload", ["paths": [.string(inside), .string(home + "/.ssh/id_rsa")]], project: project) == [home + "/.ssh/id_rsa"])
     #expect(BrowserFileAccess.outsideFiles("browser_batch", ["actions": [["name": "navigate", "input": ["url": "/etc/hosts"]]]], project: project).count == 1)
