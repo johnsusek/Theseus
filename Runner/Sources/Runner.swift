@@ -25,6 +25,8 @@ final class Runner {
 
   func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
     guard containerFolder == nil || containerFolder == folder else { throw RunnerFailure(description: "The runner already runs another artifact.") }
+    // Two loads waiting on one runner start can arrive in either order.
+    guard generation >= extensions[folder]?.generation ?? 0 else { throw RunnerFailure(description: "A newer build is already loaded.") }
 
     let fresh = containerFolder == nil
 
