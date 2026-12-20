@@ -45,6 +45,46 @@
         }
       }
     },
+    "projects.artifacts.none": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Artifact Selected" } } }
+    },
+    "projects.artifacts.appNote": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Apps Run in a Project Window" } } }
+    },
+    "projects.artifacts.open": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Open" } } }
+    },
+    "projects.artifacts.library": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All Projects" } } }
+    },
+    "projects.artifacts.column.name": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Name" } } }
+    },
+    "projects.artifacts.column.kind": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Kind" } } }
+    },
+    "projects.artifacts.kind.app": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "App" } } }
+    },
+    "projects.artifacts.kind.page": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Page" } } }
+    },
+    "projects.artifacts.count.one": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "1 artifact" } } }
+    },
+    "projects.artifacts.count.many": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(count)lld artifacts" } } }
+    },
     "projects.column.conversation": {
       "extractionState": "manual",
       "localizations": {
