@@ -70,8 +70,8 @@ enum PreviewTools {
       return HostToolResult((lines.isEmpty ? ["No servers started."] : ["serverId  name  address  state"] + lines).joined(separator: "\n") + "\n" + offered)
     case .logs:
       let server = try servers.server(try input.text("serverId"), in: conversation.folder)
-      let count = input["lines"] ?? 50
-      guard let lines = count.int, lines >= 0 else { throw ToolFailure("lines must be a nonnegative integer.") }
+      // checkCounts has turned away a count below zero.
+      guard let lines = (input["lines"] ?? 50).int else { throw ToolFailure("lines must be a nonnegative integer.") }
 
       return HostToolResult(await servers.logText(server, lines: lines, onlyErrors: input["level"]?.string == "error", search: input["search"]?.string))
     }
