@@ -88,7 +88,7 @@ extension ProjectWindowController {
       let next = schedule.next(after: .now).map { $0.formatted(date: .abbreviated, time: .shortened) } ?? String(localized: .triggerStateDone)
       when = String(localized: .triggerApproveSchedule(time: next))
     case .file(let target): when = String(localized: .triggerApproveFile(path: target.path))
-    case .manual: when = String(localized: .triggerStateManual)
+    case .manual, .attachments: when = String(localized: .triggerStateManual)
     }
 
     return [
