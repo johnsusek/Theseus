@@ -212,14 +212,17 @@ public final class ExtensionBuild {
 public final class ExtensionBuilds {
   let sdk: ExtensionSDK
   private let directory: URL
+  /// Clang modules the compiler builds from the SDK, shared by every artifact's compile.
+  let moduleCache: URL
   private var builds: [String: ExtensionBuild] = [:]
   private var generation = 0
 
   /// `directory` holds a folder of builds per artifact. What an earlier launch left there is removed, since only builds made in this
-  /// launch are ever loaded.
-  public init(sdk: ExtensionSDK, directory: URL) {
+  /// launch are ever loaded. `moduleCache` sits outside it and is kept, since building it takes the first compile several seconds.
+  public init(sdk: ExtensionSDK, directory: URL, moduleCache: URL) {
     self.sdk = sdk
     self.directory = directory
+    self.moduleCache = moduleCache
 
     do {
       if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
@@ -234,9 +237,6 @@ public final class ExtensionBuilds {
   }
 
   nonisolated static let timeLimit = Duration.seconds(60)
-
-  /// Clang modules the compiler builds from the SDK, shared by every artifact's compile.
-  var moduleCache: URL { directory.appending(path: "ModuleCache", directoryHint: .isDirectory) }
 
   private var found: ExtensionSources.Toolchain?
 

@@ -54,7 +54,7 @@ final class ExtensionLoader {
     let sdk = ExtensionSDK(modules: bundle.appending(path: "Resources/ExtensionSDK", directoryHint: .isDirectory), frameworks: bundle.appending(path: "Frameworks", directoryHint: .isDirectory))
 
     self.localArtifacts = localArtifacts
-    builds = ExtensionBuilds(sdk: sdk, directory: ExtensionRunner.buildCache)
+    builds = ExtensionBuilds(sdk: sdk, directory: ExtensionRunner.buildCache, moduleCache: ExtensionRunner.moduleCache)
 
     if let notice = decisions.notice { log.error("\(notice, privacy: .public)") }
   }

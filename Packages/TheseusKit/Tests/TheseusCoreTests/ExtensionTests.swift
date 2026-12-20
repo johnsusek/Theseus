@@ -157,7 +157,8 @@ import Testing
   }
 
   @Test func artifactBuildsAreKeptApartByFolder() {
-    let builds = ExtensionBuilds(sdk: ExtensionSDK(modules: URL(filePath: "/sdk"), frameworks: URL(filePath: "/fw")), directory: FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-ids-\(UUID().uuidString)"))
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-ids-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let builds = ExtensionBuilds(sdk: ExtensionSDK(modules: URL(filePath: "/sdk"), frameworks: URL(filePath: "/fw")), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
     let one = builds.build(for: URL(filePath: "/a/board"))
     let two = builds.build(for: URL(filePath: "/b/board"))
 
@@ -207,7 +208,7 @@ import Testing
     let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
-    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory))
+    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
     let build = builds.build(for: folder)
     let observer = NSObject()
     var changes = 0
@@ -239,7 +240,7 @@ import Testing
     let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
-    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory))
+    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
     let build = builds.build(for: folder)
     let observer = NSObject()
 

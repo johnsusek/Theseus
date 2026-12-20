@@ -10,6 +10,7 @@ import TheseusCore
 @MainActor
 final class ExtensionRunner {
   static let buildCache = URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Extensions", directoryHint: .isDirectory)
+  static let moduleCache = URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/ExtensionModules", directoryHint: .isDirectory)
 
   let slot: Int
   var bundleIdentifier: String { "net.johnsolo.Theseus.runner.\(slot)" }
