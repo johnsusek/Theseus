@@ -216,6 +216,8 @@ extension ExtensionLoader {
       window.split.showSidebar(.extensionList(address(of: loaded.folder, list: id)))
     case .openWindow:
       throw ToolFailure("An artifact shown in Theseus has no windows.")
+    case .thumbnail, .trashAttachment:
+      throw ToolFailure("An artifact shown in Theseus has no attachments.")
     case .fetch, .ask, .copy:
       return try await answerAnywhere(request, loaded)
     }
@@ -249,6 +251,8 @@ extension ExtensionLoader {
     switch request {
     case .fetch, .ask, .copy:
       return try await answerAnywhere(request, loaded)
+    case .thumbnail, .trashAttachment:
+      return try await answerAttachment(request, loaded)
     case .open(let url):
       guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("An app's open(_:) takes an http or https address.") }
       guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }

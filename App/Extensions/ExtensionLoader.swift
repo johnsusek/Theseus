@@ -374,6 +374,8 @@ final class ExtensionLoader {
 
       if approval(of: loaded.folder) == .on, generation > loaded.generation {
         loaded.loaded(contents, generation: generation, name: name(of: loaded.folder))
+
+        if runner is ProcessRunner { Task { await sendAttachments(loaded.folder) } }
         log.info("Artifact \(loaded.id, privacy: .public) build \(generation) loaded in runner \(runner.slot) in \(started.duration(to: .now), privacy: .public)")
 
         let lists = contents.lists.map { ExtensionRegistry.Mount(id: $0.id, title: $0.title, systemImage: $0.systemImage) }
@@ -443,6 +445,14 @@ final class ExtensionLoader {
   }
 
   func isAppConnected(_ folder: URL) -> Bool { apps[folder.standardizedFileURL.path] != nil }
+
+  /// The app's own process and its data store, while both exist.
+  func appProcess(of folder: URL) -> (runner: ProcessRunner, store: ArtifactDataStore)? {
+    let path = folder.standardizedFileURL.path
+    guard let runner = apps[path], let store = stores[path] else { return nil }
+
+    return (runner, store)
+  }
 
   // MARK: What runners send
 
@@ -541,14 +551,17 @@ final class ExtensionLoader {
     guard names?.isEmpty != true, let runner = runner(of: loaded.folder), let store = stores[path] else { return }
 
     do {
-      guard let changes = try await store.changes(names: names), stores[path] === store, self.runner(of: loaded.folder) === runner else { return }
-
-      runner.setFileChanges(folder: loaded.folder, changes: changes)
+      if let changes = try await store.changes(names: names), stores[path] === store, self.runner(of: loaded.folder) === runner {
+        runner.setFileChanges(folder: loaded.folder, changes: changes)
+      }
     } catch is CancellationError {
       return
     } catch {
       loaded.print(error.localizedDescription)
     }
+
+    // A new file, or a record that now names one, changes the attachments' unused flags.
+    if runner is ProcessRunner { await sendAttachments(loaded.folder) }
   }
 
   // MARK: Windows

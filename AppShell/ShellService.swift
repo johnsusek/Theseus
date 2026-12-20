@@ -1,4 +1,5 @@
 import AppKit
+@_spi(Host) import TheseusExtensionKit
 
 /// Theseus's calls to the shell: a runner's, with windows opened after each load, pictures taken with ScreenCaptureKit, and quit.
 final class ShellService: RunnerService, AppShellProtocol {
@@ -27,6 +28,16 @@ final class ShellService: RunnerService, AppShellProtocol {
         reply(try JSONEncoder().encode(try await ShellPicture.take(of: ShellWindows.shared.window(showing: scene))), nil)
       } catch {
         reply(nil, String(describing: error))
+      }
+    }
+  }
+
+  func setAttachments(folder: String, attachments: Data) {
+    Task { @MainActor in
+      do {
+        Runner.shared.data(for: folder).setAttachments(try JSONDecoder().decode([TheseusAttachment].self, from: attachments))
+      } catch {
+        ShellConnection.shared.note("Theseus sent attachments that do not decode: \(error)")
       }
     }
   }

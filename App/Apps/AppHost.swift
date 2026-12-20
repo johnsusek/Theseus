@@ -141,7 +141,12 @@ final class AppHost {
       accepted: { [weak self] slot, connection in self?.accepted(slot, connection, folder: folder) },
       greeted: { [weak self] slot in self?.greeted(slot) },
       ended: { [weak self] slot in self?.ended(slot) },
-      isCurrent: { [weak self] slot in self?.runners[slot]?.isConnected == true }
+      isCurrent: { [weak self] slot in self?.runners[slot]?.isConnected == true },
+      imported: { [weak self] slot, name, handle in
+        guard let self, let runner = runners[slot] else { throw ToolFailure("The app is not connected.") }
+
+        return try await loader.importAttachment(named: name, from: handle, into: runner.folder)
+      }
     )
 
     listeners.removeValue(forKey: id)?.listener.invalidate()

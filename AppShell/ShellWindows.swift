@@ -119,6 +119,7 @@ struct ShellRoot: View {
   var body: some View {
     Group { view }
       .background(SceneAnchor(scene: scene.id))
+      .modifier(ShellDrop())
       .frame(minWidth: 320, minHeight: 200)
   }
 

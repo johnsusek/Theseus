@@ -20,7 +20,7 @@ public protocol ExtensionHost: AnyObject, Sendable {
 /// conversation shown are those of the window the view is in; data files and the console are the artifact's, shared by every window.
 @MainActor @Observable
 public final class TheseusContext {
-  @ObservationIgnored nonisolated private let host: (any ExtensionHost)?
+  @ObservationIgnored nonisolated let host: (any ExtensionHost)?
   @ObservationIgnored nonisolated let data: ExtensionData
   @ObservationIgnored nonisolated private let window: ExtensionWindow
   @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
@@ -180,7 +180,7 @@ public final class TheseusContext {
 
   static func refusal(_ member: String, needs capability: String) -> String { "\(member) needs \"\(capability)\" under \"capabilities\" in artifact.json." }
 
-  private func perform(_ request: ContextRequest) {
+  func perform(_ request: ContextRequest) {
     guard let host, request.capability.map({ declares(request.name, $0) }) ?? true else { return }
 
     Task {
@@ -214,6 +214,8 @@ extension ContextRequest {
     case .fetch: "fetch(_:)"
     case .ask: "ask(_:)"
     case .copy: "copy(_:)"
+    case .thumbnail: "AttachmentImage"
+    case .trashAttachment: "trash(attachment:)"
     }
   }
 
@@ -223,7 +225,7 @@ extension ContextRequest {
     case .transcript, .send, .startConversation, .insertIntoPrompt, .openConversation: "conversations"
     // A file is the project's, which only an app that reads the project knows of.
     case .open(let url): url.isFileURL ? "conversations" : "open"
-    case .openTab, .showList, .openWindow, .copy: nil
+    case .openTab, .showList, .openWindow, .copy, .thumbnail, .trashAttachment: nil
     case .fetch: "fetch"
     case .ask: "ask"
     }
