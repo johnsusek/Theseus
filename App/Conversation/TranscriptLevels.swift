@@ -15,4 +15,10 @@ final class TranscriptLevels {
 
   /// Nil goes back to the project's level.
   func set(_ level: TranscriptLevel?, for session: String) { levels[session] = level?.rawValue }
+
+  /// Drops the levels of sessions that no longer exist, such as ones whose transcripts the CLI cleaned up.
+  func prune(keeping exists: (String) -> Bool) {
+    let kept = levels.filter { exists($0.key) }
+    if kept.count != levels.count { levels = kept }
+  }
 }

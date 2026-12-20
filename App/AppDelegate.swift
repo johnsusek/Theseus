@@ -386,7 +386,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       try await workspace.reload()
     } catch {
       log.error("Could not scan the Claude projects: \(error.localizedDescription)")
+      return
     }
+
+    await MainActor.run { TranscriptLevels.shared.prune { workspace.session($0) != nil } }
   }
 
   /// Reports unreadable workspace files whose writes are blocked.
