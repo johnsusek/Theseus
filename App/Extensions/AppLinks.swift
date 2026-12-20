@@ -53,8 +53,7 @@ final class AppLinks {
       let currentManifest = existing == nil ? nil : try Data(contentsOf: LocalArtifact.manifestFile(in: link.folder))
       let requiresApproval = !sameRef || currentManifest != manifestData || loader.approval(of: link.folder) == .unapproved
 
-      guard let window = try currentConversation(in: origin).window else { throw ToolFailure(String(localized: .appLinkNoWindow)) }
-      guard await confirm(source, manifest: manifest, folder: link.folder, updating: existing != nil, requiresApproval: requiresApproval, in: window) else { return }
+      guard await confirm(source, manifest: manifest, folder: link.folder, updating: existing != nil, requiresApproval: requiresApproval, in: try currentConversation(in: origin)) else { return }
 
       let conversation = try currentConversation(in: origin)
       try validateInstalledSource(existing, for: link)
