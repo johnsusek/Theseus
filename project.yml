@@ -32,7 +32,7 @@ packages:
     exactVersion: 0.3.4
   MarkdownEngine:
     url: https://github.com/johnsusek/swift-markdown-engine
-    exactVersion: 0.16.0-theseus.4
+    exactVersion: 0.16.0-theseus.5
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     exactVersion: 2.10.1
