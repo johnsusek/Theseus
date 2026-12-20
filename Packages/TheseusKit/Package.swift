@@ -13,7 +13,7 @@ let package = Package(
     .library(name: "StatsSnapshot", targets: ["StatsSnapshot"])
   ],
   dependencies: [
-    .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.12.0"),
+    .package(url: "https://github.com/johnsusek/ClaudeEngine", exact: "0.14.0"),
     .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2")
   ],
   targets: [
