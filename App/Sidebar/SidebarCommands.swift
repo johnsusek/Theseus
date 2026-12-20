@@ -133,13 +133,13 @@ extension ProjectWindowController: NSMenuItemValidation {
     for session in commandSessions(sender) { app.showConversationInNewWindow(session) }
   }
 
-  /// The first session waiting for input or unread after the one on screen in this window's sidebar, wrapping around, then the first
+  /// The first unarchived session waiting for input or unread after the one on screen in this window's sidebar, wrapping around, then the first
   /// in each other project window's sidebar, front to back.
   private var nextNeedingAttention: (Session, ProjectWindowController)? {
     let listed = listedSessions
     let start = listed.firstIndex { $0 === current?.session }.map { $0 + 1 } ?? 0
 
-    let needsAttention = { (session: Session) in session.activityState == .waiting || session.isUnread }
+    let needsAttention = { (session: Session) in !session.isArchived && (session.activityState == .waiting || session.isUnread) }
 
     if let session = (listed[start...] + listed[..<start]).first(where: needsAttention) { return (session, self) }
 

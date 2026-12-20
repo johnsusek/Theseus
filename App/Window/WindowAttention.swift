@@ -34,7 +34,7 @@ final class WindowAttention: NSObject {
     for window in NSApp.orderedWindows {
       guard let host = window.windowController as? ProjectWindowController else { continue }
 
-      for session in host.listedSessions {
+      for session in host.listedSessions where !session.isArchived {
         if session.activityState == .waiting { return .waiting }
 
         if session.isUnread { result = .unread }
