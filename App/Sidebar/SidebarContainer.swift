@@ -216,6 +216,7 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   /// extension has not loaded yet keeps its page and waits for its segment.
   private func followLists() {
     let listed = listEntries()
+    let previous = entries
 
     entries = Dictionary(listed.map { ($0.address, $0) }, uniquingKeysWith: { first, _ in first })
     segments = visibleKinds()
@@ -223,7 +224,13 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
 
     var kept = Set(listed.map(\.address))
 
-    if case .extensionList(let address) = kind { kept.insert(address) }
+    if case .extensionList(let address) = kind {
+      if previous[address] != nil, entries[address] == nil, let first = segments.first {
+        select(first)
+      } else {
+        kept.insert(address)
+      }
+    }
 
     extensionLists.keep(kept)
 

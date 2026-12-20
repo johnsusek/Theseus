@@ -114,11 +114,15 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.filesDuplicate, #selector(FileSidebar.duplicateFiles(_:))),
       item(.filesMoveToTrash, #selector(FileSidebar.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
+      item(.artifactMenuShowSource, #selector(Viewer.showAppSource(_:))),
+      item(.artifactMenuRemove, #selector(Viewer.removeApp(_:))),
+      .separator(),
       item(.menuFileClose, #selector(AppDelegate.closeTabOrWindow(_:)), "w")
     ]),
     menu(.menuEdit, [
       item(.menuEditUndo, Selector(("undo:")), "z"),
       item(.menuEditRedo, Selector(("redo:")), "z", [.command, .shift]),
+      item(.artifactMenuUndoSend, #selector(Viewer.undoSend(_:))),
       .separator(),
       item(.menuEditCut, #selector(NSText.cut(_:)), "x"),
       item(.menuEditCopy, #selector(NSText.copy(_:)), "c"),

@@ -51,6 +51,8 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
   private func link(_ artifact: LocalArtifact) -> ItemLink { .artifact(artifact.folder, project: project, title: artifact.manifest.name) }
 
+  var selectedFolder: URL? { (outline.item(atRow: outline.selectedRow) as? ArtifactRow)?.artifact.folder }
+
   var selectedLinks: [ItemLink] { outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? ArtifactRow).map { link($0.artifact) } } }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
@@ -63,7 +65,8 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     let show = NSMenuItem(title: title, action: #selector(showFolder(_:)), keyEquivalent: "")
     show.target = self
     show.representedObject = artifact.folder
-    menu.items = linkMenuItems([link(artifact)]) + [.separator(), show]
+    let commands = host?.current?.viewer.artifactMenuItems(folder: artifact.folder) ?? []
+    menu.items = linkMenuItems([link(artifact)]) + [.separator(), show] + commands
   }
 
   @objc private func showFolder(_ sender: NSMenuItem) {

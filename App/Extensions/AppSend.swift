@@ -2,7 +2,7 @@ import AppKit
 import TheseusCore
 
 /// `send_to_app`: files and text the user's agent hands an app become its data through Convert, a confined turn whose text never
-/// returns to the agent. The data each send replaced is kept for one undo from the tab's menu.
+/// returns to the agent. The data each send replaced is kept for one Undo Send.
 extension ExtensionLoader {
   /// The largest file sent, in bytes.
   static let sentFileLimit = 1 << 20
@@ -69,10 +69,10 @@ extension ExtensionLoader {
 
     if isShared(folder) {
       let files = changed.count == 1 ? "file" : "files"
-      return "Updated \(changed.count) data \(files). The user can undo the send from the tab's menu."
+      return "Updated \(changed.count) data \(files). The user can select the app and choose Edit > Undo Send."
     }
 
-    return "The app's data now includes what was sent, in \(changed.keys.sorted().formatted(.list(type: .and))). The user can undo it from the tab's menu."
+    return "The app's data now includes what was sent, in \(changed.keys.sorted().formatted(.list(type: .and))). The user can select the app and choose Edit > Undo Send."
   }
 
   /// Whether the last send into the app can still be undone.
