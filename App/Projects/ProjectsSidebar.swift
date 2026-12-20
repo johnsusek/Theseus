@@ -58,7 +58,7 @@ final class ProjectsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlin
   /// Whether Conversations is open, which it is not at first.
   private var showsProjects = UserDefaults.standard.bool(forKey: showsProjectsKey)
   /// The path of the project picked, nil for Conversations.
-  private var scopePath = UserDefaults.standard.string(forKey: scopeKey)
+  private(set) var scopePath = UserDefaults.standard.string(forKey: scopeKey)
   private var isReloading = false
   /// The pick changed.
   var onPick: () -> Void = {}
@@ -78,7 +78,7 @@ final class ProjectsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlin
     let old = self.projects
     let top: [AnyObject] = [all]
     isReloading = true
-    outline.animateChildren(of: nil, oldChildren: { $0 == nil ? top : old }, newChildren: { $0 == nil ? top : projects }) { self.projects = projects }
+    outline.animateChildren(of: nil, oldChildren: { $0 == nil ? top : $0 === self.all ? old : [] }, newChildren: { $0 == nil ? top : $0 === self.all ? projects : [] }) { self.projects = projects }
 
     if showsProjects, !projects.isEmpty { outline.expandItem(all) }
 
