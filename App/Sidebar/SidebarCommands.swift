@@ -553,13 +553,13 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(closeTerminal(_:)): return panel.isShown && panel.selectedTerminal != nil
     case #selector(toggleActivity(_:)):
       menuItem.title = String(localized: showsActivity ? .menuViewHideActivity : .menuViewShowActivity)
-      return !isQuick
+      return isProject
     case #selector(toggleJumpBar(_:)):
       menuItem.title = String(localized: split.slot.viewerSplit.jumpBar.isHidden ? .menuViewShowJumpBar : .menuViewHideJumpBar)
-      return !isQuick
+      return isProject
     case #selector(toggleHistoryBar(_:)):
       menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
-      return !isQuick
+      return isProject
     case #selector(openInNewWindow(_:)):
       let sessions = commandSessions(menuItem)
       menuItem.title = String(localized: sessions.count > 1 ? .menuConversationOpenInNewWindows : .menuConversationOpenInNewWindow)

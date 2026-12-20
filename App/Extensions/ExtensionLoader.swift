@@ -113,7 +113,9 @@ final class ExtensionLoader {
       let manifest = try Data(contentsOf: LocalArtifact.manifestFile(in: folder))
       guard decisions.approval(of: folder, manifest: manifest) == .on else { return AppGrants(declared: [:]) }
 
-      return try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
+      let decoded = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest)
+
+      return decisions.registry.appGrants(of: folder, manifest: decoded) ?? decoded.grants
     } catch CocoaError.fileReadNoSuchFile {
       return AppGrants(declared: [:])
     } catch {
@@ -277,7 +279,7 @@ final class ExtensionLoader {
     }
   }
 
-  func withSettled<Result>(_ loaded: LoadedExtension, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
+  func withSettled<Result>(_ loaded: LoadedExtension, evenIfHeld: Bool = false, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
     try requireActive(loaded)
     loaded.toolUses += 1
     loaded.idleTask?.cancel()
@@ -288,7 +290,7 @@ final class ExtensionLoader {
     }
 
     wake(loaded)
-    let errors = try await loaded.settle {
+    let errors = try await loaded.settle(evenIfHeld: evenIfHeld) {
       try self.requireActive(loaded)
       guard !loaded.capacityLimited else { throw ToolFailure("All artifact runners are in use.") }
     }
@@ -413,9 +415,9 @@ final class ExtensionLoader {
     loaded.runnerExited()
     loaded.parked = true
 
-    if approval(of: runner.folder) != .on {
+    if decisions.registry.artifacts[path]?.granted == nil {
       do {
-        try trust(runner.folder)
+        try trustApp(runner.folder)
       } catch {
         loaded.print(error.localizedDescription)
         log.error("App \(path, privacy: .public) not trusted: \(error.localizedDescription, privacy: .public)")
@@ -443,6 +445,48 @@ final class ExtensionLoader {
   }
 
   func isAppConnected(_ folder: URL) -> Bool { apps[folder.standardizedFileURL.path] != nil }
+
+  /// The app's own process, while it is connected.
+  func appProcess(_ folder: URL) -> ProcessRunner? { apps[folder.standardizedFileURL.path] }
+
+  /// An app Theseus made runs from the start with no grants. It keeps running through every later change to its manifest, and what a
+  /// change asks for waits for the person's click (`grantApp`).
+  private func trustApp(_ folder: URL) throws {
+    let path = folder.standardizedFileURL.path
+    let saved = editRegistry { registry in
+      if registry.artifacts[path]?.granted == nil { registry.artifacts[path, default: .init()].granted = [:] }
+
+      if registry.artifacts[path]?.shared == nil { registry.artifacts[path]?.shared = false }
+    }
+    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
+  }
+
+  /// What the app's manifest declares beyond its grants, as approval page lines; empty when nothing waits.
+  func pendingGrantLines(of folder: URL) -> [String] {
+    do {
+      let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(contentsOf: LocalArtifact.manifestFile(in: folder)))
+      let pending = decisions.registry.pendingGrants(of: folder, manifest: manifest)
+      guard !pending.isEmpty else { return [] }
+
+      let grants = AppGrants(declared: pending)
+
+      return (grants.capabilities.isEmpty ? [] : grants.approvalLines) + (grants.unknown.isEmpty ? [] : [String(localized: .artifactApprovalNewer)])
+    } catch {
+      log.error("Manifest of \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return []
+    }
+  }
+
+  /// The person's click on the panel's card: the app is granted every capability its manifest declares now that this Theseus knows.
+  func grantApp(_ folder: URL) throws {
+    let path = folder.standardizedFileURL.path
+    let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(contentsOf: LocalArtifact.manifestFile(in: folder)))
+    let known = (manifest.capabilities ?? [:]).filter { AppCapability(rawValue: $0.key) != nil }
+    let saved = editRegistry { $0.artifacts[path, default: .init()].granted = known }
+    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
+
+    runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants(of: folder).capabilities)
+  }
 
   // MARK: What runners send
 

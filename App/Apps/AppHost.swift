@@ -14,6 +14,14 @@ final class AppHost {
   private var agent: NSXPCConnection?
   private var quitting = false
 
+  /// What happens to an app's process, for its Claude panel.
+  enum Event {
+    case connected, ended
+    case shell(AppListener.ShellEvent)
+  }
+
+  var onEvent: (_ folder: URL, _ event: Event) -> Void = { _, _ in }
+
   init(loader: ExtensionLoader) { self.loader = loader }
 
   /// The library's apps, sorted by name.
@@ -188,7 +196,12 @@ final class AppHost {
       accepted: { [weak self] slot, connection in self?.accepted(slot, connection, folder: folder) },
       greeted: { [weak self] slot in self?.greeted(slot) },
       ended: { [weak self] slot in self?.ended(slot) },
-      isCurrent: { [weak self] slot in self?.runners[slot]?.isConnected == true }
+      isCurrent: { [weak self] slot in self?.runners[slot]?.isConnected == true },
+      shell: { [weak self] slot, event in
+        guard let self, let runner = runners[slot] else { return }
+
+        onEvent(runner.folder, .shell(event))
+      }
     )
 
     listeners.removeValue(forKey: id)?.listener.invalidate()
@@ -209,6 +222,7 @@ final class AppHost {
     guard let runner = runners[slot] else { return }
 
     loader.appConnected(runner)
+    onEvent(runner.folder, .connected)
   }
 
   private func ended(_ slot: Int) {
@@ -216,6 +230,7 @@ final class AppHost {
 
     runner.stop()
     loader.appDisconnected(runner)
+    onEvent(runner.folder, .ended)
   }
 
   private func rendezvous() -> AppRendezvousHostProtocol? {

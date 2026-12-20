@@ -52,7 +52,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   var activityPlace: TranscriptView.Place?
   /// The right panel shows the Activity list in place of the Viewer while this conversation is on screen. A new conversation starts
   /// as the last one set it.
-  lazy var panelShowsActivity = !host.isQuick && UserDefaults.standard.bool(forKey: ProjectWindowController.showsActivityKey)
+  lazy var panelShowsActivity = host.isProject &&UserDefaults.standard.bool(forKey: ProjectWindowController.showsActivityKey)
   private var historyRelease: Task<Void, Never>?
   private var streamingRefresh: Task<Void, Never>?
   private var renderedTranscriptRevision: Int?
@@ -96,6 +96,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     }
   }
 
+  /// A new conversation's placeholder; in the panel of an app with no Swift files yet, the question that starts it.
+  private var newPlaceholder: String {
+    if case .appPanel = host.style, ExtensionSources.files(in: project).isEmpty { return String(localized: .appPanelPlaceholder) }
+
+    return String(localized: .conversationPlaceholderNew)
+  }
+
   /// A blank conversation when `session` is nil, which starts its process at once; otherwise that session's conversation.
   init(app: AppDelegate, host: ProjectWindowController, session existing: Session?) {
     self.app = app
@@ -103,7 +110,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     project = host.project
     super.init()
 
-    content.prompt.placeholder = String(localized: .conversationPlaceholderNew)
+    content.prompt.placeholder = newPlaceholder
     content.prompt.onSend = { [unowned self] in send() }
     content.prompt.onStop = { [unowned self] in stopSession(nil) }
     content.prompt.onDraftChange = { [unowned self] text in
@@ -527,7 +534,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       content.prompt.placeholder = String(localized: .conversationPlaceholderEarlierVersion)
     } else {
       let asks = requests.contains { RequestKind($0) == .question }
-      content.prompt.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
+      content.prompt.placeholder = isBlank ? newPlaceholder : String(localized: asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
     }
 
     content.prompt.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty && edit == nil ? live?.promptSuggestion : nil

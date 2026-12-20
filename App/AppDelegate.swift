@@ -44,7 +44,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
   /// The quick conversation's window, kept for the app's life once made, so it comes back as it was left.
   private var quick: ProjectWindowController?
-  var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? [])).flatMap(\.conversations) }
+  private(set) lazy var appPanels = AppPanels(app: self)
+  private(set) lazy var appSessions = AppSessions(app: self)
+  var conversations: [ConversationController] { (windows + (quick.map { [$0] } ?? []) + appPanels.controllers).flatMap(\.conversations) }
   private let sessionMenus = SessionMenuDelegate()
   private let viewMenus = ViewMenuDelegate()
   private let serverMenus = ServersMenuDelegate()
@@ -74,6 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned self] session in HostTools.servers(for: session, app: self) }
     workspace.appendSystemPrompt = HostTools.prompt(notes:)
+    workspace.confinement = AppConfinement.hook(guide: AppTools.guide)
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
   }
 
@@ -112,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
     triggers.start()
+    appSessions.start()
     appHost.start()
     requestNotifications.start()
 
@@ -317,6 +321,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func openConversation(in folder: URL) {
     let project = folder.standardizedFileURL
 
+    // A library app is no project; it opens as the app.
+    if AppBundle.isApp(project) {
+      Task {
+        do {
+          try await appHost.open(project)
+        } catch {
+          presentAppError(error, as: String(localized: .appOpenFailed(name: extensionLoader.name(of: project))))
+        }
+      }
+      return
+    }
+
     if let host = window(for: project) {
       host.newConversation(nil)
       host.window?.makeKeyAndOrderFront(nil)
@@ -492,11 +508,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func showConversation(_ session: Session, in preferred: ProjectWindowController? = nil) {
     if let open = conversation(for: session) {
       open.host.show(open)
+
+      if case .appPanel = open.host.style { return appPanels.show(open.host.project) }
+
       open.host.window?.makeKeyAndOrderFront(nil)
       return
     }
 
     let project = ((session.agentRoot ?? session).project?.path ?? session.workingDirectory).standardizedFileURL
+
+    // An app's conversations show in its panel.
+    if AppBundle.isApp(project) {
+      let panel = appPanels.panel(for: project)
+
+      panel.show(ConversationController(app: self, host: panel, session: session))
+      appPanels.show(project)
+      return
+    }
 
     guard let host = preferred?.project == project ? preferred : window(for: project) else {
       openWindow(for: project, session: session)
@@ -547,7 +575,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
-    let host = ProjectWindowController(app: self, project: workspace.scratchDirectory, isQuick: true)
+    let host = ProjectWindowController(app: self, project: workspace.scratchDirectory, style: .quick)
     quick = host
     host.show(ConversationController(app: self, host: host, session: nil))
     host.open()

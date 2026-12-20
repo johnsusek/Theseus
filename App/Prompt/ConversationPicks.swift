@@ -142,6 +142,9 @@ extension ConversationController {
       if mode == .auto { picks.mode = modeName(.default) }
     }
 
+    // An app's conversations run in a mode the app fixes.
+    if case .appPanel = host.style { picks.mode = nil }
+
     content.prompt.bar.picks = picks
   }
 
