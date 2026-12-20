@@ -506,20 +506,7 @@ extension ProjectWindowController: NSMenuItemValidation {
     let enabled = sessions.contains { !$0[keyPath: flag] }
 
     perform(failure) {
-      for session in sessions where session[keyPath: flag] != enabled {
-        do {
-          try set(session, enabled)
-        } catch {
-          // The workspace updates the flag in memory before saving it.
-          do {
-            try set(session, !enabled)
-          } catch {
-            log.error("Could not roll back a flag on \(session.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
-          }
-
-          throw error
-        }
-      }
+      for session in sessions where session[keyPath: flag] != enabled { try set(session, enabled) }
     }
   }
 
