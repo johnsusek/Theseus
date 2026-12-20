@@ -80,7 +80,7 @@ struct DoctorTests {
     try write("{\"mcpServers\": {\"homebridge\": {\"command\": \"./dist/mcp\"}, \"off\": {\"command\": \"nothere\"}}}", to: project.appending(path: ".mcp.json"))
     try write("---\nname: old\ndescription: Shadowed\n---\n", to: project.appending(path: ".claude/skills/old/SKILL.md"))
     try write("{\n  // dev\n  \"configurations\": [{\"name\": \"dev\", \"runtimeExecutable\": \"nothere\"}, {\"name\": \"ok\", \"runtimeExecutable\": \"tool\"}],\n}", to: project.appending(path: ".claude/launch.json"))
-    try write("- [Gone](gone.md)\n", to: DoctorChecks.memoryFolder(of: project, in: config).appending(path: "MEMORY.md"))
+    try write("- [Gone](gone.md)\n", to: ClaudeConfig.memoryFolder(of: project, in: config.appending(path: "projects")).appending(path: "MEMORY.md"))
 
     // The home folder as a project shares the user's .claude folder, which is checked once.
     let problems = DoctorChecks.all(home: home, projects: [project, home], claude: .missing(searchPath: bin.path), now: now)

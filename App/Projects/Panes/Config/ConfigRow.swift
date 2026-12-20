@@ -34,7 +34,7 @@ struct ConfigRow: Equatable, Sendable {
       return ClaudeConfig.skills(config: config, projects: projects).map { ConfigRow(id: $0.id, name: $0.name, kind: $0.scope.title, project: $0.project, detail: $0.summary, date: $0.modified, file: $0.url) }
     case .memories:
       return projects.flatMap { project in
-        Memory.all(in: Memory.folder(of: project, in: transcripts)).map { ConfigRow(id: $0.url.path, name: $0.name, kind: $0.typeTitle, project: project, detail: $0.summary, date: $0.modified, file: $0.url) }
+        Memory.all(in: ClaudeConfig.memoryFolder(of: project, in: transcripts)).map { ConfigRow(id: $0.url.path, name: $0.name, kind: $0.typeTitle, project: project, detail: $0.summary, date: $0.modified, file: $0.url) }
       }
     case .instructions:
       let managed = URL(filePath: "/Library/Application Support/ClaudeCode", directoryHint: .isDirectory)

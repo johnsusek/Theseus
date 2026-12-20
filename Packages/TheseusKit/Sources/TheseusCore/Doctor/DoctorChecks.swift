@@ -225,7 +225,7 @@ private struct Examination {
 
   /// Each memory the project's MEMORY.md links to that is not in the memory folder.
   mutating func checkMemory(of project: URL) {
-    let folder = DoctorChecks.memoryFolder(of: project, in: config)
+    let folder = ClaudeConfig.memoryFolder(of: project, in: config.appending(path: "projects"))
     let index = folder.appending(path: "MEMORY.md")
     guard let text = DoctorChecks.text(of: index) else { return }
 

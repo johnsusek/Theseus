@@ -236,12 +236,6 @@ extension DoctorChecks {
     }
   }
 
-  /// The CLI keeps a project's memory beside its transcripts, in a folder named for the project's path with every other character a dash.
-  static func memoryFolder(of project: URL, in config: URL) -> URL {
-    let slug = String(project.standardizedFileURL.path.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
-    return config.appending(path: "projects/\(slug)/memory", directoryHint: .isDirectory)
-  }
-
   static func modified(_ file: URL) -> Date? {
     do {
       return try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate

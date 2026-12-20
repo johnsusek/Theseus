@@ -77,7 +77,7 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
   init(project: URL, projects: URL) {
     self.project = project
-    folder = Memory.folder(of: project, in: projects)
+    folder = ClaudeConfig.memoryFolder(of: project, in: projects)
     self.projects = projects
     super.init(nibName: nil, bundle: nil)
   }

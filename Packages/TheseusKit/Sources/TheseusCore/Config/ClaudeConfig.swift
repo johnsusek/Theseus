@@ -5,6 +5,13 @@ import Foundation
 /// What Claude loads besides memories, read from disk: instruction files, skills, plugins and MCP servers, at user scope and in each
 /// project asked about. A missing file or folder reads as nothing; one that cannot be read or parsed is logged and left out.
 public enum ClaudeConfig {
+  /// The CLI keeps a project's memory beside its transcripts in `projects`, in a folder named for the project's path with every other
+  /// character a dash.
+  public static func memoryFolder(of project: URL, in projects: URL) -> URL {
+    let slug = String(project.standardizedFileURL.path.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+    return projects.appending(path: "\(slug)/memory", directoryHint: .isDirectory)
+  }
+
   /// Where an item applies. Project and local items belong to one project; local ones stay out of its repository.
   public enum Scope: Sendable, Hashable {
     case user, claudeAI, managed, project, local

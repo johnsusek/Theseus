@@ -35,12 +35,6 @@ struct Memory: Equatable {
     }
   }
 
-  /// The CLI keeps a project's memory beside its transcripts, in a folder named for the project's path with every other character a dash.
-  static func folder(of project: URL, in projects: URL) -> URL {
-    let slug = String(project.standardizedFileURL.path.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
-    return projects.appending(path: "\(slug)/memory", directoryHint: .isDirectory)
-  }
-
   /// The memories in `folder` by name, leaving out the MEMORY.md index.
   static func all(in folder: URL) -> [Memory] {
     var files: [URL] = []
