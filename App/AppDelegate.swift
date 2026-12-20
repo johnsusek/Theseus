@@ -684,13 +684,6 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     }
   }
 
-  /// Shown while Theseus is active too, unless the conversation it is about is the key window.
-  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-    let id = notification.request.content.userInfo["session"] as? String
-
-    return await MainActor.run {
-      let isKey = id.flatMap { workspace.session($0) }.flatMap(conversation(for:)).map { $0.isShown && $0.window?.isKeyWindow == true } == true
-      return isKey ? [] : [.banner, .sound]
-    }
-  }
+  /// Called only while Theseus is frontmost, where notifications stay hidden; they still reach Notification Center.
+  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.list] }
 }
