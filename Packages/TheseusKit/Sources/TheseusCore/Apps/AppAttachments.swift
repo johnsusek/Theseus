@@ -181,7 +181,12 @@ public struct AppAttachments: Sendable {
     let previews = folder.appending(path: Self.previewsName, directoryHint: .isDirectory)
 
     do {
-      let isLink = (try? previews.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
+      var isLink = false
+
+      do {
+        isLink = try previews.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true
+      } catch CocoaError.fileReadNoSuchFile {}
+
       guard !isLink else { throw ToolFailure("\(Self.previewsName) is a link, not a folder") }
 
       try FileManager.default.createDirectory(at: previews, withIntermediateDirectories: true)
