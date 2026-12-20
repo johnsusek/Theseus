@@ -156,4 +156,42 @@ import Testing
 
     #expect(ExtensionSources.folders(in: parent).map(\.lastPathComponent) == ["Serving 10", "serving-2", "tip-calc"])
   }
+
+  @Test func anAppKeepsRunningWithItsOldGrantsWhenItsManifestAsksForMore() throws {
+    let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
+    let before = Data(#"{"name": "Inventory", "capabilities": {"fetch": {"hosts": ["api.example.com"]}}}"#.utf8)
+    let after = Data(#"{"name": "Stuff", "capabilities": {"fetch": {"hosts": ["api.example.com", "images.example.com"]}, "ask": {}}}"#.utf8)
+    let registry = ExtensionRegistry(artifacts: [folder.path: .init(manifestHash: LocalArtifact.hash(before), granted: ["fetch": .init(hosts: ["api.example.com"])])])
+    let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: after)
+
+    #expect(registry.approval(of: folder, manifest: after) == .on)
+    #expect(registry.approval(of: folder, manifest: Data("{".utf8)) == .unapproved)
+
+    let grants = try #require(registry.appGrants(of: folder, manifest: manifest))
+    #expect(grants.capabilities == [.fetch])
+    #expect(grants.hosts == ["api.example.com"])
+
+    let pending = registry.pendingGrants(of: folder, manifest: manifest)
+    #expect(Set(pending.keys) == ["fetch", "ask"])
+    #expect(pending["fetch"]?.hosts == ["images.example.com"])
+  }
+
+  @Test func aCapabilityAnAppDropsIsNoLongerGranted() throws {
+    let folder = URL(filePath: "/tmp/library/inventory/app", directoryHint: .isDirectory)
+    let registry = ExtensionRegistry(artifacts: [folder.path: .init(granted: ["ask": .init(), "fetch": .init(hosts: ["api.example.com"])])])
+    let manifest = LocalArtifact.Manifest(name: "Inventory", capabilities: ["fetch": .init(hosts: [])])
+
+    #expect(registry.appGrants(of: folder, manifest: manifest)?.capabilities == [.fetch])
+    #expect(registry.appGrants(of: folder, manifest: manifest)?.hosts == [])
+    #expect(registry.pendingGrants(of: folder, manifest: manifest).isEmpty)
+  }
+
+  @Test func anArtifactThatIsNoAppHasNoAppGrants() {
+    let folder = URL(filePath: "/tmp/project/artifacts/pantry", directoryHint: .isDirectory)
+    let registry = ExtensionRegistry(artifacts: [folder.path: .init()])
+    let manifest = LocalArtifact.Manifest(name: "Pantry", capabilities: ["ask": .init()])
+
+    #expect(registry.appGrants(of: folder, manifest: manifest) == nil)
+    #expect(registry.pendingGrants(of: folder, manifest: manifest).isEmpty)
+  }
 }

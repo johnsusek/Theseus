@@ -13,13 +13,17 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     public var manifestHash: String?
     /// Whether the app came from an external author. Nil means Theseus has yet to record its origin.
     public var shared: Bool?
+    /// What the person granted an app that runs in its own process. Such an app runs whatever its manifest says, with the part of
+    /// these grants the manifest still declares; nil for every other artifact.
+    public var granted: [String: LocalArtifact.Manifest.Options]?
 
-    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, shared: Bool? = nil) {
+    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, shared: Bool? = nil, granted: [String: LocalArtifact.Manifest.Options]? = nil) {
       self.enabled = enabled
       self.crashed = crashed
       self.lists = lists
       self.manifestHash = manifestHash
       self.shared = shared
+      self.granted = granted
     }
   }
 
@@ -62,6 +66,19 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 
   /// Whether the artifact in `folder` may run, given the bytes of its manifest now, nil when it does not read.
   public func approval(of folder: URL, manifest: Data?, library: URL = LocalArtifacts.library) -> ExtensionApproval {
+    // An app keeps running through any change to its manifest; what the change asks for waits in `pendingGrants`.
+    if let manifest, let entry = artifacts[folder.standardizedFileURL.path], entry.granted != nil {
+      do {
+        _ = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest)
+      } catch {
+        return .unapproved
+      }
+
+      if entry.crashed { return .crashed }
+
+      return entry.enabled ? .on : .off
+    }
+
     guard let manifest, let entry = artifacts[folder.standardizedFileURL.path], entry.manifestHash == LocalArtifact.hash(manifest) else { return .unapproved }
 
     do {
@@ -76,6 +93,43 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     if entry.crashed { return .crashed }
 
     return entry.enabled ? .on : .off
+  }
+
+  /// What an app may use now: each granted capability its manifest still declares, and for `fetch` the declared hosts that were
+  /// granted. Nil for an artifact that is not such an app.
+  public func appGrants(of folder: URL, manifest: LocalArtifact.Manifest) -> AppGrants? {
+    guard let granted = artifacts[folder.standardizedFileURL.path]?.granted else { return nil }
+
+    var kept: [String: LocalArtifact.Manifest.Options] = [:]
+
+    for (name, options) in manifest.capabilities ?? [:] {
+      guard let grant = granted[name] else { continue }
+
+      kept[name] = name == AppCapability.fetch.rawValue ? .init(hosts: (options.hosts ?? []).filter { (grant.hosts ?? []).contains($0) }) : options
+    }
+
+    return AppGrants(declared: kept)
+  }
+
+  /// What an app's manifest declares beyond its grants, which waits for the person's click: a capability not granted, or `fetch`
+  /// hosts not granted. Empty for an artifact that is not such an app.
+  public func pendingGrants(of folder: URL, manifest: LocalArtifact.Manifest) -> [String: LocalArtifact.Manifest.Options] {
+    guard let granted = artifacts[folder.standardizedFileURL.path]?.granted else { return [:] }
+
+    var pending: [String: LocalArtifact.Manifest.Options] = [:]
+
+    for (name, options) in manifest.capabilities ?? [:] {
+      guard let grant = granted[name] else {
+        pending[name] = options
+        continue
+      }
+
+      let hosts = (options.hosts ?? []).filter { !(grant.hosts ?? []).contains($0) }
+
+      if name == AppCapability.fetch.rawValue, !hosts.isEmpty { pending[name] = .init(hosts: hosts) }
+    }
+
+    return pending
   }
 }
 
