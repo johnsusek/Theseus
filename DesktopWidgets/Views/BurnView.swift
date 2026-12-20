@@ -36,7 +36,8 @@ package struct BurnView: View {
   }
 }
 
-/// Earlier windows muted, the current one in the accent color ending in a dot, and the forecast dashed to 100% (orange, with a dot) or to the reset.
+/// Earlier windows muted, the current one in the accent color ending in a dot, the forecast dashed to 100% (orange, with a dot) or to
+/// the reset, and the earlier weeks' range shaded behind it.
 private struct BurnChart: View {
   let curve: BurnCurve
   let runsOut: String?
@@ -69,6 +70,11 @@ private struct BurnChart: View {
 
     Chart {
       RuleMark(y: .value(percent, 100)).foregroundStyle(.tertiary).lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+
+      ForEach(Array(curve.band.enumerated()), id: \.offset) { _, range in
+        AreaMark(x: .value(hours, range.hours), yStart: .value(percent, range.low), yEnd: .value(percent, range.high))
+          .foregroundStyle((runsOut == nil ? Color.accentColor : Color.orange).opacity(0.15))
+      }
 
       ForEach(curve.windows) { window in
         ForEach(Array(window.points.enumerated()), id: \.offset) { _, point in
@@ -135,7 +141,7 @@ extension BurnCurve {
 
   /// The sample weekly curve after it filled 26 hours ago: 500 credits then, spent in bursts, forecast to run out before the reset.
   package static var creditsSample: BurnCurve {
-    var curve = StatsSnapshot.sample.weekly ?? BurnCurve(limit: .weekly, length: 7 * 86400, windows: [], projection: [], runsOut: nil)
+    var curve = StatsSnapshot.sample.weekly ?? BurnCurve(limit: .weekly, length: 7 * 86400, windows: [], projection: [], runsOut: nil, band: [])
     let filledAt = Date.now.addingTimeInterval(-26 * 3600)
     let spent = [0.0, 0, 12, 30, 31, 31, 58, 80, 96, 96, 120, 151, 170, 170]
     let points = spent.enumerated().map { index, spent in CreditsBurn.Point(hours: Double(index) * 2, credits: 500 - spent) }
@@ -168,7 +174,9 @@ extension StatsSnapshot {
         return BurnCurve.Window(start: windowStart, resets: windowStart.addingTimeInterval(length), points: points, isCurrent: isCurrent)
       }
 
-      return BurnCurve(limit: limit, length: length, windows: windows, projection: [BurnCurve.Point(hours: elapsed, percent: current), end], runsOut: end.percent >= 100 ? start.addingTimeInterval(end.hours * 3600) : nil)
+      // A week's band spreads to 12 points either side of the forecast by the reset.
+      let band = length > 86400 ? [BurnCurve.Range(hours: elapsed, low: current, high: current), BurnCurve.Range(hours: hours, low: min(end.percent, 100) - 12, high: min(end.percent + 12, 100))] : []
+      return BurnCurve(limit: limit, length: length, windows: windows, projection: [BurnCurve.Point(hours: elapsed, percent: current), end], runsOut: end.percent >= 100 ? start.addingTimeInterval(end.hours * 3600) : nil, band: band)
     }
 
     let week: TimeInterval = 7 * 86400

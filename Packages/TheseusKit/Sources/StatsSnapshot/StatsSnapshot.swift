@@ -89,19 +89,34 @@ public struct BurnCurve: Codable, Sendable, Equatable, Identifiable {
   public var length: TimeInterval
   /// Oldest first; the current window, when there is one, is last.
   public var windows: [Window]
-  /// From now to where the last 24 hours' rate reaches 100% or the reset, whichever is first.
+  /// The forecast from now to where it reaches 100% or the reset, whichever is first.
   public var projection: [Point]
-  /// When the last 24 hours' rate reaches 100%, if that is before the reset.
+  /// When the forecast reaches 100%, if that is before the reset.
   public var runsOut: Date?
+  /// From now to the reset, the range the earlier weeks' own shapes forecast; empty under two completed weeks and for sessions.
+  public var band: [Range]
   /// The credits paying for work since the current window filled; nil while it is not full or credits are off.
   public var credits: CreditsBurn?
 
-  public init(limit: LimitID, length: TimeInterval, windows: [Window], projection: [Point], runsOut: Date?, credits: CreditsBurn? = nil) {
+  public struct Range: Codable, Sendable, Equatable {
+    public var hours: Double
+    public var low: Double
+    public var high: Double
+
+    public init(hours: Double, low: Double, high: Double) {
+      self.hours = hours
+      self.low = low
+      self.high = high
+    }
+  }
+
+  public init(limit: LimitID, length: TimeInterval, windows: [Window], projection: [Point], runsOut: Date?, band: [Range], credits: CreditsBurn? = nil) {
     self.limit = limit
     self.length = length
     self.windows = windows
     self.projection = projection
     self.runsOut = runsOut
+    self.band = band
     self.credits = credits
   }
 
@@ -111,7 +126,7 @@ public struct BurnCurve: Codable, Sendable, Equatable, Identifiable {
   public var hours: Double { length / 3600 }
 }
 
-/// Credits left against hours since a limit filled, with a forecast to the limit's reset at the last 24 hours' rate.
+/// Credits left against hours since a limit filled, with a forecast to the limit's reset along its usage profile.
 public struct CreditsBurn: Codable, Sendable, Equatable {
   public struct Point: Codable, Sendable, Equatable {
     public var hours: Double
