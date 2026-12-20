@@ -236,18 +236,11 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     guard sidebar?.beginRename(session) != true, let window else { return }
 
-    let alert = NSAlert()
-    alert.messageText = String(localized: .menuConversationRename)
-    alert.addButton(withTitle: String(localized: .menuConversationRename))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    let field = NSTextField(string: session.title ?? "")
-    field.frame.size.width = 300
-    alert.accessoryView = field
-    alert.window.initialFirstResponder = field
-    alert.beginSheetModal(for: window) { [weak self] response in
-      guard response == .alertFirstButtonReturn else { return }
+    let rename = String(localized: .menuConversationRename)
+    Task { [weak self] in
+      guard let title = await askText(rename, initial: session.title ?? "", confirm: rename, width: 300, on: window) else { return }
 
-      self?.commitRename(session, to: field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
+      self?.commitRename(session, to: title.trimmingCharacters(in: .whitespacesAndNewlines))
     }
   }
 

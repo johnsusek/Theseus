@@ -350,19 +350,11 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
     guard let window = view.window else { return NSSound.beep() }
 
-    let alert = NSAlert()
-    let field = NSTextField(string: url.lastPathComponent)
-
-    alert.messageText = String(localized: .filesRename)
-    alert.addButton(withTitle: String(localized: .filesRename))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    field.frame = NSRect(x: 0, y: 0, width: 260, height: 22)
-    alert.accessoryView = field
-    alert.window.initialFirstResponder = field
+    let rename = String(localized: .filesRename)
     Task { [weak viewer] in
-      guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return }
+      guard let name = await askText(rename, initial: url.lastPathComponent, confirm: rename, on: window) else { return }
 
-      viewer?.fileActions.rename(url, to: field.stringValue)
+      viewer?.fileActions.rename(url, to: name)
     }
   }
 
