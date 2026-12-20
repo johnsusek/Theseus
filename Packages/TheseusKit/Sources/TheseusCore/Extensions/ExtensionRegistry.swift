@@ -41,6 +41,17 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 
   public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }
 
+  public func isShared(_ folder: URL, library: URL = LocalArtifacts.library) -> Bool {
+    if artifacts[folder.standardizedFileURL.path]?.shared == true { return true }
+
+    do {
+      return try AppSource.read(appFolder: folder, library: library) != nil
+    } catch {
+      log.error("Artifact provenance in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return true
+    }
+  }
+
   /// Whether the artifact in `folder` may run, given the bytes of its manifest now, nil when it does not read.
   public func approval(of folder: URL, manifest: Data?, library: URL = LocalArtifacts.library) -> ExtensionApproval {
     guard let manifest, let entry = artifacts[folder.standardizedFileURL.path], entry.manifestHash == LocalArtifact.hash(manifest) else { return .unapproved }

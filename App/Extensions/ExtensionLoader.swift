@@ -87,8 +87,7 @@ final class ExtensionLoader {
 
   func approval(of folder: URL) -> ExtensionApproval { decisions.approval(of: folder) }
 
-  /// Whether the user approved the app's manifest rather than Theseus writing it.
-  func isShared(_ folder: URL) -> Bool { LocalArtifacts.isInLibrary(folder) || decisions.registry.artifacts[folder.standardizedFileURL.path]?.shared == true }
+  func isShared(_ folder: URL) -> Bool { decisions.registry.isShared(folder) }
 
   func webArtifactFolder(id: String) -> URL? {
     guard let folder = localArtifacts.folder(id: id) else { return nil }

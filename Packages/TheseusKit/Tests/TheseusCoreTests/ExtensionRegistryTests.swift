@@ -52,6 +52,20 @@ import Testing
     #expect(registry.approval(of: folder, manifest: manifest) == .on)
   }
 
+  @Test func sharedOriginFollowsTheSourceRecordInsteadOfTheLibraryFolder() throws {
+    let library = temporaryFolder()
+    let entry = library.appending(path: "pantry", directoryHint: .isDirectory)
+    let folder = entry.appending(path: "app", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: library) } }
+
+    let registry = ExtensionRegistry()
+    #expect(!registry.isShared(folder, library: library))
+
+    try AppSource(address: "theseus://github.com/someone/apps/pantry", ref: nil, commit: String(repeating: "ab", count: 20)).write(in: entry)
+    #expect(registry.isShared(folder, library: library))
+  }
+
   @Test @MainActor func anOldApprovalCannotGiveALinkedAppConversations() throws {
     let library = temporaryFolder()
     let entry = library.appending(path: "pantry", directoryHint: .isDirectory)
