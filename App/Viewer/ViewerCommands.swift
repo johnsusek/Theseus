@@ -227,7 +227,7 @@ extension Viewer: NSMenuItemValidation {
   }
 
   /// The folder of the native artifact a tab shows.
-  private func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(conversation.host.app.extensionLoader.folder(for:)) }
+  func appFolder(_ item: ViewerItem) -> URL? { MountAddress(item.address).flatMap(conversation.host.app.extensionLoader.folder(for:)) }
 
   private func commandAppFolder(_ sender: Any?) -> URL? {
     let represented = (sender as? NSMenuItem)?.representedObject
@@ -252,6 +252,7 @@ extension Viewer: NSMenuItemValidation {
 
   func artifactMenuItems(folder: URL, tabId: String? = nil) -> [NSMenuItem] {
     let actions: [(LocalizedStringResource, Selector)] = [
+      (.appKeepMenu, #selector(keepAsApp(_:))),
       (.artifactMenuUndoSend, #selector(undoSend(_:))),
       (.artifactMenuShowSource, #selector(showAppSource(_:))),
       (.artifactMenuRemove, #selector(removeApp(_:)))
@@ -396,6 +397,8 @@ extension Viewer: NSMenuItemValidation {
       return target(menuItem).map { $0.kind == .page && ![LocalArtifact.scheme, MountAddress.scheme, ModAddress.scheme].contains(URL(string: $0.address)?.scheme) } == true && (isVisible || menuItem.representedObject != nil)
     case #selector(showItemInConversation(_:)):
       return target(menuItem)?.turn != nil
+    case #selector(keepAsApp(_:)):
+      return keepFolder(menuItem).map(canKeepAsApp) == true
     case #selector(undoSend(_:)):
       return commandAppFolder(menuItem).map(conversation.host.app.extensionLoader.canUndoSend) == true
     case #selector(showAppSource(_:)), #selector(removeApp(_:)):

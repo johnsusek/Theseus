@@ -128,6 +128,8 @@ enum HostTools {
           return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
         }
 
+        app.shownArtifacts.record(artifact.folder, session: session.id)
+
         let grants = artifact.manifest.grants
 
         if !grants.capabilities.isEmpty || !grants.unknown.isEmpty {

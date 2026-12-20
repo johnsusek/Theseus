@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var linkStore = LinkStore(directory: workspace.recordsURL.deletingLastPathComponent())
   private(set) lazy var requestNotifications = RequestNotifications(workspace: workspace)
   let localArtifacts = LocalArtifacts()
+  let shownArtifacts = ShownArtifacts()
   private(set) lazy var extensionLoader = ExtensionLoader(localArtifacts: localArtifacts)
   private(set) lazy var artifactScheme = ArtifactSchemeHandler(loader: extensionLoader)
   private(set) lazy var appHost = AppHost(loader: extensionLoader)

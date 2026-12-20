@@ -264,6 +264,8 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
       .separator(),
       submenu(servers),
       .separator(),
+      item(.appKeepMenu, #selector(Viewer.keepAsApp(_:))),
+      .separator(),
       item(.menuProjectNewTerminal, #selector(ProjectWindowController.newTerminal(_:))),
       item(.terminalClose, #selector(ProjectWindowController.closeTerminal(_:))),
       .separator(),

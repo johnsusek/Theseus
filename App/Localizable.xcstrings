@@ -1321,6 +1321,50 @@
         }
       }
     },
+    "app.keep.menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep as App"
+          }
+        }
+      }
+    },
+    "app.keep.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The artifact could not be kept as an app."
+          }
+        }
+      }
+    },
+    "app.keep.conversationFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app was kept, but its conversation could not start."
+          }
+        }
+      }
+    },
+    "app.keep.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This artifact is now an app. Write CLAUDE.md in the app's folder for later conversations: what the app is for, its data files and collections with their fields, and the choices made so far."
+          }
+        }
+      }
+    },
     "app.new.failed": {
       "extractionState": "manual",
       "localizations": {

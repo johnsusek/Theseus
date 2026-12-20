@@ -95,6 +95,16 @@ final class AppHost {
     try await open(AppBundle.createEntry(named: name))
   }
 
+  /// Keep as App: moves the artifact's folder into the library, releases what pointed at the old path (its registration, its registry
+  /// entry, its builds and runner) and opens the new app. Returns the app's folder.
+  func keep(_ folder: URL) async throws -> URL {
+    let kept = try KeepAsApp.move(folder)
+
+    loader.forgetApp(folder)
+    try await open(kept)
+    return kept
+  }
+
   /// Opens the app's bundle, writing it first when it is missing.
   func open(_ folder: URL) async throws {
     var record = try AppBundle.record(of: folder)
