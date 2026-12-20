@@ -578,7 +578,6 @@ final class ExtensionLoader {
 
   private func answer(slot: Int, windowId: String, request: Data) async throws -> Data {
     guard let folder = folder(in: slot) else { throw ToolFailure("The artifact is not running.") }
-    guard request.count <= 1 << 20 else { throw ToolFailure("The request is larger than 1 MB.") }
 
     return try await answer(folder: folder.path, windowId: windowId, request: request)
   }

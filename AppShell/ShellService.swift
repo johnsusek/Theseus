@@ -2,33 +2,20 @@ import AppKit
 @_spi(Host) import TheseusExtensionKit
 
 /// Theseus's calls to the shell: a runner's, with windows opened after each load, pictures taken with ScreenCaptureKit, and quit.
-final class ShellService: RunnerService, AppShellProtocol {
-  override func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    super.load(artifact: artifact, dylib: dylib, symbol: symbol, generation: generation, capabilities: capabilities, wipe: wipe, files: files, drafts: drafts) { data, failure in
-      reply(data, failure)
-
-      if data != nil { Task { @MainActor in ShellWindows.shared.loaded(artifact: artifact) } }
-    }
-  }
-
+final class ShellService: RunnerService, AppShellProtocol, @unchecked Sendable {
   /// SceneTools' own picture leaves out the toolbar and draws the sidebar blank in a real window.
-  override func act(scene: String, action: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    let decoded: RunnerAction
+  override func answer(_ call: RunnerCall) async throws -> Data {
+    switch call {
+    case .load(let load):
+      let contents = try await super.answer(call)
 
-    do {
-      decoded = try JSONDecoder().decode(RunnerAction.self, from: action)
-    } catch {
-      return reply(nil, String(describing: error))
-    }
-
-    guard case .picture = decoded else { return super.act(scene: scene, action: action, reply: reply) }
-
-    Task { @MainActor in
-      do {
-        reply(try JSONEncoder().encode(try await ShellPicture.take(of: ShellWindows.shared.window(showing: scene))), nil)
-      } catch {
-        reply(nil, String(describing: error))
-      }
+      // Runs once the reply is on its way.
+      Task { @MainActor in ShellWindows.shared.loaded(artifact: load.artifact) }
+      return contents
+    case .act(let scene, .picture):
+      return try JSONEncoder().encode(try await ShellPicture.take(of: ShellWindows.shared.window(showing: scene)))
+    default:
+      return try await super.answer(call)
     }
   }
 

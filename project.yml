@@ -355,6 +355,8 @@ targets:
       - path: Packages/TheseusKit/Tests/TheseusCoreTests/Support.swift
       # What runners and app shells report, checked without either process.
       - path: Runner/Shared/RunnerProtocol.swift
+      # What Theseus takes from a runner, checked without one.
+      - path: App/Extensions/RunnerConnection.swift
       - path: App/Apps/AppIcon.swift
     postCompileScripts:
       - *componentResources

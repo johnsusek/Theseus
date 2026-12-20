@@ -200,23 +200,17 @@ final class ContextHost: ExtensionHost {
     self.window = window
   }
 
-  private var proxy: ExtensionRunnerHostProtocol? { Runner.shared.host?.remoteObjectProxy as? ExtensionRunnerHostProtocol }
+  func log(_ line: String) { post(.log(line)) }
 
-  func log(_ line: String) { proxy?.log(line: line) }
+  func keepDrafts(_ drafts: Data) { post(.keepDrafts(drafts)) }
 
-  func keepDrafts(_ drafts: Data) { proxy?.keepDrafts(drafts: drafts) }
+  func write(_ name: String, _ data: Data, replacing expected: Data?) async throws { try await change(.write(name: name, data: data, expected: expected)) }
 
-  func write(_ name: String, _ data: Data, replacing expected: Data?) async throws {
-    try await change { proxy, reply in proxy.write(name: name, data: data, replacing: expected, reply: reply) }
-  }
+  func remove(_ name: String, replacing expected: Data?) async throws { try await change(.remove(name: name, expected: expected)) }
 
-  func remove(_ name: String, replacing expected: Data?) async throws {
-    try await change { proxy, reply in proxy.remove(name: name, replacing: expected, reply: reply) }
-  }
-
-  private func change(_ send: (ExtensionRunnerHostProtocol, @escaping @Sendable (Data?, String?) -> Void) -> Void) async throws {
+  private func change(_ call: HostCall) async throws {
     // A rejected save still returns the current file so Retry can use it.
-    let (encoded, failure) = try await call(send)
+    let (encoded, failure) = try await send(call)
 
     if let encoded { try Runner.shared.setFileChanges(encoded, for: artifact) }
 
@@ -232,8 +226,7 @@ final class ContextHost: ExtensionHost {
       return Data("null".utf8)
     }
 
-    let encoded = try JSONEncoder().encode(request)
-    let (reply, failure) = try await call { proxy, reply in proxy.request(window: window, request: encoded, reply: reply) }
+    let (reply, failure) = try await send(.request(window: window, request: JSONEncoder().encode(request)))
 
     if let failure { throw RunnerFailure(description: failure) }
     guard let reply else { throw RunnerFailure(description: "Theseus did not reply.") }
@@ -241,74 +234,89 @@ final class ContextHost: ExtensionHost {
     return reply
   }
 
+  private func post(_ call: HostPost) {
+    do {
+      let message = try call.message()
+      (Runner.shared.host?.remoteObjectProxy as? ExtensionRunnerHostProtocol)?.post(message)
+    } catch {
+      NSLog("A message to Theseus was not encoded: %@", String(describing: error))
+    }
+  }
+
   /// Makes one call that Theseus answers with data, why it failed, or both. NSXPC calls exactly one of the reply and the error handler.
-  private func call(_ send: (ExtensionRunnerHostProtocol, @escaping @Sendable (Data?, String?) -> Void) -> Void) async throws -> (Data?, String?) {
-    try await withCheckedThrowingContinuation { continuation in
+  private func send(_ call: HostCall) async throws -> (Data?, String?) {
+    let message = try call.message()
+
+    return try await withCheckedThrowingContinuation { continuation in
       let proxy = Runner.shared.host?.remoteObjectProxyWithErrorHandler { @Sendable error in continuation.resume(throwing: error) } as? ExtensionRunnerHostProtocol
       guard let proxy else { return continuation.resume(throwing: RunnerFailure(description: "Theseus is disconnected.")) }
 
-      send(proxy) { data, failure in continuation.resume(returning: (data, failure)) }
+      proxy.send(message) { data, failure in continuation.resume(returning: (data, failure)) }
     }
   }
 }
 
-/// Takes Theseus's calls, which arrive off the main thread, onto it. An app's shell adds its own calls to it.
-class RunnerService: NSObject, ExtensionRunnerProtocol {
-  func probe(reply: @escaping @Sendable () -> Void) { reply() }
+/// Takes Theseus's calls, which arrive off the main thread, onto it. An app's shell answers some of them its own way and adds calls of
+/// its own. It holds no state, so it is sendable.
+class RunnerService: NSObject, ExtensionRunnerProtocol, @unchecked Sendable {
+  func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    let decoded: RunnerCall
 
-  func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    do {
+      decoded = try RunnerCall(message: call)
+    } catch {
+      return reply(nil, String(describing: error))
+    }
+
+    // Theseus waits only 2 s for this process's id after connecting, so a main thread busy at launch must not hold the probe.
+    if case .probe = decoded { return reply(Data(), nil) }
+
     Task { @MainActor in
       do {
-        reply(try JSONEncoder().encode(Runner.shared.load(artifact: artifact, dylib: dylib, symbol: symbol, generation: generation, capabilities: Set(capabilities), wipe: wipe, files: files, drafts: drafts)), nil)
+        reply(try await answer(decoded), nil)
       } catch {
         reply(nil, String(describing: error))
       }
     }
   }
 
-  func act(scene: String, action: Data, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    Task { @MainActor in
-      do {
-        let answer = try await SceneTools.tools(for: scene).act(JSONDecoder().decode(RunnerAction.self, from: action))
+  func post(_ call: Data) {
+    let decoded: RunnerPost
 
-        reply(try JSONEncoder().encode(answer), nil)
-      } catch {
-        reply(nil, String(describing: error))
-      }
+    do {
+      decoded = try RunnerPost(message: call)
+    } catch {
+      return NSLog("Theseus sent a message that does not decode: %@", String(describing: error))
+    }
+
+    Task { @MainActor in take(decoded) }
+  }
+
+  @MainActor func answer(_ call: RunnerCall) async throws -> Data {
+    switch call {
+    case .probe: Data()
+    case .load(let load): try JSONEncoder().encode(Runner.shared.load(artifact: load.artifact, dylib: load.dylib, symbol: load.symbol, generation: load.generation, capabilities: Set(load.capabilities), wipe: load.wipe, files: load.files, drafts: load.drafts))
+    case .act(let scene, let action): try JSONEncoder().encode(await SceneTools.tools(for: scene).act(action))
+    case .loadReport(let artifact): try JSONEncoder().encode(Runner.shared.data(for: artifact).loadReport())
     }
   }
 
-  func setFileChanges(artifact: String, changes: Data) {
-    Task { @MainActor in
+  @MainActor private func take(_ post: RunnerPost) {
+    switch post {
+    case .setFileChanges(let artifact, let changes):
       do {
         try Runner.shared.setFileChanges(changes, for: artifact)
       } catch {
         ContextHost(artifact: artifact, window: nil).log("Theseus sent data files that do not decode: \(error)")
       }
-    }
-  }
-
-  func loadReport(artifact: String, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    Task { @MainActor in
-      do {
-        reply(try JSONEncoder().encode(Runner.shared.data(for: artifact).loadReport()), nil)
-      } catch {
-        reply(nil, String(describing: error))
-      }
-    }
-  }
-
-  func setWindow(id: String, snapshot: Data?) {
-    Task { @MainActor in
+    case .setWindow(let id, let snapshot):
       do {
         Runner.shared.setWindow(id, try snapshot.map { try JSONDecoder().decode(WindowSnapshot.self, from: $0) })
       } catch {
         NSLog("Theseus sent a window that does not decode: %@", String(describing: error))
       }
+    case .setCapabilities(let artifact, let capabilities):
+      Runner.shared.setCapabilities(Set(capabilities), for: artifact)
     }
-  }
-
-  func setCapabilities(artifact: String, capabilities: [String]) {
-    Task { @MainActor in Runner.shared.setCapabilities(Set(capabilities), for: artifact) }
   }
 }
