@@ -85,17 +85,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     bookmarkMenus.app = self
     NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
     NotificationCenter.default.addObserver(self, selector: #selector(showMenuBarShortcuts(_:)), name: NSMenu.didBeginTrackingNotification, object: nil)
+    // The delegate must be set before launch finishes, or a notification click that launched the app is dropped. Creating the
+    // center checks the app's signature on the main thread, which Security flags, but a later set would lose that click.
+    UNUserNotificationCenter.current().delegate = self
   }
 
   /// Launch opens only the project windows that were open at quit.
   func applicationDidFinishLaunching(_ notification: Notification) {
-    // Creating the center checks the app's signature, which Security flags when it runs on the main thread.
-    Task.detached { [self] in
-      let center = UNUserNotificationCenter.current()
-      center.delegate = self
-
+    Task.detached {
       do {
-        _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
       } catch {
         log.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
       }
