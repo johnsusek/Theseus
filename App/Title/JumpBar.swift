@@ -63,7 +63,7 @@ class JumpBar: NSSplitViewItemAccessoryViewController {
       segment.altersStateOfSelectedItem = false
       // Later segments give way first, so the first names stay whole.
       segment.setContentCompressionResistancePriority(.defaultLow - Float(segments.count), for: .horizontal)
-      segment.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
+      segment.widthAnchor.constraint(lessThanOrEqualToConstant: Self.maxWidth).isActive = true
       NotificationCenter.default.addObserver(self, selector: #selector(willPopUp(_:)), name: NSPopUpButton.willPopUpNotification, object: segment)
       NotificationCenter.default.addObserver(self, selector: #selector(menuClosed(_:)), name: NSMenu.didEndTrackingNotification, object: segment.menu)
       // The bar may not lay out again when only a segment's width changes, as when it was hidden while its labels changed.
@@ -154,6 +154,27 @@ class JumpBar: NSSplitViewItemAccessoryViewController {
     chevrons[index].alphaValue = segment.bounds.contains(pointer) ? 0 : 1
   }
 
+  /// The widest a segment or a menu item's title gets.
+  static let maxWidth: CGFloat = 300
+
+  /// Cuts each title wider than `maxWidth` short with an ellipsis, keeping the whole title as its tooltip. Menus have no width limit
+  /// of their own, so one long title would widen the whole menu.
+  func fitted(_ items: [NSMenuItem]) -> [NSMenuItem] {
+    let font = NSFont.menuFont(ofSize: 0)
+    let width = { (text: String) in (text as NSString).size(withAttributes: [.font: font]).width }
+
+    for item in items where width(item.title) > Self.maxWidth {
+      item.toolTip = item.title
+      var title = item.title
+
+      while !title.isEmpty, width(title + "…") > Self.maxWidth { title.removeLast() }
+
+      item.title = title.trimmingCharacters(in: .whitespaces) + "…"
+    }
+
+    return items
+  }
+
   @objc private func willPopUp(_ notification: Notification) {
     guard let segment = notification.object as? NSPopUpButton, let index = segments.firstIndex(of: segment), let menu = segment.menu else { return }
 
@@ -162,7 +183,7 @@ class JumpBar: NSSplitViewItemAccessoryViewController {
     if index < chevrons.count { chevrons[index].alphaValue = 0 }
 
     let (items, shown) = fill(index)
-    menu.items = items
+    menu.items = fitted(items)
 
     if let shown { segment.select(shown) }
   }

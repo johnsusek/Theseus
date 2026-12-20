@@ -87,6 +87,8 @@ package final class ViewerFileView: NSView {
   package var isEditing: Bool { editor != nil }
   /// The file showing is an editable Markdown file, which can show as styled text or as its source.
   package var canShowSource: Bool { editor.map { Self.markdownExtensions.contains($0.draft.url.pathExtension.lowercased()) } == true }
+  /// The text view of the editable Markdown file showing, styled or source, whose headings the jump bar lists.
+  package var markdownTextView: NSTextView? { canShowSource ? editor?.view.editingText : nil }
   package var showsSource: Bool { canShowSource && editor?.view is ViewerSourceView }
   package var hasDirtyDrafts: Bool { editors.values.contains { $0.draft.isDirty } }
   package var dirtyDraftURLs: [URL] { editors.values.filter(\.draft.isDirty).map(\.draft.url) }

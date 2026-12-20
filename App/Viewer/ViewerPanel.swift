@@ -23,8 +23,10 @@ final class ViewerPanel: NSViewController {
     let wasHidden = fileBar.isHidden
 
     if let model = viewer?.viewer, !showsActivity {
+      let fileView = viewer?.fileView
       fileBar.onPick = { [weak model] url in model?.show(.file(url)) }
-      fileBar.show(file: model.selected?.fileURL, root: model.conversation.project)
+      fileBar.onPickLine = { [weak fileView] line in fileView?.reveal(.line(line)) }
+      fileBar.show(file: model.selected?.fileURL, root: model.conversation.project, markdown: model.selected?.kind == .file ? fileView?.markdownTextView : nil)
     } else {
       fileBar.show(file: nil, root: URL(filePath: "/"))
     }
@@ -34,11 +36,19 @@ final class ViewerPanel: NSViewController {
 
   override func loadView() {
     view = NSView()
+    // The heading segment follows the caret and the headings as they're typed.
+    NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged(_:)), name: NSTextView.didChangeSelectionNotification, object: nil)
     addChild(activity)
     activity.view.frame = view.bounds
     activity.view.autoresizingMask = [.width, .height]
     activity.view.isHidden = true
     view.addSubview(activity.view)
+  }
+
+  @objc private func selectionChanged(_ notification: Notification) {
+    guard let textView = notification.object as? NSTextView, textView === viewer?.fileView.markdownTextView else { return }
+
+    refreshFileBar()
   }
 
   /// Takes `controller`'s view from wherever it was, or empties the panel for nil.
