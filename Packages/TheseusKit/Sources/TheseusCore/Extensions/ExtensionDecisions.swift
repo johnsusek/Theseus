@@ -24,15 +24,24 @@ public final class ExtensionDecisions {
       return approval(of: folder, manifest: try LocalArtifact.manifestData(in: folder))
     } catch {
       log.error("Artifact manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-      return registry.approval(of: folder, manifest: nil)
+      return registry.approval(of: folder, check: nil)
     }
   }
 
   public func approval(of folder: URL, manifest: Data) -> ExtensionApproval {
+    do {
+      return approval(of: folder, check: try ManifestCheck(data: manifest, folder: folder, library: store.folder))
+    } catch {
+      return approval(of: folder, check: nil)
+    }
+  }
+
+  /// Nil for a manifest that does not decode.
+  public func approval(of folder: URL, check: ManifestCheck?) -> ExtensionApproval {
     if let crashed = pendingStops[ExtensionRegistry.key(for: folder)] { return crashed ? .crashed : .off }
     if readFailed { return .off }
 
-    return registry.approval(of: folder, manifest: manifest, library: store.folder)
+    return registry.approval(of: folder, check: check)
   }
 
   @discardableResult

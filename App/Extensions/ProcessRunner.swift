@@ -26,7 +26,7 @@ final class ProcessRunner: ArtifactRunner {
   func setWindow(id: String, snapshot: Data?) {}
 
   func setCapabilities(folder: URL, capabilities: Set<AppCapability>) {
-    proxy?.setCapabilities(artifact: LocalArtifact.id(for: folder), capabilities: capabilities.map(\.rawValue).sorted())
+    connection?.post(.setCapabilities(artifact: LocalArtifact.id(for: folder), capabilities: capabilities.map(\.rawValue).sorted()))
   }
 
   /// The app's Dock tile shows `icns` from now on.
@@ -34,7 +34,7 @@ final class ProcessRunner: ArtifactRunner {
 
   func setBuildProblem(_ text: String?) { proxy?.setBuildProblem(text: text) }
 
-  func setFileChanges(folder: URL, changes: Data) { proxy?.setFileChanges(artifact: LocalArtifact.id(for: folder), changes: changes) }
+  func setFileChanges(folder: URL, changes: Data) { connection?.post(.setFileChanges(artifact: LocalArtifact.id(for: folder), changes: changes)) }
 
   /// Sends an encoded `[TheseusAttachment]` unless it is the list sent last.
   func setAttachments(_ attachments: Data) {
@@ -60,13 +60,7 @@ final class ProcessRunner: ArtifactRunner {
     }
   }
 
-  func loadReport(folder: URL) async throws -> Data {
-    let artifact = LocalArtifact.id(for: folder)
-    let data = try await reply(within: .seconds(10)) { proxy, reply in proxy.loadReport(artifact: artifact, reply: reply) }
-    guard data.count <= 1 << 20 else { throw ToolFailure("The load report is larger than 1 MB.") }
-
-    return data
-  }
+  func loadReport(folder: URL) async throws -> Data { try await call(.loadReport(artifact: LocalArtifact.id(for: folder))) }
 
   func load(folder: URL, dylib: URL, symbol: String, generation: Int, capabilities: Set<AppCapability>, drafts: Data?, prepare: () async throws -> Data) async throws -> RunnerContents {
     guard connection != nil else { throw CancellationError() }
@@ -84,25 +78,15 @@ final class ProcessRunner: ArtifactRunner {
     try FileManager.default.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
     try FileManager.default.copyItem(at: dylib, to: staged)
 
-    let artifact = LocalArtifact.id(for: folder)
-    let capabilityNames = capabilities.map(\.rawValue).sorted()
-    let data = try await reply(within: .seconds(20)) { proxy, reply in
-      proxy.load(artifact: artifact, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilityNames, wipe: false, files: files, drafts: drafts, reply: reply)
-    }
-    guard data.count <= RunnerContents.replyLimit else { throw ToolFailure("The app declared too many tabs, lists or windows.") }
-
-    let contents = try JSONDecoder().decode(RunnerContents.self, from: data)
+    let load = RunnerLoad(artifact: LocalArtifact.id(for: folder), dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilities.map(\.rawValue).sorted(), wipe: false, files: files, drafts: drafts)
+    let contents = try JSONDecoder().decode(RunnerContents.self, from: await call(.load(load)))
     guard contents.isValid else { throw ToolFailure("The app declared invalid tabs, lists or windows.") }
 
     return contents
   }
 
   func act(_ action: RunnerAction, on scene: RunnerScene) async throws -> RunnerAnswer {
-    let encoded = try JSONEncoder().encode(action)
-    let data = try await reply(within: .seconds(10)) { proxy, reply in proxy.act(scene: scene.id, action: encoded, reply: reply) }
-    guard data.count <= 32 << 20 else { throw ToolFailure("The app's reply is larger than 32 MB.") }
-
-    return try JSONDecoder().decode(RunnerAnswer.self, from: data)
+    try JSONDecoder().decode(RunnerAnswer.self, from: await call(.act(scene: scene.id, action: action)))
   }
 
   /// Tells the app that Theseus is quitting and waits up to a second for it to answer, so the message leaves before Theseus does.
@@ -128,30 +112,9 @@ final class ProcessRunner: ArtifactRunner {
     connection = nil
   }
 
-  private func reply(within timeout: Duration, send: (_ proxy: AppShellProtocol, _ reply: @escaping @Sendable (Data?, String?) -> Void) -> Void) async throws -> Data {
+  private func call(_ call: RunnerCall) async throws -> Data {
     guard let connection else { throw ToolFailure("The app is not running.") }
 
-    let (stream, result) = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    let deadline = Task {
-      try await Task.sleep(for: timeout)
-      result.finish(throwing: ToolFailure("The app did not respond."))
-    }
-    defer { deadline.cancel() }
-
-    guard let proxy = connection.remoteObjectProxyWithErrorHandler({ @Sendable error in result.finish(throwing: error) }) as? AppShellProtocol else {
-      throw ToolFailure("The app is disconnected.")
-    }
-
-    send(proxy) { data, failure in
-      guard let data else { return result.finish(throwing: ToolFailure(failure ?? "The app did not reply.")) }
-
-      result.yield(data)
-      result.finish()
-    }
-
-    var iterator = stream.makeAsyncIterator()
-    guard let data = try await iterator.next() else { throw CancellationError() }
-
-    return data
+    return try await connection.reply(to: call, words: .app)
   }
 }

@@ -2,7 +2,6 @@ import AppKit
 import TabKit
 import TheseusCore
 import TheseusUI
-import WebKit
 
 /// The Viewer's view in the window's right panel: the selected page or file, or the start page. Its
 /// tab strip sits in the window's toolbar with navigation, and clicking the selected tab edits its address, like Safari's. Find opens
@@ -18,8 +17,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   var fileView: ViewerFileView { content.file }
   private let column = NSStackView()
   private let finder = NSTextFinder()
-  /// The web view `finder` searches. The finder does not retain its client, so it is cleared before the page goes.
-  private weak var findPage: WKWebView?
+  /// What `finder` searches in the page showing. The finder does not retain its client, so it is cleared before the page goes.
+  private weak var findClient: (any NSTextFinderClient)?
   private var findBarHeight: NSLayoutConstraint?
   /// A page scrolls under the toolbar, so the column starts at the top of the view unless the find bar shows.
   private lazy var columnUnderToolbar = column.topAnchor.constraint(equalTo: view.topAnchor)
@@ -103,23 +102,16 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     refresh()
   }
 
-  func add(_ page: LivePage) {
+  func add(_ page: any ViewerTabPage) {
     loadViewIfNeeded()
     content.add(page)
   }
 
-  func remove(_ page: LivePage) {
-    if findPage === page.webView { setFindPage(nil) }
+  func remove(_ page: any ViewerTabPage) {
+    if let client = page.findClient, findClient === client { setFindClient(nil) }
 
     content.remove(page)
   }
-
-  func add(_ page: ExtensionPage) {
-    loadViewIfNeeded()
-    content.add(page)
-  }
-
-  func remove(_ page: ExtensionPage) { content.remove(page) }
 
   func stop() { content.file.stop() }
 
@@ -174,7 +166,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       content.file.reveal(revealing.place)
     }
 
-    if findPage !== viewer.shownPage?.webView { setFindPage(viewer.shownPage?.webView) }
+    if findClient !== viewer.shown?.findClient { setFindClient(viewer.shown?.findClient) }
 
     if editorHadFocus, selected?.kind == .file, content.file.isEditing, view.window?.firstResponder !== content.file.focusView { focusContent() }
 
@@ -208,13 +200,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
     if let url = selected.fileURL { return .file(url) }
 
-    if let page = viewer.shownPage { return .page(page) }
-
-    if let page = viewer.shownExtension { return .extensionTab(page) }
-
-    if let page = viewer.shownMod { return .modPane(page) }
-
-    return .cold(selected)
+    return viewer.shown.map { .page($0) } ?? .cold(selected)
   }
 
   func refreshNavigation() {
@@ -222,7 +208,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
 
     let canGoBack = viewer.canGoBack
     let canGoForward = viewer.canGoForward
-    let showsNavigation = canGoBack || canGoForward || viewer.selectedId.map(ViewerItems.kind(of:)) == .page
+    let showsNavigation = canGoBack || canGoForward || (viewer.selectedId != nil && viewer.selected?.kind != .file)
 
     toolbar.content = showsNavigation ? .page(canGoBack: canGoBack, canGoForward: canGoForward) : .tabs
   }
@@ -377,12 +363,8 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   func focusContent() {
     guard let viewer else { return }
 
-    if let page = viewer.shownPage {
-      view.window?.makeFirstResponder(page.webView)
-    } else if let page = viewer.shownExtension {
-      view.window?.makeFirstResponder(page.view.remote)
-    } else if let page = viewer.shownMod {
-      view.window?.makeFirstResponder(page.view)
+    if let page = viewer.shown {
+      view.window?.makeFirstResponder(page.focusView)
     } else if viewer.selected?.kind == .file {
       view.window?.makeFirstResponder(content.file.focusView)
     }
@@ -393,13 +375,13 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
   /// The text of the file showing, which finds with its own bar.
   private var fileText: NSTextView? { viewer?.selected?.kind == .file ? content.file.focusView as? NSTextView : nil }
 
-  /// Points the find bar at another page, closing it when no page shows.
-  private func setFindPage(_ page: WKWebView?) {
-    if page == nil { finder.performAction(.hideFindInterface) }
+  /// Points the find bar at another page, closing it when no page with text to find shows.
+  private func setFindClient(_ client: (any NSTextFinderClient)?) {
+    if client == nil { finder.performAction(.hideFindInterface) }
 
     finder.cancelFindIndicator()
-    finder.client = page
-    findPage = page
+    finder.client = client
+    findClient = client
     finder.noteClientStringWillChange()
   }
 
@@ -445,7 +427,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       return fileText.performTextFinderAction(sender)
     }
 
-    guard findPage != nil, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
+    guard findClient != nil, let action = (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) else { return }
 
     finder.performAction(action)
   }
@@ -461,7 +443,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
     guard menuItem.action == #selector(performTextFinderAction(_:)) else { return true }
     if fileText != nil { return true }
 
-    guard findPage != nil, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
+    guard findClient != nil, let action = NSTextFinder.Action(rawValue: menuItem.tag) else { return false }
 
     return finder.validateAction(action)
   }
@@ -473,22 +455,26 @@ extension ViewerViewController: LinkSource {
     guard let viewer, let item = viewer.selected else { return [] }
 
     let host = viewer.conversation.host
-
-    if let url = item.fileURL { return [.file(url, project: host.project)] }
-
-    guard let address = URL(string: item.address) else { return [] }
-
-    if address.scheme == "http" || address.scheme == "https" { return [ItemLink(.page, project: host.project, key: item.address, title: item.label)] }
-
     let loader = host.app.extensionLoader
+    let folder: URL?
 
-    if let mount = MountAddress(item.address), let folder = loader.folder(for: mount) {
-      return [.artifact(folder, project: host.project, title: loader.name(of: folder))]
+    switch item.kind {
+    case .file:
+      return [.file(URL(filePath: item.address), project: host.project)]
+    case .web:
+      // A file page or a blank one has no address to keep.
+      guard ["http", "https"].contains(URL(string: item.address)?.scheme) else { return [] }
+
+      return [ItemLink(.page, project: host.project, key: item.address, title: item.label)]
+    case .mod:
+      return []
+    case .native:
+      folder = MountAddress(item.address).flatMap(loader.folder(for:))
+    case .webArtifact:
+      folder = URL(string: item.address)?.host().flatMap(host.app.localArtifacts.folder(id:))
     }
 
-    guard address.scheme == LocalArtifact.scheme, let folder = address.host().flatMap(host.app.localArtifacts.folder(id:)) else { return [] }
-
-    return [.artifact(folder, project: host.project, title: loader.name(of: folder))]
+    return folder.map { [.artifact($0, project: host.project, title: loader.name(of: $0))] } ?? []
   }
 }
 

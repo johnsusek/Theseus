@@ -5,7 +5,7 @@ import WebKit
 /// A page of a conversation's Viewer that is loaded now: its web view, how its loads end, and the dialogs the page raises. Claude's
 /// browser tools call it a tab.
 @MainActor
-final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class LivePage: NSObject, ViewerTabPage, WKNavigationDelegate, WKUIDelegate {
   /// The content world the page scripts answer in, apart from the page's own scripts.
   static let world = WKContentWorld.world(name: "Theseus")
   static let requestWithReader = "\"use strict\";\nif (!globalThis.safaripilot) {\n\(script("page-content"))\n}\nreturn await safaripilot(request)"
@@ -62,6 +62,47 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   var showsFailure: Bool { loadFailure != nil }
   /// The last load failed because nothing answers at its address, as when a local server has stopped.
   private(set) var cannotConnect = false
+
+  var pageView: NSView { webView }
+  var focusView: NSView { webView }
+  var findClient: (any NSTextFinderClient)? { webView }
+  var layout: ViewerPageLayout { .underToolbar(webView, viewport: viewport) }
+  var canGoBack: Bool { webView.canGoBack }
+  var canGoForward: Bool { webView.canGoForward }
+  var isLoading: Bool { webView.isLoading }
+  var hasPicture: Bool { !isBlank && !showsFailure }
+
+  /// The address, which cannot be picked, then the page's navigation.
+  var menuItems: [NSMenuItem] {
+    var entries: [NSMenuItem] = []
+
+    if !isBlank, let address = url?.absoluteString {
+      let shown = NSMenuItem(title: address, action: nil, keyEquivalent: "")
+
+      shown.isEnabled = false
+      entries += [shown, .separator()]
+    }
+
+    for (title, action) in [(LocalizedStringResource.menuViewerBack, #selector(Viewer.viewerBack(_:))), (.menuViewerForward, #selector(Viewer.viewerForward(_:))), (.menuViewerReloadPage, #selector(Viewer.reloadViewerPage(_:)))] {
+      let entry = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+
+      entry.target = viewer
+      entries.append(entry)
+    }
+
+    return entries
+  }
+
+  func goBack() { webView.goBack() }
+
+  func goForward() { webView.goForward() }
+
+  func reload() { webView.reload() }
+
+  func stopLoading() { webView.stopLoading() }
+
+  /// The Viewer takes the web view out of its view; the page holds nothing else.
+  func stop() {}
 
   /// `configuration` is the one WebKit hands over for a window the page opens; nil makes the Viewer's own.
   init(id: String, viewer: Viewer, itemId: String?, configuration: WKWebViewConfiguration? = nil) {

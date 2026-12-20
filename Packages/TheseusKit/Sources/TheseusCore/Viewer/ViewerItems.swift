@@ -18,8 +18,42 @@ public struct ViewerEntry: Codable, Equatable, Sendable {
 
 /// Something a conversation's Viewer shows: a page, one per site, or a file, one per path.
 public struct ViewerItem: Equatable, Identifiable {
-  public enum Kind: Equatable {
-    case page, file
+  /// What shows the item, told by its address.
+  public enum Kind: Equatable, Sendable {
+    /// A web page, by any address a web view loads, or none while blank.
+    case web
+    /// A page an artifact serves at an `artifact://` address, in a web view.
+    case webArtifact
+    /// A native artifact's tab, at a `mount://` address.
+    case native
+    /// A mod's pane, at a `mod://` address.
+    case mod
+    /// A file, by its path.
+    case file
+
+    /// A page's kind, by its address's scheme.
+    public init(pageAddress: String) {
+      switch URLComponents(string: pageAddress)?.scheme {
+      case LocalArtifact.scheme: self = .webArtifact
+      case MountAddress.scheme: self = .native
+      case ModAddress.scheme: self = .mod
+      default: self = .web
+      }
+    }
+
+    /// The address resolves only inside the app, so its tab offers no address field.
+    public var isInternal: Bool { [.webArtifact, .native, .mod].contains(self) }
+
+    public var canOpenInBrowser: Bool { self == .web }
+
+    /// The symbol that stands for an item with no picture.
+    public var symbolName: String {
+      switch self {
+      case .web, .webArtifact: "globe"
+      case .native, .mod: "puzzlepiece.extension"
+      case .file: "doc"
+      }
+    }
   }
 
   /// What showed it: a `preview_start`, `show_file` or SendUserFile call, a link in a reply, Claude's other browser tools, the user,
@@ -32,7 +66,6 @@ public struct ViewerItem: Equatable, Identifiable {
   }
 
   public let id: String
-  public var kind: Kind
   public var origin: Origin
   /// A page's address as last loaded, or a file's path.
   public var address: String
@@ -44,6 +77,9 @@ public struct ViewerItem: Equatable, Identifiable {
   public var picture: Thumbnail?
 
   public var isFromClaude: Bool { origin.isFromClaude }
+
+  /// A file's id starts `file:`, and a page's kind follows its address.
+  public var kind: Kind { id.hasPrefix("file:") ? .file : Kind(pageAddress: address) }
 
   public var fileURL: URL? { kind == .file ? URL(filePath: address) : nil }
 
@@ -63,9 +99,8 @@ public struct ViewerItem: Equatable, Identifiable {
     return title.isEmpty ? site : title
   }
 
-  public init(id: String, kind: Kind, origin: Origin, address: String, title: String = "", turn: Int? = nil, picture: Thumbnail? = nil) {
+  public init(id: String, origin: Origin, address: String, title: String = "", turn: Int? = nil, picture: Thumbnail? = nil) {
     self.id = id
-    self.kind = kind
     self.origin = origin
     self.address = address
     self.title = title
@@ -83,7 +118,7 @@ public struct ViewerServer: Equatable {
 
   /// The server's page, whose picture its icon shows.
   public var item: ViewerItem {
-    ViewerItem(id: URL(string: address).flatMap(ViewerItems.pageId) ?? "server:" + name, kind: .page, origin: .server, address: address, title: name)
+    ViewerItem(id: URL(string: address).flatMap(ViewerItems.pageId) ?? "server:" + name, origin: .server, address: address, title: name)
   }
 
   public init(name: String, address: String, isRunning: Bool) {
@@ -131,15 +166,12 @@ public enum ViewerTarget: Equatable {
 
 /// Which items a conversation's Viewer keeps for its start page, and how their ids are made.
 public enum ViewerItems {
-  public static let showFileToolName = "mcp__theseus__show_file"
-  public static let sendFileToolName = "SendUserFile"
-
   /// What makes two addresses one page: the host and port of a site, the path of a file page, or the whole address of an extension's
   /// tab or a mod's pane. A blank page has none.
   public static func pageId(_ url: URL) -> String? {
     if url.isFileURL { return "page:" + url.standardizedFileURL.path }
 
-    if [MountAddress.scheme, ModAddress.scheme].contains(url.scheme) { return "page:" + url.absoluteString }
+    if [.native, .mod].contains(ViewerItem.Kind(pageAddress: url.absoluteString)) { return "page:" + url.absoluteString }
 
     guard let host = url.host()?.lowercased(), !host.isEmpty else { return nil }
 
@@ -147,8 +179,6 @@ public enum ViewerItems {
   }
 
   public static func fileId(_ url: URL) -> String { "file:" + url.standardizedFileURL.path }
-
-  public static func kind(of id: String) -> ViewerItem.Kind { id.hasPrefix("file:") ? .file : .page }
 
   /// The items a conversation keeps: the pages and files the user opened, then the pages its `preview_start` calls loaded and the
   /// files `show_file` and SendUserFile showed, in the order they first appeared, then the files and folders its replies link to that
@@ -188,17 +218,17 @@ public enum ViewerItems {
       return turns[call.id]
     }
 
-    for entry in opened { add(ViewerItem(id: entry.id, kind: kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title)) }
+    for entry in opened { add(ViewerItem(id: entry.id, origin: .opened, address: entry.address, title: entry.title)) }
 
-    for call in transcript.toolCalls where call.status == .completed && [previewToolName, showFileToolName, sendFileToolName].contains(call.name) {
+    for call in transcript.toolCalls where call.status == .completed && [.page, .shownFile, .sentFile].contains(call.kind) {
       let turn = turn(of: call)
 
-      switch call.name {
-      case previewToolName:
+      switch call.kind {
+      case .page:
         if let page = PageCard(id: call.id, call: call), let id = URL(string: page.address).flatMap(pageId) {
-          add(ViewerItem(id: id, kind: .page, origin: .preview, address: page.address, turn: turn, picture: page.thumbnail))
+          add(ViewerItem(id: id, origin: .preview, address: page.address, turn: turn, picture: page.thumbnail))
         }
-      case showFileToolName:
+      case .shownFile:
         if let path = call.input["path"]?.string { add(file(path, in: folder, origin: .showFile, turn: turn)) }
       default:
         for path in (call.input["files"]?.array ?? []).compactMap(\.string) { add(file(path, in: folder, origin: .sendFile, turn: turn)) }
@@ -210,7 +240,7 @@ public enum ViewerItems {
         guard case .text(let text) = item.content else { continue }
 
         for url in linkedFiles(in: text, folder: folder) where exists(url) {
-          add(ViewerItem(id: fileId(url), kind: .file, origin: .linked, address: url.path, turn: turn.id))
+          add(ViewerItem(id: fileId(url), origin: .linked, address: url.path, turn: turn.id))
         }
       }
     }
@@ -232,7 +262,7 @@ public enum ViewerItems {
 
     if let place, let opening = opened.firstIndex(where: { $0.id == old }), !kept.contains(where: { $0.id == entry.id }) {
       opened[opening] = entry
-      kept[place] = ViewerItem(id: entry.id, kind: kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title)
+      kept[place] = ViewerItem(id: entry.id, origin: .opened, address: entry.address, title: entry.title)
       return
     }
 
@@ -245,6 +275,6 @@ public enum ViewerItems {
   private static func file(_ path: String, in folder: URL, origin: ViewerItem.Origin, turn: Int?) -> ViewerItem {
     let url = FilePaths.resolve(path, in: folder)
 
-    return ViewerItem(id: fileId(url), kind: .file, origin: origin, address: url.path, turn: turn)
+    return ViewerItem(id: fileId(url), origin: origin, address: url.path, turn: turn)
   }
 }

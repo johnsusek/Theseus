@@ -7,28 +7,28 @@ extension TranscriptBuilder {
   private static let mostLines = 2000
 
   /// What an expanded row shows: Bash's command and output, an edit's patch, anything else's result text.
-  func toolDetail(id: String, name: String, input: JSONValue, call: ToolCall?) -> [DetailBlock] {
+  func toolDetail(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?) -> [DetailBlock] {
     // A streaming call's input still grows, so only a call with its frame is kept.
-    guard let call else { return buildDetail(id: id, name: name, input: input, call: nil) }
+    guard let call else { return buildDetail(id: id, name: name, input: input, kind: kind, call: nil) }
 
     let key = CallCache.DetailKey(call: CallCache.CallState(call), isUnfolded: unfolded.contains(id))
 
     if let kept = calls.details[id], kept.key == key { return kept.detail }
 
-    let detail = buildDetail(id: id, name: name, input: input, call: call)
+    let detail = buildDetail(id: id, name: name, input: input, kind: kind, call: call)
     calls.details[id] = (key, detail)
     return detail
   }
 
-  private func buildDetail(id: String, name: String, input: JSONValue, call: ToolCall?) -> [DetailBlock] {
+  private func buildDetail(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?) -> [DetailBlock] {
     var blocks: [DetailBlock] = []
     // The CLI's display leaves out the sandbox's report of denied access, which is for Claude.
     var result = call?.result.map { $0.text.replacing(/<sandbox_violations>[\s\S]*?<\/sandbox_violations>/, with: "").trimmingCharacters(in: .newlines).unwrappingOutput } ?? ""
 
     // A polled task's result tags its fields; only its output is for the user.
-    if name == "TaskOutput", result.hasPrefix("<retrieval_status>") { result = result.firstMatch(of: /<output>\n?([\s\S]*?)\n?<\/output>/).map { String($0.1) } ?? "" }
+    if kind == .taskOutput, result.hasPrefix("<retrieval_status>") { result = result.firstMatch(of: /<output>\n?([\s\S]*?)\n?<\/output>/).map { String($0.1) } ?? "" }
 
-    if name == "Bash" || name == terminalRun, let command = input["command"]?.string {
+    if [.shell, .terminal].contains(kind), let command = input["command"]?.string {
       let shown = bounded("$ " + command)
       blocks.append(.command(shown.text))
       blocks += shown.trailer

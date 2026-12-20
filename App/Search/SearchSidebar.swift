@@ -1,55 +1,108 @@
 import AppKit
 import TheseusCore
 
-/// The sidebar's Search list: every result of its field's query, which the toolbar field shares, a conversation's matching turns under it with their snippets,
-/// in this project or all projects. Option-clicking a disclosure triangle opens or closes every conversation.
-final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSSearchFieldDelegate {
-  /// An outline row: a project's header, a result, or one matching turn of a conversation.
-  private final class Item {
-    enum Kind {
-      case header(String)
-      case result(SearchGroup)
-      case turn(SearchHit)
-    }
-
-    let kind: Kind
-    var children: [Item] = []
-
-    init(_ kind: Kind, children: [Item] = []) {
-      self.kind = kind
-      self.children = children
-    }
+/// A row of the Search list: a result, or one matching turn of a conversation.
+enum SearchListRow {
+  enum ID: Hashable {
+    case result(SearchTarget)
+    case turn(SearchTarget)
   }
 
+  case result(SearchGroup)
+  case turn(SearchHit)
+
+  var id: ID {
+    switch self {
+    case .result(let group): .result(group.target)
+    case .turn(let hit): .turn(hit.target)
+    }
+  }
+}
+
+/// The sidebar's Search list: every result of its field's query, which the toolbar field shares, a conversation's matching turns under it with their snippets,
+/// in this project or all projects. Option-clicking a disclosure triangle opens or closes every conversation.
+final class SearchSidebar: SidebarListController<SearchListRow>, NSSearchFieldDelegate {
+  private static let cellIdentifier = NSUserInterfaceItemIdentifier("searchListRow")
   var run: SearchRun?
   private var presented: (found: SearchRun.Found, scope: SearchRun.Scope, project: String)?
-  let field = NSSearchField()
-  let outline = SearchOutlineView()
-  private let scope = NSSegmentedControl(labels: [String(localized: .searchThisProject), String(localized: .searchAllProjects)], trackingMode: .selectOne, target: nil, action: nil)
-  private let indexing = NSTextField(labelWithString: "")
-  private let indexingBar = NSProgressIndicator()
-  private let empty = NSTextField(labelWithString: String(localized: .searchNoResults))
-  private var items: [Item] = []
+  let field: NSSearchField
+  private let scope: NSSegmentedControl
+  private let indexing: NSTextField
+  private let indexingBar: NSProgressIndicator
+  private var groups: [SearchGroup] = []
+  /// Each project's results by path, in the order the results give, while the list shows all projects.
+  private var projects: [(title: String, groups: [SearchGroup])]?
   private let texts = SearchTexts()
   private var isTogglingAll = false
 
+  init() {
+    let field = NSSearchField()
+    let scope = NSSegmentedControl(labels: [String(localized: .searchThisProject), String(localized: .searchAllProjects)], trackingMode: .selectOne, target: nil, action: nil)
+    let indexing = NSTextField(labelWithString: "")
+    let indexingBar = NSProgressIndicator()
+    self.field = field
+    self.scope = scope
+    self.indexing = indexing
+    self.indexingBar = indexingBar
+    super.init(label: String(localized: .sidebarSearch), empty: String(localized: .searchNoResults), opensOn: [.click, .returnKey], reopens: true, above: SearchSidebar.searchBar(field, scope), below: SearchSidebar.progressLine(indexing, indexingBar), id: \.id)
+    showsEmpty = true
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("SearchSidebar is built in code") }
+
+  /// The field over the scope picker.
+  private static func searchBar(_ field: NSSearchField, _ scope: NSSegmentedControl) -> NSView {
+    let bar = NSView()
+
+    for view in [field, scope] as [NSView] {
+      view.translatesAutoresizingMaskIntoConstraints = false
+      bar.addSubview(view)
+    }
+
+    NSLayoutConstraint.activate([
+      field.topAnchor.constraint(equalTo: bar.topAnchor),
+      field.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 10),
+      field.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -10),
+      scope.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 8),
+      scope.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 10),
+      scope.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -10),
+      scope.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -4)
+    ])
+    return bar
+  }
+
+  /// The indexing count with its bar beside it.
+  private static func progressLine(_ indexing: NSTextField, _ indexingBar: NSProgressIndicator) -> NSView {
+    let line = NSView()
+
+    for view in [indexing, indexingBar] as [NSView] {
+      view.translatesAutoresizingMaskIntoConstraints = false
+      line.addSubview(view)
+    }
+
+    NSLayoutConstraint.activate([
+      indexing.topAnchor.constraint(equalTo: line.topAnchor, constant: 4),
+      indexing.bottomAnchor.constraint(equalTo: line.bottomAnchor, constant: -8),
+      indexing.leadingAnchor.constraint(equalTo: line.leadingAnchor, constant: 12),
+      indexingBar.leadingAnchor.constraint(equalTo: indexing.trailingAnchor, constant: 8),
+      indexingBar.trailingAnchor.constraint(equalTo: line.trailingAnchor, constant: -12),
+      indexingBar.centerYAnchor.constraint(equalTo: indexing.centerYAnchor)
+    ])
+    return line
+  }
+
   override func loadView() {
+    super.loadView()
+    outline.menu = nil
     texts.onFetch = { [unowned self] targets in
-      let rows = IndexSet((0..<outline.numberOfRows).filter { row in
-        guard case .turn(let hit) = (outline.item(atRow: row) as? Item)?.kind else { return false }
+      let rows = IndexSet((0..<outline.numberOfRows).filter { index in
+        guard case .turn(let hit) = row(at: index) else { return false }
 
         return targets.contains(hit.target)
       })
       outline.reloadData(forRowIndexes: rows, columnIndexes: [0])
     }
-    outline.configureSidebar(column: "result", for: self, label: String(localized: .sidebarSearch))
-    outline.backgroundColor = .clear
-    outline.rowSizeStyle = .default
-    outline.target = self
-    outline.action = #selector(clickRow(_:))
-    outline.onReturn = { [unowned self] in open(row: outline.selectedRow) }
-
-    let scroll = outline.sidebarScrollView()
     field.placeholderString = String(localized: .searchPlaceholder)
     field.sendsSearchStringImmediately = true
     field.delegate = self
@@ -66,37 +119,6 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     indexingBar.isIndeterminate = false
     indexingBar.controlSize = .small
     indexingBar.isHidden = true
-    empty.textColor = .secondaryLabelColor
-    empty.alignment = .center
-
-    let root = NSView()
-
-    for view in [field, scope, scroll, indexing, indexingBar, empty] as [NSView] {
-      view.translatesAutoresizingMaskIntoConstraints = false
-      root.addSubview(view)
-    }
-
-    NSLayoutConstraint.activate([
-      field.topAnchor.constraint(equalTo: root.topAnchor),
-      field.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
-      field.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
-      scope.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 8),
-      scope.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
-      scope.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
-      scroll.topAnchor.constraint(equalTo: scope.bottomAnchor, constant: 4),
-      scroll.bottomAnchor.constraint(equalTo: indexing.topAnchor, constant: -4),
-      indexing.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -8),
-      indexing.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
-      indexingBar.leadingAnchor.constraint(equalTo: indexing.trailingAnchor, constant: 8),
-      indexingBar.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
-      indexingBar.centerYAnchor.constraint(equalTo: indexing.centerYAnchor),
-      scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-      scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-      empty.centerYAnchor.constraint(equalTo: root.centerYAnchor),
-      empty.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
-      empty.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16)
-    ])
-    view = root
   }
 
   func activate(_ activation: SidebarActivation) {
@@ -141,24 +163,32 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
     presented = state
     scope.selectedSegment = state.scope.rawValue
-    let groups = state.found.groups
-    let listed = state.scope == .project ? groups.filter { $0.project == state.project } : groups
-    let results = { (groups: [SearchGroup]) in groups.map { group in Item(.result(group), children: group.turns.map { Item(.turn($0)) }) } }
+    groups = state.scope == .project ? state.found.groups.filter { $0.project == state.project } : state.found.groups
+    projects = nil
 
-    if state.scope == .project {
-      items = results(listed)
-    } else {
-      var projects: [String] = []
+    if state.scope == .all {
+      var paths: [String] = []
 
-      for group in listed where !projects.contains(group.project) { projects.append(group.project) }
+      for group in groups where !paths.contains(group.project) { paths.append(group.project) }
 
-      items = projects.map { path in Item(.header(run.projectName(path)), children: results(listed.filter { $0.project == path })) }
+      projects = paths.map { path in (run.projectName(path), groups.filter { $0.project == path }) }
     }
 
     texts.reset()
-    outline.reloadData()
-    outline.expandItem(nil, expandChildren: true)
-    empty.isHidden = !items.isEmpty || state.found.typed.isEmpty
+    relist()
+    showsEmpty = groups.isEmpty && !state.found.typed.isEmpty
+  }
+
+  override func sections() -> [Section] {
+    guard let projects else { return [Section(rows: groups.map(SearchListRow.result))] }
+
+    return projects.map { Section($0.title, rows: $0.groups.map(SearchListRow.result)) }
+  }
+
+  override func children(of row: SearchListRow) -> [SearchListRow] {
+    guard case .result(let group) = row else { return [] }
+
+    return group.turns.map(SearchListRow.turn)
   }
 
   /// Puts the keyboard in the list with a result selected, or in the field while nothing is typed.
@@ -170,21 +200,16 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
   private func focusList() {
     view.window?.makeFirstResponder(outline)
-    guard outline.selectedRow < 0, let first = (0..<outline.numberOfRows).first(where: { outline.isSelectable(row: $0) }) else { return }
+    guard outline.selectedRow < 0, let first = (0..<outline.numberOfRows).first(where: { row(at: $0) != nil }) else { return }
 
     outline.selectRowIndexes([first], byExtendingSelection: false)
   }
 
   @objc private func pickScope(_ sender: NSSegmentedControl) { run?.scope = SearchRun.Scope(rawValue: sender.selectedSegment) ?? .project }
 
-  @objc private func clickRow(_ sender: Any?) { open(row: outline.clickedRow) }
-
   /// A turn opens itself; a conversation opens its newest matching turn.
-  private func open(row: Int) {
-    guard row >= 0, let item = outline.item(atRow: row) as? Item else { return }
-
-    switch item.kind {
-    case .header: break
+  override func open(_ row: SearchListRow) {
+    switch row {
     case .result(let group): run?.open(group.target)
     case .turn(let hit): run?.open(hit.target)
     }
@@ -195,51 +220,32 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
   // MARK: Outline
 
-  func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? Item)?.children.count ?? items.count }
-
-  func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { (item as? Item)?.children[index] ?? items[index] }
-
-  func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { !((item as? Item)?.children.isEmpty ?? true) }
-
-  func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool {
-    if case .header = (item as? Item)?.kind { true } else { false }
+  /// Option-clicking a conversation's triangle opens or closes every conversation, as Xcode's Find navigator does.
+  override func outlineViewItemDidExpand(_ notification: Notification) {
+    super.outlineViewItemDidExpand(notification)
+    toggleAll(expand: true, notification)
   }
 
-  func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool { !self.outlineView(outlineView, isGroupItem: item) }
-
-  /// Option-clicking a conversation's triangle opens or closes every conversation, as Xcode's Find navigator does.
-  func outlineViewItemDidExpand(_ notification: Notification) { toggleAll(expand: true, notification) }
-
-  func outlineViewItemDidCollapse(_ notification: Notification) { toggleAll(expand: false, notification) }
+  override func outlineViewItemDidCollapse(_ notification: Notification) {
+    super.outlineViewItemDidCollapse(notification)
+    toggleAll(expand: false, notification)
+  }
 
   private func toggleAll(expand: Bool, _ notification: Notification) {
-    guard !isTogglingAll, NSEvent.modifierFlags.contains(.option), let toggled = notification.userInfo?["NSObject"] as? Item, case .result = toggled.kind else { return }
+    guard !isTogglingAll, NSEvent.modifierFlags.contains(.option), case .result = row(forItem: notification.userInfo?["NSObject"]) else { return }
 
     isTogglingAll = true
-    let results = items.flatMap { item in if case .header = item.kind { item.children } else { [item] } }
-
-    for result in results where !result.children.isEmpty {
-      if expand { outline.expandItem(result) } else { outline.collapseItem(result) }
-    }
-
+    setOpen(expand) { row in if case .result = row { true } else { false } }
     isTogglingAll = false
   }
 
-  func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-    guard let item = item as? Item, let run else { return nil }
+  override func cell(for row: SearchListRow, shown: NSView?) -> NSView? {
+    guard let run else { return nil }
 
-    if case .header(let title) = item.kind {
-      let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
-      cell.textField?.stringValue = title
-      return cell
-    }
-
-    let identifier = NSUserInterfaceItemIdentifier("searchListRow")
-    let cell = outlineView.makeView(withIdentifier: identifier, owner: nil) as? SearchResultCell ?? SearchResultCell(identifier)
+    let cell = shown as? SearchResultCell ?? outline.makeView(withIdentifier: Self.cellIdentifier, owner: nil) as? SearchResultCell ?? SearchResultCell(Self.cellIdentifier)
     let size = NSFont.systemFontSize
 
-    switch item.kind {
-    case .header: break
+    switch row {
     case .result(let group):
       let title = group.title.split(whereSeparator: \.isNewline).first.map(String.init) ?? group.title
       let count = group.turns.count > 1 ? String(localized: .searchTurns(count: group.turns.count)) : nil
@@ -252,9 +258,4 @@ final class SearchSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
     return cell
   }
-}
-
-/// Return opens the selected row.
-final class SearchOutlineView: ReturnOutlineView {
-  func isSelectable(row: Int) -> Bool { delegate?.outlineView?(self, shouldSelectItem: item(atRow: row) as Any) ?? true }
 }

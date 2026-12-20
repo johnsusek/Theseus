@@ -16,14 +16,21 @@ final class ModPaneModel {
 /// A mod pane's Viewer tab. It mounts the pane on the session's surface with a viewport measured from its size, so the mod draws
 /// for the room it has.
 @MainActor
-final class ModPanePage {
+final class ModPanePage: ViewerTabPage {
+  let id: String
   let itemId: String
+  var lastUsed = 0
   let address: ModAddress
   let view: ModPaneHostView
   private let model: ModPaneModel
   private var viewport: ModViewport?
 
-  init(itemId: String, address: ModAddress) {
+  var pageView: NSView { view }
+  var focusView: NSView { view }
+  let layout = ViewerPageLayout.belowToolbar
+
+  init(id: String, itemId: String, address: ModAddress) {
+    self.id = id
     self.itemId = itemId
     self.address = address
     model = ModPaneModel(paneId: address.pane)
@@ -48,7 +55,7 @@ final class ModPanePage {
   }
 
   /// Asks the mod to draw again, as the tab's reload button does.
-  func render() { model.surface?.render(address.pane) }
+  func reload() { model.surface?.render(address.pane) }
 
   func stop() {
     model.surface?.unmount(address.pane)

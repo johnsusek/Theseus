@@ -298,7 +298,7 @@ public final class LiveSession {
 
       if case .user(let user) = message.kind, let session {
         for case .toolResult(let id, _, false) in user.content {
-          guard let call = session.transcript.toolCall(id), ["Write", "Edit", "MultiEdit", "NotebookEdit"].contains(call.name),
+          guard let call = session.transcript.toolCall(id), [.file(.write), .file(.edit)].contains(call.kind),
                 let path = (call.input["file_path"] ?? call.input["notebook_path"])?.string else { continue }
 
           onFileWritten(URL(filePath: path, relativeTo: session.workingDirectory).absoluteURL)

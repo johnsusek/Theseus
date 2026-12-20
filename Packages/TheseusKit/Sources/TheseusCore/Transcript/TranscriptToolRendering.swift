@@ -9,9 +9,6 @@ private let agentEndings = [
   "killed": (verb: "Background subagent stopped", name: "SubagentStopped")
 ]
 
-/// The desktop app's tool that runs a command in its terminal, whose row and detail read like Bash's.
-let terminalRun = "mcp__terminal__run_in_terminal"
-
 extension TranscriptBuilder {
   /// The rows a prompt the app or a subagent sent reads as, each folding with the calls around it. An empty `name` leaves a row out of a group's summary.
   /// A note that a session this one started finished a turn reads "Message from nested session" and its title, and opens to its report;
@@ -82,12 +79,12 @@ extension TranscriptBuilder {
         }
       }
 
-      guard case .tool(let id, let name, let input, let call) = entry else { continue }
+      guard case .tool(let id, let name, let input, let kind, let call) = entry else { continue }
 
-      let row = row(id: id, name: name, input: input, call: call, context: context)
-      rows.append((row, row.isExpanded ? toolDetail(id: id, name: name, input: input, call: call) : []))
+      let row = row(id: id, name: name, input: input, kind: kind, call: call, context: context)
+      rows.append((row, row.isExpanded ? toolDetail(id: id, name: name, input: input, kind: kind, call: call) : []))
       // A Write that replaced a file counts as an edit. A call that did not do its work counts apart, at the summary's end.
-      if ![.notDone, .stopped].contains(row.state) { calls += (isUpdate(name, call: call) ? ["Edit"] : phraseNames(name, input: input)).map { ($0, toolPath(name, input: input) ?? row.target) } }
+      if ![.notDone, .stopped].contains(row.state) { calls += (isUpdate(kind, call: call) ? [ToolName.edit] : phraseNames(name, input: input)).map { ($0, toolPath(name, input: input) ?? row.target) } }
     }
 
     let id = "group/\(rows[0].row.id)"
@@ -98,7 +95,7 @@ extension TranscriptBuilder {
     let text = [toolSummary(calls), denied > 0 ? "\(denied) denied" : "", failed > 0 ? "\(failed) failed" : "", stopped > 0 ? "\(stopped) stopped" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
     let summary = text.prefix(1).uppercased() + text.dropFirst()
 
-    let reads = Set(calls.filter { $0.name == "Read" }.map { ($0.target as NSString).lastPathComponent })
+    let reads = Set(calls.filter { $0.name == ToolName.read }.map { ($0.target as NSString).lastPathComponent })
     let file = reads.count == 1 && summary.hasSuffix("read \(reads.first!)") ? reads.first! : ""
     let header = GroupRow(id: id, summary: summary, file: file, added: rows.reduce(0) { $0 + $1.row.added }, removed: rows.reduce(0) { $0 + $1.row.removed }, isExpanded: isExpanded, activity: live, thumbnails: rows.flatMap(\.row.thumbnails))
     elements.append(TranscriptElement(id: id, kind: .group(header)))
@@ -130,7 +127,7 @@ extension TranscriptBuilder {
 
     // The CLI fills in this answer for a question the user skipped by sending a message; Theseus refuses the form for a reply typed in the prompt.
     if questions.contains(where: { $0.answer.map(EnglishMarkers.isUnanswered) == true }) || call.result?.text.hasPrefix(ownWordsPrefix) == true {
-      var row = row(id: id, name: call.name, input: call.input, call: call, context: context)
+      var row = row(id: id, name: call.name, input: call.input, kind: call.kind, call: call, context: context)
       row.verb = "Asked " + questions.map { "\u{201C}\($0.header)\u{201D}" }.joined(separator: ", ")
       row.target = ""
       row.state = .completed
@@ -183,28 +180,28 @@ extension TranscriptBuilder {
     }
   }
 
-  func row(id: String, name: String, input: JSONValue, call: ToolCall?, context: Context) -> ToolRow {
-    guard let call else { return buildRow(id: id, name: name, input: input, call: nil, context: context) }
+  func row(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?, context: Context) -> ToolRow {
+    guard let call else { return buildRow(id: id, name: name, input: input, kind: kind, call: nil, context: context) }
 
     let isPending = context.pending.contains { $0.toolUseId == id }
     let key = CallCache.RowKey(call: CallCache.CallState(call), level: level, isOpen: isOpen(id), isPending: isPending, isRunning: context.layout.isRunning, agent: agentState(context.agents[id], isLive: context.isLive))
 
     if let kept = calls.rows[id], kept.key == key { return kept.row }
 
-    let row = buildRow(id: id, name: name, input: input, call: call, context: context)
+    let row = buildRow(id: id, name: name, input: input, kind: kind, call: call, context: context)
     calls.rows[id] = (key, row)
     return row
   }
 
-  private func buildRow(id: String, name: String, input: JSONValue, call: ToolCall?, context: Context) -> ToolRow {
+  private func buildRow(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?, context: Context) -> ToolRow {
     let names = phraseNames(name, input: input)
     let phrase = toolPhrase(for: names.count == 1 ? names[0] : name)
     var target = toolTarget(name, input: input)
     let duration = call?.duration.map(durationText)
 
     // A session this one started reads as its title.
-    if name.hasPrefix("mcp__ccd_session_mgmt__") || name.hasSuffix("archive_session") && name.hasPrefix("mcp__theseus__"), let sessionId = input["session_id"]?.string {
-      let started = context.transcript.toolCalls.first { $0.name == "mcp__ccd_session__start_session" && $0.result?.text.contains(sessionId) == true }
+    if kind == .sessionAction, let sessionId = input["session_id"]?.string {
+      let started = context.transcript.toolCalls.first { $0.kind == .startSession && $0.result?.text.contains(sessionId) == true }
       target = started?.input["title"]?.string ?? ""
     }
 
@@ -224,7 +221,7 @@ extension TranscriptBuilder {
       // Only a command runs before it fails; any other tool that reports an error did not do what its verb says.
       // So does a subagent, which reads in the present because it did not finish.
       let isAgent = context.agents[id] != nil
-      let ran = halt == nil && (name == "Bash" || name == terminalRun || isAgent) && call?.result?.text.hasPrefix("<tool_use_error>") != true
+      let ran = halt == nil && ([.shell, .terminal].contains(kind) || isAgent) && call?.result?.text.hasPrefix("<tool_use_error>") != true
       row.state = halt == .stopped ? .stopped : ran ? .failed : .notDone
 
       switch row.state {
@@ -236,11 +233,11 @@ extension TranscriptBuilder {
       if halt == .denied { notes.append("Denied") }
     default:
       // A question waits on an answer, not an approval, so its row reads as running.
-      let isPending = name != "AskUserQuestion" && context.pending.contains { $0.toolUseId == id }
+      let isPending = kind != .question && context.pending.contains { $0.toolUseId == id }
       row.state = isPending ? .waiting : context.layout.isRunning ? .running : .stopped
     }
 
-    if row.state == .completed, isUpdate(name, call: call) { row.verb = "Updated" }
+    if row.state == .completed, isUpdate(kind, call: call) { row.verb = "Updated" }
 
     // A background agent's call returns as soon as the agent starts, so its task says whether it runs, finished, failed or was stopped.
     if call?.status != .failed, row.state != .waiting, let task = context.agents[id] {
@@ -273,13 +270,13 @@ extension TranscriptBuilder {
       }
     }
 
-    if let command = input["command"]?.string, name == "Bash" || name == terminalRun {
+    if let command = input["command"]?.string, [.shell, .terminal].contains(kind) {
       row.copy = CopySource(title: String(localized: .transcriptCopyCommand), text: command)
       tips.append(command)
     } else if let path = toolPath(name, input: input) {
       row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: path)
       tips.append(path)
-    } else if name == ViewerItems.showFileToolName, let path = input["path"]?.string {
+    } else if kind == .shownFile, let path = input["path"]?.string {
       row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: path)
       row.file = path
       row.opens = false
@@ -290,13 +287,13 @@ extension TranscriptBuilder {
     }
 
     // A result with no text, such as ToolSearch's tool references, leaves nothing to open. The text check keeps big results cheap.
-    if row.opens, call?.result?.text.allSatisfy(\.isWhitespace) == true, toolDetail(id: id, name: name, input: input, call: call).isEmpty {
+    if row.opens, call?.result?.text.allSatisfy(\.isWhitespace) == true, toolDetail(id: id, name: name, input: input, kind: kind, call: call).isEmpty {
       row.opens = false
       row.isExpanded = false
     }
 
     // A polled task's state: "running", "completed".
-    if name == "TaskOutput", let status = call?.result?.text.firstMatch(of: /<status>([^<]*)<\/status>/) { notes.append(status.1.replacingOccurrences(of: "_", with: " ")) }
+    if kind == .taskOutput, let status = call?.result?.text.firstMatch(of: /<status>([^<]*)<\/status>/) { notes.append(status.1.replacingOccurrences(of: "_", with: " ")) }
 
     if let duration {
       tips.append(duration)
@@ -305,7 +302,7 @@ extension TranscriptBuilder {
     }
 
     // A command reads as its description as written; the row's mark shows whether it runs or finished.
-    if name == "Bash", let description = input["description"]?.string, !description.isEmpty, row.verb == phrase.past || row.verb == phrase.present {
+    if kind == .shell, let description = input["description"]?.string, !description.isEmpty, row.verb == phrase.past || row.verb == phrase.present {
       row.verb = description
       row.target = ""
     }
@@ -325,7 +322,7 @@ extension TranscriptBuilder {
   }
 
   /// A Write whose file already existed, which the CLI reports as an update.
-  private func isUpdate(_ name: String, call: ToolCall?) -> Bool {
-    name == "Write" && call?.output?["type"]?.string == "update"
+  private func isUpdate(_ kind: ToolKind, call: ToolCall?) -> Bool {
+    kind == .file(.write) && call?.output?["type"]?.string == "update"
   }
 }

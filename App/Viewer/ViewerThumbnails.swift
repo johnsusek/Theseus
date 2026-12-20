@@ -35,7 +35,7 @@ final class ViewerThumbnails {
         let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
 
         image.draw(in: NSRect(x: (rect.width - size.width) / 2, y: 0, width: size.width, height: size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-      } else if let symbol = NSImage(systemSymbolName: placeholder ?? (item.kind == .page ? "globe" : "doc"), accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: rect.height * 0.4, weight: .regular).applying(.init(paletteColors: [.tertiaryLabelColor]))) {
+      } else if let symbol = NSImage(systemSymbolName: placeholder ?? item.kind.symbolName, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: rect.height * 0.4, weight: .regular).applying(.init(paletteColors: [.tertiaryLabelColor]))) {
         symbol.draw(in: NSRect(x: (rect.width - symbol.size.width) / 2, y: (rect.height - symbol.size.height) / 2, width: symbol.size.width, height: symbol.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
       }
 

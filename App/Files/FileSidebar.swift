@@ -628,11 +628,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
     if isGap(item) { return nil }
 
-    if let header = item as? SidebarHeader {
-      let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
-      cell.textField?.stringValue = header.title
-      return cell
-    }
+    if let header = item as? SidebarHeader { return outlineView.headerCell(header.title) }
 
     let cell = outlineView.makeView(withIdentifier: FileCell.identifier, owner: nil) as? FileCell ?? FileCell()
 

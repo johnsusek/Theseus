@@ -3,13 +3,6 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// A sidebar section's header row. One object per title, so the outline view sees the same item across reloads.
-final class SidebarHeader {
-  let title: String
-
-  init(_ title: String) { self.title = title }
-}
-
 /// A folder's row. One object per folder id, so the outline sees the same item across reloads and renames.
 final class SidebarFolderItem {
   var folder: SessionFolder
@@ -244,7 +237,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     for row in 0..<outline.numberOfRows {
       let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false)
 
-      if let folder = outline.item(atRow: row) as? SidebarFolderItem { (cell as? SidebarFolderCell)?.show(folder.folder) }
+      if let folder = outline.item(atRow: row) as? SidebarFolderItem { (cell as? SidebarRowCell)?.show(title: folder.folder.name) }
 
       guard let session = outline.item(atRow: row) as? Session else { continue }
 
@@ -326,19 +319,19 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     let row = outline.row(forItem: item)
 
-    guard row >= 0, let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarFolderCell else { return false }
+    guard row >= 0, let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarRowCell else { return false }
 
     outline.scrollRowToVisible(row)
-    cell.name.delegate = self
+    cell.title.delegate = self
     cell.isRenaming = true
 
-    guard view.window?.makeFirstResponder(cell.name) == true else {
+    guard view.window?.makeFirstResponder(cell.title) == true else {
       cell.isRenaming = false
       return false
     }
 
     renamingFolder = folder.id
-    cell.name.currentEditor()?.selectAll(nil)
+    cell.title.currentEditor()?.selectAll(nil)
     return true
   }
 
@@ -447,7 +440,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
     if item is SidebarFolderItem { return sidebarMetrics(rowSize).rowHeight }
 
-    guard let session = item as? Session else { return 26 }
+    guard let session = item as? Session else { return SidebarHeaderCell.height }
 
     let question = session.rowQuestion
     let hasStatus = hasStatusLine(session)
@@ -486,15 +479,10 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   }
 
   func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-    if let header = item as? SidebarHeader {
-      let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
-      cell.textField?.stringValue = header.title
-      return cell
-    }
+    if let header = item as? SidebarHeader { return outlineView.headerCell(header.title) }
 
     if let folder = item as? SidebarFolderItem {
-      let cell = outlineView.makeView(withIdentifier: SidebarFolderCell.identifier, owner: nil) as? SidebarFolderCell ?? SidebarFolderCell()
-      cell.show(folder.folder)
+      let cell = outlineView.folderCell(folder.folder)
       cell.isRenaming = renamingFolder == folder.folder.id
       return cell
     }

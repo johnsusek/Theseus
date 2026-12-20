@@ -7,9 +7,9 @@ public enum RequestKind {
   case permission, question, plan
 
   public init(_ request: PermissionRequest) {
-    switch request.toolName {
-    case "AskUserQuestion": self = .question
-    case "ExitPlanMode": self = .plan
+    switch ToolKind(name: request.toolName, input: request.input) {
+    case .question: self = .question
+    case .plan: self = .plan
     default: self = .permission
     }
   }
@@ -63,7 +63,7 @@ extension Session {
 /// and anything else says what its card's title says.
 public func requestSummary(_ request: PermissionRequest, projectName: String) -> String {
   let prompt = PermissionPrompt(request, projectName: projectName)
-  guard request.toolName == "Bash", case .code(let command, _) = prompt.body, !command.isEmpty else { return prompt.title }
+  guard ToolKind(name: request.toolName, input: request.input) == .shell, case .code(let command, _) = prompt.body, !command.isEmpty else { return prompt.title }
 
   let line = command.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? command
   let shown = line.count > 80 ? line.prefix(79) + "\u{2026}" : line + (command.contains("\n") ? " \u{2026}" : "")

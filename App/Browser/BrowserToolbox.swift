@@ -31,10 +31,7 @@ final class BrowserToolbox {
 
     guard let tool = BrowserTools.Tool(rawValue: name) else { throw ToolFailure("The browser has no tool named \(name).") }
 
-    // Counts go to prefix and suffix, which trap on a negative one.
-    for key in ["max_chars", "limit", "lines", "depth", "repeat"] where (input[key]?.int ?? 0) < 0 {
-      throw ToolFailure("\(key) must be 0 or more.")
-    }
+    try PageTools.checkCounts(input)
 
     let sidebar = conversation.host.split.container?.extensionLists
 
@@ -122,59 +119,24 @@ final class BrowserToolbox {
       if isFirst { viewer.show() }
 
       return HostToolResult(try await load(try input.text("url"), in: tab, viewer: viewer))
-    case .readPage:
-      let tab = try drivenPage()
-      let limit = input["max_chars"]?.int ?? 50000
-      let result = try await tab.ask(["op": "readPage", "filter": input["filter"]?.string ?? "all", "maxChars": limit, "ref": try input["ref_id"].map { try LivePage.ref($0) } ?? NSNull(), "depth": input["depth"]?.int ?? NSNull(), "prefix": "", "viewport": false, "clip": NSNull()])
-
-      return HostToolResult("\(tab.title)  \(tab.url?.absoluteString ?? "")\n\(result["text"]?.string ?? "")\(result["truncated"]?.bool == true ? "\n(cut at \(limit) characters; read a part with ref_id or raise max_chars)" : "")")
-    case .find:
-      let tab = try drivenPage()
-      let query = try input.text("query")
-      let matches = try await tab.ask(["op": "find", "name": query, "role": ""])["matches"]?.array ?? []
-      guard !matches.isEmpty else { return "Nothing visible is named \"\(query)\"." }
-
-      return HostToolResult(matches.map { match in
-        "[ref=\(match["ref"]?.int ?? 0)] \(match["role"]?.string ?? "") \"\(match["name"]?.string ?? "")\" <\(match["tag"]?.string ?? "")>\(match["inViewport"]?.bool == false ? " (offscreen)" : "")\(match["disabled"]?.bool == true ? " (disabled)" : "")"
-      }.joined(separator: "\n"))
-    case .getPageText:
-      let tab = try drivenPage()
-      let limit = input["max_chars"]?.int ?? 50000
-      let result = try await tab.ask(["op": "pageText", "maxChars": limit, "format": "text", "ref": NSNull()])
-
-      return HostToolResult("\(tab.title)  \(tab.url?.absoluteString ?? "")\n\(result["text"]?.string ?? "")\(result["truncated"]?.bool == true ? "\n(cut at \(limit) characters)" : "")")
-    case .formInput:
-      let tab = try drivenPage()
-      let ref = try LivePage.ref(input["ref"])
-      guard let value = input["value"] else { throw ToolFailure("form_input needs a value.") }
-
-      return HostToolResult(try await tab.acting { try await tab.setControl(ref, to: value) })
     case .javascriptTool:
       let tab = try drivenPage()
       tab.driving += 1
       defer { tab.driving -= 1 }
 
       return HostToolResult(([try await tab.run(try input.text("text"))] + tab.takeDialogNotes()).joined(separator: "\n"))
-    case .readConsoleMessages:
-      let tab = try drivenPage()
-
-      return HostToolResult(try await tab.consoleText(limit: input["limit"]?.int ?? 50, onlyErrors: input["onlyErrors"]?.bool ?? false, pattern: input["pattern"]?.string))
     case .readNetworkRequests:
       let tab = try drivenPage()
       let requestId = input["requestId"].map { $0.int ?? Int($0.string ?? "") ?? -1 }
 
       return HostToolResult(try await tab.requestsText(limit: input["limit"]?.int ?? 50, pattern: input["urlPattern"]?.string, id: requestId))
-    case .computer:
-      let tab = try drivenPage()
-
-      return try await computer(input, in: tab)
     case .resizeWindow:
       let tab = try drivenPage()
 
       return HostToolResult(try resize(tab, input))
     case .fileUpload:
       let tab = try drivenPage()
-      let ref = try LivePage.ref(input["ref"])
+      let ref = try PageTools.ref(input["ref"])
       let files = try uploadFiles(input["paths"]?.array?.compactMap(\.string) ?? [])
 
       return HostToolResult(try await tab.acting {
@@ -182,6 +144,8 @@ final class BrowserToolbox {
         let names = files.compactMap { $0["name"] as? String }.joined(separator: ", ")
         return result["via"]?.string == "drop" ? "Dropped \(names) on \(result["target"]?.string ?? "ref \(ref)")." : "Set \(result["target"]?.string ?? "ref \(ref)") to \(names)."
       })
+    default:
+      return try await PageTools.run(tool, input, on: try drivenPage())
     }
   }
 
@@ -204,63 +168,6 @@ final class BrowserToolbox {
 
     try await tab.loaded()
     return (["Loaded \(tab.url?.absoluteString ?? address) (\(tab.title))."] + tab.takeDialogNotes()).joined(separator: "\n")
-  }
-
-  private func computer(_ input: JSONValue, in tab: LivePage) async throws -> HostToolResult {
-    let action = try input.text("action")
-
-    switch action {
-    case "left_click", "double_click", "triple_click", "right_click":
-      let clicks = ["double_click": 2, "triple_click": 3][action] ?? 1
-
-      return HostToolResult(try await tab.acting { try await tab.click(input, clicks: clicks, isRight: action == "right_click") })
-    case "type":
-      let text = try input.text("text")
-
-      return HostToolResult(try await tab.acting {
-        try await tab.press(text.map(BrowserKeys.stroke(typing:)))
-        return "Typed \(text.count) characters."
-      })
-    case "key":
-      let strokes = try input.text("text").split(separator: " ").map { try BrowserKeys.stroke(named: String($0)) }
-      let times = max(1, min(input["repeat"]?.int ?? 1, 100))
-
-      return HostToolResult(try await tab.acting {
-        try await tab.press(Array(repeating: strokes, count: times).flatMap(\.self))
-        return "Pressed \(input["text"]?.string ?? "")\(times > 1 ? " \(times) times" : "")."
-      })
-    case "left_click_drag":
-      let start = try LivePage.point(input["start_coordinate"], "start_coordinate")
-      let end = try LivePage.point(input["coordinate"])
-
-      return HostToolResult(try await tab.acting {
-        try await tab.drag(from: start, to: end)
-        return "Dragged from (\(Int(start.x)), \(Int(start.y))) to (\(Int(end.x)), \(Int(end.y)))."
-      })
-    case "scroll":
-      return HostToolResult(try await tab.scroll(input))
-    case "scroll_to":
-      let ref = try LivePage.ref(input["ref"])
-
-      try await tab.ask(["op": "scrollIntoView", "ref": ref])
-      return "Scrolled ref \(ref) into view."
-    case "wait":
-      try await Task.sleep(for: .seconds(max(0, min(input["duration"]?.number ?? 1, 10))))
-      return "Waited."
-    case "screenshot":
-      let shot = try await tab.picture()
-      let scaled = shot.scale < 1 ? "; shown at \(Int(shot.scale * 100))%, so multiply its pixels by \(String(format: "%.2f", 1 / shot.scale)) for page px" : ""
-
-      return HostToolResult("Tab \(tab.id) as shown, \(Int(shot.size.width)) x \(Int(shot.size.height)) page px\(scaled).", images: [shot.image])
-    case "zoom":
-      guard let region = input["region"]?.array?.compactMap(\.number), region.count == 4, region[2] > region[0], region[3] > region[1] else { throw ToolFailure("region must be [x0, y0, x1, y1] in page px.") }
-
-      let shot = try await tab.picture(of: CGRect(x: region[0], y: region[1], width: region[2] - region[0], height: region[3] - region[1]), scale: 2)
-
-      return HostToolResult("That region at \(Int(shot.scale * 100))%.", images: [shot.image])
-    default:
-      throw ToolFailure(action == "hover" ? "The browser cannot hover; click the element, or read what it would show with read_page." : "computer has no action named \(action).")
-    }
   }
 
   private func resize(_ tab: LivePage, _ input: JSONValue) throws -> String {
@@ -406,14 +313,5 @@ final class BrowserToolbox {
 
     result.text = lines.joined(separator: "\n")
     return result
-  }
-}
-
-private extension JSONValue {
-  /// A required string argument.
-  func text(_ key: String) throws -> String {
-    guard let value = self[key]?.string else { throw ToolFailure("\(key) is required.") }
-
-    return value
   }
 }

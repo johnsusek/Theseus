@@ -248,7 +248,7 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       if let server = pin.server { return cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }
 
       guard link.kind != .file else {
-        let file = ViewerItem(id: ViewerItems.fileId(URL(filePath: link.key)), kind: .file, origin: .opened, address: link.key)
+        let file = ViewerItem(id: ViewerItems.fileId(URL(filePath: link.key)), origin: .opened, address: link.key)
         return cell.show(name: file.label, icon: thumbnails.icon(for: file, width: settings.iconSize), toolTip: link.key, settings: settings)
       }
 
@@ -257,12 +257,12 @@ final class ViewerHome: NSView, NSCollectionViewDataSource, NSCollectionViewDele
       case .trigger: SidebarKind.triggers.symbol
       default: SidebarKind.run.symbol
       }
-      let card = ViewerItem(id: "pin:" + link.id, kind: .page, origin: .opened, address: link.key)
+      let card = ViewerItem(id: "pin:" + link.id, origin: .opened, address: link.key)
       cell.show(name: link.title, icon: thumbnails.icon(for: card, width: settings.iconSize, placeholder: symbol), toolTip: link.key, settings: settings)
     case .item(let item):
       guard let thumbnails else { return }
 
-      let placeholder = ModAddress(item.address) == nil ? nil : "puzzlepiece.extension"
+      let placeholder = item.kind == .mod ? item.kind.symbolName : nil
       cell.show(name: item.label, icon: thumbnails.icon(for: item, width: settings.iconSize, placeholder: placeholder), toolTip: item.address, settings: settings)
     case .server(let server):
       if let thumbnails { cell.show(name: server.name, icon: thumbnails.icon(for: server.item, width: settings.iconSize, placeholder: server.isRunning ? nil : "play.fill"), toolTip: server.address, settings: settings) }

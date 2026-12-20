@@ -4,7 +4,32 @@ import TheseusCore
 import TheseusUI
 
 /// What the browser tools do to a tab's page, each answering in text the model reads.
-extension LivePage {
+extension LivePage: ToolPage {
+  var heading: String { "\(title)  \(url?.absoluteString ?? "")" }
+  var wording: PageWording { PageWording(units: "page px", pictured: "Tab \(id) as shown", pictureUnits: "page px", unmatched: "Nothing visible", hoverer: "The browser") }
+
+  func tree(interactiveOnly: Bool, depth: Int?, under ref: Int?, limit: Int) async throws -> (text: String, isCut: Bool) {
+    let result = try await ask(["op": "readPage", "filter": interactiveOnly ? "interactive" : "all", "maxChars": limit, "ref": ref ?? NSNull(), "depth": depth ?? NSNull(), "prefix": "", "viewport": false, "clip": NSNull()])
+
+    return (result["text"]?.string ?? "", result["truncated"]?.bool == true)
+  }
+
+  func find(_ query: String) async throws -> [String] {
+    let matches = try await ask(["op": "find", "name": query, "role": ""])["matches"]?.array ?? []
+
+    return matches.map { match in
+      "[ref=\(match["ref"]?.int ?? 0)] \(match["role"]?.string ?? "") \"\(match["name"]?.string ?? "")\" <\(match["tag"]?.string ?? "")>\(match["inViewport"]?.bool == false ? " (offscreen)" : "")\(match["disabled"]?.bool == true ? " (disabled)" : "")"
+    }
+  }
+
+  func pageText(limit: Int) async throws -> (text: String, isCut: Bool) {
+    let result = try await ask(["op": "pageText", "maxChars": limit, "format": "text", "ref": NSNull()])
+
+    return (result["text"]?.string ?? "", result["truncated"]?.bool == true)
+  }
+
+  func reveal(_ ref: Int) async throws { try await ask(["op": "scrollIntoView", "ref": ref]) }
+
   /// Runs an input and says what it did to the page: the page it loaded, or the lines of the page that differ once it is still.
   func acting(_ input: () async throws -> String) async throws -> String {
     driving += 1
@@ -126,31 +151,25 @@ extension LivePage {
     await delivered("keydown", strokes.count)
   }
 
-  /// A ref as the tools write it: 12, "12", "ref_12" or "[ref=12]".
-  static func ref(_ value: JSONValue?) throws -> Int {
-    if let number = value?.int { return number }
+  /// Clicks a ref or a point. A ref is scrolled into view first and pressed where the press lands on it.
+  func click(_ target: PageTarget, clicks: Int, isRight: Bool, modifiers: NSEvent.ModifierFlags) async throws -> PageClick {
+    let ref: Int
+    var spot: CGPoint?
 
-    guard let text = value?.string, let number = Int(text.filter(\.isNumber)) else { throw ToolFailure("Give a ref from read_page or find, such as 12.") }
+    switch target {
+    case .ref(let given):
+      ref = given
+    case .point(let point):
+      spot = point
+      ref = try await ask(["op": "refAt", "left": point.x, "top": point.y])["ref"]?.int ?? 0
+    }
 
-    return number
-  }
-
-  static func point(_ value: JSONValue?, _ name: String = "coordinate") throws -> CGPoint {
-    guard let pair = value?.array, pair.count == 2, let left = pair[0].number, let top = pair[1].number else { throw ToolFailure("\(name) must be [x, y] in page px.") }
-
-    return CGPoint(x: left, y: top)
-  }
-
-  /// Clicks what `input` names by ref or by coordinate. A ref is scrolled into view first and pressed where the press lands on it.
-  func click(_ input: JSONValue, clicks: Int, isRight: Bool) async throws -> String {
-    let named = input["ref"].map { $0 != .null } == true
-    let spot = named ? CGPoint.zero : try Self.point(input["coordinate"])
-    let ref = named ? try Self.ref(input["ref"]) : try await ask(["op": "refAt", "left": spot.x, "top": spot.y])["ref"]?.int ?? 0
+    let named = spot == nil
     let located = try await ask(["op": "locate", "ref": ref, "clip": NSNull(), "scroll": named])
-    let target = located["hitDescription"]?.string ?? "ref \(ref)"
+    let described = located["hitDescription"]?.string ?? "ref \(ref)"
 
     if named, located["hitsTarget"]?.bool != true {
-      throw ToolFailure(located["covered"]?.bool == true ? "ref \(ref) is under \(target); close what covers it, or click that." : "ref \(ref) has no point in view to click; read_page shows whether it is still there.")
+      throw ToolFailure(located["covered"]?.bool == true ? "ref \(ref) is under \(described); close what covers it, or click that." : "ref \(ref) has no point in view to click; read_page shows whether it is still there.")
     }
 
     // A pop-up select opens a menu that holds the app until someone picks from it.
@@ -159,27 +178,20 @@ extension LivePage {
     // A real right click opens the web view's context menu, which holds the app the same way, so the page gets the events alone.
     if isRight {
       try await ask(["op": "syntheticClick", "ref": ref, "action": "right_click", "modifiers": [String]()])
-      return "Right-clicked \(target) with untrusted events."
+      return .said("Right-clicked \(described) with untrusted events.")
     }
 
-    let point = named ? CGPoint(x: located["point"]?["left"]?.number ?? 0, y: located["point"]?["top"]?.number ?? 0) : spot
+    let point = spot ?? CGPoint(x: located["point"]?["left"]?.number ?? 0, y: located["point"]?["top"]?.number ?? 0)
 
-    try await click(at: point, clicks: clicks, modifiers: try BrowserKeys.flags(input["modifiers"]?.string ?? ""))
-    return "\(["Clicked", "Double-clicked", "Triple-clicked"][clicks - 1]) \(target)."
+    try await click(at: point, clicks: clicks, modifiers: modifiers)
+    return .clicked(described)
   }
 
-  /// Scrolls the box under a point, or the page, by wheel ticks of 100 px.
-  func scroll(_ input: JSONValue) async throws -> String {
-    let distance = Double(input["scroll_amount"]?.int ?? 3) * 100
-    let offsets: [String: (left: Double, top: Double)] = ["up": (0, -distance), "down": (0, distance), "left": (-distance, 0), "right": (distance, 0)]
-    guard let offset = offsets[input["scroll_direction"]?.string ?? ""] else { throw ToolFailure("scroll_direction must be up, down, left or right.") }
+  /// Scrolls the box under a point, or the page.
+  func scroll(at point: CGPoint?, by offset: CGVector) async throws -> String {
+    var request: [String: Any] = ["op": "scroll", "ref": NSNull(), "left": offset.dx, "top": offset.dy]
 
-    var request: [String: Any] = ["op": "scroll", "ref": NSNull(), "left": offset.left, "top": offset.top]
-
-    if input["coordinate"] != nil {
-      let point = try Self.point(input["coordinate"])
-      request["ref"] = try await ask(["op": "refAt", "left": point.x, "top": point.y])["ref"]?.int ?? NSNull()
-    }
+    if let point { request["ref"] = try await ask(["op": "refAt", "left": point.x, "top": point.y])["ref"]?.int ?? NSNull() }
 
     let result = try await ask(request)
     guard result["moved"]?.bool == true else { return "Nothing scrolled; that edge is already reached." }

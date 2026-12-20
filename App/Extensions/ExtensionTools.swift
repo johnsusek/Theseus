@@ -35,7 +35,7 @@ extension ExtensionPage {
 /// input. Coordinates are the scene's points from its top left corner, which are a screenshot's pixels unless its reply says it was
 /// scaled.
 @MainActor
-struct SceneDriver {
+struct SceneDriver: ToolPage {
   /// What replies call the scene, such as "Tab 3" or "Window window-1".
   let name: String
   /// The first line of read_page and get_page_text.
@@ -45,6 +45,8 @@ struct SceneDriver {
   let clipboard: ((ExtensionPageView.ClipboardAction) async throws -> Void)?
   /// Sends an action to the scene in its process.
   let act: (RunnerAction) async throws -> RunnerAnswer
+
+  var wording: PageWording { PageWording(units: "points", pictured: "\(name) as it is now", pictureUnits: "the tab's points", unmatched: "Nothing", hoverer: "The tab") }
 
   private struct Listed: Equatable {
     var element: RunnerElement
@@ -56,46 +58,11 @@ struct SceneDriver {
   private static let interactive: Set = ["Button", "PopUpButton", "MenuButton", "CheckBox", "RadioButton", "Slider", "TextField", "TextArea", "ComboBox", "Incrementor", "Link", "DisclosureTriangle", "ColorWell", "MenuItem"]
 
   func perform(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
+    try PageTools.checkCounts(input)
+
+    if PageTools.tools.contains(tool) { return try await PageTools.run(tool, input, on: self) }
+
     switch tool {
-    case .readPage:
-      let limit = input["max_chars"]?.int ?? 50000
-      let text = try await treeText(interactiveOnly: input["filter"]?.string == "interactive", depth: input["depth"]?.int, under: try input["ref_id"].map { try LivePage.ref($0) })
-
-      return HostToolResult("\(heading)\n\(text.prefix(limit))\(text.count > limit ? "\n(cut at \(limit) characters; read a part with ref_id or raise max_chars)" : "")")
-    case .find:
-      guard let query = input["query"]?.string else { throw ToolFailure("query is required.") }
-
-      let matches = try await listed().filter { [$0.element.label, $0.element.value].contains { $0.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil } }.prefix(20)
-      guard !matches.isEmpty else { return "Nothing is named \"\(query)\"." }
-
-      return HostToolResult(matches.map { Self.line($0, indent: 0) }.joined(separator: "\n"))
-    case .getPageText:
-      let limit = input["max_chars"]?.int ?? 50000
-      let text = try await listed().compactMap { entry -> String? in
-        let element = entry.element
-
-        if element.role == "StaticText" { return element.value.isEmpty ? nil : element.value }
-
-        if element.value.isEmpty { return element.label.isEmpty ? nil : element.label }
-
-        // An unlabeled control (a Slider beside its own Text) still says what kind of value it holds.
-        return "\(element.label.isEmpty ? element.role : element.label): \(element.value)"
-      }.joined(separator: "\n")
-
-      return HostToolResult("\(heading)\n\(text.prefix(limit))\(text.count > limit ? "\n(cut at \(limit) characters)" : "")")
-    case .formInput:
-      let ref = try LivePage.ref(input["ref"])
-      guard let value = input["value"] else { throw ToolFailure("form_input needs a value.") }
-
-      return HostToolResult(try await acting {
-        let held = try await self.ask(.setValue(ref: ref, value: value.formText)).value ?? ""
-
-        return "ref \(ref) now holds \"\(held)\"."
-      })
-    case .computer:
-      return try await computer(input)
-    case .readConsoleMessages:
-      return HostToolResult(try consoleText(limit: input["limit"]?.int ?? 50, onlyErrors: input["onlyErrors"]?.bool ?? false, pattern: input["pattern"]?.string))
     case .navigate:
       throw ToolFailure("A native artifact's tab has no address to load. show_artifact opens a native artifact's tab, and tabs_create a web tab.")
     case .javascriptTool, .readNetworkRequests, .fileUpload:
@@ -163,7 +130,7 @@ struct SceneDriver {
     return text
   }
 
-  private func treeText(interactiveOnly: Bool, depth: Int?, under ref: Int?) async throws -> String {
+  func tree(interactiveOnly: Bool, depth: Int?, under ref: Int?, limit: Int) async throws -> (text: String, isCut: Bool) {
     var entries = try await listed()
     var base = 0
 
@@ -179,11 +146,32 @@ struct SceneDriver {
 
     if interactiveOnly { entries = entries.filter { Self.interactive.contains($0.element.role) } }
 
-    return entries.map { Self.line($0, indent: interactiveOnly ? 0 : $0.element.depth - base) }.joined(separator: "\n")
+    let text = entries.map { Self.line($0, indent: interactiveOnly ? 0 : $0.element.depth - base) }.joined(separator: "\n")
+
+    return (String(text.prefix(limit)), text.count > limit)
   }
 
-  /// The tab as it is now, or `region` of it in points, as a PNG one pixel per point times `scale`.
-  func picture(of region: CGRect? = nil, scale: Double = 1) async throws -> (image: HostToolImage, size: NSSize, scale: Double) {
+  func find(_ query: String) async throws -> [String] {
+    try await listed().filter { [$0.element.label, $0.element.value].contains { $0.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil } }.prefix(20).map { Self.line($0, indent: 0) }
+  }
+
+  func pageText(limit: Int) async throws -> (text: String, isCut: Bool) {
+    let text = try await listed().compactMap { entry -> String? in
+      let element = entry.element
+
+      if element.role == "StaticText" { return element.value.isEmpty ? nil : element.value }
+
+      if element.value.isEmpty { return element.label.isEmpty ? nil : element.label }
+
+      // An unlabeled control (a Slider beside its own Text) still says what kind of value it holds.
+      return "\(element.label.isEmpty ? element.role : element.label): \(element.value)"
+    }.joined(separator: "\n")
+
+    return (String(text.prefix(limit)), text.count > limit)
+  }
+
+  /// The tab as it is now, or `region` of it in points.
+  func picture(of region: CGRect?, scale: Double) async throws -> (image: HostToolImage, size: NSSize, scale: Double) {
     let answer = try await ask(.picture)
     guard let png = answer.png, var frame = NSBitmapImageRep(data: png)?.cgImage else { throw ToolFailure("The runner sent no picture of the tab.") }
 
@@ -195,12 +183,11 @@ struct SceneDriver {
     }
 
     let points = NSSize(width: Double(frame.width) / answer.scale, height: Double(frame.height) / answer.scale)
-    let fitted = min(scale, LivePage.widestPicture / max(points.width, 1))
 
-    return (try LivePage.png(NSImage(cgImage: frame, size: points), at: NSSize(width: (points.width * fitted).rounded(), height: (points.height * fitted).rounded())), points, fitted)
+    return try PageTools.png(NSImage(cgImage: frame, size: points), scale: scale)
   }
 
-  private func consoleText(limit: Int, onlyErrors: Bool, pattern: String?) throws -> String {
+  func consoleText(limit: Int, onlyErrors: Bool, pattern: String?) throws -> String {
     var lines = loaded.console
 
     if case .failed(_, let output) = loaded.build.result { lines.append(output) }
@@ -221,7 +208,7 @@ struct SceneDriver {
   // MARK: Acting
 
   /// Runs an input and says what it changed: the lines of the tab that differ once two reads 50 ms apart agree, or after a second.
-  private func acting(_ input: () async throws -> String) async throws -> String {
+  func acting(_ input: () async throws -> String) async throws -> String {
     let before = try await listed()
     let summary = try await input()
     let deadline = ContinuousClock.now.advanced(by: .seconds(1))
@@ -263,66 +250,13 @@ struct SceneDriver {
     return ([summary, "Changed:"] + lines.prefix(40) + (lines.count > 40 ? ["(\(lines.count - 40) more changed lines left out; read_page shows them)"] : [])).joined(separator: "\n")
   }
 
-  private func computer(_ input: JSONValue) async throws -> HostToolResult {
-    guard let action = input["action"]?.string else { throw ToolFailure("action is required.") }
+  func setControl(_ ref: Int, to value: JSONValue) async throws -> String {
+    let held = try await ask(.setValue(ref: ref, value: value.formText)).value ?? ""
 
-    switch action {
-    case "left_click", "double_click", "triple_click", "right_click":
-      let clicks = ["double_click": 2, "triple_click": 3][action] ?? 1
-
-      return HostToolResult(try await acting { try await self.click(input, clicks: clicks, isRight: action == "right_click") })
-    case "type":
-      guard let text = input["text"]?.string else { throw ToolFailure("text is required.") }
-
-      return HostToolResult(try await acting {
-        try await self.press(text.map(BrowserKeys.stroke(typing:)))
-        return "Typed \(text.count) characters."
-      })
-    case "key":
-      guard let text = input["text"]?.string else { throw ToolFailure("text is required.") }
-
-      let strokes = try text.split(separator: " ").map { try BrowserKeys.stroke(named: String($0)) }
-      let times = max(1, min(input["repeat"]?.int ?? 1, 100))
-
-      return HostToolResult(try await acting {
-        try await self.press(Array(repeating: strokes, count: times).flatMap(\.self))
-        return "Pressed \(text)\(times > 1 ? " \(times) times" : "")."
-      })
-    case "left_click_drag":
-      let start = try LivePage.point(input["start_coordinate"], "start_coordinate")
-      let end = try LivePage.point(input["coordinate"])
-
-      return HostToolResult(try await acting {
-        try await self.ask(.drag(fromX: start.x, fromY: start.y, toX: end.x, toY: end.y))
-        return "Dragged from (\(Int(start.x)), \(Int(start.y))) to (\(Int(end.x)), \(Int(end.y)))."
-      })
-    case "scroll":
-      return HostToolResult(try await scroll(input))
-    case "scroll_to":
-      let ref = try LivePage.ref(input["ref"])
-
-      _ = try await reveal(ref)
-      return "Scrolled ref \(ref) into view."
-    case "wait":
-      try await Task.sleep(for: .seconds(max(0, min(input["duration"]?.number ?? 1, 10))))
-      return "Waited."
-    case "screenshot":
-      let shot = try await picture()
-      let scaled = shot.scale < 1 ? "; shown at \(Int(shot.scale * 100))%, so multiply its pixels by \(String(format: "%.2f", 1 / shot.scale)) for the tab's points" : ""
-
-      return HostToolResult("\(name) as it is now, \(Int(shot.size.width)) x \(Int(shot.size.height)) points\(scaled).", images: [shot.image])
-    case "zoom":
-      guard let region = input["region"]?.array?.compactMap(\.number), region.count == 4, region[2] > region[0], region[3] > region[1] else { throw ToolFailure("region must be [x0, y0, x1, y1] in points.") }
-
-      let shot = try await picture(of: CGRect(x: region[0], y: region[1], width: region[2] - region[0], height: region[3] - region[1]), scale: 2)
-
-      return HostToolResult("That region at \(Int(shot.scale * 100))%.", images: [shot.image])
-    default:
-      throw ToolFailure(action == "hover" ? "The tab cannot hover; click the element, or read what it would show with read_page." : "computer has no action named \(action).")
-    }
+    return "ref \(ref) now holds \"\(held)\"."
   }
 
-  private func press(_ strokes: [KeyStroke]) async throws {
+  func press(_ strokes: [KeyStroke]) async throws {
     let actions: [String: ExtensionPageView.ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
     var pending: [RunnerKey] = []
 
@@ -342,38 +276,43 @@ struct SceneDriver {
     if !pending.isEmpty { try await ask(.keys(pending)) }
   }
 
-  /// Clicks what `input` names by ref, at its middle once it is in view, or by coordinate.
-  private func click(_ input: JSONValue, clicks: Int, isRight: Bool) async throws -> String {
-    let target: Listed?
+  func drag(from start: CGPoint, to end: CGPoint) async throws { try await ask(.drag(fromX: start.x, fromY: start.y, toX: end.x, toY: end.y)) }
+
+  /// Clicks a ref, at its middle once it is in view, or a point.
+  func click(_ target: PageTarget, clicks: Int, isRight: Bool, modifiers: NSEvent.ModifierFlags) async throws -> PageClick {
+    let hit: Listed?
     let spot: CGPoint
 
-    if input["ref"].map({ $0 != .null }) == true {
-      let entry = try await reveal(LivePage.ref(input["ref"]))
+    switch target {
+    case .ref(let ref):
+      let entry = try await revealed(ref)
 
-      target = entry
+      hit = entry
       spot = entry.element.isFloating ? .zero : CGPoint(x: entry.visibleFrame.midX, y: entry.visibleFrame.midY)
-    } else {
-      spot = try LivePage.point(input["coordinate"])
+    case .point(let point):
+      spot = point
       // The deepest element under the point is the last one listed that holds it.
-      target = try await listed().last { !$0.element.isFloating && $0.visibleFrame.contains(spot) }
+      hit = try await listed().last { !$0.element.isFloating && $0.visibleFrame.contains(point) }
     }
 
-    let name = target.map { Self.line($0, indent: 0) } ?? "(\(Int(spot.x)), \(Int(spot.y)))"
+    let name = hit.map { Self.line($0, indent: 0) } ?? "(\(Int(spot.x)), \(Int(spot.y)))"
 
     // A sheet, popover or menu has no place in the tab's points, and an open menu tracks the mouse itself, so their elements are pressed.
-    if let target = target?.element, target.isFloating {
-      guard !isRight, clicks == 1 else { throw ToolFailure("ref \(target.ref) is in a sheet, popover or menu, where only a left_click reaches it.") }
+    if let element = hit?.element, element.isFloating {
+      guard !isRight, clicks == 1 else { throw ToolFailure("ref \(element.ref) is in a sheet, popover or menu, where only a left_click reaches it.") }
 
-      try await ask(.press(ref: target.ref))
-      return "\(target.role == "MenuItem" ? "Picked" : "Pressed") \(name)."
+      try await ask(.press(ref: element.ref))
+      return .said("\(element.role == "MenuItem" ? "Picked" : "Pressed") \(name).")
     }
 
-    try await ask(.click(x: spot.x, y: spot.y, clicks: clicks, isRight: isRight, modifiers: try BrowserKeys.flags(input["modifiers"]?.string ?? "").rawValue))
-    return "\(isRight ? "Right-clicked" : ["Clicked", "Double-clicked", "Triple-clicked"][clicks - 1]) \(name)."
+    try await ask(.click(x: spot.x, y: spot.y, clicks: clicks, isRight: isRight, modifiers: modifiers.rawValue))
+    return .clicked(name)
   }
 
+  func reveal(_ ref: Int) async throws { _ = try await revealed(ref) }
+
   /// Scrolls the element's own scroll areas, from the innermost out.
-  private func reveal(_ ref: Int) async throws -> Listed {
+  private func revealed(_ ref: Int) async throws -> Listed {
     guard var entry = try await listed().first(where: { $0.element.ref == ref }) else { throw ToolFailure("No element has ref \(ref); read the tab again.") }
 
     for ancestor in entry.scrollAncestors.reversed() where entry.isOffscreen {
@@ -396,22 +335,18 @@ struct SceneDriver {
     return entry
   }
 
-  /// Scrolls what is under a point, or under the tab's middle, by wheel ticks of 100 points.
-  private func scroll(_ input: JSONValue) async throws -> String {
-    let distance = Double(input["scroll_amount"]?.int ?? 3) * 100
-    let offsets: [String: (left: Double, top: Double)] = ["up": (0, -distance), "down": (0, distance), "left": (-distance, 0), "right": (distance, 0)]
-    guard let offset = offsets[input["scroll_direction"]?.string ?? ""] else { throw ToolFailure("scroll_direction must be up, down, left or right.") }
+  /// Scrolls what is under a point, or under the tab's middle.
+  func scroll(at point: CGPoint?, by offset: CGVector) async throws -> String {
+    let spot: CGPoint
 
-    var spot = CGPoint.zero
-
-    if let coordinate = input["coordinate"] {
-      spot = try LivePage.point(coordinate)
+    if let point {
+      spot = point
     } else {
       let read = try await ask(.read)
       spot = CGPoint(x: read.width / 2, y: read.height / 2)
     }
 
-    let moved = try await ask(.scroll(x: spot.x, y: spot.y, deltaX: offset.left, deltaY: offset.top)).value != nil
+    let moved = try await ask(.scroll(x: spot.x, y: spot.y, deltaX: offset.dx, deltaY: offset.dy)).value != nil
 
     return moved ? "Scrolled." : "Nothing scrolled; that edge is already reached, or nothing scrolls there."
   }

@@ -80,9 +80,9 @@ struct ActivityFileCache {
       case .toolCall(let id):
         guard let call = transcript.toolCall(id), call.status == .completed else { continue }
 
-        if call.name == ViewerItems.sendFileToolName {
+        if call.kind == .sentFile {
           inputs.touches.append(.paths((call.input["files"]?.array ?? []).compactMap(\.string)))
-        } else if call.name == ViewerItems.showFileToolName, let path = call.input["path"]?.string {
+        } else if call.kind == .shownFile, let path = call.input["path"]?.string {
           inputs.touches.append(.paths([path]))
         } else if let path = toolPath(call.name, input: call.input), let output = call.output, output["structuredPatch"]?.array != nil {
           inputs.touches.append(.edit(path: path, output: output))

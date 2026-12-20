@@ -4,83 +4,38 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// A skill's sidebar row. One object per name, so the outline sees the same item across reloads.
-final class SkillRow {
-  var skill: Skill
-
-  init(_ skill: Skill) { self.skill = skill }
-}
-
 /// A project window's skills list: every skill a conversation in the project can use, as the CLI last reported them, grouped by where they come
 /// from and narrowed by the filter text. A click shows the skill's file.
-final class SkillsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuItemValidation, NSMenuDelegate {
+final class SkillsSidebar: SidebarListController<Skill>, NSMenuItemValidation {
   enum Grouping: Int, CaseIterable { case none, source }
 
+  private static let cellIdentifier = NSUserInterfaceItemIdentifier("SkillCell")
   var onSelect: (URL) -> Void = { _ in }
   /// Text from the filter field; only skills whose name or description contains it list.
   var query = "" {
     didSet { if query != oldValue { relist() } }
   }
-  let outline = NSOutlineView()
   private let project: URL
   private var snapshot: SkillSnapshot?
   private var all: [Skill] = []
-  private let empty = NSTextField(labelWithString: String(localized: .skillsEmpty))
   private var grouping = Grouping(rawValue: UserDefaults.standard.object(forKey: "SkillsSidebarGrouping") as? Int ?? Grouping.source.rawValue) ?? .source {
     didSet {
       UserDefaults.standard.set(grouping.rawValue, forKey: "SkillsSidebarGrouping")
       relist()
     }
   }
-  private var rows: [AnyObject] = []
-  private var nested: [ObjectIdentifier: [AnyObject]] = [:]
-  private var skillRows: [String: SkillRow] = [:]
-  private var headers: [Skill.Group: SidebarHeader] = [:]
-  /// Headers the user closed, by title.
-  private var collapsed: Set<String> = []
-  private var isReloading = false
   /// The catalog read in progress, cancelled by a newer one so an older catalog never lands last.
   private var reading: Task<Void, Never>?
 
   init(project: URL) {
     self.project = project
     snapshot = SkillSnapshot.load(for: project)
-    super.init(nibName: nil, bundle: nil)
+    super.init(label: String(localized: .sidebarSkills), empty: String(localized: .skillsEmpty), opensOn: .click, id: \.name)
+    showsEmpty = true
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SkillsSidebar is built in code") }
-
-  override func loadView() {
-    outline.configureSidebar(column: "skill", for: self, label: String(localized: .sidebarSkills))
-    outline.backgroundColor = .clear
-    outline.rowSizeStyle = .default
-    outline.target = self
-    outline.action = #selector(clickRow(_:))
-    outline.menu = NSMenu()
-    outline.menu?.delegate = self
-    empty.textColor = .secondaryLabelColor
-    empty.alignment = .center
-
-    let scroll = outline.sidebarScrollView()
-    let root = NSView()
-
-    for view in [scroll, empty] as [NSView] {
-      view.translatesAutoresizingMaskIntoConstraints = false
-      root.addSubview(view)
-    }
-
-    NSLayoutConstraint.activate([
-      scroll.topAnchor.constraint(equalTo: root.topAnchor),
-      scroll.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-      scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-      scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-      empty.centerYAnchor.constraint(equalTo: root.centerYAnchor),
-      empty.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
-      empty.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16)
-    ])
-    view = root
-  }
 
   /// Takes the lists from the first running session that has reported both, and saves them when they changed. Called inside `keepCurrent`, so it
   /// runs again when a session starts or the CLI reports new commands or context usage.
@@ -111,7 +66,7 @@ final class SkillsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   }
 
   private func show(_ skills: [Skill]) {
-    empty.isHidden = !skills.isEmpty
+    showsEmpty = skills.isEmpty
 
     guard skills != all else { return }
 
@@ -152,61 +107,49 @@ final class SkillsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     }
   }
 
-  /// Rebuilds the rows for the filter text and grouping, keeping the selection.
-  private func relist() {
-    guard isViewLoaded else { return }
+  /// The skills the filter text matches, under their source or sorted by title.
+  override func sections() -> [Section] {
+    let listed = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) || $0.description.localizedStandardContains(query) }
 
-    var listed = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) || $0.description.localizedStandardContains(query) }
+    guard grouping == .source else { return [Section(rows: listed.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending })] }
 
-    if grouping == .none { listed.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
-
-    let fresh = listed.map { skill in
-      let row = skillRows[skill.name] ?? SkillRow(skill)
-      row.skill = skill
-      return row
-    }
-    skillRows = Dictionary(fresh.map { ($0.skill.name, $0) }, uniquingKeysWith: { first, _ in first })
-    let selected = outline.selectedRow < 0 ? nil : outline.item(atRow: outline.selectedRow) as? SkillRow
-    nested = [:]
-    rows = []
-
-    if grouping == .source {
-      for group in Array(Set(fresh.map(\.skill.group))).sorted() {
-        let header = headers[group] ?? SidebarHeader(title(of: group))
-        headers[group] = header
-        nested[ObjectIdentifier(header)] = fresh.filter { $0.skill.group == group }
-        rows.append(header)
-      }
-    } else {
-      rows = fresh
-    }
-
-    isReloading = true
-    outline.reloadData()
-
-    for case let header as SidebarHeader in rows where !collapsed.contains(header.title) { outline.expandItem(header) }
-
-    isReloading = false
-
-    guard let selected, outline.row(forItem: selected) >= 0 else { return }
-
-    outline.selectRowIndexes([outline.row(forItem: selected)], byExtendingSelection: false)
+    return Set(listed.map(\.group)).sorted().map { group in Section(title(of: group), rows: listed.filter { $0.group == group }) }
   }
 
-  @objc private func clickRow(_ sender: Any?) {
-    guard outline.clickedRow >= 0, let file = (outline.item(atRow: outline.clickedRow) as? SkillRow)?.skill.file else { return }
+  /// The skill's name over one line of description, and a mark when only the user or only Claude can use it.
+  override func cell(for skill: Skill, shown: NSView?) -> NSView? {
+    let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.cellIdentifier) {
+      let mark = NSImageView()
+      mark.contentTintColor = .secondaryLabelColor
+      mark.symbolConfiguration = NSImage.SymbolConfiguration(scale: .small)
+      return mark
+    }
+    var symbol: String?
+    var label: String?
 
-    onSelect(file)
+    if skill.userInvocable && !skill.modelInvocable {
+      symbol = "person"
+      label = String(localized: .skillsOnlyYou)
+    } else if skill.modelInvocable && !skill.userInvocable {
+      symbol = "sparkles"
+      label = String(localized: .skillsOnlyClaude)
+    }
+
+    cell.show(title: skill.title, subtitle: skill.description.split(whereSeparator: \.isNewline).joined(separator: " "))
+    cell.toolTip = skill.description.isEmpty ? nil : skill.description
+    cell.trailing?.isHidden = symbol == nil
+    cell.trailing?.toolTip = label
+    (cell.trailing as? NSImageView)?.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: label) }
+    return cell
   }
 
-  func menuNeedsUpdate(_ menu: NSMenu) {
-    menu.removeAllItems()
+  override func lines(of skill: Skill) -> Int { 2 }
 
-    guard outline.clickedRow >= 0, let row = outline.item(atRow: outline.clickedRow) as? SkillRow else { return }
-
-    let reveal = menu.addItem(withTitle: String(localized: .changesReveal), action: row.skill.file == nil ? nil : #selector(revealInFinder(_:)), keyEquivalent: "")
+  override func menuItems(for skill: Skill) -> [NSMenuItem] {
+    let reveal = NSMenuItem(title: String(localized: .changesReveal), action: skill.file == nil ? nil : #selector(revealInFinder(_:)), keyEquivalent: "")
     reveal.target = self
-    reveal.representedObject = row.skill.file
+    reveal.representedObject = skill.file
+    return [reveal]
   }
 
   @objc private func revealInFinder(_ sender: NSMenuItem) {
@@ -215,51 +158,9 @@ final class SkillsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     NSWorkspace.shared.activateFileViewerSelecting([file])
   }
 
-  func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-    guard let item else { return rows.count }
+  override func open(_ skill: Skill) {
+    guard let file = skill.file else { return }
 
-    return nested[ObjectIdentifier(item as AnyObject)]?.count ?? 0
-  }
-
-  func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-    guard let item else { return rows[index] }
-
-    return (nested[ObjectIdentifier(item as AnyObject)] ?? [])[index]
-  }
-
-  func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { item is SidebarHeader }
-
-  func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
-
-  func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
-    IndexSet(indexes.filter { outlineView.item(atRow: $0) is SkillRow })
-  }
-
-  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat { item is SkillRow ? 40 : 26 }
-
-  func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-    if let header = item as? SidebarHeader {
-      let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
-      cell.textField?.stringValue = header.title
-      return cell
-    }
-
-    guard let row = item as? SkillRow else { return nil }
-
-    let cell = outlineView.makeView(withIdentifier: SkillCell.identifier, owner: nil) as? SkillCell ?? SkillCell()
-    cell.show(row.skill)
-    return cell
-  }
-
-  func outlineViewItemDidExpand(_ notification: Notification) {
-    guard !isReloading, let header = notification.userInfo?["NSObject"] as? SidebarHeader else { return }
-
-    collapsed.remove(header.title)
-  }
-
-  func outlineViewItemDidCollapse(_ notification: Notification) {
-    guard !isReloading, let header = notification.userInfo?["NSObject"] as? SidebarHeader else { return }
-
-    collapsed.insert(header.title)
+    onSelect(file)
   }
 }

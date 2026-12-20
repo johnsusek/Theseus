@@ -283,7 +283,7 @@ struct TranscriptBuilderTests {
 
   @Test func wrapUpBecomesACardAfterTheTurnsReplies() throws {
     let wrapUp: JSONValue = ["recap": "Preview added.", "ask": "Commit it?", "actions": ["Commit", "Not yet", "Later"]]
-    let frames = [prompt("Add a preview"), call("t1", wrapUpToolName, wrapUp), returned("t1", "Shown."), said("Added the preview."), finished()]
+    let frames = [prompt("Add a preview"), call("t1", ToolName.wrapUp, wrapUp), returned("t1", "Shown."), said("Added the preview."), finished()]
     var builder = makeBuilder()
     let open = builder.elements(for: TranscriptInput(transcript: try transcript(frames), isLive: true)).map(\.shape)
     let answered = builder.elements(for: TranscriptInput(transcript: try transcript(frames), isLive: true, sent: [SentPrompt(uuid: "u", text: "Commit")])).map(\.shape)
@@ -300,12 +300,12 @@ struct TranscriptBuilderTests {
 
     // A recap alone draws no box.
     #expect(!shapes(try transcript([prompt("Go"), call("t1", "mcp__ccd_turn__wrap_up", ["recap": "Done."]), returned("t1", "ok"), finished()])).contains { $0.hasPrefix("next(") })
-    #expect(!shapes(try transcript([prompt("Go"), call("t1", wrapUpToolName, ["recap": "Done."]), returned("t1", "ok"), finished()])).contains { $0.hasPrefix("next(") })
+    #expect(!shapes(try transcript([prompt("Go"), call("t1", ToolName.wrapUp, ["recap": "Done."]), returned("t1", "ok"), finished()])).contains { $0.hasPrefix("next(") })
   }
 
   @Test func onlyTheLastTurnShowsItsRecap() throws {
     let wrapUp: JSONValue = ["recap": "Done.", "ask": "Push?", "actions": ["Push"]]
-    let shown = shapes(try transcript([prompt("One"), call("t1", wrapUpToolName, wrapUp), returned("t1", "Shown."), finished(), prompt("Two", at: "10:05:00"), said("Ok."), finished()]))
+    let shown = shapes(try transcript([prompt("One"), call("t1", ToolName.wrapUp, wrapUp), returned("t1", "Shown."), finished(), prompt("Two", at: "10:05:00"), said("Ok."), finished()]))
 
     #expect(!shown.contains { $0.hasPrefix("next(") })
     #expect(!shown.contains { $0.hasPrefix("tool(") })

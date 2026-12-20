@@ -1,41 +1,86 @@
 import Foundation
 
-/// What Theseus asks of its extension runner over the connection to the runner's process.
+/// What Theseus asks of its extension runner over the connection to the runner's process: an encoded `RunnerCall`, answered with
+/// data, why it failed, or both, or an encoded `RunnerPost`, which takes no answer.
 @objc(ExtensionRunnerProtocol)
 protocol ExtensionRunnerProtocol {
-  /// Establishes the XPC transport without sharing artifact data.
-  func probe(reply: @escaping @Sendable () -> Void)
-  /// Loads a build of `artifact`, the artifact's id, and makes its `Main()`, with the capabilities it was granted. Replies with a JSON
-  /// `RunnerContents`, or why it failed. `drafts` are the unsaved edits the artifact's previous process handed back, which a fresh
-  /// process takes on its first load.
-  func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
-  /// Hands a native artifact the data files that changed on disk since its snapshot, an encoded RunnerFileChanges.
-  func setFileChanges(artifact: String, changes: Data)
-  /// What the artifact's kit found in the collections its views read, an encoded ArtifactLoadReport.
-  func loadReport(artifact: String, reply: @escaping @Sendable (Data?, String?) -> Void)
-  /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
-  func setWindow(id: String, snapshot: Data?)
-  /// Replaces the capabilities of an artifact the runner already loaded, as when the user approves a changed manifest.
-  func setCapabilities(artifact: String, capabilities: [String])
-  /// Runs a JSON `RunnerAction` of Claude's tools on a scene. Replies with a JSON `RunnerAnswer`, or why it failed.
-  func act(scene: String, action: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
+  func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
+  func post(_ call: Data)
 }
 
-/// What the runner tells Theseus over the same connection. Each runner holds one artifact, and Theseus knows which, so no call names
-/// an artifact.
+/// What the runner tells Theseus over the same connection: an encoded `HostCall`, answered the same way, or an encoded `HostPost`.
 @objc(ExtensionRunnerHostProtocol)
 protocol ExtensionRunnerHostProtocol {
-  func log(line: String)
-  /// The artifact set one of its data files; Theseus checks the name, the size and the JSON before writing it. Replies with an encoded
-  /// RunnerFileChanges holding the file as it is now, and why the write failed.
-  func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
-  /// The artifact removed one of its records, which still held `expected`. Replies as `write` does.
-  func remove(name: String, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+  func send(_ call: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
+  func post(_ call: Data)
+}
+
+/// A call in either direction travels as a binary property list, which keeps the data files it carries as raw bytes.
+protocol RunnerMessage: Codable, Sendable {}
+
+extension RunnerMessage {
+  init(message: Data) throws { self = try PropertyListDecoder().decode(Self.self, from: message) }
+
+  func message() throws -> Data {
+    let encoder = PropertyListEncoder()
+    encoder.outputFormat = .binary
+    return try encoder.encode(self)
+  }
+}
+
+/// What Theseus asks of a runner and waits for.
+enum RunnerCall: RunnerMessage {
+  /// Establishes the XPC transport without sharing artifact data, answered with empty data.
+  case probe
+  /// Replied to with a JSON `RunnerContents`.
+  case load(RunnerLoad)
+  /// What the artifact's kit found in the collections its views read, replied to with a JSON ArtifactLoadReport.
+  case loadReport(artifact: String)
+  /// Runs one of Claude's tools on a scene, replied to with a JSON `RunnerAnswer`.
+  case act(scene: String, action: RunnerAction)
+}
+
+/// What Theseus tells a runner without waiting.
+enum RunnerPost: RunnerMessage {
+  /// Hands a native artifact the data files that changed on disk since its snapshot, an encoded RunnerFileChanges.
+  case setFileChanges(artifact: String, changes: Data)
+  /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
+  case setWindow(id: String, snapshot: Data?)
+  /// Replaces the capabilities of an artifact the runner already loaded, as when the user approves a changed manifest.
+  case setCapabilities(artifact: String, capabilities: [String])
+}
+
+/// Loads a build of `artifact`, the artifact's id, and makes its `Main()`, with the capabilities it was granted. `drafts` are the
+/// unsaved edits the artifact's previous process handed back, which a fresh process takes on its first load.
+struct RunnerLoad: Codable, Sendable {
+  var artifact: String
+  var dylib: String
+  var symbol: String
+  var generation: Int
+  var capabilities: [String]
+  var wipe: Bool
+  var files: Data
+  var drafts: Data?
+}
+
+/// What the runner asks of Theseus and waits for. Each runner holds one artifact, and Theseus knows which, so no call names an
+/// artifact.
+enum HostCall: RunnerMessage {
+  /// The artifact set one of its data files; Theseus checks the name, the size and the JSON before writing it. Replied to with an
+  /// encoded RunnerFileChanges holding the file as it is now, and why the write failed.
+  case write(name: String, data: Data, expected: Data?)
+  /// The artifact removed one of its records, which still held `expected`. Replied to as `write` is.
+  case remove(name: String, expected: Data?)
+  /// A context's call on behalf of a view in `window`: an encoded ContextRequest, answered with JSON.
+  case request(window: String, request: Data)
+}
+
+/// What the runner tells Theseus without waiting.
+enum HostPost: RunnerMessage {
+  case log(String)
   /// The artifact's unsaved edits, an encoded `[String: ExtensionData.Draft]`, or empty data once none are left. Theseus keeps them
   /// for the artifact's next process.
-  func keepDrafts(drafts: Data)
-  /// A context's call on behalf of a view in `window`: an encoded ContextRequest, answered with JSON or why it failed.
-  func request(window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
+  case keepDrafts(Data)
 }
 
 /// Data files as they are now. A nil `data` is a file that is gone, and one that failed to read carries the last bytes read.

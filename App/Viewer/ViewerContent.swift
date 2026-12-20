@@ -1,15 +1,13 @@
 import AppKit
 import TheseusCore
 import TheseusUI
+import WebKit
 
-/// The Viewer's area under its tabs: the selected page or file, or the start page. Every live page's web view stays in it, hidden
-/// unless it is the one showing, so each keeps its size.
+/// The Viewer's area under its tabs: the selected page or file, or the start page. A page's view goes where its layout says: a web
+/// view stays in it, hidden unless it is the one showing, so each keeps its size.
 final class ViewerContent: NSView {
   enum Showing {
-    case page(LivePage)
-    /// An extension's tab.
-    case extensionTab(ExtensionPage)
-    case modPane(ModPanePage)
+    case page(any ViewerTabPage)
     /// A page that has gone cold while its Viewer is off screen. It loads again when the Viewer shows.
     case cold(ViewerItem)
     case file(URL)
@@ -21,8 +19,7 @@ final class ViewerContent: NSView {
   /// The selected item's context menu, for a right click on a file or a cold page.
   var menuItems: () -> [NSMenuItem] = { [] }
   private let placeholder = ViewerPlaceholder()
-  private var pages: [LivePage] = []
-  private var extensionTabs: [ExtensionPage] = []
+  private var pages: [any ViewerTabPage] = []
   /// The view `show` left showing, until it is removed.
   private var shownView: NSView?
   /// The view a swipe slides.
@@ -49,11 +46,30 @@ final class ViewerContent: NSView {
     return menu.items.isEmpty ? nil : menu
   }
 
-  func add(_ page: LivePage) {
+  /// A page under the toolbar goes in the view now, hidden, so it has a size; one below it goes in only when it shows.
+  func add(_ page: any ViewerTabPage) {
     pages.append(page)
-    page.webView.isHidden = true
-    addSubview(page.webView, positioned: .below, relativeTo: nil)
-    fit(page)
+
+    if case .underToolbar = page.layout {
+      page.pageView.isHidden = true
+      addSubview(page.pageView, positioned: .below, relativeTo: nil)
+    }
+
+    place(page)
+  }
+
+  func remove(_ page: any ViewerTabPage) {
+    pages.removeAll { $0 === page }
+    page.pageView.removeFromSuperview()
+
+    if shownView === page.pageView { shownView = nil }
+  }
+
+  private func place(_ page: any ViewerTabPage) {
+    switch page.layout {
+    case .underToolbar(let webView, let viewport): fit(webView, viewport: viewport)
+    case .belowToolbar: page.pageView.frame = belowToolbar
+    }
   }
 
   /// The area below the toolbar, which reaches over the top of the view unless the find bar sits between them. Pages and files fill
@@ -67,52 +83,27 @@ final class ViewerContent: NSView {
 
     for view in [home, placeholder] as [NSView] { view.frame = belowToolbar }
 
-    for page in pages { fit(page) }
-
-    for page in extensionTabs { page.view.frame = belowToolbar }
-
-    for view in subviews where view is ModPaneHostView { view.frame = belowToolbar }
+    for page in pages { place(page) }
   }
 
-  /// A page fills the view and scrolls under the toolbar, or shows its emulated viewport below the toolbar, centered and scaled down
-  /// when it is larger than the area.
-  private func fit(_ page: LivePage) {
+  /// A web view fills the view and scrolls under the toolbar, or shows its emulated viewport below the toolbar, centered and scaled
+  /// down when it is larger than the area.
+  private func fit(_ webView: WKWebView, viewport: NSSize?) {
     let area = belowToolbar
 
-    guard let viewport = page.viewport, area.width > 0, area.height > 0 else {
-      page.webView.frame = bounds
-      page.webView.obscuredContentInsets = NSEdgeInsets(top: safeAreaInsets.top, left: 0, bottom: 0, right: 0)
-      page.webView.pageZoom = 1
+    guard let viewport, area.width > 0, area.height > 0 else {
+      webView.frame = bounds
+      webView.obscuredContentInsets = NSEdgeInsets(top: safeAreaInsets.top, left: 0, bottom: 0, right: 0)
+      webView.pageZoom = 1
       return
     }
 
     let scale = min(1, area.width / viewport.width, area.height / viewport.height)
     let size = NSSize(width: (viewport.width * scale).rounded(), height: (viewport.height * scale).rounded())
 
-    page.webView.frame = NSRect(x: ((area.width - size.width) / 2).rounded(), y: area.height - size.height, width: size.width, height: size.height)
-    page.webView.obscuredContentInsets = NSEdgeInsets()
-    page.webView.pageZoom = scale
-  }
-
-  func remove(_ page: LivePage) {
-    pages.removeAll { $0 === page }
-    page.webView.removeFromSuperview()
-
-    if shownView === page.webView { shownView = nil }
-  }
-
-  /// An extension's view starts below the toolbar, so it needs no safe area of its own. It is in the view only while it shows: the
-  /// runner's scenes sit at the same place on screen, and a hidden one still takes the clicks meant for the one in front.
-  func add(_ page: ExtensionPage) {
-    extensionTabs.append(page)
-    page.view.frame = belowToolbar
-  }
-
-  func remove(_ page: ExtensionPage) {
-    extensionTabs.removeAll { $0 === page }
-    page.view.removeFromSuperview()
-
-    if shownView === page.view { shownView = nil }
+    webView.frame = NSRect(x: ((area.width - size.width) / 2).rounded(), y: area.height - size.height, width: size.width, height: size.height)
+    webView.obscuredContentInsets = NSEdgeInsets()
+    webView.pageZoom = scale
   }
 
   func show(_ showing: Showing) {
@@ -120,14 +111,10 @@ final class ViewerContent: NSView {
 
     switch showing {
     case .page(let page):
-      shown = page.webView
-    case .extensionTab(let page):
-      shown = page.view
-    case .modPane(let page):
-      shown = page.view
-      page.view.frame = belowToolbar
+      shown = page.pageView
+      place(page)
     case .cold(let item):
-      placeholder.show(symbol: "globe", title: item.label, detail: item.address)
+      placeholder.show(symbol: item.kind.symbolName, title: item.label, detail: item.address)
     case .file(let url):
       file.show(url)
       shown = file
@@ -136,10 +123,9 @@ final class ViewerContent: NSView {
       shown = home
     }
 
-    for page in extensionTabs where page.view !== shown { page.view.removeFromSuperview() }
-
-    // A pane's view is in the view only while it shows, so a hidden one keeps no size or focus.
-    for view in subviews where view is ModPaneHostView && view !== shown { view.removeFromSuperview() }
+    for page in pages where page.pageView !== shown {
+      if case .belowToolbar = page.layout { page.pageView.removeFromSuperview() }
+    }
 
     if shown.superview !== self { addSubview(shown, positioned: .below, relativeTo: nil) }
 
