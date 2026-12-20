@@ -24,8 +24,9 @@ struct DesktopSessions: Sendable {
 
   private var entries: [URL: (modified: Date, entry: Entry)] = [:]
 
-  /// Marks by CLI session id. The app shows one session at a time, so a session stays on screen from its focus until the next focus of any other.
-  mutating func read(_ directory: URL) -> [String: DesktopMarks] {
+  /// Marks by CLI session id. The app shows one session at a time, so a session stays on screen from its focus until the next focus of
+  /// any other, or, once the app quit, until its file was last written.
+  mutating func read(_ directory: URL, appIsRunning: Bool) -> [String: DesktopMarks] {
     let keys: [URLResourceKey] = [.contentModificationDateKey]
     // Each level can hold files such as .DS_Store, which list nothing.
     let folders = Self.list(directory).filter(\.hasDirectoryPath).flatMap { Self.list($0) }.filter(\.hasDirectoryPath)
@@ -67,10 +68,10 @@ struct DesktopSessions: Sendable {
     let cliIds = Dictionary(fresh.values.map { ($0.entry.sessionId, $0.entry.cliSessionId) }) { first, _ in first }
     var marks: [String: DesktopMarks] = [:]
 
-    for (_, entry) in fresh.values {
+    for (modified, entry) in fresh.values {
       guard let id = entry.cliSessionId else { continue }
 
-      let seenUntil = entry.lastFocusedAt.map { nextFocus[$0].map(Self.date) ?? .distantFuture }
+      let seenUntil = entry.lastFocusedAt.map { nextFocus[$0].map(Self.date) ?? (appIsRunning ? .distantFuture : modified) }
       let parentId = entry.spawnedFrom.flatMap { cliIds[$0.sessionId] ?? nil }
       marks[id] = DesktopMarks(turnEndedAt: entry.lastTurnEdgeAt.map(Self.date), seenUntil: seenUntil, parentId: parentId)
     }

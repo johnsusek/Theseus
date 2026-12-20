@@ -554,9 +554,10 @@ public final class Workspace {
     if refiles { rebuild() }
   }
 
-  /// Reads when each session's last turn ended in the desktop app and whether it was on screen since.
-  public func readDesktop() async {
-    let (marks, reader) = await Self.readDesktop(desktopSessions, desktopSessionsDirectory)
+  /// Reads when each session's last turn ended in the desktop app and whether it was on screen since. Call it again when the desktop
+  /// app launches or quits, since the session it showed last counts as on screen only while it runs.
+  public func readDesktop(appIsRunning: Bool) async {
+    let (marks, reader) = await Self.readDesktop(desktopSessions, desktopSessionsDirectory, appIsRunning: appIsRunning)
     desktopSessions = reader
     desktopMarks = marks
 
@@ -571,9 +572,9 @@ public final class Workspace {
   }
 
   @concurrent
-  private static func readDesktop(_ reader: DesktopSessions, _ directory: URL) async -> ([String: DesktopMarks], DesktopSessions) {
+  private static func readDesktop(_ reader: DesktopSessions, _ directory: URL, appIsRunning: Bool) async -> ([String: DesktopMarks], DesktopSessions) {
     var reader = reader
-    let marks = reader.read(directory)
+    let marks = reader.read(directory, appIsRunning: appIsRunning)
     return (marks, reader)
   }
 

@@ -124,9 +124,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     Task { [workspace] in
       let directory = workspace.desktopSessionsDirectory
+      let desktopId = "com.anthropic.claudefordesktop"
+      let center = NSWorkspace.shared.notificationCenter
+      let (changes, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+      let watch = Task {
+        for await _ in treeChanges(in: directory, matching: directory) { continuation.yield() }
+      }
+      // The session the desktop app showed last counts as on screen only while that app runs.
+      let launches = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification].map { name in
+        Task {
+          for await note in center.notifications(named: name) where (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier == desktopId {
+            continuation.yield()
+          }
+        }
+      }
+      defer {
+        watch.cancel()
+        launches.forEach { $0.cancel() }
+      }
 
-      for await _ in treeChanges(in: directory, matching: directory) {
-        await workspace.readDesktop()
+      for await _ in changes {
+        await workspace.readDesktop(appIsRunning: !NSRunningApplication.runningApplications(withBundleIdentifier: desktopId).isEmpty)
       }
     }
 

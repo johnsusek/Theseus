@@ -579,7 +579,7 @@ struct WorkspaceTests {
 
     let workspace = try makeWorkspace()
     try await workspace.reload()
-    await workspace.readDesktop()
+    await workspace.readDesktop(appIsRunning: true)
     let unread = { (id: String) in workspace.session(id)?.isUnread }
 
     #expect(unread("watched") == false)
@@ -594,9 +594,26 @@ struct WorkspaceTests {
 
     let reloaded = try makeWorkspace()
     try await reloaded.reload()
-    await reloaded.readDesktop()
+    await reloaded.readDesktop(appIsRunning: true)
     #expect(reloaded.session("left")?.isUnread == false)
     #expect(reloaded.session("never")?.isUnread == true)
+  }
+
+  @Test func theLastShownSessionCountsAsSeenOnlyWhileTheDesktopAppRuns() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("shown", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    try writeDesktop("shown", focused: 60, turnEnded: 10)
+    let file = desktopDirectory.appending(path: "account/org/local_shown.json")
+    try FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(-30)], ofItemAtPath: file.path)
+    try Data().write(to: desktopDirectory.appending(path: "account/.DS_Store"))
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    await workspace.readDesktop(appIsRunning: true)
+    #expect(workspace.session("shown")?.isUnread == false)
+
+    await workspace.readDesktop(appIsRunning: false)
+    #expect(workspace.session("shown")?.isUnread == true)
   }
 
   @Test func desktopSubsessionsNestUnderTheirParent() async throws {
@@ -612,7 +629,7 @@ struct WorkspaceTests {
     try await workspace.reload()
     #expect(workspace.session("side")?.parent == nil)
 
-    await workspace.readDesktop()
+    await workspace.readDesktop(appIsRunning: true)
     let main = try #require(workspace.session("main"))
     let repo = try #require(main.project)
     let other = try #require(workspace.session("other")?.project)
@@ -633,7 +650,7 @@ struct WorkspaceTests {
 
     let workspace = try makeWorkspace()
     try await workspace.reload()
-    await workspace.readDesktop()
+    await workspace.readDesktop(appIsRunning: true)
 
     let project = try #require(workspace.projects.first)
     #expect(Set(project.rootSessions.map(\.id)) == ["main", "side"])
