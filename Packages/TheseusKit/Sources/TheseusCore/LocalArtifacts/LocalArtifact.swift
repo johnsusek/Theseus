@@ -60,9 +60,9 @@ public struct LocalArtifact: Equatable, Sendable {
 
   /// Reads the folder's manifest, or writes one named after the folder.
   public static func adopt(_ folder: URL) throws -> LocalArtifact {
-    if FileManager.default.fileExists(atPath: manifestFile(in: folder).path) { return try read(folder) }
-
     guard FileManager.default.fileExists(atPath: folder.appending(path: "index.html").path) || isNative(folder) else { throw ToolFailure("\(folder.path) has no index.html and no Swift files.") }
+
+    if FileManager.default.fileExists(atPath: manifestFile(in: folder).path) { return try read(folder) }
 
     let artifact = LocalArtifact(folder: folder, manifest: Manifest(name: folder.lastPathComponent))
     let encoder = JSONEncoder()

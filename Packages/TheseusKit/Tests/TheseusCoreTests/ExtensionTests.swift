@@ -121,8 +121,12 @@ import Testing
     #expect(decisions.notice == nil)
   }
 
-  @Test func aFolderWithoutAPageOrSwiftIsNoArtifact() throws {
-    let folder = try folder(["README.md": "", "build/Old.swift": ""])
+  @Test(arguments: [false, true])
+  func aFolderWithoutAPageOrSwiftIsNoArtifact(hasManifest: Bool) throws {
+    var files = ["README.md": "", "build/Old.swift": ""]
+    if hasManifest { files["artifact.json"] = #"{"name":"Fixture"}"# }
+
+    let folder = try folder(files)
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     #expect(throws: ToolFailure.self) { try LocalArtifact.adopt(folder) }
