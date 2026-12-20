@@ -8,11 +8,11 @@ import TheseusUI
 final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowRequestActions {
   private static let styleKey = "ProjectsStyle"
   unowned let app: AppDelegate
-  private let sidebar = ProjectsSidebar()
+  let sidebar = ProjectsSidebar()
   let table = ConversationTable()
   private let preview: ConversationPreview
   private let previewItem: NSSplitViewItem
-  private var layout = projectsLayout([]) { _ in true }
+  private(set) var layout = projectsLayout([]) { _ in true }
   private var projectRows: [URL: ProjectRow] = [:]
   private var groupRows: [String: GroupRow] = [:]
   private var rowsWatch = 0
@@ -85,6 +85,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     table.onOpen = { [unowned self] sessions in
       for session in sessions { app.showConversation(session) }
     }
+    sidebar.menuItems = { [unowned self] in projectMenuItems($0) }
   }
 
   @available(*, unavailable)

@@ -48,7 +48,7 @@ private final class ProjectsSidebarCell: NSTableCellView {
 }
 
 /// The Projects window's sidebar: Conversations, which opens onto the projects. Picking a project narrows the table to it.
-final class ProjectsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate {
+final class ProjectsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
   private static let showsProjectsKey = "ProjectsShowsProjects"
   private static let scopeKey = "ProjectsScope"
   private static let cell = NSUserInterfaceItemIdentifier("ProjectsSidebarCell")
@@ -62,6 +62,8 @@ final class ProjectsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlin
   private var isReloading = false
   /// The pick changed.
   var onPick: () -> Void = {}
+  /// A project row's context menu.
+  var menuItems: (URL) -> [NSMenuItem] = { _ in [] }
 
   /// The project picked, nil for every project's conversations.
   var scope: ProjectRow? { projects.first { $0.path.path == scopePath } }
@@ -70,7 +72,15 @@ final class ProjectsSidebar: NSViewController, NSOutlineViewDataSource, NSOutlin
     outline.configureSidebar(column: "project", for: self, label: String(localized: .projectsTitle))
     outline.rowSizeStyle = .default
     outline.allowsEmptySelection = false
+    outline.menu = NSMenu()
+    outline.menu?.delegate = self
     view = outline.sidebarScrollView()
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    guard let project = outline.item(atRow: outline.clickedRow) as? ProjectRow else { return menu.removeAllItems() }
+
+    menu.items = menuItems(project.path)
   }
 
   /// Lists `projects` under Conversations and selects the pick, which goes back to Conversations when its project is gone or hidden.

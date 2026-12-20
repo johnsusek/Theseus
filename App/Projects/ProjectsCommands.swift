@@ -45,7 +45,53 @@ extension ProjectsWindowController: NSMenuItemValidation {
     return stops.isEmpty ? items : items + [.separator()] + stops.map { item($0.0, $0.1, sessions) }
   }
 
+  /// A project row's context menu in the sidebar.
+  func projectMenuItems(_ project: URL) -> [NSMenuItem] {
+    let new = NSMenuItem(title: String(localized: .menuFileNewConversation), action: #selector(newConversationInProject(_:)), keyEquivalent: "")
+    let reveal = NSMenuItem(title: String(localized: .changesReveal), action: #selector(revealProjects(_:)), keyEquivalent: "")
+    new.representedObject = project
+    reveal.representedObject = [project]
+
+    for item in [new, reveal] { item.target = self }
+
+    return [new, .separator(), reveal]
+  }
+
   // MARK: Conversations
+
+  /// File > New Conversation starts one in a project's own window: the sidebar's project, else the selected row's, else the one with
+  /// the latest activity.
+  @objc func newConversation(_ sender: Any?) {
+    let selected = table.selectedItems.lazy.compactMap { item in
+      ((item as? Session).map { ($0.agentRoot ?? $0).project?.path } ?? (item as? GroupRow)?.group.project?.path)
+    }.first
+    let latest = layout.projects.max { first, second in (first.sessions.map(\.lastActive).max() ?? .distantPast) < (second.sessions.map(\.lastActive).max() ?? .distantPast) }
+
+    guard let project = sidebar.scope?.path ?? selected ?? latest?.project.path else { return app.newConversation(sender) }
+
+    app.openConversation(in: project)
+  }
+
+  @objc func newConversationInProject(_ sender: NSMenuItem) {
+    guard let project = sender.representedObject as? URL else { return }
+
+    app.openConversation(in: project)
+  }
+
+  /// Selects the next conversation after the selected one that waits or is unread, wrapping around, so the preview shows it.
+  @objc func showNextNeedingAttention(_ sender: Any?) {
+    guard let next = nextNeedingAttention else { return }
+
+    table.select([next])
+  }
+
+  private var nextNeedingAttention: Session? {
+    let listed = table.listedSessions
+    let current = table.selectedSessions.last
+    let start = listed.firstIndex { $0 === current }.map { $0 + 1 } ?? 0
+
+    return (listed[start...] + listed[..<start]).first { !$0.isArchived && ($0.activityState == .waiting || $0.isUnread) }
+  }
 
   /// The permission requests the sessions wait on, one each, oldest first.
   private func permissionRequests(_ sessions: [Session]) -> [(Session, PermissionRequest)] {
@@ -229,6 +275,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
       menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? .menuConversationUnarchive : .menuConversationArchive)
       return !sessions.isEmpty
     case #selector(renameSession(_:)): return sessions.count == 1
+    case #selector(showNextNeedingAttention(_:)): return nextNeedingAttention != nil
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
     case #selector(groupSidebar(_:)): menuItem.state = SidebarStyle.Grouping(rawValue: menuItem.tag).map(projectsGrouping) == style.grouping ? .on : .off
     case #selector(groupByProject(_:)): menuItem.state = style.grouping == .project ? .on : .off
