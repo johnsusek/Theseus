@@ -5,33 +5,40 @@ import FolderKit
 import TheseusCore
 import TheseusUI
 
-/// A memory's sidebar row. One object per file, so the outline sees the same item across reloads.
-private final class MemoryRow {
-  var memory: Memory
+/// A row of the memories list.
+enum MemoryListRow {
+  /// An instruction file a running conversation loaded, or a line saying why none list.
+  struct Instruction {
+    var title: String
+    var file: URL?
+    var isFailure = false
+  }
 
-  init(_ memory: Memory) { self.memory = memory }
-}
+  enum ID: Hashable {
+    case instruction(String)
+    case memory(URL)
+  }
 
-/// An instruction file a running conversation loaded, or a line saying why none list.
-private final class InstructionRow {
-  let title: String
-  let file: URL?
-  let isFailure: Bool
+  case instruction(Instruction)
+  case memory(Memory)
 
-  init(_ title: String, file: URL? = nil, isFailure: Bool = false) {
-    self.title = title
-    self.file = file
-    self.isFailure = isFailure
+  var id: ID {
+    switch self {
+    case .instruction(let line): .instruction(line.title)
+    case .memory(let memory): .memory(memory.url)
+    }
   }
 }
 
 /// A project window's memories list: the instruction files a running conversation loaded, then each file of the project's Claude memory, reloaded when
 /// the folder changes, narrowed by the filter text and sorted and grouped as the bar's menu picks. A click shows the file; a memory whose conversation
 /// is still around links to it.
-final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuItemValidation, NSMenuDelegate {
+final class MemorySidebar: SidebarListController<MemoryListRow>, NSMenuItemValidation {
   enum Order: Int, CaseIterable { case name, modified }
   enum Grouping: Int, CaseIterable { case none, type, date }
 
+  private static let instructionCell = NSUserInterfaceItemIdentifier("InstructionCell")
+  private static let memoryCell = NSUserInterfaceItemIdentifier("MemoryCell")
   var onSelect: (URL) -> Void = { _ in }
   /// A running session of the project to ask for its instruction files, the shown conversation's first; nil while none runs.
   var live: () -> LiveSession? = { nil }
@@ -42,15 +49,11 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   var query = "" {
     didSet { if query != oldValue { relist() } }
   }
-  let outline = NSOutlineView()
   private let project: URL
   private let folder: URL
   private let projects: URL
-  private let instructionsHeader = SidebarHeader(String(localized: .memoriesInstructions))
-  private let memoriesHeader = SidebarHeader(String(localized: .sidebarMemories))
-  private var instructions = [InstructionRow(String(localized: .memoriesNoSession))]
+  private var instructions = [MemoryListRow.Instruction(title: String(localized: .memoriesNoSession))]
   private var reading: Task<Void, Never>?
-  private let empty = NSTextField(labelWithString: String(localized: .memoriesEmpty))
   private var all: [Memory] = []
   private var order = Order(rawValue: UserDefaults.standard.integer(forKey: "MemorySidebarOrder")) ?? .name {
     didSet {
@@ -64,14 +67,6 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
       relist()
     }
   }
-  /// The top-level rows: type headers, or memories when the list is not grouped.
-  private var rows: [AnyObject] = []
-  private var nested: [ObjectIdentifier: [AnyObject]] = [:]
-  private var memoryRows: [URL: MemoryRow] = [:]
-  private var headers: [String: SidebarHeader] = [:]
-  /// Headers the user closed, by title.
-  private var collapsed: Set<String> = []
-  private var isReloading = false
   private var watch: Task<Void, Never>?
   private let undoStack = UndoManager()
 
@@ -79,7 +74,7 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     self.project = project
     folder = ClaudeConfig.memoryFolder(of: project, in: projects)
     self.projects = projects
-    super.init(nibName: nil, bundle: nil)
+    super.init(label: String(localized: .sidebarMemories), empty: String(localized: .memoriesEmpty), opensOn: .click, id: \.id)
   }
 
   @available(*, unavailable)
@@ -88,38 +83,6 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   isolated deinit {
     watch?.cancel()
     reading?.cancel()
-  }
-
-  override func loadView() {
-    outline.configureSidebar(column: "memory", for: self, label: String(localized: .sidebarMemories))
-    outline.backgroundColor = .clear
-    outline.rowSizeStyle = .default
-    outline.target = self
-    outline.action = #selector(clickRow(_:))
-    outline.menu = NSMenu()
-    outline.menu?.delegate = self
-    empty.textColor = .secondaryLabelColor
-    empty.alignment = .center
-    empty.isHidden = true
-
-    let scroll = outline.sidebarScrollView()
-    let root = NSView()
-
-    for view in [scroll, empty] as [NSView] {
-      view.translatesAutoresizingMaskIntoConstraints = false
-      root.addSubview(view)
-    }
-
-    NSLayoutConstraint.activate([
-      scroll.topAnchor.constraint(equalTo: root.topAnchor),
-      scroll.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-      scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-      scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-      empty.centerYAnchor.constraint(equalTo: root.centerYAnchor),
-      empty.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
-      empty.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16)
-    ])
-    view = root
   }
 
   func activate() {
@@ -150,10 +113,10 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     let session = live().flatMap { $0.isRunning && $0.initializeInfo != nil ? $0 : nil }
     _ = session?.state
     reading?.cancel()
-    guard let session else { return showInstructions([InstructionRow(String(localized: .memoriesNoSession))]) }
+    guard let session else { return showInstructions([MemoryListRow.Instruction(title: String(localized: .memoriesNoSession))]) }
 
     reading = Task { [weak self, project] in
-      var rows: [InstructionRow]
+      var rows: [MemoryListRow.Instruction]
 
       do {
         // The engine's typed context usage leaves out the files, so this reads the reply itself.
@@ -161,12 +124,12 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
         // The reply names every place the CLI looks, whether or not a file is there.
         rows = files.compactMap { $0["path"]?.string }.filter { FileManager.default.fileExists(atPath: $0) }.map { path in
           let title = path.hasPrefix(project.path + "/") ? String(path.dropFirst(project.path.count + 1)) : (path as NSString).abbreviatingWithTildeInPath
-          return InstructionRow(title, file: URL(filePath: path))
+          return MemoryListRow.Instruction(title: title, file: URL(filePath: path))
         }
 
-        if rows.isEmpty { rows = [InstructionRow(String(localized: .memoriesNone))] }
+        if rows.isEmpty { rows = [MemoryListRow.Instruction(title: String(localized: .memoriesNone))] }
       } catch {
-        rows = [InstructionRow(error.localizedDescription, isFailure: true)]
+        rows = [MemoryListRow.Instruction(title: error.localizedDescription, isFailure: true)]
       }
 
       guard !Task.isCancelled else { return }
@@ -175,7 +138,7 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     }
   }
 
-  private func showInstructions(_ rows: [InstructionRow]) {
+  private func showInstructions(_ rows: [MemoryListRow.Instruction]) {
     guard rows.map(\.title) != instructions.map(\.title) else { return }
 
     instructions = rows
@@ -225,9 +188,9 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   private func target(_ sender: Any?) -> URL? {
     if let url = (sender as? NSMenuItem)?.representedObject as? URL { return url }
 
-    guard outline.selectedRow >= 0 else { return nil }
+    guard case .memory(let memory) = selectedRows.first else { return nil }
 
-    return (outline.item(atRow: outline.selectedRow) as? MemoryRow)?.memory.url
+    return memory.url
   }
 
   /// Moves the memory to the Trash and drops its line from the MEMORY.md index; undo puts both back.
@@ -306,7 +269,7 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   }
 
   private func show(_ memories: [Memory]) {
-    empty.isHidden = !memories.isEmpty
+    showsEmpty = memories.isEmpty
 
     guard memories != all else { return }
 
@@ -314,265 +277,113 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     relist()
   }
 
-  /// Rebuilds the rows from every memory for the filter text, order and grouping, keeping the selection.
-  private func relist() {
-    guard isViewLoaded else { return }
-
+  /// The instruction files, then the memories the filter text matches in the picked order, under one header, their types or their dates.
+  override func sections() -> [Section] {
     var listed = query.isEmpty ? all : all.filter { $0.name.localizedStandardContains(query) || $0.summary.localizedStandardContains(query) }
 
     if order == .modified { listed.sort { $0.modified > $1.modified } }
 
-    let fresh = listed.map { memory in
-      let row = memoryRows[memory.url] ?? MemoryRow(memory)
-      row.memory = memory
-      return row
-    }
-    memoryRows = Dictionary(fresh.map { ($0.memory.url, $0) }, uniquingKeysWith: { first, _ in first })
-    let selected = outline.selectedRow < 0 ? nil : outline.item(atRow: outline.selectedRow) as? MemoryRow
-    nested = [:]
+    let instructionSection = Section(String(localized: .memoriesInstructions), rows: instructions.map(MemoryListRow.instruction))
 
-    if grouping == .type {
-      rows = []
+    switch grouping {
+    case .none: return [instructionSection, Section(String(localized: .sidebarMemories), rows: listed.map(MemoryListRow.memory))]
+    case .type:
+      return [instructionSection] + (Memory.types + [""]).compactMap { type -> Section? in
+        let members = listed.filter { type.isEmpty ? !Memory.types.contains($0.type) : $0.type == type }
 
-      for type in Memory.types + [""] {
-        let members = fresh.filter { type.isEmpty ? !Memory.types.contains($0.memory.type) : $0.memory.type == type }
+        guard let title = members.first?.typeTitle else { return nil }
 
-        guard let title = members.first?.memory.typeTitle else { continue }
-
-        let header = headers[title] ?? SidebarHeader(title)
-        headers[title] = header
-        nested[ObjectIdentifier(header)] = members
-        rows.append(header)
+        return Section(title, rows: members.map(MemoryListRow.memory))
       }
-    } else if grouping == .date {
-      rows = []
-
-      for (title, members) in recencySections(fresh, date: \.memory.modified) {
-        let header = headers[title] ?? SidebarHeader(title)
-        headers[title] = header
-        nested[ObjectIdentifier(header)] = members
-        rows.append(header)
-      }
-    } else if fresh.isEmpty {
-      rows = []
-    } else {
-      nested[ObjectIdentifier(memoriesHeader)] = fresh
-      rows = [memoriesHeader]
+    case .date: return [instructionSection] + recencySections(listed, date: \.modified).map { Section($0.title, rows: $0.items.map(MemoryListRow.memory)) }
     }
-
-    nested[ObjectIdentifier(instructionsHeader)] = instructions
-    rows.insert(instructionsHeader, at: 0)
-    isReloading = true
-    outline.reloadData()
-
-    for case let header as SidebarHeader in rows where !collapsed.contains(header.title) { outline.expandItem(header) }
-
-    isReloading = false
-
-    guard let selected, outline.row(forItem: selected) >= 0 else { return }
-
-    outline.selectRowIndexes([outline.row(forItem: selected)], byExtendingSelection: false)
-  }
-
-  @objc private func clickRow(_ sender: Any?) {
-    guard outline.clickedRow >= 0 else { return }
-
-    let item = outline.item(atRow: outline.clickedRow)
-    guard let url = (item as? MemoryRow)?.memory.url ?? (item as? InstructionRow)?.file else { return }
-
-    onSelect(url)
-  }
-
-  /// Redraws the visible rows, so their links follow conversations as they come and go.
-  func refreshCells() {
-    guard isViewLoaded else { return }
-
-    let visible = outline.rows(in: outline.visibleRect)
-    outline.reloadData(forRowIndexes: IndexSet(integersIn: visible.location..<NSMaxRange(visible)), columnIndexes: [0])
   }
 
   private func originSession(_ memory: Memory) -> Session? { memory.origin.flatMap(session) }
 
-  func menuNeedsUpdate(_ menu: NSMenu) {
-    menu.removeAllItems()
+  override func cell(for row: MemoryListRow, shown: NSView?) -> NSView? {
+    switch row {
+    case .instruction(let line):
+      // A path keeps its end when the row is narrow; a line saying why none list reads dimmed.
+      let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.instructionCell)
+      let isNote = line.file == nil && !line.isFailure
 
-    guard outline.clickedRow >= 0, let row = outline.item(atRow: outline.clickedRow) as? MemoryRow else { return }
+      if line.isFailure {
+        cell.show(icon: NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil), tint: .systemYellow)
+      } else if isNote {
+        cell.show(icon: nil)
+      } else {
+        cell.show(icon: NSImage(systemSymbolName: "doc.text", accessibilityDescription: nil), tint: .secondaryLabelColor)
+      }
 
-    if let origin = originSession(row.memory) {
-      let item = menu.addItem(withTitle: String(localized: .memoriesOpenConversation), action: #selector(openConversation(_:)), keyEquivalent: "")
+      cell.show(title: line.title)
+      cell.title.textColor = isNote ? .secondaryLabelColor : .labelColor
+      cell.title.lineBreakMode = line.file == nil ? .byTruncatingTail : .byTruncatingMiddle
+      cell.toolTip = line.file?.path ?? line.title
+      return cell
+    case .memory(let memory):
+      // A symbol for the memory's type, and a button to the conversation that wrote it while it is around.
+      let cell = shown as? SidebarRowCell ?? outline.rowCell(Self.memoryCell) {
+        let button = NSButton(image: NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: String(localized: .memoriesOpenConversation)) ?? NSImage(), target: self, action: #selector(openOrigin(_:)))
+        button.isBordered = false
+        return button
+      }
+      let origin = originSession(memory)
+      cell.show(icon: NSImage(systemSymbolName: memory.symbol, accessibilityDescription: memory.type), tint: .secondaryLabelColor)
+      cell.show(title: memory.name, subtitle: memory.summary)
+      cell.trailing?.isHidden = origin == nil
+      cell.trailing?.toolTip = origin?.rowTitle
+      cell.toolTip = memory.summary.isEmpty ? memory.url.path : memory.summary
+      return cell
+    }
+  }
+
+  @objc private func openOrigin(_ sender: NSButton) {
+    guard case .memory(let memory) = row(at: outline.row(for: sender)), let origin = originSession(memory) else { return }
+
+    onOpenSession(origin)
+  }
+
+  override func lines(of row: MemoryListRow) -> Int {
+    guard case .memory = row else { return 1 }
+
+    return 2
+  }
+
+  override func canSelect(_ row: MemoryListRow) -> Bool {
+    guard case .instruction(let line) = row else { return true }
+
+    return line.file != nil
+  }
+
+  override func open(_ row: MemoryListRow) {
+    switch row {
+    case .instruction(let line): if let file = line.file { onSelect(file) }
+    case .memory(let memory): onSelect(memory.url)
+    }
+  }
+
+  override func menuItems(for row: MemoryListRow) -> [NSMenuItem] {
+    guard case .memory(let memory) = row else { return [] }
+
+    var items: [NSMenuItem] = []
+
+    if let origin = originSession(memory) {
+      let item = NSMenuItem(title: String(localized: .memoriesOpenConversation), action: #selector(openConversation(_:)), keyEquivalent: "")
       item.target = self
       item.representedObject = origin
-      menu.addItem(.separator())
+      items += [item, .separator()]
     }
 
-    let trash = menu.addItem(withTitle: String(localized: .filesMoveToTrash), action: #selector(moveFilesToTrash(_:)), keyEquivalent: "")
+    let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: #selector(moveFilesToTrash(_:)), keyEquivalent: "")
     trash.target = self
-    trash.representedObject = row.memory.url
+    trash.representedObject = memory.url
+    return items + [trash]
   }
 
   @objc private func openConversation(_ sender: NSMenuItem) {
     guard let origin = sender.representedObject as? Session else { return }
 
     onOpenSession(origin)
-  }
-
-  func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-    guard let item else { return rows.count }
-
-    return nested[ObjectIdentifier(item as AnyObject)]?.count ?? 0
-  }
-
-  func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-    guard let item else { return rows[index] }
-
-    return (nested[ObjectIdentifier(item as AnyObject)] ?? [])[index]
-  }
-
-  func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { item is SidebarHeader }
-
-  func outlineView(_ outlineView: NSOutlineView, isGroupItem item: Any) -> Bool { item is SidebarHeader }
-
-  func outlineView(_ outlineView: NSOutlineView, selectionIndexesForProposedSelection indexes: IndexSet) -> IndexSet {
-    IndexSet(indexes.filter { outlineView.item(atRow: $0) is MemoryRow || (outlineView.item(atRow: $0) as? InstructionRow)?.file != nil })
-  }
-
-  func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
-    if item is InstructionRow { return outlineView.rowHeight }
-
-    guard item is MemoryRow else { return 26 }
-
-    return outlineView.rowHeight + 12
-  }
-
-  func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
-    if let header = item as? SidebarHeader {
-      let cell = outlineView.makeView(withIdentifier: SidebarHeaderCell.identifier, owner: nil) as? SidebarHeaderCell ?? SidebarHeaderCell()
-      cell.textField?.stringValue = header.title
-      return cell
-    }
-
-    if let row = item as? InstructionRow {
-      let cell = outlineView.makeView(withIdentifier: InstructionCell.identifier, owner: nil) as? InstructionCell ?? InstructionCell()
-      cell.show(row)
-      return cell
-    }
-
-    guard let row = item as? MemoryRow else { return nil }
-
-    let cell = outlineView.makeView(withIdentifier: MemoryCell.identifier, owner: nil) as? MemoryCell ?? MemoryCell()
-    let origin = originSession(row.memory)
-    cell.show(row.memory, origin: origin?.rowTitle)
-    cell.onOrigin = { [unowned self] in origin.map(onOpenSession) }
-    return cell
-  }
-
-  func outlineViewItemDidExpand(_ notification: Notification) {
-    guard !isReloading, let header = notification.userInfo?["NSObject"] as? SidebarHeader else { return }
-
-    collapsed.remove(header.title)
-  }
-
-  func outlineViewItemDidCollapse(_ notification: Notification) {
-    guard !isReloading, let header = notification.userInfo?["NSObject"] as? SidebarHeader else { return }
-
-    collapsed.insert(header.title)
-  }
-}
-
-/// An instruction file's row: a document symbol and its path, which keeps its end when the row is narrow.
-private final class InstructionCell: NSTableCellView {
-  static let identifier = NSUserInterfaceItemIdentifier("InstructionCell")
-  private let symbol = NSImageView()
-  private let title = NSTextField(labelWithString: "")
-
-  init() {
-    super.init(frame: .zero)
-    identifier = Self.identifier
-    symbol.setContentHuggingPriority(.required, for: .horizontal)
-    title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    let row = NSStackView(views: [symbol, title])
-    row.alignment = .centerY
-    row.spacing = 6
-    row.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(row)
-    NSLayoutConstraint.activate([
-      row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-      row.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("InstructionCell is built in code") }
-
-  fileprivate func show(_ row: InstructionRow) {
-    symbol.isHidden = row.file == nil && !row.isFailure
-    symbol.image = NSImage(systemSymbolName: row.isFailure ? "exclamationmark.triangle.fill" : "doc.text", accessibilityDescription: nil)
-    symbol.contentTintColor = row.isFailure ? .systemYellow : .secondaryLabelColor
-    title.stringValue = row.title
-    title.textColor = row.file == nil && !row.isFailure ? .secondaryLabelColor : .labelColor
-    title.lineBreakMode = row.file == nil ? .byTruncatingTail : .byTruncatingMiddle
-    toolTip = row.file?.path ?? row.title
-  }
-}
-
-/// A memory's row: a symbol for its type, its name, its description on a second line, and a button to the conversation that wrote it.
-private final class MemoryCell: NSTableCellView {
-  static let identifier = NSUserInterfaceItemIdentifier("MemoryCell")
-  var onOrigin: () -> Void = {}
-  private let symbol = NSImageView()
-  private let originButton = NSButton(image: NSImage(systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: String(localized: .memoriesOpenConversation)) ?? NSImage(), target: nil, action: nil)
-  private let name = NSTextField(labelWithString: "")
-  private let summary = NSTextField(labelWithString: "")
-
-  init() {
-    super.init(frame: .zero)
-    identifier = Self.identifier
-    summary.textColor = .secondaryLabelColor
-    symbol.contentTintColor = .secondaryLabelColor
-    symbol.setContentHuggingPriority(.required, for: .horizontal)
-
-    for label in [name, summary] {
-      label.lineBreakMode = .byTruncatingTail
-      label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    }
-
-    let text = NSStackView(views: [name, summary])
-    text.orientation = .vertical
-    text.alignment = .leading
-    text.spacing = 1
-    originButton.isBordered = false
-    originButton.target = self
-    originButton.action = #selector(openOrigin(_:))
-    originButton.setContentHuggingPriority(.required, for: .horizontal)
-    originButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-    let spacer = NSView()
-    spacer.setContentHuggingPriority(.init(1), for: .horizontal)
-    let row = NSStackView(views: [symbol, text, spacer, originButton])
-    row.alignment = .centerY
-    row.spacing = 6
-    row.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(row)
-    NSLayoutConstraint.activate([
-      row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-      row.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("MemoryCell is built in code") }
-
-  @objc private func openOrigin(_ sender: Any?) { onOrigin() }
-
-  /// `origin` is the title of the conversation that wrote the memory, nil when it is gone.
-  func show(_ memory: Memory, origin: String?) {
-    originButton.isHidden = origin == nil
-    originButton.toolTip = origin
-    symbol.image = NSImage(systemSymbolName: memory.symbol, accessibilityDescription: memory.type)
-    name.stringValue = memory.name
-    summary.stringValue = memory.summary
-    summary.isHidden = memory.summary.isEmpty
-    toolTip = memory.summary.isEmpty ? memory.url.path : memory.summary
   }
 }

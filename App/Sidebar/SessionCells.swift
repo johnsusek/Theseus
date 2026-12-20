@@ -3,27 +3,6 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// A section header of a sidebar list; the source list styles its label.
-final class SidebarHeaderCell: NSTableCellView {
-  static let identifier = NSUserInterfaceItemIdentifier("SidebarHeaderCell")
-
-  init() {
-    super.init(frame: .zero)
-    identifier = Self.identifier
-    let label = cellLabel()
-    textField = label
-    addSubview(label)
-    NSLayoutConstraint.activate([
-      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
-      label.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("SidebarHeaderCell is built in code") }
-}
-
 extension NSTableView {
   /// A folder's row: the folder symbol and its name, which Rename makes editable in place.
   func folderCell(_ folder: SessionFolder) -> SidebarRowCell {

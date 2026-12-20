@@ -1,18 +1,22 @@
 import AppKit
 import Triggers
 
-/// A trigger's sidebar row. One object per file, so the outline sees the same item across reloads.
-final class TriggerRow {
-  var item: TriggerItem
+/// A row of the triggers list: a trigger, or one run under its trigger.
+enum TriggerListRow {
+  enum ID: Hashable {
+    case trigger(String)
+    case run(UUID)
+  }
 
-  init(_ item: TriggerItem) { self.item = item }
-}
+  case trigger(TriggerItem)
+  case run(TriggerRun)
 
-/// One run under its trigger's row.
-final class TriggerRunRow {
-  var run: TriggerRun
-
-  init(_ run: TriggerRun) { self.run = run }
+  var id: ID {
+    switch self {
+    case .trigger(let item): .trigger(item.path)
+    case .run(let run): .run(run.id)
+    }
+  }
 }
 
 /// What a trigger row says under its name: a problem, its approval, or when it next runs.
@@ -66,82 +70,5 @@ extension TriggerItem {
     mark.draws = true
     mark.value = min(max(Date.now.timeIntervalSince(since) / next.timeIntervalSince(since), 0), 1)
     return mark
-  }
-}
-
-/// A trigger's row: a symbol for its event, its name, and its state on a second line.
-final class TriggerCell: NSTableCellView {
-  static let identifier = NSUserInterfaceItemIdentifier("TriggerCell")
-  private let symbol = MarkView()
-  private let name = NSTextField(labelWithString: "")
-  private let state = NSTextField(labelWithString: "")
-  let bookmark = BookmarkBadge()
-
-  init() {
-    super.init(frame: .zero)
-    identifier = Self.identifier
-    state.textColor = .secondaryLabelColor
-
-    for label in [name, state] {
-      label.lineBreakMode = .byTruncatingTail
-      label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    }
-
-    let text = NSStackView(views: [name, state])
-    text.orientation = .vertical
-    text.alignment = .leading
-    text.spacing = 1
-    let row = NSStackView(views: [symbol, text])
-    row.alignment = .centerY
-    row.spacing = 6
-    row.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(row)
-    symbol.setContentHuggingPriority(.required, for: .horizontal)
-    NSLayoutConstraint.activate([
-      row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
-      row.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-    bookmark.place(in: self, after: row, before: trailingAnchor, inset: 6)
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("TriggerCell is built in code") }
-
-  func show(_ item: TriggerItem, agentOn: Bool) {
-    symbol.show(item.mark(agentOn: agentOn))
-    name.stringValue = item.name
-    state.stringValue = triggerStateText(item, agentOn: agentOn)
-    toolTip = item.registryError ?? item.path
-  }
-}
-
-/// A run's row: its outcome and when it started, with the model's last reply as the tooltip.
-final class TriggerRunCell: NSTableCellView {
-  static let identifier = NSUserInterfaceItemIdentifier("TriggerRunCell")
-  private let label = NSTextField(labelWithString: "")
-
-  init() {
-    super.init(frame: .zero)
-    identifier = Self.identifier
-    label.lineBreakMode = .byTruncatingTail
-    label.translatesAutoresizingMaskIntoConstraints = false
-    textField = label
-    addSubview(label)
-    NSLayoutConstraint.activate([
-      label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
-      label.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("TriggerRunCell is built in code") }
-
-  func show(_ run: TriggerRun) {
-    let time = run.started.formatted(date: .abbreviated, time: .shortened)
-    label.stringValue = String(localized: .triggerRunRow(outcome: run.outcome.title, time: time))
-    label.textColor = run.outcome == .failed || run.outcome == .blocked ? .systemRed : run.session == nil ? .secondaryLabelColor : .labelColor
-    toolTip = run.summary
   }
 }

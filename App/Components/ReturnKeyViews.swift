@@ -21,12 +21,12 @@ final class ListTableView: NSTableView {
   }
 }
 
-/// An outline that hands Return to its owner.
+/// An outline that hands Return to its owner when the owner takes it.
 class ReturnOutlineView: NSOutlineView {
-  var onReturn: () -> Void = {}
+  var onReturn: (() -> Void)?
 
   override func keyDown(with event: NSEvent) {
-    if event.isReturn { return onReturn() }
+    if event.isReturn, let onReturn { return onReturn() }
 
     super.keyDown(with: event)
   }
