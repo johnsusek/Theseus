@@ -1,53 +1,118 @@
 import AppKit
+import ClaudeEngine
 import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// A conversation's tile: its mark, title and pin, when it was updated, its project while the tiles span projects, and what it is
-/// doing with the control that answers its request. The cells are the table's own.
-final class ConversationTileView: NSBox {
-  static let rowHeight = 22.0
-  let name = NameCellView()
-  let updated = TextCellView()
-  let project = TextCellView()
-  let activity = ActivityCellView()
+/// A conversation's card: its mark, title and time, what it is doing, then its request with the controls that answer it, or else its
+/// last prompt and closing text. Its tasks and its branch or worktree run along the bottom, after its project while the tiles span
+/// projects.
+final class ConversationTileView: NSView {
+  static let height = 200.0
+  private static let callout = NSFont.preferredFont(forTextStyle: .callout)
+  private static let caption = NSFont.preferredFont(forTextStyle: .caption1)
+  private let box = NSBox()
+  private let ring = NSBox()
+  private let mark = MarkView()
+  private let title = NSTextField(wrappingLabelWithString: "")
+  private let pin = MarkView(Mark(symbol: "pin.fill", tint: .tertiaryLabelColor, size: 10, label: String(localized: SidebarSection.pinnedTitle)))
+  private let updated = NSTextField(labelWithString: "")
+  private let activity = NSTextField(labelWithString: "")
+  private let request = NSTextField(wrappingLabelWithString: "")
+  let answer = ActivityCellView()
+  private let prompt = NSTextField(labelWithString: "")
+  private let closing = NSTextField(wrappingLabelWithString: "")
+  private let meter = NSProgressIndicator()
+  private let tasks = NSTextField(labelWithString: "")
+  private let place = NSTextField(labelWithString: "")
   weak var session: Session?
 
-  var isSelected = false {
+  /// Selected draws the ring, in the accent color while the window is key.
+  var selection: (isSelected: Bool, isEmphasized: Bool) = (false, false) {
     didSet {
-      borderColor = isSelected ? .controlAccentColor : .separatorColor
-      borderWidth = isSelected ? 2 : 1
+      ring.isHidden = !selection.isSelected
+      ring.borderColor = selection.isEmphasized ? .controlAccentColor : .secondaryLabelColor
     }
   }
 
   init() {
     super.init(frame: .zero)
-    boxType = .custom
-    cornerRadius = 8
-    borderWidth = 1
-    borderColor = .separatorColor
-    fillColor = .controlBackgroundColor
-    contentViewMargins = .zero
+    box.titlePosition = .noTitle
+    ring.boxType = .custom
+    ring.borderWidth = 2
+    ring.cornerRadius = 8
+    ring.fillColor = .clear
+    ring.isHidden = true
 
-    let top = NSStackView(views: [name, updated])
-    let stack = NSStackView(views: [top, project, activity])
-    top.distribution = .fill
-    updated.textField?.setContentHuggingPriority(.required, for: .horizontal)
-    updated.textField?.setContentCompressionResistancePriority(.required, for: .horizontal)
-    stack.orientation = .vertical
-    stack.spacing = 2
+    title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+    title.maximumNumberOfLines = 2
+    updated.font = Self.caption
+    updated.textColor = .secondaryLabelColor
+    activity.font = Self.callout
+    activity.lineBreakMode = .byTruncatingTail
+    request.font = .monospacedSystemFont(ofSize: Self.callout.pointSize, weight: .regular)
+    request.maximumNumberOfLines = 4
+    prompt.font = NSFontManager.shared.convert(Self.callout, toHaveTrait: .italicFontMask)
+    prompt.textColor = .secondaryLabelColor
+    prompt.lineBreakMode = .byTruncatingTail
+    closing.font = Self.callout
+    closing.maximumNumberOfLines = 3
+    meter.style = .bar
+    meter.controlSize = .small
+    meter.isIndeterminate = false
+    meter.widthAnchor.constraint(equalToConstant: 40).isActive = true
+    tasks.font = Self.caption
+    tasks.textColor = .secondaryLabelColor
+    place.font = Self.caption
+    place.textColor = .secondaryLabelColor
+    place.lineBreakMode = .byTruncatingMiddle
 
-    for row in [top, project, activity] as [NSView] {
-      row.heightAnchor.constraint(equalToConstant: Self.rowHeight).isActive = true
-      row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+    for label in [title, request, closing] {
+      label.cell?.truncatesLastVisibleLine = true
+      label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
 
+    for label in [activity, prompt, place] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
+
+    updated.setContentCompressionResistancePriority(.required, for: .horizontal)
+    updated.setContentHuggingPriority(.required, for: .horizontal)
+
+    let header = NSStackView(views: [mark, title, pin, updated])
+    let footer = NSStackView(views: [meter, tasks, NSView(), place])
+    let spacer = NSView()
+    let stack = NSStackView(views: [header, activity, request, answer, prompt, closing, spacer, footer])
+    header.alignment = .firstBaseline
+    header.spacing = 6
+    header.distribution = .fill
+    footer.spacing = 6
+    footer.distribution = .fill
+    spacer.setContentHuggingPriority(.init(1), for: .vertical)
+    answer.heightAnchor.constraint(equalToConstant: 22).isActive = true
+    stack.orientation = .vertical
+    stack.alignment = .leading
+    stack.spacing = 8
+    stack.distribution = .fill
     stack.translatesAutoresizingMaskIntoConstraints = false
-    contentView = stack
+
+    for row in stack.arrangedSubviews { row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
+
+    for shown in [box, ring] {
+      shown.translatesAutoresizingMaskIntoConstraints = false
+      addSubview(shown)
+      NSLayoutConstraint.activate([
+        shown.topAnchor.constraint(equalTo: topAnchor),
+        shown.bottomAnchor.constraint(equalTo: bottomAnchor),
+        shown.leadingAnchor.constraint(equalTo: leadingAnchor),
+        shown.trailingAnchor.constraint(equalTo: trailingAnchor)
+      ])
+    }
+
+    box.contentView = stack
     NSLayoutConstraint.activate([
-      stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-      stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-      stack.topAnchor.constraint(equalTo: topAnchor, constant: 6)
+      stack.topAnchor.constraint(equalTo: topAnchor, constant: 12),
+      stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -12),
+      stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+      stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
     ])
   }
 
@@ -55,12 +120,52 @@ final class ConversationTileView: NSBox {
   required init?(coder: NSCoder) { fatalError("ConversationTileView is built in code") }
 
   func show(_ session: Session, showsProject: Bool) {
+    let asked = session.request
+    let taskList = session.live?.taskList.tasks ?? []
+    let done = taskList.filter { $0.status == .completed }.count
     self.session = session
-    ConversationColumn.title.configure(name, session: session)
-    ConversationColumn.updated.configure(updated, session: session)
-    ConversationColumn.project.configure(project, session: session)
-    ConversationColumn.activity.configure(activity, session: session)
-    project.isHidden = !showsProject
+
+    mark.show(SessionMark(session)?.mark)
+    title.stringValue = session.rowTitle
+    title.toolTip = tooltipText(session.rowTitle)
+    pin.isHidden = !session.isPinned
+    updated.stringValue = updatedText(session.lastActive, now: .now)
+    activity.stringValue = session.activityText
+    activity.textColor = asked == nil ? .secondaryLabelColor : .labelColor
+    activity.isHidden = session.activityText.isEmpty
+    request.attributedStringValue = asked.map { requestText($0, in: session) } ?? NSAttributedString()
+    request.isHidden = asked == nil
+    answer.show("", request: asked, of: session)
+    answer.isHidden = asked == nil
+    prompt.stringValue = SidebarCell.promptText(session)
+    prompt.isHidden = asked != nil || prompt.stringValue.isEmpty
+    closing.stringValue = SidebarCell.closingText(session)
+    closing.isHidden = asked != nil || closing.stringValue.isEmpty
+    meter.doubleValue = taskList.isEmpty ? 0 : Double(done) / Double(taskList.count) * 100
+    meter.isHidden = taskList.isEmpty
+    tasks.stringValue = taskList.isEmpty ? "" : String(localized: .projectsTasksDone(done: done, total: taskList.count))
+    place.stringValue = [showsProject ? session.project?.name : nil, session.worktree ?? session.gitBranch].compactMap { $0 }.joined(separator: " \u{00B7} ")
+  }
+
+  /// What the request would do: a command, a file's content, a change with added lines green and removed lines red, or a question.
+  private func requestText(_ asked: PermissionRequest, in session: Session) -> NSAttributedString {
+    let font = request.font ?? Self.callout
+
+    if RequestKind(asked) == .question { return NSAttributedString(string: asked.questions.first?.question ?? "", attributes: [.font: Self.callout]) }
+
+    switch PermissionPrompt(asked, projectName: session.project?.name ?? "").body {
+    case .diff(let lines, _):
+      let text = NSMutableAttributedString()
+
+      for (index, line) in lines.enumerated() {
+        let color: NSColor = line.hasPrefix("+") ? .systemGreen : line.hasPrefix("-") ? .systemRed : .secondaryLabelColor
+        text.append(NSAttributedString(string: (index > 0 ? "\n" : "") + line, attributes: [.font: font, .foregroundColor: color]))
+      }
+
+      return text
+    case .code(let code, _): return NSAttributedString(string: code, attributes: [.font: font, .foregroundColor: NSColor.labelColor])
+    case .markdown(let text), .text(let text): return NSAttributedString(string: text, attributes: [.font: Self.callout, .foregroundColor: NSColor.labelColor])
+    }
   }
 }
 
@@ -69,7 +174,7 @@ final class ConversationTileItem: NSCollectionViewItem {
   let tile = ConversationTileView()
 
   override var isSelected: Bool {
-    didSet { tile.isSelected = isSelected }
+    didSet { tile.selection = (isSelected, view.window?.isKeyWindow == true) }
   }
 
   override func loadView() {
@@ -77,23 +182,24 @@ final class ConversationTileItem: NSCollectionViewItem {
   }
 }
 
-/// A group's name and what its conversations wait on, over its tiles.
+/// A group's symbol and name over its tiles.
 final class ConversationTilesHeader: NSView, NSCollectionViewElement {
   static let identifier = NSUserInterfaceItemIdentifier("ConversationTilesHeader")
-  let name = NameCellView()
-  let tally = TextCellView()
+  let mark = MarkView()
+  let name = NSTextField(labelWithString: "")
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    let row = NSStackView(views: [name, tally])
-    tally.setContentHuggingPriority(.required, for: .horizontal)
+    let row = NSStackView(views: [mark, name])
+    name.font = .preferredFont(forTextStyle: .headline)
+    name.lineBreakMode = .byTruncatingTail
+    name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     row.translatesAutoresizingMaskIntoConstraints = false
     addSubview(row)
     NSLayoutConstraint.activate([
       row.leadingAnchor.constraint(equalTo: leadingAnchor),
-      row.trailingAnchor.constraint(equalTo: trailingAnchor),
-      row.bottomAnchor.constraint(equalTo: bottomAnchor),
-      row.heightAnchor.constraint(equalToConstant: ConversationTileView.rowHeight)
+      row.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor)
     ])
   }
 
@@ -123,6 +229,8 @@ private final class TilesCollectionView: NSCollectionView {
 /// The Projects window's conversations as tiles, under a header per group. Subagents follow their conversation.
 final class ConversationTiles: NSViewController, ConversationList, NSCollectionViewDataSource, NSCollectionViewDelegate {
   private static let minimumTileWidth = 300.0
+  private static let maximumTileWidth = 480.0
+  private static let spacing = 12.0
   private let collection = TilesCollectionView()
   private var sections: [(group: GroupRow?, sessions: [Session])] = []
   private var showsProject = false
@@ -154,6 +262,9 @@ final class ConversationTiles: NSViewController, ConversationList, NSCollectionV
       return menu
     }
 
+    collection.backgroundColors = [.textBackgroundColor]
+    followKey()
+
     let scroll = NSScrollView()
     scroll.documentView = collection
     scroll.hasVerticalScroller = true
@@ -161,22 +272,25 @@ final class ConversationTiles: NSViewController, ConversationList, NSCollectionV
     view = scroll
   }
 
-  /// As many columns as fit tiles at least `minimumTileWidth` wide, with a header over each group's tiles.
+  /// As many columns as fit tiles at least `minimumTileWidth` wide, each at most `maximumTileWidth`, with a header over each group's tiles.
   private func makeLayout() -> NSCollectionViewLayout {
     NSCollectionViewCompositionalLayout { [unowned self] index, environment in
-      let rows = showsProject ? 3.0 : 2.0
-      let height = rows * ConversationTileView.rowHeight + (rows - 1) * 2 + 12 + 4
-      let columns = max(1, Int(environment.container.effectiveContentSize.width / Self.minimumTileWidth))
-      let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height)))
-      let group = NSCollectionLayoutGroup.horizontal(layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height)), subitem: item, count: columns)
-      group.interItemSpacing = .fixed(10)
+      let width = environment.container.effectiveContentSize.width - 2 * Self.spacing
+      let columns = max(1, Int((width + Self.spacing) / (Self.minimumTileWidth + Self.spacing)))
+      let tileWidth = min(Self.maximumTileWidth, (width - Double(columns - 1) * Self.spacing) / Double(columns))
+      let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(widthDimension: .absolute(tileWidth), heightDimension: .absolute(ConversationTileView.height)))
+      let rowWidth = Double(columns) * tileWidth + Double(columns - 1) * Self.spacing
+      let group = NSCollectionLayoutGroup.horizontal(layoutSize: NSCollectionLayoutSize(widthDimension: .absolute(rowWidth), heightDimension: .absolute(ConversationTileView.height)), subitem: item, count: columns)
+      group.interItemSpacing = .fixed(Self.spacing)
       let section = NSCollectionLayoutSection(group: group)
-      section.interGroupSpacing = 10
-      section.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 12, bottom: 12, trailing: 12)
+      section.interGroupSpacing = Self.spacing
+      section.contentInsets = NSDirectionalEdgeInsets(top: Self.spacing, leading: Self.spacing, bottom: Self.spacing, trailing: Self.spacing)
 
       if index < sections.count, sections[index].group != nil {
-        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(ConversationTileView.rowHeight + 8))
-        section.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(layoutSize: size, elementKind: NSCollectionView.elementKindSectionHeader, alignment: .top)]
+        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(28))
+        let header = NSCollectionLayoutBoundarySupplementaryItem(layoutSize: size, elementKind: NSCollectionView.elementKindSectionHeader, alignment: .top)
+        header.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: Self.spacing, bottom: 0, trailing: Self.spacing)
+        section.boundarySupplementaryItems = [header]
       }
 
       return section
@@ -254,8 +368,22 @@ final class ConversationTiles: NSViewController, ConversationList, NSCollectionV
   private func configure(_ header: ConversationTilesHeader, _ section: Int) {
     guard let group = sections[section].group?.group else { return }
 
-    ConversationColumn.title.configure(header.name, group: group)
-    header.tally.show(ConversationTally(group.sessions).text)
+    header.mark.show(group.mark)
+    header.name.stringValue = group.title
+  }
+
+  /// The selected tiles' rings follow the window in and out of key.
+  private func followKey() {
+    for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+      Task { @MainActor [weak self] in
+        for await note in NotificationCenter.default.notifications(named: name) {
+          guard let self else { return }
+          guard (note.object as? NSWindow) === view.window else { continue }
+
+          for case let item as ConversationTileItem in collection.visibleItems() { item.tile.selection = (item.isSelected, name == NSWindow.didBecomeKeyNotification) }
+        }
+      }
+    }
   }
 
   override func keyDown(with event: NSEvent) {
