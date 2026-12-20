@@ -60,7 +60,8 @@ struct ModelServerTests {
 
   @Test func localNetworkServersArePrivateAddresses() throws {
     let hosts = ["http://192.168.0.224:1234": true, "http://10.0.0.5": true, "http://172.20.1.1": true, "http://studio.local:1234": true, "http://[fe80::1]:1234": true,
-                 "http://localhost:1234": false, "http://127.0.0.1:1234": false, "https://openrouter.ai/api": false, "http://172.32.0.1": false]
+                 "http://studio.lan:1234": true, "http://studio:1234": true, "http://100.101.102.103:1234": true, "http://studio.tail1234.ts.net": true,
+                 "http://localhost:1234": false, "http://127.0.0.1:1234": false, "https://openrouter.ai/api": false, "http://172.32.0.1": false, "http://100.128.0.1": false]
 
     for (url, expected) in hosts { #expect(ModelServer(name: "Server", baseURL: try #require(URL(string: url))).isOnLocalNetwork == expected, "\(url)") }
   }
