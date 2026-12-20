@@ -3120,7 +3120,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Environment overrides: %(keys)@"
+            "value": "Environment overrides:\n%(variables)@"
           }
         }
       }

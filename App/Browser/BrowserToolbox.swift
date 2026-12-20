@@ -369,7 +369,7 @@ final class BrowserToolbox {
     alert.informativeText = command.map { String(reflecting: $0) }.joined(separator: " ") + "\n\n" + directory.path
 
     if !environment.isEmpty {
-      alert.informativeText += "\n\n" + String(localized: .serverEnvironmentOverrides(keys: environment.keys.sorted().joined(separator: ", ")))
+      alert.informativeText += "\n\n" + String(localized: .serverEnvironmentOverrides(variables: environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "\n")))
     }
 
     alert.addButton(withTitle: String(localized: .serverStart))
