@@ -67,6 +67,17 @@
         }
       }
     },
+    "app.import.noSwiftSources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app has no Swift source files."
+          }
+        }
+      }
+    },
     "app.import.unreadable": {
       "extractionState": "manual",
       "localizations": {

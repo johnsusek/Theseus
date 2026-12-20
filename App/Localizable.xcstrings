@@ -5152,6 +5152,28 @@
         }
       }
     },
+    "extension.runnersBusy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All artifact runners are in use"
+          }
+        }
+      }
+    },
+    "extension.runnersBusyDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch away from another artifact and select this tab or list again."
+          }
+        }
+      }
+    },
     "extension.crashed.notice": {
       "extractionState": "manual",
       "localizations": {
@@ -5346,6 +5368,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "The Send Could Not Be Undone"
+          }
+        }
+      }
+    },
+    "app.send.dataUnreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app’s data couldn’t be read."
           }
         }
       }

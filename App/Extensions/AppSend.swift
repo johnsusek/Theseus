@@ -39,7 +39,7 @@ extension ExtensionLoader {
       ?? snapshot.failures.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
 
     if !readFailures.isEmpty {
-      let message = String(localized: "The app’s data couldn’t be read.")
+      let message = String(localized: .appSendDataUnreadable)
 
       if let sheetWindow = window.window {
         let alert = NSAlert()
