@@ -362,8 +362,8 @@ struct RunnerHostCalls: Sendable {
 }
 
 /// Takes what an artifact logs, the data files it writes and its context's requests, which arrive off the main thread. Calls from a
-/// process the slot has since let go of are refused.
-private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
+/// process the slot has since let go of are refused. An app's process gets the same, with its hello.
+class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
   private let slot: Int
   private let host: RunnerHostCalls
   private let current: @MainActor @Sendable () -> Bool
