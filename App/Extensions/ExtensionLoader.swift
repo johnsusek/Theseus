@@ -35,8 +35,8 @@ final class ExtensionLoader {
   @ObservationIgnored let asks = AppAsk()
   /// Each app's last `send_to_app`, by folder: the data files it replaced (nil for one it created) and what it wrote, for one undo.
   @ObservationIgnored var sends: [String: (old: [String: Data?], new: [String: Data?])] = [:]
-  /// Each artifact's unsaved edits as its runner last reported them, by folder, handed to its next process so parking, eviction or
-  /// a crash loses none.
+  /// Each artifact's unsaved edits as its runner last reported them, by folder, handed to its next process. The runner reports at
+  /// most every 200 ms, so parking, eviction or a crash loses only the edits of that last moment.
   @ObservationIgnored private var drafts: [String: Data] = [:]
   @ObservationIgnored var conversationBudgets: [String: ExtensionConversationBudget] = [:]
   /// Folders turned off for a crash whose notice no window has shown yet.
