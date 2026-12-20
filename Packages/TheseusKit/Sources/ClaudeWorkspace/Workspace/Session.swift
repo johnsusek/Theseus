@@ -62,6 +62,9 @@ public final class Session: Identifiable {
   public internal(set) var closing: String?
   /// The last turn's `wrap_up` question when it has reply buttons.
   public internal(set) var ask: NextStep?
+
+  /// Closing the next-step card drops its question from the sidebar row too.
+  public func dismissAsk() { ask = nil }
   /// The title set through `Workspace.rename`, which wins over the CLI's.
   public internal(set) var appTitle: String?
   public internal(set) var isArchived = false

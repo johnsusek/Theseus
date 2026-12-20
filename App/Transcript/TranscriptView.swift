@@ -35,6 +35,8 @@ final class TranscriptView: NSView {
   var onEditQueued: () -> Void = {}
   /// Esc in a question card, or answering it from the keyboard, hands focus back to the prompt.
   var onLeaveCard: () -> Void = {}
+  /// The next-step card's close button.
+  var onCloseNextStep: () -> Void = {}
 
   /// Off while another process has the session open, which turns off the next-step card's buttons.
   var canReply = true {
@@ -706,6 +708,7 @@ final class TranscriptView: NSView {
         NextStepCardView(step: step, canReply: canReply, reply: { [unowned self] in onReply($0) }, close: { [unowned self] in
           builder.dismissed.insert(element.id)
           update(keepsPosition: true)
+          onCloseNextStep()
         })
       }
     case .permission(let requestId):

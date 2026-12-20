@@ -110,6 +110,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     content.transcript.onReply = { [unowned self] text in send(text) }
     content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }
     content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
+    content.transcript.onCloseNextStep = { [unowned self] in session?.dismissAsk() }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
     content.transcript.onEditQueued = { [unowned self] in editQueued() }
