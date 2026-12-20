@@ -276,14 +276,16 @@ final class TranscriptView: NSView {
   required init?(coder: NSCoder) { fatalError("TranscriptView is built in code") }
 
   /// The text sits in a centered column at most `TranscriptStyle.columnWidth` wide, at least `TranscriptStyle.columnMargin` from the edges of what a legacy scroller leaves.
-  /// The view runs under the toolbar; its first item starts `topGap` below it, while the scroller still reaches it.
+  /// The view runs under the toolbar; its first item starts `topGap` below it, while the scroller still reaches it. The scroll view
+  /// puts its find bar at the top inset, so the gap goes while the bar shows and the bar sits against the toolbar.
   override func layout() {
     super.layout()
-    let top = safeAreaInsets.top + Self.topGap
+    let gap = scrollView.isFindBarVisible ? 0 : Self.topGap
+    let top = safeAreaInsets.top + gap
 
     if scrollView.contentInsets.top != top {
       scrollView.contentInsets.top = top
-      scrollView.scrollerInsets.top = -Self.topGap
+      scrollView.scrollerInsets.top = -gap
     }
 
     let inset = NSSize(width: max(TranscriptStyle.columnMargin, floor((scrollView.contentSize.width - TranscriptStyle.columnWidth) / 2)), height: 20)

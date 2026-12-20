@@ -78,9 +78,10 @@ final class TranscriptScrollView: NSScrollView {
     keepingReadingLine { super.setFrameSize(newSize) }
   }
 
-  // Closing Find leaves a caret in place of the selected match.
+  // The transcript sets the top inset for the bar. Closing Find leaves a caret in place of the selected match.
   override var isFindBarVisible: Bool {
     didSet {
+      superview?.needsLayout = true
       guard oldValue, !isFindBarVisible else { return }
 
       textView.setSelectedRange(NSRange(location: textView.selectedRange().location, length: 0))
