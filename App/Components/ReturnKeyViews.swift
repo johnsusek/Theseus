@@ -5,12 +5,17 @@ extension NSEvent {
   var isReturn: Bool { keyCode == 36 || keyCode == 76 }
 }
 
-/// A table whose Return key opens the selection.
+/// A table that hands Return, and Delete or Forward Delete, to its owner when the owner takes them.
 final class ListTableView: NSTableView {
-  var onReturn: () -> Void = {}
+  var onReturn: (() -> Void)?
+  var onDelete: (() -> Void)?
 
   override func keyDown(with event: NSEvent) {
-    if event.isReturn { return onReturn() }
+    if event.isReturn, let onReturn { return onReturn() }
+
+    let deletes = [Character(UnicodeScalar(NSDeleteCharacter)!), Character(UnicodeScalar(NSDeleteFunctionKey)!)]
+
+    if let key = event.charactersIgnoringModifiers?.first, deletes.contains(key), let onDelete { return onDelete() }
 
     super.keyDown(with: event)
   }

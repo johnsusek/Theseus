@@ -224,8 +224,7 @@ extension ExtensionLoader {
     case .ask(let prompt):
       return try JSONEncoder().encode(try await asks.ask(prompt, for: loaded.folder))
     case .copy(let text):
-      NSPasteboard.general.clearContents()
-      NSPasteboard.general.setString(text, forType: .string)
+      copyToPasteboard(text)
     }
 
     return Data("null".utf8)
