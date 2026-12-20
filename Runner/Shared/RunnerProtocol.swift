@@ -136,7 +136,7 @@ struct RunnerAnswer: Codable, Sendable {
   var height: Double = 0
 }
 
-/// The runner's scene for one Viewer tab or sidebar list. Its id carries the folder, surface, item and window, so the runner shows the
+/// The runner's scene for one Viewer tab or sidebar list. Its id carries the folder, surface, item, window and page, so the runner shows the
 /// right view, with that window's context, with no message.
 struct RunnerScene: Equatable, Sendable {
   enum Surface: String, Sendable { case tab, list }
@@ -146,12 +146,14 @@ struct RunnerScene: Equatable, Sendable {
   /// The tab's or list's id.
   var item: String
   var window: String
+  var page: String
 
-  init(folder: String, surface: Surface, item: String, window: String) {
+  init(folder: String, surface: Surface, item: String, window: String, page: String) {
     self.folder = folder
     self.surface = surface
     self.item = item
     self.window = window
+    self.page = page
   }
 
   /// Nil for an id that is no runner scene's, which is an expected miss.
@@ -164,17 +166,18 @@ struct RunnerScene: Equatable, Sendable {
       return nil
     }
 
-    guard parts.count == 4, let surface = Surface(rawValue: parts[1]) else { return nil }
+    guard parts.count == 5, let surface = Surface(rawValue: parts[1]) else { return nil }
 
     folder = parts[0]
     self.surface = surface
     item = parts[2]
     window = parts[3]
+    page = parts[4]
   }
 
-  /// Folder, surface, item and window as a JSON array, which encoding strings cannot fail to make.
+  /// Folder, surface, item, window and page as a JSON array, which encoding strings cannot fail to make.
   var id: String {
-    let quoted = [folder, surface.rawValue, item, window].map { part in "\"" + part.unicodeScalars.map { $0 == "\"" || $0 == "\\" || $0.value < 0x20 ? String(format: "\\u%04x", $0.value) : String($0) }.joined() + "\"" }
+    let quoted = [folder, surface.rawValue, item, window, page].map { part in "\"" + part.unicodeScalars.map { $0 == "\"" || $0 == "\\" || $0.value < 0x20 ? String(format: "\\u%04x", $0.value) : String($0) }.joined() + "\"" }
 
     return "[\(quoted.joined(separator: ","))]"
   }

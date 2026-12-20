@@ -8,16 +8,28 @@ final class SceneTools {
   private static var all: [String: SceneTools] = [:]
   private static var isAccessible = false
 
-  static func tools(for scene: String) -> SceneTools {
-    if let tools = all[scene] { return tools }
+  static func tools(for scene: String) throws -> SceneTools {
+    guard let tools = all[scene] else { throw RunnerFailure(description: "The tab's view is not on screen in the runner.") }
 
-    let tools = SceneTools()
-
-    all[scene] = tools
     return tools
   }
 
-  weak var window: NSWindow?
+  private weak var window: NSWindow?
+
+  func attach(to window: NSWindow, scene: String) {
+    self.window = window
+    Self.all[scene] = self
+  }
+
+  func detach(from scene: String) {
+    if Self.all[scene] === self { Self.all.removeValue(forKey: scene) }
+
+    window = nil
+    cutSelection = nil
+    refs.removeAll()
+    elements.removeAll()
+  }
+
   /// Refs by element, so an element keeps its ref from one read to the next.
   private var refs: [ObjectIdentifier: Int] = [:]
   private var elements: [Int: AnyObject] = [:]

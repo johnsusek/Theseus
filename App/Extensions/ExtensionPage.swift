@@ -19,6 +19,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   let view: ExtensionPageView
   let loader: ExtensionLoader
   private let host = EXHostViewController()
+  private let scenePage = UUID().uuidString
   private var computerClipboard: (scene: RunnerScene, version: Int, text: String)?
   private let window: () -> ProjectWindowController?
   /// The scene the host shows or is starting, nil when it shows none.
@@ -130,7 +131,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
-    show(RunnerScene(folder: loaded.folder.path, surface: surface, item: mount.id, window: loader.windowId(for: window)))
+    show(RunnerScene(folder: loaded.folder.path, surface: surface, item: mount.id, window: loader.windowId(for: window), page: scenePage))
   }
 
   /// What the manifest declares, or why it cannot open.

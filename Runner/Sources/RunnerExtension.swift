@@ -38,6 +38,11 @@ struct TabRoot: View {
   let scene: RunnerScene
 
   var body: some View {
+    Group { view }
+      .background(SceneAnchor(scene: scene.id))
+  }
+
+  @ViewBuilder private var view: some View {
     if let running = Runner.shared.extensions[scene.folder], let content = running.content(for: scene) {
       let context = Runner.shared.context(for: scene.folder, window: scene.window)
 
@@ -53,7 +58,6 @@ struct TabRoot: View {
         .overlay(alignment: .bottomTrailing) {
           ArtifactSaveStatus(data: Runner.shared.data(for: scene.folder))
         }
-        .background(SceneAnchor(scene: scene.id))
     }
   }
 }

@@ -8,10 +8,13 @@ struct SceneAnchor: NSViewRepresentable {
   func makeNSView(context: Context) -> AnchorView { AnchorView(scene: scene) }
 
   func updateNSView(_ view: AnchorView, context: Context) {}
+
+  static func dismantleNSView(_ view: AnchorView, coordinator: ()) { view.detach() }
 }
 
 final class AnchorView: NSView {
-  let scene: String
+  private let scene: String
+  private let tools = SceneTools()
 
   init(scene: String) {
     self.scene = scene
@@ -24,10 +27,12 @@ final class AnchorView: NSView {
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    guard let window else { return }
+    detach()
 
-    SceneTools.tools(for: scene).window = window
+    if let window { tools.attach(to: window, scene: scene) }
   }
+
+  func detach() { tools.detach(from: scene) }
 
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
