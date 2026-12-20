@@ -24,53 +24,14 @@ final class SidebarHeaderCell: NSTableCellView {
   required init?(coder: NSCoder) { fatalError("SidebarHeaderCell is built in code") }
 }
 
-/// A folder's row: the folder symbol and its name, which Rename makes editable in place.
-final class SidebarFolderCell: NSTableCellView {
-  static let identifier = NSUserInterfaceItemIdentifier("SidebarFolderCell")
-  let name = cellLabel()
-  private var folder: SessionFolder?
-
-  /// While true the name is editable, and refreshes leave it alone; ending puts the saved name back until the rename lands.
-  var isRenaming = false {
-    didSet {
-      guard isRenaming != oldValue else { return }
-
-      name.isEditable = isRenaming
-      name.cell?.isScrollable = isRenaming
-
-      if !isRenaming, let folder { name.stringValue = folder.name }
-    }
-  }
-
-  init() {
-    super.init(frame: .zero)
-    identifier = Self.identifier
-    let icon = NSImageView()
-    icon.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
-    icon.translatesAutoresizingMaskIntoConstraints = false
-    imageView = icon
-    textField = name
-    addSubview(icon)
-    addSubview(name)
-    NSLayoutConstraint.activate([
-      icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-      icon.widthAnchor.constraint(equalToConstant: 18),
-      icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-      name.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 5),
-      name.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
-      name.centerYAnchor.constraint(equalTo: centerYAnchor)
-    ])
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("SidebarFolderCell is built in code") }
-
-  func show(_ folder: SessionFolder) {
-    self.folder = folder
-
-    guard !isRenaming else { return }
-
-    name.stringValue = folder.name
+extension NSTableView {
+  /// A folder's row: the folder symbol and its name, which Rename makes editable in place.
+  func folderCell(_ folder: SessionFolder) -> SidebarRowCell {
+    let cell = rowCell(NSUserInterfaceItemIdentifier("SidebarFolderCell"), followsRowSize: true)
+    cell.iconWidth = 18
+    cell.show(icon: NSImage(systemSymbolName: "folder", accessibilityDescription: nil))
+    cell.show(title: folder.name)
+    return cell
   }
 }
 

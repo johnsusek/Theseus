@@ -244,7 +244,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     for row in 0..<outline.numberOfRows {
       let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false)
 
-      if let folder = outline.item(atRow: row) as? SidebarFolderItem { (cell as? SidebarFolderCell)?.show(folder.folder) }
+      if let folder = outline.item(atRow: row) as? SidebarFolderItem { (cell as? SidebarRowCell)?.show(title: folder.folder.name) }
 
       guard let session = outline.item(atRow: row) as? Session else { continue }
 
@@ -326,19 +326,19 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     let row = outline.row(forItem: item)
 
-    guard row >= 0, let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarFolderCell else { return false }
+    guard row >= 0, let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarRowCell else { return false }
 
     outline.scrollRowToVisible(row)
-    cell.name.delegate = self
+    cell.title.delegate = self
     cell.isRenaming = true
 
-    guard view.window?.makeFirstResponder(cell.name) == true else {
+    guard view.window?.makeFirstResponder(cell.title) == true else {
       cell.isRenaming = false
       return false
     }
 
     renamingFolder = folder.id
-    cell.name.currentEditor()?.selectAll(nil)
+    cell.title.currentEditor()?.selectAll(nil)
     return true
   }
 
@@ -493,8 +493,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     }
 
     if let folder = item as? SidebarFolderItem {
-      let cell = outlineView.makeView(withIdentifier: SidebarFolderCell.identifier, owner: nil) as? SidebarFolderCell ?? SidebarFolderCell()
-      cell.show(folder.folder)
+      let cell = outlineView.folderCell(folder.folder)
       cell.isRenaming = renamingFolder == folder.folder.id
       return cell
     }
