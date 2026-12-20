@@ -7,7 +7,7 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
   private static let rowType = NSPasteboard.PasteboardType("net.johnsolo.Theseus.bookmark-row")
   private static let nameColumn = NSUserInterfaceItemIdentifier("name")
   private let app: AppDelegate
-  private let table = BookmarksTable()
+  private let table = ListTableView()
   private let remove = NSButton(image: NSImage(named: NSImage.removeTemplateName)!, target: nil, action: nil)
   private var rows: [(link: ItemLink, path: String?)] = []
 
@@ -163,17 +163,5 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
     }
 
     return true
-  }
-}
-
-/// Delete and Forward Delete remove the selected rows.
-private final class BookmarksTable: NSTableView {
-  var onDelete: () -> Void = {}
-
-  override func keyDown(with event: NSEvent) {
-    let deletes = [Character(UnicodeScalar(NSDeleteCharacter)!), Character(UnicodeScalar(NSDeleteFunctionKey)!)]
-    guard let key = event.charactersIgnoringModifiers?.first, deletes.contains(key) else { return super.keyDown(with: event) }
-
-    onDelete()
   }
 }

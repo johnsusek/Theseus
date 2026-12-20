@@ -295,23 +295,20 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   /// The window to put a sheet on: only when someone can see it and no tool call is waiting on the page.
   private var sheetWindow: NSWindow? { driving == 0 && webView.window?.isVisible == true ? webView.window : nil }
 
-  private func dialog(_ message: String, cancel: Bool) -> NSAlert {
-    let alert = NSAlert()
-
-    alert.messageText = webView.url?.host() ?? String(localized: .viewerDialogThisPage)
-    alert.informativeText = message
-    alert.addButton(withTitle: String(localized: .commonOk))
-    if cancel { alert.addButton(withTitle: String(localized: .commonCancel)) }
-    return alert
-  }
+  private var dialogTitle: String { webView.url?.host() ?? String(localized: .viewerDialogThisPage) }
 
   func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
     guard let window = sheetWindow else { return noteDismissed("an alert saying \"\(message)\"") }
 
+    let alert = NSAlert()
+
+    alert.messageText = dialogTitle
+    alert.informativeText = message
+    alert.addButton(withTitle: String(localized: .commonOk))
     openDialogs += 1
     defer { openDialogs -= 1 }
 
-    await dialog(message, cancel: false).beginSheetModal(for: window)
+    await alert.beginSheetModal(for: window)
   }
 
   func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
@@ -323,7 +320,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     openDialogs += 1
     defer { openDialogs -= 1 }
 
-    return await dialog(message, cancel: true).beginSheetModal(for: window) == .alertFirstButtonReturn
+    return await confirm(dialogTitle, detail: message, confirm: String(localized: .commonOk), on: window)
   }
 
   func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String? {
@@ -332,16 +329,10 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
       return nil
     }
 
-    let alert = dialog(prompt, cancel: true)
-    let field = NSTextField(string: defaultText ?? "")
-
-    field.frame = NSRect(x: 0, y: 0, width: 260, height: 22)
-    alert.accessoryView = field
-    alert.window.initialFirstResponder = field
     openDialogs += 1
     defer { openDialogs -= 1 }
 
-    return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn ? field.stringValue : nil
+    return await askText(dialogTitle, detail: prompt, initial: defaultText ?? "", confirm: String(localized: .commonOk), on: window)
   }
 
   func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {

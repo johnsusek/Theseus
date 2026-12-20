@@ -102,10 +102,7 @@ final class FileActions: NSObject, NSMenuItemValidation {
 
   @objc func revealFilesInSidebar(_ sender: Any?) { targets(sender).first.map { revealInSidebar?($0) } }
 
-  @objc func copyFilePaths(_ sender: Any?) {
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(targets(sender).map(\.path).joined(separator: "\n"), forType: .string)
-  }
+  @objc func copyFilePaths(_ sender: Any?) { copyToPasteboard(targets(sender).map(\.path).joined(separator: "\n")) }
 
   @objc func renameFile(_ sender: Any?) { targets(sender).first.map(beginRename) }
 

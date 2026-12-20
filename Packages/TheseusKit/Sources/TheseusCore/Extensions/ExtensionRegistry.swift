@@ -1,4 +1,5 @@
 import Foundation
+import TheseusStorage
 
 /// What Theseus knows of each native artifact folder that has loaded, by path: whether it is on, and what it last declared. It lives
 /// outside projects, so a cloned repo cannot edit it.
@@ -118,26 +119,7 @@ public struct ExtensionStore: Sendable {
 
   public var registryFile: URL { folder.appending(path: "registry.json") }
 
-  public func readRegistry() throws -> ExtensionRegistry { try decode(registryFile) ?? ExtensionRegistry() }
+  public func readRegistry() throws -> ExtensionRegistry { try StoreFile(registryFile).read() ?? ExtensionRegistry() }
 
-  public func writeRegistry(_ registry: ExtensionRegistry) throws { try write(registry, to: registryFile) }
-
-  private func decode<Value: Decodable>(_ url: URL) throws -> Value? {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-
-    do {
-      return try decoder.decode(Value.self, from: Data(contentsOf: url))
-    } catch CocoaError.fileReadNoSuchFile {
-      return nil
-    }
-  }
-
-  private func write(_ value: some Encodable, to url: URL) throws {
-    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(value).write(to: url, options: .atomic)
-  }
+  public func writeRegistry(_ registry: ExtensionRegistry) throws { try StoreFile(registryFile).write(registry) }
 }

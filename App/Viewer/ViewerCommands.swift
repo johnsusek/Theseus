@@ -212,10 +212,7 @@ extension Viewer: NSMenuItemValidation {
   private func target(_ sender: Any?) -> ViewerItem? { itemId(sender).flatMap { item($0) } }
 
   @objc func copyItemAddress(_ sender: Any?) {
-    guard let item = target(sender) else { return }
-
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(item.address, forType: .string)
+    if let item = target(sender) { copyToPasteboard(item.address) }
   }
 
   @objc func openItemInBrowser(_ sender: Any?) {

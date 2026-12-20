@@ -1,4 +1,5 @@
 import Foundation
+import TheseusStorage
 
 /// The artifact folders opened so far, kept across launches so an `artifact://` or `mount://` address finds its folder again, and the
 /// library of artifacts every project sees.
@@ -8,7 +9,7 @@ public final class LocalArtifacts {
 
   /// The artifacts that belong to the user rather than one project, each in `<id>/app/`. Theseus keeps its records of artifacts here
   /// too, outside every project.
-  nonisolated public static let library = URL.applicationSupportDirectory.appending(path: "Theseus/Apps", directoryHint: .isDirectory)
+  nonisolated public static let library = AppPaths.support.appending(path: "Apps", directoryHint: .isDirectory)
 
   private var registered: Set<String> = []
   private var byId: [String: URL] = [:]

@@ -4,6 +4,7 @@ import ClaudeWorkspace
 import Foundation
 import Observation
 import os
+import TheseusStorage
 
 /// The custom attributes every item carries, which queries filter and fetch by. `text` is the item's text again, stored for snippets,
 /// since Core Spotlight indexes `textContent` without keeping it.
@@ -118,7 +119,7 @@ public actor SearchIndexer {
   }
 
   private let index = CSSearchableIndex(name: "Theseus")
-  private let cursorURL: URL
+  private let cursorFile: StoreFile<Cursor>
   private let journal: SearchCursorJournal<Entry>
   private var cursor: Cursor?
   private var needsCheckpoint = false
@@ -136,7 +137,7 @@ public actor SearchIndexer {
   private let delegate = SearchIndexDelegate()
 
   public init(directory: URL, transcriptsDirectory: URL, progress: SearchProgress) {
-    cursorURL = directory.appending(path: "search.json")
+    cursorFile = StoreFile(directory.appending(path: "search.json"), format: .compactJSON)
     journal = SearchCursorJournal(file: directory.appending(path: "search-batches.jsonl"))
     self.transcriptsDirectory = transcriptsDirectory
     fileMetadata = SearchFileMetadata(directory: transcriptsDirectory)
@@ -529,11 +530,10 @@ public actor SearchIndexer {
     var loaded: Cursor
 
     do {
-      loaded = try JSONDecoder().decode(Cursor.self, from: Data(contentsOf: cursorURL))
-    } catch CocoaError.fileReadNoSuchFile {
-      loaded = Cursor()
+      loaded = try cursorFile.read() ?? Cursor()
     } catch {
-      log.error("Search cursor not read \(self.cursorURL.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      // The cursor only records what the index holds, so an unreadable one starts over and the next save replaces it.
+      log.error("Search cursor not read \(self.cursorFile.url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
       loaded = Cursor()
     }
 
@@ -551,7 +551,7 @@ public actor SearchIndexer {
     saved.checkpoint = UUID()
 
     do {
-      try JSONEncoder().encode(saved).write(to: cursorURL, options: .atomic)
+      try cursorFile.write(saved)
       cursor = saved
       needsCheckpoint = false
       journal.clear()

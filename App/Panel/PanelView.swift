@@ -44,7 +44,11 @@ final class PanelView: NSView {
   /// The keyboard stays in the panel when the terminal that had it goes. A panel hidden because its last row closed still refreshes, so
   /// the output lets go of that row's terminal.
   func refresh() {
-    guard panel.isShown || panel.rows.list.isEmpty else { return }
+    guard panel.isShown || panel.rows.list.isEmpty else {
+      following?.cancel()
+      following = nil
+      return
+    }
 
     let hadFocus = output.terminalHasFocus
 
@@ -53,18 +57,13 @@ final class PanelView: NSView {
 
     if hadFocus, !output.terminalHasFocus { window?.makeFirstResponder(output.terminal ?? list.table) }
 
-    guard panel.selectedServer?.isRunning == true else { return }
-
-    following = following ?? Task { [weak self] in
-      do {
-        try await Task.sleep(for: .seconds(1))
-      } catch {
-        return
-      }
-
-      self?.following = nil
-      self?.refresh()
+    guard panel.selectedServer?.isRunning == true else {
+      following?.cancel()
+      following = nil
+      return
     }
+
+    following = following ?? everySecond(self) { $0.refresh() }
   }
 
   /// Gives a selected terminal the keyboard.

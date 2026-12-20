@@ -1,12 +1,13 @@
 import ClaudeEngine
 import Foundation
 import TheseusCore
+import TheseusStorage
 
 /// Answers an app's `theseus.ask` with one confined turn. Each app gets `AskBudget.daily` calls a day.
 @MainActor
 final class AppAsk {
   private var inFlight: Set<String> = []
-  private let file = LocalArtifacts.library.appending(path: "asks.json")
+  private let file = StoreFile<AskBudget>(LocalArtifacts.library.appending(path: "asks.json"))
   private static let systemPrompt = "You answer questions from a small app. Reply with the answer only, in plain text, as briefly as the question allows."
 
   func ask(_ prompt: String, for folder: URL) async throws -> String {
@@ -101,18 +102,10 @@ final class AppAsk {
 
   /// Counts the call against the app's budget for today, saved so a relaunch does not reset it.
   private func spend(_ folder: URL) throws -> Bool {
-    var budget: AskBudget
-
-    do {
-      budget = try JSONDecoder().decode(AskBudget.self, from: Data(contentsOf: file))
-    } catch CocoaError.fileReadNoSuchFile {
-      budget = AskBudget()
-    }
-
+    var budget = try file.read() ?? AskBudget()
     guard budget.spend(folder.standardizedFileURL.path, on: .now) else { return false }
 
-    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try JSONEncoder().encode(budget).write(to: file, options: .atomic)
+    try file.write(budget)
     return true
   }
 

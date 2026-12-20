@@ -3,14 +3,15 @@ import ExtensionFoundation
 import ExtensionKit
 import Foundation
 import TheseusCore
+import TheseusStorage
 
 /// Theseus's connection to one runner of the pool, a sandboxed process that runs one artifact's code. It starts the process on first
 /// use, loads builds into it and says when it exits; ExtensionKit reports any exit, a crash or not, the same way. Everything the
 /// process sends is taken as coming from the artifact the pool gave it.
 @MainActor
 final class ExtensionRunner {
-  static let buildCache = URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Extensions", directoryHint: .isDirectory)
-  static let moduleCache = URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/ExtensionModules", directoryHint: .isDirectory)
+  static let buildCache = AppPaths.caches.appending(path: "Extensions", directoryHint: .isDirectory)
+  static let moduleCache = AppPaths.caches.appending(path: "ExtensionModules", directoryHint: .isDirectory)
 
   let slot: Int
   var bundleIdentifier: String { "net.johnsolo.Theseus.runner.\(slot)" }
