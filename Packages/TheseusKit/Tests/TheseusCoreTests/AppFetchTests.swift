@@ -25,12 +25,13 @@ import Testing
   }
 
   @Test(arguments: ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.1.1", "100.64.0.1", "0.0.0.0", "224.0.0.1",
-                    "::1", "::", "fe80::1", "fc00::1", "fd12::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:192.168.0.1", "not an address"])
+                    "::1", "::", "fe80::1", "fc00::1", "fd12::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:192.168.0.1",
+                    "64:ff9b::a00:1", "64:ff9b:1::a00:1", "2002:c0a8:101::", "::7f00:1", "::a00:1", "not an address"])
   func localAddressesAreNotPublic(_ address: String) {
     #expect(!FetchRules.isPublic(address))
   }
 
-  @Test(arguments: ["93.184.215.14", "172.32.0.1", "8.8.8.8", "2606:2800:21f:cb07:6820:80da:af6b:8b2c", "::ffff:8.8.8.8"])
+  @Test(arguments: ["93.184.215.14", "172.32.0.1", "8.8.8.8", "2606:2800:21f:cb07:6820:80da:af6b:8b2c", "::ffff:8.8.8.8", "64:ff9b::808:808", "2002:808:808::"])
   func publicAddressesArePublic(_ address: String) {
     #expect(FetchRules.isPublic(address))
   }
