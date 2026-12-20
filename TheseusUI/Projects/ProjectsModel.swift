@@ -45,6 +45,10 @@ package struct ProjectsStyle: Codable, Equatable {
   package var filter = ProjectsFilter()
   /// Archived conversations join whatever else lists, with the filter on or off.
   package var showsArchived = false
+  /// The selected conversation's transcript shows under the list.
+  package var showsPreview = true
+  /// Conversations show as cards rather than rows.
+  package var showsTiles = false
 
   package init() {}
 }

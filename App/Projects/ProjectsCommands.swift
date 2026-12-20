@@ -197,6 +197,8 @@ extension ProjectsWindowController: NSMenuItemValidation {
 
   @objc func toggleShowArchived(_ sender: Any?) { style.showsArchived.toggle() }
 
+  @objc func togglePreview(_ sender: Any?) { style.showsPreview.toggle() }
+
   private func projectsGrouping(_ grouping: SidebarStyle.Grouping) -> ProjectsGrouping {
     switch grouping {
     case .none: .none
@@ -234,6 +236,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(filterByStatus(_:)): menuItem.state = SidebarStatus(rawValue: menuItem.tag).map(style.filter.statuses.contains) == true ? .on : .off
     case #selector(filterPinned(_:)): menuItem.state = style.filter.keepsPinned ? .on : .off
     case #selector(toggleShowArchived(_:)): menuItem.state = style.showsArchived ? .on : .off
+    case #selector(togglePreview(_:)): menuItem.title = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
     default: break
     }
 

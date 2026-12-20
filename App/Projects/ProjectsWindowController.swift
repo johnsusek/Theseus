@@ -10,6 +10,8 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   unowned let app: AppDelegate
   private let sidebar = ProjectsSidebar()
   let table = ConversationTable()
+  private let preview: ConversationPreview
+  private let previewItem: NSSplitViewItem
   private var layout = projectsLayout([]) { _ in true }
   private var projectRows: [URL: ProjectRow] = [:]
   private var groupRows: [String: GroupRow] = [:]
@@ -23,18 +25,34 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       guard style != oldValue else { return }
 
       storeSetting(style, Self.styleKey)
+      previewItem.isCollapsed = !style.showsPreview
       watchRows()
     }
   }
 
   init(app: AppDelegate) {
     self.app = app
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+    preview = ConversationPreview(app: app)
+    previewItem = NSSplitViewItem(viewController: preview)
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     super.init(window: window)
+
+    // The conversations over the selected one's transcript.
+    let lower = NSSplitViewController()
+    let listItem = NSSplitViewItem(viewController: table)
+    lower.splitView.isVertical = false
+    lower.splitView.dividerStyle = .thin
+    listItem.minimumThickness = 120
+    previewItem.minimumThickness = 160
+    previewItem.canCollapse = true
+    previewItem.isCollapsed = !style.showsPreview
+    lower.addSplitViewItem(listItem)
+    lower.addSplitViewItem(previewItem)
+    lower.splitView.autosaveName = "ProjectsPreview"
 
     let split = NSSplitViewController()
     let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
-    let content = NSSplitViewItem(viewController: table)
+    let content = NSSplitViewItem(viewController: lower)
     sidebarItem.minimumThickness = 220
     sidebarItem.maximumThickness = 360
     content.minimumThickness = 540
@@ -63,6 +81,10 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     table.menuItems = { [unowned self] in menuItems($0, $1) }
     table.onRename = { [unowned self] in rename($0, to: $1) }
     table.onDelete = { [unowned self] in archive(table.selectedSessions.filter { !$0.isArchived }) }
+    table.onSelect = { [unowned self] in preview.show(table.selectedSessions, rows: table.selectedItems.count) }
+    table.onOpen = { [unowned self] sessions in
+      for session in sessions { app.showConversation(session) }
+    }
   }
 
   @available(*, unavailable)
@@ -72,6 +94,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   override func showWindow(_ sender: Any?) {
     super.showWindow(sender)
     watchRows()
+    preview.show(table.selectedSessions, rows: table.selectedItems.count)
     clock?.invalidate()
     clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated {
@@ -87,6 +110,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     cellsWatch += 1
     clock?.invalidate()
     clock = nil
+    preview.show([], rows: 0)
   }
 
   /// Keeps the rows current while the window is open. The rows follow only what decides which conversations list and in what order;

@@ -213,6 +213,8 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
         .separator(),
         item(.projectsShowArchived, #selector(ProjectsWindowController.toggleShowArchived(_:)))
       ])),
+      projectsOnly(.separator()),
+      projectsOnly(item(.projectsShowPreview, #selector(ProjectsWindowController.togglePreview(_:)))),
       menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(SessionListCommands.showResponseLines(_:)), tag: $0) }),
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:))),
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),

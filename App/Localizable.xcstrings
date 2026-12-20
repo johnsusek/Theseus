@@ -232,6 +232,72 @@
         }
       }
     },
+    "projects.preview.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Conversation Selected"
+          }
+        }
+      }
+    },
+    "projects.preview.selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(count)lld Selected"
+          }
+        }
+      }
+    },
+    "projects.showPreview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Preview"
+          }
+        }
+      }
+    },
+    "projects.hidePreview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Preview"
+          }
+        }
+      }
+    },
+    "projects.asTable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "as Table"
+          }
+        }
+      }
+    },
+    "projects.asTiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "as Tiles"
+          }
+        }
+      }
+    },
     "artifact.approval.sidebarKnown": {
       "extractionState": "manual",
       "localizations": {

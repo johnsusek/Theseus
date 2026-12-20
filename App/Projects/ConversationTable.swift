@@ -53,9 +53,22 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
   var onRename: (Session, String) -> Void = { _, _ in }
   /// Delete pressed with rows selected.
   var onDelete: () -> Void = {}
+  /// The selection changed.
+  var onSelect: () -> Void = {}
+  /// A double-click or Return on conversations.
+  var onOpen: ([Session]) -> Void = { _ in }
 
   /// The conversations selected, without the groups.
-  var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
+  var selectedSessions: [Session] { selectedItems.compactMap { $0 as? Session } }
+  /// The rows selected: conversations and groups.
+  var selectedItems: [AnyObject] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as AnyObject? } }
+
+  /// Every conversation listed, subagents included, in the order the rows show them open.
+  var listedSessions: [Session] {
+    func walk(_ items: [AnyObject]) -> [AnyObject] { items.flatMap { [$0] + walk(nested[ObjectIdentifier($0)] ?? []) } }
+
+    return walk(rows).compactMap { $0 as? Session }
+  }
 
   override func loadView() {
     for column in ConversationColumn.allCases {
@@ -84,6 +97,8 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     headerMenu.delegate = self
     outline.menu = rowMenu
     outline.headerView?.menu = headerMenu
+    outline.target = self
+    outline.doubleAction = #selector(openClicked(_:))
 
     let scroll = NSScrollView()
     scroll.documentView = outline
@@ -294,10 +309,36 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     return true
   }
 
+  /// Selects `items`, opening the rows above them first, and shows the first; false when the table lists none of them.
+  @discardableResult
+  func select(_ items: [AnyObject]) -> Bool {
+    for item in items {
+      for ancestor in ancestors(of: item) { outline.expandItem(ancestor) }
+    }
+
+    let indexes = IndexSet(items.map { outline.row(forItem: $0) }.filter { $0 >= 0 })
+    outline.selectRowIndexes(indexes, byExtendingSelection: false)
+
+    if let first = indexes.first { outline.scrollRowToVisible(first) }
+
+    return !indexes.isEmpty
+  }
+
   // MARK: Keys and menus
 
+  @objc private func openClicked(_ sender: Any?) {
+    let row = outline.clickedRow
+    guard row >= 0, let session = outline.item(atRow: row) as? Session else { return }
+
+    onOpen(outline.isRowSelected(row) ? selectedSessions : [session])
+  }
+
   override func keyDown(with event: NSEvent) {
-    guard event.specialKey == .delete || event.specialKey == .deleteForward, outline.numberOfSelectedRows > 0 else { return super.keyDown(with: event) }
+    let key = event.specialKey
+
+    if key == .carriageReturn || key == .enter, !selectedSessions.isEmpty { return onOpen(selectedSessions) }
+
+    guard key == .delete || key == .deleteForward, outline.numberOfSelectedRows > 0 else { return super.keyDown(with: event) }
 
     onDelete()
   }
@@ -370,6 +411,10 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     guard !isReloading, let descriptor = outlineView.sortDescriptors.first, let order = descriptor.key.flatMap(ConversationColumn.init)?.order else { return }
 
     onSort(order, descriptor.ascending != order.isAscending)
+  }
+
+  func outlineViewSelectionDidChange(_ notification: Notification) {
+    onSelect()
   }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
