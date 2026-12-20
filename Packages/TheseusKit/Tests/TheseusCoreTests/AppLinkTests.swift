@@ -242,6 +242,30 @@ import Testing
     #expect(copied == ["README.md", "Views/Row.swift", "artifact.json", "items.json", "Main.swift"].sorted())
   }
 
+  @Test func rejectsInvalidManifest() throws {
+    let root = try archive()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    try Data("{}".utf8).write(to: root.appending(path: "apps/pantry/artifact.json"))
+
+    #expect(throws: DecodingError.self) {
+      try AppImport.copy(from: root, path: "apps/pantry", to: root.appending(path: "out"))
+    }
+  }
+
+  @Test func rejectsAppWithoutUsableSwiftFiles() throws {
+    let root = try archive()
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    let app = root.appending(path: "apps/pantry")
+    try manager.moveItem(at: app.appending(path: "Main.swift"), to: app.appending(path: ".Main.swift"))
+    try manager.moveItem(at: app.appending(path: "Views"), to: app.appending(path: "vendor"))
+
+    #expect(throws: AppImport.Refusal.self) {
+      try AppImport.copy(from: root, path: "apps/pantry", to: root.appending(path: "out"))
+    }
+  }
+
   @Test func aSymlinkAnywhereRefusesTheApp() throws {
     let root = try archive()
     defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }

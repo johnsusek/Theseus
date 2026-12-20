@@ -47,11 +47,20 @@ public enum AppImport {
     let base = path.isEmpty ? root : root.appending(path: path, directoryHint: .isDirectory)
     let manager = FileManager.default
 
-    for relative in try files(in: root, path: path) {
+    let retained = try files(in: root, path: path)
+
+    for relative in retained {
       let target = destination.appending(path: relative)
 
       try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
       try Data(contentsOf: base.appending(path: relative)).write(to: target, options: .withoutOverwriting)
+    }
+
+    let artifact = try LocalArtifact.read(destination)
+    let retainedPaths = Set(retained.map { destination.appending(path: $0).standardizedFileURL.path })
+
+    guard artifact.isNative, ExtensionSources.files(in: destination).contains(where: { retainedPaths.contains($0.path) }) else {
+      throw Refusal(String(localized: "The app has no Swift source files."))
     }
   }
 
