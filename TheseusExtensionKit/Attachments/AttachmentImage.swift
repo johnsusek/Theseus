@@ -12,7 +12,8 @@ import UniformTypeIdentifiers
 public struct AttachmentImage: View {
   @Environment(\.theseus) private var theseus
   @Environment(\.displayScale) private var scale
-  @State private var loadedKey: String?
+  /// The thumbnail this view loaded, which the body reads so a finished load draws it.
+  @State private var loaded: (key: String, image: NSImage)?
   private let path: String
   private let size: CGFloat
 
@@ -26,7 +27,7 @@ public struct AttachmentImage: View {
     let pixels = min(Int(size * scale), 1024)
     let key = "\(path)|\(attachment?.added.timeIntervalSinceReferenceDate ?? 0)|\(pixels)"
 
-    picture(attachment, key)
+    picture(attachment, loaded?.key == key ? loaded?.image : Thumbnails.shared.cached(key))
       .frame(width: size, height: size)
       .accessibilityLabel(attachment?.name ?? path)
       .help(attachment?.name ?? path)
@@ -34,7 +35,7 @@ public struct AttachmentImage: View {
         guard attachment?.isImage == true, Thumbnails.shared.cached(key) == nil else { return }
 
         do {
-          if try await Thumbnails.shared.load(key, path: path, pixels: pixels, from: theseus) { loadedKey = key }
+          if let image = try await Thumbnails.shared.load(key, path: path, pixels: pixels, from: theseus) { loaded = (key, image) }
         } catch is CancellationError {
         } catch {
           theseus.log("AttachmentImage of \(path) failed: \(error.localizedDescription)")
@@ -42,8 +43,8 @@ public struct AttachmentImage: View {
       }
   }
 
-  @ViewBuilder private func picture(_ attachment: TheseusAttachment?, _ key: String) -> some View {
-    if let image = Thumbnails.shared.cached(key) {
+  @ViewBuilder private func picture(_ attachment: TheseusAttachment?, _ image: NSImage?) -> some View {
+    if let image {
       Image(nsImage: image).resizable().scaledToFit()
     } else if let attachment, !attachment.isImage {
       Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: URL(filePath: attachment.name).pathExtension) ?? .data)).resizable().scaledToFit()
@@ -71,8 +72,8 @@ final class Thumbnails {
 
   func cached(_ key: String) -> NSImage? { cache.object(forKey: key as NSString) }
 
-  /// Fetches and keeps the thumbnail, and says whether one came back as an image.
-  func load(_ key: String, path: String, pixels: Int, from theseus: TheseusContext) async throws -> Bool {
+  /// Fetches and keeps the thumbnail, and returns it when one came back as an image.
+  func load(_ key: String, path: String, pixels: Int, from theseus: TheseusContext) async throws -> NSImage? {
     await claim()
     defer { release() }
     try Task.checkCancellation()
@@ -82,10 +83,10 @@ final class Thumbnails {
     if pause > .zero { try await Task.sleep(for: pause) }
 
     lastStart = .now
-    guard let image = NSImage(data: try await theseus.thumbnail(of: path, size: pixels)) else { return false }
+    guard let image = NSImage(data: try await theseus.thumbnail(of: path, size: pixels)) else { return nil }
 
     cache.setObject(image, forKey: key as NSString)
-    return true
+    return image
   }
 
   private func claim() async {
