@@ -17,15 +17,20 @@ public enum SearchSpotlight {
 
   /// The stored text of each of `targets`, for their rows' snippets.
   public static func texts(of targets: [SearchTarget]) async throws -> [SearchTarget: String] {
+    try await turnTexts(of: targets).mapValues(\.text)
+  }
+
+  /// The stored text of each of `targets` with the first 300 characters of its turn's prompt, which a turn's first part starts with.
+  public static func turnTexts(of targets: [SearchTarget]) async throws -> [SearchTarget: (prompt: String, text: String)] {
     guard !targets.isEmpty else { return [:] }
 
     let query = targets.map { "\(SearchKey.id.keyName) == \"\(SearchResults.escaped($0.identifier))\"" }.joined(separator: " || ")
-    var texts: [SearchTarget: String] = [:]
+    var texts: [SearchTarget: (prompt: String, text: String)] = [:]
 
-    for item in try await run(query, fetching: [SearchKey.text.keyName]) {
+    for item in try await run(query, fetching: ["contentDescription", SearchKey.text.keyName]) {
       guard let target = SearchTarget(identifier: item.uniqueIdentifier), let text = item.attributeSet.value(forCustomKey: SearchKey.text) as? String else { continue }
 
-      texts[target] = text
+      texts[target] = (item.attributeSet.contentDescription ?? "", text)
     }
 
     return texts

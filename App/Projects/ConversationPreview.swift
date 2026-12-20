@@ -2,13 +2,17 @@ import AppKit
 import ClaudeWorkspace
 import TheseusCore
 
-/// Under the Projects window's conversations: the selected one's transcript, read only, following it as it works. Its links, files and
-/// pages open in the conversation's own window, which comes forward.
+/// Under the Projects window's conversations or search results: the selected one's transcript, read only, following it as it works.
+/// Its links, files and pages open in the conversation's own window, which comes forward.
 final class ConversationPreview: NSViewController {
   unowned let app: AppDelegate
   private let transcript = TranscriptView()
   private let note = NSTextField(labelWithString: "")
+  /// The note while no row is selected.
+  private let placeholder: String
   private(set) var session: Session?
+  /// The turn to scroll to once the transcript holds it.
+  private var revealing: Int?
   /// Counts the conversations shown and each time one's observations start over, so only the newest observations and load keep running.
   private var generation = 0
   private var loading: Task<Void, Never>?
@@ -16,8 +20,9 @@ final class ConversationPreview: NSViewController {
   private var streamingRefresh: Task<Void, Never>?
   private var renderedRevision: Int?
 
-  init(app: AppDelegate) {
+  init(app: AppDelegate, placeholder: String = String(localized: .projectsPreviewNone)) {
     self.app = app
+    self.placeholder = placeholder
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -48,7 +53,7 @@ final class ConversationPreview: NSViewController {
     note.font = .preferredFont(forTextStyle: .title3)
     note.textColor = .secondaryLabelColor
     note.alignment = .center
-    note.stringValue = String(localized: .projectsPreviewNone)
+    note.stringValue = placeholder
 
     let root = NSView()
 
@@ -70,20 +75,22 @@ final class ConversationPreview: NSViewController {
     view = root
   }
 
-  /// Shows the conversation when it is the one row selected; otherwise how many rows are, or that none is. A group alone shows nothing.
-  func show(_ picked: [Session], rows: Int) {
+  /// Shows the conversation when it is the one row selected, scrolled to `turn` when given; otherwise how many rows are, or that none
+  /// is. A group alone shows nothing.
+  func show(_ picked: [Session], rows: Int, turn: Int? = nil) {
     loadViewIfNeeded()
     let next = picked.count == 1 && rows == 1 ? picked[0] : nil
 
     if rows == 0 {
-      note.stringValue = String(localized: .projectsPreviewNone)
+      note.stringValue = placeholder
     } else {
       note.stringValue = rows > 1 ? String(localized: .projectsPreviewSelected(count: rows)) : ""
     }
 
     note.isHidden = next != nil
     transcript.isHidden = next == nil
-    guard next !== session else { return }
+    revealing = turn
+    guard next !== session else { return revealTurn() }
 
     leave()
     session = next
@@ -92,6 +99,14 @@ final class ConversationPreview: NSViewController {
     transcript.resume(nil)
     app.workspace.retainHistory(next)
     follow(next)
+  }
+
+  /// Scrolls to the turn asked for once the history is read and the transcript holds it.
+  private func revealTurn() {
+    guard let turn = revealing, loading == nil, transcript.hasTurn(turn) else { return }
+
+    revealing = nil
+    transcript.showTurn(turn)
   }
 
   /// The conversation in its project's window, which comes forward with it.
@@ -140,6 +155,7 @@ final class ConversationPreview: NSViewController {
       let input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, isLive: isRunning || session.owner != nil || session.isAgentRunning, folder: session.workingDirectory, attachedPaths: preview.app.attachedPaths.all)
       preview.transcript.show(input, requests: [], projectName: session.project?.name ?? session.workingDirectory.lastPathComponent)
       preview.renderedRevision = session.transcriptRevision
+      preview.revealTurn()
     }
 
     keepCurrent(self) { [generation] preview in

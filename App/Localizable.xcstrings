@@ -66,6 +66,38 @@
         }
       }
     },
+    "projects.search.prompt": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Search Conversations" } } }
+    },
+    "projects.search.none": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Result Selected" } } }
+    },
+    "projects.search.results": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld result" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld results" } } } } } }
+    },
+    "projects.search.column.match": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Match" } } }
+    },
+    "projects.search.column.from": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "From" } } }
+    },
+    "projects.search.column.time": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Time" } } }
+    },
+    "projects.search.fromYou": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "You" } } }
+    },
+    "projects.search.fromClaude": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude" } } }
+    },
     "projects.empty": {
       "extractionState": "manual",
       "localizations": {
