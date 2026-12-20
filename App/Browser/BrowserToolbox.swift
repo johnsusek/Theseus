@@ -369,28 +369,15 @@ final class BrowserToolbox {
   private func approvePreview(_ name: String, command: [String], directory: URL, environment: [String: String], in conversation: ConversationController) async throws {
     guard let window = conversation.window else { throw ToolFailure("This conversation's window is closed.") }
 
-    let alert = NSAlert()
-    alert.messageText = String(localized: .serverApproveStart(server: name))
-    alert.informativeText = command.map { String(reflecting: $0) }.joined(separator: " ") + "\n\n" + directory.path
+    var detail = command.map { String(reflecting: $0) }.joined(separator: " ") + "\n\n" + directory.path
 
     if !environment.isEmpty {
-      alert.informativeText += "\n\n" + String(localized: .serverEnvironmentOverrides(variables: environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "\n")))
+      detail += "\n\n" + String(localized: .serverEnvironmentOverrides(variables: environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "\n")))
     }
 
-    alert.addButton(withTitle: String(localized: .serverStart))
-    let cancel = alert.addButton(withTitle: String(localized: .commonCancel))
-    cancel.keyEquivalent = "\u{1b}"
     window.makeKeyAndOrderFront(nil)
-    let answer = try await withTaskCancellationHandler {
-      try Task.checkCancellation()
-      return await alert.beginSheetModal(for: window)
-    } onCancel: {
-      Task { @MainActor in
-        if alert.window.sheetParent === window { window.endSheet(alert.window, returnCode: .abort) }
-      }
-    }
-
-    guard answer == .alertFirstButtonReturn else { throw ToolFailure("The user did not approve starting \(name).") }
+    try Task.checkCancellation()
+    guard await confirm(String(localized: .serverApproveStart(server: name)), detail: detail, confirm: String(localized: .serverStart), on: window) else { throw ToolFailure("The user did not approve starting \(name).") }
   }
 
   /// Runs each action in turn. A failure ends the batch there, and what the earlier actions returned still reaches the model.

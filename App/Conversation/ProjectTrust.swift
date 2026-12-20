@@ -37,17 +37,10 @@ import ClaudeWorkspace
 
   private static func ask(about folder: URL, in window: NSWindow?) async -> Bool {
     let found = commandFiles.filter { FileManager.default.fileExists(atPath: folder.appending(path: $0).path) }
-    let alert = NSAlert()
-    alert.messageText = String(localized: .trustTitle(name: folder.lastPathComponent))
     var text = String(localized: .trustMessage)
     if !found.isEmpty { text += "\n\n" + found.joined(separator: "\n") }
 
-    alert.informativeText = text
-    alert.addButton(withTitle: String(localized: .trustConfirm))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-
-    guard let window else { return alert.runModal() == .alertFirstButtonReturn }
-
-    return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    // The module name picks the shared question over this type's own `confirm`.
+    return await Theseus.confirm(String(localized: .trustTitle(name: folder.lastPathComponent)), detail: text, confirm: String(localized: .trustConfirm), on: window)
   }
 }

@@ -1,7 +1,8 @@
 import Foundation
 
-/// Copies a linked app's files out of an unpacked archive. Only regular `*.swift`, `*.json` and `*.md` files come across; a symlink,
-/// hard link, device or other special file anywhere under the app's path refuses the whole app.
+/// Copies a linked app's files out of an unpacked archive. Only regular `*.swift`, `*.json` and `*.md` files come across, and hidden
+/// files and folders are passed over; a symlink, hard link, device or other special file anywhere else under the app's path refuses
+/// the whole app.
 public enum AppImport {
   public static let fileLimit = 200
   public static let byteLimit = 5 << 20
@@ -69,7 +70,7 @@ public enum AppImport {
     guard lstat(folder.path, &info) == 0 else { throw Refusal(String(localized: .appImportFolderMissing)) }
     guard info.st_mode & S_IFMT == S_IFDIR else { throw Refusal(String(localized: .appImportNotFolder)) }
 
-    for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+    for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where !name.hasPrefix(".") {
       let item = folder.appending(path: name)
       let path = relative.isEmpty ? name : "\(relative)/\(name)"
 

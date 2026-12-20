@@ -67,7 +67,7 @@ final class AppLinks {
       }
 
       if requiresApproval {
-        try loader.trust(link.folder, expectedHash: LocalArtifact.hash(manifestData))
+        try loader.trust(link.folder, expectedHash: LocalArtifact.hash(manifestData), vouch: false)
         conversation.window?.makeKeyAndOrderFront(nil)
         _ = try await conversation.showNative(link.folder)
       } else {
@@ -122,7 +122,7 @@ final class AppLinks {
     return conversation
   }
 
-  /// Copies the app's files into the library. An update replaces every file but the top-level data files the app already had, so the
+  /// Copies the app's files into the library. An update replaces every file but the data files the app already had in `data`, so the
   /// user's data stays.
   private func install(_ candidate: URL, link: AppLink, source: AppSource, updating: Bool) throws {
     let manager = FileManager.default
@@ -141,8 +141,11 @@ final class AppLinks {
       return
     }
 
-    for data in try manager.contentsOfDirectory(at: link.folder, includingPropertiesForKeys: nil) where ArtifactRoutes.dataFile(data.lastPathComponent, in: link.folder) != nil {
-      let target = next.appending(path: data.lastPathComponent)
+    let kept = try ArtifactRoutes.checkDataFolder(in: link.folder) ? try manager.contentsOfDirectory(at: ArtifactRoutes.dataFolder(of: link.folder), includingPropertiesForKeys: nil) : []
+
+    for data in kept where ArtifactRoutes.dataFile(data.lastPathComponent, in: link.folder) != nil {
+      try ArtifactRoutes.checkDataFolder(in: next, creating: true)
+      let target = ArtifactRoutes.dataFolder(of: next).appending(path: data.lastPathComponent)
 
       if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
 
@@ -155,26 +158,12 @@ final class AppLinks {
   private func confirm(_ source: AppSource, manifest: LocalArtifact.Manifest, folder: URL, updating: Bool, requiresApproval: Bool, in conversation: ConversationController) async -> Bool {
     guard let window = conversation.window else { return false }
 
-    let alert = NSAlert()
-    alert.messageText = String(localized: updating ? .appLinkUpdateTitle(name: manifest.name) : .artifactApprovalTitle(name: manifest.name))
     var lines = [source.approvalDescription]
     if updating { lines.append(String(localized: .appLinkUpdateDetail)) }
-    if requiresApproval { lines += manifest.grants.approvalLines + [app.extensionLoader.sidebarApprovalLine(for: folder)] }
-    alert.informativeText = lines.joined(separator: "\n\n")
-    alert.addButton(withTitle: String(localized: updating ? .appLinkUpdate : .artifactApprovalOpen))
-    alert.addButton(withTitle: String(localized: .commonCancel)).keyEquivalent = "\u{1b}"
-    let sheet = alert.window
-    let center = NotificationCenter.default
-    let closing = center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak window, weak sheet] _ in
-      MainActor.assumeIsolated {
-        guard let window, let sheet, sheet.sheetParent === window else { return }
+    if requiresApproval { lines += app.extensionLoader.approvalLines(for: folder, grants: manifest.grants) + [app.extensionLoader.sidebarApprovalLine(for: folder)] }
 
-        window.endSheet(sheet, returnCode: .abort)
-      }
-    }
-    defer { center.removeObserver(closing) }
-
-    return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    let title = String(localized: updating ? .appLinkUpdateTitle(name: manifest.name) : .artifactApprovalTitle(name: manifest.name))
+    return await ConsentSheet.ask(title, detail: lines.joined(separator: "\n\n"), confirm: String(localized: updating ? .appLinkUpdate : .artifactApprovalOpen), in: window)
   }
 
   private func show(_ folder: URL, in conversation: ConversationController) async throws {

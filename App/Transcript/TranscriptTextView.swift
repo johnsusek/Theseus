@@ -9,7 +9,11 @@ final class TranscriptTextView: NSTextView {
   var onToggle: (String) -> Void = { _ in }
   var needsMoreHistory: () -> Bool = { false }
   var loadWholeDocument: () async -> Bool = { true }
+  /// Wraps each change to the frame, which NSTextView ends by scrolling to keep its old viewport in view.
+  var aroundResize: (() -> Void) -> Void = { $0() }
   private var documentAction: Task<Void, Never>?
+
+  override func setFrameSize(_ newSize: NSSize) { aroundResize { super.setFrameSize(newSize) } }
 
   private enum DocumentAction {
     case find, selectAll, moveToStart, selectToStart, scrollToStart, moveToEnd, selectToEnd, scrollToEnd

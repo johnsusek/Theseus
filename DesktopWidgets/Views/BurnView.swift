@@ -63,6 +63,14 @@ private struct BurnChart: View {
     return dates.map { $0.timeIntervalSince(start) / 3600 }
   }
 
+  /// The forecast ends within a label's width and height of the current line's end, so its label above the dot would cover the
+  /// percent used. A quarter of the chart's width and 16 points of percent are a run-out time's size at the medium widget's scale.
+  private var endsBesideLatest: Bool {
+    guard let latest = curve.current?.points.last, let end = curve.projection.last else { return false }
+
+    return (end.hours - latest.hours) / curve.hours < 0.25 && abs(end.percent - latest.percent) < 16
+  }
+
   var body: some View {
     let hours = String(localized: .Widgets.widgetAxisHours)
     let percent = String(localized: .Widgets.widgetAxisPercent)
@@ -105,7 +113,7 @@ private struct BurnChart: View {
         PointMark(x: .value(hours, end.hours), y: .value(percent, end.percent))
           .foregroundStyle(runsOut == nil ? Color.accentColor.opacity(0.5) : Color.orange)
           .symbolSize(runsOut == nil ? 0 : 30)
-          .annotation(position: .top, alignment: .trailing, spacing: 2) {
+          .annotation(position: endsBesideLatest ? .bottomTrailing : .top, alignment: .trailing, spacing: 2) {
             if showAxes {
               Group {
                 if let runsOut {

@@ -1,5 +1,5 @@
+import ClaudeWorkspace
 import Foundation
-import Subprocess
 
 /// The absolute paths in the NUL-separated output of `git ls-files -z -o -i --exclude-standard --directory` run in `root`. Ignored
 /// folders come back whole, so a path counts as ignored when it or a folder above it is in the set.
@@ -15,10 +15,8 @@ public func ignoredPaths(_ output: String, root: URL) -> Set<String> {
 /// The git-ignored paths under `root`, empty outside a repository.
 public func gitIgnoredPaths(root: URL) async -> Set<String> {
   do {
-    let result = try await run(.path("/usr/bin/git"), arguments: ["-C", root.path, "ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory"], output: .string(limit: 1 << 22), error: .discarded)
-    guard result.terminationStatus.isSuccess else { return [] }
-
-    return ignoredPaths(result.standardOutput, root: root)
+    guard let output = try await git(["ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory"], in: root, limit: 1 << 22) else { return [] }
+    return ignoredPaths(output, root: root)
   } catch {
     log.error("git could not list ignored paths in \(root.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
     return []

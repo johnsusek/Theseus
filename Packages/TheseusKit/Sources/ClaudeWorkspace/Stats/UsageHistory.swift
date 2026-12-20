@@ -1,5 +1,6 @@
 import ClaudeEngine
 import Foundation
+import TheseusStorage
 
 /// Every change of a plan limit as one JSON line in `usage.jsonl`, so a window's percent outlives its reset. The app and the agent both
 /// append, so each append holds a lock on the file while it finds each limit's last line.
@@ -23,7 +24,7 @@ public enum UsageHistory {
     var key: String { "\(kind)/\(scope ?? "")" }
   }
 
-  public static let file = URL.applicationSupportDirectory.appending(path: "Theseus/Stats/usage.jsonl")
+  public static let file = AppPaths.support.appending(path: "Stats/usage.jsonl")
 
   /// Every line in the file, oldest first; an unreadable line is skipped and a missing file reads as none.
   public static func read(_ file: URL = file) -> [Line] {

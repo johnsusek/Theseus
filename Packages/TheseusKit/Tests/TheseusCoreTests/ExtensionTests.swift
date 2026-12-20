@@ -133,23 +133,53 @@ import Testing
   }
 
   @Test func diagnosticsNameTheirFileAndLine() {
+    let folder = URL(filePath: "/ext", directoryHint: .isDirectory)
+    let files = [URL(filePath: "/ext/Main.swift"), URL(filePath: "/ext/Shared/Row.swift")]
     let entry = URL(filePath: "/cache/ExtensionEntry.swift")
     let output = """
-      /ext/Main.swift:12:19: error: cannot convert value of type 'String' to specified type 'Int'
+      Main.swift:12:19: error: cannot convert value of type 'String' to specified type 'Int'
       let broken: Int = "x"
                         ^~~
-      /ext/Shared/Row.swift:3:7: warning: variable 'count' was never mutated
+      Shared/Row.swift:3:7: warning: variable 'count' was never mutated
       /cache/ExtensionEntry.swift:6:44: error: cannot find 'Main' in scope
       /cache/ExtensionEntry.swift:6:44: note: something else
       error: link command failed with exit code 1
       """
 
-    #expect(ExtensionSources.diagnostics(in: output, entry: entry) == [
+    #expect(ExtensionSources.diagnostics(in: output, folder: folder, files: files, entry: entry) == [
       CompilerDiagnostic(file: URL(filePath: "/ext/Main.swift"), line: 12, severity: .error, message: "cannot convert value of type 'String' to specified type 'Int'"),
       CompilerDiagnostic(file: URL(filePath: "/ext/Shared/Row.swift"), line: 3, severity: .warning, message: "variable 'count' was never mutated"),
       CompilerDiagnostic(severity: .error, message: "No file declares struct Main: Artifact."),
       CompilerDiagnostic(severity: .error, message: "link command failed with exit code 1")
     ])
+  }
+
+  @Test func diagnosticsDropFilesThatWereNotCompiled() {
+    let folder = URL(filePath: "/ext", directoryHint: .isDirectory)
+    let output = """
+      /Users/someone/.ssh/config:1:1: error: forged with sourceLocation
+      ../Other/Main.swift:2:1: warning: outside the folder
+      Shared/Missing.swift:3:1: note: not compiled
+      Shared/../Main.swift:4:1: error: a compiled file by another path
+      """
+
+    #expect(ExtensionSources.diagnostics(in: output, folder: folder, files: [URL(filePath: "/ext/Main.swift")]) == [
+      CompilerDiagnostic(severity: .error, message: "forged with sourceLocation"),
+      CompilerDiagnostic(severity: .warning, message: "outside the folder"),
+      CompilerDiagnostic(severity: .note, message: "not compiled"),
+      CompilerDiagnostic(file: URL(filePath: "/ext/Main.swift"), line: 4, severity: .error, message: "a compiled file by another path")
+    ])
+  }
+
+  @Test func theCompilerNamesSourcesRelativeToTheFolder() {
+    let folder = URL(filePath: "/Users/someone/Code/board", directoryHint: .isDirectory)
+    let toolchain = ExtensionSources.Toolchain(swiftc: URL(filePath: "/usr/bin/swiftc"), sdk: URL(filePath: "/sdk", directoryHint: .isDirectory))
+    let arguments = ExtensionSources.compilerArguments(
+      files: [folder.appending(path: "Main.swift"), folder.appending(path: "Shared/Row.swift")], entry: URL(filePath: "/cache/ArtifactEntry.swift"), output: URL(filePath: "/cache/1.dylib"), module: "Ext_1",
+      sdk: ExtensionSDK(modules: URL(filePath: "/sdk"), frameworks: URL(filePath: "/fw")), toolchain: toolchain, profile: URL(filePath: "/cache/compile.sb"), sources: folder, cache: URL(filePath: "/modules"))
+
+    #expect(Array(arguments.suffix(3)) == ["./Main.swift", "./Shared/Row.swift", "/cache/ArtifactEntry.swift"])
+    #expect(arguments.filter { $0.contains("board") } == ["SOURCES=\(folder.path)"])
   }
 
   @Test func theEntryHandsOverMain() {
@@ -204,7 +234,7 @@ import Testing
   }
 
   @Test func aBuildCompilesAndThenReportsAnError() async throws {
-    let folder = try folder(["Main.swift": main])
+    let folder = try folder(["Main.swift": main, "Shared/Where.swift": "public let here = #filePath\n"])
     let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
     defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
 
@@ -220,7 +250,9 @@ import Testing
 
     guard case .built(let dylib, 1) = try await settled(build, after: nil) else { Issue.record("no first build: \(String(describing: build.result))"); return }
 
-    #expect(FileManager.default.fileExists(atPath: dylib.path))
+    let binary = try Data(contentsOf: dylib)
+    #expect(binary.range(of: Data(folder.lastPathComponent.utf8)) == nil)
+    #expect(binary.range(of: Data("Shared/Where.swift".utf8)) != nil)
     #expect(changes >= 2)
 
     let first = build.result
@@ -230,9 +262,29 @@ import Testing
 
     guard case .failed(let diagnostics, _) = try await settled(build, after: first) else { Issue.record("no failed build: \(String(describing: build.result))"); return }
 
-    #expect(diagnostics.first?.file?.lastPathComponent == "Main.swift")
+    #expect(diagnostics.first?.file?.path == folder.appending(path: "Main.swift").standardizedFileURL.path)
     #expect(diagnostics.first?.line == 6)
     #expect(diagnostics.first?.severity == .error)
+  }
+
+  @Test func aSourceNamedLikeAnOptionIsRefused() async throws {
+    let folder = try folder(["Main.swift": main, "-I.swift": ""])
+    // The refusal comes before anything is written here.
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let builds = ExtensionBuilds(sdk: ExtensionSDK(modules: scratch, frameworks: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    let build = builds.build(for: folder)
+    let observer = NSObject()
+
+    build.observe(observer) {}
+    defer { build.stopObserving(observer) }
+
+    await build.current()
+
+    guard case .failed(let diagnostics, _) = try await settled(build, after: nil) else { Issue.record("no failed build: \(String(describing: build.result))"); return }
+
+    #expect(diagnostics.map(\.file?.lastPathComponent) == ["-I.swift"])
   }
 
   @Test func aColdReopenChecksSourcesBeforeCallingTheOldBuildCurrent() async throws {

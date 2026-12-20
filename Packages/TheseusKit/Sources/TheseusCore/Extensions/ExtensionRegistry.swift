@@ -1,7 +1,8 @@
 import Foundation
+import TheseusStorage
 
-/// What Theseus knows of each native artifact folder that has loaded, by path: whether it is on, and what it last declared. It lives
-/// outside projects, so a cloned repo cannot edit it.
+/// What Theseus knows of each native artifact folder that has loaded, by its real path: whether it is on, what it last declared, and
+/// whether the user lets Claude read and drive it. It lives outside projects, so a cloned repo cannot edit it.
 public struct ExtensionRegistry: Codable, Equatable, Sendable {
   public struct Entry: Codable, Equatable, Sendable {
     public var enabled = true
@@ -9,17 +10,43 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
     public var crashed = false
     /// The sidebar lists the last build that loaded declared, so a window shows their segments before the artifact builds again.
     public var lists: [Mount] = []
-    /// The hash of the manifest Theseus wrote or the user approved. Any other manifest opens on the approval page.
+    /// The hash of the manifest the user approved. Any other manifest opens on the approval page.
     public var manifestHash: String?
-    /// Whether the app came from an external author. Nil means Theseus has yet to record its origin.
-    public var shared: Bool?
+    /// What the manifest of `manifestHash` declared, nil before any approval.
+    public var approved: Approved?
+    /// The sources the user vouched for, letting Claude read and drive the artifact while they still match: the hash of artifact.json
+    /// and of each compiled Swift file, by path inside the folder. Nil when the user did not vouch for it.
+    public var vouch: [String: String]?
 
-    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, shared: Bool? = nil) {
+    public init(enabled: Bool = true, crashed: Bool = false, lists: [Mount] = [], manifestHash: String? = nil, approved: Approved? = nil, vouch: [String: String]? = nil) {
       self.enabled = enabled
       self.crashed = crashed
       self.lists = lists
       self.manifestHash = manifestHash
-      self.shared = shared
+      self.approved = approved
+      self.vouch = vouch
+    }
+  }
+
+  /// The capabilities and fetch hosts of an approved manifest, so the page for a changed one can mark what it adds.
+  public struct Approved: Codable, Equatable, Sendable {
+    public var capabilities: Set<AppCapability>
+    public var hosts: Set<String>
+
+    public init(_ grants: AppGrants) {
+      capabilities = grants.capabilities
+      hosts = Set(grants.hosts)
+    }
+
+    /// The capabilities of `grants` this approval did not cover: one it lacks, or `fetch` with a host it lacks.
+    public func added(in grants: AppGrants) -> Set<AppCapability> {
+      var added = grants.capabilities.subtracting(capabilities)
+
+      if grants.capabilities.contains(.fetch), !Set(grants.hosts).isSubset(of: hosts) {
+        added.insert(.fetch)
+      }
+
+      return added
     }
   }
 
@@ -40,29 +67,64 @@ public struct ExtensionRegistry: Codable, Equatable, Sendable {
 
   public init(artifacts: [String: Entry] = [:]) { self.artifacts = artifacts }
 
-  public mutating func recordApproval(of folder: URL, manifestHash: String, userConfirmed: Bool) {
-    let path = folder.standardizedFileURL.path
-    artifacts[path, default: Entry()].manifestHash = manifestHash
+  /// The key of a folder's entry: its real path, so another spelling of the same folder finds the same entry.
+  public static func key(for folder: URL) -> String { LocalArtifact.canonicalFolder(folder).path }
 
-    if artifacts[path]?.shared == nil {
-      artifacts[path]?.shared = userConfirmed
+  /// Records the user's approval of a manifest. `vouch` holds the sources the user vouched for, nil when the user did not.
+  public mutating func recordApproval(of folder: URL, manifestHash: String, grants: AppGrants, vouch: [String: String]?) {
+    let key = Self.key(for: folder)
+    artifacts[key, default: Entry()].manifestHash = manifestHash
+    artifacts[key]?.approved = Approved(grants)
+    artifacts[key]?.vouch = vouch
+  }
+
+  /// Whether Claude may read and drive the artifact: the user vouched for it and every source still matches. An app from a link never
+  /// counts, and neither does a folder whose sources do not read.
+  public func isVouched(_ folder: URL, library: URL = LocalArtifacts.library) -> Bool {
+    let folder = LocalArtifact.canonicalFolder(folder)
+    guard let vouch = artifacts[folder.path]?.vouch else { return false }
+
+    do {
+      guard try AppSource.read(appFolder: folder, library: library) == nil else { return false }
+
+      return try LocalArtifact.sourceHashes(in: folder) == vouch
+    } catch {
+      log.error("Sources of \(folder.path, privacy: .public) not checked: \(error.localizedDescription, privacy: .public)")
+      return false
     }
   }
 
-  public func isShared(_ folder: URL, library: URL = LocalArtifacts.library) -> Bool {
-    if artifacts[folder.standardizedFileURL.path]?.shared == true { return true }
+  /// Whether the user vouched for the artifact and a source changed since outside Claude, so only the user can vouch for it again.
+  public func vouchIsStale(_ folder: URL, library: URL = LocalArtifacts.library) -> Bool {
+    artifacts[Self.key(for: folder)]?.vouch != nil && !isVouched(folder, library: library)
+  }
 
-    do {
-      return try AppSource.read(appFolder: folder, library: library) != nil
-    } catch {
-      log.error("Artifact provenance in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
-      return true
+  /// Keeps each vouch current after a Theseus session wrote `file`: when it is a source of an artifact the user vouched for, its hash
+  /// joins the vouch. Returns the folders whose vouch changed.
+  @discardableResult
+  public mutating func vouchForWrite(of file: URL) -> [String] {
+    let path = LocalArtifact.canonicalFolder(file).path
+    var changed: [String] = []
+
+    for (key, entry) in artifacts where entry.vouch != nil && path.hasPrefix(key + "/") {
+      let source = String(path.dropFirst(key.count + 1))
+
+      do {
+        guard let hash = try LocalArtifact.sourceHashes(in: URL(filePath: key, directoryHint: .isDirectory))[source], entry.vouch?[source] != hash else { continue }
+
+        artifacts[key]?.vouch?[source] = hash
+        changed.append(key)
+      } catch {
+        log.error("Sources of \(key, privacy: .public) not hashed: \(error.localizedDescription, privacy: .public)")
+      }
     }
+
+    return changed
   }
 
   /// Whether the artifact in `folder` may run, given the bytes of its manifest now, nil when it does not read.
   public func approval(of folder: URL, manifest: Data?, library: URL = LocalArtifacts.library) -> ExtensionApproval {
-    guard let manifest, let entry = artifacts[folder.standardizedFileURL.path], entry.manifestHash == LocalArtifact.hash(manifest) else { return .unapproved }
+    guard let manifest, let entry = artifacts[Self.key(for: folder)], entry.manifestHash == LocalArtifact.hash(manifest) else { return .unapproved }
 
     do {
       let grants = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
@@ -92,26 +154,7 @@ public struct ExtensionStore: Sendable {
 
   public var registryFile: URL { folder.appending(path: "registry.json") }
 
-  public func readRegistry() throws -> ExtensionRegistry { try decode(registryFile) ?? ExtensionRegistry() }
+  public func readRegistry() throws -> ExtensionRegistry { try StoreFile(registryFile).read() ?? ExtensionRegistry() }
 
-  public func writeRegistry(_ registry: ExtensionRegistry) throws { try write(registry, to: registryFile) }
-
-  private func decode<Value: Decodable>(_ url: URL) throws -> Value? {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-
-    do {
-      return try decoder.decode(Value.self, from: Data(contentsOf: url))
-    } catch CocoaError.fileReadNoSuchFile {
-      return nil
-    }
-  }
-
-  private func write(_ value: some Encodable, to url: URL) throws {
-    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(value).write(to: url, options: .atomic)
-  }
+  public func writeRegistry(_ registry: ExtensionRegistry) throws { try StoreFile(registryFile).write(registry) }
 }

@@ -37,8 +37,12 @@ public struct AppGrants: Equatable, Sendable {
   private static func isHost(_ entry: String) -> Bool {
     let wildcard = entry.hasPrefix("*.")
     let host = entry.dropFirst(wildcard ? 2 : 0)
-    let labels = host.split(separator: ".", omittingEmptySubsequences: false)
-    return host.utf8.count <= 253 && labels.count >= (wildcard ? 2 : 1) && labels.allSatisfy { label in
+    return isHostName(host) && host.split(separator: ".", omittingEmptySubsequences: false).count >= (wildcard ? 2 : 1)
+  }
+
+  /// Whether `host` is lowercase labels of 1 to 63 bytes of a-z, 0-9 and hyphen, none starting or ending with a hyphen, 253 bytes at most.
+  static func isHostName(_ host: Substring) -> Bool {
+    host.utf8.count <= 253 && host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
       !label.isEmpty && label.utf8.count <= 63 && label.first != "-" && label.last != "-" &&
         label.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
     }

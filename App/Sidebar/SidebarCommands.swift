@@ -242,18 +242,25 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     let changed = targets.filter { $0.isArchived == archiving }
 
-    guard !changed.isEmpty, let undo = window?.undoManager else { return }
+    guard !changed.isEmpty else { return }
 
     // Undo flips the sessions back, which registers the redo.
-    undo.registerUndo(withTarget: self) { host in
+    registerUndo(named: String(localized: archiving ? .menuConversationArchive : .menuConversationUnarchive)) { host in
       let item = NSMenuItem()
       item.representedObject = changed
       host.toggleArchived(item)
     }
-    // While undoing or redoing, the stack carries the original name over, so Redo reads "Redo Archive".
-    guard !undo.isUndoing, !undo.isRedoing else { return }
+  }
 
-    undo.setActionName(String(localized: archiving ? .menuConversationArchive : .menuConversationUnarchive))
+  /// Registers `undo` under `name`. While undoing or redoing, the stack carries the original name over, so Redo reads "Redo Archive".
+  private func registerUndo(named name: String, _ undo: @escaping (ProjectWindowController) -> Void) {
+    guard let manager = window?.undoManager else { return }
+
+    manager.registerUndo(withTarget: self, handler: undo)
+
+    guard !manager.isUndoing, !manager.isRedoing else { return }
+
+    manager.setActionName(name)
   }
 
   /// Edits the row when the session is listed, or opens a rename sheet when the row is unavailable.
@@ -266,18 +273,11 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     guard sidebar?.beginRename(session) != true, let window else { return }
 
-    let alert = NSAlert()
-    alert.messageText = String(localized: .menuConversationRename)
-    alert.addButton(withTitle: String(localized: .menuConversationRename))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    let field = NSTextField(string: session.title ?? "")
-    field.frame.size.width = 300
-    alert.accessoryView = field
-    alert.window.initialFirstResponder = field
-    alert.beginSheetModal(for: window) { [weak self] response in
-      guard response == .alertFirstButtonReturn else { return }
+    let rename = String(localized: .menuConversationRename)
+    Task { [weak self] in
+      guard let title = await askText(rename, initial: session.title ?? "", confirm: rename, width: 300, on: window) else { return }
 
-      self?.commitRename(session, to: field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
+      self?.commitRename(session, to: title.trimmingCharacters(in: .whitespacesAndNewlines))
     }
   }
 
@@ -350,7 +350,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
     }
 
-    registerFolderUndo { $0.restoreFolder(folder, at: index, filing: filed) }
+    registerUndo(named: String(localized: .sidebarFolderDelete)) { $0.restoreFolder(folder, at: index, filing: filed) }
   }
 
   private func restoreFolder(_ folder: SessionFolder, at index: Int, filing sessions: [Session]) {
@@ -363,18 +363,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
     }
 
-    registerFolderUndo { $0.removeFolder(folder.id) }
-  }
-
-  /// Registers `undo`, named Delete Folder; while undoing or redoing, the stack keeps the name it has.
-  private func registerFolderUndo(_ undo: @escaping (ProjectWindowController) -> Void) {
-    guard let manager = window?.undoManager else { return }
-
-    manager.registerUndo(withTarget: self, handler: undo)
-
-    guard !manager.isUndoing, !manager.isRedoing else { return }
-
-    manager.setActionName(String(localized: .sidebarFolderDelete))
+    registerUndo(named: String(localized: .sidebarFolderDelete)) { $0.removeFolder(folder.id) }
   }
 
   @objc func moveToFolder(_ sender: NSMenuItem) {
@@ -413,13 +402,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       }
     }
 
-    guard let undo = window?.undoManager else { return }
-
-    undo.registerUndo(withTarget: self) { $0.restoreParents(before) }
-
-    guard !undo.isUndoing, !undo.isRedoing else { return }
-
-    undo.setActionName(String(localized: .sidebarNest))
+    registerUndo(named: String(localized: .sidebarNest)) { $0.restoreParents(before) }
   }
 
   /// Puts each session in its folder and pins it back when `isPinned`, since filing unpins. A folder deleted since goes back to none.
@@ -434,13 +417,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       }
     }
 
-    guard let undo = window?.undoManager else { return }
-
-    undo.registerUndo(withTarget: self) { $0.restoreFolders(before) }
-
-    guard !undo.isUndoing, !undo.isRedoing else { return }
-
-    undo.setActionName(String(localized: .menuConversationMoveToFolder))
+    registerUndo(named: String(localized: .menuConversationMoveToFolder)) { $0.restoreFolders(before) }
   }
 
   /// The sessions among `sessions` a folder can hold: this project's top-level conversations.
@@ -534,8 +511,12 @@ extension ProjectWindowController: NSMenuItemValidation {
     case #selector(toggleActivity(_:)):
       menuItem.title = String(localized: showsActivity ? .menuViewHideActivity : .menuViewShowActivity)
       return !isQuick
-    case #selector(toggleJumpBar(_:)): menuItem.title = String(localized: split.slot.viewerSplit.jumpBar.isHidden ? .menuViewShowJumpBar : .menuViewHideJumpBar)
-    case #selector(toggleHistoryBar(_:)): menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
+    case #selector(toggleJumpBar(_:)):
+      menuItem.title = String(localized: split.slot.viewerSplit.jumpBar.isHidden ? .menuViewShowJumpBar : .menuViewHideJumpBar)
+      return !isQuick
+    case #selector(toggleHistoryBar(_:)):
+      menuItem.title = String(localized: split.slot.viewerSplit.historyBar.isHidden ? .menuViewShowHistoryBar : .menuViewHideHistoryBar)
+      return !isQuick
     case #selector(openInNewWindow(_:)):
       let sessions = commandSessions(menuItem)
       menuItem.title = String(localized: sessions.count > 1 ? .menuConversationOpenInNewWindows : .menuConversationOpenInNewWindow)

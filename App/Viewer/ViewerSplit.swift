@@ -1,4 +1,5 @@
 import AppKit
+import TheseusRenderer
 
 /// The conversation with the right panel at its right, above the bottom panel. The panel shows the Viewer or the Activity list.
 final class ViewerSplit: NSSplitViewController {
@@ -24,13 +25,13 @@ final class ViewerSplit: NSSplitViewController {
     super.init(nibName: nil, bundle: nil)
     conversationItem.minimumThickness = Self.conversationMinimum
     conversationItem.canCollapseFromWindowResize = false
+    // Past the transcript's full column, a wider window goes to the panel. A divider drag can still go further.
+    conversationItem.automaticMaximumThickness = TranscriptStyle.columnWidth + TranscriptStyle.columnMargin * 2
     conversationItem.addTopAlignedAccessoryViewController(jumpBar)
     conversationItem.addTopAlignedAccessoryViewController(historyBar)
     viewerItem.addTopAlignedAccessoryViewController(panel.fileBar)
     viewerItem.minimumThickness = 480
     viewerItem.preferredThicknessFraction = 0.4
-    // Keeps its width as the window resizes, which goes to the conversation.
-    viewerItem.holdingPriority = .defaultLow + 20
     viewerItem.canCollapse = true
     viewerItem.canCollapseFromWindowResize = true
     viewerItem.isCollapsed = true

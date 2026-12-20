@@ -134,6 +134,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.filesDuplicate, #selector(FileSidebar.duplicateFiles(_:))),
       item(.filesMoveToTrash, #selector(FileSidebar.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
+      item(.artifactVouchAllow, #selector(Viewer.vouchForApp(_:))),
       item(.artifactMenuShowSource, #selector(Viewer.showAppSource(_:))),
       item(.artifactMenuRemove, #selector(Viewer.removeApp(_:))),
       .separator(),

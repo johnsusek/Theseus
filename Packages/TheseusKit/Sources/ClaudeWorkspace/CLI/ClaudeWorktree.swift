@@ -17,7 +17,7 @@ public struct ClaudeWorktree: Sendable, Hashable {
   }
 
   public static func list(in repository: URL) async throws -> [ClaudeWorktree] {
-    let output = try await runCommand(git, ["worktree", "list", "--porcelain"], in: repository)
+    let output = try await runCommand(gitExecutable, ["worktree", "list", "--porcelain"], in: repository)
 
     return output.components(separatedBy: "\n\n").compactMap { record in
       var fields: [String: String] = [:]
@@ -45,16 +45,14 @@ public struct ClaudeWorktree: Sendable, Hashable {
     guard path.resolvingSymlinksInPath().path == expected, !isInUse, let branch else { throw Kept(path: path) }
 
     // Commits on the branch that no other branch, tag or the main checkout's HEAD reaches.
-    let unique = try await runCommand(Self.git, ["rev-list", "refs/heads/\(branch)", "--not", "--single-worktree", "--exclude=refs/heads/\(branch)", "--all"], in: repository)
-    let status = try await runCommand(Self.git, ["status", "--porcelain", "--untracked-files=all", "--ignored", "--ignore-submodules=none"], in: path)
+    let unique = try await runCommand(gitExecutable, ["rev-list", "refs/heads/\(branch)", "--not", "--single-worktree", "--exclude=refs/heads/\(branch)", "--all"], in: repository)
+    let status = try await runCommand(gitExecutable, ["status", "--porcelain", "--untracked-files=all", "--ignored", "--ignore-submodules=none"], in: path)
     guard status.isEmpty, unique.isEmpty else { throw Kept(path: path) }
 
-    if lockReason != nil { _ = try await runCommand(Self.git, ["worktree", "unlock", path.path], in: repository) }
+    if lockReason != nil { _ = try await runCommand(gitExecutable, ["worktree", "unlock", path.path], in: repository) }
 
     // Keep Git's own cleanliness checks enabled at removal too.
-    _ = try await runCommand(Self.git, ["worktree", "remove", path.path], in: repository)
-    _ = try await runCommand(Self.git, ["branch", "-D", branch], in: repository)
+    _ = try await runCommand(gitExecutable, ["worktree", "remove", path.path], in: repository)
+    _ = try await runCommand(gitExecutable, ["branch", "-D", branch], in: repository)
   }
-
-  private static let git = URL(filePath: "/usr/bin/git")
 }

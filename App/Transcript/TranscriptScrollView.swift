@@ -18,7 +18,7 @@ final class TranscriptScrollView: NSScrollView {
   /// While the view scrolls itself to the end or to a kept place, which is not the reader scrolling.
   private var isPlacing = false
   private var clipSize = NSSize.zero
-  private var documentHeight = 0.0
+  private var clipTop = 0.0
   var onDocumentResize: () -> Void = {}
   var onApproachEdge: () -> Void = {}
   var onJumpToBottom: () -> Void = {}
@@ -38,6 +38,8 @@ final class TranscriptScrollView: NSScrollView {
     documentView = textView
     drawsBackground = false
     hasVerticalScroller = true
+    // A wheel notch moves a scroll view 10 points by default, half a line of the transcript's text. This is a web view's step.
+    verticalLineScroll = 40
     automaticallyAdjustsContentInsets = false
     autoresizingMask = [.width, .height]
     clip.postsBoundsChangedNotifications = true
@@ -52,6 +54,13 @@ final class TranscriptScrollView: NSScrollView {
 
     NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: clip)
     NotificationCenter.default.addObserver(self, selector: #selector(documentResized), name: NSView.frameDidChangeNotification, object: textView)
+
+    // The text view's own scroll back to its old viewport, after its frame changes, is not the reader scrolling.
+    textView.aroundResize = { [unowned self] change in
+      placing(change)
+
+      if isPinned { scrollToBottom() }
+    }
   }
 
   @available(*, unavailable)
@@ -71,9 +80,10 @@ final class TranscriptScrollView: NSScrollView {
     keepingReadingLine { super.setFrameSize(newSize) }
   }
 
-  // Closing Find leaves a caret in place of the selected match.
+  // The transcript sets the top inset for the bar. Closing Find leaves a caret in place of the selected match.
   override var isFindBarVisible: Bool {
     didSet {
+      superview?.needsLayout = true
       guard oldValue, !isFindBarVisible else { return }
 
       textView.setSelectedRange(NSRange(location: textView.selectedRange().location, length: 0))
@@ -122,12 +132,22 @@ final class TranscriptScrollView: NSScrollView {
 
     if case .line(let offset, let below) = position, let anchor = anchor(offset) { kept = (anchor, below) }
 
-    isPlacing = true
-    change()
-    isPlacing = false
-    guard let kept, let offset = find(kept.anchor) else { return }
+    placing(change)
+
+    guard let kept, let offset = find(kept.anchor) else {
+      if isPinned { followBottom() }
+      return
+    }
 
     showLine(at: offset, below: kept.below)
+  }
+
+  /// Runs a change with clip moves not counted as the reader scrolling. Nests, since a width change resizes the text view inside it.
+  private func placing(_ change: () -> Void) {
+    let wasPlacing = isPlacing
+    isPlacing = true
+    change()
+    isPlacing = wasPlacing
   }
 
   /// A click that changes the text holds the row in place.
@@ -229,10 +249,10 @@ final class TranscriptScrollView: NSScrollView {
   }
 
   private func scrollClip(to originY: CGFloat) {
-    isPlacing = true
-    clip.scroll(to: NSPoint(x: clip.bounds.minX, y: originY))
-    reflectScrolledClipView(clip)
-    isPlacing = false
+    placing {
+      clip.scroll(to: NSPoint(x: clip.bounds.minX, y: originY))
+      reflectScrolledClipView(clip)
+    }
   }
 
   /// TextKit 2 grows an estimated document as the end comes into view, after the viewport was laid out for the shorter one,
@@ -250,17 +270,20 @@ final class TranscriptScrollView: NSScrollView {
     if window != nil, isPinned { scrollToBottom() }
   }
 
-  /// A resize of the clip or the text keeps the pin, as does any move while out of the window; any other move of the clip is the reader scrolling, which sets it.
-  /// When TextKit 2 lays out text it had only estimated, the text view grows and AppKit holds the clip at its old point before
-  /// the frame observer can follow the end, which is not the reader scrolling up.
+  /// A resize of the clip keeps the pin, as does a move the view makes itself or any move while out of the window; any other
+  /// move of the clip is the reader scrolling, which sets it. The text view's resizes run inside `placing`, so a change in its
+  /// height is not read here: TextKit 2 changes it on most scrolls through text it had only estimated.
+  /// A move up always leaves the end, however short, or text growing under a slow scroll would pull it back each time.
   @objc private func clipChanged() {
-    if clip.bounds.size != clipSize || textView.frame.height != documentHeight {
+    let movedUp = clip.bounds.minY < clipTop - 0.5
+    clipTop = clip.bounds.minY
+
+    if clip.bounds.size != clipSize {
       clipSize = clip.bounds.size
-      documentHeight = textView.frame.height
 
       if isPinned { scrollToBottom() }
     } else if !isPlacing, window != nil {
-      isPinned = !hasLaterTurns && clip.isAtBottom
+      isPinned = !hasLaterTurns && clip.isAtBottom && !movedUp
 
       if !isPinned && isNearTop || hasLaterTurns && isNearBottom { onApproachEdge() }
     }

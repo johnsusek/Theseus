@@ -3,14 +3,15 @@ import ExtensionFoundation
 import ExtensionKit
 import Foundation
 import TheseusCore
+import TheseusStorage
 
 /// Theseus's connection to one runner of the pool, a sandboxed process that runs one artifact's code. It starts the process on first
 /// use, loads builds into it and says when it exits; ExtensionKit reports any exit, a crash or not, the same way. Everything the
-/// process sends is taken as coming from the artifact the pool gave it, whatever folder the message names.
+/// process sends is taken as coming from the artifact the pool gave it.
 @MainActor
 final class ExtensionRunner {
-  static let buildCache = URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Extensions", directoryHint: .isDirectory)
-  static let moduleCache = URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/ExtensionModules", directoryHint: .isDirectory)
+  static let buildCache = AppPaths.caches.appending(path: "Extensions", directoryHint: .isDirectory)
+  static let moduleCache = AppPaths.caches.appending(path: "ExtensionModules", directoryHint: .isDirectory)
 
   let slot: Int
   var bundleIdentifier: String { "net.johnsolo.Theseus.runner.\(slot)" }
@@ -24,7 +25,7 @@ final class ExtensionRunner {
   private var retired: RunnerProcessIdentity?
   private var starting: Task<Void, Error>?
   private var token: UUID?
-  private var containerFolder: String?
+  private var containerArtifact: String?
   private let host: RunnerHostCalls
 
   init(slot: Int, host: RunnerHostCalls) {
@@ -41,12 +42,12 @@ final class ExtensionRunner {
 
   /// Nothing is sent while the runner is not running; the next load carries the capabilities.
   func setCapabilities(folder: URL, capabilities: Set<AppCapability>) {
-    proxy?.setCapabilities(folder: folder.path, capabilities: capabilities.map(\.rawValue).sorted())
+    proxy?.setCapabilities(artifact: LocalArtifact.id(for: folder), capabilities: capabilities.map(\.rawValue).sorted())
   }
 
   /// Hands the artifact its data files. Nothing is sent while the runner is not running; the loader sends them again before a build
   /// loads in the next one.
-  func setFiles(folder: URL, files: Data) { proxy?.setFiles(folder: folder.path, files: files) }
+  func setFiles(folder: URL, files: Data) { proxy?.setFiles(artifact: LocalArtifact.id(for: folder), files: files) }
 
   /// Loads a build into the runner, starting the runner first when it is not running. The artifact's data files go first, so its
   /// first view reads them.
@@ -82,20 +83,21 @@ final class ExtensionRunner {
     }
 
     try FileManager.default.copyItem(at: dylib, to: staged)
-    let wipe = containerFolder != folder.path
+    let artifact = LocalArtifact.id(for: folder)
+    let wipe = containerArtifact != artifact
     // A failed or interrupted load can have already written into the container.
-    if wipe { containerFolder = nil }
+    if wipe { containerArtifact = nil }
 
     let capabilityNames = capabilities.map(\.rawValue).sorted()
     let data = try await reply(from: connection, within: .seconds(20)) { proxy, reply in
-      proxy.load(folder: folder.path, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilityNames, wipe: wipe, files: files, drafts: drafts, reply: reply)
+      proxy.load(artifact: artifact, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilityNames, wipe: wipe, files: files, drafts: drafts, reply: reply)
     }
     guard data.count <= RunnerContents.replyLimit else { throw ToolFailure("The app declared too many tabs or lists.") }
 
     let contents = try JSONDecoder().decode(RunnerContents.self, from: data)
     guard contents.isValid else { throw ToolFailure("The app declared invalid tabs or lists.") }
 
-    containerFolder = folder.path
+    containerArtifact = artifact
     return contents
   }
 
@@ -216,7 +218,8 @@ final class ExtensionRunner {
 
       // Establish the transport before reading its kernel-supplied PID. The probe carries no artifact data.
       if connection.processIdentifier <= 0 {
-        let proxy = connection.remoteObjectProxyWithErrorHandler { _ in } as? ExtensionRunnerProtocol
+        // XPC calls the handler on its own queue when the process dies during the probe, so it must not be main-actor isolated.
+        let proxy = connection.remoteObjectProxyWithErrorHandler { @Sendable _ in } as? ExtensionRunnerProtocol
         proxy?.probe(reply: {})
       }
 
@@ -378,7 +381,7 @@ private final class RunnerHost: NSObject, ExtensionRunnerHostProtocol {
   }
 
   func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    guard admit(name.utf8.count <= 255 && data.count <= RunnerLimits.file && (expected?.count ?? 0) <= RunnerLimits.file) else {
+    guard admit(name.utf8.count <= 255 && data.count <= ArtifactRoutes.fileLimit && (expected?.count ?? 0) <= ArtifactRoutes.fileLimit) else {
       return reply(nil, "The app exceeded its runner write limits.")
     }
 

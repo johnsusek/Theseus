@@ -1,6 +1,7 @@
 import ClaudeEngine
 import CryptoKit
 import Foundation
+import TheseusStorage
 
 /// What the CLI last reported about a project's skills, saved so a window with no process running still lists them.
 public struct SkillSnapshot: Codable, Equatable, Sendable {
@@ -33,7 +34,7 @@ public struct SkillSnapshot: Codable, Equatable, Sendable {
     self.commands = commands
   }
 
-  public static let folder = URL.applicationSupportDirectory.appending(path: "Theseus/Skills", directoryHint: .isDirectory)
+  public static let folder = AppPaths.support.appending(path: "Skills", directoryHint: .isDirectory)
 
   /// One file per project, named for a hash of its path so paths that differ only in punctuation keep separate files.
   public static func file(for project: URL, in folder: URL = folder) -> URL {
@@ -45,21 +46,19 @@ public struct SkillSnapshot: Codable, Equatable, Sendable {
     let url = file(for: project, in: folder)
 
     do {
-      return try JSONDecoder().decode(SkillSnapshot.self, from: Data(contentsOf: url))
-    } catch CocoaError.fileReadNoSuchFile {
-      return nil
+      return try StoreFile(url).read()
     } catch {
       log.error("Could not read the skills snapshot \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
       return nil
     }
   }
 
+  /// Replaces the snapshot whatever it held, readable or not, since the CLI reports it again on its next start.
   public func save(for project: URL, in folder: URL = folder) {
     let url = Self.file(for: project, in: folder)
 
     do {
-      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-      try JSONEncoder().encode(self).write(to: url, options: .atomic)
+      try StoreFile(url).write(self)
     } catch {
       log.error("Could not save the skills snapshot \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }

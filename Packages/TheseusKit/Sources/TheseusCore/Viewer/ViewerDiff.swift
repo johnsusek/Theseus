@@ -1,5 +1,5 @@
+import ClaudeWorkspace
 import Foundation
-import Subprocess
 
 /// How a line of a file differs from its last commit.
 public enum LineChange: Sendable {
@@ -8,16 +8,13 @@ public enum LineChange: Sendable {
 
 /// The file's text at HEAD, empty for an untracked file, nil outside a repository or for an ignored file.
 public func committedText(of url: URL) async -> String? {
-  let git = ["-C", url.deletingLastPathComponent().path]
+  let folder = url.deletingLastPathComponent()
   let name = url.lastPathComponent
 
   do {
-    let shown = try await run(.path("/usr/bin/git"), arguments: Arguments(git + ["--no-optional-locks", "show", "HEAD:./\(name)"]), output: .string(limit: 1 << 22), error: .discarded)
-    if shown.terminationStatus.isSuccess { return shown.standardOutput }
+    if let shown = try await git(["--no-optional-locks", "show", "HEAD:./\(name)"], in: folder, limit: 1 << 22) { return shown }
 
-    let untracked = try await run(.path("/usr/bin/git"), arguments: Arguments(git + ["ls-files", "--others", "--exclude-standard", "--", name]), output: .string(limit: 1 << 16), error: .discarded)
-    guard untracked.terminationStatus.isSuccess, !untracked.standardOutput.isEmpty else { return nil }
-
+    guard let untracked = try await git(["ls-files", "--others", "--exclude-standard", "--", name], in: folder, limit: 1 << 16), !untracked.isEmpty else { return nil }
     return ""
   } catch {
     log.error("git could not read \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")

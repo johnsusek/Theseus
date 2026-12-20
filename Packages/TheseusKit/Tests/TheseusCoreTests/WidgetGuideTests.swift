@@ -5,7 +5,7 @@ import TheseusCore
 @MainActor
 @Suite struct WidgetGuideTests {
   @Test func guideHasASectionForEveryModuleTheSchemaOffers() throws {
-    let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../App/Widget/widget-guide.md")
+    let url = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../App/Widget/widget-guide.md")
     let guide = WidgetGuide(try String(contentsOf: url, encoding: .utf8))
 
     #expect(guide.core.hasPrefix("# Widgets in Theseus"))

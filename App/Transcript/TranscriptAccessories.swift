@@ -13,8 +13,7 @@ private func symbolButton(_ symbol: String, label: String, target: AnyObject, ac
 /// Copies a button's text, and shows a checkmark on it for a moment.
 @MainActor
 private func copyShowingCheck(_ text: String, from button: NSButton) {
-  NSPasteboard.general.clearContents()
-  NSPasteboard.general.setString(text, forType: .string)
+  copyToPasteboard(text)
 
   let image = button.image
   button.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: String(localized: .transcriptCopied))

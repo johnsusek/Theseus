@@ -35,6 +35,8 @@ final class PanelOutput: NSView {
   private var displayedLog: LogSelection?
   private var shownStamp: LogStamp?
   private var readingLog: Task<Void, Never>?
+  /// Set by the reader scrolling to the end and cleared by scrolling up, so a rewrap that moves the text keeps it.
+  private var followsEnd = true
 
   var terminalHasFocus: Bool { terminal.map { ($0.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true } ?? false }
 
@@ -61,10 +63,19 @@ final class PanelOutput: NSView {
       scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
       scroll.trailingAnchor.constraint(equalTo: trailingAnchor)
     ])
+    NotificationCenter.default.addObserver(self, selector: #selector(readerScrolled), name: NSScrollView.didLiveScrollNotification, object: scroll)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("PanelOutput is built in code") }
+
+  @objc private func readerScrolled() { followsEnd = scroll.contentView.bounds.maxY >= text.frame.maxY - 4 }
+
+  override func layout() {
+    super.layout()
+
+    if followsEnd, !scroll.isHidden { text.scrollToEndOfDocument(nil) }
+  }
 
   override func draw(_ dirtyRect: NSRect) {
     guard let terminal else { return }
@@ -140,7 +151,7 @@ final class PanelOutput: NSView {
     let isNewLog = selection != displayedLog
     guard isNewLog || text.string != output else { return }
 
-    let followsEnd = isNewLog || scroll.contentView.bounds.maxY >= text.frame.maxY - 4
+    if isNewLog { followsEnd = true }
 
     displayedLog = selection
     text.string = output

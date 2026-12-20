@@ -28,9 +28,9 @@ public final class ArtifactBox {
   public init(_ type: any Artifact.Type) { self.type = type }
 }
 
-/// A value kept in a JSON file at the top of the artifact's folder, such as `notes.json`. Setting it writes the file, and an edit to the
-/// file from outside, by Claude or anyone, updates every view that reads it. A missing file, or one that does not decode as `Value`,
-/// reads as the initial value.
+/// A value kept in a JSON file in the `data` subfolder of the artifact's folder, such as `data/notes.json`. Setting it writes the file,
+/// making `data` if needed, and an edit to the file from outside, by Claude or anyone, updates every view that reads it. A missing file,
+/// or one that does not decode as `Value`, reads as the initial value.
 @MainActor @propertyWrapper
 public struct ArtifactFile<Value: Codable>: DynamicProperty {
   @Environment(\.theseus) private var theseus
@@ -57,8 +57,8 @@ public struct ArtifactFile<Value: Codable>: DynamicProperty {
   }
 }
 
-/// The text of a markdown file at the top of the artifact's folder, such as `notes.md`. It works like `ArtifactFile`: setting it writes
-/// the file, and an edit to the file from outside updates every view that reads it. A missing file reads as empty text.
+/// The text of a markdown file in the `data` subfolder of the artifact's folder, such as `data/notes.md`. It works like `ArtifactFile`:
+/// setting it writes the file, and an edit to the file from outside updates every view that reads it. A missing file reads as empty text.
 @MainActor @propertyWrapper
 public struct ArtifactText: DynamicProperty {
   @Environment(\.theseus) private var theseus

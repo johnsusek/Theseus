@@ -1,28 +1,26 @@
 import Foundation
 
-enum RunnerLimits { static let file = 1 << 20 }
-
 /// What Theseus asks of its extension runner over the connection to the runner's process.
 @objc(ExtensionRunnerProtocol)
 protocol ExtensionRunnerProtocol {
   /// Establishes the XPC transport without sharing artifact data.
   func probe(reply: @escaping @Sendable () -> Void)
-  /// Loads a build of the artifact in `folder` and makes its `Main()`, with the capabilities it was granted. Replies with a JSON
+  /// Loads a build of `artifact`, the artifact's id, and makes its `Main()`, with the capabilities it was granted. Replies with a JSON
   /// `RunnerContents`, or why it failed. `drafts` are the unsaved edits the artifact's previous process handed back, which a fresh
   /// process takes on its first load.
-  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+  func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// Hands a native artifact its data files, an encoded RunnerFiles snapshot, whenever one changes on disk.
-  func setFiles(folder: String, files: Data)
+  func setFiles(artifact: String, files: Data)
   /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
   func setWindow(id: String, snapshot: Data?)
   /// Replaces the capabilities of an artifact the runner already loaded, as when the user approves a changed manifest.
-  func setCapabilities(folder: String, capabilities: [String])
+  func setCapabilities(artifact: String, capabilities: [String])
   /// Runs a JSON `RunnerAction` of Claude's tools on a scene. Replies with a JSON `RunnerAnswer`, or why it failed.
   func act(scene: String, action: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
 }
 
 /// What the runner tells Theseus over the same connection. Each runner holds one artifact, and Theseus knows which, so no call names
-/// a folder.
+/// an artifact.
 @objc(ExtensionRunnerHostProtocol)
 protocol ExtensionRunnerHostProtocol {
   func log(line: String)
@@ -140,20 +138,20 @@ struct RunnerAnswer: Codable, Sendable {
   var height: Double = 0
 }
 
-/// The runner's scene for one Viewer tab or sidebar list. Its id carries the folder, surface, item, window and page, so the runner shows the
-/// right view, with that window's context, with no message.
+/// The runner's scene for one Viewer tab or sidebar list. Its id carries the artifact's id, surface, item, window and page, so the runner
+/// shows the right view, with that window's context, with no message.
 struct RunnerScene: Equatable, Sendable {
   enum Surface: String, Sendable { case tab, list }
 
-  var folder: String
+  var artifact: String
   var surface: Surface
   /// The tab's or list's id.
   var item: String
   var window: String
   var page: String
 
-  init(folder: String, surface: Surface, item: String, window: String, page: String) {
-    self.folder = folder
+  init(artifact: String, surface: Surface, item: String, window: String, page: String) {
+    self.artifact = artifact
     self.surface = surface
     self.item = item
     self.window = window
@@ -172,16 +170,16 @@ struct RunnerScene: Equatable, Sendable {
 
     guard parts.count == 5, let surface = Surface(rawValue: parts[1]) else { return nil }
 
-    folder = parts[0]
+    artifact = parts[0]
     self.surface = surface
     item = parts[2]
     window = parts[3]
     page = parts[4]
   }
 
-  /// Folder, surface, item, window and page as a JSON array, which encoding strings cannot fail to make.
+  /// Artifact, surface, item, window and page as a JSON array, which encoding strings cannot fail to make.
   var id: String {
-    let quoted = [folder, surface.rawValue, item, window, page].map { part in "\"" + part.unicodeScalars.map { $0 == "\"" || $0 == "\\" || $0.value < 0x20 ? String(format: "\\u%04x", $0.value) : String($0) }.joined() + "\"" }
+    let quoted = [artifact, surface.rawValue, item, window, page].map { part in "\"" + part.unicodeScalars.map { $0 == "\"" || $0 == "\\" || $0.value < 0x20 ? String(format: "\\u%04x", $0.value) : String($0) }.joined() + "\"" }
 
     return "[\(quoted.joined(separator: ","))]"
   }

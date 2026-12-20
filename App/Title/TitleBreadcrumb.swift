@@ -3,8 +3,8 @@ import AppKit
 /// The window's place, a toolbar item: the project's folder icon and name, a chevron, then the conversation on screen. Each
 /// half pulls down its menu and stays lit while the menu is open. The optional Project and Session items are breadcrumbs that show one half.
 final class TitleBreadcrumb: NSView {
-  let project = BreadcrumbSegment(action: #selector(ProjectWindowController.switchProject(_:)))
-  let session = BreadcrumbSegment(action: #selector(ProjectWindowController.switchSession(_:)))
+  let project = BreadcrumbSegment()
+  let session = BreadcrumbSegment()
 
   init(project showsProject: Bool = true, session showsSession: Bool = true) {
     super.init(frame: .zero)
@@ -42,13 +42,13 @@ final class TitleBreadcrumb: NSView {
   }
 }
 
-/// One half of the breadcrumb: an optional icon and a name on a button whose bezel shows on hover, and stays while `isOpen`.
+/// One half of the breadcrumb: an optional icon and a name on a button whose bezel shows on hover, and stays while its menu is open.
+/// A click opens a menu of the items `fill` gives, with the shown one over the icon.
 final class BreadcrumbSegment: NSButton {
-  var isOpen = false {
-    didSet { showsBorderOnlyWhileMouseInside = !isOpen }
-  }
+  var fill: () -> (items: [NSMenuItem], shown: NSMenuItem?) = { ([], nil) }
+  private let choices = NSMenu()
 
-  init(action: Selector) {
+  init() {
     super.init(frame: .zero)
     title = ""
     bezelStyle = .accessoryBarAction
@@ -57,7 +57,6 @@ final class BreadcrumbSegment: NSButton {
     imageHugsTitle = true
     font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
     lineBreakMode = .byTruncatingTail
-    self.action = action
   }
 
   @available(*, unavailable)
@@ -67,7 +66,19 @@ final class BreadcrumbSegment: NSButton {
   override func mouseDown(with event: NSEvent) {
     guard isEnabled else { return }
 
-    sendAction(action, to: target)
+    open()
+  }
+
+  override func performClick(_ sender: Any?) { open() }
+
+  private func open() {
+    let (items, shown) = fill()
+    choices.items = items
+    // The menu's item starts about 11 points left of its icon and is about 22 points tall.
+    let top = isFlipped ? bounds.midY - 11 : bounds.midY + 11
+    showsBorderOnlyWhileMouseInside = false
+    choices.popUp(positioning: shown, at: NSPoint(x: -11, y: top), in: self)
+    showsBorderOnlyWhileMouseInside = true
   }
 
   func show(_ name: String, icon image: NSImage?) {

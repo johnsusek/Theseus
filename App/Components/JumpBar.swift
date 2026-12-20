@@ -2,37 +2,14 @@ import AppKit
 
 /// An Xcode-style jump bar: a row of `JumpBarSegment`s whose menus fill as they open. `ConversationJumpBar` and `FileJumpBar` build
 /// on it.
-class JumpBar: NSSplitViewItemAccessoryViewController {
-  private let row = NSStackView()
+class JumpBar: AccessoryBar {
   private(set) var segments: [JumpBarSegment] = []
   /// The items of the menu of the segment at an index, and the one to open over the segment.
   var fill: (_ index: Int) -> (items: [NSMenuItem], shown: NSMenuItem?) = { _ in ([], nil) }
 
-  override init(nibName: NSNib.Name?, bundle: Bundle?) {
-    super.init(nibName: nibName, bundle: bundle)
-    // The standard insets add a gap above the bar, so its label sits low.
-    automaticallyAppliesContentInsets = false
-
-    // Soft, so the toolbar's fade runs on through the bar instead of stopping at its edge.
-    if #available(macOS 26.1, *) { preferredScrollEdgeEffectStyle = .soft }
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("JumpBar is built in code") }
-
   override func loadView() {
+    super.loadView()
     row.spacing = 0
-    row.translatesAutoresizingMaskIntoConstraints = false
-    let bar = NSView()
-    bar.addSubview(row)
-
-    NSLayoutConstraint.activate([
-      bar.heightAnchor.constraint(equalToConstant: 28),
-      row.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 4),
-      row.trailingAnchor.constraint(lessThanOrEqualTo: bar.trailingAnchor, constant: -8),
-      row.centerYAnchor.constraint(equalTo: bar.centerYAnchor)
-    ])
-    view = bar
   }
 
   /// Shows one segment per item, labeled with its title and image.

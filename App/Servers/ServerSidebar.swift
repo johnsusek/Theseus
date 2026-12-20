@@ -186,10 +186,7 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   }
 
   @objc private func copyAddress() {
-    guard let address = targetItem?.row.address else { return }
-
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(address, forType: .string)
+    if let address = targetItem?.row.address { copyToPasteboard(address) }
   }
 
   @objc private func showClickedLog() {

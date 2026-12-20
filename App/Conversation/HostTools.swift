@@ -95,37 +95,30 @@ enum HostTools {
         conversation.showInViewer(.file(url))
         return "Shown \(url.path) in the Viewer."
       },
-      tool("show_artifact", "Shows a folder as an artifact, giving it an artifact.json naming it, either as a web page from its index.html or, with Swift files and no index.html, as a native SwiftUI artifact built and run in a sandbox and opened at its first Viewer tab or else its first sidebar list, and replies with its tabs and lists or the compiler's errors.", path) { [weak app] call, session in
+      tool("show_artifact", "Shows a folder as an artifact, giving it an artifact.json naming it, either as a web page from its index.html or, with Swift files and no index.html, as a native SwiftUI artifact built and run in a sandbox and opened at its first Viewer tab or else its first sidebar list, and replies with its tabs and lists or the compiler's errors; a native artifact the user has not approved and let Claude control opens on its approval page instead.", path) { [weak app] call, session in
         let folder = try existingFile(call, session)
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
         let loader = app.extensionLoader
-
-        if loader.isShared(folder) {
-          throw ToolFailure("App \(LocalArtifact.id(for: folder)) is opened by the user.")
-        }
-
         let artifact = try app.localArtifacts.open(folder)
 
         guard artifact.isNative else {
+          guard try AppSource.read(appFolder: artifact.folder) == nil else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
+
           conversation.showInViewer(.page(artifact.url.absoluteString))
           return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
         }
 
-        let grants = artifact.manifest.grants
-
-        if !grants.capabilities.isEmpty || !grants.unknown.isEmpty {
-          try loader.recordLocalOrigin(artifact.folder)
-
-          if loader.approval(of: artifact.folder) == .unapproved {
-            conversation.viewer.show(MountAddress(artifact: artifact.id), title: artifact.manifest.name)
-            return "App \(artifact.id) is open to its approval page. The user can review its capabilities there."
-          }
-        } else {
-          try loader.trust(artifact.folder)
+        // Nothing of a folder the user has not vouched for reaches the reply: no name, titles or compiler output.
+        if loader.approval(of: artifact.folder) == .unapproved {
+          conversation.viewer.show(MountAddress(artifact: artifact.id), title: artifact.manifest.name)
+          return "App \(artifact.id) waits for the user on its approval page."
         }
 
+        guard loader.isVouched(artifact.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
+
         let (loaded, errors) = try await conversation.showNative(artifact.folder)
+        guard loader.isVouched(loaded.folder) else { throw ToolFailure("App \(artifact.id) is opened by the user.") }
         guard let contents = loaded.contents else { throw ToolFailure("The artifact did not load.") }
 
         let tabLines = contents.tabs.map { tab in
@@ -144,7 +137,7 @@ enum HostTools {
 
         return HostToolResult("\(failed)Showing \(loaded.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It declares no tab or list." : "It declares:\n" + lines.joined(separator: "\n")))
       },
-      tool("send_to_app", "Turns files and text into a native artifact's data through a separate Claude turn and reports the changes.", ["app": ["type": "string", "description": "The app's folder, absolute or relative to the working directory; the native artifact selected in the Viewer when left out."], "files": ["type": "array", "items": ["type": "string"], "description": "Text files to send, absolute or relative to the working directory, at most 1 MB each."], "text": ["type": "string", "description": "Text to send, such as part of the conversation."], "instruction": ["type": "string", "description": "What to do with what is sent, such as \"add these recipes\"."]], optional: ["app", "files", "text"], asksPermission: true) { [weak app] call, session in
+      tool("send_to_app", "Turns files and text into a native artifact's data files, in its data folder, through a separate Claude turn and reports the changes.", ["app": ["type": "string", "description": "The app's folder, absolute or relative to the working directory; the native artifact selected in the Viewer when left out."], "files": ["type": "array", "items": ["type": "string"], "description": "Text files to send, absolute or relative to the working directory, at most 1 MB each."], "text": ["type": "string", "description": "Text to send, such as part of the conversation."], "instruction": ["type": "string", "description": "What to do with what is sent, such as \"add these recipes\"."]], optional: ["app", "files", "text"], asksPermission: true) { [weak app] call, session in
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
         let instruction = try call.string("instruction")
@@ -155,12 +148,12 @@ enum HostTools {
 
         do {
           return HostToolResult(try await loader.send(files: files, text: call.arguments["text"]?.string ?? "", instruction: instruction, to: folder, in: conversation.host))
-        } catch where loader.isShared(folder) {
+        } catch where !loader.isVouched(folder) {
           log.error("Send to app failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not send data to app \(LocalArtifact.id(for: folder)).")
         }
       },
-      tool("edit_app", "Changes a native artifact's code as the instruction says, through a separate Claude run that can read and write only the app's folder, and replies once the app has rebuilt.", ["app": ["type": "string", "description": "The app's folder, absolute or relative to the working directory; the native artifact selected in the Viewer when left out."], "instruction": ["type": "string", "description": "The change to make, such as \"add a toolbar with a search field\"."]], optional: ["app"]) { [weak app] call, session in
+      tool("edit_app", "Changes a native artifact's code as the instruction says, through a separate Claude run that can read and write only the app's folder, and replies once the app has rebuilt.", ["app": ["type": "string", "description": "The app's folder, absolute or relative to the working directory; the native artifact selected in the Viewer when left out."], "instruction": ["type": "string", "description": "The change to make, such as \"add a toolbar with a search field\"."]], optional: ["app"], asksPermission: true) { [weak app] call, session in
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
         let folder = try appFolder(call, session, conversation)
@@ -169,7 +162,7 @@ enum HostTools {
 
         do {
           return HostToolResult(try await loader.edit(folder, instruction: instruction, in: conversation.host))
-        } catch where loader.isShared(folder) {
+        } catch where !loader.isVouched(folder) {
           log.error("Editing app failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not edit app \(LocalArtifact.id(for: folder)).")
         }
@@ -183,7 +176,7 @@ enum HostTools {
         if item.kind == .file { return "The Viewer is \(state), showing the file \(item.address)." }
 
         if let mount = MountAddress(item.address), let loader = app?.extensionLoader,
-           let folder = loader.folder(for: mount), loader.isShared(folder) {
+           let folder = loader.folder(for: mount), !loader.isVouched(folder) {
           return HostToolResult("The Viewer is \(state), showing app \(mount.artifact).")
         }
 

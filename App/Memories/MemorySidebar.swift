@@ -158,7 +158,8 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
       do {
         // The engine's typed context usage leaves out the files, so this reads the reply itself.
         let files = try await session.engine.request("get_context_usage")["memoryFiles"]?.array ?? []
-        rows = files.compactMap { $0["path"]?.string }.map { path in
+        // The reply names every place the CLI looks, whether or not a file is there.
+        rows = files.compactMap { $0["path"]?.string }.filter { FileManager.default.fileExists(atPath: $0) }.map { path in
           let title = path.hasPrefix(project.path + "/") ? String(path.dropFirst(project.path.count + 1)) : (path as NSString).abbreviatingWithTildeInPath
           return InstructionRow(title, file: URL(filePath: path))
         }

@@ -242,6 +242,23 @@ import Testing
     #expect(copied == ["README.md", "Views/Row.swift", "artifact.json", "items.json", "Main.swift"].sorted())
   }
 
+  @Test func hiddenFilesAndFoldersAreLeftOut() throws {
+    let root = try archive()
+    let app = root.appending(path: "apps/pantry")
+    let destination = root.appending(path: "out", directoryHint: .isDirectory)
+    defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }
+
+    try manager.createDirectory(at: app.appending(path: ".claude"), withIntermediateDirectories: true)
+    try Data("{}".utf8).write(to: app.appending(path: ".claude/settings.json"))
+    try Data("{}".utf8).write(to: app.appending(path: ".mcp.json"))
+    try Data("struct Hidden {}".utf8).write(to: app.appending(path: ".hidden.swift"))
+
+    try AppImport.copy(from: root, path: "apps/pantry", to: destination)
+
+    let copied = manager.enumerator(atPath: destination.path)?.allObjects.compactMap { $0 as? String }.filter { !$0.hasSuffix("Views") }.sorted()
+    #expect(copied == ["README.md", "Views/Row.swift", "artifact.json", "items.json", "Main.swift"].sorted())
+  }
+
   @Test func rejectsInvalidManifest() throws {
     let root = try archive()
     defer { #expect(throws: Never.self) { try manager.removeItem(at: root) } }

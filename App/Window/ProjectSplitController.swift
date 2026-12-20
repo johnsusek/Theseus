@@ -29,7 +29,8 @@ final class ProjectSplitController: NSSplitViewController {
 
     if let sidebarItem {
       sidebarItem.canCollapseFromWindowResize = false
-      sidebarItem.allowsFullHeightLayout = false
+      // The toolbar's separator tracking the sidebar lays it out under the toolbar either way; saying so gives it the toolbar's top inset.
+      sidebarItem.allowsFullHeightLayout = true
       sidebarItem.automaticallyAdjustsSafeAreaInsets = false
       content.automaticallyAdjustsSafeAreaInsets = false
       addSplitViewItem(sidebarItem)

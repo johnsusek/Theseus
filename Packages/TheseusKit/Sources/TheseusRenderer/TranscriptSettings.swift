@@ -8,9 +8,10 @@ public final class TranscriptSettings {
   public static let defaultSize = 15.0
   private static let key = "TranscriptFontSize"
   private static let imageSizeKey = "ActivityImageSize"
-  /// The longest side of an Activity panel image at each step of View > Image Size, each about 1.4 times the last.
-  static let tileSides: [CGFloat] = [64, 90, 128, 180, 256, 360]
-  public static let imageSizes = 0...(tileSides.count - 1)
+  /// The longest side of an Activity panel image at each step of View > Image Size, each about 1.4 times the last. One more step
+  /// past these fills the panel's width.
+  static let tileSides: [CGFloat] = [64, 90, 128, 180, 256]
+  public static let imageSizes = 0...tileSides.count
   public static let defaultImageSize = 2
   private static let sizes = 11.0...24.0
   /// A line's height as a multiple of the font size, as CSS's line-height.

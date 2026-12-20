@@ -11,39 +11,39 @@ final class Runner {
   static let shared = Runner()
 
   private(set) var extensions: [String: RunningExtension] = [:]
-  /// Each extension's context in each window, by folder then window id. Contexts last across builds.
+  /// Each extension's context in each window, by artifact id then window id. Contexts last across builds.
   @ObservationIgnored private var contexts: [String: [String: TheseusContext]] = [:]
-  /// Each extension's data files, by folder, which arrive before its first build loads.
+  /// Each extension's data files, by artifact id, which arrive before its first build loads.
   @ObservationIgnored private var files: [String: ExtensionData] = [:]
   /// The windows Theseus has sent, by id.
   @ObservationIgnored private var windows: [String: ExtensionWindow] = [:]
-  /// The capabilities Theseus granted each artifact with its newest build, by folder.
+  /// The capabilities Theseus granted each artifact with its newest build, by artifact id.
   @ObservationIgnored private var grants: [String: Set<String>] = [:]
   /// The connection from Theseus, which takes what extensions log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
-  @ObservationIgnored private var containerFolder: String?
+  @ObservationIgnored private var containerArtifact: String?
 
-  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
-    guard containerFolder == nil || containerFolder == folder else { throw RunnerFailure(description: "The runner already runs another artifact.") }
+  func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
+    guard containerArtifact == nil || containerArtifact == artifact else { throw RunnerFailure(description: "The runner already runs another artifact.") }
     // Two loads waiting on one runner start can arrive in either order.
-    guard generation >= extensions[folder]?.generation ?? 0 else { throw RunnerFailure(description: "A newer build is already loaded.") }
+    guard generation >= extensions[artifact]?.generation ?? 0 else { throw RunnerFailure(description: "A newer build is already loaded.") }
 
-    let fresh = containerFolder == nil
+    let fresh = containerArtifact == nil
 
     if fresh {
       if wipe { try Container.empty() }
 
-      containerFolder = folder
+      containerArtifact = artifact
     }
 
-    try setFiles(files, for: folder)
+    try setFiles(files, for: artifact)
 
     // Later loads in this process already hold the edits these drafts mirror.
     if fresh, let drafts, !drafts.isEmpty {
       do {
-        try data(for: folder).restore(drafts)
+        try data(for: artifact).restore(drafts)
       } catch {
-        ContextHost(folder: folder, window: nil).log("Unsaved edits from the last run could not be restored: \(error)")
+        ContextHost(artifact: artifact, window: nil).log("Unsaved edits from the last run could not be restored: \(error)")
       }
     }
 
@@ -62,31 +62,31 @@ final class Runner {
     )
     guard contents.isValid else { throw RunnerFailure(description: "The app declared invalid tabs or lists.") }
 
-    stopTasks(folder)
-    data(for: folder).resetDecoders()
-    setCapabilities(capabilities, for: folder)
-    extensions[folder] = RunningExtension(tabs: tabs, lists: lists, generation: generation)
+    stopTasks(artifact)
+    data(for: artifact).resetDecoders()
+    setCapabilities(capabilities, for: artifact)
+    extensions[artifact] = RunningExtension(tabs: tabs, lists: lists, generation: generation)
     return contents
   }
 
   /// The artifact's context in a window, made on first use.
-  func context(for folder: String, window id: String) -> TheseusContext {
-    if let context = contexts[folder]?[id] { return context }
+  func context(for artifact: String, window id: String) -> TheseusContext {
+    if let context = contexts[artifact]?[id] { return context }
 
-    let context = TheseusContext(host: ContextHost(folder: folder, window: id), data: data(for: folder), window: window(id))
+    let context = TheseusContext(host: ContextHost(artifact: artifact, window: id), data: data(for: artifact), window: window(id))
 
-    context.capabilities = grants[folder, default: []]
+    context.capabilities = grants[artifact, default: []]
 
-    contexts[folder, default: [:]][id] = context
+    contexts[artifact, default: [:]][id] = context
     return context
   }
 
-  func data(for folder: String) -> ExtensionData {
-    if let data = files[folder] { return data }
+  func data(for artifact: String) -> ExtensionData {
+    if let data = files[artifact] { return data }
 
-    let data = ExtensionData(host: ContextHost(folder: folder, window: nil))
+    let data = ExtensionData(host: ContextHost(artifact: artifact, window: nil))
 
-    files[folder] = data
+    files[artifact] = data
     return data
   }
 
@@ -99,9 +99,9 @@ final class Runner {
     return window
   }
 
-  func setFiles(_ encoded: Data, for folder: String) throws {
+  func setFiles(_ encoded: Data, for artifact: String) throws {
     let snapshot = try JSONDecoder().decode(RunnerFiles.self, from: encoded)
-    data(for: folder).setFiles(snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure, revision: snapshot.revision)
+    data(for: artifact).setFiles(snapshot.files, failures: snapshot.failures, listingFailure: snapshot.listingFailure, revision: snapshot.revision)
   }
 
   /// Takes a window's new state, or with nil, ends its event streams and tasks and forgets it.
@@ -109,8 +109,8 @@ final class Runner {
     guard let snapshot else {
       windows.removeValue(forKey: id)?.close()
 
-      for folder in contexts.keys {
-        contexts[folder]?.removeValue(forKey: id)?.cancelTasks()
+      for artifact in contexts.keys {
+        contexts[artifact]?.removeValue(forKey: id)?.cancelTasks()
       }
 
       return
@@ -119,14 +119,14 @@ final class Runner {
     window(id).update(snapshot)
   }
 
-  private func stopTasks(_ folder: String) {
-    for context in contexts[folder, default: [:]].values { context.cancelTasks() }
+  private func stopTasks(_ artifact: String) {
+    for context in contexts[artifact, default: [:]].values { context.cancelTasks() }
   }
 
-  func setCapabilities(_ capabilities: Set<String>, for folder: String) {
-    grants[folder] = capabilities
+  func setCapabilities(_ capabilities: Set<String>, for artifact: String) {
+    grants[artifact] = capabilities
 
-    for context in contexts[folder, default: [:]].values { context.capabilities = capabilities }
+    for context in contexts[artifact, default: [:]].values { context.capabilities = capabilities }
   }
 
   /// The Mach-O UUID of the image holding `symbol`.
@@ -173,11 +173,11 @@ struct RunnerFailure: LocalizedError, CustomStringConvertible {
 /// Sends what an extension logs, writes and asks for to Theseus. Data files have no window, so their host has none.
 @MainActor
 final class ContextHost: ExtensionHost {
-  private let folder: String
+  private let artifact: String
   private let window: String?
 
-  init(folder: String, window: String?) {
-    self.folder = folder
+  init(artifact: String, window: String?) {
+    self.artifact = artifact
     self.window = window
   }
 
@@ -193,7 +193,7 @@ final class ContextHost: ExtensionHost {
 
     if let encoded {
       let change = try JSONDecoder().decode(RunnerFileChange.self, from: encoded)
-      Runner.shared.data(for: folder).setFile(change.name, data: change.data, failure: change.failure, revision: change.revision)
+      Runner.shared.data(for: artifact).setFile(change.name, data: change.data, failure: change.failure, revision: change.revision)
     }
 
     if let failure { throw RunnerFailure(description: failure) }
@@ -227,10 +227,10 @@ final class ContextHost: ExtensionHost {
 final class RunnerService: NSObject, ExtensionRunnerProtocol {
   func probe(reply: @escaping @Sendable () -> Void) { reply() }
 
-  func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
+  func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
     Task { @MainActor in
       do {
-        reply(try JSONEncoder().encode(Runner.shared.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: Set(capabilities), wipe: wipe, files: files, drafts: drafts)), nil)
+        reply(try JSONEncoder().encode(Runner.shared.load(artifact: artifact, dylib: dylib, symbol: symbol, generation: generation, capabilities: Set(capabilities), wipe: wipe, files: files, drafts: drafts)), nil)
       } catch {
         reply(nil, String(describing: error))
       }
@@ -249,12 +249,12 @@ final class RunnerService: NSObject, ExtensionRunnerProtocol {
     }
   }
 
-  func setFiles(folder: String, files: Data) {
+  func setFiles(artifact: String, files: Data) {
     Task { @MainActor in
       do {
-        try Runner.shared.setFiles(files, for: folder)
+        try Runner.shared.setFiles(files, for: artifact)
       } catch {
-        ContextHost(folder: folder, window: nil).log("Theseus sent data files that do not decode: \(error)")
+        ContextHost(artifact: artifact, window: nil).log("Theseus sent data files that do not decode: \(error)")
       }
     }
   }
@@ -269,7 +269,7 @@ final class RunnerService: NSObject, ExtensionRunnerProtocol {
     }
   }
 
-  func setCapabilities(folder: String, capabilities: [String]) {
-    Task { @MainActor in Runner.shared.setCapabilities(Set(capabilities), for: folder) }
+  func setCapabilities(artifact: String, capabilities: [String]) {
+    Task { @MainActor in Runner.shared.setCapabilities(Set(capabilities), for: artifact) }
   }
 }

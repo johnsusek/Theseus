@@ -649,7 +649,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   @objc func stopSession(_ sender: Any?) {
     guard let live = session?.live else { return }
 
-    interrupt(live) { [weak self] error in self?.report(error, as: String(localized: .conversationStopFailed)) }
+    Task { [weak self] in
+      do {
+        try await live.interrupt()
+      } catch {
+        self?.report(error, as: String(localized: .conversationStopFailed))
+      }
+    }
   }
 
   /// Conversation > Allow and Deny answer the oldest permission request, as its card's buttons would.

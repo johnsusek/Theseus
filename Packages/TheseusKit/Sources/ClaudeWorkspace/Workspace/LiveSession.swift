@@ -52,6 +52,8 @@ public final class LiveSession {
   /// Writes the session's settings and turn end to the workspace's records.
   @ObservationIgnored private let saveRecord: @MainActor (Session) throws -> Void
   @ObservationIgnored var onExit: @MainActor (Session) -> Void = { _ in }
+  /// Called with each file a Write, Edit, MultiEdit or NotebookEdit call of this session or its subagents saved.
+  @ObservationIgnored var onFileWritten: @MainActor (URL) -> Void = { _ in }
   /// Takes the account's plan usage, which every session shares.
   @ObservationIgnored private let onPlanUsage: @MainActor (PlanUsage) -> Void
   /// Counts `get_settings` reads, so a reply that a newer read has overtaken is dropped.
@@ -293,6 +295,15 @@ public final class LiveSession {
       session?.transcript.apply(message)
       taskList.apply(message)
       applyStreaming(message)
+
+      if case .user(let user) = message.kind, let session {
+        for case .toolResult(let id, _, false) in user.content {
+          guard let call = session.transcript.toolCall(id), ["Write", "Edit", "MultiEdit", "NotebookEdit"].contains(call.name),
+                let path = (call.input["file_path"] ?? call.input["notebook_path"])?.string else { continue }
+
+          onFileWritten(URL(filePath: path, relativeTo: session.workingDirectory).absoluteURL)
+        }
+      }
 
       // The transcript file changes with every frame, but only a rescan reads its date, so a long turn would keep its start date.
       // Moving it twice a minute keeps lists sorted by activity without re-sorting them on every frame.

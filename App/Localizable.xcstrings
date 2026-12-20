@@ -872,6 +872,17 @@
         }
       }
     },
+    "artifact.approval.sidebarTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%(title)@”"
+          }
+        }
+      }
+    },
     "artifact.approval.notSaved": {
       "extractionState": "manual",
       "localizations": {
@@ -6262,7 +6273,18 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Its artifact.json was written or changed outside Theseus."
+            "value": "Theseus did not write this artifact.json."
+          }
+        }
+      }
+    },
+    "artifact.approval.reasonChanged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its artifact.json changed since it last ran."
           }
         }
       }
@@ -6274,6 +6296,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uses only its own folder."
+          }
+        }
+      }
+    },
+    "artifact.approval.new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New: %(line)@"
           }
         }
       }
@@ -6450,6 +6483,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open a project, then open the link again."
+          }
+        }
+      }
+    },
+    "artifact.approval.vouch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let Claude read and control this app"
+          }
+        }
+      }
+    },
+    "artifact.vouch.stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its files changed outside Claude, so Claude can’t read or control it."
+          }
+        }
+      }
+    },
+    "artifact.vouch.allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Claude"
+          }
+        }
+      }
+    },
+    "artifact.vouch.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Could Not Be Allowed"
           }
         }
       }

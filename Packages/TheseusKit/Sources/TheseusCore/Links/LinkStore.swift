@@ -1,4 +1,5 @@
 import Foundation
+import TheseusStorage
 
 /// Each project's pinned files, artifacts, triggers, servers and tasks, in the order pinned, in `pins.json`, and the app-wide bookmarks
 /// in the order added, in `bookmarks.json`, both beside the workspace's records. Pins are shared by every window on the project.
@@ -6,35 +7,17 @@ import Foundation
 /// while reading is saved without telling observers, since the reader already has the new place.
 @MainActor @Observable
 public final class LinkStore {
-  private let pinsFile: URL
-  private let bookmarksFile: URL
-  @ObservationIgnored private var storedPins: [String: [ItemLink]] = [:]
-  @ObservationIgnored private var storedBookmarks: [ItemLink] = []
-  /// Files that exist but could not be read. Saving over one would lose every entry it holds, so each save to it throws this error.
-  @ObservationIgnored private var readErrors: [URL: any Error] = [:]
+  @ObservationIgnored private var storedPins: StoredValue<[String: [ItemLink]]>
+  @ObservationIgnored private var storedBookmarks: StoredValue<[ItemLink]>
 
   public var bookmarks: [ItemLink] {
     access(keyPath: \.bookmarks)
-    return storedBookmarks
+    return storedBookmarks.value
   }
 
   public init(directory: URL) {
-    pinsFile = directory.appending(path: "pins.json")
-    bookmarksFile = directory.appending(path: "bookmarks.json")
-    storedPins = read(pinsFile) ?? [:]
-    storedBookmarks = read(bookmarksFile) ?? []
-  }
-
-  private func read<Value: Decodable>(_ file: URL) -> Value? {
-    guard FileManager.default.fileExists(atPath: file.path) else { return nil }
-
-    do {
-      return try JSONDecoder().decode(Value.self, from: Data(contentsOf: file))
-    } catch {
-      log.error("Could not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-      readErrors[file] = error
-      return nil
-    }
+    storedPins = StoredValue(StoreFile(directory.appending(path: "pins.json")), default: [:])
+    storedBookmarks = StoredValue(StoreFile(directory.appending(path: "bookmarks.json")), default: [])
   }
 
   // MARK: Pins
@@ -44,12 +27,12 @@ public final class LinkStore {
   public func pins(in project: URL) -> [ItemLink] {
     access(keyPath: \.storedPins)
     let key = project.standardizedFileURL.path
-    var links = storedPins[key] ?? []
+    var links = storedPins.value[key] ?? []
     let paths = Self.locate(&links)
 
-    if links != storedPins[key] ?? [] {
-      storedPins[key] = links
-      quietlySave(storedPins, to: pinsFile)
+    if links != storedPins.value[key] ?? [] {
+      storedPins.value[key] = links
+      quietlySave(storedPins)
     }
 
     return links.indices.filter { paths[$0] != nil }.map { links[$0] }
@@ -57,7 +40,7 @@ public final class LinkStore {
 
   public func isPinned(_ link: ItemLink) -> Bool {
     access(keyPath: \.storedPins)
-    return storedPins[link.project]?.contains { $0.id == link.id } == true
+    return storedPins.value[link.project]?.contains { $0.id == link.id } == true
   }
 
   /// Pins every link, or unpins them all when each is pinned already. The change is kept only once it is saved.
@@ -65,7 +48,7 @@ public final class LinkStore {
     guard !links.isEmpty else { return }
 
     let pinning = !links.allSatisfy(isPinned)
-    var proposed = storedPins
+    var proposed = storedPins.value
 
     for link in links {
       var listed = proposed[link.project] ?? []
@@ -77,8 +60,7 @@ public final class LinkStore {
       proposed[link.project] = listed.isEmpty ? nil : listed
     }
 
-    try save(proposed, to: pinsFile)
-    withMutation(keyPath: \.storedPins) { storedPins = proposed }
+    try withMutation(keyPath: \.storedPins) { try storedPins.save(proposed) }
   }
 
   // MARK: Bookmarks
@@ -88,9 +70,9 @@ public final class LinkStore {
     var links = bookmarks
     let paths = Self.locate(&links)
 
-    if links != storedBookmarks {
-      storedBookmarks = links
-      quietlySave(links, to: bookmarksFile)
+    if links != storedBookmarks.value {
+      storedBookmarks.value = links
+      quietlySave(storedBookmarks)
     }
 
     return Array(zip(links, paths))
@@ -135,8 +117,7 @@ public final class LinkStore {
   }
 
   private func setBookmarks(_ proposed: [ItemLink]) throws {
-    try save(proposed, to: bookmarksFile)
-    withMutation(keyPath: \.bookmarks) { storedBookmarks = proposed }
+    try withMutation(keyPath: \.bookmarks) { try storedBookmarks.save(proposed) }
   }
 
   // MARK: Storage
@@ -157,20 +138,11 @@ public final class LinkStore {
     return paths
   }
 
-  private func quietlySave(_ value: some Encodable, to file: URL) {
+  private func quietlySave(_ stored: StoredValue<some Codable>) {
     do {
-      try save(value, to: file)
+      try stored.save()
     } catch {
-      log.error("Could not save \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      log.error("Could not save \(stored.file.url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
-  }
-
-  private func save(_ value: some Encodable, to file: URL) throws {
-    if let error = readErrors[file] { throw error }
-
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try encoder.encode(value).write(to: file, options: .atomic)
   }
 }
