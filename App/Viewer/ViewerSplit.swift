@@ -27,7 +27,8 @@ final class ViewerSplit: NSSplitViewController {
     conversationItem.addTopAlignedAccessoryViewController(jumpBar)
     conversationItem.addTopAlignedAccessoryViewController(historyBar)
     viewerItem.addTopAlignedAccessoryViewController(panel.fileBar)
-    viewerItem.minimumThickness = 320
+    viewerItem.minimumThickness = 480
+    viewerItem.preferredThicknessFraction = 0.4
     // Keeps its width as the window resizes, which goes to the conversation.
     viewerItem.holdingPriority = .defaultLow + 20
     viewerItem.canCollapse = true
