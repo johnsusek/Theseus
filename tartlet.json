@@ -1,0 +1,8 @@
+{
+  "image": "theseus-dev",
+  "app": "build/DerivedData/Build/Products/Debug/Theseus.app",
+  "release": {
+    "image": "theseus-base",
+    "repo": "johnsusek/Theseus"
+  }
+}

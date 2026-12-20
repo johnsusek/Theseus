@@ -4,3 +4,9 @@
   * Color of a stale-session badge / finding sessions that need attention / sort them to the top or add a filter.
   * Clearer label for a setting / users can't tell which value to pick / choose a good default and remove the setting.
   * Spinner or progress bar for a slow load / the wait itself / load the visible part first and stream the rest.
+* Checks in the running app: run few. Judge a change from the build, the unit tests and the code, and say what was not seen on screen. Drive the app only when a change can't be judged that way or I ask, and then only in a Tart VM through `tartlet` (on PATH, source in `~/Code/tartlet`, settings in `tartlet.json`), never in my session, a burner account or with computer use:
+  * `VM=<a name of your own> tartlet dev` clones the `theseus-dev` image (signed-in claude, Command Line Tools), installs this checkout's Debug build and opens it. Every later command takes the same `VM=`.
+  * `tartlet ax` (apps, tree, press, action, set, focus, select) reads and acts on elements, `tartlet vnc` types and clicks at coordinates, `tartlet shot NAME` saves a screenshot, `tartlet ssh` runs a command.
+  * `tartlet stop` deletes the VM. Always stop yours when done: macOS runs two macOS VMs at most, so one left running blocks other agents.
+  * A prompt sent in the VM spends my plan, so send one small prompt at most.
+  * `tartlet release` installs the latest release DMG in `theseus-base` (no claude, no developer tools); use it only for new-user and release checks.
