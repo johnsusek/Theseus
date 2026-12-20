@@ -79,9 +79,9 @@ final class LoadedExtension {
   }
 
   /// Waits until the newest files are built and that build is loaded. Returns the compiler's errors when the build failed, in which
-  /// case the build before keeps running; throws when nothing runs at all.
-  func settle(check: () throws -> Void) async throws -> [CompilerDiagnostic] {
-    await build.current()
+  /// case the build before keeps running; throws when nothing runs at all. `evenIfHeld` builds an app whose builds wait for a turn.
+  func settle(evenIfHeld: Bool = false, check: () throws -> Void) async throws -> [CompilerDiagnostic] {
+    await build.current(evenIfHeld: evenIfHeld)
 
     try check()
 

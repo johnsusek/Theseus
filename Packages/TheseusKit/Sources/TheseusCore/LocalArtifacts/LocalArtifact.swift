@@ -16,13 +16,22 @@ public struct LocalArtifact: Equatable, Sendable {
 
     public var name: String
     public var capabilities: [String: Options]?
+    /// An SF Symbol name for an app's icon, drawn in white on a tile in `tint`.
+    public var symbol: String?
+    /// One of `AppTint`'s names.
+    public var tint: String?
 
-    public init(name: String, capabilities: [String: Options]? = nil) {
+    public init(name: String, capabilities: [String: Options]? = nil, symbol: String? = nil, tint: String? = nil) {
       self.name = name
       self.capabilities = capabilities
+      self.symbol = symbol
+      self.tint = tint
     }
 
-    private enum CodingKeys: String, CodingKey { case name, capabilities }
+    /// Whether the manifest asks for an icon of its own rather than the template's.
+    public var hasIcon: Bool { symbol != nil || tint != nil }
+
+    private enum CodingKeys: String, CodingKey { case name, capabilities, symbol, tint }
 
     /// Refuses a name that could pass for other text where Theseus shows it: one over 64 Unicode scalars, so stacked combining marks
     /// count, or with a line break or a control or format character such as a direction override.
@@ -30,6 +39,8 @@ public struct LocalArtifact: Equatable, Sendable {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       name = try container.decode(String.self, forKey: .name)
       capabilities = try container.decodeIfPresent([String: Options].self, forKey: .capabilities)
+      symbol = try container.decodeIfPresent(String.self, forKey: .symbol)
+      tint = try container.decodeIfPresent(String.self, forKey: .tint)
       guard name.unicodeScalars.count <= LocalArtifact.nameLimit else { throw ToolFailure("The name in artifact.json is longer than \(LocalArtifact.nameLimit) characters.") }
 
       if let scalar = name.unicodeScalars.first(where: CharacterSet.newlines.contains) {
@@ -127,10 +138,15 @@ public struct LocalArtifact: Equatable, Sendable {
 
     if FileManager.default.fileExists(atPath: manifestFile(in: folder).path) { return try read(folder) }
 
-    let refused = CharacterSet.controlCharacters.union(.newlines)
-    let scalars = folder.lastPathComponent.unicodeScalars.filter { !refused.contains($0) }
-    let artifact = LocalArtifact(folder: folder, manifest: Manifest(name: String(scalars.prefix(nameLimit))))
+    let artifact = LocalArtifact(folder: folder, manifest: Manifest(name: manifestName(folder.lastPathComponent)))
     try StoreFile(manifestFile(in: folder)).write(artifact.manifest)
     return artifact
+  }
+
+  /// `name` without what a manifest's name may not hold: line breaks, control and format characters, and scalars past the 64th.
+  public static func manifestName(_ name: String) -> String {
+    let refused = CharacterSet.controlCharacters.union(.newlines)
+    let scalars = name.unicodeScalars.filter { !refused.contains($0) }
+    return String(scalars.prefix(nameLimit))
   }
 }

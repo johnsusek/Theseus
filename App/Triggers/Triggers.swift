@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Observation
 import ServiceManagement
 import TheseusCore
@@ -50,13 +51,7 @@ final class Triggers {
 
   /// Registers the agent, which macOS may hold for approval in Login Items, and follows the shared folder.
   func start() {
-    do {
-      try agent.register()
-    } catch {
-      log.error("Trigger agent not registered: \(error.localizedDescription, privacy: .public)")
-    }
-
-    agentStatus = agent.status
+    Task { await registerAgent() }
 
     do {
       try FileManager.default.createDirectory(at: store.runsFolder, withIntermediateDirectories: true)
@@ -72,6 +67,29 @@ final class Triggers {
     Task { [agent] in
       for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification) { agentStatus = agent.status }
     }
+  }
+
+  /// launchd keeps a registered agent's old plist, so after the bundled plist changes, such as gaining the apps' Mach services, the
+  /// agent is unregistered before it registers again.
+  private func registerAgent() async {
+    let plist = Bundle.main.bundleURL.appending(path: "Contents/Library/LaunchAgents/net.johnsolo.Theseus.agent.plist")
+    let key = "RegisteredAgentPlist"
+
+    do {
+      let hash = SHA256.hash(data: try Data(contentsOf: plist)).map { String(format: "%02x", $0) }.joined()
+
+      if agent.status == .enabled, UserDefaults.standard.string(forKey: key) != hash {
+        try await agent.unregister()
+        log.notice("Trigger agent unregistered for its changed plist")
+      }
+
+      try agent.register()
+      UserDefaults.standard.set(hash, forKey: key)
+    } catch {
+      log.error("Trigger agent not registered: \(error.localizedDescription, privacy: .public)")
+    }
+
+    agentStatus = agent.status
   }
 
   private func reload() {
@@ -145,9 +163,10 @@ final class Triggers {
   }
 
   /// Posts a notification for each readable trigger file in the project that is unapproved and not announced before. Clicking it
-  /// opens the approval sheet. Files deleted from the project leave the announced list.
+  /// opens the approval sheet. Files deleted from the project leave the announced list. An app's triggers show a card in its panel
+  /// instead.
   func announceNew(in files: ProjectFiles) {
-    guard registryError == nil, let triggers = files.triggers else { return }
+    guard registryError == nil, !LocalArtifacts.isInLibrary(files.project), let triggers = files.triggers else { return }
 
     let folder = TriggerFile.folder(in: files.project).path + "/"
     let present = Set(triggers.map(\.path))

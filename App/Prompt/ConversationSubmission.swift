@@ -80,9 +80,14 @@ extension ConversationController {
         let live: LiveSession
 
         if let edited {
+          // Read before the rewind drops the later turns: an app's folder goes back to before the first of them that changed it.
+          let prompts = [edited.promptId] + session.transcript.turns.filter { $0.id > edited.turn }.compactMap(\.promptId)
+
           live = try await app.workspace.rewind(session, to: edited.resumeAt, replacing: edited.promptId, configure: GeneralSettings.configureLaunch, authorize: authorize)
           rewinding = nil
           refresh()
+
+          if case .appPanel = host.style { try await app.appHistory.restore(host.project, before: prompts) }
         } else {
           live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch, authorize: authorize)
         }
@@ -98,6 +103,8 @@ extension ConversationController {
           }
         }
 
+        let attachments = try await importedIntoApp(attachments)
+
         // Recorded ahead of the send, so the echo finds its files.
         app.attachedPaths.record(PromptAttachment.paths(of: attachments, base: folder), for: prompt.uuid)
         try await live.send(PromptAttachment.blocks(text: text, attachments: attachments, base: folder), uuid: prompt.uuid)
@@ -110,6 +117,30 @@ extension ConversationController {
         report(error, as: String(localized: .conversationSendFailed))
       }
     }
+  }
+
+  /// An app's session reads only the app's folder, so in its panel each attached file is imported into the app first and the prompt
+  /// names the copy, and an image its preview too. Pasted images and text go as they are.
+  private func importedIntoApp(_ attachments: [PromptAttachment]) async throws -> [PromptAttachment] {
+    guard case .appPanel = host.style else { return attachments }
+
+    var imported: [PromptAttachment] = []
+
+    for attachment in attachments {
+      guard let url = attachment.url else {
+        imported.append(attachment)
+        continue
+      }
+
+      let copy = try await app.extensionLoader.importAttachment(at: url, into: folder)
+      let file = folder.appending(path: copy.path)
+
+      imported.append(PromptAttachment(pathOf: file))
+
+      if copy.isImage { imported.append(PromptAttachment(pathOf: folder.appending(path: AppAttachments.previewPath(of: copy.path)))) }
+    }
+
+    return imported
   }
 
   /// Takes the prompts queued behind the running turn back into the draft, once each is out of the CLI's queue. One the turn has

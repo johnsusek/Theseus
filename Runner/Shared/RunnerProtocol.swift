@@ -9,8 +9,10 @@ protocol ExtensionRunnerProtocol {
   /// `RunnerContents`, or why it failed. `drafts` are the unsaved edits the artifact's previous process handed back, which a fresh
   /// process takes on its first load.
   func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
-  /// Hands a native artifact its data files, an encoded RunnerFiles snapshot, whenever one changes on disk.
-  func setFiles(artifact: String, files: Data)
+  /// Hands a native artifact the data files that changed on disk since its snapshot, an encoded RunnerFileChanges.
+  func setFileChanges(artifact: String, changes: Data)
+  /// What the artifact's kit found in the collections its views read, an encoded ArtifactLoadReport.
+  func loadReport(artifact: String, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// The project, conversations and shown conversation of a window, an encoded WindowSnapshot, or nil once the window closed.
   func setWindow(id: String, snapshot: Data?)
   /// Replaces the capabilities of an artifact the runner already loaded, as when the user approves a changed manifest.
@@ -24,8 +26,11 @@ protocol ExtensionRunnerProtocol {
 @objc(ExtensionRunnerHostProtocol)
 protocol ExtensionRunnerHostProtocol {
   func log(line: String)
-  /// The artifact set one of its data files; Theseus checks the name, the size and the JSON before writing it.
+  /// The artifact set one of its data files; Theseus checks the name, the size and the JSON before writing it. Replies with an encoded
+  /// RunnerFileChanges holding the file as it is now, and why the write failed.
   func write(name: String, data: Data, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
+  /// The artifact removed one of its records, which still held `expected`. Replies as `write` does.
+  func remove(name: String, replacing expected: Data?, reply: @escaping @Sendable (Data?, String?) -> Void)
   /// The artifact's unsaved edits, an encoded `[String: ExtensionData.Draft]`, or empty data once none are left. Theseus keeps them
   /// for the artifact's next process.
   func keepDrafts(drafts: Data)
@@ -33,11 +38,17 @@ protocol ExtensionRunnerHostProtocol {
   func request(window: String, request: Data, reply: @escaping @Sendable (Data?, String?) -> Void)
 }
 
-struct RunnerFileChange: Codable, Sendable {
+/// Data files as they are now. A nil `data` is a file that is gone, and one that failed to read carries the last bytes read.
+struct RunnerFileChanges: Codable, Sendable {
+  struct File: Codable, Sendable {
+    var name: String
+    var data: Data?
+    var failure: String?
+  }
+
   var revision: Int
-  var name: String
-  var data: Data?
-  var failure: String?
+  var files: [File]
+  var listingFailure: String?
 }
 
 struct RunnerFiles: Codable, Sendable {
@@ -54,7 +65,7 @@ struct RunnerContents: Codable, Equatable, Sendable {
   static let maxMounts = 64
 
   var isValid: Bool {
-    Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && (image == nil || image.flatMap(UUID.init(uuidString:)) != nil)
+    Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && Self.valid(windows, allowsDefault: true) && (image == nil || image.flatMap(UUID.init(uuidString:)) != nil)
   }
 
   private static func valid(_ items: [Item], allowsDefault: Bool) -> Bool {
@@ -70,7 +81,7 @@ struct RunnerContents: Codable, Equatable, Sendable {
     value.utf8.count <= bytes && !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
   }
 
-  /// A Viewer tab or sidebar list.
+  /// A Viewer tab, sidebar list or app window. A window has no symbol.
   struct Item: Codable, Equatable, Sendable {
     var id: String
     var title: String
@@ -79,6 +90,8 @@ struct RunnerContents: Codable, Equatable, Sendable {
 
   var tabs: [Item]
   var lists: [Item]
+  /// The `AppWindow`s, which only an app's shell opens.
+  var windows: [Item]
   /// The Mach-O UUID of the build's image, which crash reports name images by.
   var image: String?
 }
@@ -141,7 +154,7 @@ struct RunnerAnswer: Codable, Sendable {
 /// The runner's scene for one Viewer tab or sidebar list. Its id carries the artifact's id, surface, item, window and page, so the runner
 /// shows the right view, with that window's context, with no message.
 struct RunnerScene: Equatable, Sendable {
-  enum Surface: String, Sendable { case tab, list }
+  enum Surface: String, Sendable { case tab, list, window }
 
   var artifact: String
   var surface: Surface

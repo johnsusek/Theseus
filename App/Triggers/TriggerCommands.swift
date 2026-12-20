@@ -89,11 +89,17 @@ extension ProjectWindowController {
       when = String(localized: .triggerApproveSchedule(time: next))
     case .file(let target): when = String(localized: .triggerApproveFile(path: target.path))
     case .manual: when = String(localized: .triggerStateManual)
+    case .attachments: when = String(localized: .triggerApproveAttachments)
     }
+
+    let model = String(localized: .triggerApproveModel(model: file.model ?? String(localized: .triggerApproveDefault)))
+
+    // An app's trigger runs confined like every conversation in the app, so it has no permissions, tools or gate of its own.
+    if TriggerFile.isAppTrigger(file.path) { return [when, model].joined(separator: "\n") }
 
     return [
       when,
-      String(localized: .triggerApproveModel(model: file.model ?? String(localized: .triggerApproveDefault))),
+      model,
       String(localized: .triggerApprovePermissions(mode: file.permissionMode)),
       String(localized: .triggerApproveTools(tools: file.allow.isEmpty ? String(localized: .triggerApproveNone) : file.allow.joined(separator: ", "))),
       String(localized: .triggerApproveGate(gate: file.gate ?? String(localized: .triggerApproveNone)))

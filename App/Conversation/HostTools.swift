@@ -35,6 +35,9 @@ enum HostTools {
   static let serverName = "theseus"
 
   static func servers(for session: Session, app: AppDelegate) -> [HostServer] {
+    // An app's conversation is confined to its folder and gets only the app's own tools.
+    if LocalArtifacts.isInLibrary(session.workingDirectory) { return [AppTools.server(for: session, app: app)] }
+
     func tool(_ name: String, _ description: String, _ properties: [String: JSONValue] = [:], optional: Set<String> = [], asksPermission: Bool = false, _ body: @escaping @MainActor @Sendable (HostToolCall, Session) async throws -> HostToolResult) -> HostTool {
       hostTool(name, description, properties, optional: optional, asksPermission: asksPermission, for: session, body)
     }
@@ -100,6 +103,23 @@ enum HostTools {
         guard let app, let conversation = app.conversation(for: session) else { throw ToolFailure("This conversation's window is closed.") }
 
         let loader = app.extensionLoader
+
+        if AppBundle.isApp(folder) {
+          // As with any artifact, nothing of an app the user has not vouched for reaches the reply.
+          guard loader.isVouched(folder) else { throw ToolFailure("App \(LocalArtifact.id(for: folder)) is opened by the user.") }
+          guard let (loaded, errors) = try await app.appHost.show(folder) else { return HostToolResult("Opened the app at \(folder.path). It has no Swift files yet, so it shows no window.") }
+          guard loader.isVouched(loaded.folder) else { throw ToolFailure("App \(loaded.id) is opened by the user.") }
+
+          let contents = loaded.contents
+          let windows = contents?.windows ?? []
+          let lines = windows.isEmpty
+            ? contents?.tabs.first.map { ["- one window showing its first ViewerTab \"\($0.title.isEmpty ? loaded.name : $0.title)\""] } ?? []
+            : windows.map { "- AppWindow \"\($0.title.isEmpty ? loaded.name : $0.title)\"\($0.id.isEmpty ? "" : " with id \"\($0.id)\"")" }
+          let failed = errors.isEmpty ? "" : "The newest build failed, and the build before it still runs:\n\(LoadedExtension.text(errors))\n\n"
+
+          return HostToolResult("\(failed)Opened the app \(loaded.name) from \(loaded.folder.path) in its own process.\n" + (lines.isEmpty ? "It declares no window." : "It declares:\n" + lines.joined(separator: "\n")))
+        }
+
         let artifact = try app.localArtifacts.open(folder)
 
         guard artifact.isNative else {
@@ -108,6 +128,8 @@ enum HostTools {
           conversation.showInViewer(.page(artifact.url.absoluteString))
           return HostToolResult("Showing \(artifact.manifest.name) from \(artifact.folder.path) at \(artifact.url.absoluteString) in the Viewer.")
         }
+
+        app.shownArtifacts.record(artifact.folder, session: session.id)
 
         // Nothing of a folder the user has not vouched for reaches the reply: no name, titles or compiler output.
         if loader.approval(of: artifact.folder) == .unapproved {

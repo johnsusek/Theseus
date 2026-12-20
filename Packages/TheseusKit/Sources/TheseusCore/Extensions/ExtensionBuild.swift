@@ -32,6 +32,9 @@ public final class ExtensionBuild {
   private var verified = false
   private var observers: [ObjectIdentifier: () -> Void] = [:]
   private var idleWaiters: [CheckedContinuation<Void, Never>] = []
+  /// While held, changed sources wait: `current()` and `rebuild()` start nothing, and only `current(evenIfHeld: true)` builds. A build
+  /// already running finishes.
+  public var isHeld = false
 
   init(folder: URL, id: String, directory: URL, builds: ExtensionBuilds) {
     self.folder = folder
@@ -54,8 +57,8 @@ public final class ExtensionBuild {
   }
 
   /// Returns once the newest files are built. A tool that reads a tab right after an edit calls this before the folder watcher sees the write.
-  public func current() async {
-    guard !observers.isEmpty else { return }
+  public func current(evenIfHeld: Bool = false) async {
+    guard !observers.isEmpty, evenIfHeld || !isHeld else { return }
 
     if isBuilding {
       needsBuild = true
@@ -73,6 +76,8 @@ public final class ExtensionBuild {
 
   public func rebuild() {
     builtStamp = nil
+    guard !isHeld else { return }
+
     folderChanged()
   }
 

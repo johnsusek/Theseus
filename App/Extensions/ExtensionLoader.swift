@@ -1,6 +1,7 @@
 import AppKit
 import ExtensionFoundation
 import TheseusCore
+@_spi(Host) import TheseusExtensionKit
 
 /// Builds native artifact folders and loads each build into a runner of the pool, one sandboxed process per artifact. A runner that
 /// exits without Theseus asking crashed its artifact, which is turned off with a notice.
@@ -9,7 +10,8 @@ final class ExtensionLoader {
   @ObservationIgnored private let builds: ExtensionBuilds
   @ObservationIgnored private let localArtifacts: LocalArtifacts
   @ObservationIgnored private let decisions = ExtensionDecisions(store: ExtensionStore(folder: LocalArtifacts.library))
-  @ObservationIgnored private(set) lazy var pool = RunnerPool(calls: RunnerHostCalls(
+  /// What runners and app processes send, filed by their slot.
+  @ObservationIgnored private(set) lazy var hostCalls = RunnerHostCalls(
     log: { [weak self] slot, line in self?.logged(slot, line) },
     write: { [weak self] slot, name, data, expected in await self?.write(slot, name, data, expected) ?? (nil, "Theseus is quitting.") },
     keepDrafts: { [weak self] slot, drafts in self?.keepDrafts(slot, drafts) },
@@ -20,7 +22,10 @@ final class ExtensionLoader {
     },
     connected: { [weak self] slot in self?.resendWindows(slot: slot) },
     exited: { [weak self] slot in self?.runnerExited(slot) }
-  ))
+  )
+  @ObservationIgnored private(set) lazy var pool = RunnerPool(calls: hostCalls)
+  /// The apps whose own processes are connected, by folder path.
+  @ObservationIgnored private var apps: [String: ProcessRunner] = [:]
   @ObservationIgnored private var stores: [String: ArtifactDataStore] = [:]
   @ObservationIgnored private var watches: [String: Task<Void, Never>] = [:]
   /// The windows whose state the runners mirror for artifacts' contexts.
@@ -47,10 +52,6 @@ final class ExtensionLoader {
   /// Changes with any artifact's state, build or windows, so the lists that show artifacts follow.
   private(set) var revision = 0
 
-  /// The largest data file an artifact may write, and all its data files together.
-  static let fileLimit = ArtifactRoutes.fileLimit
-  static let folderLimit = ArtifactRoutes.folderLimit
-
   init(localArtifacts: LocalArtifacts) {
     let bundle = Bundle.main.bundleURL.appending(path: "Contents", directoryHint: .isDirectory)
     let sdk = ExtensionSDK(modules: bundle.appending(path: "Resources/ExtensionSDK", directoryHint: .isDirectory), frameworks: bundle.appending(path: "Frameworks", directoryHint: .isDirectory))
@@ -65,11 +66,17 @@ final class ExtensionLoader {
   func identity(of folder: URL) -> AppExtensionIdentity? { pool.identity(of: folder) }
 
   /// The runner that runs the artifact now.
-  func runner(for folder: URL) throws -> ExtensionRunner {
-    guard let runner = pool.runner(of: folder) else { throw ToolFailure("The artifact is not running.") }
+  func runner(for folder: URL) throws -> any ArtifactRunner {
+    guard let runner = runner(of: folder) else { throw ToolFailure("The artifact is not running.") }
 
     return runner
   }
+
+  /// An app's own process, or the pool's runner that holds the artifact.
+  private func runner(of folder: URL) -> (any ArtifactRunner)? { apps[ExtensionRegistry.key(for: folder)] ?? pool.runner(of: folder) }
+
+  /// The folder of the runner or app process that files its messages under `slot`.
+  private func folder(in slot: Int) -> URL? { pool.folder(in: slot) ?? apps.values.first { $0.slot == slot }?.folder }
 
   /// The address of an artifact's Viewer tab. The first tab is named by an empty mount, which is how the Artifacts list opens it, so
   /// the artifact opening it by id lands in the same tab.
@@ -110,7 +117,9 @@ final class ExtensionLoader {
       let manifest = try LocalArtifact.manifestData(in: folder)
       guard decisions.approval(of: folder, manifest: manifest) == .on else { return AppGrants(declared: [:]) }
 
-      return try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest).grants
+      let decoded = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: manifest)
+
+      return decisions.registry.appGrants(of: folder, manifest: decoded) ?? decoded.grants
     } catch CocoaError.fileReadNoSuchFile {
       return AppGrants(declared: [:])
     } catch {
@@ -274,7 +283,7 @@ final class ExtensionLoader {
     }
   }
 
-  func withSettled<Result>(_ loaded: LoadedExtension, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
+  func withSettled<Result>(_ loaded: LoadedExtension, evenIfHeld: Bool = false, work: ([CompilerDiagnostic]) async throws -> Result) async throws -> Result {
     try requireActive(loaded)
     loaded.toolUses += 1
     loaded.idleTask?.cancel()
@@ -285,7 +294,7 @@ final class ExtensionLoader {
     }
 
     wake(loaded)
-    let errors = try await loaded.settle {
+    let errors = try await loaded.settle(evenIfHeld: evenIfHeld) {
       try self.requireActive(loaded)
       guard !loaded.capacityLimited else { throw ToolFailure("All artifact runners are in use.") }
     }
@@ -319,13 +328,25 @@ final class ExtensionLoader {
 
     let path = loaded.folder.path
     let started = ContinuousClock.now
-    let claim = pool.claim(loaded.folder) { [extensions] folders in
-      folders.filter { folder in
-        guard let other = extensions[folder.path] else { return true }
+    let claim: (runner: any ArtifactRunner, evicted: URL?)?
 
-        return other.visiblePages.isEmpty && other.toolUses == 0
-      }.min { (extensions[$0.path]?.lastShown ?? .distantPast) < (extensions[$1.path]?.lastShown ?? .distantPast) }
+    // An app runs only in its own process, so its builds wait for that process to connect.
+    if let app = apps[path] {
+      claim = (app, nil)
+    } else if AppBundle.isApp(loaded.folder) {
+      if loaded.requested == generation { loaded.requested = loaded.generation }
+
+      return
+    } else {
+      claim = pool.claim(loaded.folder) { [extensions] folders in
+        folders.filter { folder in
+          guard let other = extensions[folder.path] else { return true }
+
+          return other.visiblePages.isEmpty && other.toolUses == 0
+        }.min { (extensions[$0.path]?.lastShown ?? .distantPast) < (extensions[$1.path]?.lastShown ?? .distantPast) }
+      }
     }
+
     guard let (runner, evicted) = claim else {
       loaded.parked = true
       loaded.capacityLimited = true
@@ -346,23 +367,28 @@ final class ExtensionLoader {
     do {
       let capabilities = grants(of: loaded.folder).capabilities
       let contents = try await runner.load(folder: loaded.folder, dylib: dylib, symbol: ExtensionSources.entrySymbol, generation: generation, capabilities: capabilities, drafts: drafts[path]) {
-        guard pool.runner(of: loaded.folder) === runner, approval(of: loaded.folder) == .on,
-              let store = stores[path], let files = try await store.files(always: true),
-              stores[path] === store, approval(of: loaded.folder) == .on else { throw CancellationError() }
+        guard self.runner(of: loaded.folder) === runner, approval(of: loaded.folder) == .on,
+              let store = stores[path] else { throw CancellationError() }
+
+        let files = try await store.files()
+        guard stores[path] === store, approval(of: loaded.folder) == .on else { throw CancellationError() }
 
         return files
       }
 
-      guard pool.runner(of: loaded.folder) === runner else { return }
+      guard self.runner(of: loaded.folder) === runner else { return }
 
       if approval(of: loaded.folder) == .on, generation > loaded.generation {
         loaded.loaded(contents, generation: generation, name: name(of: loaded.folder))
+
+        if runner is ProcessRunner { Task { await sendAttachments(loaded.folder) } }
         log.info("Artifact \(loaded.id, privacy: .public) build \(generation) loaded in runner \(runner.slot) in \(started.duration(to: .now), privacy: .public)")
 
         let lists = contents.lists.map { ExtensionRegistry.Mount(id: $0.id, title: $0.title, systemImage: $0.systemImage) }
 
-        // Every artifact that loads gets a record, which lists it in Settings and keeps its sidebar lists across launches.
-        if decisions.registry.artifacts[path]?.lists != lists { editRegistry { $0.artifacts[path, default: .init()].lists = lists } }
+        // Every artifact that loads gets a record, which lists it in Settings and keeps its sidebar lists across launches. An app
+        // shows no lists in Theseus.
+        if !AppBundle.isApp(loaded.folder), decisions.registry.artifacts[path]?.lists != lists { editRegistry { $0.artifacts[path, default: .init()].lists = lists } }
       }
     } catch {
       if error is CancellationError, loaded.requested == generation {
@@ -378,11 +404,134 @@ final class ExtensionLoader {
     revision += 1
   }
 
+  // MARK: Apps
+
+  /// An app's own process said hello. Its builds load there, and it keeps the app awake while it runs, since nothing in Theseus shows
+  /// an app.
+  func appConnected(_ runner: ProcessRunner) {
+    let path = runner.folder.path
+    let replaced = apps.updateValue(runner, forKey: path)
+    let loaded = load(runner.folder)
+
+    if replaced == nil { loaded.pages += 1 }
+
+    loaded.idleTask?.cancel()
+    loaded.idleTask = nil
+    // The new process holds no build yet, so the newest one loads again.
+    loaded.runnerExited()
+    loaded.parked = true
+
+    if decisions.registry.artifacts[path]?.granted == nil {
+      do {
+        try trustApp(runner.folder)
+      } catch {
+        loaded.print(error.localizedDescription)
+        log.error("App \(path, privacy: .public) not trusted: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+
+    wake(loaded)
+    revision += 1
+  }
+
+  /// The app's process quit or crashed; the next one to connect loads the newest build again.
+  func appDisconnected(_ runner: ProcessRunner) {
+    let path = runner.folder.path
+    guard apps[path] === runner else { return }
+
+    apps[path] = nil
+    guard let loaded = extensions[path] else { return }
+
+    loaded.pages -= 1
+    loaded.runnerExited()
+    loaded.parked = true
+    loaded.announce()
+    revision += 1
+    parkWhenIdle(loaded)
+  }
+
+  func isAppConnected(_ folder: URL) -> Bool { apps[ExtensionRegistry.key(for: folder)] != nil }
+
+  /// The app's own process and its data store, while both exist.
+  func appProcess(of folder: URL) -> (runner: ProcessRunner, store: ArtifactDataStore)? {
+    let path = ExtensionRegistry.key(for: folder)
+    guard let runner = apps[path], let store = stores[path] else { return nil }
+
+    return (runner, store)
+  }
+
+  /// Sends the app's process every data file that differs from what it has, after a restore or a data tool changed many at once, and
+  /// the attachments with their unused flags.
+  func resendData(_ folder: URL) async {
+    guard let (runner, store) = appProcess(of: folder) else { return }
+
+    do {
+      if let changes = try await store.changes(names: nil), appProcess(of: folder)?.runner === runner { runner.setFileChanges(folder: runner.folder, changes: changes) }
+    } catch is CancellationError {
+      return
+    } catch {
+      log.error("Data of \(folder.path, privacy: .public) not sent: \(error.localizedDescription, privacy: .public)")
+    }
+
+    await sendAttachments(folder)
+  }
+
+  /// An app Theseus made runs from the start with no grants. It keeps running through every later change to its manifest, and what a
+  /// change asks for waits for the person's click (`grantApp`). Running it vouches for nothing: Claude reads and drives only an app
+  /// the user made in Theseus or kept from an artifact they vouched for (`vouchForApp`).
+  private func trustApp(_ folder: URL) throws {
+    let path = ExtensionRegistry.key(for: folder)
+    let saved = editRegistry { registry in
+      if registry.artifacts[path]?.granted == nil { registry.artifacts[path, default: .init()].granted = [:] }
+    }
+    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
+  }
+
+  /// The sources the user vouched for, while they still match the folder; nil otherwise.
+  func vouchedSources(of folder: URL) -> [String: String]? {
+    isVouched(folder) ? decisions.registry.artifacts[ExtensionRegistry.key(for: folder)]?.vouch : nil
+  }
+
+  /// Records the user's vouch for an app: `sources` carried from the artifact Keep as App moved, or for an app the user just made with
+  /// New Theseus App, its sources as they are now.
+  func vouchForApp(_ folder: URL, sources: [String: String]? = nil) throws {
+    let key = ExtensionRegistry.key(for: folder)
+    let vouch = try sources ?? LocalArtifact.sourceHashes(in: folder)
+    guard editRegistry({ $0.artifacts[key, default: .init()].vouch = vouch }) else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
+  }
+
+  /// What the app's manifest declares beyond its grants, as approval page lines; empty when nothing waits.
+  func pendingGrantLines(of folder: URL) -> [String] {
+    do {
+      let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: LocalArtifact.manifestData(in: folder))
+      let pending = decisions.registry.pendingGrants(of: folder, manifest: manifest)
+      guard !pending.isEmpty else { return [] }
+
+      let grants = AppGrants(declared: pending)
+
+      return (grants.capabilities.isEmpty ? [] : grants.approvalLines(marking: [])) + (grants.unknown.isEmpty ? [] : [String(localized: .artifactApprovalNewer)])
+    } catch {
+      log.error("Manifest of \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return []
+    }
+  }
+
+  /// The person's click on the panel's card: the app is granted every capability its manifest declares now that this Theseus knows.
+  func grantApp(_ folder: URL) throws {
+    let path = ExtensionRegistry.key(for: folder)
+    let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: LocalArtifact.manifestData(in: folder))
+    let known = (manifest.capabilities ?? [:]).filter { AppCapability(rawValue: $0.key) != nil }
+    let saved = editRegistry { $0.artifacts[path, default: .init()].granted = known }
+    guard saved else { throw ToolFailure(registryNotice ?? String(localized: .artifactApprovalNotSaved)) }
+
+    runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants(of: folder).capabilities)
+  }
+
   // MARK: What runners send
 
   /// A line the slot's artifact logged, cut to 2,000 characters, and at most 50 lines a second.
   private func logged(_ slot: Int, _ line: String) {
-    guard let folder = pool.folder(in: slot), let loaded = extensions[folder.path] else { return }
+    guard let folder = folder(in: slot), let loaded = extensions[folder.path] else { return }
 
     let second = Int(Date.now.timeIntervalSince1970)
 
@@ -397,13 +546,14 @@ final class ExtensionLoader {
     loaded.print(String(line.prefix(2000)))
   }
 
-  private func write(_ slot: Int, _ name: String, _ data: Data, _ expected: Data?) async -> (Data?, String?) {
-    guard let folder = pool.folder(in: slot), let store = stores[folder.path], let loaded = extensions[folder.path],
+  /// Writes a data file the slot's artifact set, or with nil data removes a record.
+  private func write(_ slot: Int, _ name: String, _ data: Data?, _ expected: Data?) async -> (Data?, String?) {
+    guard let folder = folder(in: slot), let store = stores[folder.path], let loaded = extensions[folder.path],
           approval(of: folder) == .on else { return (nil, "This artifact is stopped.") }
 
     do {
-      let (change, failure) = try await store.write(name, data: data, expected: expected, fileLimit: Self.fileLimit, folderLimit: Self.folderLimit)
-      guard stores[folder.path] === store, pool.folder(in: slot) == folder else { return (nil, "This artifact is stopped.") }
+      let (change, failure) = try await store.write(name, data: data, expected: expected)
+      guard stores[folder.path] === store, self.folder(in: slot) == folder else { return (nil, "This artifact is stopped.") }
 
       if let failure { loaded.print(failure) }
 
@@ -414,7 +564,7 @@ final class ExtensionLoader {
   }
 
   private func keepDrafts(_ slot: Int, _ drafts: Data) {
-    guard let folder = pool.folder(in: slot) else { return }
+    guard let folder = folder(in: slot) else { return }
 
     self.drafts[folder.path] = drafts.isEmpty ? nil : drafts
   }
@@ -427,13 +577,19 @@ final class ExtensionLoader {
   }
 
   private func answer(slot: Int, windowId: String, request: Data) async throws -> Data {
-    guard let folder = pool.folder(in: slot) else { throw ToolFailure("The artifact is not running.") }
+    guard let folder = folder(in: slot) else { throw ToolFailure("The artifact is not running.") }
     guard request.count <= 1 << 20 else { throw ToolFailure("The request is larger than 1 MB.") }
 
     return try await answer(folder: folder.path, windowId: windowId, request: request)
   }
 
   // MARK: Artifact data
+
+  /// What the running artifact's kit found in the collections its views have read: counts, records that do not decode and keys the
+  /// record types do not have.
+  func loadReport(of folder: URL) async throws -> ArtifactLoadReport {
+    try JSONDecoder().decode(ArtifactLoadReport.self, from: await runner(for: folder).loadReport(folder: folder))
+  }
 
   /// The same watch handles approval, source builds and data for each visible or tool-used artifact.
   private func folderChanged(_ path: String, _ change: TreeFileChange) async {
@@ -460,9 +616,10 @@ final class ExtensionLoader {
       let changed = files.union(subtrees)
       let prefix = ArtifactRoutes.dataFolderName + "/"
 
-      // A change to `data` itself lists the folder again; otherwise only the data files named change.
+      // A change to `data` itself lists the folder again. Otherwise only the data files and records named change, and a collection
+      // folder made, moved or removed is listed again.
       names = changed.contains(ArtifactRoutes.dataFolderName) ? nil : Set(changed.compactMap { path in
-        guard path.hasPrefix(prefix), !path.dropFirst(prefix.count).contains("/") else { return nil }
+        guard path.hasPrefix(prefix), path.dropFirst(prefix.count).split(separator: "/").count <= 2 else { return nil }
 
         return String(path.dropFirst(prefix.count))
       })
@@ -472,17 +629,22 @@ final class ExtensionLoader {
       Task { await loaded.build.current() }
     }
 
-    guard names?.isEmpty != true, let runner = pool.runner(of: loaded.folder), let store = stores[path] else { return }
+    guard let runner = runner(of: loaded.folder), let store = stores[path] else { return }
 
-    do {
-      guard let files = try await store.files(names: names), stores[path] === store, pool.runner(of: loaded.folder) === runner else { return }
-
-      runner.setFiles(folder: loaded.folder, files: files)
-    } catch is CancellationError {
-      return
-    } catch {
-      loaded.print(error.localizedDescription)
+    if names?.isEmpty != true {
+      do {
+        if let changes = try await store.changes(names: names), stores[path] === store, self.runner(of: loaded.folder) === runner {
+          runner.setFileChanges(folder: loaded.folder, changes: changes)
+        }
+      } catch is CancellationError {
+        return
+      } catch {
+        loaded.print(error.localizedDescription)
+      }
     }
+
+    // A new attachment, or a record that now names one, changes the attachments' unused flags.
+    if runner is ProcessRunner { await sendAttachments(loaded.folder) }
   }
 
   // MARK: Windows
@@ -548,9 +710,10 @@ final class ExtensionLoader {
 
     return (library + projectFolders).compactMap { folder, project in
       let folder = LocalArtifact.canonicalFolder(folder)
-      guard seen.insert(folder.path).inserted, LocalArtifact.isNative(folder) else { return nil }
+      // An app is listed before it has any Swift files.
+      guard seen.insert(folder.path).inserted, LocalArtifact.isNative(folder) || AppBundle.isApp(folder) else { return nil }
 
-      return ExtensionEntry(folder: folder, project: project, name: name(of: folder), state: state(of: folder))
+      return ExtensionEntry(folder: folder, project: project, name: name(of: folder), state: state(of: folder), isApp: AppBundle.isApp(folder))
     }
   }
 
@@ -596,7 +759,7 @@ final class ExtensionLoader {
 
     return recorded(in: window.project).flatMap { folder -> [ExtensionListEntry] in
       let lists = decisions.registry.artifacts[folder.path]?.lists ?? []
-      guard !lists.isEmpty else { return [] }
+      guard !lists.isEmpty, !AppBundle.isApp(folder) else { return [] }
 
       let name = name(of: folder)
 
@@ -664,7 +827,7 @@ final class ExtensionLoader {
     let sources = vouch && !linked ? try LocalArtifact.sourceHashes(in: folder) : nil
 
     // A build already in a runner keeps it; the grants go ahead of the scenes that starting shows.
-    pool.runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants.capabilities)
+    runner(of: folder)?.setCapabilities(folder: folder, capabilities: grants.capabilities)
 
     let saved = editRegistry { $0.recordApproval(of: folder, manifestHash: hash, grants: grants, vouch: sources) }
 
@@ -738,13 +901,20 @@ final class ExtensionLoader {
     guard try AppSource.read(appFolder: folder) != nil else { throw ToolFailure("This artifact has no linked app to remove.") }
 
     try FileManager.default.trashItem(at: folder.deletingLastPathComponent(), resultingItemURL: nil)
-    stop(folder.path)
-    extensions[folder.path] = nil
-    fetchers[folder.path] = nil
-    sends[folder.path] = nil
-    drafts[folder.path] = nil
+    forgetApp(folder)
+  }
+
+  /// Stops a library entry that was moved to the Trash and forgets its approval, data and drafts.
+  func forgetApp(_ folder: URL) {
+    let path = ExtensionRegistry.key(for: folder)
+
+    stop(path)
+    extensions[path] = nil
+    fetchers[path] = nil
+    sends[path] = nil
+    drafts[path] = nil
     localArtifacts.forget(folder)
-    editRegistry(stopping: (folder.path, false)) { $0.artifacts[folder.path] = nil }
+    editRegistry(stopping: (path, false)) { $0.artifacts[path] = nil }
     revision += 1
   }
 
@@ -886,6 +1056,8 @@ struct ExtensionEntry: Identifiable {
   let project: URL?
   let name: String
   let state: State
+  /// A library entry that runs as its own app.
+  let isApp: Bool
 
   var id: String { folder.path }
 }

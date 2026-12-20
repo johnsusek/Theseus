@@ -47,7 +47,7 @@ enum BrowserTools {
   /// The tools that act on one tab, which an extension's tab answers in its own way.
   static let tabTools: Set<Tool> = [.navigate, .readPage, .find, .getPageText, .computer, .formInput, .javascriptTool, .readConsoleMessages, .readNetworkRequests, .resizeWindow, .fileUpload]
 
-  private struct Definition {
+  struct Definition {
     var description: String
     var properties: [String: JSONValue] = [:]
     var optional: Set<String> = []
@@ -57,7 +57,7 @@ enum BrowserTools {
   private static let ref: JSONValue = ["type": "string", "description": "An element's ref from read_page or find, such as 12."]
   private static let coordinate: JSONValue = ["type": "array", "items": ["type": "number"], "description": "[x, y] in page px from the page's top left corner as shown."]
 
-  private static func definition(for tool: Tool) -> Definition {
+  static func definition(for tool: Tool) -> Definition {
     switch tool {
     case .previewStart:
       return Definition(description: "Starts a dev server by its name in .claude/launch.json and opens it in the Viewer, or opens `url` when no server is needed.", properties: [

@@ -47,6 +47,9 @@ public final class Workspace {
   @ObservationIgnored public let notes: ProjectNotes?
   /// Added to every session's system prompt, given the notes folder of the session's project.
   @ObservationIgnored public var appendSystemPrompt: @MainActor (URL?) -> String? = { _ in nil }
+  /// Given a session's working directory, the closure every launch there applies to its options after `configure` has run, or nil for
+  /// an ordinary folder. A session in a folder it answers for gets no notes folder.
+  @ObservationIgnored public var confinement: @MainActor (URL) -> ((inout SessionOptions) -> Void)? = { _ in nil }
   /// Whether launches ask for a suggested next prompt after each turn. Applies from a session's next start or resume.
   @ObservationIgnored public var promptSuggestions = false
   /// The servers custom-model conversations run on, read on every launch.
@@ -241,12 +244,13 @@ public final class Workspace {
     return session
   }
 
-  /// Starts a new session holding `source`'s conversation up to and including the message `messageId`, with that history read.
-  public func fork(_ source: Session, at messageId: String, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
+  /// Starts a new session holding `source`'s conversation up to and including the message `messageId`, with that history read. It runs
+  /// in `directory` when given, which the CLI allows since it finds the source's transcript by its id.
+  public func fork(_ source: Session, at messageId: String, in directory: URL? = nil, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
     guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: messageId) }
 
     let history = try await Self.history(of: file, through: messageId)
-    let session = try await start(in: source.workingDirectory, settings: source.settings, customModel: source.customModel, configure: {
+    let session = try await start(in: directory ?? source.workingDirectory, settings: source.settings, customModel: source.customModel, configure: {
       configure(&$0)
       $0.resume = file.deletingPathExtension().lastPathComponent
       $0.forkSession = true
@@ -256,6 +260,16 @@ public final class Workspace {
     session.transcript = history
     session.live?.seedTasks()
     return session
+  }
+
+  /// Forks `source` after its last reply into `directory`. Throws when the conversation has no finished turn to fork from.
+  public func forkLatest(_ source: Session, in directory: URL, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
+    guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: "last") }
+
+    let history = try await Self.latestHistory(of: file)
+    guard let turn = history.turns.last, let messageId = history.forkPoints(of: turn.id).after else { throw EngineError.forkPointMissing(messageId: "last") }
+
+    return try await fork(source, at: messageId, in: directory, configure: configure, authorize: authorize)
   }
 
   /// Takes the conversation back to the message `messageId`, for the prompt with the uuid `promptId` to be sent again from there. The
@@ -856,7 +870,7 @@ public final class Workspace {
 
   /// `--resume` restores none of the session's settings, so every launch passes them again.
   /// Fast mode has no flag; `LiveSession.start` turns it on.
-  private func launchOptions(for session: Session, _ configure: (inout SessionOptions) -> Void) throws -> SessionOptions {
+  func launchOptions(for session: Session, _ configure: (inout SessionOptions) -> Void) throws -> SessionOptions {
     var options = SessionOptions(workingDirectory: session.workingDirectory)
     options.installation = installation
     options.replayUserMessages = true
@@ -865,7 +879,8 @@ public final class Workspace {
     options.model = session.settings.model
     options.effort = session.settings.effort
     options.permissionMode = session.settings.permissionMode
-    let notesFolder = notesFolder(for: session.workingDirectory)
+    let confine = confinement(session.workingDirectory)
+    let notesFolder = confine == nil ? notesFolder(for: session.workingDirectory) : nil
     options.appendSystemPrompt = appendSystemPrompt(notesFolder)
 
     if let notesFolder { options.extraArguments += ["--add-dir", notesFolder.path] }
@@ -881,6 +896,7 @@ public final class Workspace {
     }
 
     configure(&options)
+    confine?(&options)
     return options
   }
 
@@ -933,8 +949,8 @@ public final class Workspace {
       }
     }
 
-    live.onExit = { [weak self] session in
     live.onFileWritten = { [weak self] file in self?.onFileWritten(file) }
+    live.onExit = { [weak self] session in
       self?.stoppedSinceAgentRead.insert(session.id)
       Task { await self?.releaseHiddenHistory(session) }
     }
@@ -1033,6 +1049,12 @@ public final class Workspace {
 
   @concurrent
   private static func history(of file: URL, through messageId: String) async throws -> Transcript { try TranscriptHistoryReader.read(file, through: messageId) }
+
+  @concurrent
+  private static func latestHistory(of file: URL) async throws -> Transcript {
+    var reader = TranscriptHistoryReader()
+    return try reader.read(file, leavesLastTurnOpen: false, keepsAgentsActive: false) ?? Transcript()
+  }
 
   @concurrent
   private static func changedOwnerSummary(of file: URL, owner: SessionOwner?, since previous: HistoryStamp?) async -> (TranscriptSummary, HistoryStamp)? {

@@ -1,0 +1,86 @@
+import AppKit
+import TheseusCore
+
+/// File > New Theseus App… and File > Open App.
+extension AppDelegate {
+  /// Asks for a name, makes the app and opens it.
+  @objc func newTheseusApp(_ sender: Any?) {
+    let alert = NSAlert()
+    let field = NSTextField(string: "")
+
+    field.placeholderString = String(localized: .appNewName)
+    field.frame = NSRect(x: 0, y: 0, width: 260, height: 22)
+    alert.messageText = String(localized: .appNewTitle)
+    alert.accessoryView = field
+    alert.addButton(withTitle: String(localized: .appNewCreate))
+    alert.addButton(withTitle: String(localized: .commonCancel))
+    alert.window.initialFirstResponder = field
+
+    let create = { [unowned self] (response: NSApplication.ModalResponse) in
+      let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard response == .alertFirstButtonReturn, !name.isEmpty else { return }
+
+      Task {
+        do {
+          try await appHost.make(named: name)
+        } catch {
+          presentAppError(error, as: String(localized: .appNewFailed))
+        }
+      }
+    }
+
+    guard let window = NSApp.keyWindow else { return create(alert.runModal()) }
+
+    alert.beginSheetModal(for: window, completionHandler: create)
+  }
+
+  @objc func openApp(_ sender: NSMenuItem) {
+    guard let folder = sender.representedObject as? URL else { return }
+
+    Task {
+      do {
+        try await appHost.open(folder)
+      } catch {
+        presentAppError(error, as: String(localized: .appOpenFailed(name: sender.title)))
+      }
+    }
+  }
+
+  /// A sheet on the key window, or an alert of its own when Theseus shows none, as when an app started it hidden.
+  func presentAppError(_ error: any Error, as title: String) {
+    if let window = NSApp.keyWindow { return showError(error, as: title, on: window) }
+
+    let alert = NSAlert()
+
+    alert.alertStyle = .warning
+    alert.messageText = title
+    alert.informativeText = error.localizedDescription
+    NSApp.activate()
+    alert.runModal()
+  }
+}
+
+/// Fills File > Open App with the library's apps by name as it opens.
+@MainActor
+final class OpenAppMenuDelegate: NSObject, NSMenuDelegate {
+  weak var app: AppDelegate?
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    let items = AppHost.apps.map { folder in
+      let item = NSMenuItem(title: app?.extensionLoader.name(of: folder) ?? folder.lastPathComponent, action: #selector(AppDelegate.openApp(_:)), keyEquivalent: "")
+      item.representedObject = folder
+      return item
+    }
+
+    if items.isEmpty {
+      let none = NSMenuItem(title: String(localized: .menuFileOpenAppNone), action: nil, keyEquivalent: "")
+      none.isEnabled = false
+      menu.items = [none]
+      return
+    }
+
+    menu.items = items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+  }
+
+  func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
+}

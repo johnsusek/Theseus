@@ -13,8 +13,17 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private static let showsJumpBarKey = "ShowsJumpBar"
   private static let showsHistoryBarKey = "ShowsHistoryBar"
   var project: URL { projectState.project }
+  /// A project window; the quick conversation, floating over every app; or an app's Claude panel, floating over that app. The last two
+  /// show only the conversation.
+  enum Style: Equatable {
+    case project, quick
+    /// The app's library id.
+    case appPanel(String)
+  }
+
   unowned let app: AppDelegate
-  let isQuick: Bool
+  let style: Style
+  var isProject: Bool { style == .project }
   let servers: WindowServers
   let split: ProjectSplitController
   private var projectState: ProjectWindowState { split.state }
@@ -29,14 +38,14 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// conversation keeps its own and starts closed.
   var showsViewer: Bool {
     didSet {
-      if !isQuick { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
+      if isProject { UserDefaults.standard.set(showsViewer, forKey: Self.showsViewerKey) }
     }
   }
   /// The right panel shows the Activity list in place of the Viewer, picked per conversation.
   var panelShowsActivity: Bool {
     get { split.slot.viewerSplit.panel.showsActivity }
     set {
-      guard !isQuick else { return }
+      guard isProject else { return }
 
       current?.panelShowsActivity = newValue
       split.slot.viewerSplit.setShowsActivity(newValue)
@@ -61,7 +70,13 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private let shownModel = ShownModel()
   private var sidebarTicker: Timer?
 
-  private var frameName: String { isQuick ? "Quick Conversation" : "Project \(project.path)" }
+  private var frameName: String {
+    switch style {
+    case .project: "Project \(project.path)"
+    case .quick: "Quick Conversation"
+    case .appPanel(let id): "App Panel \(id)"
+    }
+  }
   var projectName: String { project.lastPathComponent }
   var planMeter: PlanMeter { PlanMeter(app.workspace.planUsage, balance: app.workspace.creditBalance, model: shownModel.id) }
 
@@ -71,19 +86,29 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   static var front: ProjectWindowController? { NSApp.mainWindow?.windowController as? ProjectWindowController ?? frontProject }
   /// The same, passing over the quick conversation, for commands that act on a project the user opened.
   static var frontProject: ProjectWindowController? {
-    ([NSApp.mainWindow].compactMap(\.self) + NSApp.orderedWindows).lazy.compactMap { $0.windowController as? ProjectWindowController }.first { !$0.isQuick }
+    ([NSApp.mainWindow].compactMap(\.self) + NSApp.orderedWindows).lazy.compactMap { $0.windowController as? ProjectWindowController }.first { $0.isProject }
   }
 
-  init(app: AppDelegate, project: URL, isQuick: Bool = false) {
+  init(app: AppDelegate, project: URL, style: Style = .project) {
     self.app = app
-    self.isQuick = isQuick
-    showsViewer = isQuick ? false : UserDefaults.standard.bool(forKey: Self.showsViewerKey)
+    self.style = style
+    let isProject = style == .project
+    showsViewer = isProject && UserDefaults.standard.bool(forKey: Self.showsViewerKey)
     let servers = WindowServers(runner: app.previewServers)
     self.servers = servers
-    let state = ProjectWindowState(project: project, notes: isQuick ? nil : app.workspace.notesFolder(for: project), servers: servers, discovery: isQuick ? nil : app.files(in: project), pins: app.linkStore)
+    let state = ProjectWindowState(project: project, notes: isProject ? app.workspace.notesFolder(for: project) : nil, servers: servers, discovery: isProject ? app.files(in: project) : nil, pins: app.linkStore)
     split = ProjectSplitController(state: state, servers: servers)
-    let quickWindow = isQuick ? QuickWindow() : nil
-    let window = quickWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: ProjectWindowController.styleMask, backing: .buffered, defer: false)
+    let window: NSWindow
+
+    switch style {
+    case .project:
+      window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 520), styleMask: ProjectWindowController.styleMask, backing: .buffered, defer: false)
+    case .quick:
+      window = QuickWindow()
+    case .appPanel:
+      window = AppPanel()
+    }
+
     super.init(window: window)
 
     window.isReleasedWhenClosed = false
@@ -106,11 +131,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     servers.window = window
     split.slot.onPanelFocusLost = { [weak self] in self?.window?.makeFirstResponder(self?.current?.focusView) }
     let jumpBar = split.slot.viewerSplit.jumpBar
-    // The quick conversation has no toolbar for the bars to sit under, so it shows neither.
-    jumpBar.isHidden = isQuick || !UserDefaults.standard.bool(forKey: Self.showsJumpBarKey)
+    // The quick conversation and a panel have no toolbar for the bars to sit under, so they show neither.
+    jumpBar.isHidden = !isProject || !UserDefaults.standard.bool(forKey: Self.showsJumpBarKey)
     jumpBar.fill = { [unowned self] index in index == 0 ? projectMenu() : sessionMenu() }
     let historyBar = split.slot.viewerSplit.historyBar
-    historyBar.isHidden = isQuick || !UserDefaults.standard.bool(forKey: Self.showsHistoryBarKey)
+    historyBar.isHidden = !isProject || !UserDefaults.standard.bool(forKey: Self.showsHistoryBarKey)
     historyBar.onPick = { [unowned self] session in app.showConversation(session, in: self) }
     historyBar.menuItems = { [unowned self] session in conversationMenuItems([session]) }
 
@@ -126,7 +151,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
 
     // Esc in the prompt or the transcript, not in a card, a find bar or the Viewer, and not while the prompt is composing text.
-    quickWindow?.hidesOnEscape = { [unowned self] in
+    let hidesOnEscape = { [unowned self] in
       guard let current, let responder = self.window?.firstResponder else { return false }
 
       let views: [NSTextView] = [current.content.prompt.textView, current.content.transcript.textView]
@@ -134,7 +159,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       return views.contains { $0 === responder && !$0.hasMarkedText() }
     }
 
-    if !isQuick {
+    (window as? QuickWindow)?.hidesOnEscape = hidesOnEscape
+    (window as? AppPanel)?.hidesOnEscape = hidesOnEscape
+
+    if isProject {
       keepCurrent(self) { $0.refreshSidebar() }
       sidebarTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
         MainActor.assumeIsolated { self?.refreshAges() }
@@ -208,7 +236,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func open() {
     guard let window else { return }
 
-    if isQuick {
+    if style == .quick {
       if !window.setFrameUsingName(frameName), let visible = NSScreen.main?.visibleFrame {
         window.setFrameOrigin(NSPoint(x: visible.midX - window.frame.width / 2, y: visible.minY + (visible.height - window.frame.height) * 2 / 3))
       }
@@ -239,6 +267,30 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     // A second window of the project finds the name taken and goes unsaved.
     window.setFrameAutosaveName(frameName)
     window.makeKeyAndOrderFront(nil)
+  }
+
+  /// Puts an app's panel on screen, at its saved frame, or the first time beside `appWindow`, the app's key window, or in the middle of
+  /// the screen when the app shows none. The panel takes the keyboard while the app stays the active app.
+  func openPanel(beside appWindow: NSRect) {
+    guard let window else { return }
+
+    if !window.isVisible, !window.setFrameUsingName(frameName), let visible = (NSScreen.screens.first { $0.frame.intersects(appWindow) } ?? NSScreen.main)?.visibleFrame {
+      var frame = window.frame
+
+      if appWindow.isEmpty {
+        frame.origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.minY + (visible.height - frame.height) * 2 / 3)
+      } else {
+        let right = appWindow.maxX + 12
+        frame.origin.x = right + frame.width <= visible.maxX ? right : max(visible.minX, appWindow.minX - 12 - frame.width)
+        frame.origin.y = max(visible.minY, appWindow.maxY - frame.height)
+      }
+
+      window.setFrame(frame, display: false)
+    }
+
+    window.setFrameAutosaveName(frameName)
+    window.orderFrontRegardless()
+    window.makeKey()
   }
 
   /// Shows `conversation` as the newest entry in the window's history, adding it to the window when it is new here.
@@ -279,7 +331,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
     // Turning the panel to the Activity list feeds it; a list already up gets the new conversation here. It empties at once, and
     // fills when the conversation's history is in.
-    if !isQuick { split.slot.viewerSplit.setShowsActivity(conversation.panelShowsActivity) }
+    if isProject { split.slot.viewerSplit.setShowsActivity(conversation.panelShowsActivity) }
 
     if wasActivityShown, showsActivity { conversation.feedActivity() }
 
@@ -570,9 +622,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     app.saveWindows()
   }
 
-  /// Opens the right panel on the Activity list, or closes it while the list shows. The quick conversation has none.
+  /// Opens the right panel on the Activity list, or closes it while the list shows. The quick conversation and a panel have none.
   func setShowsActivity(_ shown: Bool) {
-    guard !isQuick, let current else { return }
+    guard isProject, let current else { return }
 
     if shown {
       panelShowsActivity = true
@@ -719,6 +771,18 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// Registers the artifact so its address resolves, then shows its page, or a native artifact's first tab or list.
   func showArtifact(_ folder: URL) {
+    // An app runs only in its own process, so it opens there.
+    if AppBundle.isApp(folder) {
+      Task {
+        do {
+          try await app.appHost.open(folder)
+        } catch {
+          presentError(error)
+        }
+      }
+      return
+    }
+
     guard let current else { return }
 
     do {
@@ -756,7 +820,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func windowDidBecomeMain(_ notification: Notification) {
     app.saveWindows()
 
-    if !isQuick {
+    if isProject {
       app.extensionLoader.windowBecameMain(self)
       split.container?.restoreExtensionList()
     }
@@ -787,7 +851,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   func windowDidChangeOcclusionState(_ notification: Notification) {
-    if !isQuick { refreshAges() }
+    if isProject { refreshAges() }
   }
 
   func windowDidMove(_ notification: Notification) { app.saveWindows() }
@@ -798,8 +862,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   @objc private func viewerResized(_ notification: Notification) { app.saveWindows() }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    if isQuick {
+    // The quick conversation and a panel hide, so they come back as they were left.
+    switch style {
+    case .project:
+      break
+    case .quick:
       sender.orderOut(nil)
+      return false
+    case .appPanel(let id):
+      app.appPanels.hide(id)
       return false
     }
 

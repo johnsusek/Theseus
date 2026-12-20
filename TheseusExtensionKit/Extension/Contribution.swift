@@ -33,6 +33,21 @@ public struct SidebarList: Contribution {
   }
 }
 
+/// A window of an app, which runs as its own Mac app. The first opens at launch, titled with the app's name unless it is given a title;
+/// the others open from the Window menu and with `theseus.openWindow(id:)`. `.toolbar`, `.navigationTitle` and `.searchable` draw in
+/// the window's own toolbar. An artifact shown in Theseus's Viewer has no windows.
+public struct AppWindow: Contribution {
+  @_spi(Host) public let id: String
+  @_spi(Host) public let title: String
+  @_spi(Host) public let content: @MainActor () -> AnyView
+
+  public init<Content: View>(_ title: String = "", id: String? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
+    self.id = id ?? title
+    self.title = title
+    self.content = { AnyView(content()) }
+  }
+}
+
 /// The contributions of one `body`, in their order.
 public struct ContributionGroup: Contribution {
   let parts: [any Contribution]

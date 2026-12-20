@@ -122,8 +122,8 @@ final class AppLinks {
     return conversation
   }
 
-  /// Copies the app's files into the library. An update replaces every file but the data files the app already had in `data`, so the
-  /// user's data stays.
+  /// Copies the app's files into the library. An update replaces every file but the data files and records the app already had in
+  /// `data`, so the user's data stays.
   private func install(_ candidate: URL, link: AppLink, source: AppSource, updating: Bool) throws {
     let manager = FileManager.default
     let library = link.entry.deletingLastPathComponent()
@@ -141,15 +141,31 @@ final class AppLinks {
       return
     }
 
-    let kept = try ArtifactRoutes.checkDataFolder(in: link.folder) ? try manager.contentsOfDirectory(at: ArtifactRoutes.dataFolder(of: link.folder), includingPropertiesForKeys: nil) : []
+    let data = ArtifactRoutes.dataFolder(of: link.folder)
+    let isFolder = { (path: String) throws -> Bool in try manager.attributesOfItem(atPath: path)[.type] as? FileAttributeType == .typeDirectory }
+    var names: [String] = []
 
-    for data in kept where ArtifactRoutes.dataFile(data.lastPathComponent, in: link.folder) != nil {
+    if try ArtifactRoutes.checkDataFolder(in: link.folder) {
+      for name in try manager.contentsOfDirectory(atPath: data.path) {
+        // A link in a collection's place is no folder here, so nothing outside `data` is copied.
+        if ArtifactRoutes.isCollection(name), try isFolder(data.appending(path: name).path) {
+          names += try manager.contentsOfDirectory(atPath: data.appending(path: name).path).map { "\(name)/\($0)" }
+        } else {
+          names.append(name)
+        }
+      }
+    }
+
+    for name in names where ArtifactRoutes.dataFile(name, in: link.folder) != nil {
       try ArtifactRoutes.checkDataFolder(in: next, creating: true)
-      let target = ArtifactRoutes.dataFolder(of: next).appending(path: data.lastPathComponent)
+      let target = ArtifactRoutes.dataFolder(of: next).appending(path: name)
+      let parent = target.deletingLastPathComponent()
 
+      if ArtifactRoutes.record(name) != nil, !manager.fileExists(atPath: parent.path) { try manager.createDirectory(at: parent, withIntermediateDirectories: false) }
+      if ArtifactRoutes.record(name) != nil, try !isFolder(parent.path) { throw ToolFailure("\(parent.lastPathComponent) in the update is not a folder.") }
       if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
 
-      try manager.copyItem(at: data, to: target)
+      try manager.copyItem(at: data.appending(path: name), to: target)
     }
 
     _ = try manager.replaceItemAt(link.entry, withItemAt: entry)
