@@ -13,4 +13,10 @@ struct PromptAttachmentAddingTests {
 
     #expect(added.map(\.id) == [file.id, paste.id, other.id, samePaste.id])
   }
+
+  @Test func pastedTextIsSentAheadOfTheTypedText() {
+    let paste = PromptAttachment(pastedText: "a long paste")
+
+    #expect(PromptAttachment.blocks(text: "Summarize this", attachments: [paste], base: nil) == [.text("a long paste"), .text("Summarize this")])
+  }
 }

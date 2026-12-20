@@ -283,10 +283,10 @@ public struct TranscriptBuilder {
 
       let images = prompt.attachments.compactMap { attachment in attachment.imageData.map { Thumbnail(id: "sent/\(attachment.id)", data: $0) } }
       let files = prompt.attachments.compactMap { $0.content == .path ? $0.url : nil }
-      // Pasted text shows after the typed text, as the CLI's echo joins the blocks.
+      // Pasted text shows before the typed text, as the CLI's echo joins the blocks.
       let pasted = prompt.attachments.compactMap(\.pastedText)
-      let text = ([prompt.text] + pasted).filter { !$0.isEmpty }.joined(separator: "\n")
-      let source = ([PromptAttachment.text(prompt.text, paths: PromptAttachment.paths(of: prompt.attachments, base: input.folder))] + pasted).filter { !$0.isEmpty }.joined(separator: "\n")
+      let text = (pasted + [prompt.text]).filter { !$0.isEmpty }.joined(separator: "\n")
+      let source = (pasted + [PromptAttachment.text(prompt.text, paths: PromptAttachment.paths(of: prompt.attachments, base: input.folder))]).filter { !$0.isEmpty }.joined(separator: "\n")
       elements.append(TranscriptElement(id: "sent/\(prompt.uuid)", kind: .prompt(text, images: images, files: files, source: source, isExpanded: unfolded.contains("sent/\(prompt.uuid)")), spacing: 22))
     }
 

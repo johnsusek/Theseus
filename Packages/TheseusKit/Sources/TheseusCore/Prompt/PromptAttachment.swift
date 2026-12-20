@@ -134,10 +134,10 @@ public struct PromptAttachment: Equatable, Codable, Sendable {
     return existing + new.filter { item in item.url.map { seen.insert($0.standardizedFileURL).inserted } ?? true }
   }
 
-  /// What a draft and its attachments send: images and PDFs as blocks ahead of the text, other files' paths on the text's first line,
-  /// pasted text as blocks after it.
+  /// What a draft and its attachments send: images and PDFs as blocks, then pasted text as blocks, then the text, with other files'
+  /// paths on its first line.
   public static func blocks(text: String, attachments: [PromptAttachment], base: URL?) -> [InputBlock] {
-    var blocks = attachments.compactMap { attachment -> InputBlock? in
+    let media = attachments.compactMap { attachment -> InputBlock? in
       switch attachment.content {
       case .image(let data, let mediaType): .image(data, mediaType: mediaType)
       case .pdf(let data): .document(data, mediaType: "application/pdf")
@@ -147,9 +147,7 @@ public struct PromptAttachment: Equatable, Codable, Sendable {
 
     let prompt = Self.text(text, paths: paths(of: attachments, base: base))
 
-    if !prompt.isEmpty { blocks.append(.text(prompt)) }
-
-    return blocks + attachments.compactMap(\.pastedText).map(InputBlock.text)
+    return media + attachments.compactMap(\.pastedText).map(InputBlock.text) + (prompt.isEmpty ? [] : [.text(prompt)])
   }
 
   /// The paths a prompt's first line names its attached files by, relative to `base` when inside it. An image or PDF goes as content and has none.
