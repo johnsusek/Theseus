@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import Security
 import Subprocess
+import TheseusStorage
 
 /// The `.app` that gives a library app its Dock icon and its own process: a stub that loads the shell from the Theseus that wrote it.
 /// The bundle is ad hoc signed and sandboxed, and its code hash is what Theseus lets connect for the app.
@@ -53,7 +54,7 @@ public enum AppBundle {
   public static func identifier(for id: String) -> String { "net.johnsolo.Theseus.app.\(id)" }
 
   /// Where Theseus stages an app's builds, the one folder of the user's the app's process may read.
-  public static func buildFolder(for id: String) -> URL { URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Apps/\(id)", directoryHint: .isDirectory) }
+  public static func buildFolder(for id: String) -> URL { AppPaths.caches.appending(path: "Apps/\(id)", directoryHint: .isDirectory) }
 
   /// The library entry that holds an app's folder.
   public static func entry(of folder: URL) -> URL { folder.standardizedFileURL.deletingLastPathComponent() }
@@ -76,16 +77,14 @@ public enum AppBundle {
     }
   }
 
-  /// Makes a library entry for a new app named `name`: a folder whose `artifact.json` holds the name and nothing else. Its id is a slug
-  /// of the name, with a number on a clash.
+  /// Makes a library entry for a new app named `name`: a folder whose `artifact.json` holds the name, less what a manifest's name may
+  /// not hold, and nothing else. Its id is a slug of the name, with a number on a clash.
   public static func createEntry(named name: String, in library: URL = LocalArtifacts.library) throws -> URL {
     let id = slug(name) { FileManager.default.fileExists(atPath: library.appending(path: $0).path) }
     let folder = library.appending(path: "\(id)/app", directoryHint: .isDirectory)
-    let encoder = JSONEncoder()
 
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try encoder.encode(LocalArtifact.Manifest(name: name)).write(to: LocalArtifact.manifestFile(in: folder), options: .atomic)
+    try StoreFile(LocalArtifact.manifestFile(in: folder)).write(LocalArtifact.Manifest(name: LocalArtifact.manifestName(name)))
     return folder.standardizedFileURL
   }
 
@@ -147,14 +146,27 @@ public enum AppBundle {
     return try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
   }
 
+  /// The sandbox rules beyond the App Sandbox's: no opening URLs or starting processes, and the runners' denials of the login keychain,
+  /// distributed notifications and services no app needs. TCC stays reachable, since the shell's window pictures go through
+  /// ScreenCaptureKit and an app's grants are its own, not Theseus's.
+  public static let sandboxRules = [
+    "(deny lsopen)",
+    "(deny process-fork)",
+    "(deny process-exec* (subpath \"/\"))",
+    "(deny mach-lookup (global-name \"com.apple.SecurityServer\") (global-name \"com.apple.securityd.xpc\"))",
+    "(deny file-read* file-write* (home-subpath \"/Library/Keychains\") (subpath \"/Library/Keychains\"))",
+    "(deny mach-lookup (global-name \"com.apple.distributed_notifications@Uv3\") (global-name \"com.apple.distributed_notifications@1v3\"))",
+    "(deny mach-lookup (global-name \"com.apple.mediaremoted.xpc\") (global-name \"com.apple.quicklook.ThumbnailsAgent\") (global-name \"com.apple.AuthenticationServicesCore.AuthenticationServicesAgent\") (global-name \"com.apple.FSEvents\") (global-name \"com.apple.SystemConfiguration.configd\") (global-name \"com.apple.trustd.agent\"))"
+  ]
+
   /// The sandbox with no file or network access but reads of the Theseus bundle and the app's build folder, the one Mach service that
-  /// finds Theseus, and no opening URLs or starting processes.
+  /// finds Theseus, and `sandboxRules`.
   public static func entitlements(_ source: Source) throws -> Data {
     let plist: [String: Any] = [
       "com.apple.security.app-sandbox": true,
       "com.apple.security.temporary-exception.mach-lookup.global-name": [rendezvous],
       "com.apple.security.temporary-exception.files.absolute-path.read-only": [source.theseus.standardizedFileURL.path + "/", buildFolder(for: source.id).standardizedFileURL.path + "/"],
-      "com.apple.security.temporary-exception.sbpl": ["(deny lsopen)", "(deny process-fork)", "(deny process-exec* (subpath \"/\"))"]
+      "com.apple.security.temporary-exception.sbpl": sandboxRules
     ]
 
     return try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)

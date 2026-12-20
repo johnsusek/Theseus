@@ -35,25 +35,25 @@ public enum AppDataTools {
     return Arguments(collection: collection, script: script)
   }
 
+  /// Reads each record as the data store does, so a record past the app's limits, or reached through a link, is unreadable here too.
   public static func read(_ collection: String, in folder: URL) throws -> Collection {
-    let directory = folder.appending(path: collection, directoryHint: .isDirectory)
+    let directory = ArtifactRoutes.dataFolder(of: folder).appending(path: collection, directoryHint: .isDirectory)
     let names: [String]
 
     do {
+      try ArtifactRoutes.checkDataFolder(in: folder)
       names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
     } catch CocoaError.fileReadNoSuchFile {
-      throw ToolFailure("The app has no collection \(collection): there is no folder \(collection)/.")
+      throw ToolFailure("The app has no collection \(collection): there is no folder \(ArtifactRoutes.dataFolderName)/\(collection)/.")
     }
 
     var read = Collection()
 
-    for name in names.sorted() {
-      let path = "\(collection)/\(name)"
-      guard let id = ArtifactRoutes.record(path)?.id else { continue }
+    let records = names.map { "\(collection)/\($0)" }.compactMap { path in ArtifactRoutes.record(path).map { (path, $0.id) } }.sorted { $0.0 < $1.0 }
 
-      let data = try Data(contentsOf: directory.appending(path: name))
-
+    for (path, id) in records.prefix(ArtifactDataLimits.of(folder).records) {
       do {
+        guard let data = try ArtifactRoutes.readData(path, in: folder) else { continue }
         guard case .object(var fields) = try JSONDecoder().decode(JSONValue.self, from: data) else { throw CocoaError(.coderReadCorrupt) }
 
         fields["id"] = .string(id)

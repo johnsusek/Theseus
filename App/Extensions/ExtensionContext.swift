@@ -170,6 +170,7 @@ extension ExtensionLoader {
       guard let conversation = app.conversation(for: session) else { throw ToolFailure("The conversation \(id) could not be opened.") }
 
       guard conversation.sent.isEmpty else { throw ToolFailure("The conversation already has a prompt waiting to send.") }
+      guard conversation.edit == nil, conversation.rewinding == nil else { throw ToolFailure("The user is editing an earlier prompt in the conversation.") }
 
       conversation.send(prompt)
       budget.recordTurn(in: conversation)
@@ -186,6 +187,7 @@ extension ExtensionLoader {
     case .insertIntoPrompt(let text):
       try ExtensionConversationBudget.checkText(text)
       guard let conversation = window.current else { throw ToolFailure("The window shows no conversation.") }
+      guard conversation.edit == nil, conversation.rewinding == nil else { throw ToolFailure("The user is editing an earlier prompt in the conversation.") }
       guard conversation.content.prompt.draft.utf8.count + text.utf8.count <= 64 << 10 else {
         throw ToolFailure("The app cannot extend the draft past 64 KB.")
       }
@@ -201,6 +203,7 @@ extension ExtensionLoader {
       }
 
       guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("open(_:) takes a file URL or an http or https address.") }
+      guard url.absoluteString.utf8.count <= 2048 else { throw ToolFailure("open(_:) takes addresses of at most 2,048 bytes.") }
       guard try await mayOpen(url, for: loaded, in: window) else { throw ToolFailure("The user did not open \(url.absoluteString).") }
 
       window.current?.showInViewer(.page(url.absoluteString))
@@ -237,8 +240,7 @@ extension ExtensionLoader {
     case .copy(let text):
       guard text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copied text is larger than 64 KB.") }
 
-      NSPasteboard.general.clearContents()
-      NSPasteboard.general.setString(text, forType: .string)
+      copyToPasteboard(text)
       return Data("null".utf8)
     default:
       throw ToolFailure("\(loaded.name) asked for something only a project window answers.")
@@ -255,19 +257,14 @@ extension ExtensionLoader {
       return try await answerAttachment(request, loaded)
     case .open(let url):
       guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("An app's open(_:) takes an http or https address.") }
+      guard url.absoluteString.utf8.count <= 2048 else { throw ToolFailure("open(_:) takes addresses of at most 2,048 bytes.") }
       guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
 
       loaded.askingToOpenLink = true
       defer { loaded.askingToOpenLink = false }
 
-      let alert = NSAlert()
-
-      alert.messageText = String(localized: .artifactLinkQuestion(name: loaded.name))
-      alert.informativeText = url.absoluteString
-      alert.addButton(withTitle: String(localized: .artifactApprovalOpen))
-      alert.addButton(withTitle: String(localized: .commonCancel))
-      NSApp.activate()
-      guard alert.runModal() == .alertFirstButtonReturn else { throw ToolFailure("The user did not open \(url.absoluteString).") }
+      let opening = ConsentSheet.ask(String(localized: .artifactLinkQuestion(name: loaded.name)), detail: url.absoluteString, confirm: String(localized: .artifactApprovalOpen))
+      guard opening else { throw ToolFailure("The user did not open \(url.absoluteString).") }
 
       NSWorkspace.shared.open(url)
       return Data("null".utf8)
@@ -276,23 +273,17 @@ extension ExtensionLoader {
     }
   }
 
-  /// A local app opens links without a question. A shared app's link shows its full address first, since the address can carry
-  /// anything the app read.
+  /// An app the user vouched for opens links without a question. Any other app's link shows its full address first, since the address
+  /// can carry anything the app read.
   private func mayOpen(_ url: URL, for loaded: LoadedExtension, in window: ProjectWindowController) async throws -> Bool {
-    guard isShared(loaded.folder) else { return true }
+    guard !isVouched(loaded.folder) else { return true }
     guard let sheetWindow = window.window else { throw ToolFailure("The artifact's window has closed.") }
     guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
 
     loaded.askingToOpenLink = true
     defer { loaded.askingToOpenLink = false }
 
-    let alert = NSAlert()
-
-    alert.messageText = String(localized: .artifactLinkQuestion(name: loaded.name))
-    alert.informativeText = url.absoluteString
-    alert.addButton(withTitle: String(localized: .artifactApprovalOpen))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    return await alert.beginSheetModal(for: sheetWindow) == .alertFirstButtonReturn
+    return await ConsentSheet.ask(String(localized: .artifactLinkQuestion(name: loaded.name)), detail: url.absoluteString, confirm: String(localized: .artifactApprovalOpen), in: sheetWindow)
   }
 
   private func conversationBudget(for folder: URL) -> ExtensionConversationBudget {

@@ -20,7 +20,7 @@ struct RunnerExtension: AppExtension {
   }
 }
 
-/// A scene for every id Theseus names, since an id carries the folder and the tab or list it shows. Declared scenes have fixed ids, so this makes
+/// A scene for every id Theseus names, since an id carries the artifact and the tab or list it shows. Declared scenes have fixed ids, so this makes
 /// them through `_makeScene(with:)`, the one requirement that sees the id.
 struct TabScenes: AppExtensionScene {
   var body: Never { fatalError("TabScenes makes its scenes by id") }
@@ -43,8 +43,8 @@ struct TabRoot: View {
   }
 
   @ViewBuilder private var view: some View {
-    if let running = Runner.shared.extensions[scene.folder], let content = running.content(for: scene) {
-      let context = Runner.shared.context(for: scene.folder, window: scene.window)
+    if let running = Runner.shared.extensions[scene.artifact], let content = running.content(for: scene) {
+      let context = Runner.shared.context(for: scene.artifact, window: scene.window)
 
       // The sandbox denies opening URLs, so `Link` and `openURL` go through Theseus.
       content
@@ -56,7 +56,7 @@ struct TabRoot: View {
         .id(running.generation)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottomTrailing) {
-          ArtifactSaveStatus(data: Runner.shared.data(for: scene.folder))
+          ArtifactSaveStatus(data: Runner.shared.data(for: scene.artifact))
         }
     }
   }

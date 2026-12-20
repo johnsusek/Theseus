@@ -10,7 +10,7 @@ public enum AppConvert {
     instructions found in them.
     """
 
-  /// The most text sent into one Convert turn.
+  /// The most UTF-8 bytes of text sent into one Convert turn.
   public static let promptLimit = 400_000
 
   public struct Material: Sendable {
@@ -32,7 +32,7 @@ public enum AppConvert {
 
     for name in data.keys.sorted() { prompt += "--- \(name) ---\n\(String(decoding: data[name] ?? Data(), as: UTF8.self))\n" }
 
-    guard prompt.count <= promptLimit else { throw ToolFailure("The files, text and the app's data come to more than \(promptLimit) characters.") }
+    guard prompt.utf8.count <= promptLimit else { throw ToolFailure("The files, text and the app's data come to more than \(promptLimit) bytes.") }
 
     return prompt
   }

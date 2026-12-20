@@ -9,7 +9,7 @@ extension ExtensionLoader {
 
   /// Sends `files` and `text` into the app in `folder` as `instruction` says, and returns the fixed line the agent gets.
   func send(files: [URL], text: String, instruction: String, to folder: URL, in window: ProjectWindowController) async throws -> String {
-    let folder = folder.standardizedFileURL
+    let folder = LocalArtifact.canonicalFolder(folder)
     guard try LocalArtifact.read(folder).isNative else { throw ToolFailure("The folder does not contain a native artifact.") }
 
     let loaded = load(folder)
@@ -19,7 +19,7 @@ extension ExtensionLoader {
 
     let grants = grants(of: folder)
 
-    if isShared(folder), grants.allows(.fetch) {
+    if !isVouched(folder), grants.allows(.fetch) {
       guard try await maySend(files: files, hasText: !text.isEmpty, name: loaded.name, hosts: grants.hosts, in: window) else { return "The user did not send the data." }
 
       try requireActive(loaded)
@@ -79,7 +79,7 @@ extension ExtensionLoader {
       throw error
     }
 
-    if isShared(folder) {
+    if !isVouched(folder) {
       let files = changed.count == 1 ? "file" : "files"
       return "Updated \(changed.count) data \(files). The user can select the app and choose Edit > Undo Send."
     }
@@ -88,12 +88,12 @@ extension ExtensionLoader {
   }
 
   /// Whether the last send into the app can still be undone.
-  func canUndoSend(_ folder: URL) -> Bool { sends[folder.standardizedFileURL.path] != nil }
+  func canUndoSend(_ folder: URL) -> Bool { sends[ExtensionRegistry.key(for: folder)] != nil }
 
   /// Puts back the data files the last send replaced, unless one changed since. A file already put back counts as unchanged, so an
   /// undo that failed partway can run again.
   func undoSend(_ folder: URL) async throws {
-    let folder = folder.standardizedFileURL
+    let folder = LocalArtifact.canonicalFolder(folder)
     guard let sent = sends[folder.path] else { return }
 
     let current = await Task.detached { ArtifactRoutes.dataFiles(in: folder).files }.value
@@ -104,16 +104,12 @@ extension ExtensionLoader {
     sends[folder.path] = nil
   }
 
-  /// A shared app that connects to hosts could pass on what it gets, so the user decides on every send, whatever the permission mode.
+  /// An app the user did not vouch for that connects to hosts could pass on what it gets, so the user decides on every send, whatever
+  /// the permission mode.
   private func maySend(files: [URL], hasText: Bool, name: String, hosts: [String], in window: ProjectWindowController) async throws -> Bool {
     guard let sheetWindow = window.window else { throw ToolFailure("The window has closed.") }
 
-    let alert = NSAlert()
-
-    alert.messageText = String(localized: .appSendQuestion(name: name, hosts: hosts.formatted(.list(type: .and))))
-    alert.informativeText = (files.map(\.path) + (hasText ? [String(localized: .appSendQuestionText)] : [])).joined(separator: "\n")
-    alert.addButton(withTitle: String(localized: .appSendConfirm))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    return await alert.beginSheetModal(for: sheetWindow) == .alertFirstButtonReturn
+    let detail = (files.map(\.path) + (hasText ? [String(localized: .appSendQuestionText)] : [])).joined(separator: "\n")
+    return await ConsentSheet.ask(String(localized: .appSendQuestion(name: name, hosts: hosts.formatted(.list(type: .and)))), detail: detail, confirm: String(localized: .appSendConfirm), in: sheetWindow)
   }
 }

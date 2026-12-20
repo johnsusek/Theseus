@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import TheseusStorage
 
 /// A trigger file: Markdown whose frontmatter names the event and how the run goes, and whose body is the run's prompt.
 public struct TriggerFile: Equatable, Sendable {
@@ -24,7 +25,7 @@ public struct TriggerFile: Equatable, Sendable {
   }
 
   /// The folder of the apps' library, which Theseus's `LocalArtifacts.library` names too.
-  public static let library = URL.applicationSupportDirectory.appending(path: "Theseus/Apps", directoryHint: .isDirectory)
+  public static let library = AppPaths.support.appending(path: "Apps", directoryHint: .isDirectory)
   /// The keys an app trigger may not carry, since each widens what a run may do.
   static let appForbiddenKeys = ["gate", "allow", "permission-mode", "path"]
 

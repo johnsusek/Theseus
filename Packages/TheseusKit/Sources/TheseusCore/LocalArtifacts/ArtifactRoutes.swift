@@ -15,10 +15,21 @@ public enum ArtifactReply: Equatable, Sendable {
 
 /// Routes requests for one artifact folder: its files, and the data bridge under `/_data/`.
 ///
-/// - `GET /_data/<name>.json` reads a JSON file at the top of the folder, `PUT` replaces it with a valid JSON body. A `<name>.md`
-///   markdown file works the same with a UTF-8 body, and so does a record, `<collection>/<id>.json`.
-/// - `GET /_data/events` streams a `change` event whenever a file in the folder changes.
+/// - `GET /_data/<name>.json` reads a JSON file in the folder's `data` subfolder, `PUT` replaces it with a valid JSON body. A
+///   `<name>.md` markdown file works the same with a UTF-8 body, and so does a record, `<collection>/<id>.json`.
+/// - `GET /_data/events` streams a `change` event whenever a file in `data` changes.
 public enum ArtifactRoutes {
+  /// The subfolder of an artifact's folder that holds its data files, the only place an artifact reads or writes them.
+  public static let dataFolderName = "data"
+
+  public static func dataFolder(of folder: URL) -> URL { folder.appending(path: dataFolderName, directoryHint: .isDirectory) }
+
+  /// The largest data file a native artifact reads or writes, and all its data files together.
+  public static let fileLimit = 1 << 20
+  public static let folderLimit = 10 << 20
+  /// Why a data file is not held once the artifact's data files together pass `folderLimit`.
+  public static let folderLimitFailure = "the artifact's data files pass 10 MB"
+
   public static func reply(method: String, path: String, body: Data, folder: URL) -> ArtifactReply {
     if path.hasPrefix("/_data/") { return data(method: method, name: String(path.dropFirst("/_data/".count)), body: body, folder: folder) }
 
@@ -50,17 +61,37 @@ public enum ArtifactRoutes {
     return .asset(type: type.hasPrefix("text/") ? type + "; charset=utf-8" : type, size: asset.size, handle: method == "GET" ? asset.handle : nil)
   }
 
-  /// The file in `folder` that a data name names: `notes.json` or `notes.md` at the top (letters, digits, `_` and `-` before `.json`
-  /// or `.md`), or a record such as `items/0j3k8q2a7m.json` one folder down.
+  /// The file in the `data` subfolder of `folder` that a data name names: `notes.json` or `notes.md` (letters, digits, `_` and `-`
+  /// before `.json` or `.md`), or a record such as `items/0j3k8q2a7m.json` one folder down.
   public static func dataFile(_ name: String, in folder: URL) -> URL? {
-    if record(name) != nil { return folder.appending(path: name) }
+    if record(name) != nil { return dataFolder(of: folder).appending(path: name) }
 
     let suffix = [".json", ".md"].first { name.hasSuffix($0) } ?? ""
     let stem = name.dropLast(suffix.count)
     guard name.caseInsensitiveCompare(LocalArtifact.manifestFilename) != .orderedSame,
           !suffix.isEmpty, !stem.isEmpty, stem.allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }) else { return nil }
 
-    return folder.appending(path: name)
+    return dataFolder(of: folder).appending(path: name)
+  }
+
+  /// Throws unless `data` is missing or a real directory directly inside `folder`, never a symlink to one; with `creating`, makes it
+  /// when it is missing. Returns whether it exists.
+  @discardableResult
+  public static func checkDataFolder(in folder: URL, creating: Bool = false) throws -> Bool {
+    let path = dataFolder(of: folder).path
+    var info = stat()
+
+    guard lstat(path, &info) == 0 else {
+      guard errno == ENOENT else { throw fileAccessError(errno) }
+      guard creating else { return false }
+
+      try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: false)
+      return true
+    }
+
+    guard info.st_mode & S_IFMT == S_IFDIR else { throw ToolFailure("The artifact's \(dataFolderName) is not a folder.") }
+
+    return true
   }
 
   /// The collection and id of a record's data name, `<collection>/<id>.json`, nil for any other name.
@@ -91,12 +122,13 @@ public enum ArtifactRoutes {
 
   /// The other names in `names` that reach the same file as `name`, as `Notes.json` does `notes.json` on a case-insensitive volume.
   public static func aliases(of name: String, among names: some Sequence<String>, in folder: URL) -> Set<String> {
+    let data = dataFolder(of: folder)
     var target = stat()
-    guard lstat(folder.appending(path: name).path, &target) == 0 else { return [] }
+    guard lstat(data.appending(path: name).path, &target) == 0 else { return [] }
 
     return Set(names.filter { other in
       var info = stat()
-      guard other != name, other.caseInsensitiveCompare(name) == .orderedSame, lstat(folder.appending(path: other).path, &info) == 0 else { return false }
+      guard other != name, other.caseInsensitiveCompare(name) == .orderedSame, lstat(data.appending(path: other).path, &info) == 0 else { return false }
 
       return info.st_dev == target.st_dev && info.st_ino == target.st_ino
     })
@@ -114,13 +146,15 @@ public enum ArtifactRoutes {
     public func reading(_ names: Set<String>, in folder: URL) -> Snapshot {
       guard listingFailure == nil else { return ArtifactRoutes.dataFiles(in: folder, keeping: self) }
 
+      let limits = ArtifactDataLimits.of(folder)
       var updated = self
+      var held = files.reduce(0) { total, entry in total + entry.value.count }
 
-      for name in names {
+      for name in names.sorted() {
         if ArtifactRoutes.dataFile(name, in: folder) != nil {
-          ArtifactRoutes.read(name, in: folder, into: &updated, keeping: self)
+          ArtifactRoutes.read(name, in: folder, into: &updated, keeping: self, limits: limits, held: &held)
         } else if ArtifactRoutes.isCollection(name) {
-          ArtifactRoutes.readCollection(name, in: folder, into: &updated, keeping: self)
+          ArtifactRoutes.readCollection(name, in: folder, into: &updated, keeping: self, limits: limits, held: &held)
         }
       }
 
@@ -135,25 +169,29 @@ public enum ArtifactRoutes {
     }
   }
 
-  /// Preserves the last readable bytes for files whose read fails. A successful listing can confirm removals.
+  /// Preserves the last readable bytes for files whose read fails. A successful listing can confirm removals. When the folder's limits
+  /// cap its data and the files held pass that cap, the file that passed it and every later one, by name, are failures with nothing
+  /// held.
   public static func dataFiles(in folder: URL, keeping previous: Snapshot = Snapshot()) -> Snapshot {
     let names: [String]
 
     do {
-      names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+      names = try checkDataFolder(in: folder) ? try FileManager.default.contentsOfDirectory(atPath: dataFolder(of: folder).path) : []
     } catch {
       var snapshot = previous
       snapshot.listingFailure = error.localizedDescription
       return snapshot
     }
 
+    let limits = ArtifactDataLimits.of(folder)
     var snapshot = Snapshot()
+    var held = 0
 
-    for name in names {
+    for name in names.sorted() {
       if dataFile(name, in: folder) != nil {
-        read(name, in: folder, into: &snapshot, keeping: previous)
+        read(name, in: folder, into: &snapshot, keeping: previous, limits: limits, held: &held)
       } else if isCollection(name) {
-        readCollection(name, in: folder, into: &snapshot, keeping: previous)
+        readCollection(name, in: folder, into: &snapshot, keeping: previous, limits: limits, held: &held)
       }
     }
 
@@ -162,39 +200,73 @@ public enum ArtifactRoutes {
 
   /// Puts the data file's bytes in `snapshot`, or its read failure beside the bytes `previous` held.
   public static func read(_ name: String, in folder: URL, into snapshot: inout Snapshot, keeping previous: Snapshot) {
+    var held = snapshot.files.reduce(0) { total, entry in total + entry.value.count }
+    read(name, in: folder, into: &snapshot, keeping: previous, limits: .of(folder), held: &held)
+  }
+
+  /// Reads one data file into `snapshot`, keeping `held`, the bytes the snapshot holds, current. Once `held` passes the folder's cap
+  /// the file is a failure with nothing held.
+  private static func read(_ name: String, in folder: URL, into snapshot: inout Snapshot, keeping previous: Snapshot, limits: ArtifactDataLimits, held: inout Int) {
+    held -= snapshot.files.removeValue(forKey: name)?.count ?? 0
+
+    if let cap = limits.folder, held > cap {
+      snapshot.failures[name] = folderLimitFailure
+      return
+    }
+
     do {
-      snapshot.files[name] = try readData(name, in: folder)
+      let data = try readData(name, in: folder)
+      held += data?.count ?? 0
+
+      if let cap = limits.folder, held > cap {
+        snapshot.failures[name] = folderLimitFailure
+        return
+      }
+
+      snapshot.files[name] = data
       snapshot.failures[name] = nil
     } catch {
       snapshot.files[name] = previous.files[name]
       snapshot.failures[name] = error.localizedDescription
+      held += previous.files[name]?.count ?? 0
     }
   }
 
-  /// Replaces the collection's records in `snapshot` with those in its folder now. A folder that cannot be listed keeps the records
-  /// `previous` held, with the failure under the collection's name; a missing folder, or a name that is no folder, has none.
-  public static func readCollection(_ collection: String, in folder: URL, into snapshot: inout Snapshot, keeping previous: Snapshot) {
+  /// Replaces the collection's records in `snapshot` with those in its folder now, the first `limits.records` by id. A folder that
+  /// cannot be listed keeps the records `previous` held, with the failure under the collection's name; a missing folder, or a name
+  /// that is no folder, has none.
+  private static func readCollection(_ collection: String, in folder: URL, into snapshot: inout Snapshot, keeping previous: Snapshot, limits: ArtifactDataLimits, held: inout Int) {
     let prefix = collection + "/"
+    let directory = dataFolder(of: folder).appending(path: collection, directoryHint: .isDirectory)
     let names: [String]
 
-    snapshot.files = snapshot.files.filter { !$0.key.hasPrefix(prefix) }
+    for (name, data) in snapshot.files where name.hasPrefix(prefix) {
+      held -= data.count
+      snapshot.files[name] = nil
+    }
+
     snapshot.failures = snapshot.failures.filter { !$0.key.hasPrefix(prefix) && $0.key != collection }
 
     do {
-      guard try isDirectory(folder.appending(path: collection).path) else { return }
+      guard try isDirectory(directory.path) else { return }
 
-      names = try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: collection).path)
+      names = try FileManager.default.contentsOfDirectory(atPath: directory.path).map { prefix + $0 }.filter { record($0) != nil }.sorted()
     } catch CocoaError.fileReadNoSuchFile {
       return
     } catch {
-      for (name, data) in previous.files where name.hasPrefix(prefix) { snapshot.files[name] = data }
+      for (name, data) in previous.files where name.hasPrefix(prefix) {
+        snapshot.files[name] = data
+        held += data.count
+      }
 
       snapshot.failures[collection] = error.localizedDescription
       return
     }
 
-    for name in names.map({ prefix + $0 }) where record(name) != nil {
-      read(name, in: folder, into: &snapshot, keeping: previous)
+    if names.count > limits.records { snapshot.failures[collection] = "\(collection) holds more than \(limits.records.formatted()) records" }
+
+    for name in names.prefix(limits.records) {
+      read(name, in: folder, into: &snapshot, keeping: previous, limits: limits, held: &held)
     }
   }
 
@@ -210,12 +282,24 @@ public enum ArtifactRoutes {
     return info.st_mode & S_IFMT == S_IFDIR
   }
 
-  public static func readData(_ name: String, in folder: URL) throws -> Data? {
+  /// Reads a data file, nil when there is none. When `limited`, a file over the folder's limit for it is refused by its size before any
+  /// read; the web artifact routes read any size.
+  public static func readData(_ name: String, in folder: URL, limited: Bool = true) throws -> Data? {
     guard dataFile(name, in: folder) != nil else { throw ToolFailure("\(name) is not a data file name.") }
 
+    let limit = ArtifactDataLimits.of(folder).limit(for: name)
+    let tooLarge = ToolFailure("it is larger than \(limit.formatted(.byteCount(style: .memory)))")
+
     do {
+      // The open follows no symlink after the folder itself, so neither `data`, a collection's folder nor the file can point elsewhere.
       let root = try canonicalPath(folder)
-      let data = try readRegularFile(URL(filePath: root, directoryHint: .isDirectory).appending(path: name).path)
+      let opened = try openRegularFile(dataFolder(of: URL(filePath: root, directoryHint: .isDirectory)).appending(path: name).path)
+      guard !limited || opened.size <= limit else { throw tooLarge }
+
+      // The file can grow between the size check and the read.
+      let data = try (limited ? opened.handle.read(upToCount: limit + 1) : opened.handle.readToEnd()) ?? Data()
+      guard !limited || data.count <= limit else { throw tooLarge }
+
       try checkContents(data, of: name)
       return data
     } catch CocoaError.fileReadNoSuchFile {
@@ -230,7 +314,7 @@ public enum ArtifactRoutes {
     return String(cString: path)
   }
 
-  private static func fileAccessError(_ error: Int32) -> any Error {
+  static func fileAccessError(_ error: Int32) -> any Error {
     if error == ENOENT || error == ENOTDIR { return CocoaError(.fileReadNoSuchFile) }
 
     return POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
@@ -245,10 +329,6 @@ public enum ArtifactRoutes {
     guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw ToolFailure("The artifact path does not name a regular file.") }
 
     return (handle, info.st_size)
-  }
-
-  private static func readRegularFile(_ path: String) throws -> Data {
-    try openRegularFile(path).handle.readToEnd() ?? Data()
   }
 
   /// Checks that the value edited is still readable and current before atomically replacing it; a nil body removes the file.
@@ -300,22 +380,25 @@ public enum ArtifactRoutes {
     if let body { return try writeData(name, body, in: folder) }
 
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
-    if let record = record(name), try !isDirectory(folder.appending(path: record.collection).path) { return }
+    guard try checkDataFolder(in: folder) else { return }
+    if let record = record(name), try !isDirectory(dataFolder(of: folder).appending(path: record.collection).path) { return }
 
     do {
       try FileManager.default.removeItem(at: file)
     } catch CocoaError.fileNoSuchFile {}
   }
 
-  /// Writes a data file after checking its name and contents. A record's collection folder is made when it is missing.
+  /// Writes a data file after checking its name and contents, making `data` on the first write and a record's collection folder when
+  /// it is missing.
   public static func writeData(_ name: String, _ body: Data, in folder: URL) throws {
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
 
     try checkContents(body, of: name)
+    try checkDataFolder(in: folder, creating: true)
 
     // A link in a collection's place would send the write outside the folder.
-    if let record = record(name), try !isDirectory(folder.appending(path: record.collection).path) {
-      try FileManager.default.createDirectory(at: folder.appending(path: record.collection, directoryHint: .isDirectory), withIntermediateDirectories: false)
+    if let record = record(name), try !isDirectory(dataFolder(of: folder).appending(path: record.collection).path) {
+      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: false)
     }
 
     try body.write(to: file, options: .atomic)
@@ -329,7 +412,7 @@ public enum ArtifactRoutes {
     switch method {
     case "GET":
       do {
-        guard let data = try readData(name, in: folder) else { return .status(404) }
+        guard let data = try readData(name, in: folder, limited: false) else { return .status(404) }
 
         return .response(status: 200, type: name.hasSuffix(".md") ? "text/markdown; charset=utf-8" : "application/json", body: data)
       } catch {
@@ -344,7 +427,7 @@ public enum ArtifactRoutes {
       }
 
       do {
-        _ = try readData(name, in: folder)
+        _ = try readData(name, in: folder, limited: false)
       } catch {
         log.error("Artifact data not replaced at \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         return .status(403)

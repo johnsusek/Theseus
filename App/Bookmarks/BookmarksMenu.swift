@@ -40,12 +40,9 @@ final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
     let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
     item.representedObject = BookmarkChoice(link: link, path: path)
     item.toolTip = path ?? link.key
-    item.image = isMissing ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil) : image(link, path: path)
-    item.image?.size = NSSize(width: 16, height: 16)
-
-    // macOS 27 hides menu item images unless asked to show them.
-    if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
-
+    let icon = isMissing ? NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil) : image(link, path: path)
+    icon?.size = NSSize(width: 16, height: 16)
+    item.showImage(icon)
     return item
   }
 

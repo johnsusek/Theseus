@@ -84,17 +84,7 @@ final class StatusSessionsItem: NSObject, NSMenuDelegate {
 
     menu.items = [NSMenuItem()] + groups.flatMap { group in
       [NSMenuItem.sectionHeader(title: group.name)] + group.sessions.map { session, _ in
-        let item = NSMenuItem(title: session.rowTitle, action: #selector(showSession(_:)), keyEquivalent: "")
-        item.target = self
-        item.representedObject = session
-        let shown = SessionMark(session)?.mark
-        item.toolTip = shown?.label
-        item.image = menuStatusImage(shown)
-
-        // macOS 27 hides menu item images unless asked to show them.
-        if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
-
-        return item
+        NSMenuItem.session(session, mark: SessionMark(session)?.mark, slotted: true, action: #selector(showSession(_:)), target: self)
       }
     }
   }

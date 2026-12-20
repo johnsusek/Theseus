@@ -10,7 +10,7 @@ The Activity panel lists each turn's prompts, edits and pages, and the Memories 
 
 ![A conversation waiting on a question about rounding, with the Activity panel listing recent edits and the Memories sidebar](docs/screenshots/activity.png)
 
-Artifacts written in Swift run as native views in the Viewer or the sidebar, and the Artifacts sidebar lists every artifact in the project. The guide is in [docs/artifacts.md](docs/artifacts.md).
+Artifacts written in Swift run as native views in the Viewer or the sidebar, and the Artifacts sidebar lists every artifact in the project.
 
 ![The Artifacts sidebar with Recipe Scaler selected, and its servings stepper and scaled ingredient list in the Viewer](docs/screenshots/artifacts.png)
 

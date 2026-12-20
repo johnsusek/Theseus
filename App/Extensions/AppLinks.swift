@@ -67,7 +67,7 @@ final class AppLinks {
       }
 
       if requiresApproval {
-        try loader.trust(link.folder, expectedHash: LocalArtifact.hash(manifestData))
+        try loader.trust(link.folder, expectedHash: LocalArtifact.hash(manifestData), vouch: false)
         conversation.window?.makeKeyAndOrderFront(nil)
         _ = try await conversation.showNative(link.folder)
       } else {
@@ -122,8 +122,8 @@ final class AppLinks {
     return conversation
   }
 
-  /// Copies the app's files into the library. An update replaces every file but the data files and records the app already had, so
-  /// the user's data stays.
+  /// Copies the app's files into the library. An update replaces every file but the data files and records the app already had in
+  /// `data`, so the user's data stays.
   private func install(_ candidate: URL, link: AppLink, source: AppSource, updating: Bool) throws {
     let manager = FileManager.default
     let library = link.entry.deletingLastPathComponent()
@@ -141,25 +141,31 @@ final class AppLinks {
       return
     }
 
+    let data = ArtifactRoutes.dataFolder(of: link.folder)
+    let isFolder = { (path: String) throws -> Bool in try manager.attributesOfItem(atPath: path)[.type] as? FileAttributeType == .typeDirectory }
     var names: [String] = []
 
-    for name in try manager.contentsOfDirectory(atPath: link.folder.path) {
-      var isFolder: ObjCBool = false
-
-      if ArtifactRoutes.isCollection(name), manager.fileExists(atPath: link.folder.appending(path: name).path, isDirectory: &isFolder), isFolder.boolValue {
-        names += try manager.contentsOfDirectory(atPath: link.folder.appending(path: name).path).map { "\(name)/\($0)" }
-      } else {
-        names.append(name)
+    if try ArtifactRoutes.checkDataFolder(in: link.folder) {
+      for name in try manager.contentsOfDirectory(atPath: data.path) {
+        // A link in a collection's place is no folder here, so nothing outside `data` is copied.
+        if ArtifactRoutes.isCollection(name), try isFolder(data.appending(path: name).path) {
+          names += try manager.contentsOfDirectory(atPath: data.appending(path: name).path).map { "\(name)/\($0)" }
+        } else {
+          names.append(name)
+        }
       }
     }
 
     for name in names where ArtifactRoutes.dataFile(name, in: link.folder) != nil {
-      let target = next.appending(path: name)
+      try ArtifactRoutes.checkDataFolder(in: next, creating: true)
+      let target = ArtifactRoutes.dataFolder(of: next).appending(path: name)
+      let parent = target.deletingLastPathComponent()
 
-      try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+      if ArtifactRoutes.record(name) != nil, !manager.fileExists(atPath: parent.path) { try manager.createDirectory(at: parent, withIntermediateDirectories: false) }
+      if ArtifactRoutes.record(name) != nil, try !isFolder(parent.path) { throw ToolFailure("\(parent.lastPathComponent) in the update is not a folder.") }
       if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
 
-      try manager.copyItem(at: link.folder.appending(path: name), to: target)
+      try manager.copyItem(at: data.appending(path: name), to: target)
     }
 
     _ = try manager.replaceItemAt(link.entry, withItemAt: entry)
@@ -168,26 +174,12 @@ final class AppLinks {
   private func confirm(_ source: AppSource, manifest: LocalArtifact.Manifest, folder: URL, updating: Bool, requiresApproval: Bool, in conversation: ConversationController) async -> Bool {
     guard let window = conversation.window else { return false }
 
-    let alert = NSAlert()
-    alert.messageText = String(localized: updating ? .appLinkUpdateTitle(name: manifest.name) : .artifactApprovalTitle(name: manifest.name))
     var lines = [source.approvalDescription]
     if updating { lines.append(String(localized: .appLinkUpdateDetail)) }
-    if requiresApproval { lines += manifest.grants.approvalLines + [app.extensionLoader.sidebarApprovalLine(for: folder)] }
-    alert.informativeText = lines.joined(separator: "\n\n")
-    alert.addButton(withTitle: String(localized: updating ? .appLinkUpdate : .artifactApprovalOpen))
-    alert.addButton(withTitle: String(localized: .commonCancel)).keyEquivalent = "\u{1b}"
-    let sheet = alert.window
-    let center = NotificationCenter.default
-    let closing = center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak window, weak sheet] _ in
-      MainActor.assumeIsolated {
-        guard let window, let sheet, sheet.sheetParent === window else { return }
+    if requiresApproval { lines += app.extensionLoader.approvalLines(for: folder, grants: manifest.grants) + [app.extensionLoader.sidebarApprovalLine(for: folder)] }
 
-        window.endSheet(sheet, returnCode: .abort)
-      }
-    }
-    defer { center.removeObserver(closing) }
-
-    return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    let title = String(localized: updating ? .appLinkUpdateTitle(name: manifest.name) : .artifactApprovalTitle(name: manifest.name))
+    return await ConsentSheet.ask(title, detail: lines.joined(separator: "\n\n"), confirm: String(localized: updating ? .appLinkUpdate : .artifactApprovalOpen), in: window)
   }
 
   private func show(_ folder: URL, in conversation: ConversationController) async throws {

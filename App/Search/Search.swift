@@ -2,6 +2,7 @@ import AppKit
 import ClaudeWorkspace
 import CoreSpotlight
 import TheseusCore
+import TheseusStorage
 
 /// Search across projects: runs the indexer whenever the sessions change and opens what a result points at.
 @MainActor
@@ -15,7 +16,7 @@ final class Search {
 
   init(app: AppDelegate) {
     self.app = app
-    indexer = SearchIndexer(directory: app.workspace.recordsURL.deletingLastPathComponent(), transcriptsDirectory: app.workspace.projectsDirectory, progress: progress)
+    indexer = SearchIndexer(directory: AppPaths.support, transcriptsDirectory: app.workspace.projectsDirectory, progress: progress)
   }
 
   /// Indexes now, and a few seconds after the sessions or trigger files change. Changes while a pass waits join it, so a busy session elsewhere

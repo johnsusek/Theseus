@@ -1,11 +1,12 @@
 import Foundation
+import TheseusStorage
 
 /// The files Theseus and its agent share in `~/Library/Application Support/Theseus/Triggers`: the registry Theseus writes, each
 /// trigger's run log the agent writes, and the requests either side drops for a run.
 public struct TriggerStore: Sendable {
   public let folder: URL
 
-  public static let standard = TriggerStore(folder: URL.applicationSupportDirectory.appending(path: "Theseus/Triggers", directoryHint: .isDirectory))
+  public static let standard = TriggerStore(folder: AppPaths.support.appending(path: "Triggers", directoryHint: .isDirectory))
 
   public var registryFile: URL { folder.appending(path: "registry.json") }
   public var requestsFolder: URL { folder.appending(path: "requests", directoryHint: .isDirectory) }
@@ -14,17 +15,17 @@ public struct TriggerStore: Sendable {
   /// A trigger's run log, named by a hash of its file's path.
   public func runsFile(_ path: String) -> URL { runsFolder.appending(path: TriggerFile.hash(Data(path.utf8)).prefix(16) + ".json") }
 
-  public func readRegistry() throws -> TriggerRegistry { try decode(registryFile) ?? TriggerRegistry() }
+  public func readRegistry() throws -> TriggerRegistry { try StoreFile(registryFile, format: .jsonISO8601).read() ?? TriggerRegistry() }
 
   public func updateRegistry(_ edit: (inout TriggerRegistry) -> Void) throws {
     var registry = try readRegistry()
     edit(&registry)
-    try write(registry, to: registryFile)
+    try StoreFile(registryFile, format: .jsonISO8601).write(registry)
   }
 
-  public func readRuns(_ path: String) throws -> [TriggerRun] { try decode(runsFile(path)) ?? [] }
+  public func readRuns(_ path: String) throws -> [TriggerRun] { try StoreFile(runsFile(path), format: .jsonISO8601).read() ?? [] }
 
-  public func writeRuns(_ runs: [TriggerRun], for path: String) throws { try write(runs, to: runsFile(path)) }
+  public func writeRuns(_ runs: [TriggerRun], for path: String) throws { try StoreFile(runsFile(path), format: .jsonISO8601).write(runs) }
 
   /// Upserts a run and keeps receipts for requests that still need to be removed.
   public func recordRun(_ run: TriggerRun, for path: String) throws {
@@ -58,7 +59,7 @@ public struct TriggerStore: Sendable {
     let read = try TriggerFile.read(URL(filePath: path))
     guard registry.triggers[path]?.hash == read.hash else { throw TriggerRequest.ApprovalRequired() }
 
-    try write(TriggerRequest(path: path, hash: read.hash), to: requestsFolder.appending(path: UUID().uuidString + ".json"))
+    try StoreFile(requestsFolder.appending(path: UUID().uuidString + ".json"), format: .jsonISO8601).write(TriggerRequest(path: path, hash: read.hash))
   }
 
   /// Every readable request, oldest first, with its file. The agent removes it after recording a final outcome.
@@ -85,7 +86,7 @@ public struct TriggerStore: Sendable {
 
     return dated.sorted { $0.1 < $1.1 }.compactMap { file, _ in
       do {
-        guard let request: TriggerRequest = try decode(file) else { return nil }
+        guard let request = try StoreFile<TriggerRequest>(file, format: .jsonISO8601).read() else { return nil }
         let name = file.deletingPathExtension().lastPathComponent
         guard UUID(uuidString: name)?.uuidString == name else {
           log.error("Invalid run request filename: \(file.path, privacy: .public)")
@@ -111,25 +112,6 @@ public struct TriggerStore: Sendable {
     } catch {
       log.error("Request \(file.path, privacy: .public) not removed: \(error.localizedDescription, privacy: .public)")
     }
-  }
-
-  private func decode<Value: Decodable>(_ url: URL) throws -> Value? {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-
-    do {
-      return try decoder.decode(Value.self, from: Data(contentsOf: url))
-    } catch CocoaError.fileReadNoSuchFile {
-      return nil
-    }
-  }
-
-  private func write(_ value: some Encodable, to url: URL) throws {
-    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(value).write(to: url, options: .atomic)
   }
 
   public init(folder: URL) {

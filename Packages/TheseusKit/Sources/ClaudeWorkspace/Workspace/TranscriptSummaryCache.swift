@@ -1,4 +1,5 @@
 import Foundation
+import TheseusStorage
 
 /// The launch scan's reusable summaries, invalidated by either the transcript or the CLI's title sidecar.
 enum TranscriptSummaryCache {
@@ -56,21 +57,17 @@ enum TranscriptSummaryCache {
 
   static func load(_ file: URL) -> [String: Entry] {
     do {
-      return try PropertyListDecoder().decode([String: Entry].self, from: Data(contentsOf: file))
-    } catch CocoaError.fileReadNoSuchFile {
-      return [:]
+      return try StoreFile(file, format: .binaryPropertyList).read() ?? [:]
     } catch {
       log.error("Transcript summary cache \(file.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
       return [:]
     }
   }
 
+  /// Replaces the cache whatever it held, readable or not, since a scan can always make it again.
   static func save(_ entries: [String: Entry], to file: URL) {
     do {
-      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-      let encoder = PropertyListEncoder()
-      encoder.outputFormat = .binary
-      try encoder.encode(entries).write(to: file, options: .atomic)
+      try StoreFile(file, format: .binaryPropertyList).write(entries)
     } catch {
       log.error("Transcript summary cache \(file.path, privacy: .public) not written: \(error.localizedDescription, privacy: .public)")
     }

@@ -30,7 +30,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   /// The newest build no longer declares the tab or list.
   var onGone: () -> Void = {}
   var title: String { label().flatMap { $0.isEmpty ? nil : $0 } ?? loaded.name }
-  var toolLabel: String { loader.isShared(loaded.folder) ? "App \(loaded.id)" : "\(title)  \(url.absoluteString)" }
+  var toolLabel: String { loader.isVouched(loaded.folder) ? "\(title)  \(url.absoluteString)" : "App \(loaded.id)" }
 
   init(id: String, itemId: String, loaded: LoadedExtension, surface: RunnerScene.Surface = .tab, item: String, url: URL, loader: ExtensionLoader, window: @escaping () -> ProjectWindowController?) {
     self.id = id
@@ -52,6 +52,11 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
       loader.setEnabled(true, loaded.folder, window: self?.window()?.window)
     }
     view.onApprove = { [weak self] in self?.approve() }
+    view.onVouch = { [weak self, weak loaded, weak loader] in
+      guard let loaded, let loader else { return }
+
+      loader.vouch(for: loaded.folder, window: self?.window()?.window)
+    }
     view.onPresentationChange = { [weak self] in self?.presentationChanged() }
     view.onInput = { [weak self] in
       guard let self, let scene else { return }
@@ -98,8 +103,12 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
   /// Shows what the newest build makes of this tab or list, or why it cannot. A build that no longer declares it calls `onGone`.
   private func refresh() {
+    let approval = loader.approval(of: loaded.folder)
+
+    view.vouchIsStale = surface == .tab && approval == .on && loader.vouchIsStale(loaded.folder)
+
     // An artifact that is not on shows no scene, so none of its code runs for the tab. A crashed one offers Restart.
-    switch loader.approval(of: loaded.folder) {
+    switch approval {
     case .unapproved:
       show(nil)
       view.status = approvalStatus
@@ -149,7 +158,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     if case .built = loaded.build.result, loaded.failure == nil { view.status = .running }
 
-    show(RunnerScene(folder: loaded.folder.path, surface: surface, item: mount.id, window: loader.windowId(for: window), page: scenePage))
+    show(RunnerScene(artifact: loaded.id, surface: surface, item: mount.id, window: loader.windowId(for: window), page: scenePage))
   }
 
   /// What the manifest declares, or why it cannot open.
@@ -158,7 +167,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     let manifest: LocalArtifact.Manifest
 
     do {
-      data = try Data(contentsOf: LocalArtifact.manifestFile(in: loaded.folder))
+      data = try LocalArtifact.manifestData(in: loaded.folder)
       manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: data)
     } catch {
       return .stopped(title: String(localized: .extensionCannotRun), detail: "\(loaded.folder.path)\n\(error.localizedDescription)")
@@ -174,20 +183,25 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     let grants = manifest.grants
     let from = source.map { [$0.approvalDescription] } ?? []
+    let reason = loader.approved(loaded.folder) == nil ? String(localized: .artifactApprovalReason) : String(localized: .artifactApprovalReasonChanged)
+
+    // An app from a link can never be vouched for, so its page has no checkbox. Another starts checked only while it is vouched for.
+    let vouch = source == nil ? loader.isVouched(loaded.folder) : nil
 
     if source != nil, grants.allows(.conversations) {
-      return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalLinkedConversations)], folder: loaded.folder.path, manifestHash: nil)
+      return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalLinkedConversations)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil)
     }
 
-    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalNewer)], folder: loaded.folder.path, manifestHash: nil) }
+    guard grants.unknown.isEmpty else { return .approval(name: manifest.name, lines: from + [String(localized: .artifactApprovalNewer)], reason: reason, folder: loaded.folder.path, manifestHash: nil, vouch: nil) }
 
-    let lines = grants.approvalLines + [loader.sidebarApprovalLine(for: loaded.folder)]
-    return .approval(name: manifest.name, lines: from + lines, folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data))
+    let lines = loader.approvalLines(for: loaded.folder, grants: grants) + [loader.sidebarApprovalLine(for: loaded.folder)]
+    return .approval(name: manifest.name, lines: from + lines, reason: reason, folder: loaded.folder.path, manifestHash: LocalArtifact.hash(data), vouch: vouch)
   }
 
-  /// Records the manifest as approved. The artifact's first tab then shows its first list instead when it has no tab.
+  /// Records the manifest as approved, and the user's vouch when the checkbox is on. The artifact's first tab then shows its first list
+  /// instead when it has no tab.
   private func approve() {
-    guard case .approval(_, _, _, let hash?) = view.status else { return }
+    guard case .approval(_, _, _, _, let hash?, let vouch) = view.status else { return }
 
     let current = approvalStatus
 
@@ -197,7 +211,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
     }
 
     do {
-      try loader.trust(loaded.folder, expectedHash: hash)
+      try loader.trust(loaded.folder, expectedHash: hash, vouch: vouch != nil && view.vouchChecked)
     } catch is ExtensionLoader.ManifestChanged {
       view.status = approvalStatus
       return
@@ -231,7 +245,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
   }
 
   func performClipboard(_ action: ExtensionPageView.ClipboardAction, computer: Bool = false) async throws {
-    guard let scene, loader.approval(of: loaded.folder) == .on, !computer || !loader.isShared(loaded.folder) else {
+    guard let scene, loader.approval(of: loaded.folder) == .on, !computer || loader.isVouched(loaded.folder) else {
       throw ToolFailure("The app cannot use the clipboard.")
     }
 
@@ -245,7 +259,7 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
         throw ToolFailure("Select up to 64 KB of text to copy.")
       }
 
-      guard self.scene == scene, loader.approval(of: loaded.folder) == .on, !computer || !loader.isShared(loaded.folder) else {
+      guard self.scene == scene, loader.approval(of: loaded.folder) == .on, !computer || loader.isVouched(loaded.folder) else {
         throw ToolFailure("The app cannot use the clipboard.")
       }
 
@@ -313,14 +327,17 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
 
 extension AppGrants {
-  var approvalLines: [String] {
+  /// A line per capability, those in `new` marked as new.
+  func approvalLines(marking new: Set<AppCapability>) -> [String] {
     let lines = capabilities.sorted { $0.rawValue < $1.rawValue }.map { capability in
-      switch capability {
+      let line = switch capability {
       case .conversations: String(localized: .artifactApprovalConversations)
       case .open: String(localized: .artifactApprovalLinks)
       case .fetch: String(localized: .artifactApprovalFetch(hosts: hosts.isEmpty ? "-" : hosts.formatted(.list(type: .and))))
       case .ask: String(localized: .artifactApprovalAsk)
       }
+
+      return new.contains(capability) ? String(localized: .artifactApprovalNew(line: line)) : line
     }
 
     return lines.isEmpty ? [String(localized: .artifactApprovalNothing)] : lines
@@ -328,8 +345,9 @@ extension AppGrants {
 }
 
 extension ExtensionLoader {
+  /// Each recorded list title is quoted and cut to 40 characters, so none reads as a sentence of the page.
   func sidebarApprovalLine(for folder: URL) -> String {
-    let titles = knownSidebarTitles(of: folder)
+    let titles = knownSidebarTitles(of: folder).map { String(localized: .artifactApprovalSidebarTitle(title: String($0.prefix(40)))) }
     guard !titles.isEmpty else { return String(localized: .artifactApprovalSidebarMayAdd) }
 
     return String(localized: .artifactApprovalSidebarKnown(titles: titles.formatted(.list(type: .and))))

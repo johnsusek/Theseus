@@ -94,15 +94,23 @@ final class AppHost {
 
   /// File > New Theseus App: a library entry named `name`, its bundle, and the bundle opened.
   func make(named name: String) async throws {
-    try await open(AppBundle.createEntry(named: name))
+    let folder = try AppBundle.createEntry(named: name)
+
+    // The user made the app, so Claude may read and drive it while its sources change only through Claude's own saves.
+    try loader.vouchForApp(folder)
+    try await open(folder)
   }
 
   /// Keep as App: moves the artifact's folder into the library, releases what pointed at the old path (its registration, its registry
-  /// entry, its builds and runner) and opens the new app. Returns the app's folder.
+  /// entry, its builds and runner) and opens the new app, which keeps the user's vouch for the artifact. Returns the app's folder.
   func keep(_ folder: URL) async throws -> URL {
+    let folder = LocalArtifact.canonicalFolder(folder)
+    let sources = loader.vouchedSources(of: folder)
     let kept = try KeepAsApp.move(folder)
 
     loader.forgetApp(folder)
+    if let sources { try loader.vouchForApp(kept, sources: sources) }
+
     try await open(kept)
     return kept
   }
@@ -144,7 +152,7 @@ final class AppHost {
 
     listen(folder, try await AppBundle.write(source, at: record.bundleURL, folder: folder))
 
-    for runner in runners.values where runner.folder == folder.standardizedFileURL { runner.setIcon(icns) }
+    for runner in runners.values where runner.folder == LocalArtifact.canonicalFolder(folder) { runner.setIcon(icns) }
 
     return drawn.problems
   }
@@ -154,7 +162,7 @@ final class AppHost {
     let id = AppBundle.id(of: folder)
     let record = try AppBundle.record(of: folder)
 
-    for runner in runners.values where runner.folder == folder {
+    for runner in runners.values where runner.folder == LocalArtifact.canonicalFolder(folder) {
       await runner.quit()
       ended(runner.slot)
     }
@@ -186,7 +194,7 @@ final class AppHost {
       try await Task.sleep(for: .milliseconds(100))
     }
 
-    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: folder.standardizedFileURL.path) else { throw ToolFailure("The app did not connect to Theseus.") }
+    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)) else { throw ToolFailure("The app did not connect to Theseus.") }
 
     let errors = try await loaded.settle {}
     return (loaded, errors)
@@ -238,7 +246,7 @@ final class AppHost {
   private func accepted(_ slot: Int, _ connection: NSXPCConnection, folder: URL) {
     guard !quitting else { return connection.invalidate() }
 
-    runners[slot] = ProcessRunner(slot: slot, folder: folder.standardizedFileURL, connection: connection)
+    runners[slot] = ProcessRunner(slot: slot, folder: LocalArtifact.canonicalFolder(folder), connection: connection)
   }
 
   private func greeted(_ slot: Int) {

@@ -5,38 +5,15 @@ import TheseusUI
 
 /// The bar under the jump bar: a button for each conversation the window showed, the one on screen first and the rest by when they
 /// were last on screen. Buttons that don't fit drop off the end.
-final class HistoryBar: NSSplitViewItemAccessoryViewController, NSMenuDelegate {
-  private let row = NSStackView()
+final class HistoryBar: AccessoryBar, NSMenuDelegate {
   var onPick: (Session) -> Void = { _ in }
   var menuItems: (Session) -> [NSMenuItem] = { _ in [] }
 
-  override init(nibName: NSNib.Name?, bundle: Bundle?) {
-    super.init(nibName: nibName, bundle: bundle)
-    automaticallyAppliesContentInsets = false
-
-    // Soft, so the toolbar's fade runs on through the bar instead of stopping at its edge.
-    if #available(macOS 26.1, *) { preferredScrollEdgeEffectStyle = .soft }
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) { fatalError("HistoryBar is built in code") }
-
   override func loadView() {
-    row.orientation = .horizontal
+    super.loadView()
     row.spacing = 2
     row.alignment = .firstBaseline
     row.detachesHiddenViews = true
-    row.translatesAutoresizingMaskIntoConstraints = false
-    let bar = NSView()
-    bar.addSubview(row)
-
-    NSLayoutConstraint.activate([
-      bar.heightAnchor.constraint(equalToConstant: 28),
-      row.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 4),
-      row.trailingAnchor.constraint(lessThanOrEqualTo: bar.trailingAnchor, constant: -8),
-      row.centerYAnchor.constraint(equalTo: bar.centerYAnchor)
-    ])
-    view = bar
   }
 
   /// `sessions` most recent first; the first is the one on screen, whose bezel always shows. Buttons already in the row slide to their

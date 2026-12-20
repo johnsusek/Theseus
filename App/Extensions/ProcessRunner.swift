@@ -26,7 +26,7 @@ final class ProcessRunner: ArtifactRunner {
   func setWindow(id: String, snapshot: Data?) {}
 
   func setCapabilities(folder: URL, capabilities: Set<AppCapability>) {
-    proxy?.setCapabilities(folder: folder.path, capabilities: capabilities.map(\.rawValue).sorted())
+    proxy?.setCapabilities(artifact: LocalArtifact.id(for: folder), capabilities: capabilities.map(\.rawValue).sorted())
   }
 
   /// The app's Dock tile shows `icns` from now on.
@@ -34,14 +34,14 @@ final class ProcessRunner: ArtifactRunner {
 
   func setBuildProblem(_ text: String?) { proxy?.setBuildProblem(text: text) }
 
-  func setFileChanges(folder: URL, changes: Data) { proxy?.setFileChanges(folder: folder.path, changes: changes) }
+  func setFileChanges(folder: URL, changes: Data) { proxy?.setFileChanges(artifact: LocalArtifact.id(for: folder), changes: changes) }
 
   /// Sends an encoded `[TheseusAttachment]` unless it is the list sent last.
   func setAttachments(_ attachments: Data) {
     guard attachments != sentAttachments else { return }
 
     sentAttachments = attachments
-    proxy?.setAttachments(folder: folder.path, attachments: attachments)
+    proxy?.setAttachments(artifact: LocalArtifact.id(for: folder), attachments: attachments)
   }
 
   func setVersions(_ items: [ShellMenuItem]) { send(items) { $0.setVersions($1) } }
@@ -61,7 +61,8 @@ final class ProcessRunner: ArtifactRunner {
   }
 
   func loadReport(folder: URL) async throws -> Data {
-    let data = try await reply(within: .seconds(10)) { proxy, reply in proxy.loadReport(folder: folder.path, reply: reply) }
+    let artifact = LocalArtifact.id(for: folder)
+    let data = try await reply(within: .seconds(10)) { proxy, reply in proxy.loadReport(artifact: artifact, reply: reply) }
     guard data.count <= 1 << 20 else { throw ToolFailure("The load report is larger than 1 MB.") }
 
     return data
@@ -83,9 +84,10 @@ final class ProcessRunner: ArtifactRunner {
     try FileManager.default.createDirectory(at: staged.deletingLastPathComponent(), withIntermediateDirectories: true)
     try FileManager.default.copyItem(at: dylib, to: staged)
 
+    let artifact = LocalArtifact.id(for: folder)
     let capabilityNames = capabilities.map(\.rawValue).sorted()
     let data = try await reply(within: .seconds(20)) { proxy, reply in
-      proxy.load(folder: folder.path, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilityNames, wipe: false, files: files, drafts: drafts, reply: reply)
+      proxy.load(artifact: artifact, dylib: staged.path, symbol: symbol, generation: generation, capabilities: capabilityNames, wipe: false, files: files, drafts: drafts, reply: reply)
     }
     guard data.count <= RunnerContents.replyLimit else { throw ToolFailure("The app declared too many tabs, lists or windows.") }
 

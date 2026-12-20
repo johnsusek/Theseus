@@ -28,25 +28,25 @@ import Testing
     let project = try temporaryFolder()
     let folder = try artifact(named: "Pantry", in: project)
 
-    #expect(KeepAsApp.isOffered(folder, project: project, isShared: false))
+    #expect(KeepAsApp.isOffered(folder, project: project, isVouched: true))
   }
 
-  @Test func notOfferedForSharedWebLibraryOrManifestlessFolders() throws {
+  @Test func notOfferedForUnvouchedWebLibraryOrManifestlessFolders() throws {
     let project = try temporaryFolder()
     let web = try artifact(named: "Page", in: project, web: true)
-    let shared = try artifact(named: "Shared", in: project)
+    let unvouched = try artifact(named: "Unvouched", in: project)
     let bare = try artifact(named: "Bare", in: project)
     let outside = try artifact(named: "Outside", in: try temporaryFolder())
     let inLibrary = LocalArtifacts.library.appending(path: "kept/app", directoryHint: .isDirectory)
 
     try FileManager.default.removeItem(at: LocalArtifact.manifestFile(in: bare))
 
-    #expect(!KeepAsApp.isOffered(web, project: project, isShared: false))
-    #expect(!KeepAsApp.isOffered(shared, project: project, isShared: true))
-    #expect(!KeepAsApp.isOffered(bare, project: project, isShared: false))
-    #expect(!KeepAsApp.isOffered(outside, project: project, isShared: false))
-    #expect(!KeepAsApp.isOffered(inLibrary, project: LocalArtifacts.library, isShared: false))
-    #expect(!KeepAsApp.isOffered(project, project: project, isShared: false))
+    #expect(!KeepAsApp.isOffered(web, project: project, isVouched: true))
+    #expect(!KeepAsApp.isOffered(unvouched, project: project, isVouched: false))
+    #expect(!KeepAsApp.isOffered(bare, project: project, isVouched: true))
+    #expect(!KeepAsApp.isOffered(outside, project: project, isVouched: true))
+    #expect(!KeepAsApp.isOffered(inLibrary, project: LocalArtifacts.library, isVouched: true))
+    #expect(!KeepAsApp.isOffered(project, project: project, isVouched: true))
   }
 
   @Test func moveLeavesOneCopyInTheLibraryEntry() throws {

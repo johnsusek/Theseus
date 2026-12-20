@@ -1,23 +1,6 @@
 import AppKit
 import TheseusCore
 
-/// A menu item's status mark in a 16-point image, blank without a mark, so every item of one menu has the same width and the names line up.
-@MainActor
-func menuStatusImage(_ mark: Mark?) -> NSImage {
-  let slot = 16.0
-  let image = NSImage(size: NSSize(width: slot, height: slot), flipped: false) { rect in
-    // Drawn when the menu draws, so the colors follow its appearance.
-    guard let symbol = mark?.image else { return true }
-
-    let size = symbol.size
-    symbol.draw(in: NSRect(x: (slot - size.width) / 2, y: (rect.height - size.height) / 2, width: size.width, height: size.height))
-    return true
-  }
-
-  image.accessibilityDescription = mark?.label
-  return image
-}
-
 /// Items for each group of projects, separated: the folder icon and name, with a badge counting the sessions that need input. Each item carries its folder.
 @MainActor
 func projectItems(_ groups: [[ProjectEntry]], action: Selector, target: AnyObject?) -> [NSMenuItem] {
@@ -33,12 +16,9 @@ func projectItems(_ groups: [[ProjectEntry]], action: Selector, target: AnyObjec
       item.toolTip = entry.path.path
       let icon = folderIcon(entry.path).copy() as? NSImage
       icon?.size = NSSize(width: 16, height: 16)
-      item.image = icon
+      item.showImage(icon)
 
       if entry.waiting > 0 { item.badge = NSMenuItemBadge(count: entry.waiting) }
-
-      // macOS 27 hides menu item images unless asked to show them.
-      if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
 
       items.append(item)
     }

@@ -19,24 +19,24 @@ final class ShellWindows: NSObject, NSWindowDelegate {
   /// Every window of the app shares one context, which has no project.
   static let context = "app"
 
-  private var folder: String?
+  private var artifact: String?
   private var windows: [String: NSWindow] = [:]
   private var hasOpened = false
 
   var declared: [Entry] {
-    guard let folder, let running = Runner.shared.extensions[folder] else { return [] }
+    guard let artifact, let running = Runner.shared.extensions[artifact] else { return [] }
 
     if !running.windows.isEmpty {
-      return running.windows.map { Entry(id: $0.id, title: $0.title, scene: RunnerScene(folder: folder, surface: .window, item: $0.id, window: Self.context, page: "")) }
+      return running.windows.map { Entry(id: $0.id, title: $0.title, scene: RunnerScene(artifact: artifact, surface: .window, item: $0.id, window: Self.context, page: "")) }
     }
 
-    return running.tabs.prefix(1).map { Entry(id: "", title: $0.title, scene: RunnerScene(folder: folder, surface: .tab, item: $0.id, window: Self.context, page: "")) }
+    return running.tabs.prefix(1).map { Entry(id: "", title: $0.title, scene: RunnerScene(artifact: artifact, surface: .tab, item: $0.id, window: Self.context, page: "")) }
   }
 
   func isOpen(_ id: String) -> Bool { windows[id] != nil }
 
-  func loaded(folder: String) {
-    self.folder = folder
+  func loaded(artifact: String) {
+    self.artifact = artifact
     let declared = declared
 
     for (id, window) in windows where !declared.contains(where: { $0.id == id }) { window.close() }
@@ -132,8 +132,8 @@ struct ShellRoot: View {
   }
 
   @ViewBuilder private var view: some View {
-    if let running = Runner.shared.extensions[scene.folder], let content = running.content(for: scene) {
-      let context = Runner.shared.context(for: scene.folder, window: scene.window)
+    if let running = Runner.shared.extensions[scene.artifact], let content = running.content(for: scene) {
+      let context = Runner.shared.context(for: scene.artifact, window: scene.window)
 
       // The sandbox denies opening URLs, so `Link` and `openURL` go through Theseus.
       content
@@ -145,7 +145,7 @@ struct ShellRoot: View {
         .id(running.generation)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottomTrailing) {
-          ArtifactSaveStatus(data: Runner.shared.data(for: scene.folder))
+          ArtifactSaveStatus(data: Runner.shared.data(for: scene.artifact))
         }
     }
   }

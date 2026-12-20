@@ -143,6 +143,11 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
       wireLists(container)
       chrome = WindowChrome(window: window, split: split, servers: servers, host: self)
       container.setShown(split.isSidebarShown)
+
+      for crumb in chrome?.crumbs ?? [] {
+        crumb.project.fill = { [unowned self] in projectMenu() }
+        crumb.session.fill = { [unowned self] in sessionMenu() }
+      }
     }
 
     // Esc in the prompt or the transcript, not in a card, a find bar or the Viewer, and not while the prompt is composing text.
@@ -186,7 +191,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onRenameFolder = { [unowned self] in commitFolderRename($0, to: $1) }
     sidebar.onFile = { [unowned self] in fileSessions($0, in: $1) }
     sidebar.onNest = { [unowned self] in nestSessions($0, under: $1) }
-    sidebar.onAnswer = { [unowned self] in answer($0, with: $1) }
+    sidebar.onAnswer = { [unowned self] in app.answer($0, with: $1, in: window) }
     container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     container.triggers.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
@@ -531,11 +536,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// Project > Switch Project… opens the jump bar's project; the toolbar breadcrumb's project opens the same menu from itself.
-  @objc func switchProject(_ sender: Any?) {
-    guard let segment = sender as? BreadcrumbSegment else { return split.slot.viewerSplit.jumpBar.project.performClick(nil) }
-
-    popUp(projectMenu(), at: segment)
-  }
+  @objc func switchProject(_ sender: Any?) { split.slot.viewerSplit.jumpBar.project.performClick(nil) }
 
   /// Every project under Today, Yesterday, Previous 7 Days and Older by last activity, then Open Folder; `shown` is this project's.
   private func projectMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
@@ -555,11 +556,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   }
 
   /// Conversation > Switch Conversation… opens the jump bar's conversation; the toolbar breadcrumb's session opens the same menu from itself.
-  @objc func switchSession(_ sender: Any?) {
-    guard let segment = sender as? BreadcrumbSegment else { return split.slot.viewerSplit.jumpBar.session.performClick(nil) }
-
-    popUp(sessionMenu(), at: segment)
-  }
+  @objc func switchSession(_ sender: Any?) { split.slot.viewerSplit.jumpBar.session.performClick(nil) }
 
   /// The sessions as the sidebar sorts and groups them, each with its status mark, then New Conversation;
   /// `shown` is the one on screen.
@@ -574,16 +571,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
         var mark = SessionMark(session)?.mark
         if mark?.size == Mark.dotSize { mark?.size = 5 }
 
-        let item = NSMenuItem(title: session.rowTitle, action: #selector(showPickedSession(_:)), keyEquivalent: "")
-        item.target = self
-        item.representedObject = session
-        item.toolTip = mark?.label
-        item.image = mark?.image
-
-        // macOS 27 hides menu item images unless asked to show them.
-        if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
-
-        items.append(item)
+        items.append(.session(session, mark: mark, slotted: false, action: #selector(showPickedSession(_:)), target: self))
       }
     }
 
@@ -598,17 +586,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     guard let session = sender.representedObject as? Session else { return }
 
     app.showConversation(session, in: self)
-  }
-
-  /// Opens `menu` from a toolbar breadcrumb segment with its `shown` item over the segment's icon.
-  private func popUp(_ menu: (items: [NSMenuItem], shown: NSMenuItem?), at segment: BreadcrumbSegment) {
-    let popUp = NSMenu()
-    popUp.items = menu.items
-    // The menu's item starts about 11 points left of its icon and is about 22 points tall.
-    let top = segment.isFlipped ? segment.bounds.midY - 11 : segment.bounds.midY + 11
-    segment.isOpen = true
-    popUp.popUp(positioning: menu.shown, at: NSPoint(x: -11, y: top), in: segment)
-    segment.isOpen = false
   }
 
   /// File > New Window: another window of this project.

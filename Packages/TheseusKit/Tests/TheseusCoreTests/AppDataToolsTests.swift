@@ -22,7 +22,7 @@ import Testing
 
   @Test func readSetsIdsFromFileNamesAndSkipsWhatIsNoObject() throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "data-tools-\(UUID().uuidString)", directoryHint: .isDirectory)
-    let items = folder.appending(path: "items", directoryHint: .isDirectory)
+    let items = folder.appending(path: "data/items", directoryHint: .isDirectory)
     defer {
       do { try FileManager.default.removeItem(at: folder) } catch { Issue.record(error) }
     }

@@ -49,7 +49,13 @@ final class SessionSubmenuDelegate: NSObject, NSMenuDelegate {
 
 @MainActor
 final class ViewMenuDelegate: NSObject, NSMenuDelegate {
+  static let projectsOnly = NSUserInterfaceItemIdentifier("ProjectsOnly")
+
   func menuNeedsUpdate(_ menu: NSMenu) {
+    let showsProjects = [NSApp.keyWindow, NSApp.mainWindow].contains { $0?.windowController is ProjectsWindowController }
+
+    for item in menu.items + menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.identifier == Self.projectsOnly { item.isHidden = !showsProjects }
+
     for item in menu.items where item.action == #selector(ProjectWindowController.showExtensionList(_:)) {
       menu.removeItem(item)
     }
@@ -132,6 +138,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
       item(.filesDuplicate, #selector(FileSidebar.duplicateFiles(_:))),
       item(.filesMoveToTrash, #selector(FileSidebar.moveFilesToTrash(_:)), "\u{8}"),
       .separator(),
+      item(.artifactVouchAllow, #selector(Viewer.vouchForApp(_:))),
       item(.artifactMenuShowSource, #selector(Viewer.showAppSource(_:))),
       item(.artifactMenuRemove, #selector(Viewer.removeApp(_:))),
       .separator(),
@@ -199,7 +206,22 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
       item(.sidebarSkills, #selector(ProjectSplitController.showSidebarKind(_:)), "8", tag: SidebarKind.skills.tag),
       .separator(),
       menu(.menuViewSortBy, sidebarMenuItems(.order, nil)),
-      menu(.menuViewGroupBy, sidebarMenuItems(.grouping, nil)),
+      menu(.menuViewGroupBy, [projectsOnly(item(.projectsGroupingProject, #selector(ProjectsWindowController.groupByProject(_:))))] + sidebarMenuItems(.grouping, nil)),
+      projectsOnly(item(.projectsFilter, #selector(ProjectsWindowController.toggleConversationFilter(_:)), "l", [.command, .shift])),
+      projectsOnly(menu(.projectsFilterBy, SidebarStatus.allCases.map { status in
+        let item = NSMenuItem(title: status.title, action: #selector(ProjectsWindowController.filterByStatus(_:)), keyEquivalent: "")
+        item.tag = status.rawValue
+        return item
+      } + [
+        .separator(),
+        item(SidebarSection.pinnedTitle, #selector(ProjectsWindowController.filterPinned(_:))),
+        .separator(),
+        item(.projectsShowArchived, #selector(ProjectsWindowController.toggleShowArchived(_:)))
+      ])),
+      projectsOnly(.separator()),
+      projectsOnly(item(.projectsAsTable, #selector(ProjectsWindowController.showAsTable(_:)))),
+      projectsOnly(item(.projectsAsTiles, #selector(ProjectsWindowController.showAsTiles(_:)))),
+      projectsOnly(item(.projectsShowPreview, #selector(ProjectsWindowController.togglePreview(_:)))),
       menu(.menuViewLastResponse, (0...5).map { item([0: .menuViewLastResponseNone, 1: .menuViewLastResponseOneLine][$0] ?? .menuViewLastResponseLines(count: $0), #selector(SessionListCommands.showResponseLines(_:)), tag: $0) }),
       item(.menuViewShowLastPrompt, #selector(SessionListCommands.toggleLastPrompt(_:))),
       item(.menuViewShowFilterBar, #selector(SessionListCommands.toggleFilterBar(_:))),
@@ -318,6 +340,8 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus:
     item(.menuWindowMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
     item(.menuWindowZoom, #selector(NSWindow.performZoom(_:))),
     .separator(),
+    item(.menuWindowProjects, #selector(AppDelegate.showProjects(_:)), "0", [.command, .shift]),
+    .separator(),
     item(.menuWindowBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
   ]
 
@@ -341,6 +365,13 @@ private func item(_ title: LocalizedStringResource, _ action: Selector, _ key: S
 private func hidden(_ item: NSMenuItem) -> NSMenuItem {
   item.isHidden = true
   item.allowsKeyEquivalentWhenHidden = true
+  return item
+}
+
+/// Marks an item the View menu shows only while the Projects window is in front.
+@MainActor
+private func projectsOnly(_ item: NSMenuItem) -> NSMenuItem {
+  item.identifier = ViewMenuDelegate.projectsOnly
   return item
 }
 
@@ -380,6 +411,8 @@ extension AppDelegate {
   @objc func decreaseImageSize(_ sender: Any?) { TranscriptSettings.shared.stepImages(by: -1) }
   @objc func resetImageSize(_ sender: Any?) { TranscriptSettings.shared.imageSize = TranscriptSettings.defaultImageSize }
   @objc func showSettings(_ sender: Any?) { settings.showWindow(sender) }
+
+  @objc func showProjects(_ sender: Any?) { projectsWindow.showWindow(sender) }
 
   /// File > Close in a window with no Viewer, or a Viewer with no unpinned tabs to close.
   @objc func closeTabOrWindow(_ sender: Any?) { NSApp.keyWindow?.performClose(sender) }

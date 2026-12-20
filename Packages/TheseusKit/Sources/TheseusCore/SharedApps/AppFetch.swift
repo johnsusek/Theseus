@@ -24,13 +24,13 @@ public enum FetchRules {
   public static func check(_ url: URL, hosts: [String]) throws -> String {
     guard url.scheme?.lowercased() == "https" else { throw Refusal("fetch(_:) takes only https addresses, not \(url.absoluteString).") }
     guard url.user() == nil, url.password() == nil, let host = url.host(percentEncoded: false), !host.isEmpty else { throw Refusal("\(url.absoluteString) is not an address fetch(_:) takes.") }
-    guard allows(host, in: hosts) else { throw Refusal("\(host) is not listed under fetch's hosts in artifact.json.") }
+    guard AppGrants.isHostName(Substring(host.lowercased())), allows(host, in: hosts) else { throw Refusal("\(host) is not listed under fetch's hosts in artifact.json.") }
     guard url.port.map({ (1...65535).contains($0) }) ?? true else { throw Refusal("Invalid fetch port.") }
     return host
   }
 
-  /// Whether a numeric address is on the public internet: not loopback, private, link-local, unique-local, shared, multicast or
-  /// unspecified.
+  /// Whether a numeric address is on the public internet: not loopback, private, link-local, site-local, unique-local, shared,
+  /// benchmarking, documentation, protocol assignment, Teredo, discard, multicast or unspecified.
   public static func isPublic(_ address: String) -> Bool {
     var v4 = in_addr()
     var v6 = in6_addr()
@@ -41,26 +41,33 @@ public enum FetchRules {
 
     let bytes = withUnsafeBytes(of: v6) { Array($0) }
 
-    // An IPv4 address carried in IPv6 is judged as IPv4: mapped (::ffff:0:0/96), compatible (::/96, which holds :: and ::1), NAT64
-    // (64:ff9b::/96) and 6to4 (2002::/16). Local-use NAT64 (64:ff9b:1::/48) reaches only the local network's translator.
+    // An IPv4 address carried in IPv6 is judged as IPv4: mapped (::ffff:0:0/96), translated (::ffff:0:0:0/96), compatible (::/96, which
+    // holds :: and ::1), NAT64 (64:ff9b::/96) and 6to4 (2002::/16). Local-use NAT64 (64:ff9b:1::/48) reaches only the local network's
+    // translator.
     if bytes[0..<10].allSatisfy({ $0 == 0 }), bytes[10] == 0xff, bytes[11] == 0xff { return isPublic(v4: Array(bytes[12..<16])) }
+    if bytes[0..<8].allSatisfy({ $0 == 0 }), bytes[8..<12] == [0xff, 0xff, 0, 0] { return isPublic(v4: Array(bytes[12..<16])) }
     if bytes[0..<12].allSatisfy({ $0 == 0 }) { return isPublic(v4: Array(bytes[12..<16])) }
     if bytes[0..<4] == [0, 0x64, 0xff, 0x9b], bytes[4..<12].allSatisfy({ $0 == 0 }) { return isPublic(v4: Array(bytes[12..<16])) }
     if bytes[0..<6] == [0, 0x64, 0xff, 0x9b, 0, 1] { return false }
     if bytes[0] == 0x20, bytes[1] == 0x02 { return isPublic(v4: Array(bytes[2..<6])) }
 
+    // Teredo (2001::/32), documentation (2001:db8::/32), discard (100::/64), unique-local (fc00::/7), link-local (fe80::/10),
+    // site-local (fec0::/10) and multicast (ff00::/8).
+    if bytes[0..<4] == [0x20, 0x01, 0, 0] || bytes[0..<4] == [0x20, 0x01, 0x0d, 0xb8] { return false }
+    if bytes[0] == 1, bytes[1..<8].allSatisfy({ $0 == 0 }) { return false }
     if bytes[0] & 0xfe == 0xfc { return false }
-    if bytes[0] == 0xfe, bytes[1] & 0xc0 == 0x80 { return false }
+    if bytes[0] == 0xfe, bytes[1] & 0x80 == 0x80 { return false }
     if bytes[0] == 0xff { return false }
 
     return true
   }
 
   private static func isPublic(v4 bytes: [UInt8]) -> Bool {
-    switch (bytes[0], bytes[1]) {
-    case (0, _), (10, _), (127, _), (169, 254), (192, 168): false
-    case (172, 16...31), (100, 64...127): false
-    case (224...255, _): false
+    switch (bytes[0], bytes[1], bytes[2]) {
+    case (0, _, _), (10, _, _), (127, _, _), (169, 254, _), (192, 168, _): false
+    case (172, 16...31, _), (100, 64...127, _), (198, 18...19, _): false
+    case (192, 0, 0), (192, 0, 2), (198, 51, 100), (203, 0, 113): false
+    case (224...255, _, _): false
     default: true
     }
   }

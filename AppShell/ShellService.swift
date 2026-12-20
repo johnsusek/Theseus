@@ -3,11 +3,11 @@ import AppKit
 
 /// Theseus's calls to the shell: a runner's, with windows opened after each load, pictures taken with ScreenCaptureKit, and quit.
 final class ShellService: RunnerService, AppShellProtocol {
-  override func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
-    super.load(folder: folder, dylib: dylib, symbol: symbol, generation: generation, capabilities: capabilities, wipe: wipe, files: files, drafts: drafts) { data, failure in
+  override func load(artifact: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {
+    super.load(artifact: artifact, dylib: dylib, symbol: symbol, generation: generation, capabilities: capabilities, wipe: wipe, files: files, drafts: drafts) { data, failure in
       reply(data, failure)
 
-      if data != nil { Task { @MainActor in ShellWindows.shared.loaded(folder: folder) } }
+      if data != nil { Task { @MainActor in ShellWindows.shared.loaded(artifact: artifact) } }
     }
   }
 
@@ -38,10 +38,10 @@ final class ShellService: RunnerService, AppShellProtocol {
     Task { @MainActor in NSApp.applicationIconImage = NSImage(data: icns) }
   }
 
-  func setAttachments(folder: String, attachments: Data) {
+  func setAttachments(artifact: String, attachments: Data) {
     Task { @MainActor in
       do {
-        Runner.shared.data(for: folder).setAttachments(try JSONDecoder().decode([TheseusAttachment].self, from: attachments))
+        Runner.shared.data(for: artifact).setAttachments(try JSONDecoder().decode([TheseusAttachment].self, from: attachments))
       } catch {
         ShellConnection.shared.note("Theseus sent attachments that do not decode: \(error)")
       }

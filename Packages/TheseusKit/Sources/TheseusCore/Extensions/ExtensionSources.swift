@@ -133,15 +133,17 @@ public enum ExtensionSources {
 
   /// The arguments `sandbox-exec` takes to compile `files` into `output` with the profile in `profile`. swiftc runs its macro plugins
   /// in a sandbox of its own, which cannot start inside this one, so `-disable-sandbox` turns that off; the plugins stay inside this
-  /// sandbox.
+  /// sandbox. The compile runs in `sources` and names each file by its path there, so neither `#filePath` nor the build holds the
+  /// folder's path.
   public static func compilerArguments(files: [URL], entry: URL, output: URL, module: String, sdk: ExtensionSDK, toolchain: Toolchain, profile: URL, sources: URL, cache: URL) -> [String] {
     // Sandbox rules match real paths, so /var/folders must be named as /private/var/folders.
     let real = { (url: URL) in realpath(url.path, nil).map { pointer in defer { free(pointer) }; return String(cString: pointer) } ?? url.path }
+    let relative = files.map { file -> String in "./" + file.path.dropFirst(sources.path.count + 1) }
 
     return ["-f", profile.path, "-D", "TOOLS=\(real(toolchain.root))", "-D", "KIT=\(real(sdk.modules))", "-D", "FRAMEWORKS=\(real(sdk.frameworks))", "-D", "SOURCES=\(real(sources))",
      "-D", "OUT=\(real(output.deletingLastPathComponent()))", "-D", "CACHE=\(real(cache))",
      toolchain.swiftc.path, "-sdk", toolchain.sdk.path, "-emit-library", "-disable-sandbox", "-parse-as-library", "-Onone", "-module-name", module, "-module-cache-path", cache.path,
-     "-I", sdk.modules.path, "-F", sdk.frameworks.path, "-framework", kitName, "-diagnostic-style", "llvm", "-no-color-diagnostics", "-o", output.path] + files.map(\.path) + [entry.path]
+     "-I", sdk.modules.path, "-F", sdk.frameworks.path, "-framework", kitName, "-diagnostic-style", "llvm", "-no-color-diagnostics", "-o", output.path] + relative + [entry.path]
   }
 
   /// The compiler and SDK `xcrun` finds, looked up outside the sandbox, since `xcrun` writes a cache the sandbox refuses.
@@ -164,16 +166,22 @@ public enum ExtensionSources {
     }
   }
 
-  /// The errors, warnings and notes in the compiler's output, in its order. A message about the entry file means the folder declares
-  /// no `Main`, and says so.
-  public static func diagnostics(in output: String, entry: URL? = nil) -> [CompilerDiagnostic] {
-    output.split(separator: "\n").compactMap { line -> CompilerDiagnostic? in
-      if let match = line.firstMatch(of: /^(\/.+?):(\d+):\d+: (error|warning|note): (.*)$/), let severity = CompilerDiagnostic.Severity(rawValue: String(match.3)) {
-        let file = URL(filePath: String(match.1))
+  /// The errors, warnings and notes in the compiler's output, in its order, with relative paths taken from `folder`. A message keeps
+  /// its file only when that is one of `files`, since a source can name any path with `#sourceLocation`. A message about the entry
+  /// file means the folder declares no `Main`, and says so.
+  public static func diagnostics(in output: String, folder: URL, files: [URL], entry: URL? = nil) -> [CompilerDiagnostic] {
+    let compiled = Set(files.map(\.standardizedFileURL.path))
 
-        if let entry, file.standardizedFileURL == entry.standardizedFileURL {
+    return output.split(separator: "\n").compactMap { line -> CompilerDiagnostic? in
+      if let match = line.firstMatch(of: /^(.+?):(\d+):\d+: (error|warning|note): (.*)$/), let severity = CompilerDiagnostic.Severity(rawValue: String(match.3)) {
+        let named = String(match.1)
+        let file = (named.hasPrefix("/") ? URL(filePath: named) : folder.appending(path: named)).standardizedFileURL
+
+        if let entry, file.path == entry.standardizedFileURL.path {
           return severity == .error ? CompilerDiagnostic(severity: .error, message: "No file declares struct \(entryType): Artifact.") : nil
         }
+
+        guard compiled.contains(file.path) else { return CompilerDiagnostic(severity: severity, message: String(match.4)) }
 
         return CompilerDiagnostic(file: file, line: Int(match.2), severity: severity, message: String(match.4))
       }

@@ -20,7 +20,7 @@ import Testing
     let folder = URL(filePath: "/tmp/app", directoryHint: .isDirectory)
 
     for name in ["items/0j3k8q2a7m.json", "items/sample-1.json", "room_list/a_b.json"] {
-      #expect(ArtifactRoutes.dataFile(name, in: folder) != nil, "\(name)")
+      #expect(ArtifactRoutes.dataFile(name, in: folder) == folder.appending(path: "data/\(name)"), "\(name)")
     }
 
     for name in ["Items/a.json", "items/A.json", "items/a.md", "items/deep/a.json", "/items/a.json", "items/.json", "items/../a.json", "attachments/a.json", "items/a b.json", "../items/a.json", String(repeating: "a", count: 65) + "/a.json", "items/" + String(repeating: "a", count: 65) + ".json"] {
@@ -31,21 +31,21 @@ import Testing
     #expect(ArtifactRoutes.record("notes.json") == nil)
   }
 
-  @Test func listingReadsRecordsBesideTopLevelFiles() throws {
-    let folder = try folder(["notes.json": "{}", "items/a.json": #"{"name":"A"}"#, "items/b.json": "{}", "items/Bad.json": "{}", "items/c.txt": "", "items/deep/d.json": "{}", "attachments/e.json": "{}", "Views/f.json": "{}", "Main.swift": ""])
+  @Test func listingReadsRecordsBesideDataFilesInDataOnly() throws {
+    let folder = try folder(["data/notes.json": "{}", "data/items/a.json": #"{"name":"A"}"#, "data/items/b.json": "{}", "data/items/Bad.json": "{}", "data/items/c.txt": "", "data/items/deep/d.json": "{}", "data/attachments/e.json": "{}", "tags/t.json": "{}", "top.json": "{}", "Views/f.json": "{}", "Main.swift": ""])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     #expect(ArtifactRoutes.dataFiles(in: folder).files.keys.sorted() == ["items/a.json", "items/b.json", "notes.json"])
   }
 
   @Test func aLinkInACollectionsPlaceIsNeitherReadNorWrittenThrough() throws {
-    let folder = try folder()
+    let folder = try folder(["data/notes.json": "{}"])
     let outside = try self.folder(["a.json": "{}"])
     defer { for directory in [folder, outside] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: directory) } } }
 
-    try FileManager.default.createSymbolicLink(at: folder.appending(path: "items"), withDestinationURL: outside)
+    try FileManager.default.createSymbolicLink(at: folder.appending(path: "data/items"), withDestinationURL: outside)
 
-    #expect(ArtifactRoutes.dataFiles(in: folder).files.isEmpty)
+    #expect(ArtifactRoutes.dataFiles(in: folder).files.keys.sorted() == ["notes.json"])
     #expect(throws: (any Error).self) { try ArtifactRoutes.readData("items/a.json", in: folder) }
     #expect(throws: (any Error).self) { try ArtifactRoutes.writeData("items/b.json", Data("{}".utf8), in: folder) }
     #expect(throws: (any Error).self) { try ArtifactRoutes.saveData("items/a.json", nil, replacing: Data("{}".utf8), in: folder) }
@@ -53,13 +53,14 @@ import Testing
     #expect(FileManager.default.fileExists(atPath: outside.appending(path: "a.json").path))
   }
 
-  @Test func savingARecordMakesItsFolderAndRemovingDeletesItsFile() throws {
+  @Test func savingARecordMakesItsFoldersAndRemovingDeletesItsFile() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let record = Data(#"{"name":"A"}"#.utf8)
 
     try ArtifactRoutes.saveData("items/a.json", record, replacing: nil, in: folder)
+    #expect(FileManager.default.fileExists(atPath: folder.appending(path: "data/items/a.json").path))
     #expect(try ArtifactRoutes.readData("items/a.json", in: folder) == record)
     #expect(throws: ToolFailure.self) { try ArtifactRoutes.saveData("items/a.json", nil, replacing: Data("{}".utf8), in: folder) }
 
@@ -69,15 +70,16 @@ import Testing
   }
 
   @Test func readingNamesRereadsOnlyThoseFilesAndCollections() throws {
-    let folder = try folder(["notes.json": "[1]", "items/a.json": "{}", "items/b.json": "{}", "tags/t.json": "{}"])
+    let folder = try folder(["data/notes.json": "[1]", "data/items/a.json": "{}", "data/items/b.json": "{}", "data/tags/t.json": "{}"])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
+    let data = folder.appending(path: "data", directoryHint: .isDirectory)
     let before = ArtifactRoutes.dataFiles(in: folder)
 
-    try Data("[2]".utf8).write(to: folder.appending(path: "notes.json"))
-    try Data(#"{"a":1}"#.utf8).write(to: folder.appending(path: "items/a.json"))
-    try FileManager.default.removeItem(at: folder.appending(path: "items/b.json"))
-    try FileManager.default.removeItem(at: folder.appending(path: "tags"))
+    try Data("[2]".utf8).write(to: data.appending(path: "notes.json"))
+    try Data(#"{"a":1}"#.utf8).write(to: data.appending(path: "items/a.json"))
+    try FileManager.default.removeItem(at: data.appending(path: "items/b.json"))
+    try FileManager.default.removeItem(at: data.appending(path: "tags"))
 
     let one = before.reading(["items/a.json"], in: folder)
     #expect(one.changedNames(from: before) == ["items/a.json"])
@@ -92,16 +94,32 @@ import Testing
   }
 
   @Test func aRecordThatFailsToReadKeepsItsLastBytes() throws {
-    let folder = try folder(["items/a.json": "{}"])
+    let folder = try folder(["data/items/a.json": "{}"])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let before = ArtifactRoutes.dataFiles(in: folder)
-    try Data("{".utf8).write(to: folder.appending(path: "items/a.json"))
+    try Data("{".utf8).write(to: folder.appending(path: "data/items/a.json"))
 
     let after = before.reading(["items/a.json"], in: folder)
     #expect(after.files["items/a.json"] == Data("{}".utf8))
     #expect(after.failures["items/a.json"] != nil)
     #expect(after.changedNames(from: before) == ["items/a.json"])
+  }
+
+  @Test func recordsCountTowardTheFolderCapOfAnArtifact() throws {
+    let body = "\"\(String(repeating: "a", count: 999_998))\""
+    let folder = try folder(Dictionary(uniqueKeysWithValues: (10...21).map { ("data/items/r\($0).json", body) }))
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let snapshot = ArtifactRoutes.dataFiles(in: folder)
+    let names = (10...21).map { "items/r\($0).json" }
+
+    #expect(snapshot.files.keys.sorted() == Array(names.prefix(10)))
+    #expect(snapshot.failures == Dictionary(uniqueKeysWithValues: names.dropFirst(10).map { ($0, ArtifactRoutes.folderLimitFailure) }))
+
+    let reread = snapshot.reading(["items/r21.json"], in: folder)
+    #expect(reread.files["items/r21.json"] == nil)
+    #expect(reread.failures["items/r21.json"] == ArtifactRoutes.folderLimitFailure)
   }
 
   @Test func limitsDifferForAppsAndOtherArtifacts() throws {

@@ -65,6 +65,36 @@ func linkMenuItems(_ links: [ItemLink], target: AnyObject? = nil) -> [NSMenuItem
   }
 }
 
+/// The running subagents among `sessions` that this app's processes own, with the task id that stops each.
+@MainActor
+func stoppableAgents(_ sessions: [Session]) -> [(LiveSession, String)] {
+  sessions.compactMap { session in
+    guard session.isAgentRunning, let live = session.agentRoot?.live, live.isRunning, let taskId = session.agentTask?.taskId else { return nil }
+
+    return (live, taskId)
+  }
+}
+
+/// Stops the running subagents among `sessions`, reporting a failure on `window`.
+@MainActor
+func stopRunningAgents(_ sessions: [Session], window: NSWindow?) {
+  let agents = stoppableAgents(sessions)
+
+  Task { [weak window] in
+    var failure: (any Error)?
+
+    for (live, taskId) in agents {
+      do {
+        try await live.engine.stopTask(taskId)
+      } catch {
+        failure = error
+      }
+    }
+
+    if let failure { showError(failure, as: String(localized: .conversationAgentStopFailed), on: window) }
+  }
+}
+
 /// A Move to Folder item's choice: the folder, nil for None, and the sessions a context menu took when it opened, nil for the selection.
 struct FolderMove {
   let folderId: String?
@@ -212,18 +242,25 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     let changed = targets.filter { $0.isArchived == archiving }
 
-    guard !changed.isEmpty, let undo = window?.undoManager else { return }
+    guard !changed.isEmpty else { return }
 
     // Undo flips the sessions back, which registers the redo.
-    undo.registerUndo(withTarget: self) { host in
+    registerUndo(named: String(localized: archiving ? .menuConversationArchive : .menuConversationUnarchive)) { host in
       let item = NSMenuItem()
       item.representedObject = changed
       host.toggleArchived(item)
     }
-    // While undoing or redoing, the stack carries the original name over, so Redo reads "Redo Archive".
-    guard !undo.isUndoing, !undo.isRedoing else { return }
+  }
 
-    undo.setActionName(String(localized: archiving ? .menuConversationArchive : .menuConversationUnarchive))
+  /// Registers `undo` under `name`. While undoing or redoing, the stack carries the original name over, so Redo reads "Redo Archive".
+  private func registerUndo(named name: String, _ undo: @escaping (ProjectWindowController) -> Void) {
+    guard let manager = window?.undoManager else { return }
+
+    manager.registerUndo(withTarget: self, handler: undo)
+
+    guard !manager.isUndoing, !manager.isRedoing else { return }
+
+    manager.setActionName(name)
   }
 
   /// Edits the row when the session is listed, or opens a rename sheet when the row is unavailable.
@@ -236,18 +273,11 @@ extension ProjectWindowController: NSMenuItemValidation {
 
     guard sidebar?.beginRename(session) != true, let window else { return }
 
-    let alert = NSAlert()
-    alert.messageText = String(localized: .menuConversationRename)
-    alert.addButton(withTitle: String(localized: .menuConversationRename))
-    alert.addButton(withTitle: String(localized: .commonCancel))
-    let field = NSTextField(string: session.title ?? "")
-    field.frame.size.width = 300
-    alert.accessoryView = field
-    alert.window.initialFirstResponder = field
-    alert.beginSheetModal(for: window) { [weak self] response in
-      guard response == .alertFirstButtonReturn else { return }
+    let rename = String(localized: .menuConversationRename)
+    Task { [weak self] in
+      guard let title = await askText(rename, initial: session.title ?? "", confirm: rename, width: 300, on: window) else { return }
 
-      self?.commitRename(session, to: field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
+      self?.commitRename(session, to: title.trimmingCharacters(in: .whitespacesAndNewlines))
     }
   }
 
@@ -320,7 +350,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
     }
 
-    registerFolderUndo { $0.restoreFolder(folder, at: index, filing: filed) }
+    registerUndo(named: String(localized: .sidebarFolderDelete)) { $0.restoreFolder(folder, at: index, filing: filed) }
   }
 
   private func restoreFolder(_ folder: SessionFolder, at index: Int, filing sessions: [Session]) {
@@ -333,18 +363,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       return showError(error, as: String(localized: .sidebarFolderFailed), on: window)
     }
 
-    registerFolderUndo { $0.removeFolder(folder.id) }
-  }
-
-  /// Registers `undo`, named Delete Folder; while undoing or redoing, the stack keeps the name it has.
-  private func registerFolderUndo(_ undo: @escaping (ProjectWindowController) -> Void) {
-    guard let manager = window?.undoManager else { return }
-
-    manager.registerUndo(withTarget: self, handler: undo)
-
-    guard !manager.isUndoing, !manager.isRedoing else { return }
-
-    manager.setActionName(String(localized: .sidebarFolderDelete))
+    registerUndo(named: String(localized: .sidebarFolderDelete)) { $0.removeFolder(folder.id) }
   }
 
   @objc func moveToFolder(_ sender: NSMenuItem) {
@@ -383,39 +402,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       }
     }
 
-    guard let undo = window?.undoManager else { return }
-
-    undo.registerUndo(withTarget: self) { $0.restoreParents(before) }
-
-    guard !undo.isUndoing, !undo.isRedoing else { return }
-
-    undo.setActionName(String(localized: .sidebarNest))
-  }
-
-  /// A row's button: picks the option of the one question the session waits on, or sends the choice as the reply to its `wrap_up`
-  /// question, opening its process first, as the transcript card's buttons do.
-  func answer(_ session: Session, with choice: String) {
-    guard let question = session.rowQuestion, question.choices.contains(choice) else { return }
-
-    if let requestId = question.requestId {
-      guard let request = session.live?.pendingPermissions.first(where: { $0.requestId == requestId }) else { return }
-
-      return session.answerQuestion(request, choice)
-    }
-
-    Task {
-      do {
-        let live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch) { [weak self] folder in try await ProjectTrust.confirm(folder, in: self?.window) }
-        // Something sent meanwhile, here or in the conversation, already moved past the question.
-        guard session.ask != nil else { return }
-
-        try await live.send(choice)
-      } catch {
-        guard !(error is ProjectTrust.Declined) else { return }
-
-        showError(error, as: String(localized: .conversationSendFailed), on: window)
-      }
-    }
+    registerUndo(named: String(localized: .sidebarNest)) { $0.restoreParents(before) }
   }
 
   /// Puts each session in its folder and pins it back when `isPinned`, since filing unpins. A folder deleted since goes back to none.
@@ -430,13 +417,7 @@ extension ProjectWindowController: NSMenuItemValidation {
       }
     }
 
-    guard let undo = window?.undoManager else { return }
-
-    undo.registerUndo(withTarget: self) { $0.restoreFolders(before) }
-
-    guard !undo.isUndoing, !undo.isRedoing else { return }
-
-    undo.setActionName(String(localized: .menuConversationMoveToFolder))
+    registerUndo(named: String(localized: .menuConversationMoveToFolder)) { $0.restoreFolders(before) }
   }
 
   /// The sessions among `sessions` a folder can hold: this project's top-level conversations.
@@ -504,31 +485,7 @@ extension ProjectWindowController: NSMenuItemValidation {
   }
 
   /// Stops the selected running subagents owned by this app.
-  @objc func stopAgents(_ sender: Any?) {
-    let agents = stoppableAgents(commandSessions(sender))
-
-    Task { [weak self] in
-      var failure: (any Error)?
-
-      for (live, taskId) in agents {
-        do {
-          try await live.engine.stopTask(taskId)
-        } catch {
-          failure = error
-        }
-      }
-
-      if let failure { showError(failure, as: String(localized: .conversationAgentStopFailed), on: self?.window) }
-    }
-  }
-
-  private func stoppableAgents(_ sessions: [Session]) -> [(LiveSession, String)] {
-    sessions.compactMap { session in
-      guard session.isAgentRunning, let live = session.agentRoot?.live, live.isRunning, let taskId = session.agentTask?.taskId else { return nil }
-
-      return (live, taskId)
-    }
-  }
+  @objc func stopAgents(_ sender: Any?) { stopRunningAgents(commandSessions(sender), window: window) }
 
   private func toggleFlag(_ sender: Any?, _ flag: KeyPath<Session, Bool>, failure: String, set: (Session, Bool) throws -> Void) {
     let sessions = commandSessions(sender)

@@ -1,5 +1,6 @@
 import Foundation
 import Subprocess
+import System
 
 /// How the last compile of a native artifact ended.
 public enum ExtensionBuildResult: Equatable, Sendable {
@@ -165,6 +166,13 @@ public final class ExtensionBuild {
     var compiledSuccessfully = false
     defer { if !compiledSuccessfully { prune(output) } }
 
+    // swiftc drops the "./" before a file's path when it starts the frontend, which then reads a leading - or @ as an option.
+    let optionLike = files.filter { file in file.path.dropFirst(folder.path.count + 1).first.map { "-@".contains($0) } == true }
+
+    if !optionLike.isEmpty {
+      return .failed(diagnostics: optionLike.map { CompilerDiagnostic(file: $0, severity: .error, message: "A file or folder name that starts with - or @ cannot be compiled.") }, output: "")
+    }
+
     do {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       try Data(ExtensionSources.entrySource.utf8).write(to: entry, options: .atomic)
@@ -181,9 +189,10 @@ public final class ExtensionBuild {
       let module = ExtensionSources.moduleName(id: id, generation: generation)
       let arguments = ExtensionSources.compilerArguments(files: files, entry: entry, output: output, module: module, sdk: builds.sdk, toolchain: toolchain, profile: profile, sources: folder, cache: builds.moduleCache)
       let environment = Environment.inherit.updating(["TMPDIR": directory.path + "/"])
+      let sources = FilePath(folder.path)
 
       let compiled = try await withThrowingTaskGroup { group in
-        group.addTask { try await Subprocess.run(.path("/usr/bin/sandbox-exec"), arguments: Arguments(arguments), environment: environment, output: .string(limit: 1 << 20), error: .string(limit: 1 << 20)) }
+        group.addTask { try await Subprocess.run(.path("/usr/bin/sandbox-exec"), arguments: Arguments(arguments), environment: environment, workingDirectory: sources, output: .string(limit: 1 << 20), error: .string(limit: 1 << 20)) }
         group.addTask {
           try await Task.sleep(for: ExtensionBuilds.timeLimit)
           throw ToolFailure("The compile ran past \(ExtensionBuilds.timeLimit) and was stopped.")
@@ -197,10 +206,10 @@ public final class ExtensionBuild {
       let printed = [compiled.standardError, compiled.standardOutput].compactMap(\.self).joined().trimmingCharacters(in: .whitespacesAndNewlines)
 
       if !compiled.terminationStatus.isSuccess {
-        let sourceErrors = ExtensionSources.diagnostics(in: printed).contains { $0.severity == .error && $0.file != nil }
+        let sourceErrors = ExtensionSources.diagnostics(in: printed, folder: folder, files: files + [entry]).contains { $0.severity == .error && $0.file != nil }
         guard sourceErrors else { return .unavailable(printed.isEmpty ? "The Swift compiler stopped without reporting an error." : printed) }
 
-        return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, entry: entry), output: printed)
+        return .failed(diagnostics: ExtensionSources.diagnostics(in: printed, folder: folder, files: files, entry: entry), output: printed)
       }
 
       compiledSuccessfully = true

@@ -41,7 +41,7 @@ protocol AppShellProtocol: ExtensionRunnerProtocol {
   /// The app's newest sources do not build and no turn is running, which the banner says; nil takes the banner away.
   func setBuildProblem(text: String?)
   /// The app's attachments, an encoded `[TheseusAttachment]`, sent at load and whenever they or the data files change.
-  func setAttachments(folder: String, attachments: Data)
+  func setAttachments(artifact: String, attachments: Data)
   /// File > Revert To's items, an encoded `[ShellMenuItem]`, newest version first.
   func setVersions(_ items: Data)
   /// File > Triggers' items, an encoded `[ShellMenuItem]`.

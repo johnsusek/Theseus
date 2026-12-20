@@ -17,9 +17,9 @@ public protocol ArtifactRecord: Codable, Identifiable, Sendable where ID == Stri
   init()
 }
 
-/// The records of a collection, a folder at the top of the artifact's folder with one JSON file per record, sorted by id. An edit to a
-/// record file from outside, by Claude or anyone, updates every view that reads it. A record whose file does not decode is not shown
-/// and never written over.
+/// The records of a collection, a folder in the `data` subfolder of the artifact's folder with one JSON file per record, sorted by id.
+/// An edit to a record file from outside, by Claude or anyone, updates every view that reads it. A record whose file does not decode
+/// is not shown and never written over.
 ///
 /// ```swift
 /// @ArtifactCollection("items") private var items: [Item]

@@ -28,7 +28,7 @@ enum AppTools {
   private static let pageTools: [BrowserTools.Tool] = [.readPage, .find, .getPageText, .computer, .formInput, .readConsoleMessages]
 
   static func server(for session: Session, app: AppDelegate) -> HostServer {
-    let folder = session.workingDirectory.standardizedFileURL
+    let folder = LocalArtifact.canonicalFolder(session.workingDirectory)
 
     let build = hostTool("build", "Builds the app's Swift files now and loads them into its windows, taking in artifact.json, and replies with the compiler's errors or the app's windows and what its collections hold.", for: session) { [weak app] _, _ in
       guard let app else { throw ToolFailure("Theseus is quitting.") }
@@ -66,20 +66,21 @@ enum AppTools {
 
   /// The windows the running build declares, or one window for its first tab when it declares none, as the app's shell shows them.
   private static func windows(of folder: URL, app: AppDelegate) throws -> [Window] {
-    guard let loaded = app.extensionLoader.loadedExtension(at: folder.path), let contents = loaded.contents else { return [] }
+    guard let loaded = app.extensionLoader.loadedExtension(at: ExtensionRegistry.key(for: folder)), let contents = loaded.contents else { return [] }
 
     let surface: RunnerScene.Surface = contents.windows.isEmpty ? .tab : .window
     let items = contents.windows.isEmpty ? Array(contents.tabs.prefix(1)) : contents.windows
 
     return items.enumerated().map { index, item in
-      Window(id: "window-\(index + 1)", title: item.title.isEmpty ? loaded.name : item.title, scene: RunnerScene(folder: folder.path, surface: surface, item: item.id, window: "app", page: ""))
+      Window(id: "window-\(index + 1)", title: item.title.isEmpty ? loaded.name : item.title, scene: RunnerScene(artifact: loaded.id, surface: surface, item: item.id, window: "app", page: ""))
     }
   }
 
   private static func run(_ tool: BrowserTools.Tool, _ input: JSONValue, in folder: URL, app: AppDelegate) async throws -> HostToolResult {
     let loader = app.extensionLoader
-    guard !loader.isShared(folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(LocalArtifact.id(for: folder)).") }
-    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: folder.path) else { throw ToolFailure("The app is not running; call build to open it.") }
+    // Only an app the user vouched for reaches Claude as page text or pictures; any other may be written by someone else.
+    guard loader.isVouched(folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(LocalArtifact.id(for: folder)).") }
+    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)) else { throw ToolFailure("The app is not running; call build to open it.") }
 
     let id = input["tabId"]?.string ?? "window-1"
     guard let window = try windows(of: folder, app: app).first(where: { $0.id == id }) else { throw ToolFailure("The app has no window \(id); tabs_context lists them.") }
@@ -117,7 +118,7 @@ enum AppTools {
       }
     }
 
-    guard let loaded = loader.loadedExtension(at: folder.path), loader.isAppConnected(folder) else { throw ToolFailure("The app did not connect to Theseus.") }
+    guard let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)), loader.isAppConnected(folder) else { throw ToolFailure("The app did not connect to Theseus.") }
 
     return try await loader.withSettled(loaded, evenIfHeld: true) { errors in
       guard errors.isEmpty else { return (notes + ["The build failed, and the build before it still runs in the app's windows:\n\(LoadedExtension.text(errors))"]).joined(separator: "\n\n") }

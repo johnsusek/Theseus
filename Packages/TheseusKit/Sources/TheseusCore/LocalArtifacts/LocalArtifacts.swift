@@ -1,4 +1,5 @@
 import Foundation
+import TheseusStorage
 
 /// The artifact folders opened so far, kept across launches so an `artifact://` or `mount://` address finds its folder again, and the
 /// library of artifacts every project sees.
@@ -8,20 +9,20 @@ public final class LocalArtifacts {
 
   /// The artifacts that belong to the user rather than one project, each in `<id>/app/`. Theseus keeps its records of artifacts here
   /// too, outside every project.
-  nonisolated public static let library = URL.applicationSupportDirectory.appending(path: "Theseus/Apps", directoryHint: .isDirectory)
+  nonisolated public static let library = AppPaths.support.appending(path: "Apps", directoryHint: .isDirectory)
 
   private var registered: Set<String> = []
   private var byId: [String: URL] = [:]
 
   /// Registers a folder, writing its manifest when it has none.
   public func open(_ folder: URL) throws -> LocalArtifact {
-    register(try LocalArtifact.adopt(folder.standardizedFileURL))
+    register(try LocalArtifact.adopt(LocalArtifact.canonicalFolder(folder)))
   }
 
   /// Registers an existing artifact without writing its manifest.
   @discardableResult
   public func register(_ folder: URL) throws -> LocalArtifact {
-    register(try LocalArtifact.read(folder.standardizedFileURL))
+    register(try LocalArtifact.read(LocalArtifact.canonicalFolder(folder)))
   }
 
   private func register(_ artifact: LocalArtifact) -> LocalArtifact {
@@ -39,7 +40,7 @@ public final class LocalArtifacts {
   public func forget(_ folder: URL) {
     byId[LocalArtifact.id(for: folder)] = nil
 
-    if registered.remove(folder.standardizedFileURL.path) != nil { saveRegistered() }
+    if registered.remove(LocalArtifact.canonicalFolder(folder).path) != nil { saveRegistered() }
   }
 
   private func saveRegistered() { UserDefaults.standard.set(registered.sorted(), forKey: defaultsKey) }
@@ -53,7 +54,7 @@ public final class LocalArtifacts {
 
   public init() {
     let paths = UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []
-    let folders = paths.map { URL(filePath: $0, directoryHint: .isDirectory).standardizedFileURL }.filter {
+    let folders = paths.map { LocalArtifact.canonicalFolder(URL(filePath: $0, directoryHint: .isDirectory)) }.filter {
       !Self.isInLibrary($0) && FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: $0).path)
     }
 

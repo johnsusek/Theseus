@@ -2,12 +2,12 @@ import Foundation
 
 /// Keep as App: a native artifact in a project becomes a library app by moving its folder, so one copy exists.
 public enum KeepAsApp {
-  /// Whether the command is offered for `folder`: a local native artifact with a manifest, strictly inside `project`, that is neither
-  /// in the library nor shared.
-  public static func isOffered(_ folder: URL, project: URL, isShared: Bool) -> Bool {
+  /// Whether the command is offered for `folder`: a native artifact the user vouched for, with a manifest, strictly inside `project`
+  /// and not in the library.
+  public static func isOffered(_ folder: URL, project: URL, isVouched: Bool) -> Bool {
     let folder = folder.standardizedFileURL
 
-    guard !isShared, !LocalArtifacts.isInLibrary(folder), folder.path.hasPrefix(project.standardizedFileURL.path + "/") else { return false }
+    guard isVouched, !LocalArtifacts.isInLibrary(folder), folder.path.hasPrefix(project.standardizedFileURL.path + "/") else { return false }
 
     return FileManager.default.fileExists(atPath: LocalArtifact.manifestFile(in: folder).path) && LocalArtifact.isNative(folder)
   }

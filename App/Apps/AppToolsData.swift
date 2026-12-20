@@ -57,7 +57,7 @@ extension AppTools {
   /// What the running app's collections hold, from its load report, once its newest build has settled.
   static func collectionsReport(_ folder: URL, app: AppDelegate) async throws -> String {
     let loader = app.extensionLoader
-    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: folder.standardizedFileURL.path) else { return "The app is not running, so there is no report of its collections; call build to open it." }
+    guard loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)) else { return "The app is not running, so there is no report of its collections; call build to open it." }
 
     // Built even during a turn, so a record type changed with the records reports on the new type.
     return try await loader.withSettled(loaded, evenIfHeld: true) { _ in describe(try await loader.loadReport(of: folder)) ?? "The app's windows have read no collection yet." }

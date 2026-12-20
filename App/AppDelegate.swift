@@ -3,6 +3,7 @@ import ClaudeWorkspace
 import CoreSpotlight
 import Sparkle
 import TheseusCore
+import TheseusStorage
 import TheseusUI
 import UserNotifications
 
@@ -10,9 +11,9 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let workspace: Workspace
   private(set) lazy var statusBadge = WorkspaceStatusBadge(workspace: workspace)
-  private(set) lazy var previewServers = PreviewServers(records: workspace.recordsURL.deletingLastPathComponent().appending(path: "servers"))
-  private(set) lazy var viewerStore = ViewerStore(directory: workspace.recordsURL.deletingLastPathComponent())
-  private(set) lazy var linkStore = LinkStore(directory: workspace.recordsURL.deletingLastPathComponent())
+  private(set) lazy var previewServers = PreviewServers(records: AppPaths.support.appending(path: "servers"))
+  private(set) lazy var viewerStore = ViewerStore(directory: AppPaths.support)
+  private(set) lazy var linkStore = LinkStore(directory: AppPaths.support)
   private(set) lazy var requestNotifications = RequestNotifications(workspace: workspace)
   let localArtifacts = LocalArtifacts()
   let shownArtifacts = ShownArtifacts()
@@ -29,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
   #endif
   private(set) lazy var search = Search(app: self)
-  private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
+  private(set) lazy var attachedPaths = AttachedPaths(directory: AppPaths.support)
   private(set) lazy var attention = WindowAttention(app: self)
   private let projectWindows = ProjectWindows()
   /// The open project windows, observable through `keepCurrent`.
@@ -61,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let bookmarkMenus = BookmarksMenuDelegate()
   private let appMenus = OpenAppMenuDelegate()
   private(set) lazy var settings = SettingsWindowController(app: self)
+  private(set) lazy var projectsWindow = ProjectsWindowController(app: self)
   private var projectPanel: NSOpenPanel?
   private static let savedWindowsKey = "OpenWindows"
   /// Sessions that were mid-turn at quit.
@@ -77,8 +79,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// The projects shown in a window.
   var openProjects: [URL] { windows.map(\.project) }
 
-  /// A headless check passes a workspace that runs a stand-in CLI and keeps its records elsewhere.
-  init(workspace: Workspace = Workspace(recordsDirectory: URL.applicationSupportDirectory.appending(path: "Theseus"), summaryCache: URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/transcript-summaries-v1.plist"), notes: .standard)) {
+  /// A headless check passes a workspace that runs a stand-in CLI and keeps its records, folders and launches elsewhere. The Viewer
+  /// state, links, attached paths, server records and search index stay in `AppPaths.support`.
+  init(workspace: Workspace = Workspace(recordsDirectory: AppPaths.support, summaryCache: AppPaths.caches.appending(path: "transcript-summaries-v1.plist"), notes: .standard)) {
     self.workspace = workspace
     super.init()
     workspace.authorizeLaunch = ProjectTrust.require
@@ -122,6 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     previewServers.stopLeftovers()
     // A crash or force quit leaves running CLIs behind, which the first owner read stops; their turns resume here.
     workspace.onLeftoverStopped = { [unowned self] session in resumeCutOffTurn(session, prompt: Self.resumeWorkingPrompt) }
+    // Claude's own saves keep the vouch of the artifacts the user lets Claude read and control.
+    workspace.onFileWritten = { [unowned self] file in extensionLoader.sessionWrote(file) }
     triggers.start()
     appSessions.start()
     appHost.start()

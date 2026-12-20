@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import TheseusStorage
 
 /// A `theseus://github.com/<owner>/<repo>/<path>?ref=<ref>` address naming an app folder in a public GitHub repo. With no `ref` the
 /// repo's default branch is meant.
@@ -93,20 +94,10 @@ public struct AppSource: Codable, Equatable, Sendable {
     guard folder.lastPathComponent.caseInsensitiveCompare("app") == .orderedSame,
           entry.deletingLastPathComponent().path.caseInsensitiveCompare(library.path) == .orderedSame else { return nil }
 
-    let file = file(in: entry)
-
-    do {
-      return try JSONDecoder().decode(AppSource.self, from: Data(contentsOf: file))
-    } catch CocoaError.fileReadNoSuchFile {
-      return nil
-    }
+    return try StoreFile(file(in: entry)).read()
   }
 
-  public func write(in entry: URL) throws {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(self).write(to: Self.file(in: entry), options: .atomic)
-  }
+  public func write(in entry: URL) throws { try StoreFile(Self.file(in: entry)).write(self) }
 
   public func matchesRef(of other: Self) -> Bool { ref == other.ref && resolvedRef == other.resolvedRef && isDefaultBranch == other.isDefaultBranch }
 

@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import TheseusStorage
 
 /// The model servers, saved as one JSON list, and each server's last fetched model list, cached so the picker opens without waiting
 /// on the network.
@@ -7,40 +8,21 @@ public struct ModelServerStore: Sendable {
   public let listURL: URL
   public let cacheDirectory: URL
 
-  public init(listURL: URL = URL.applicationSupportDirectory.appending(path: "Theseus/model-servers.json"), cacheDirectory: URL = URL.cachesDirectory.appending(path: "net.johnsolo.Theseus/Model Lists", directoryHint: .isDirectory)) {
+  public init(listURL: URL = AppPaths.support.appending(path: "model-servers.json"), cacheDirectory: URL = AppPaths.caches.appending(path: "Model Lists", directoryHint: .isDirectory)) {
     self.listURL = listURL
     self.cacheDirectory = cacheDirectory
   }
 
   /// Empty before the first save.
-  public func servers() throws -> [ModelServer] {
-    do {
-      return try JSONDecoder().decode([ModelServer].self, from: Data(contentsOf: listURL))
-    } catch CocoaError.fileReadNoSuchFile {
-      return []
-    }
-  }
+  public func servers() throws -> [ModelServer] { try StoreFile(listURL).read() ?? [] }
 
-  public func save(_ servers: [ModelServer]) throws {
-    try FileManager.default.createDirectory(at: listURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(servers).write(to: listURL, options: .atomic)
-  }
+  public func save(_ servers: [ModelServer]) throws { try StoreFile(listURL).write(servers) }
 
   /// Nil when the server's models were never fetched.
-  public func cachedModels(of serverId: UUID) throws -> [ServerModel]? {
-    do {
-      return try JSONDecoder().decode([ServerModel].self, from: Data(contentsOf: cacheURL(serverId)))
-    } catch CocoaError.fileReadNoSuchFile {
-      return nil
-    }
-  }
+  public func cachedModels(of serverId: UUID) throws -> [ServerModel]? { try StoreFile(cacheURL(serverId)).read() }
 
-  public func cache(_ models: [ServerModel], of serverId: UUID) throws {
-    try FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
-    try JSONEncoder().encode(models).write(to: cacheURL(serverId), options: .atomic)
-  }
+  /// Replaces the server's cached list whatever it held, readable or not, since a fetch can always make it again.
+  public func cache(_ models: [ServerModel], of serverId: UUID) throws { try StoreFile(cacheURL(serverId)).write(models) }
 
   /// Nil when Settings has no server with that id.
   public func server(_ id: UUID) throws -> ModelServer? { try servers().first { $0.id == id } }

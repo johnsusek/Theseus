@@ -62,12 +62,16 @@ final class AppHistory {
   }
 
   private func restore(_ folder: URL, to id: String) async throws {
+    let loader = app.extensionLoader
+    let wasVouched = loader.isVouched(folder)
+
     try await queued(folder) { try await AppVersions(folder: folder).restore(id) }
 
-    let loader = app.extensionLoader
+    // The person chose the version, so an app they vouched for keeps the vouch with the sources it brings back.
+    if wasVouched { try loader.vouchForApp(folder) }
 
     // A restore during a turn rebuilds too, since the person asked for it.
-    if loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: folder.standardizedFileURL.path) {
+    if loader.isAppConnected(folder), let loaded = loader.loadedExtension(at: ExtensionRegistry.key(for: folder)) {
       do {
         try await loader.withSettled(loaded, evenIfHeld: true) { _ in }
       } catch {

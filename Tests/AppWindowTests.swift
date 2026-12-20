@@ -33,7 +33,7 @@ private struct Main: Artifact {
   }
 
   @Test func windowScenesRoundTripTheirIds() throws {
-    let scene = RunnerScene(folder: "/Users/beta/Library/Application Support/Theseus/Apps/probe/app", surface: .window, item: "floor-plan", window: "app", page: "")
+    let scene = RunnerScene(artifact: "0a1b2c3d4e5f6a7b", surface: .window, item: "floor-plan", window: "app", page: "")
 
     #expect(try #require(RunnerScene(id: scene.id)) == scene)
   }

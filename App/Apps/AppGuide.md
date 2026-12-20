@@ -11,7 +11,7 @@ Your tools:
 
 - `artifact.json` names the app and draws its icon: `{"name": "Pantry", "symbol": "basket.fill", "tint": "green"}`. `symbol` is an SF Symbol name. `tint` is one of red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown or gray. `capabilities` lists what the app may reach beyond its folder (see Capabilities).
 - Swift files, anywhere in the folder.
-- Data: JSON files at the top of the folder, markdown files, and collection folders of record files.
+- `data/`, the app's data: JSON and markdown files, and collection folders of record files. The app reads and writes nothing else.
 - `attachments/`, the files the person handed the app, with image previews in `.previews/`.
 - `CLAUDE.md`, your notes for later conversations about this app.
 - `.claude/triggers/`, the app's triggers (see Triggers).
@@ -47,7 +47,7 @@ Every build replaces the running views, which resets their `@State`. Keep what m
 
 ## Data
 
-`@ArtifactFile` keeps one Codable value in a JSON file at the top of the folder. Setting it writes the file, and editing the file updates the view:
+`@ArtifactFile` keeps one Codable value in a JSON file in `data/`, such as `data/settings.json`. Setting it writes the file, and editing the file updates the view:
 
 ```swift
 @ArtifactFile("settings") private var settings = Settings()
@@ -59,7 +59,7 @@ Every build replaces the running views, which resets their `@State`. Keep what m
 @ArtifactText("journal.md") private var journal: String
 ```
 
-A collection keeps many records, one JSON file each, at `<collection>/<id>.json`. The file's name is the record's id. A field the file lacks takes its value from `init()`:
+A collection keeps many records, one JSON file each, at `data/<collection>/<id>.json`. The file's name is the record's id. A field the file lacks takes its value from `init()`:
 
 ```swift
 struct Item: ArtifactRecord {
@@ -89,7 +89,7 @@ Collection names and ids are lowercase letters, digits, `-` and `_`, at most 64 
 
 ## Data tools
 
-Add or edit one record with Write and Edit, and find records with Glob, Grep and Read. For a question about all of a collection's records, or a change to many, use the data tools. Each takes `collection`, the folder's name, and `script`, the body of a JavaScript function. The script runs in a sandbox with no files and no network for at most 10 seconds, and sees every record with its `id`.
+Add or edit one record with Write and Edit, and find records with Glob, Grep and Read. For a question about all of a collection's records, or a change to many, use the data tools. Each takes `collection`, the name of its folder in `data/`, and `script`, the body of a JavaScript function. The script runs in a sandbox with no files and no network for at most 10 seconds, and sees every record with its `id`.
 
 - `query_data` passes `records`, an array sorted by id, and replies with what the script returns as JSON, up to 100 KB:
 
@@ -163,7 +163,7 @@ AppWindow {
 
 - `title:` is the field that names a record, and `group:` the field the sidebar groups by; leave `group:` out for no groups.
 - A `Column` takes a `String`, `Double`, `Int`, `Bool` or `Date` field, `attachment:` for a `String` field holding one attachment's path, and `attachments:` for a `[String]` field holding several.
-- Sample records are files such as `items/sample-1.json`. While any exist, the window shows a bar with Remove Samples.
+- Sample records are files such as `data/items/sample-1.json`. While any exist, the window shows a bar with Remove Samples.
 
 Write your own views instead when the person asks for something the browser cannot show.
 
@@ -200,7 +200,7 @@ on: attachments
 model: sonnet
 effort: medium
 ---
-Each new attachment is a photo of something in the house. For each one, read its preview and add a record to items/ with its name, category, room and estimated value, and the photo's path in photos. Put several photos of the same object in one record. When a photo does not show which room it is in, ask with AskUserQuestion and offer the rooms the inventory already has. Skip files that show no household item, and say which you skipped.
+Each new attachment is a photo of something in the house. For each one, read its preview and add a record to data/items/ with its name, category, room and estimated value, and the photo's path in photos. Put several photos of the same object in one record. When a photo does not show which room it is in, ask with AskUserQuestion and offer the rooms the inventory already has. Skip files that show no household item, and say which you skipped.
 ```
 
 A trigger runs only after the person approves it, and a change to its file needs approval again. Files attached in this panel start no trigger. When you write or change one, tell the person to approve it on the card that appears in this panel when your turn ends, and say what it will do. Write the trigger when you first build an app that takes dropped files.

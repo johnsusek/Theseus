@@ -185,12 +185,14 @@ final class SidebarCell: NSTableCellView {
     }
   }
 
-  /// What the session is doing, else its closing text on one line without Markdown.
+  /// What the session is doing, else its closing text.
   private static func previewText(_ session: Session) -> String {
     let activity = session.activityText
+    return activity.isEmpty ? closingText(session) : activity
+  }
 
-    if !activity.isEmpty { return activity }
-
+  /// The session's closing text on one line without Markdown.
+  static func closingText(_ session: Session) -> String {
     guard let closing = session.closing else { return "" }
 
     let source = String(closing.prefix(600)) as NSString
@@ -221,7 +223,7 @@ final class SidebarCell: NSTableCellView {
   }
 
   /// The last prompt on one line, empty for an untitled session, whose title is its prompt already.
-  private static func promptText(_ session: Session) -> String {
+  static func promptText(_ session: Session) -> String {
     guard session.appTitle != nil || session.customTitle != nil else { return "" }
 
     return (session.lastPrompt ?? session.firstPrompt)?.promptLines.joined(separator: " ") ?? ""

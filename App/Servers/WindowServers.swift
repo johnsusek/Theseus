@@ -255,10 +255,7 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
     main.subtitle = entry.run?.menuStatus(now: .now)
 
     if entry.run?.failed == true {
-      main.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: String(localized: .serverFailed))?.withSymbolConfiguration(.init(paletteColors: [.systemRed]))
-
-      // macOS 27 hides menu item images unless asked to show them.
-      if #available(macOS 27, *) { main.preferredImageVisibility = .visible }
+      main.showImage(NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: String(localized: .serverFailed))?.withSymbolConfiguration(.init(paletteColors: [.systemRed])))
     }
 
     guard isRunning else { return [main] }

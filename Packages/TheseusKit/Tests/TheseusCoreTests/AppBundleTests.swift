@@ -59,7 +59,17 @@ import Testing
     #expect(reads[0] == "/Users/beta/Applications/Theseus.app/")
     #expect(reads[1].hasSuffix("/Library/Caches/net.johnsolo.Theseus/Apps/probe/"))
     #expect(reads[1].hasPrefix("/"))
-    #expect(entitlements["com.apple.security.temporary-exception.sbpl"] as? [String] == ["(deny lsopen)", "(deny process-fork)", "(deny process-exec* (subpath \"/\"))"])
+    #expect(entitlements["com.apple.security.temporary-exception.sbpl"] as? [String] == AppBundle.sandboxRules)
+  }
+
+  @Test func theSandboxDeniesLaunchesTheKeychainAndDistributedNotifications() {
+    let rules = AppBundle.sandboxRules.joined(separator: "\n")
+
+    for denied in ["(deny lsopen)", "(deny process-fork)", "(deny process-exec* (subpath \"/\"))", "com.apple.SecurityServer", "/Library/Keychains", "com.apple.distributed_notifications@Uv3", "com.apple.trustd.agent"] {
+      #expect(rules.contains(denied), "\(denied)")
+    }
+
+    #expect(!rules.contains("com.apple.tccd"))
   }
 
   @Test func plistsAreTheSameBytesEachTime() throws {

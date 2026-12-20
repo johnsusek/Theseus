@@ -968,10 +968,7 @@ final class TranscriptView: NSView {
   }
 
   @objc private func copySource(_ sender: NSMenuItem) {
-    guard let text = sender.representedObject as? String else { return }
-
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(text, forType: .string)
+    if let text = sender.representedObject as? String { copyToPasteboard(text) }
   }
 
   // MARK: Scrolling

@@ -58,7 +58,7 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
 
     if streams[id] != nil, watches[folder.path] == nil {
       watches[folder.path] = Task { [weak self] in
-        for await event in treeFileChanges(in: folder) {
+        for await event in treeFileChanges(in: folder, matching: ArtifactRoutes.dataFolder(of: folder)) {
           guard let self, !Task.isCancelled else { return }
 
           switch event {

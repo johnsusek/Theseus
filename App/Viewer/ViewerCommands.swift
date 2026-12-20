@@ -212,10 +212,7 @@ extension Viewer: NSMenuItemValidation {
   private func target(_ sender: Any?) -> ViewerItem? { itemId(sender).flatMap { item($0) } }
 
   @objc func copyItemAddress(_ sender: Any?) {
-    guard let item = target(sender) else { return }
-
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(item.address, forType: .string)
+    if let item = target(sender) { copyToPasteboard(item.address) }
   }
 
   @objc func openItemInBrowser(_ sender: Any?) {
@@ -254,6 +251,7 @@ extension Viewer: NSMenuItemValidation {
     let actions: [(LocalizedStringResource, Selector)] = [
       (.appKeepMenu, #selector(keepAsApp(_:))),
       (.artifactMenuUndoSend, #selector(undoSend(_:))),
+      (.artifactVouchAllow, #selector(vouchForApp(_:))),
       (.artifactMenuShowSource, #selector(showAppSource(_:))),
       (.artifactMenuRemove, #selector(removeApp(_:)))
     ]
@@ -277,6 +275,13 @@ extension Viewer: NSMenuItemValidation {
         showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
       }
     }
+  }
+
+  /// Vouches again for an artifact whose sources changed outside Claude, so Claude can read and control it.
+  @objc func vouchForApp(_ sender: Any?) {
+    guard let folder = commandAppFolder(sender) else { return }
+
+    conversation.host.app.extensionLoader.vouch(for: folder, window: conversation.window)
   }
 
   private func linkedApp(_ folder: URL) -> AppSource? {
@@ -401,6 +406,9 @@ extension Viewer: NSMenuItemValidation {
       return keepFolder(menuItem).map(canKeepAsApp) == true
     case #selector(undoSend(_:)):
       return commandAppFolder(menuItem).map(conversation.host.app.extensionLoader.canUndoSend) == true
+    case #selector(vouchForApp(_:)):
+      let loader = conversation.host.app.extensionLoader
+      return commandAppFolder(menuItem).map { loader.approval(of: $0) == .on && loader.vouchIsStale($0) } == true
     case #selector(showAppSource(_:)), #selector(removeApp(_:)):
       return commandAppFolder(menuItem).flatMap(linkedApp) != nil
     default:

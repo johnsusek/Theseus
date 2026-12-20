@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 import TheseusCore
+import TheseusRenderer
 
 struct StorageDiffTests {
   func element(_ id: String, _ text: String) -> TranscriptElement { TranscriptElement(id: id, kind: .reply(text)) }
