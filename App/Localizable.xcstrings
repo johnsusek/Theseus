@@ -358,6 +358,234 @@
         }
       }
     },
+    "projects.doctor.problems": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Problems" } } }
+    },
+    "projects.doctor.none": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Problems" } } }
+    },
+    "projects.doctor.noneSelected": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Problem Selected" } } }
+    },
+    "projects.doctor.column.problem": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Problem" } } }
+    },
+    "projects.doctor.column.item": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Item" } } }
+    },
+    "projects.doctor.column.area": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Area" } } }
+    },
+    "projects.doctor.allProjects": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "All Projects" } } }
+    },
+    "projects.doctor.fix": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Fix in New Conversation" } } }
+    },
+    "projects.doctor.showIn": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Show in %(list)@" } } }
+    },
+    "projects.doctor.error": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Error" } } }
+    },
+    "projects.doctor.warning": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Warning" } } }
+    },
+    "projects.doctor.errors": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld error" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld errors" } } } } } }
+    },
+    "projects.doctor.warnings": {
+      "extractionState": "manual",
+      "localizations": { "en": { "variations": { "plural": { "one": { "stringUnit": { "state": "translated", "value": "%(count)lld warning" } }, "other": { "stringUnit": { "state": "translated", "value": "%(count)lld warnings" } } } } } }
+    },
+    "projects.doctor.area.installation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Installation" } } }
+    },
+    "projects.doctor.area.settings": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Settings" } } }
+    },
+    "projects.doctor.area.agents": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Agents" } } }
+    },
+    "projects.doctor.reason.trailingComma": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Line %(line)lld: trailing comma" } } }
+    },
+    "projects.doctor.reason.notObject": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "The file holds no JSON object." } } }
+    },
+    "projects.doctor.prompt": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Doctor found a problem: %(title)@ (%(item)@). %(explanation)@ Find out why and fix it." } } }
+    },
+    "projects.doctor.claudeMissing.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude Code not found" } } }
+    },
+    "projects.doctor.claudeMissing.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No claude command is on your login shell’s PATH." } } }
+    },
+    "projects.doctor.settingsUnreadable.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Settings file doesn’t parse" } } }
+    },
+    "projects.doctor.settingsUnreadable.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude ignores the whole file, including its permission rules." } } }
+    },
+    "projects.doctor.stateUnreadable.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude’s state file doesn’t parse" } } }
+    },
+    "projects.doctor.stateUnreadable.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude can’t read the MCP servers and project settings it keeps there." } } }
+    },
+    "projects.doctor.pluginListUnreadable.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Plugin list doesn’t parse" } } }
+    },
+    "projects.doctor.pluginListUnreadable.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude can’t load the plugins it lists." } } }
+    },
+    "projects.doctor.mcpConfigUnreadable.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "MCP config doesn’t parse" } } }
+    },
+    "projects.doctor.mcpConfigUnreadable.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude starts none of the project’s MCP servers." } } }
+    },
+    "projects.doctor.launchUnreadable.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Launch file doesn’t parse" } } }
+    },
+    "projects.doctor.launchUnreadable.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "None of its servers can start." } } }
+    },
+    "projects.doctor.serverCommandMissing.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "MCP server can’t start" } } }
+    },
+    "projects.doctor.serverCommandMissing.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Its command isn’t found." } } }
+    },
+    "projects.doctor.launchCommandMissing.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Server can’t start" } } }
+    },
+    "projects.doctor.launchCommandMissing.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Its command isn’t found." } } }
+    },
+    "projects.doctor.pluginNotInstalled.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Enabled plugin isn’t installed" } } }
+    },
+    "projects.doctor.pluginNotInstalled.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Settings turn it on, but there’s nothing to load." } } }
+    },
+    "projects.doctor.pluginMissing.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Plugin folder is missing" } } }
+    },
+    "projects.doctor.pluginMissing.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude can’t load the plugin from where it was installed." } } }
+    },
+    "projects.doctor.brokenLink.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Broken link" } } }
+    },
+    "projects.doctor.brokenLink.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "It points to something that no longer exists." } } }
+    },
+    "projects.doctor.skillFileMissing.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Skill has no SKILL.md" } } }
+    },
+    "projects.doctor.skillFileMissing.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude skips the folder." } } }
+    },
+    "projects.doctor.frontmatterUnclosed.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Frontmatter doesn’t close" } } }
+    },
+    "projects.doctor.frontmatterUnclosed.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude can’t read the file’s name and description." } } }
+    },
+    "projects.doctor.agentIncomplete.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Agent lacks a name or description" } } }
+    },
+    "projects.doctor.agentIncomplete.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude skips agents without both." } } }
+    },
+    "projects.doctor.sharedName.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Two skills share a name" } } }
+    },
+    "projects.doctor.sharedName.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Only one of them ever runs." } } }
+    },
+    "projects.doctor.importMissing.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Imported file is missing" } } }
+    },
+    "projects.doctor.importMissing.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude loads these instructions without it." } } }
+    },
+    "projects.doctor.memoryLinkMissing.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Memory index links a missing file" } } }
+    },
+    "projects.doctor.memoryLinkMissing.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Claude is pointed at a memory that’s gone." } } }
+    },
+    "projects.doctor.serverNeedsSignIn.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "MCP server needs sign-in" } } }
+    },
+    "projects.doctor.serverNeedsSignIn.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Its tools stay unavailable until you sign in." } } }
+    },
+    "projects.doctor.skillUnused.title": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Skill unused in 90 days" } } }
+    },
+    "projects.doctor.skillUnused.explanation": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Its description still loads into every conversation." } } }
+    },
     "projects.column.updated": {
       "extractionState": "manual",
       "localizations": {
