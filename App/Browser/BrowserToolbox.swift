@@ -29,10 +29,7 @@ final class BrowserToolbox {
       return tab
     }
 
-    guard let tool = BrowserTools.Tool(rawValue: name) else {
-      _ = try drivenPage()
-      throw ToolFailure("The browser has no tool named \(name).")
-    }
+    guard let tool = BrowserTools.Tool(rawValue: name) else { throw ToolFailure("The browser has no tool named \(name).") }
 
     // Counts go to prefix and suffix, which trap on a negative one.
     for key in ["max_chars", "limit", "lines", "depth", "repeat"] where (input[key]?.int ?? 0) < 0 {
