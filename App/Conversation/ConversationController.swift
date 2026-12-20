@@ -60,6 +60,8 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   private let display = Display()
   /// Counts the times the history started watching the workspace, so only the newest pass runs.
   private var historyWatch = 0
+  /// The same for the history's cells, restarted after each `show`.
+  private var historyCellsWatch = 0
   /// The session id a relaunch reopens the window with: a conversation is worth restoring by its id once it has a turn.
   private(set) var restorableSessionId: String? {
     didSet { if restorableSessionId != oldValue { app.saveWindows() } }
@@ -615,14 +617,33 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
   // MARK: History
 
-  /// Keeps the history current while it shows. A pass that finds it hidden reads nothing, which ends the loop.
+  /// Keeps the history current while it shows. A pass that finds it hidden reads nothing, which ends the loop. The rows follow only
+  /// what decides which sessions list and in what order; the cells on screen follow their own values, so a streaming session
+  /// refreshes its row without filtering and sorting every session again.
   private func watchHistory() {
     historyWatch += 1
     keepCurrent(self) { [generation = historyWatch] controller in
       guard controller.historyWatch == generation, controller.showsHistory else { return }
 
+      let history = controller.content.historyPage.history
       // Subagents list only under their session in the sidebar.
-      controller.content.historyPage.history.show(controller.app.workspace.projects.flatMap(\.sessions).filter { $0.agent == nil })
+      let sessions = controller.app.workspace.projects.flatMap(\.sessions).filter { $0.agent == nil }
+      let grouped = history.days(of: sessions)
+      // Outside this observation, so the cells it configures are not observed with the rows.
+      Task { @MainActor [weak controller] in
+        history.show(sessions, grouped: grouped)
+        controller?.watchHistoryCells()
+      }
+    }
+  }
+
+  /// Follows the values of the history cells on screen, from the rows the last `show` laid out.
+  private func watchHistoryCells() {
+    historyCellsWatch += 1
+    keepCurrent(self) { [generation = historyCellsWatch] controller in
+      guard controller.historyCellsWatch == generation, controller.showsHistory else { return }
+
+      controller.content.historyPage.history.reconfigureVisible()
     }
   }
 

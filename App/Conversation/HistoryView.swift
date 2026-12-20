@@ -146,15 +146,21 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self.map { $0.show($0.all) } } }
   }
 
-  func show(_ sessions: [Session]) {
-    all = sessions
+  func show(_ sessions: [Session]) { show(sessions, grouped: days(of: sessions)) }
+
+  /// The sessions the list shows, by day and newest first: everything that decides its rows, but not what the cells show.
+  func days(of sessions: [Session]) -> [(day: Date, sessions: [Session])] {
     let listed = sessions.filter { session in
       guard listsSession(session, archived: true) else { return false }
 
       return matchesHistorySearch(session, search)
     }
-    let matching = listed.sorted { $0.lastActive > $1.lastActive }
-    let grouped = sessionsByDay(matching)
+    return sessionsByDay(listed.sorted { $0.lastActive > $1.lastActive })
+  }
+
+  /// `grouped` is `days(of: sessions)`.
+  func show(_ sessions: [Session], grouped: [(day: Date, sessions: [Session])]) {
+    all = sessions
     let unchanged = grouped.map(\.day) == days.map(\.day) && zip(grouped, days).allSatisfy { new, old in new.sessions.map(ObjectIdentifier.init) == old.sessions.map(ObjectIdentifier.init) }
 
     if unchanged, !reloads { return reconfigureVisible() }
@@ -199,7 +205,7 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     return (session, request)
   }
 
-  private func reconfigureVisible() {
+  func reconfigureVisible() {
     let visible = outline.rows(in: outline.visibleRect)
 
     for row in visible.lowerBound..<visible.upperBound {
