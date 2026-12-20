@@ -796,14 +796,6 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// The content runs under the toolbar, which draws the scroll edge effect over whatever scrolls beneath it.
   private static let styleMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
 
-  /// View > Full-Height Sidebar.
-  func applySidebarLayout() {
-    guard !isQuick, let chrome else { return }
-
-    split.layOutSidebar()
-    chrome.installToolbar()
-  }
-
   /// What a relaunch needs to open the window again as it is now.
   var saved: SavedWindow { SavedWindow(project: project.path, session: current?.restorableSessionId, frame: window?.frame ?? .zero, showsActivity: panelShowsActivity) }
 

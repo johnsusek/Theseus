@@ -7,9 +7,6 @@ import TheseusUI
 final class ProjectSplitController: NSSplitViewController {
   private static let showsSidebarKey = "ShowsSidebar"
   private static let autosaveName = "ProjectPanels"
-  private static let fullHeightSidebarKey = "FullHeightSidebar"
-  /// View > Full-Height Sidebar: the sidebar runs up beside the window buttons, or the toolbar runs the full width above it.
-  static var hasFullHeightSidebar: Bool { UserDefaults.standard.bool(forKey: fullHeightSidebarKey) }
   let state: ProjectWindowState
   var viewSettings: ProjectViewSettings { state.viewSettings }
   var container: SidebarContainer? { state.container }
@@ -31,7 +28,7 @@ final class ProjectSplitController: NSSplitViewController {
 
     if let sidebarItem {
       sidebarItem.canCollapseFromWindowResize = false
-      sidebarItem.allowsFullHeightLayout = Self.hasFullHeightSidebar
+      sidebarItem.allowsFullHeightLayout = false
       sidebarItem.automaticallyAdjustsSafeAreaInsets = false
       content.automaticallyAdjustsSafeAreaInsets = false
       addSplitViewItem(sidebarItem)
@@ -60,15 +57,6 @@ final class ProjectSplitController: NSSplitViewController {
     sidebarItem.animator().isCollapsed = !shows
     container?.setShown(shows)
   }
-
-  /// View > Full-Height Sidebar, for every project window.
-  @objc func toggleFullHeightSidebar(_ sender: Any?) {
-    UserDefaults.standard.set(!Self.hasFullHeightSidebar, forKey: Self.fullHeightSidebarKey)
-    NSApp.windows.compactMap { $0.windowController as? ProjectWindowController }.forEach { $0.applySidebarLayout() }
-  }
-
-  /// Matches the sidebar to View > Full-Height Sidebar.
-  func layOutSidebar() { sidebarItem?.allowsFullHeightLayout = Self.hasFullHeightSidebar }
 
   func shows(_ kind: SidebarKind) -> Bool { isSidebarShown && container?.kind == kind }
 
@@ -128,17 +116,12 @@ final class ProjectSplitController: NSSplitViewController {
   }
 
   override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-    let sidebarActions = [#selector(toggleSidebar(_:)), #selector(toggleFullHeightSidebar(_:)), #selector(showSidebarKind(_:)), #selector(showUncommitted(_:)), #selector(toggleChangedFiles(_:))]
+    let sidebarActions = [#selector(toggleSidebar(_:)),#selector(showSidebarKind(_:)), #selector(showUncommitted(_:)), #selector(toggleChangedFiles(_:))]
 
     if sidebarItem == nil, let action = item.action, sidebarActions.contains(action) { return false }
 
     if item.action == #selector(showTranscriptLevel(_:)) {
       (item as? NSMenuItem)?.state = item.tag == viewSettings.transcriptLevel.rawValue ? .on : .off
-      return true
-    }
-
-    if item.action == #selector(toggleFullHeightSidebar(_:)) {
-      (item as? NSMenuItem)?.state = Self.hasFullHeightSidebar ? .on : .off
       return true
     }
 

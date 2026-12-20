@@ -26,7 +26,7 @@ final class TitleBreadcrumb: NSView {
     ])
     guard !showsSession else { return }
 
-    // The Project item alone stretches to fill the toolbar space it sits in, such as a full-height sidebar's section.
+    // The Project item alone stretches to fill the toolbar space it sits in.
     project.alignment = .left
     project.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
   }

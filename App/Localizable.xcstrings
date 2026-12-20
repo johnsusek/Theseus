@@ -4929,17 +4929,6 @@
         }
       }
     },
-    "menu.view.fullHeightSidebar": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Full-Height Sidebar"
-          }
-        }
-      }
-    },
     "server.done": {
       "extractionState": "manual",
       "localizations": {

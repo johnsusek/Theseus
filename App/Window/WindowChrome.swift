@@ -23,20 +23,17 @@ extension NSToolbarItem.Identifier {
 }
 
 /// A project window's toolbar and split view chrome. Every project window's toolbar shares one identifier, so AppKit keeps their
-/// items in step and saves the order Customize Toolbar leaves, one order for each View > Full-Height Sidebar layout. The breadcrumb
-/// stands in for the hidden window title, with Back and Forward before it; the Project and Session breadcrumbs can join from Customize
-/// Toolbar. A full-height sidebar's toolbar section holds the system sidebar toggle. Otherwise the toolbar runs the full width of the
+/// items in step and saves the order Customize Toolbar leaves. The breadcrumb stands in for the hidden window title, with Back and
+/// Forward before it; the Project and Session breadcrumbs can join from Customize Toolbar. The toolbar runs the full width of the
 /// window, with the sidebar below it and the sidebar toggle after the window buttons; a separator tracks the sidebar's divider so items
 /// before it stay over the sidebar. New Conversation and the sidebar's sort menu live in its bottom
 /// bar and can join the toolbar from Customize Toolbar. The Viewer's items follow a separator that keeps them over the Viewer while it is open; the Viewer toggle follows at its right edge.
 @MainActor
 final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
   private static let contentItems: [NSToolbarItem.Identifier] = [.sessionBack, .sessionForward, .nextNeedingAttention, .space, .statusSessions, .flexibleSpace, .titleBreadcrumb, .flexibleSpace, .search, .bottomPanelToggle, .viewerTrackingSeparator, .panelPicker, .viewerBack, .viewerForward, .viewerTabs, .viewerMarkdownSource, .viewerNewTab, .flexibleSpace, .viewerToggle]
-  private var defaultItems: [NSToolbarItem.Identifier] {
-    ProjectSplitController.hasFullHeightSidebar ? [.flexibleSpace, .toggleSidebar, .sidebarTrackingSeparator] + Self.contentItems : [.sidebarToggle, .sidebarSeparator] + Self.contentItems
-  }
+  private static let defaultItems: [NSToolbarItem.Identifier] = [.sidebarToggle, .sidebarSeparator] + contentItems
   private unowned let window: NSWindow
-  private var toolbar = NSToolbar()
+  private let toolbar = NSToolbar(identifier: "ProjectWindowToolbar2")
   let breadcrumb = TitleBreadcrumb()
   let projectCrumb = TitleBreadcrumb(session: false)
   let sessionCrumb = TitleBreadcrumb(project: false)
@@ -59,13 +56,6 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     backMenu.delegate = self
     forwardMenu.delegate = self
     window.titleVisibility = .hidden
-    installToolbar()
-  }
-
-  /// Builds the toolbar for the current View > Full-Height Sidebar layout.
-  func installToolbar() {
-    window.toolbar = nil
-    toolbar = NSToolbar(identifier: ProjectSplitController.hasFullHeightSidebar ? "ProjectToolbar2" : "ProjectWindowToolbar2")
     toolbar.delegate = self
     toolbar.displayMode = .iconOnly
     toolbar.autosavesConfiguration = true
@@ -78,17 +68,10 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
   // MARK: Toolbar
 
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { defaultItems }
-
-  /// AppKit builds the sidebar button, so its tooltip gains the shortcut here.
-  func toolbarWillAddItem(_ notification: Notification) {
-    guard let item = notification.userInfo?["item"] as? NSToolbarItem, item.itemIdentifier == .toggleSidebar else { return }
-
-    item.toolTip = withShortcut(item.toolTip ?? item.label, #selector(NSSplitViewController.toggleSidebar(_:)))
-  }
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.defaultItems }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    defaultItems + [.newConversation, .uncommitted, .servers, .projectPicker, .sessionPicker, .windowTitle, .sidebarOrder, .space]
+    Self.defaultItems + [.newConversation, .uncommitted, .servers, .projectPicker, .sessionPicker, .windowTitle, .sidebarOrder, .space]
   }
 
   private var viewerToolbar: ViewerToolbar { split.slot.viewerSplit.panel.toolbar }
