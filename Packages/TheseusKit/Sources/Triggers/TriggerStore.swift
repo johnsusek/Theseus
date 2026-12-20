@@ -163,7 +163,7 @@ public struct TriggerRegistry: Codable, Equatable, Sendable {
 
 public struct TriggerRequest: Codable, Equatable, Sendable {
   public struct ApprovalRequired: LocalizedError {
-    public var errorDescription: String? { String(localized: "Approve the current trigger before running it.") }
+    public var errorDescription: String? { String(localized: .triggerRequestApprovalRequired) }
   }
 
   public let path: String
