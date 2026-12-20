@@ -84,18 +84,13 @@ public actor SearchIndexer {
 
   private struct Entry: Codable, Equatable {
     var stamp: String
-    var metadata: SearchMetadata?
-    var layout: SearchTranscriptLayout?
+    var metadata: SearchMetadata
+    var layout: SearchTranscriptLayout
     /// By session: the transcript's session and each of its subagents.
     var conversations: [String: SearchIndexed] = [:]
     var identifiers: [String] { conversations.flatMap { $0.value.identifiers(session: $0.key) } }
 
-    func hasContent(_ stamp: FileStamp, layout: SearchTranscriptLayout, metadata: SearchMetadata) -> Bool {
-      if let recorded = self.layout { return recorded == layout && self.stamp == stamp.value }
-
-      // Earlier cursors put titles before the file sizes and dates. Keep their indexed text if the files still match.
-      return self.stamp.hasSuffix("|" + stamp.sizeAndDate) && conversations.keys.allSatisfy { metadata.titles[$0] != nil }
-    }
+    func hasContent(_ stamp: FileStamp, layout: SearchTranscriptLayout) -> Bool { self.layout == layout && self.stamp == stamp.value }
   }
 
   /// Items written together, and the transcripts they complete.
@@ -110,7 +105,6 @@ public actor SearchIndexer {
 
   private struct FileStamp {
     let value: String
-    let sizeAndDate: String
     let bytes: Int?
   }
 
@@ -300,7 +294,7 @@ public actor SearchIndexer {
     let changed = stamped.filter { source, stamp, metadata, layout in
       guard let previous = entries[source.file.path] else { return true }
 
-      return previous.metadata != metadata || !previous.hasContent(stamp, layout: layout, metadata: metadata)
+      return previous.metadata != metadata || !previous.hasContent(stamp, layout: layout)
     }.sorted { $0.source.updatedAt > $1.source.updatedAt }
     let alreadyIndexed = stamped.count - changed.count
     history.retain(stamped.compactMap { source, stamp, _, _ in
@@ -322,7 +316,7 @@ public actor SearchIndexer {
       var entry = Entry(stamp: stamp.value, metadata: metadata, layout: layout, conversations: previous?.conversations ?? [:])
       var items: [CSSearchableItem] = []
 
-      if previous?.hasContent(stamp, layout: layout, metadata: metadata) != true {
+      if previous?.hasContent(stamp, layout: layout) != true {
         guard let conversations = conversations(for: source) else { continue }
 
         let changes = SearchChanges(previous: entry.conversations, conversations: conversations)
@@ -331,13 +325,9 @@ public actor SearchIndexer {
         entry.conversations = changes.indexed
       }
 
-      let legacyStamp = ([source.title] + source.agents.map(\.title) + [stamp.sizeAndDate]).joined(separator: "|")
-
-      if previous?.metadata != nil || previous?.stamp != legacyStamp {
-        let submitted = Set(items.map(\.uniqueIdentifier))
-        items += metadata.updates(from: previous?.metadata, indexed: entry.conversations, excluding: submitted).map { identifier, title in
-          Self.metadataItem(identifier: identifier, title: title, metadata: metadata)
-        }
+      let submitted = Set(items.map(\.uniqueIdentifier))
+      items += metadata.updates(from: previous?.metadata, indexed: entry.conversations, excluding: submitted).map { identifier, title in
+        Self.metadataItem(identifier: identifier, title: title, metadata: metadata)
       }
 
       // Large conversations complete only after their last slice is written.
@@ -474,20 +464,20 @@ public actor SearchIndexer {
     let files = [source.file] + source.agents.compactMap(\.file)
     let tooLarge = SearchHistoryCache.byteLimit + 1
     var bytes: Int? = 0
-    let stamps = files.map { file -> (value: String, sizeAndDate: String) in
+    let stamps = files.map { file -> String in
       switch fileMetadata.stat(file) {
       case .present(let metadata):
         bytes = bytes.map { min(tooLarge, $0 + min(metadata.size, tooLarge)) }
-        return (metadata.stamp, metadata.sizeAndDate)
+        return metadata.stamp
       case .missing:
         bytes = nil
-        return ("missing", "-1:0")
+        return "missing"
       case .unreadable:
         bytes = nil
-        return ("unreadable", "unreadable")
+        return "unreadable"
       }
     }
-    return FileStamp(value: stamps.map(\.value).joined(separator: "|"), sizeAndDate: stamps.map(\.sizeAndDate).joined(separator: "|"), bytes: bytes)
+    return FileStamp(value: stamps.joined(separator: "|"), bytes: bytes)
   }
 
   /// The session and its subagents with their turns. Nil when its transcript cannot be read.

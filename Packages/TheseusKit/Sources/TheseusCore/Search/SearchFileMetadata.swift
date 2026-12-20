@@ -8,9 +8,7 @@ struct SearchFileMetadata {
     let inode: UInt64
     let device: UInt64
 
-    var stamp: String { "\(size):\(modified.timeIntervalSinceReferenceDate):\(device):\(inode)" }
-    var sizeAndDate: String { "\(size):\(modified.timeIntervalSinceReferenceDate)" }
-  }
+    var stamp: String { "\(size):\(modified.timeIntervalSinceReferenceDate):\(device):\(inode)" }  }
 
   enum Stat: Equatable {
     case present(File)
