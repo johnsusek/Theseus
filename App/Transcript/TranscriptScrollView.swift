@@ -52,6 +52,13 @@ final class TranscriptScrollView: NSScrollView {
 
     NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: clip)
     NotificationCenter.default.addObserver(self, selector: #selector(documentResized), name: NSView.frameDidChangeNotification, object: textView)
+
+    // The text view's own scroll back to its old viewport, after its frame changes, is not the reader scrolling.
+    textView.aroundResize = { [unowned self] change in
+      placing(change)
+
+      if isPinned { scrollToBottom() }
+    }
   }
 
   @available(*, unavailable)
@@ -122,12 +129,22 @@ final class TranscriptScrollView: NSScrollView {
 
     if case .line(let offset, let below) = position, let anchor = anchor(offset) { kept = (anchor, below) }
 
-    isPlacing = true
-    change()
-    isPlacing = false
-    guard let kept, let offset = find(kept.anchor) else { return }
+    placing(change)
+
+    guard let kept, let offset = find(kept.anchor) else {
+      if isPinned { followBottom() }
+      return
+    }
 
     showLine(at: offset, below: kept.below)
+  }
+
+  /// Runs a change with clip moves not counted as the reader scrolling. Nests, since a width change resizes the text view inside it.
+  private func placing(_ change: () -> Void) {
+    let wasPlacing = isPlacing
+    isPlacing = true
+    change()
+    isPlacing = wasPlacing
   }
 
   /// A click that changes the text holds the row in place.
@@ -229,10 +246,10 @@ final class TranscriptScrollView: NSScrollView {
   }
 
   private func scrollClip(to originY: CGFloat) {
-    isPlacing = true
-    clip.scroll(to: NSPoint(x: clip.bounds.minX, y: originY))
-    reflectScrolledClipView(clip)
-    isPlacing = false
+    placing {
+      clip.scroll(to: NSPoint(x: clip.bounds.minX, y: originY))
+      reflectScrolledClipView(clip)
+    }
   }
 
   /// TextKit 2 grows an estimated document as the end comes into view, after the viewport was laid out for the shorter one,
