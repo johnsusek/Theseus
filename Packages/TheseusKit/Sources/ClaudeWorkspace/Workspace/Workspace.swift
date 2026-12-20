@@ -961,8 +961,6 @@ public final class Workspace {
     }
   }
 
-
-
   /// Adds the sessions whose transcripts appeared since the last scan with no process registered for them, such as a short `claude -p`
   /// run that came and went between two reads. Only a project folder whose date moved, as it does when it gains a file, is listed.
   public func discoverTranscripts() async {

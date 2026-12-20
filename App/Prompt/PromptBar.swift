@@ -88,9 +88,11 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     didSet { showPlan() }
   }
 
+  private var hidesUsage: Bool { plan.limits.isEmpty || picks?.hidesPlan == true }
+
   private func showPlan() {
     let label = plan.summary ?? String(localized: .promptPlanUsage)
-    usage.isHidden = plan.limits.isEmpty || picks?.hidesPlan == true
+    usage.isHidden = hidesUsage
     usage.image = planGauge(plan, side: Self.side, label: label, colored: GeneralSettings.shared.usageThresholdColors)
     usage.toolTip = label
     usage.setAccessibilityValue(label)
@@ -255,7 +257,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     title(model, picks.model, color: pulsing.contains(model) ? .controlAccentColor : label)
     title(effort, picks.effort, color: pulsing.contains(effort) ? .controlAccentColor : label)
     fast.isHidden = !picks.isFast
-    usage.isHidden = plan.limits.isEmpty || picks.hidesPlan
+    usage.isHidden = hidesUsage
     mode.isEnabled = picks.canPick
     model.isEnabled = picks.canPick && !picks.locksModel
     effort.isEnabled = picks.canPick
