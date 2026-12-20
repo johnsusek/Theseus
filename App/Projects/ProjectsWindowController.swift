@@ -10,6 +10,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   unowned let app: AppDelegate
   let sidebar = ProjectsSidebar()
   let table = ConversationTable()
+  private let tiles = ConversationTiles()
   private let preview: ConversationPreview
   private let previewItem: NSSplitViewItem
   private(set) var layout = projectsLayout([]) { _ in true }
@@ -26,9 +27,22 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
 
       storeSetting(style, Self.styleKey)
       previewItem.isCollapsed = !style.showsPreview
+
+      // The selection carries over to the other view.
+      if style.showsTiles != oldValue.showsTiles {
+        let selected = (oldValue.showsTiles ? tiles as ConversationList : table).selectedItems
+        tiles.view.isHidden = !style.showsTiles
+        table.view.isHidden = style.showsTiles
+        list.select(selected)
+        window?.makeFirstResponder(style.showsTiles ? tiles.view : table.view)
+      }
+
       watchRows()
     }
   }
+
+  /// The conversations as the window shows them: in the table or as tiles.
+  var list: ConversationList { style.showsTiles ? tiles : table }
 
   init(app: AppDelegate) {
     self.app = app
@@ -37,9 +51,27 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 760), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     super.init(window: window)
 
-    // The conversations over the selected one's transcript.
+    // The table or the tiles, over the selected conversation's transcript.
+    let lists = NSViewController()
+    lists.view = NSView()
+
+    for shown in [table, tiles] as [NSViewController] {
+      lists.addChild(shown)
+      shown.view.translatesAutoresizingMaskIntoConstraints = false
+      lists.view.addSubview(shown.view)
+      NSLayoutConstraint.activate([
+        shown.view.topAnchor.constraint(equalTo: lists.view.topAnchor),
+        shown.view.bottomAnchor.constraint(equalTo: lists.view.bottomAnchor),
+        shown.view.leadingAnchor.constraint(equalTo: lists.view.leadingAnchor),
+        shown.view.trailingAnchor.constraint(equalTo: lists.view.trailingAnchor)
+      ])
+    }
+
+    tiles.view.isHidden = !style.showsTiles
+    table.view.isHidden = style.showsTiles
+
     let lower = NSSplitViewController()
-    let listItem = NSSplitViewItem(viewController: table)
+    let listItem = NSSplitViewItem(viewController: lists)
     lower.splitView.isVertical = false
     lower.splitView.dividerStyle = .thin
     listItem.minimumThickness = 120
@@ -80,12 +112,20 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     }
     table.menuItems = { [unowned self] in menuItems($0, $1) }
     table.onRename = { [unowned self] in rename($0, to: $1) }
-    table.onDelete = { [unowned self] in archive(table.selectedSessions.filter { !$0.isArchived }) }
-    table.onSelect = { [unowned self] in preview.show(table.selectedSessions, rows: table.selectedItems.count) }
+    tiles.menuItems = { [unowned self] in menuItems($0, $1) }
+    table.onDelete = { [unowned self] in archive(list.selectedSessions.filter { !$0.isArchived }) }
+    tiles.onDelete = table.onDelete
+    table.onSelect = { [unowned self] in showPreview() }
+    tiles.onSelect = table.onSelect
     table.onOpen = { [unowned self] sessions in
       for session in sessions { app.showConversation(session) }
     }
+    tiles.onOpen = table.onOpen
     sidebar.menuItems = { [unowned self] in projectMenuItems($0) }
+  }
+
+  private func showPreview() {
+    preview.show(list.selectedSessions, rows: list.selectedItems.count)
   }
 
   @available(*, unavailable)
@@ -95,7 +135,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   override func showWindow(_ sender: Any?) {
     super.showWindow(sender)
     watchRows()
-    preview.show(table.selectedSessions, rows: table.selectedItems.count)
+    showPreview()
     clock?.invalidate()
     clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated {
@@ -142,7 +182,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     keepCurrent(self) { [generation = cellsWatch] controller in
       guard controller.cellsWatch == generation else { return }
 
-      controller.table.refreshCells()
+      controller.list.refreshCells()
       controller.showTitle()
     }
   }
@@ -178,6 +218,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
 
     table.show(top, nested: nested, listing: "\(scope?.path ?? "")|\(style.grouping)")
     table.show(style, spansProjects: scope == nil)
+    tiles.show(top, nested: nested, showsProject: scope == nil && style.grouping != .project)
     showTitle()
   }
 
@@ -189,13 +230,13 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
   }
 
   func allowRow(_ sender: NSControl) {
-    guard let (session, request) = table.request(for: sender) else { return }
+    guard let (session, request) = list.request(for: sender) else { return }
 
     session.answerPermission(request, allow: true)
   }
 
   func denyRow(_ sender: NSControl) {
-    guard let (session, request) = table.request(for: sender) else { return }
+    guard let (session, request) = list.request(for: sender) else { return }
 
     session.answerPermission(request, allow: false)
   }
@@ -208,7 +249,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
 
   /// A plan or several questions read in full in their own conversation, in its project's window.
   func reviewRow(_ sender: NSControl) {
-    guard let picked = table.session(for: sender) else { return }
+    guard let picked = list.session(for: sender) else { return }
 
     app.showConversation(picked)
   }

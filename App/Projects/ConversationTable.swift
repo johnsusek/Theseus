@@ -22,7 +22,7 @@ final class GroupRow {
 }
 
 /// The Projects window's table: conversations under a row per group, or on their own, with subagents under their conversation.
-final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
+final class ConversationTable: NSViewController, ConversationList, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   private let outline = NSOutlineView()
   private let empty = NSTextField(labelWithString: String(localized: .projectsEmpty))
   private let rowMenu = NSMenu()
@@ -58,12 +58,8 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
   /// A double-click or Return on conversations.
   var onOpen: ([Session]) -> Void = { _ in }
 
-  /// The conversations selected, without the groups.
-  var selectedSessions: [Session] { selectedItems.compactMap { $0 as? Session } }
-  /// The rows selected: conversations and groups.
   var selectedItems: [AnyObject] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as AnyObject? } }
 
-  /// Every conversation listed, subagents included, in the order the rows show them open.
   var listedSessions: [Session] {
     func walk(_ items: [AnyObject]) -> [AnyObject] { items.flatMap { [$0] + walk(nested[ObjectIdentifier($0)] ?? []) } }
 
@@ -240,17 +236,6 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     return row >= 0 ? outline.item(atRow: row) as? Session : nil
   }
 
-  /// The session of the row holding `control`, with the request that row's Activity cell offers to answer.
-  func request(for control: NSView) -> (session: Session, request: PermissionRequest)? {
-    var cell = control.superview
-
-    while let view = cell, !(view is ActivityCellView) { cell = view.superview }
-
-    guard let session = session(for: control), let request = (cell as? ActivityCellView)?.listedRequest else { return nil }
-
-    return (session, request)
-  }
-
   // MARK: Rename
 
   /// Edits the conversation's title in its row, opening the rows above it first; false when the table doesn't list it.
@@ -309,8 +294,7 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     return true
   }
 
-  /// Selects `items`, opening the rows above them first, and shows the first; false when the table lists none of them.
-  @discardableResult
+  /// Opens the rows above `items` first.
   func select(_ items: [AnyObject]) -> Bool {
     for item in items {
       for ancestor in ancestors(of: item) { outline.expandItem(ancestor) }

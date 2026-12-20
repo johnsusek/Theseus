@@ -7,7 +7,7 @@ import TheseusUI
 /// The Projects window's commands, for the table's context menu and the menu bar. A menu bar command acts on the table's selection;
 /// a context menu item on the conversations or groups it opened for.
 extension ProjectsWindowController: NSMenuItemValidation {
-  private func commandSessions(_ sender: Any?) -> [Session] { (sender as? NSMenuItem)?.representedObject as? [Session] ?? table.selectedSessions }
+  private func commandSessions(_ sender: Any?) -> [Session] { (sender as? NSMenuItem)?.representedObject as? [Session] ?? list.selectedSessions }
 
   /// The context menu for `sessions`, or for `groups` when no conversation is among the rows it opened for.
   func menuItems(_ sessions: [Session], _ groups: [GroupRow]) -> [NSMenuItem] {
@@ -62,7 +62,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
   /// File > New Conversation starts one in a project's own window: the sidebar's project, else the selected row's, else the one with
   /// the latest activity.
   @objc func newConversation(_ sender: Any?) {
-    let selected = table.selectedItems.lazy.compactMap { item in
+    let selected = list.selectedItems.lazy.compactMap { item in
       ((item as? Session).map { ($0.agentRoot ?? $0).project?.path } ?? (item as? GroupRow)?.group.project?.path)
     }.first
     let latest = layout.projects.max { first, second in (first.sessions.map(\.lastActive).max() ?? .distantPast) < (second.sessions.map(\.lastActive).max() ?? .distantPast) }
@@ -82,12 +82,12 @@ extension ProjectsWindowController: NSMenuItemValidation {
   @objc func showNextNeedingAttention(_ sender: Any?) {
     guard let next = nextNeedingAttention else { return }
 
-    table.select([next])
+    list.select([next])
   }
 
   private var nextNeedingAttention: Session? {
-    let listed = table.listedSessions
-    let current = table.selectedSessions.last
+    let listed = list.listedSessions
+    let current = list.selectedSessions.last
     let start = listed.firstIndex { $0 === current }.map { $0 + 1 } ?? 0
 
     return (listed[start...] + listed[..<start]).first { !$0.isArchived && ($0.activityState == .waiting || $0.isUnread) }
@@ -179,7 +179,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     undo.setActionName(String(localized: archiving ? .menuConversationArchive : .menuConversationUnarchive))
   }
 
-  /// Edits the conversation's title in its row.
+  /// Edits the conversation's title in its row. Tiles have no title to edit in place, so Rename waits for the table.
   @objc func renameSession(_ sender: Any?) {
     let sessions = commandSessions(sender)
 
@@ -245,6 +245,10 @@ extension ProjectsWindowController: NSMenuItemValidation {
 
   @objc func togglePreview(_ sender: Any?) { style.showsPreview.toggle() }
 
+  @objc func showAsTable(_ sender: Any?) { style.showsTiles = false }
+
+  @objc func showAsTiles(_ sender: Any?) { style.showsTiles = true }
+
   private func projectsGrouping(_ grouping: SidebarStyle.Grouping) -> ProjectsGrouping {
     switch grouping {
     case .none: .none
@@ -274,7 +278,7 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(toggleArchived(_:)):
       menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? .menuConversationUnarchive : .menuConversationArchive)
       return !sessions.isEmpty
-    case #selector(renameSession(_:)): return sessions.count == 1
+    case #selector(renameSession(_:)): return sessions.count == 1 && !style.showsTiles
     case #selector(showNextNeedingAttention(_:)): return nextNeedingAttention != nil
     case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
     case #selector(groupSidebar(_:)): menuItem.state = SidebarStyle.Grouping(rawValue: menuItem.tag).map(projectsGrouping) == style.grouping ? .on : .off
@@ -283,6 +287,8 @@ extension ProjectsWindowController: NSMenuItemValidation {
     case #selector(filterByStatus(_:)): menuItem.state = SidebarStatus(rawValue: menuItem.tag).map(style.filter.statuses.contains) == true ? .on : .off
     case #selector(filterPinned(_:)): menuItem.state = style.filter.keepsPinned ? .on : .off
     case #selector(toggleShowArchived(_:)): menuItem.state = style.showsArchived ? .on : .off
+    case #selector(showAsTable(_:)): menuItem.state = style.showsTiles ? .off : .on
+    case #selector(showAsTiles(_:)): menuItem.state = style.showsTiles ? .on : .off
     case #selector(togglePreview(_:)): menuItem.title = String(localized: style.showsPreview ? .projectsHidePreview : .projectsShowPreview)
     default: break
     }
