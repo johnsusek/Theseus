@@ -30,7 +30,7 @@ private final class InstructionRow {
 /// is still around links to it.
 final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuItemValidation, NSMenuDelegate {
   enum Order: Int, CaseIterable { case name, modified }
-  enum Grouping: Int, CaseIterable { case none, type }
+  enum Grouping: Int, CaseIterable { case none, type, date }
 
   var onSelect: (URL) -> Void = { _ in }
   /// A running session of the project to ask for its instruction files, the shown conversation's first; nil while none runs.
@@ -191,7 +191,7 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     }
     let menu = NSMenu(title: String(localized: .sidebarSortAndGroup))
     menu.items = [.sectionHeader(title: String(localized: .menuViewSortBy)), item(String(localized: .memoriesOrderName), #selector(sortBy(_:)), Order.name.rawValue), item(String(localized: .memoriesOrderModified), #selector(sortBy(_:)), Order.modified.rawValue), .separator(),
-      .sectionHeader(title: String(localized: .menuViewGroupBy)), item(SidebarStyle.Grouping.none.title, #selector(groupBy(_:)), Grouping.none.rawValue), item(String(localized: .memoriesGroupingType), #selector(groupBy(_:)), Grouping.type.rawValue)]
+      .sectionHeader(title: String(localized: .menuViewGroupBy)), item(SidebarStyle.Grouping.none.title, #selector(groupBy(_:)), Grouping.none.rawValue), item(String(localized: .memoriesGroupingType), #selector(groupBy(_:)), Grouping.type.rawValue), item(String(localized: .memoriesGroupingDate), #selector(groupBy(_:)), Grouping.date.rawValue)]
     return menu
   }
 
@@ -338,6 +338,15 @@ final class MemorySidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
         guard let title = members.first?.memory.typeTitle else { continue }
 
+        let header = headers[title] ?? SidebarHeader(title)
+        headers[title] = header
+        nested[ObjectIdentifier(header)] = members
+        rows.append(header)
+      }
+    } else if grouping == .date {
+      rows = []
+
+      for (title, members) in recencySections(fresh, date: \.memory.modified) {
         let header = headers[title] ?? SidebarHeader(title)
         headers[title] = header
         nested[ObjectIdentifier(header)] = members

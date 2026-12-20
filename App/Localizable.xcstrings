@@ -4830,6 +4830,17 @@
         }
       }
     },
+    "memories.grouping.date": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date"
+          }
+        }
+      }
+    },
     "memories.grouping.type": {
       "extractionState": "manual",
       "localizations": {

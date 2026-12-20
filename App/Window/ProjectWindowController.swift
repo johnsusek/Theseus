@@ -489,16 +489,9 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   /// Every project under Today, Yesterday, Previous 7 Days and Older by last activity, then Open Folder; `shown` is this project's.
   private func projectMenu() -> (items: [NSMenuItem], shown: NSMenuItem?) {
     let entries = projectEntries(app.workspace.projects, open: app.openProjects, query: "") { FileManager.default.fileExists(atPath: $0.path) }
-    let calendar = Calendar.current
-    let today = calendar.startOfDay(for: .now)
-    let starts = [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
-    let titles = [String(localized: .projectSectionToday), String(localized: .projectSectionYesterday), String(localized: .projectSectionPreviousWeek), String(localized: .projectSectionOlder)]
     var items: [NSMenuItem] = []
 
-    for (index, title) in titles.enumerated() {
-      let group = entries.filter { entry in starts.firstIndex { entry.lastActive >= $0 } == index }
-      guard !group.isEmpty else { continue }
-
+    for (title, group) in recencySections(entries, date: \.lastActive) {
       items.append(.sectionHeader(title: title))
       items += projectItems([group], action: #selector(AppDelegate.showProject(_:)), target: app)
     }
