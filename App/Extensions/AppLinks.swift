@@ -28,7 +28,7 @@ final class AppLinks {
       defer { opening[link.id] = nil }
 
       let existing = try installedSource(for: link)
-      if existing?.edited == true { return show(link.folder, in: conversation) }
+      if existing?.edited == true { return try await show(link.folder, in: conversation) }
 
       let source = try await download.source(of: link)
       try validateInstalledSource(existing, for: link)
@@ -36,7 +36,7 @@ final class AppLinks {
 
       let sameRef = existing?.matchesRef(of: source) == true
       let loader = app.extensionLoader
-      if sameRef, existing?.commit == source.commit { return show(link.folder, in: conversation) }
+      if sameRef, existing?.commit == source.commit { return try await show(link.folder, in: conversation) }
 
       let staged = try await download.stage(link, commit: source.commit)
       defer { discard(staged.staging) }
@@ -71,7 +71,7 @@ final class AppLinks {
         conversation.window?.makeKeyAndOrderFront(nil)
         _ = try await conversation.showNative(link.folder)
       } else {
-        show(link.folder, in: conversation)
+        try await show(link.folder, in: conversation)
       }
     } catch {
       let alert = NSAlert()
@@ -170,12 +170,17 @@ final class AppLinks {
     return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
   }
 
-  private func show(_ folder: URL, in conversation: ConversationController) {
+  private func show(_ folder: URL, in conversation: ConversationController) async throws {
     let loader = app.extensionLoader
-    let loaded = loader.load(folder)
-
-    conversation.viewer.show(loader.address(of: loaded.folder, mount: ""), title: loaded.name)
     conversation.window?.makeKeyAndOrderFront(nil)
+
+    if loader.approval(of: folder) == .on {
+      try await conversation.showNative(folder)
+      return
+    }
+
+    let loaded = loader.load(folder)
+    conversation.viewer.show(loader.address(of: loaded.folder, mount: ""), title: loaded.name)
   }
 
   private func discard(_ staging: URL) {
