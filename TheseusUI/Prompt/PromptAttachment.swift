@@ -3,13 +3,14 @@ import TheseusCore
 import UniformTypeIdentifiers
 
 extension PromptAttachment {
-  /// Files, or else an image, on a pasteboard. A paste that also has text (`textWins`) pastes the text instead of the image, and
-  /// text longer than `pastedTextLimit` comes as an attachment.
-  package static func read(from pasteboard: NSPasteboard, textWins: Bool) -> [PromptAttachment] {
-    if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
-      return urls.map { PromptAttachment(url: $0) }
-    }
+  /// The files on a pasteboard, which `loading` reads.
+  package static func fileURLs(on pasteboard: NSPasteboard) -> [URL] {
+    pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+  }
 
+  /// An image on a pasteboard with no files (see `fileURLs`). A paste that also has text (`textWins`) pastes the text instead of the
+  /// image, and text longer than `pastedTextLimit` comes as an attachment.
+  package static func read(from pasteboard: NSPasteboard, textWins: Bool) -> [PromptAttachment] {
     if textWins, let text = pasteboard.string(forType: .string) {
       return text.count > pastedTextLimit ? [PromptAttachment(pastedText: text)] : []
     }

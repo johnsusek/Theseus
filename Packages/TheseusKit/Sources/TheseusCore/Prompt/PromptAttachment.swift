@@ -5,8 +5,8 @@ import UniformTypeIdentifiers
 
 /// A file, image or long text dropped or pasted into a draft, shown as a tile above the text until it is sent.
 /// Images, PDFs and pasted text go to Claude as content; any other file goes as its path.
-public struct PromptAttachment: Equatable, Codable {
-  public enum Content: Equatable, Codable {
+public struct PromptAttachment: Equatable, Codable, Sendable {
+  public enum Content: Equatable, Codable, Sendable {
     case image(Data, mediaType: String)
     case pdf(Data)
     case path
@@ -78,6 +78,10 @@ public struct PromptAttachment: Equatable, Codable {
       content = .image(image.data, mediaType: image.mediaType)
     }
   }
+
+  /// Files as `init(url:)` reads them, off the main thread, since reading and scaling large images takes seconds.
+  @concurrent
+  public static func loading(_ urls: [URL]) async -> [PromptAttachment] { urls.map(PromptAttachment.init(url:)) }
 
   public init(pastedText: String) {
     content = .text(pastedText)

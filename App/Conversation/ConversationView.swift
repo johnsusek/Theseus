@@ -158,8 +158,7 @@ final class ConversationView: NSView {
   override func draggingEnded(_ sender: any NSDraggingInfo) { dropRing.isHidden = true }
 
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-    let attachments = PromptAttachment.read(from: sender.draggingPasteboard, textWins: false)
-    guard takesDrops, prompt.attach(attachments) else { return false }
+    guard takesDrops, prompt.attach(from: sender.draggingPasteboard, textWins: false) else { return false }
 
     window?.makeFirstResponder(prompt.textView)
     return true

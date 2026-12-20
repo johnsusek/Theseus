@@ -106,8 +106,8 @@ final class PromptField: NSView {
 
     editor.onCommand = { [unowned self] command in perform(command) }
     // Copied files, a copied image with no text, or long text become attachments, from Paste and Paste and Match Style alike.
-    editor.onPaste = { [unowned self] pasteboard in attach(PromptAttachment.read(from: pasteboard, textWins: true)) }
-    editor.onDropFiles = { [unowned self] urls in attach(urls.map(PromptAttachment.init(url:))) }
+    editor.onPaste = { [unowned self] pasteboard in attach(from: pasteboard, textWins: true) }
+    editor.onDropFiles = { [unowned self] urls in attachFiles(urls) }
     editor.onChange = { [unowned self] in draftChanged() }
     attachmentStrip.onRemove = { [unowned self] id in attachments.removeAll { $0.id == id } }
     attachmentStrip.isHidden = true
@@ -199,6 +199,23 @@ final class PromptField: NSView {
     return true
   }
 
+  /// Files attach once read and scaled off the main thread.
+  @discardableResult
+  func attachFiles(_ urls: [URL]) -> Bool {
+    guard !urls.isEmpty, !isLocked else { return false }
+
+    Task { attach(await PromptAttachment.loading(urls)) }
+    return true
+  }
+
+  /// The files, image or long text a paste or drop carries.
+  func attach(from pasteboard: NSPasteboard, textWins: Bool) -> Bool {
+    let urls = PromptAttachment.fileURLs(on: pasteboard)
+    guard urls.isEmpty else { return attachFiles(urls) }
+
+    return attach(PromptAttachment.read(from: pasteboard, textWins: textWins))
+  }
+
   private func updateSend() { bar.showSend(stops: stops, canSend: !isLocked && !isDraftEmpty) }
 
   @objc private func pressSend() {
@@ -218,7 +235,7 @@ final class PromptField: NSView {
     Task {
       guard await panel.beginSheetModal(for: window) == .OK else { return }
 
-      attach(panel.urls.map(PromptAttachment.init(url:)))
+      attachFiles(panel.urls)
     }
   }
 
