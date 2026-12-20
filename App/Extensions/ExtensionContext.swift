@@ -140,7 +140,7 @@ extension ExtensionLoader {
     case .copy(let text):
       guard text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copied text is larger than 64 KB.") }
       fallthrough
-    case .open, .openTab, .showList:
+    case .open, .openConversation, .openTab, .showList:
       guard let input = loaded.lastInput.removeValue(forKey: windowId), input.duration(to: .now) <= .seconds(1) else {
         throw ToolFailure("Interact with this app before it can copy text or open a link, tab or list.")
       }
@@ -204,6 +204,8 @@ extension ExtensionLoader {
       guard try await mayOpen(url, for: loaded, in: window) else { throw ToolFailure("The user did not open \(url.absoluteString).") }
 
       window.current?.showInViewer(.page(url.absoluteString))
+    case .openConversation(let id):
+      app.showConversation(try window.extensionSession(id), in: window)
     case .openTab(let id):
       guard let tab = loaded.contents?.tabs.first(where: { $0.id == id }) else { throw ToolFailure("The artifact has no tab with the id \(id).") }
 
