@@ -18,10 +18,15 @@ final class ConversationTileView: NSView {
   private let pin = MarkView(Mark(symbol: "pin.fill", tint: .tertiaryLabelColor, size: 10, label: String(localized: SidebarSection.pinnedTitle)))
   private let updated = NSTextField(labelWithString: "")
   private let activity = NSTextField(labelWithString: "")
+  private let agents = NSTextField(labelWithString: "")
   private let request = NSTextField(wrappingLabelWithString: "")
   let answer = ActivityCellView()
   private let prompt = NSTextField(labelWithString: "")
   private let closing = NSTextField(wrappingLabelWithString: "")
+  /// A button per choice of the last turn's `wrap_up` question.
+  private let choices = NSStackView()
+  private var shownChoices: [String] = []
+  var onAnswer: (Session, String) -> Void = { _, _ in }
   private let meter = NSProgressIndicator()
   private let tasks = NSTextField(labelWithString: "")
   private let place = NSTextField(labelWithString: "")
@@ -50,6 +55,11 @@ final class ConversationTileView: NSView {
     updated.textColor = .secondaryLabelColor
     activity.font = Self.callout
     activity.lineBreakMode = .byTruncatingTail
+    agents.font = Self.callout
+    agents.textColor = .secondaryLabelColor
+    agents.lineBreakMode = .byTruncatingTail
+    choices.spacing = 6
+    choices.heightAnchor.constraint(equalToConstant: 22).isActive = true
     request.font = .monospacedSystemFont(ofSize: Self.callout.pointSize, weight: .regular)
     request.maximumNumberOfLines = 4
     prompt.font = NSFontManager.shared.convert(Self.callout, toHaveTrait: .italicFontMask)
@@ -72,7 +82,7 @@ final class ConversationTileView: NSView {
       label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
 
-    for label in [activity, prompt, place] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
+    for label in [activity, agents, prompt, place] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
 
     updated.setContentCompressionResistancePriority(.required, for: .horizontal)
     updated.setContentHuggingPriority(.required, for: .horizontal)
@@ -80,7 +90,7 @@ final class ConversationTileView: NSView {
     let header = NSStackView(views: [mark, title, pin, updated])
     let footer = NSStackView(views: [meter, tasks, NSView(), place])
     let spacer = NSView()
-    let stack = NSStackView(views: [header, activity, request, answer, prompt, closing, spacer, footer])
+    let stack = NSStackView(views: [header, activity, agents, request, answer, prompt, closing, choices, spacer, footer])
     header.alignment = .firstBaseline
     header.spacing = 6
     header.distribution = .fill
@@ -123,6 +133,8 @@ final class ConversationTileView: NSView {
     let asked = session.request
     let taskList = session.live?.taskList.tasks ?? []
     let done = taskList.filter { $0.status == .completed }.count
+    let running = session.children.filter { $0.agent != nil && $0.activityState == .working }.map(\.rowTitle)
+    let question = asked == nil ? session.rowQuestion : nil
     self.session = session
 
     mark.show(SessionMark(session)?.mark)
@@ -133,18 +145,45 @@ final class ConversationTileView: NSView {
     activity.stringValue = session.activityText
     activity.textColor = asked == nil ? .secondaryLabelColor : .labelColor
     activity.isHidden = session.activityText.isEmpty
+    agents.stringValue = String(localized: .projectsTileAgents(names: running.formatted(.list(type: .and, width: .narrow))))
+    agents.isHidden = running.isEmpty
     request.attributedStringValue = asked.map { requestText($0, in: session) } ?? NSAttributedString()
     request.isHidden = asked == nil
     answer.show("", request: asked, of: session)
     answer.isHidden = asked == nil
     prompt.stringValue = SidebarCell.promptText(session)
     prompt.isHidden = asked != nil || prompt.stringValue.isEmpty
-    closing.stringValue = SidebarCell.closingText(session)
+    closing.stringValue = question?.text ?? SidebarCell.closingText(session)
     closing.isHidden = asked != nil || closing.stringValue.isEmpty
+    showChoices(question?.choices ?? [])
     meter.doubleValue = taskList.isEmpty ? 0 : Double(done) / Double(taskList.count) * 100
     meter.isHidden = taskList.isEmpty
     tasks.stringValue = taskList.isEmpty ? "" : String(localized: .projectsTasksDone(done: done, total: taskList.count))
     place.stringValue = [showsProject ? session.project?.name : nil, session.worktree ?? session.gitBranch].compactMap { $0 }.joined(separator: " \u{00B7} ")
+  }
+
+  /// Puts a button in the tile for each choice, enabled again for new choices.
+  private func showChoices(_ shown: [String]) {
+    choices.isHidden = shown.isEmpty
+    guard shown != shownChoices else { return }
+
+    shownChoices = shown
+    choices.setViews(shown.map { title in
+      let button = NSButton(title: title, target: self, action: #selector(pressed(_:)))
+      button.controlSize = .small
+      button.lineBreakMode = .byTruncatingTail
+      button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+      return button
+    }, in: .leading)
+  }
+
+  @objc private func pressed(_ sender: NSButton) {
+    guard let session else { return }
+
+    // The question goes away once the answer lands; until then a second press would answer it twice.
+    for case let button as NSButton in choices.views { button.isEnabled = false }
+
+    onAnswer(session, sender.title)
   }
 
   /// What the request would do: a command, a file's content, a change with added lines green and removed lines red, or a question.
@@ -237,6 +276,7 @@ final class ConversationTiles: NSViewController, ConversationList, NSCollectionV
   var onSelect: () -> Void = {}
   var onOpen: ([Session]) -> Void = { _ in }
   var onDelete: () -> Void = {}
+  var onAnswer: (Session, String) -> Void = { _, _ in }
   var menuItems: ([Session], [GroupRow]) -> [NSMenuItem] = { _, _ in [] }
 
   var selectedItems: [AnyObject] { collection.selectionIndexPaths.sorted().map { sections[$0.section].sessions[$0.item] } }
@@ -301,9 +341,10 @@ final class ConversationTiles: NSViewController, ConversationList, NSCollectionV
   func show(_ rows: [AnyObject], nested: [ObjectIdentifier: [AnyObject]], showsProject: Bool) {
     loadViewIfNeeded()
 
+    // Subagents show on their conversation's tile instead of their own.
     func sessions(_ items: [AnyObject]) -> [Session] {
       items.flatMap { item -> [Session] in
-        guard let session = item as? Session else { return [] }
+        guard let session = item as? Session, session.agent == nil else { return [] }
 
         return [session] + sessions(nested[ObjectIdentifier(session)] ?? [])
       }
@@ -404,7 +445,11 @@ final class ConversationTiles: NSViewController, ConversationList, NSCollectionV
 
   func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
     let item = collectionView.makeItem(withIdentifier: ConversationTileItem.identifier, for: indexPath)
-    (item as? ConversationTileItem)?.tile.show(sections[indexPath.section].sessions[indexPath.item], showsProject: showsProject)
+    if let tile = (item as? ConversationTileItem)?.tile {
+      tile.onAnswer = { [unowned self] in onAnswer($0, $1) }
+      tile.show(sections[indexPath.section].sessions[indexPath.item], showsProject: showsProject)
+    }
+
     return item
   }
 

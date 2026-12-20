@@ -121,6 +121,7 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
       for session in sessions { app.showConversation(session) }
     }
     tiles.onOpen = table.onOpen
+    tiles.onAnswer = { [unowned self] in app.answer($0, with: $1, in: window) }
     sidebar.menuItems = { [unowned self] in projectMenuItems($0) }
   }
 

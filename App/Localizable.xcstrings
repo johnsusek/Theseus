@@ -188,6 +188,17 @@
         }
       }
     },
+    "projects.tileAgents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agents: %(names)@"
+          }
+        }
+      }
+    },
     "projects.grouping.project": {
       "extractionState": "manual",
       "localizations": {

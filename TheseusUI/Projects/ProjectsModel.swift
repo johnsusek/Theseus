@@ -128,12 +128,16 @@ package struct ProjectsTable {
   package let children: [ObjectIdentifier: [Session]]
 }
 
-/// Pinned conversations first, then `style`'s order.
+/// Pinned conversations first, then `style`'s order. Tiles put the conversations that wait or are unread ahead of the rest.
 @MainActor
 func projectsOrder(_ sessions: [Session], _ style: ProjectsStyle) -> [Session] {
   let ordered = sidebarOrder(sessions, style.order)
   let run = style.isReversed ? ordered.reversed() : ordered
-  return run.filter(\.isPinned) + run.filter { !$0.isPinned }
+  let pinnedFirst = run.filter(\.isPinned) + run.filter { !$0.isPinned }
+  guard style.showsTiles else { return pinnedFirst }
+
+  let needsLook = { (session: Session) in [.waiting, .unread].contains(SidebarStatus(session)) }
+  return pinnedFirst.filter(needsLook) + pinnedFirst.filter { !needsLook($0) }
 }
 
 /// The table for `scope`'s conversations, or every project's when nil. A conversation stays while the filter keeps it or any subagent

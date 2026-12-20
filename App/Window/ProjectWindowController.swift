@@ -157,7 +157,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     sidebar.onRenameFolder = { [unowned self] in commitFolderRename($0, to: $1) }
     sidebar.onFile = { [unowned self] in fileSessions($0, in: $1) }
     sidebar.onNest = { [unowned self] in nestSessions($0, under: $1) }
-    sidebar.onAnswer = { [unowned self] in answer($0, with: $1) }
+    sidebar.onAnswer = { [unowned self] in app.answer($0, with: $1, in: window) }
     container.triggers.onTrigger = { [unowned self] item in current?.showInViewer(.file(URL(filePath: item.path))) }
     container.triggers.onRun = { [unowned self] run in
       guard let session = run.session.flatMap(app.workspace.session) else { return NSSound.beep() }
