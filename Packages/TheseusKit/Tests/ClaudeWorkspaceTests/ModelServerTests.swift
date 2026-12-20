@@ -54,7 +54,8 @@ struct ModelServerTests {
     #expect(try !store.takesImages(CustomModelRef(serverId: server.id, modelId: "llm")))
     #expect(try store.takesImages(CustomModelRef(serverId: server.id, modelId: "unknown")))
     #expect(try store.takesImages(CustomModelRef(serverId: server.id, modelId: "unlisted")))
-    #expect(try !store.takesImages(CustomModelRef(serverId: UUID(), modelId: "vlm")))
+    let gone = CustomModelRef(serverId: UUID(), modelId: "vlm")
+    #expect(throws: CustomModelLaunch.Failure.serverMissing(gone)) { try store.takesImages(gone) }
   }
 
   @Test func localNetworkServersArePrivateAddresses() throws {

@@ -761,7 +761,7 @@ public final class Workspace {
     options.agentProgressSummaries = true
 
     if let custom = session.customModel {
-      guard let server = try modelServers.servers().first(where: { $0.id == custom.serverId }) else { throw CustomModelLaunch.Failure.serverMissing(custom) }
+      guard let server = try modelServers.server(custom.serverId) else { throw CustomModelLaunch.Failure.serverMissing(custom) }
 
       let model = try modelServers.cachedModels(of: server.id)?.first { $0.id == custom.modelId }
       try CustomModelLaunch.apply(to: &options, server: server, model: model, modelId: custom.modelId, apiKey: ModelServerStore.apiKey(for: server.id))

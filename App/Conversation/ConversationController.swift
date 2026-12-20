@@ -435,7 +435,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
 
     if let custom = session.customModel {
       do {
-        input.isOnLocalNetwork = try app.workspace.modelServers.servers().first { $0.id == custom.serverId }?.isOnLocalNetwork == true
+        input.isOnLocalNetwork = try app.workspace.modelServers.server(custom.serverId)?.isOnLocalNetwork == true
       } catch {
         log.error("Reading model servers failed: \(error.localizedDescription)")
       }
