@@ -78,6 +78,18 @@ struct MarkdownTests {
     #expect(rendered.attribute(.inlineCode, at: string.range(of: "Markdown").location, effectiveRange: nil) != nil)
   }
 
+  @Test func onlyWebMailFileAndOwnLinksStayLinks() {
+    let rendered = Markdown.paragraphs("[run](shortcuts://run-shortcut?name=x) [mail](mailto:a@example.com) [file](./notes.md) [app](theseus://open)").joined(terminated: false)
+    let string = rendered.string as NSString
+
+    func link(_ word: String) -> Any? { rendered.attribute(.link, at: string.range(of: word).location, effectiveRange: nil) }
+
+    #expect(link("run") == nil)
+    #expect(link("app") == nil)
+    #expect(link("mail") as? URL == URL(string: "mailto:a@example.com"))
+    #expect(link("file") != nil)
+  }
+
   @Test func inlineStylesMapToAttributes() {
     let rendered = Markdown.paragraphs("Plain **bold** *italic* `code` ~~gone~~ [link](https://example.com)").joined(terminated: false)
     let string = rendered.string as NSString

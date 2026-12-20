@@ -143,9 +143,9 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       resolved = .address(link)
     case nil, "file":
       if target.hasPrefix("#") {
-        guard external, let url = URL(string: target, relativeTo: source) else { return NSSound.beep() }
+        guard external else { return NSSound.beep() }
 
-        resolved = .address(url.absoluteURL)
+        resolved = .file(source, place: nil)
       } else {
         guard let file = FilePaths.target(ofLink: link, in: source.deletingLastPathComponent()) else { return NSSound.beep() }
 

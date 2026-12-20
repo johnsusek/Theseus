@@ -663,7 +663,7 @@ enum Markdown {
 
       if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
 
-      if let link = run.link ?? run.imageURL ?? file { attributes.merge(linkAttributes(link)) { $1 } }
+      if let link = [run.link, run.imageURL, file].compactMap({ $0 }).first(where: isAllowedLink) { attributes.merge(linkAttributes(link)) { $1 } }
 
       result.append(NSAttributedString(string: text, attributes: attributes))
     }

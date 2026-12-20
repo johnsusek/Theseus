@@ -10,7 +10,10 @@ enum ViewerLink {
   func open(externally: Bool, show: (ViewerTarget) -> Void, missing: (URL) -> Void) {
     switch self {
     case .address(let url):
-      if externally || !["http", "https"].contains(url.scheme?.lowercased()) {
+      let scheme = url.scheme?.lowercased() ?? ""
+      guard externalLinkSchemes.contains(scheme) else { return NSSound.beep() }
+
+      if externally || scheme == "mailto" {
         NSWorkspace.shared.open(url)
       } else {
         show(.page(url.absoluteString))

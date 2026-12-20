@@ -1,3 +1,5 @@
+import Foundation
+
 /// Starts the toggle id of a row whose click shows its file in the Viewer, before the file's path.
 public let openFilePrefix = "open-file:"
 public let openAgentPrefix = "open-agent:"
@@ -7,3 +9,12 @@ public let sessionLinkScheme = "theseus-session"
 public let toggleScheme = "theseus-toggle"
 /// The scheme of an Activity heading's link, which shows the turn whose number follows in the conversation.
 public let turnLinkScheme = "theseus-turn"
+/// The schemes a link written by the model or a mod may hand to another app. Any other scheme could run an app's URL action on one click.
+public let externalLinkSchemes: Set = ["http", "https", "mailto"]
+
+/// Whether a link the model wrote stays clickable: a web or mail address, a file path, or one of Theseus's own links.
+public func isAllowedLink(_ url: URL) -> Bool {
+  guard let scheme = url.scheme?.lowercased() else { return true }
+
+  return externalLinkSchemes.contains(scheme) || ["file", sessionLinkScheme, toggleScheme, turnLinkScheme].contains(scheme)
+}
