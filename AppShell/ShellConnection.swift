@@ -50,6 +50,8 @@ final class ShellConnection {
     connection.exportedInterface = NSXPCInterface(with: AppShellProtocol.self)
     connection.exportedObject = ShellService()
     connection.invalidationHandler = { Task { @MainActor in ShellConnection.shared.lost(id) } }
+    // A connection from an endpoint is only interrupted when Theseus cancels the listener, which never takes it back.
+    connection.interruptionHandler = { Task { @MainActor in ShellConnection.shared.lost(id) } }
     connection.resume()
     host = connection
     Runner.shared.resetGenerations()

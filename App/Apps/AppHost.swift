@@ -9,6 +9,9 @@ final class AppHost {
   private let loader: ExtensionLoader
   /// By library id.
   private var listeners: [String: AppListener] = [:]
+  /// Listeners a re-signed bundle replaced, by library id. They stay open because invalidating a listener cancels the connections it
+  /// took, and a running app keeps the code hash it launched with, so it could not connect to the new one.
+  private var replaced: [String: [AppListener]] = [:]
   /// Each connected process, by its number.
   private var runners: [Int: ProcessRunner] = [:]
   private var agent: NSXPCConnection?
@@ -168,6 +171,7 @@ final class AppHost {
     }
 
     listeners.removeValue(forKey: id)?.listener.invalidate()
+    for old in replaced.removeValue(forKey: id) ?? [] { old.listener.invalidate() }
     rendezvous()?.unregister(app: id)
 
     if let record, FileManager.default.fileExists(atPath: record.bundle) { try FileManager.default.trashItem(at: record.bundleURL, resultingItemURL: nil) }
@@ -235,7 +239,7 @@ final class AppHost {
       }
     )
 
-    listeners.removeValue(forKey: id)?.listener.invalidate()
+    if let old = listeners.removeValue(forKey: id) { replaced[id, default: []].append(old) }
 
     let listener = AppListener(codeHash: record.codeHash, events: events)
 
