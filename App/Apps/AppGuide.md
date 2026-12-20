@@ -14,6 +14,9 @@ Your tools:
 - Data: JSON files at the top of the folder, markdown files, and collection folders of record files.
 - `attachments/`, the files the person handed the app, with image previews in `.previews/`.
 - `CLAUDE.md`, your notes for later conversations about this app.
+- `.claude/triggers/`, the app's triggers (see Triggers).
+
+Theseus saves a version of the folder, attachments aside, when each of your turns starts and ends, and the person can go back to one with File > Revert To.
 
 ## Code
 
@@ -122,6 +125,7 @@ Build the app the way a Mac app is built: stock controls, `NavigationSplitView` 
 - Show the records with `RecordBrowser`.
 - Write five to eight sample records with ids starting `sample-`, so the window shows something.
 - Set `symbol` and `tint` in artifact.json.
+- When the app takes dropped files that need work, write its trigger (see Triggers).
 - Call `build` and fix until it succeeds, then take one screenshot with `computer` to see the result.
 - Say in two sentences what you assumed.
 
@@ -176,7 +180,30 @@ In your own views, `AttachmentImage(path, size: 120)` draws an attachment, `thes
 
 ## Triggers
 
-(A later version.) When the app takes dropped files that need work, write a trigger file for it and tell the person they have to turn it on.
+When the app takes dropped files that need work, such as photos to catalog or receipts to file, write a trigger so the work starts on its own. A trigger is a markdown file in `.claude/triggers/`, such as `.claude/triggers/catalog-photos.md`. Its frontmatter takes exactly these keys:
+
+- `name`: what the person sees in File > Triggers and on the approval card.
+- `on: attachments`: run when files are dropped on the app's windows.
+- `model`: optional, such as `sonnet` or `opus`; the person's last choice when left out.
+- `effort`: optional, `low`, `medium`, `high`, `xhigh` or `max`.
+
+`gate`, `allow`, `permission-mode` and `path` make the file a problem that never runs: a trigger's conversation has the same tools and folder as this one.
+
+The body is the prompt. Two seconds after the last drop, Theseus starts a new conversation in this app with that prompt and a list of the new files, each with its preview's path when it is an image, at most 20 to a conversation. The rest wait for the next one, and one runs at a time. The prompt has to stand on its own, since that conversation knows only this guide, `CLAUDE.md` and the files.
+
+A trigger for a home inventory:
+
+```markdown
+---
+name: Catalog new photos
+on: attachments
+model: sonnet
+effort: medium
+---
+Each new attachment is a photo of something in the house. For each one, read its preview and add a record to items/ with its name, category, room and estimated value, and the photo's path in photos. Put several photos of the same object in one record. When a photo does not show which room it is in, ask with AskUserQuestion and offer the rooms the inventory already has. Skip files that show no household item, and say which you skipped.
+```
+
+A trigger runs only after the person approves it, and a change to its file needs approval again. Files attached in this panel start no trigger. When you write or change one, tell the person to approve it on the card that appears in this panel when your turn ends, and say what it will do. Write the trigger when you first build an app that takes dropped files.
 
 ## CLAUDE.md
 
