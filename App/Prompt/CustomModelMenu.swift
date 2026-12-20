@@ -104,7 +104,11 @@ enum CustomModelMenu {
     fetches[server.id] = Task {
       do {
         let listed = try await ModelListFetch.models(of: server, apiKey: ModelServerStore.apiKey(for: server.id))
-        try store.cache(listed, of: server.id)
+        let current = try store.server(server.id)
+
+        // A server deleted or pointed elsewhere during the fetch keeps the list Settings cached for it, or none.
+        if current?.baseURL == server.baseURL, current?.auth == server.auth { try store.cache(listed, of: server.id) }
+
         failures[server.id] = nil
       } catch {
         failures[server.id] = failureText(error, server: server)
