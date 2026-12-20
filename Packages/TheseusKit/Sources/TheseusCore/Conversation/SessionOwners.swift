@@ -19,7 +19,7 @@ public func followOwners(_ workspace: Workspace) async {
 
     for await _ in changes {
       let registrations = await SessionRegistration.read(in: workspace.sessionsDirectory)
-      let (remaining, cutOff) = await OrphanRecovery.recover(registrations)
+      let (remaining, cutOff) = await OrphanRecovery.recover(registrations, launchesURL: workspace.launchesURL)
       await workspace.reconcileOwners(remaining, cutOff: cutOff)
       await workspace.discoverTranscripts()
 

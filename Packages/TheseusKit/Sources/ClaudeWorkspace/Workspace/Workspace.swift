@@ -27,6 +27,8 @@ public final class Workspace {
   /// Where every running CLI registers itself as `<pid>.json`.
   @ObservationIgnored public let sessionsDirectory: URL
   @ObservationIgnored public let recordsURL: URL
+  /// The CLIs this app launched, for `OrphanRecovery`.
+  @ObservationIgnored public let launchesURL: URL
   @ObservationIgnored private let summaryCache: URL?
   @ObservationIgnored public let foldersURL: URL
   /// The Scratch project. Sessions run in any `scratch-<date>-<hex>` folder, such as the desktop app's "This computer" sessions, file
@@ -89,6 +91,7 @@ public final class Workspace {
     self.sessionsDirectory = sessionsDirectory ?? Self.configDirectory.appending(path: "sessions")
     self.recordsURL = recordsDirectory.appending(path: "records.json")
     self.foldersURL = recordsDirectory.appending(path: "folders.json")
+    self.launchesURL = recordsDirectory.appending(path: "launches.json")
     self.scratchDirectory = recordsDirectory.appending(path: "Scratch", directoryHint: .isDirectory).standardizedFileURL
     self.desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
     self.installation = installation
@@ -754,7 +757,6 @@ public final class Workspace {
     options.replayUserMessages = true
     // The CLI writes `task_summary` and `post_turn_summary` frames only for the desktop app's entrypoint.
     options.environment["CLAUDE_CODE_ENTRYPOINT"] = "claude-desktop"
-    options.environment[OrphanRecovery.hostMarker.key] = OrphanRecovery.hostMarker.value
     options.model = session.settings.model
     options.effort = session.settings.effort
     options.permissionMode = session.settings.permissionMode
