@@ -56,18 +56,24 @@ package enum BrowserKeys {
   }()
 
   private static let modifiers: [String: NSEvent.ModifierFlags] = [
-    "cmd": .command, "command": .command, "meta": .command, "ctrl": .control, "control": .control, "alt": .option, "option": .option, "shift": .shift
+    "cmd": .command, "command": .command, "meta": .command, "ctrl": .control, "control": .control, "alt": .option, "option": .option, "opt": .option, "shift": .shift
   ]
 
   /// The press that types `character`. One no US key types, such as an accented letter or an emoji, rides on the A key, as an input method would send it.
   package static func stroke(typing character: Character) -> KeyStroke { typed[character] ?? KeyStroke(code: 0, characters: String(character)) }
 
-  /// A press written as a key name or a character with modifiers in front, such as `Enter`, `cmd+a` or `shift+ArrowLeft`.
-  package static func stroke(named text: String) throws -> KeyStroke {
+  /// Text such as `cmd+shift+k`, `Enter` or `cmd++` as the modifiers it holds and the key it names, as written.
+  package static func parse(_ text: String) throws -> (modifiers: NSEvent.ModifierFlags, key: String) {
     // "cmd++" presses the plus key.
     let parts = text.hasSuffix("+") ? text.dropLast().split(separator: "+").map(String.init) + ["+"] : text.split(separator: "+").map(String.init)
     guard let key = parts.last else { throw UnknownKey(errorDescription: "No key was named.") }
 
+    return (try flags(parts.dropLast().joined(separator: "+")), key)
+  }
+
+  /// A press written as a key name or a character with modifiers in front, such as `Enter`, `cmd+a` or `shift+ArrowLeft`.
+  package static func stroke(named text: String) throws -> KeyStroke {
+    let (held, key) = try parse(text)
     var stroke: KeyStroke
 
     if let known = named[key.lowercased()] {
@@ -78,11 +84,7 @@ package enum BrowserKeys {
       throw UnknownKey(errorDescription: "Unknown key \(key). Name a key such as Enter, Tab, Escape, Backspace, Delete, ArrowLeft, Home, PageDown or F5, or give one character.")
     }
 
-    for name in parts.dropLast() {
-      guard let flag = modifiers[name.lowercased()] else { throw UnknownKey(errorDescription: "Unknown modifier \(name). Use cmd, ctrl, alt or shift.") }
-
-      stroke.modifiers.insert(flag)
-    }
+    stroke.modifiers.formUnion(held)
 
     // With command or control held a key reports its unshifted character, as the keyboard does.
     if !stroke.modifiers.isDisjoint(with: [.command, .control]), let plain = printable[stroke.code]?.first { stroke.characters = String(plain) }

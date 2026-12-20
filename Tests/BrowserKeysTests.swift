@@ -26,6 +26,32 @@ struct BrowserKeysTests {
     #expect(throws: UnknownKey.self) { try BrowserKeys.flags("cmd+fn") }
   }
 
+  @Test func parseSplitsModifiersFromTheKey() throws {
+    let plain = try BrowserKeys.parse("k")
+    #expect(plain.modifiers == [] && plain.key == "k")
+
+    let several = try BrowserKeys.parse("cmd+shift+K")
+    #expect(several.modifiers == [.command, .shift] && several.key == "K")
+
+    let option = try BrowserKeys.parse("opt+ArrowLeft")
+    #expect(option.modifiers == .option && option.key == "ArrowLeft")
+
+    let plus = try BrowserKeys.parse("cmd++")
+    #expect(plus.modifiers == .command && plus.key == "+")
+
+    let bare = try BrowserKeys.parse("+")
+    #expect(bare.modifiers == [] && bare.key == "+")
+  }
+
+  @Test func parseNamesWhatItCannotRead() {
+    #expect(throws: UnknownKey.self) { try BrowserKeys.parse("") }
+    #expect(throws: UnknownKey.self) { try BrowserKeys.parse("hyper+k") }
+    #expect(throws: UnknownKey.self) { try BrowserKeys.stroke(named: "cmd+Bogus") }
+
+    let both = #expect(throws: UnknownKey.self) { try BrowserKeys.stroke(named: "hyper+Bogus") }
+    #expect(both?.errorDescription == "Unknown modifier hyper. Use cmd, ctrl, alt or shift.")
+  }
+
   @Test func clickModifiersJoinWithPlus() throws {
     #expect(try BrowserKeys.flags("") == [])
     #expect(try BrowserKeys.flags("cmd+shift") == [.command, .shift])

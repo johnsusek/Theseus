@@ -36,7 +36,7 @@ enum HostTools {
 
     let tools = ViewerTools.tools(for: session, app: app) + ArtifactTools.tools(for: session, app: app) + SessionTools.tools(for: session, app: app)
 
-    return [HostServer(name: serverName, tools: tools), BrowserTools.server(for: session, app: app), WidgetTools.server(for: session)]
+    return [HostServer(name: serverName, instructions: ArtifactTools.guide, tools: tools), BrowserTools.server(for: session, app: app), WidgetTools.server(for: session)]
   }
 
   /// The conversation `session` is open in.
