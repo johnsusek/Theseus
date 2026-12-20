@@ -141,7 +141,7 @@ final class AppLinks {
       return
     }
 
-    for data in try manager.contentsOfDirectory(at: link.folder, includingPropertiesForKeys: nil) where data.pathExtension == "json" && data.lastPathComponent != "artifact.json" {
+    for data in try manager.contentsOfDirectory(at: link.folder, includingPropertiesForKeys: nil) where ArtifactRoutes.dataFile(data.lastPathComponent, in: link.folder) != nil {
       let target = next.appending(path: data.lastPathComponent)
 
       if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
