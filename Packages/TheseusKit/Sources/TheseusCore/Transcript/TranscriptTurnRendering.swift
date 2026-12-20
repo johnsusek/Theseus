@@ -358,6 +358,10 @@ extension TranscriptBuilder {
         built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page), spacing: 10))
       }
 
+      for case .prompt(_, let text, _, _, _, _) in run {
+        for notice in text.matches(of: /<task-notification>[\s\S]*?<task-id>([^<]+)<\/task-id>/) { built.noticeHandbacks[String(notice.1)] = context.handedBack.contains(String(notice.1)) }
+      }
+
       if hasCall, run.count > 1 || live != nil {
         if live != nil { liveStart = built.elements.count }
 

@@ -91,6 +91,8 @@ public struct TranscriptBuilder {
     var openCallIds: [String] = []
     /// Outcomes read from other reports, including findings that have no outcome yet.
     var findingOutcomes: [String: String?] = [:]
+    /// Whether each agent a background-agent notice names had handed back its report, which decides what the notice's row opens.
+    var noticeHandbacks: [String: Bool] = [:]
     /// The turn's last group shows the activity, so the activity line is left out.
     var showsActivity = false
     /// The linked files an Activity turn lists, which a later edit, show or send takes off.
@@ -310,6 +312,7 @@ public struct TranscriptBuilder {
     cached.built.agentIds.map { agentState(context.agents[$0], isLive: context.isLive) } == cached.agents
       && cached.built.openCallIds.allSatisfy { context.transcript.toolCall($0)?.result == nil }
       && cached.built.findingOutcomes.allSatisfy { context.outcomes[$0.key] == $0.value }
+      && cached.built.noticeHandbacks.allSatisfy { context.handedBack.contains($0.key) == $0.value }
       && cached.built.linked.allSatisfy { !context.files.touched.contains($0) }
   }
 

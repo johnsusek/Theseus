@@ -705,6 +705,20 @@ struct TranscriptBuilderTests {
     #expect(rows.map(\.opens) == [false])
   }
 
+  @Test func aLaterHandBackRebuildsAKeptCompletionNotice() throws {
+    let notice = "<task-notification>\n<task-id>x1</task-id>\n<status>completed</status>\n<summary>Agent \"Scan\" finished</summary>\n<result>Found two files.</result>\n</task-notification>"
+    let shown = [prompt("Go"), call("a1", "Agent", ["description": "Scan"]), returned("a1", "launched", output: ["status": "async_launched", "agentId": "x1"]), finished(), prompt(notice, at: "10:01:00", origin: "task_notification"), said("Done."), finished(), prompt("Next", at: "10:01:30"), said("Ok."), finished()]
+    var builder = makeBuilder()
+    func opens(_ frames: [JSONValue]) throws -> [Bool] {
+      builder.elements(for: TranscriptInput(transcript: try transcript(frames))).compactMap { element -> Bool? in
+        if case .tool(let row) = element.kind, row.verb.hasPrefix("Background subagent completed") { row.opens } else { nil }
+      }
+    }
+
+    #expect(try opens(shown) == [true])
+    #expect(try opens(shown + [handBack("x1", "Found two files.", at: "10:02:00"), said("Got it."), finished()]) == [false])
+  }
+
   @Test func sessionContextShowsOnlyThePromptAfterIt() throws {
     let shown = shapes(try transcript([prompt("<session-context nonce=\"ab_1\">\nThe user is looking at Notes.\n</session-context nonce=\"ab_1\">\n\nSummarize it"), said("Done."), finished()]))
 
