@@ -91,6 +91,7 @@ public enum ContextRequest: Codable, Sendable {
   case openConversation(String)
   case openTab(String)
   case showList(String)
+  case openWindow(String)
   case fetch(TheseusRequest)
   case ask(String)
   case copy(String)
