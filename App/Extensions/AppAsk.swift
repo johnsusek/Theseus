@@ -10,7 +10,7 @@ final class AppAsk {
   private static let systemPrompt = "You answer questions from a small app. Reply with the answer only, in plain text, as briefly as the question allows."
 
   func ask(_ prompt: String, for folder: URL) async throws -> String {
-    guard prompt.count <= 20_000 else { throw ToolFailure("ask(_:) takes at most 20,000 characters.") }
+    guard prompt.utf8.count <= 64 << 10 else { throw ToolFailure("ask(_:) takes at most 64 KB of text.") }
     let path = folder.standardizedFileURL.path
     guard inFlight.insert(path).inserted else { throw ToolFailure("This app already has a question in progress.") }
     defer { inFlight.remove(path) }

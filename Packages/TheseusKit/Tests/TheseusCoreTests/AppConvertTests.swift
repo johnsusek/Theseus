@@ -46,6 +46,15 @@ import Testing
     #expect(prompt.contains("Add these."))
     #expect(prompt.contains("--- soup.txt ---\nSoup: water, salt"))
     #expect(prompt.contains("--- recipes.json ---\n[]"))
-    #expect(throws: ToolFailure.self) { try AppConvert.prompt(instruction: String(repeating: "x", count: AppConvert.promptLimit + 1), material: [], data: [:]) }
+    let refusal = #expect(throws: ToolFailure.self) { try AppConvert.prompt(instruction: String(repeating: "x", count: AppConvert.promptLimit + 1), material: [], data: [:]) }
+    #expect(refusal?.localizedDescription == "The files, text and the app's data come to more than 400000 bytes.")
+  }
+
+  @Test func thePromptLimitCountsBytesNotCharacters() {
+    let stacked = "e" + String(repeating: "\u{0301}", count: 1_000)
+    let instruction = String(repeating: stacked, count: 250)
+
+    #expect(instruction.count == 250)
+    #expect(throws: ToolFailure.self) { try AppConvert.prompt(instruction: instruction, material: [], data: [:]) }
   }
 }
