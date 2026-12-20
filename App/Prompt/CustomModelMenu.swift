@@ -13,6 +13,7 @@ enum CustomModelMenu {
   private static var failures: [UUID: String] = [:]
   /// The section header of the menu built last, whose menu a finished fetch updates while it is open.
   private static weak var header: NSMenuItem?
+  private static weak var openMenu: NSMenu?
   private static weak var conversation: ConversationController?
 
   /// Empty when Settings has no servers.
@@ -26,10 +27,24 @@ enum CustomModelMenu {
       return section([note(String(localized: .modelsLoadFailed))])
     }
 
-    for server in servers where fetches[server.id] == nil { fetch(server, store: store) }
-
-    self.conversation = conversation
     return build(servers, store: store, conversation: conversation)
+  }
+
+  /// A model menu holding the section opened, so every server's models are listed again for it.
+  static func opened(_ menu: NSMenu, for conversation: ConversationController) {
+    let store = conversation.app.workspace.modelServers
+    openMenu = menu
+    self.conversation = conversation
+
+    do {
+      for server in try store.servers() where fetches[server.id] == nil { fetch(server, store: store) }
+    } catch {
+      log.error("Model servers not read: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  static func closed(_ menu: NSMenu) {
+    if openMenu === menu { openMenu = nil }
   }
 
   /// What a failed model list fetch shows, here and in Settings › Models.
@@ -102,7 +117,7 @@ enum CustomModelMenu {
 
   /// Swaps the section in the menu that is open, if it is still open.
   private static func refreshOpenMenu(store: ModelServerStore) {
-    guard let menu = header?.menu, let conversation, let index = menu.items.firstIndex(where: { $0.tag == tag }) else { return }
+    guard let menu = header?.menu, menu === openMenu, let conversation, let index = menu.items.firstIndex(where: { $0.tag == tag }) else { return }
 
     let servers: [ModelServer]
 

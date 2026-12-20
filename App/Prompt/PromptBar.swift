@@ -37,6 +37,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   private let fast = NSImageView()
   /// The items each pull-down lists after its title item.
   var menuItems: (SessionMenu) -> [NSMenuItem] = { _ in [] }
+  var modelMenuOpened: (NSMenu) -> Void = { _ in }
 
   /// Nil hides the pickers and the bolt: another app has the session open.
   var picks: PromptPicks? {
@@ -198,6 +199,17 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
 
     menu.items = [title] + menuItems(kind)
   }
+
+  func menuWillOpen(_ menu: NSMenu) {
+    guard model.menu === menu else { return }
+
+    modelMenuOpened(menu)
+  }
+
+  func menuDidClose(_ menu: NSMenu) { CustomModelMenu.closed(menu) }
+
+  /// The pull-downs' items have no shortcuts, so a key press need not rebuild them.
+  func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
 
   /// Send while there is a draft to send, Stop while a turn runs and the draft is empty.
   func showSend(stops: Bool, canSend: Bool) {

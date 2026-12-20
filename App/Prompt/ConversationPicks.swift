@@ -20,6 +20,14 @@ extension ConversationController {
 
   func wirePicks() {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
+    content.prompt.bar.modelMenuOpened = { [unowned self] in CustomModelMenu.opened($0, for: self) }
+  }
+
+  /// Whether the session menu has items, without building the Model menu's server sections.
+  func hasMenuItems(_ kind: SessionMenu) -> Bool {
+    guard kind != .model else { return session != nil }
+
+    return !menuItems(kind).isEmpty
   }
 
   /// A shortcode typed or pasted at the start of the draft applies at once and leaves the draft. One the session cannot take yet

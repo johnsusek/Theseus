@@ -9,18 +9,42 @@ enum SessionMenu: Int {
   case model = 1, effort, mode, transcript, folder
 }
 
-/// Fills the Conversation menu's Move to Folder, Model, Effort and Permission Mode submenus when the menu opens, and disables the ones with nothing to offer.
+/// Disables the Conversation menu's Move to Folder, Model, Effort and Permission Mode submenus when they have nothing to offer.
+/// AppKit runs this on every key press, so the submenus fill themselves only when they open.
 final class SessionMenuDelegate: NSObject, NSMenuDelegate {
+  private let submenus = SessionSubmenuDelegate()
+
   func menuNeedsUpdate(_ menu: NSMenu) {
     let conversation = frontConversation()
 
     for item in menu.items {
       guard let submenu = item.submenu, let kind = SessionMenu(rawValue: item.tag) else { continue }
 
-      submenu.items = conversation?.menuItems(kind) ?? []
-      item.isEnabled = submenu.numberOfItems > 0
+      submenu.delegate = submenus
+      item.isEnabled = conversation?.hasMenuItems(kind) == true
     }
   }
+}
+
+/// Fills a Conversation submenu from the conversation in front as it opens. Its items have no shortcuts, so key presses skip it.
+final class SessionSubmenuDelegate: NSObject, NSMenuDelegate {
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    guard let kind = kind(of: menu) else { return }
+
+    menu.items = frontConversation()?.menuItems(kind) ?? []
+  }
+
+  func menuWillOpen(_ menu: NSMenu) {
+    guard kind(of: menu) == .model, let conversation = frontConversation() else { return }
+
+    CustomModelMenu.opened(menu, for: conversation)
+  }
+
+  func menuDidClose(_ menu: NSMenu) { CustomModelMenu.closed(menu) }
+
+  func menuHasKeyEquivalent(_ menu: NSMenu, for event: NSEvent, target: AutoreleasingUnsafeMutablePointer<AnyObject?>, action: UnsafeMutablePointer<Selector?>) -> Bool { false }
+
+  private func kind(of menu: NSMenu) -> SessionMenu? { menu.supermenu?.items.first { $0.submenu === menu }.flatMap { SessionMenu(rawValue: $0.tag) } }
 }
 
 @MainActor
