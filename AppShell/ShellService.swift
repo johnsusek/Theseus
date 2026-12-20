@@ -31,6 +31,8 @@ final class ShellService: RunnerService, AppShellProtocol {
     }
   }
 
+  func setBuildProblem(text: String?) { Task { @MainActor in ShellClaude.shared.buildProblem = text } }
+
   func quit(reply: @escaping @Sendable () -> Void) {
     reply()
     Task { @MainActor in ShellConnection.shared.quit() }

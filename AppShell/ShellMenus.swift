@@ -5,13 +5,18 @@ import AppKit
 @MainActor
 enum ShellMenus {
   private static let windowsDelegate = WindowsMenuDelegate()
+  private static let claudeCommand = ClaudeCommand()
 
   static func install() {
     let name = ShellApp.name
     let services = NSMenu(title: String(localized: .Shell.menuServices))
+    let claude = item(.Shell.menuShowClaude, #selector(ClaudeCommand.show(_:)), "k", [.command, .option])
+    claude.target = claudeCommand
     let window = menu(.Shell.menuWindow, [
       item(.Shell.menuMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
       item(.Shell.menuZoom, #selector(NSWindow.performZoom(_:))),
+      .separator(),
+      claude,
       .separator(),
       item(.Shell.menuBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
     ])
@@ -94,6 +99,12 @@ enum ShellMenus {
   private static func item(_ title: LocalizedStringResource, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0) -> NSMenuItem {
     item(String(localized: title), action, key, modifiers, tag: tag)
   }
+}
+
+/// Window > Show Claude, the toolbar button's command.
+@MainActor
+private final class ClaudeCommand: NSObject {
+  @objc func show(_ sender: Any?) { ShellClaude.shared.showPanel() }
 }
 
 /// Lists the windows the app declares and has not opened above the windows AppKit lists, each opening its window.

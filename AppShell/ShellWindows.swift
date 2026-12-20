@@ -82,7 +82,9 @@ final class ShellWindows: NSObject, NSWindowDelegate {
     warmUp(entry.scene.id)
 
     // A title set before the first frame hides the view's own navigationTitle until it changes, so the window's title is filled in
-    // only when the view gave none.
+    // only when the view gave none. Laying the view out now lets the bridge set its title first, since the main queue's next turn can
+    // come before the window's first display.
+    window.contentView?.layoutSubtreeIfNeeded()
     DispatchQueue.main.async {
       if window.title.isEmpty { window.title = entry.title.isEmpty ? ShellApp.name : entry.title }
     }
@@ -119,6 +121,12 @@ struct ShellRoot: View {
   var body: some View {
     Group { view }
       .background(SceneAnchor(scene: scene.id))
+      .safeAreaInset(edge: .top, spacing: 0) {
+        if let problem = ShellClaude.shared.buildProblem { ShellBuildBanner(problem: problem) }
+      }
+      .toolbar {
+        ToolbarItem(placement: .primaryAction) { ShellClaudeButton() }
+      }
       .frame(minWidth: 320, minHeight: 200)
   }
 

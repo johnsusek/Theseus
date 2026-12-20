@@ -11,6 +11,7 @@ enum ShellApp {
 final class ShellDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     Runner.shared.openWindow = { id in try ShellWindows.shared.open(id: id) }
+    ShellClaude.shared.start()
     ShellConnection.shared.connect()
   }
 

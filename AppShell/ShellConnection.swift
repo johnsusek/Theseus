@@ -62,7 +62,12 @@ final class ShellConnection {
       }
     } as? AppShellHostProtocol
 
-    proxy?.hello { Task { @MainActor in ShellConnection.shared.greeted = id } }
+    proxy?.hello {
+      Task { @MainActor in
+        ShellConnection.shared.greeted = id
+        ShellClaude.shared.reportActivation()
+      }
+    }
   }
 
   private func lost(_ id: ObjectIdentifier) {
@@ -75,6 +80,15 @@ final class ShellConnection {
 
     note("Lost Theseus; asking the agent again")
     connect()
+  }
+
+  /// Sends Theseus a message once it accepted the connection; before that, and while reconnecting, the message is dropped.
+  func tell(_ send: (AppShellHostProtocol) -> Void) {
+    guard let host, greeted == ObjectIdentifier(host), let proxy = host.remoteObjectProxyWithErrorHandler({ error in
+      Task { @MainActor in ShellConnection.shared.note("A message to Theseus failed: \(error.localizedDescription)") }
+    }) as? AppShellHostProtocol else { return }
+
+    send(proxy)
   }
 
   /// Theseus is quitting, so the app quits once the reply is on its way.
