@@ -124,6 +124,30 @@ struct ModSurfaceTests {
     #expect(inputs.compactMap { $0["value"]?.string } == ["Sam", "Samuel", "Samuel", "Samuel"])
   }
 
+  @Test func keylessInputsEachSendTheirChange() async throws {
+    let fake = Fake()
+    let drawing = try json(tree)
+    fake.reply = { subtype in subtype == "ui_render" ? drawing : [:] }
+    let surface = surface(fake)
+    let first = ModNode(type: "Input", press: ModNode.Press(plugin: "demo", handle: 1))
+    let second = ModNode(type: "Input", press: ModNode.Press(plugin: "demo", handle: 2))
+
+    await surface.attach()
+    surface.mount("demo", viewport: ModViewport(columns: 60, rows: 20))
+    await settle()
+    surface.input(first, submit: false, value: "one", paneId: "demo")
+    surface.input(second, submit: false, value: "two", paneId: "demo")
+
+    let deadline = ContinuousClock.now + .seconds(2)
+    while fake.sent.filter({ $0.0 == "ui_input" }).count < 2, ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(1))
+    }
+
+    let inputs = fake.sent.filter { $0.0 == "ui_input" }.map(\.1)
+    #expect(Set(inputs.compactMap { $0["handle"]?.int }) == [1, 2])
+    #expect(Set(inputs.compactMap { $0["value"]?.string }) == ["one", "two"])
+  }
+
   @Test func failedAttachStaysInert() async {
     let fake = Fake()
     fake.reply = { _ in throw CancellationError() }

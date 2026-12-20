@@ -30,12 +30,14 @@ public final class ModSurface {
   @ObservationIgnored private var rendering: Set<String> = []
   @ObservationIgnored private var rerender: Set<String> = []
   /// Text typed since the last `change` went out, by pane and key, and the task that sends it.
+  /// An input with no `key` is told apart from others by its press handle.
   private struct Field: Hashable {
     let paneId: String
-    let key: String
+    let key: String?
+    let handle: JSONValue?
   }
 
-  @ObservationIgnored private var changes: [Field: String] = [:]
+  @ObservationIgnored private var changes: [Field: (node: ModNode, value: String)] = [:]
   @ObservationIgnored private var inputSender: Task<Void, Never>?
   @ObservationIgnored private var changeSender: Task<Void, Never>?
   @ObservationIgnored private var lastChangeSent = ContinuousClock.now - .seconds(1)
@@ -141,18 +143,18 @@ public final class ModSurface {
 
   /// Typing sends `change` at most every 150 ms, with the newest text; `submit` sends what is pending first.
   public func input(_ node: ModNode, submit: Bool, value: String, paneId: String) {
-    let field = Field(paneId: paneId, key: node.key ?? "")
+    let field = Field(paneId: paneId, key: node.key, handle: node.key == nil ? node.press?.handle : nil)
 
     if submit {
       if let pending = changes.removeValue(forKey: field) {
         lastChangeSent = .now
-        sendInput(node, kind: "change", value: pending, paneId: paneId)
+        sendInput(node, kind: "change", value: pending.value, paneId: paneId)
       }
 
       return sendInput(node, kind: "submit", value: value, paneId: paneId)
     }
 
-    changes[field] = value
+    changes[field] = (node, value)
     guard changeSender == nil else { return }
 
     changeSender = Task {
@@ -168,11 +170,17 @@ public final class ModSurface {
       let pending = changes
       changes = [:]
 
-      // The handle of the tree on screen, since a render after the typing started gave the field a new one.
-      for (field, value) in pending {
-        guard case .tree(let tree) = drawings[field.paneId], let node = tree.first(key: field.key) else { continue }
+      // The handle of the tree on screen, since a render after the typing started gave the field a new one. A keyless field can't be
+      // found again, so it goes through the node that was typed in.
+      for (field, change) in pending {
+        guard case .tree(let tree) = drawings[field.paneId] else { continue }
+        guard let key = field.key else {
+          sendInput(change.node, kind: "change", value: change.value, paneId: field.paneId)
+          continue
+        }
+        guard let node = tree.first(key: key) else { continue }
 
-        sendInput(node, kind: "change", value: value, paneId: field.paneId)
+        sendInput(node, kind: "change", value: change.value, paneId: field.paneId)
       }
     }
   }
