@@ -90,7 +90,16 @@ public enum UsageHistory {
 
     while !pending.isEmpty && reader.offset > 0 {
       for bytes in try reader.nextChunk() where !bytes.isEmpty {
-        guard let line = try? decoder.decode(Line.self, from: bytes), pending.remove(line.key) != nil else { continue }
+        let line: Line
+
+        do {
+          line = try decoder.decode(Line.self, from: bytes)
+        } catch {
+          // A torn or foreign line is passed over; an earlier one may still hold the key's last value.
+          continue
+        }
+
+        guard pending.remove(line.key) != nil else { continue }
 
         last[line.key] = line
 
