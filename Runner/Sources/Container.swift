@@ -61,8 +61,30 @@ enum Container {
   }
 
   private static func clearContents(of root: URL, preserveSystemEntries: Bool) throws {
+    try clearACL(of: root)
+
     for name in try FileManager.default.contentsOfDirectory(atPath: root.path) {
       try clear(name, in: root, preserveSystemEntries: preserveSystemEntries)
+    }
+  }
+
+  /// Removes an item's extended ACL, which can deny its removal or a directory's listing. An item without one is left alone, since
+  /// the sandbox can refuse the call on entries macOS protects.
+  private static func clearACL(of item: URL) throws {
+    guard let acl = acl_get_link_np(item.path, ACL_TYPE_EXTENDED) else {
+      if errno == ENOENT { return }
+
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+    defer { acl_free(UnsafeMutableRawPointer(acl)) }
+
+    var entry: acl_entry_t?
+    guard acl_get_entry(acl, ACL_FIRST_ENTRY.rawValue, &entry) == 0 else { return }
+    guard let empty = acl_init(0) else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .ENOMEM) }
+    defer { acl_free(UnsafeMutableRawPointer(empty)) }
+
+    if acl_set_link_np(item.path, ACL_TYPE_EXTENDED, empty) != 0 {
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
   }
 
@@ -79,11 +101,15 @@ enum Container {
     let type = info.st_mode & S_IFMT
     let flags = info.st_flags & ~UInt32(UF_IMMUTABLE | UF_APPEND)
 
-    if preserveSystemEntries, type == S_IFLNK, systemLinks.contains(relative) { return }
+    // macOS points each system link out of the container to the folder of the same name; any other target is the previous artifact's.
+    if preserveSystemEntries, type == S_IFLNK, systemLinks.contains(relative),
+       try manager.destinationOfSymbolicLink(atPath: item.path) == "../../../../\(relative)" { return }
 
     if flags != info.st_flags, lchflags(item.path, flags) != 0 {
       throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
+
+    try clearACL(of: item)
 
     if type == S_IFDIR {
       do {
@@ -97,10 +123,12 @@ enum Container {
       if preserveSystemEntries, systemFolders.contains(relative) { return }
     }
 
+    let protectedPreference = preserveSystemEntries && type != S_IFDIR && relative == "Library/Preferences/\(item.lastPathComponent)"
+
+    // With its ACL, flags and the folder's mode reset, only the sandbox can refuse this, for the preference files macOS keeps here.
     do {
       try manager.removeItem(at: item)
-    } catch CocoaError.fileWriteNoPermission where preserveSystemEntries && relative.hasPrefix("Library/Preferences/") && flags == info.st_flags {
-      // macOS protects the preference files it puts here from changes inside the sandbox.
+    } catch CocoaError.fileWriteNoPermission where protectedPreference {
       return
     }
   }
