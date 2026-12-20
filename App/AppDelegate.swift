@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     super.init()
     workspace.authorizeLaunch = ProjectTrust.require
     workspace.hostServers = { [unowned self] session in HostTools.servers(for: session, app: self) }
+    workspace.allowsWithoutAsking = BrowserTools.allowsWithoutAsking
     workspace.appendSystemPrompt = HostTools.prompt
     keepCurrent(workspace) { workspace in workspace.promptSuggestions = GeneralSettings.shared.promptSuggestions }
   }

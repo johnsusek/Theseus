@@ -1,5 +1,6 @@
 import ClaudeEngine
 import ClaudeWorkspace
+import TheseusCore
 
 /// The tools that drive the Viewer's pages, served under the names the Claude desktop app gives its own browser's, which the model
 /// has used before and `ToolPhrases` already words. A tab is a page that is loaded now.
@@ -157,7 +158,15 @@ enum BrowserTools {
     return HostServer(name: serverName, instructions: instructions, tools: Tool.allCases.map { tool in
       let schema = definition(for: tool)
 
-      return hostTool(tool.rawValue, schema.description, schema.properties, optional: schema.optional, for: session) { call, _ in try await toolbox.run(tool.rawValue, call.arguments) }
+      return hostTool(tool.rawValue, schema.description, schema.properties, optional: schema.optional, asksPermission: BrowserFileAccess.tools.contains(tool.rawValue), for: session) { call, _ in try await toolbox.run(tool.rawValue, call.arguments) }
     })
+  }
+
+  /// The tools that can open or upload a local file ask through the CLI, and run without a prompt unless a file is outside the project.
+  static func allowsWithoutAsking(_ session: Session, _ request: PermissionRequest) -> Bool {
+    let prefix = "mcp__\(serverName)__"
+    guard request.toolName.hasPrefix(prefix) else { return false }
+
+    return BrowserFileAccess.outsideFiles(String(request.toolName.dropFirst(prefix.count)), request.input, project: session.workingDirectory).isEmpty
   }
 }

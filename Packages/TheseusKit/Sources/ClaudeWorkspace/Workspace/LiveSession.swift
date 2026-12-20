@@ -52,6 +52,8 @@ public final class LiveSession {
   /// Writes the session's settings and turn end to the workspace's records.
   @ObservationIgnored private let saveRecord: @MainActor (Session) throws -> Void
   @ObservationIgnored var onExit: @MainActor (Session) -> Void = { _ in }
+  /// Answers a host tool's permission request with Allow before it reaches `pendingPermissions`.
+  @ObservationIgnored var allowsWithoutAsking: @MainActor (PermissionRequest) -> Bool = { _ in false }
   /// Takes the account's plan usage, which every session shares.
   @ObservationIgnored private let onPlanUsage: @MainActor (PlanUsage) -> Void
   /// Counts `get_settings` reads, so a reply that a newer read has overtaken is dropped.
@@ -206,7 +208,9 @@ public final class LiveSession {
   }
 
   private func ask(_ request: PermissionRequest) async -> PermissionDecision {
-    await withTaskCancellationHandler {
+    if allowsWithoutAsking(request) { return .allow() }
+
+    return await withTaskCancellationHandler {
       await withCheckedContinuation { continuation in
         answers[request.requestId] = continuation
         pendingPermissions.append(request)
