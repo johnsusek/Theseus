@@ -2,17 +2,19 @@ import ClaudeEngine
 import ClaudeWorkspace
 
 /// A code typed before a colon at the start of a draft, which picks a model for that send, and an effort unless it is the model's
-/// letter alone: `o`, `oh`, `omax`.
+/// letter alone: `o`, `oh`, `omax`. A custom model has its letter alone: `q` for `qwen3-coder`.
 public struct Shortcode: Hashable {
   public var code: String
-  /// A `value` from the current models.
+  /// A `value` from the current models, or a custom model's id.
   public var model: String
   /// Nil for the model's letter alone, which keeps the session's effort.
   public var effort: String?
+  public var customModel: CustomModelRef?
 
   /// Every current model's codes: its name's first letter, then that letter with each effort level's. A level whose letter an
-  /// earlier level took is spelled out, so Max after Medium is `max`. A model whose letter an earlier model took gets none.
-  public static func all(for models: [InitializeInfo.Model]) -> [Shortcode] {
+  /// earlier level took is spelled out, so Max after Medium is `max`. Then each custom model's letter, from its id after any
+  /// publisher (`qwen/qwen3` is `q`). A model whose letter an earlier model took gets none.
+  public static func all(for models: [InitializeInfo.Model], custom: [CustomModelRef] = []) -> [Shortcode] {
     var letters: Set<String> = []
     var codes: [Shortcode] = []
 
@@ -29,16 +31,23 @@ public struct Shortcode: Hashable {
       }
     }
 
+    for ref in custom {
+      let name = ref.modelId.split(separator: "/").last ?? ""
+      guard let letter = name.first?.lowercased(), letters.insert(letter).inserted else { continue }
+
+      codes.append(Shortcode(code: letter, model: ref.modelId, customModel: ref))
+    }
+
     return codes
   }
 
   /// A known `code: ` and its prefix length. A model-only code keeps the session's effort if the model supports it.
-  public static func prefix(of draft: String, among models: [InitializeInfo.Model], keeping effort: String?) -> (shortcode: Shortcode, length: Int)? {
+  public static func prefix(of draft: String, among models: [InitializeInfo.Model], custom: [CustomModelRef] = [], keeping effort: String?) -> (shortcode: Shortcode, length: Int)? {
     guard let colon = draft.firstIndex(of: ":") else { return nil }
 
     let code = draft[..<colon].lowercased()
     let rest = draft[draft.index(after: colon)...]
-    guard rest.first?.isWhitespace == true, var shortcode = all(for: models).first(where: { $0.code == code }) else { return nil }
+    guard rest.first?.isWhitespace == true, var shortcode = all(for: models, custom: custom).first(where: { $0.code == code }) else { return nil }
 
     if shortcode.effort == nil, let effort, models.model(value: shortcode.model)?.supportedEffortLevels?.contains(effort) == true {
       shortcode.effort = effort

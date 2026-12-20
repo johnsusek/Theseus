@@ -113,4 +113,15 @@ struct ShortcodeTests {
 
     #expect(match.shortcode.model == "opus" && match.shortcode.effort == "low")
   }
+
+  @Test func customModelsGetAFreeLetterAfterThePublisher() throws {
+    let server = UUID()
+    let qwen = CustomModelRef(serverId: server, modelId: "qwen/qwen3-coder-30b")
+    let custom = [qwen, CustomModelRef(serverId: server, modelId: "openai/gpt-oss-20b"), CustomModelRef(serverId: server, modelId: "qwen2.5-7b")]
+    let match = try #require(Shortcode.prefix(of: "q: hi", among: models, custom: custom, keeping: "high"))
+
+    #expect(match.shortcode.customModel == qwen && match.shortcode.effort == nil)
+    #expect(Shortcode.all(for: models, custom: custom).filter { $0.customModel != nil }.map(\.code) == ["q", "g"])
+    #expect(Shortcode.prefix(of: "o: hi", among: models, custom: [CustomModelRef(serverId: server, modelId: "olmo-2")], keeping: nil)?.shortcode.model == "opus")
+  }
 }
