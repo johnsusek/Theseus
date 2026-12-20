@@ -2,8 +2,8 @@ import AppKit
 
 /// The jump bar across the top of the conversation: the project, then the conversation on screen.
 final class ConversationJumpBar: JumpBar {
-  var project: NSPopUpButton { segments[0] }
-  var session: NSPopUpButton { segments[1] }
+  var project: JumpBarSegment { segments[0] }
+  var session: JumpBarSegment { segments[1] }
 
   func show(project name: String, icon: NSImage, session title: String) {
     let projectItem = NSMenuItem(title: name, action: nil, keyEquivalent: "")
