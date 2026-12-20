@@ -782,7 +782,10 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   func windowDidBecomeMain(_ notification: Notification) {
     app.saveWindows()
 
-    if !isQuick { app.extensionLoader.windowBecameMain(self) }
+    if !isQuick {
+      app.extensionLoader.windowBecameMain(self)
+      split.container?.restoreExtensionList()
+    }
 
     current?.markReadIfShown()
 

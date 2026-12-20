@@ -55,7 +55,8 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
   let search = SearchSidebar()
   let extensionLists = ExtensionSidebar()
   let commands: SessionListCommands
-  private(set) var kind = UserDefaults.standard.string(forKey: SidebarContainer.kindKey).flatMap(SidebarKind.init(key:)) ?? .sessions
+  private(set) var kind: SidebarKind = .sessions
+  private var savedExtensionList: SidebarKind?
   var refreshTriggers: () -> Void = {}
   /// Setting it after the view loads starts following, since the placeholder read nothing to observe.
   var triggerItems: () -> [TriggerItem] = { [] } {
@@ -91,6 +92,14 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     self.servers = servers
     self.commands = commands
     super.init(nibName: nil, bundle: nil)
+
+    guard let saved = UserDefaults.standard.string(forKey: Self.kindKey).flatMap(SidebarKind.init(key:)) else { return }
+
+    if case .extensionList = saved {
+      savedExtensionList = saved
+    } else {
+      kind = saved
+    }
   }
 
   @available(*, unavailable)
@@ -333,7 +342,19 @@ final class SidebarContainer: NSViewController, NSMenuDelegate {
     focus()
   }
 
+  /// Restores a saved app list after the loader registers the destination window's artifacts.
+  func restoreExtensionList() {
+    guard let saved = savedExtensionList else { return }
+
+    savedExtensionList = nil
+    let available = visibleKinds()
+    kind = available.contains(saved) ? saved : (available.first ?? .sessions)
+
+    if isViewLoaded { showKind() }
+  }
+
   private func select(_ kind: SidebarKind) {
+    savedExtensionList = nil
     self.kind = kind
     UserDefaults.standard.set(kind.key, forKey: Self.kindKey)
     guard isViewLoaded else { return }
