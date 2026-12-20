@@ -135,6 +135,8 @@ public actor SearchIndexer {
   private var revision = 0
   private var pending: (sources: [SearchSource], artifacts: [SearchNamed]?, triggers: [SearchNamed]?)?
   private var isRunning = false
+  /// The last index batch written, which can outlast its call when Core Spotlight stalls.
+  private var lastBatch: Task<Result<Void, any Error>, Never>?
   public let progress: SearchProgress
 
   private let delegate = SearchIndexDelegate()
@@ -438,8 +440,10 @@ public actor SearchIndexer {
   /// Throws what Spotlight refused to take, which the batch's end does not report.
   private func write(_ items: [CSSearchableItem], removing stale: [String], generation: String, call: String) async throws {
     let state = Data(generation.utf8)
-
-    try await spotlight(call) { [index] in
+    // A batch that timed out may still be open, so this one begins only after it ends.
+    let previous = lastBatch
+    let body: @Sendable () async -> Result<Void, any Error> = { [index] in
+      _ = await previous?.value
       var refusal: (any Error)?
       index.beginBatch()
 
@@ -452,10 +456,17 @@ public actor SearchIndexer {
       }
 
       // The batch ends even after a refusal, because the next one cannot begin until it has.
-      try await index.endBatch(withClientState: state)
+      do {
+        try await index.endBatch(withClientState: state)
+      } catch {
+        return .failure(error)
+      }
 
-      if let refusal { throw refusal }
+      return refusal.map { .failure($0) } ?? .success(())
     }
+    let batch = Task { await body() }
+    lastBatch = batch
+    try await spotlight(call) { try await batch.value.get() }
   }
 
   /// Stamps file content independently of indexed titles and project names.
