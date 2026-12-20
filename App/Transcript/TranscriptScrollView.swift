@@ -18,7 +18,7 @@ final class TranscriptScrollView: NSScrollView {
   /// While the view scrolls itself to the end or to a kept place, which is not the reader scrolling.
   private var isPlacing = false
   private var clipSize = NSSize.zero
-  private var documentHeight = 0.0
+  private var clipTop = 0.0
   var onDocumentResize: () -> Void = {}
   var onApproachEdge: () -> Void = {}
   var onJumpToBottom: () -> Void = {}
@@ -38,6 +38,8 @@ final class TranscriptScrollView: NSScrollView {
     documentView = textView
     drawsBackground = false
     hasVerticalScroller = true
+    // A wheel notch moves a scroll view 10 points by default, half a line of the transcript's text. This is a web view's step.
+    verticalLineScroll = 40
     automaticallyAdjustsContentInsets = false
     autoresizingMask = [.width, .height]
     clip.postsBoundsChangedNotifications = true
@@ -268,17 +270,20 @@ final class TranscriptScrollView: NSScrollView {
     if window != nil, isPinned { scrollToBottom() }
   }
 
-  /// A resize of the clip or the text keeps the pin, as does any move while out of the window; any other move of the clip is the reader scrolling, which sets it.
-  /// When TextKit 2 lays out text it had only estimated, the text view grows and AppKit holds the clip at its old point before
-  /// the frame observer can follow the end, which is not the reader scrolling up.
+  /// A resize of the clip keeps the pin, as does a move the view makes itself or any move while out of the window; any other
+  /// move of the clip is the reader scrolling, which sets it. The text view's resizes run inside `placing`, so a change in its
+  /// height is not read here: TextKit 2 changes it on most scrolls through text it had only estimated.
+  /// A move up always leaves the end, however short, or text growing under a slow scroll would pull it back each time.
   @objc private func clipChanged() {
-    if clip.bounds.size != clipSize || textView.frame.height != documentHeight {
+    let movedUp = clip.bounds.minY < clipTop - 0.5
+    clipTop = clip.bounds.minY
+
+    if clip.bounds.size != clipSize {
       clipSize = clip.bounds.size
-      documentHeight = textView.frame.height
 
       if isPinned { scrollToBottom() }
     } else if !isPlacing, window != nil {
-      isPinned = !hasLaterTurns && clip.isAtBottom
+      isPinned = !hasLaterTurns && clip.isAtBottom && !movedUp
 
       if !isPinned && isNearTop || hasLaterTurns && isNearBottom { onApproachEdge() }
     }
