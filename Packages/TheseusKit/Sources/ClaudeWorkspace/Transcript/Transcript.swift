@@ -262,7 +262,8 @@ public struct Transcript: Sendable {
     if let parent, let index = tasks.firstIndex(where: { $0.id == parent }) {
       tasks[index].messages.append(message)
       tasks[index].revision = UUID()
-    } else {
+    } else if parent == nil {
+      // A subagent's message whose Agent call is unknown stays out, so it can't open a turn in the main thread.
       switch message.kind {
       case .systemInit, .assistant, .user:
         if !turnIsOpen { turns.append(Turn(id: turns.count, permissionMode: permissionMode, messageRange: messages.count..<messages.count)) }
