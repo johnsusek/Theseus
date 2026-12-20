@@ -253,17 +253,6 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   }
 }
 
-/// An outline that hands Return to its owner.
-final class ReturnOutlineView: NSOutlineView {
-  var onReturn: () -> Void = {}
-
-  override func keyDown(with event: NSEvent) {
-    guard event.keyCode == 36 || event.keyCode == 76 else { return super.keyDown(with: event) }
-
-    onReturn()
-  }
-}
-
 /// A row: the status mark and the name, with how it ended or its address as the tooltip.
 private final class ServerSidebarCell: NSTableCellView {
   static let identifier = NSUserInterfaceItemIdentifier("ServerSidebarCell")

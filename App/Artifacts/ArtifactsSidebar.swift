@@ -86,7 +86,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     outline.configureSidebar(column: "artifact", for: self, label: String(localized: .sidebarArtifacts))
     outline.backgroundColor = .clear
     outline.rowSizeStyle = .default
-    outline.onOpenSelected = { [unowned self] in openSelected() }
+    outline.onReturn = { [unowned self] in openSelected() }
     outline.menu = NSMenu()
     outline.menu?.delegate = self
     empty.textColor = .secondaryLabelColor
@@ -215,21 +215,13 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
   }
 }
 
-final class ArtifactOutlineView: NSOutlineView {
-  var onOpenSelected: () -> Void = {}
-
-  override func keyDown(with event: NSEvent) {
-    guard event.keyCode == 36 || event.keyCode == 76 else { return super.keyDown(with: event) }
-
-    onOpenSelected()
-  }
-
+final class ArtifactOutlineView: ReturnOutlineView {
   override func mouseDown(with event: NSEvent) {
     let clicked = row(at: convert(event.locationInWindow, from: nil))
     let wasSelected = clicked >= 0 && clicked == selectedRow
     super.mouseDown(with: event)
 
-    if wasSelected && clicked == selectedRow && event.clickCount == 1 { onOpenSelected() }
+    if wasSelected && clicked == selectedRow && event.clickCount == 1 { onReturn() }
   }
 }
 
