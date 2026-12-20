@@ -262,4 +262,26 @@ import Testing
 
     #expect(build.isCurrent)
   }
+
+  @Test func aBuildEndingAfterTheLastObserverLeftIsNotCurrent() async throws {
+    let folder = try folder(["Main.swift": main])
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
+
+    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory))
+    let build = builds.build(for: folder)
+    let observer = NSObject()
+
+    build.observe(observer) {}
+    build.rebuild()
+    #expect(build.isBuilding)
+
+    build.stopObserving(observer)
+    for _ in 0..<600 where build.isBuilding { try await Task.sleep(for: .milliseconds(100)) }
+    build.observe(observer) {}
+    defer { build.stopObserving(observer) }
+
+    #expect(!build.isBuilding)
+    #expect(!build.isCurrent)
+  }
 }
