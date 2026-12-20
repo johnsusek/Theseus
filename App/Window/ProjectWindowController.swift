@@ -2,7 +2,6 @@ import AppKit
 import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
-import WebKit
 
 /// A project window: the session list, one conversation beside it, and that conversation's Viewer at the right.
 /// Picking a session in the list swaps the conversation in place; the ones swapped out keep running, with their drafts and Viewers,
@@ -65,6 +64,15 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
   private var frameName: String { isQuick ? "Quick Conversation" : "Project \(project.path)" }
   var projectName: String { project.lastPathComponent }
   var planMeter: PlanMeter { PlanMeter(app.workspace.planUsage, balance: app.workspace.creditBalance, model: shownModel.id) }
+
+  /// The window the menu bar acts on: the main window's, as NSDocumentController picks it, so a popover's or sheet's key window passes
+  /// to the window under it. An inactive app has no main window, and accessibility clients still open its menus, so the frontmost
+  /// project window answers.
+  static var front: ProjectWindowController? { NSApp.mainWindow?.windowController as? ProjectWindowController ?? frontProject }
+  /// The same, passing over the quick conversation, for commands that act on a project the user opened.
+  static var frontProject: ProjectWindowController? {
+    ([NSApp.mainWindow].compactMap(\.self) + NSApp.orderedWindows).lazy.compactMap { $0.windowController as? ProjectWindowController }.first { !$0.isQuick }
+  }
 
   init(app: AppDelegate, project: URL, isQuick: Bool = false) {
     self.app = app
@@ -346,8 +354,8 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
-  /// The mouse's back and forward buttons, and swipes over the conversation, which the window takes when this returns true. Over a
-  /// web page the buttons go back and forward in it, and over the Viewer they take its Back and Forward.
+  /// The mouse's back and forward buttons, and swipes over the conversation, which the window takes when this returns true. Over the
+  /// Viewer they take its Back and Forward, which go back and forward in a web page first.
   private func navigate(_ event: NSEvent) -> Bool {
     guard event.window === window, let content = window?.contentView, let hit = content.hitTest(event.locationInWindow) else { return false }
 
@@ -363,17 +371,7 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
         return true
       }
 
-      var view: NSView? = hit
-
-      while let candidate = view, !(candidate is WKWebView) { view = candidate.superview }
-
-      if let page = view as? WKWebView {
-        if back { page.goBack() } else { page.goForward() }
-      } else if back {
-        goBack(nil)
-      } else {
-        goForward(nil)
-      }
+      if back { goBack(nil) } else { goForward(nil) }
 
       return true
     case .swipe:

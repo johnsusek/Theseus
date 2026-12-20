@@ -599,7 +599,7 @@ extension ProjectWindowController: NSToolbarItemValidation {
     switch item.action {
     case #selector(goBack(_:)): return canGoBack
     case #selector(goForward(_:)): return canGoForward
-    case #selector(showNextNeedingAttention(_:)): return WindowAttention.shared.status != .none
+    case #selector(showNextNeedingAttention(_:)): return app.attention.status != .none
     default: return true
     }
   }

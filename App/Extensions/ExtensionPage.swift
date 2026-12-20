@@ -46,10 +46,10 @@ final class ExtensionPage: NSObject, ViewerPage, EXHostViewControllerDelegate {
 
     host.delegate = self
     host.placeholderView = NSView()
-    view.onRestart = { [weak loaded, weak loader] in
+    view.onRestart = { [weak self, weak loaded, weak loader] in
       guard let loaded, let loader, loader.approval(of: loaded.folder) == .crashed else { return }
 
-      loader.setEnabled(true, loaded.folder)
+      loader.setEnabled(true, loaded.folder, window: self?.window()?.window)
     }
     view.onApprove = { [weak self] in self?.approve() }
     view.onPresentationChange = { [weak self] in self?.presentationChanged() }

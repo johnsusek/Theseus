@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 import TheseusUI
 
 /// What the prompt's row shows of the conversation's picks. A nil title hides its pull-down.
@@ -122,7 +123,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     usage.setAccessibilityLabel(String(localized: .promptPlanUsage))
     usage.menu = NSMenu()
     usage.menu?.addItem(withTitle: String(localized: .promptThresholdColors), action: #selector(toggleThresholdColors), keyEquivalent: "").target = self
-    NotificationCenter.default.addObserver(self, selector: #selector(thresholdColorsChanged), name: .usageThresholdColorsChanged, object: nil)
+    keepCurrent(self) { $0.showPlan() }
 
     for popUp in [mode, model, effort, transcript] { popUp.menu?.delegate = self }
 
@@ -195,8 +196,6 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   }
 
   @objc private func toggleThresholdColors() { GeneralSettings.shared.usageThresholdColors.toggle() }
-
-  @objc private func thresholdColorsChanged() { showPlan() }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     if menuItem.action == #selector(toggleThresholdColors) { menuItem.state = GeneralSettings.shared.usageThresholdColors ? .on : .off }

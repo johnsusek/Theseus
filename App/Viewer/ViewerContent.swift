@@ -23,6 +23,8 @@ final class ViewerContent: NSView {
   private let placeholder = ViewerPlaceholder()
   private var pages: [LivePage] = []
   private var extensionTabs: [ExtensionPage] = []
+  /// The view `show` left showing, until it is removed.
+  private var shownView: NSView?
   /// The view a swipe slides.
   private var swiping: SwipeSlide?
 
@@ -95,6 +97,8 @@ final class ViewerContent: NSView {
   func remove(_ page: LivePage) {
     pages.removeAll { $0 === page }
     page.webView.removeFromSuperview()
+
+    if shownView === page.webView { shownView = nil }
   }
 
   /// An extension's view starts below the toolbar, so it needs no safe area of its own. It is in the view only while it shows: the
@@ -107,6 +111,8 @@ final class ViewerContent: NSView {
   func remove(_ page: ExtensionPage) {
     extensionTabs.removeAll { $0 === page }
     page.view.removeFromSuperview()
+
+    if shownView === page.view { shownView = nil }
   }
 
   func show(_ showing: Showing) {
@@ -138,11 +144,13 @@ final class ViewerContent: NSView {
     if shown.superview !== self { addSubview(shown, positioned: .below, relativeTo: nil) }
 
     for view in subviews where view.isHidden != (view !== shown) { view.isHidden = view !== shown }
+
+    shownView = shown
   }
 
   /// Starts a swipe of the view showing, over the start page when the swipe goes back to it.
   func beginSwipe(revealing behind: Showing?) {
-    guard let shown = subviews.last(where: { !$0.isHidden }) else { return }
+    guard let shown = shownView else { return }
 
     swiping = SwipeSlide(shown)
     guard case .home(let content, let thumbnails) = behind else { return }

@@ -43,11 +43,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     self.discovery = discovery
     self.pins = pins
     super.init(nibName: nil, bundle: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.pinsChanged, object: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
-
-  @objc private func pinsChanged() { relist() }
 
   private func link(_ artifact: LocalArtifact) -> ItemLink { .artifact(artifact.folder, project: project, title: artifact.manifest.name) }
 
@@ -123,6 +119,13 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
 
       all = found
       libraryArtifacts = foundLibrary
+      relist()
+    }
+    // The pins order the rows, which read their bookmark as the outline makes them, so a change to either relists.
+    keepCurrent(activation) { [weak self] _ in
+      guard let self else { return }
+
+      _ = pins.bookmarks
       relist()
     }
   }

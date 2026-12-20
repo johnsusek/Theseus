@@ -46,7 +46,6 @@ final class PromptField: NSView {
       attachmentStrip.isHidden = newValue.isEmpty
       textBelowStrip.isActive = !newValue.isEmpty
       textAtTop.isActive = newValue.isEmpty
-      fitHeight()
       updateSend()
       onAttachmentsChange(newValue)
     }
@@ -88,13 +87,7 @@ final class PromptField: NSView {
     textView.setAccessibilityPlaceholderValue(text)
   }
 
-  /// One line of text, with the editor's extra line spacing.
-  private static let lineHeight = ceil(PromptEditor.font.ascender - PromptEditor.font.descender + PromptEditor.font.leading) + 4
-  private static let oneLineHeight = 30.0
   private static let padding = 6.0
-  /// The field's height with one line of draft.
-  static let restingHeight = oneLineHeight + padding * 2 + PromptBar.height
-  private lazy var height = heightAnchor.constraint(equalToConstant: Self.restingHeight)
   private lazy var textAtTop = editor.topAnchor.constraint(equalTo: editor.superview!.topAnchor, constant: Self.padding)
   private lazy var textBelowStrip = editor.topAnchor.constraint(equalTo: attachmentStrip.bottomAnchor, constant: Self.stripGap)
   private static let stripGap = 4.0
@@ -123,6 +116,7 @@ final class PromptField: NSView {
     glass.cornerRadius = Self.cornerRadius
     glass.contentView = content
     glass.translatesAutoresizingMaskIntoConstraints = false
+    content.translatesAutoresizingMaskIntoConstraints = false
     addSubview(glass)
 
     for view in [attachmentStrip, editor, bar] {
@@ -130,12 +124,16 @@ final class PromptField: NSView {
       content.addSubview(view)
     }
 
+    // The field's height follows the editor's, which grows with the text, plus the strip, the bar and the padding.
     NSLayoutConstraint.activate([
-      height,
       glass.topAnchor.constraint(equalTo: topAnchor),
       glass.bottomAnchor.constraint(equalTo: bottomAnchor),
       glass.leadingAnchor.constraint(equalTo: leadingAnchor),
       glass.trailingAnchor.constraint(equalTo: trailingAnchor),
+      content.topAnchor.constraint(equalTo: glass.topAnchor),
+      content.bottomAnchor.constraint(equalTo: glass.bottomAnchor),
+      content.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
+      content.trailingAnchor.constraint(equalTo: glass.trailingAnchor),
       textAtTop,
       attachmentStrip.topAnchor.constraint(equalTo: content.topAnchor, constant: Self.padding + 6),
       attachmentStrip.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
@@ -149,8 +147,6 @@ final class PromptField: NSView {
       bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -Self.padding)
     ])
 
-    // The text rewraps when the field's width changes, which changes the height it needs.
-    NotificationCenter.default.addObserver(self, selector: #selector(fitHeight), name: NSView.frameDidChangeNotification, object: editor)
     updateSend()
   }
 
@@ -164,7 +160,6 @@ final class PromptField: NSView {
 
   private func draftChanged() {
     onDraftChange(editor.text)
-    fitHeight()
     updateSend()
   }
 
@@ -241,19 +236,5 @@ final class PromptField: NSView {
 
       attachFiles(panel.urls)
     }
-  }
-
-  @objc private func fitHeight() {
-    let inset = PromptEditor.inset * 2
-    var text = max(editor.contentHeight, Self.oneLineHeight)
-
-    // Once the draft wraps, the field keeps an empty line's room below it.
-    if text > Self.oneLineHeight + 1 { text += Self.lineHeight }
-
-    text = min(text, Self.lineHeight * 8 + inset)
-    let strip = attachments.isEmpty ? 0 : 6 + PromptAttachmentStrip.tileSize + Self.stripGap
-    let wanted = ceil(text) + Self.padding * 2 + PromptBar.height + strip
-
-    if height.constant != wanted { height.constant = wanted }
   }
 }

@@ -16,7 +16,7 @@ struct ArtifactsPane: View {
 
       Table(entries, selection: $selection) {
         TableColumn(String(localized: .extensionColumnOn)) { entry in
-          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed, .unapproved].contains(entry.state) }, set: { loader.setEnabled($0, entry.folder) }))
+          Toggle(String(localized: .extensionColumnOn), isOn: Binding(get: { ![.off, .crashed, .unapproved].contains(entry.state) }, set: { loader.setEnabled($0, entry.folder, window: nil) }))
             .toggleStyle(.checkbox)
             .labelsHidden()
             .disabled(entry.state == .unapproved)

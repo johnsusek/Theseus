@@ -5,36 +5,23 @@ import TheseusCore
 
 /// The attention symbol shared by project windows. It considers only sessions listed in their sidebars.
 @MainActor @Observable
-final class WindowAttention: NSObject {
+final class WindowAttention {
   enum Status { case none, unread, waiting }
 
-  static let shared = WindowAttention()
   private(set) var status = Status.none
-  private var revision = 0
 
-  private override init() {
-    super.init()
-
-    for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.willCloseNotification] {
-      NotificationCenter.default.addObserver(self, selector: #selector(windowsChanged(_:)), name: name, object: nil)
-    }
-
-    keepCurrent(self) { attention in
-      let next = attention.listedStatus()
+  init(app: AppDelegate) {
+    keepCurrent(self) { [unowned app] attention in
+      let next = attention.listedStatus(in: app.windows)
 
       if attention.status != next { attention.status = next }
     }
   }
 
-  @objc private func windowsChanged(_ notification: Notification) { revision += 1 }
-
-  private func listedStatus() -> Status {
-    _ = revision
+  private func listedStatus(in windows: [ProjectWindowController]) -> Status {
     var result = Status.none
 
-    for window in NSApp.orderedWindows {
-      guard let host = window.windowController as? ProjectWindowController else { continue }
-
+    for host in windows {
       for session in host.listedSessions where !session.isArchived {
         if session.activityState == .waiting { return .waiting }
 
@@ -44,6 +31,12 @@ final class WindowAttention: NSObject {
 
     return result
   }
+}
+
+/// The open project windows, observable so what reads them follows windows opening and closing.
+@MainActor @Observable
+final class ProjectWindows {
+  var all: [ProjectWindowController] = []
 }
 
 /// A window's listed sessions, observable so the attention symbol follows each sidebar layout without laying the sidebar out again.

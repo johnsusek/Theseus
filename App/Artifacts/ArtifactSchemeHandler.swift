@@ -7,16 +7,16 @@ import WebKit
 /// artifact while any page listens.
 @MainActor
 final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
-  static let shared = ArtifactSchemeHandler()
-
   nonisolated private static let fileQueue = DispatchQueue(label: "Theseus.ArtifactFiles", qos: .utility, attributes: .concurrent)
+  private let loader: ExtensionLoader
   private var loads: [ObjectIdentifier: Task<Void, Never>] = [:]
   private var streams: [ObjectIdentifier: (folder: String, task: any WKURLSchemeTask)] = [:]
   private var watches: [String: Task<Void, Never>] = [:]
 
+  init(loader: ExtensionLoader) { self.loader = loader }
+
   func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-    guard let url = task.request.url, let host = url.host(), let loader = (NSApp.delegate as? AppDelegate)?.extensionLoader,
-          let access = loader.webArtifactAccess(id: host) else { return send(.status(404), to: task) }
+    guard let url = task.request.url, let host = url.host(), let access = loader.webArtifactAccess(id: host) else { return send(.status(404), to: task) }
 
     let path = url.path(percentEncoded: false).isEmpty ? "/" : url.path(percentEncoded: false)
 

@@ -70,6 +70,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var isReloading = false
   /// The filter text the rows were last built for. Rows a new filter adds or drops appear at once; others animate.
   private var builtQuery = ""
+  /// The bookmarks the cells last showed.
+  private var shownBookmarks: [ItemLink] = []
 
   private var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
   /// The sessions with a row on screen, leaving out closed sections, folders and parents.
@@ -90,15 +92,10 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   init(links: LinkStore) {
     self.links = links
     super.init(nibName: nil, bundle: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(bookmarksChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SessionSidebar is built in code") }
-
-  @objc private func bookmarksChanged() {
-    if isViewLoaded { refreshCells(style: style, size: rowSize) }
-  }
 
   override func loadView() {
     outline.configureSidebar(column: "session", for: self, label: String(localized: SidebarSection.sessionsTitle))
@@ -131,6 +128,15 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.reloadData()
     expand(rows)
     selectCurrent()
+    // Cells read their bookmark as the outline makes them, so a bookmark change refreshes the cells made already. Refreshing reads
+    // the sessions too; comparing the bookmarks keeps a session's change from refreshing the cells again here.
+    keepCurrent(self) { sidebar in
+      let bookmarks = sidebar.links.bookmarks
+      guard bookmarks != sidebar.shownBookmarks else { return }
+
+      sidebar.shownBookmarks = bookmarks
+      sidebar.refreshCells(style: sidebar.style, size: sidebar.rowSize)
+    }
   }
 
   /// Rebuilds rows when the outline or style changes; otherwise it refreshes visible cells in place.
@@ -340,13 +346,15 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let session = renaming
     let folderId = renamingFolder
     let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    let row = outline.row(for: field)
     renaming = nil
     renamingFolder = nil
-    (field.superview as? SidebarCell)?.isRenaming = false
-    (field.superview as? SidebarFolderCell)?.isRenaming = false
 
     // Return or Escape leaves the keyboard in the list; a click elsewhere keeps it where it went.
     if let window = view.window, window.firstResponder === field || (window.firstResponder as? NSText)?.delegate === field { window.makeFirstResponder(outline) }
+
+    // Configuring the row again ends its renaming look; it comes after the keyboard moves, because it can replace the field.
+    if row >= 0 { outline.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integer: 0)) }
 
     if let session, title != session.rowTitle { onRename(session, title) }
 
@@ -476,6 +484,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if let folder = item as? SidebarFolderItem {
       let cell = outlineView.makeView(withIdentifier: SidebarFolderCell.identifier, owner: nil) as? SidebarFolderCell ?? SidebarFolderCell()
       cell.show(folder.folder)
+      cell.isRenaming = renamingFolder == folder.folder.id
       return cell
     }
 
@@ -484,6 +493,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
     cell.onAnswer = { [unowned self] in onAnswer($0, $1) }
     cell.show(session, style: style, size: rowSize, isBookmarked: links.isBookmarked(.conversation(session)))
+    cell.isRenaming = renaming === session
     return cell
   }
 

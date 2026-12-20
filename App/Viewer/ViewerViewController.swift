@@ -71,6 +71,7 @@ final class ViewerViewController: NSViewController, NSMenuItemValidation, @preco
       strip.group = viewer.tabs.group
       refreshToolbar()
     }
+    content.file.onDisplay = { [unowned self] in (parent as? ViewerPanel)?.refreshFileBar() }
     content.file.onOpenLink = { [unowned self] target, source, external in
       openFileLink(target, from: source, external: external)
     }

@@ -99,8 +99,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     rootPath = self.root.path
     notesNode = notes.flatMap { DirectoryEntry.make(from: $0) }.map { FileNode($0, label: String(localized: .filesNotes)) }
     super.init(nibName: nil, bundle: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(refreshPins), name: LinkStore.pinsChanged, object: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(bookmarksChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
 
   @available(*, unavailable)
@@ -168,8 +166,13 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
     isActive = true
     watch(rootPath)
-    refreshPins()
+    keepCurrent(self) { $0.refreshPins() }
     expandNotes()
+    // Cells read their bookmark as the outline makes them, so reading the bookmarks here follows them for the cells made already.
+    keepCurrent(self) { sidebar in
+      _ = sidebar.pins.bookmarks
+      sidebar.refreshCells()
+    }
   }
 
   // MARK: Pins
@@ -185,7 +188,7 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   private var rootItem: AnyObject? { shownPins.isEmpty ? nil : filesHeader }
 
   /// Lists the project's pinned files and folders anew when they changed, keeping each row's object.
-  @objc private func refreshPins() {
+  private func refreshPins() {
     guard isActive else { return }
 
     let urls = pins.pins(in: root).filter { $0.kind == .file }.map { URL(filePath: $0.key) }
@@ -560,8 +563,6 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       expandShown(in: folder.path)
     }
   }
-
-  @objc private func bookmarksChanged() { refreshCells() }
 
   private func refreshCells() {
     guard isViewLoaded else { return }

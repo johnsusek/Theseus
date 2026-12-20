@@ -13,6 +13,7 @@ struct ModelsPane: View {
   @State private var savedKey = ""
   @State private var models: [ServerModel]?
   @State private var fetchFailure: String?
+  @State private var failure: ModelsFailure?
 
   var body: some View {
     HStack(alignment: .top, spacing: 16) {
@@ -49,6 +50,10 @@ struct ModelsPane: View {
     .onChange(of: selection) { select() }
     .onChange(of: apiKey) { saveKey() }
     .task(id: FetchKey(server: servers.first { $0.id == selection }, apiKey: apiKey)) { await fetch() }
+    .alert(failure?.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+    } message: {
+      Text(failure?.message ?? "")
+    }
   }
 
   private func detail(_ index: Int) -> some View {
@@ -106,7 +111,7 @@ struct ModelsPane: View {
     do {
       servers = try store.servers()
     } catch {
-      showError(error, as: String(localized: .modelsLoadFailed), on: NSApp.keyWindow)
+      failure = ModelsFailure(.modelsLoadFailed, error)
     }
 
     selection = selection ?? servers.first?.id
@@ -126,7 +131,7 @@ struct ModelsPane: View {
       savedKey = apiKey
       models = try store.cachedModels(of: selection)
     } catch {
-      showError(error, as: String(localized: .modelsLoadFailed), on: NSApp.keyWindow)
+      failure = ModelsFailure(.modelsLoadFailed, error)
     }
   }
 
@@ -145,7 +150,7 @@ struct ModelsPane: View {
     do {
       try store.remove(removed.id)
     } catch {
-      showError(error, as: String(localized: .modelsSaveFailed), on: NSApp.keyWindow)
+      failure = ModelsFailure(.modelsSaveFailed, error)
     }
 
     selection = servers.indices.contains(index) ? servers[index].id : servers.last?.id
@@ -155,7 +160,7 @@ struct ModelsPane: View {
     do {
       try store.save(servers)
     } catch {
-      showError(error, as: String(localized: .modelsSaveFailed), on: NSApp.keyWindow)
+      failure = ModelsFailure(.modelsSaveFailed, error)
     }
   }
 
@@ -166,7 +171,7 @@ struct ModelsPane: View {
       try ModelServerStore.setAPIKey(apiKey, for: selection)
       savedKey = apiKey
     } catch {
-      showError(error, as: String(localized: .modelsSaveFailed), on: NSApp.keyWindow)
+      failure = ModelsFailure(.modelsSaveFailed, error)
     }
   }
 
@@ -188,6 +193,17 @@ struct ModelsPane: View {
 
       fetchFailure = CustomModelMenu.failureText(error, server: server)
     }
+  }
+}
+
+/// A load or save that failed, which the pane shows in an alert on its window.
+private struct ModelsFailure {
+  let title: String
+  let message: String
+
+  init(_ title: LocalizedStringResource, _ error: any Error) {
+    self.title = String(localized: title)
+    message = error.localizedDescription
   }
 }
 

@@ -281,14 +281,7 @@ final class WindowServers: NSObject, NSMenuItemValidation, NSMenuDelegate {
 /// Fills the menu bar's Servers menu from the project window in front, when the menu opens and when a key press may be one of its shortcuts.
 @MainActor
 final class ServersMenuDelegate: NSObject, NSMenuDelegate {
-  /// With a sheet open the key window is its own, and the project window is the main one.
-  private var servers: WindowServers? {
-    let front = [NSApp.keyWindow, NSApp.mainWindow].compactMap(\.self)
+  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = ProjectWindowController.front?.servers.menuItems() ?? [WindowServers.placeholder] }
 
-    return (front.isEmpty ? NSApp.orderedWindows : front).lazy.compactMap { ($0.windowController as? ProjectWindowController)?.servers }.first
-  }
-
-  func menuNeedsUpdate(_ menu: NSMenu) { menu.items = servers?.menuItems() ?? [WindowServers.placeholder] }
-
-  func menuWillOpen(_ menu: NSMenu) { servers?.seeFailures() }
+  func menuWillOpen(_ menu: NSMenu) { ProjectWindowController.front?.servers.seeFailures() }
 }

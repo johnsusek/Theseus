@@ -15,7 +15,7 @@ final class SessionMenuDelegate: NSObject, NSMenuDelegate {
   private let submenus = SessionSubmenuDelegate()
 
   func menuNeedsUpdate(_ menu: NSMenu) {
-    let conversation = frontConversation()
+    let conversation = ProjectWindowController.front?.current
 
     for item in menu.items {
       guard let submenu = item.submenu, let kind = SessionMenu(rawValue: item.tag) else { continue }
@@ -31,11 +31,11 @@ final class SessionSubmenuDelegate: NSObject, NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
     guard let kind = kind(of: menu) else { return }
 
-    menu.items = frontConversation()?.menuItems(kind) ?? []
+    menu.items = ProjectWindowController.front?.current?.menuItems(kind) ?? []
   }
 
   func menuWillOpen(_ menu: NSMenu) {
-    guard kind(of: menu) == .model, let conversation = frontConversation() else { return }
+    guard kind(of: menu) == .model, let conversation = ProjectWindowController.front?.current else { return }
 
     CustomModelMenu.opened(menu, for: conversation)
   }
@@ -54,8 +54,7 @@ final class ViewMenuDelegate: NSObject, NSMenuDelegate {
       menu.removeItem(item)
     }
 
-    let host = [NSApp.keyWindow, NSApp.mainWindow].lazy.compactMap { $0?.windowController as? ProjectWindowController }.first
-    guard let host, let lists = host.split.container?.visibleExtensionLists,
+    guard let host = ProjectWindowController.front, let lists = host.split.container?.visibleExtensionLists,
           let anchor = menu.items.firstIndex(where: { $0.action == #selector(ProjectSplitController.showSidebarKind(_:)) && $0.tag == SidebarKind.skills.tag }) else { return }
 
     for (index, list) in lists.enumerated() {
@@ -75,15 +74,6 @@ extension ProjectWindowController {
 
     split.showSidebar(.extensionList(address))
   }
-}
-
-/// The conversation the menu bar acts on. With a popover open the key window is the popover's, and the conversation is the main window.
-/// An inactive app has neither, and accessibility clients still open its menus, so the frontmost conversation answers.
-@MainActor
-func frontConversation() -> ConversationController? {
-  let front = [NSApp.keyWindow, NSApp.mainWindow].compactMap(\.self)
-  let windows = front.isEmpty ? NSApp.orderedWindows : front
-  return windows.lazy.compactMap { ($0.windowController as? ProjectWindowController)?.current }.first
 }
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
@@ -402,26 +392,6 @@ extension AppDelegate: NSMenuItemValidation {
     if menuItem.action == #selector(resetImageSize(_:)) { return TranscriptSettings.shared.imageSize != TranscriptSettings.defaultImageSize }
 
     return true
-  }
-}
-
-extension AppDelegate {
-  /// Copies the menu bar's shortcut for each command onto every other menu as it opens, so context menus show them as Finder's do.
-  @objc func showMenuBarShortcuts(_ notification: Notification) {
-    guard let menu = notification.object as? NSMenu else { return }
-
-    var root = menu
-
-    while let parent = root.supermenu { root = parent }
-
-    if root === NSApp.mainMenu { return }
-
-    for entry in menu.items where entry.keyEquivalent.isEmpty {
-      guard let action = entry.action, let source = menuBarItem(sending: action, tag: entry.tag) else { continue }
-
-      entry.keyEquivalent = source.keyEquivalent
-      entry.keyEquivalentModifierMask = source.keyEquivalentModifierMask
-    }
   }
 }
 

@@ -69,6 +69,8 @@ package final class ViewerFileView: NSView {
   private var url: URL?
   package var onChange: (URL) -> Void = { _ in }
   package var onDraftChange: () -> Void = {}
+  /// Called when a different view shows, such as the other Markdown editor or an editor for a file that appeared on disk.
+  package var onDisplay: () -> Void = {}
   package var onOpenLink: (String, URL, Bool) -> Void = { _, _, _ in }
   package var menuItems: () -> [NSMenuItem] = { [] }
   /// Off, every file shows read-only, as files the user cannot write do.
@@ -450,6 +452,7 @@ package final class ViewerFileView: NSView {
     shown = view
     addSubview(view, positioned: .below, relativeTo: conflict)
     needsLayout = true
+    onDisplay()
   }
 
   private func updateConflict() {

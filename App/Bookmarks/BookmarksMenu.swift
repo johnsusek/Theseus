@@ -15,8 +15,7 @@ final class BookmarksMenuDelegate: NSObject, NSMenuDelegate {
     let commands = Array(menu.items.prefix(Self.commandCount))
     let located = app.linkStore.locatedBookmarks()
     let paths = Dictionary(located.map { ($0.link.id, $0.path) }) { first, _ in first }
-    let front = NSApp.orderedWindows.lazy.compactMap { $0.windowController as? ProjectWindowController }.first { !$0.isQuick }?.project.path
-    let sections = bookmarkSections(located.map(\.link), front: front)
+    let sections = bookmarkSections(located.map(\.link), front: ProjectWindowController.frontProject?.project.path)
 
     commands.last?.isHidden = sections.isEmpty
     menu.items = commands + sections.flatMap { section in

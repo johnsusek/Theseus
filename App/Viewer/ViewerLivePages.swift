@@ -105,11 +105,18 @@ final class ViewerLivePages {
       let kept = page.opensForUser && viewer.keep(page)
       metadataChanged = remembered || kept
 
+      // Waits for the page's fonts and, when it can be seen, two frames, so the thumbnail shows the page painted. WebKit runs no
+      // animation frames for a hidden tab or an occluded window, so those wait only for fonts; the snapshot draws them itself. A page
+      // that never settles gives up after 2 s in its own timer, since WebKit can't cancel a script call.
+      let webView = page.webView
+      let isVisible = webView.window?.occlusionState.contains(.visible) == true && !webView.isHiddenOrHasHiddenAncestor
+      let settled = "await Promise.race([Promise.all([document.fonts.ready, frames ? new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))) : null]), new Promise(done => setTimeout(done, 2000))])"
+
       Task { [weak self] in
         do {
-          try await Task.sleep(for: .milliseconds(600))
+          _ = try await webView.callAsyncJavaScript(settled, arguments: ["frames": isVisible], in: nil, contentWorld: LivePage.world)
         } catch {
-          return
+          log.error("Could not wait for \(webView.url?.absoluteString ?? "a page", privacy: .public) to paint: \(error.localizedDescription, privacy: .public)")
         }
 
         guard let self, pages.contains(page), !page.webView.isLoading, let image = await page.snapshot() else { return }

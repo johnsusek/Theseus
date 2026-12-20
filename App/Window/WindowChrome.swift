@@ -247,7 +247,7 @@ final class WindowChrome: NSObject, NSToolbarDelegate, NSMenuDelegate {
     item.toolTip = withShortcut(title, #selector(ProjectWindowController.showNextNeedingAttention(_:)))
     item.target = host
     item.action = #selector(ProjectWindowController.showNextNeedingAttention(_:))
-    let attention = WindowAttention.shared
+    let attention = host.app.attention
     keepCurrent(item) { item in
       let status = attention.status
 

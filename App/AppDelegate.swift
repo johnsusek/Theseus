@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private(set) lazy var requestNotifications = RequestNotifications(workspace: workspace)
   let localArtifacts = LocalArtifacts()
   private(set) lazy var extensionLoader = ExtensionLoader(localArtifacts: localArtifacts)
+  private(set) lazy var artifactScheme = ArtifactSchemeHandler(loader: extensionLoader)
   private lazy var appLinks = AppLinks(app: self)
   let triggers = Triggers()
   private var projectFiles: [String: ProjectFiles] = [:]
@@ -27,8 +28,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   #endif
   private(set) lazy var search = Search(app: self)
   private(set) lazy var attachedPaths = AttachedPaths(directory: workspace.recordsURL.deletingLastPathComponent())
-  private(set) var windows: [ProjectWindowController] = [] {
-    didSet {
+  private(set) lazy var attention = WindowAttention(app: self)
+  private let projectWindows = ProjectWindows()
+  /// The open project windows, observable through `keepCurrent`.
+  private(set) var windows: [ProjectWindowController] {
+    get { projectWindows.all }
+    set {
+      projectWindows.all = newValue
       saveWindows()
       let open = Set(openProjects.map { $0.standardizedFileURL.path })
 
@@ -84,7 +90,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     NSWindow.allowsAutomaticWindowTabbing = false
     bookmarkMenus.app = self
     NSApp.mainMenu = makeMainMenu(updater: updater, recentMenus: self, sessionMenus: sessionMenus, viewMenus: viewMenus, serverMenus: serverMenus, bookmarkMenus: bookmarkMenus)
-    NotificationCenter.default.addObserver(self, selector: #selector(showMenuBarShortcuts(_:)), name: NSMenu.didBeginTrackingNotification, object: nil)
     // The delegate must be set before launch finishes, or a notification click that launched the app is dropped. Creating the
     // center checks the app's signature on the main thread, which Security flags, but a later set would lose that click.
     UNUserNotificationCenter.current().delegate = self

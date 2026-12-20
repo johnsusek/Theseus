@@ -14,7 +14,6 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
   init(app: AppDelegate) {
     self.app = app
     super.init(nibName: nil, bundle: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(reload), name: LinkStore.bookmarksChanged, object: nil)
   }
 
   @available(*, unavailable)
@@ -70,14 +69,16 @@ final class BookmarksPane: NSViewController, NSTableViewDataSource, NSTableViewD
     ])
     view = content
     preferredContentSize = content.fittingSize
+    keepCurrent(self) { $0.reload() }
   }
 
+  /// Locating finds bookmarked files moved while the tab was hidden, which no observation reports.
   override func viewWillAppear() {
     super.viewWillAppear()
     reload()
   }
 
-  @objc private func reload() {
+  private func reload() {
     rows = app.linkStore.locatedBookmarks()
     table.reloadData()
     remove.isEnabled = !table.selectedRowIndexes.isEmpty
