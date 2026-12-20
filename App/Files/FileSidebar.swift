@@ -213,12 +213,24 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
   }
   func node(forPath path: String) -> FileNode? { listings[(path as NSString).deletingLastPathComponent]?.first { $0.path == path } }
 
-  /// Lists `path` now and again on every change to it, until the folder goes away.
+  /// Lists `path` now and again on every change to it, until the folder goes away or closes. A folder only a filter opened lists once,
+  /// because a filter can open hundreds and FSEvents allows 512 streams per process.
   private func watch(_ path: String) {
     watchedPaths.insert(path)
     guard watchers[path] == nil else { return }
 
     let folder = URL(filePath: path, directoryHint: .isDirectory)
+
+    if isFiltered, path != rootPath, !expanded.contains(path) {
+      Task { [weak self] in
+        let entries = await Task.detached { DirectoryEntry.enumerate(directory: folder, order: ListingOrder(), showsHiddenFiles: true) }.value
+        guard let self, watchedPaths.contains(path) else { return }
+
+        apply(entries, to: path)
+      }
+      return
+    }
+
     log.debug("Files list watches \(path, privacy: .public), \(FolderWatcher.openStreams.withLock { $0 }) folder streams open")
     watchers[path] = Task { [weak self] in
       guard !Task.isCancelled else { return }
@@ -438,6 +450,26 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
     restoreSelection(selection)
     isReloading = false
+    unwatchClosed()
+  }
+
+  /// Stops watching the folders the tree no longer shows open, or that only a filter opened. A folder that opens again watches anew.
+  private func unwatchClosed() {
+    let remembered = expanded
+
+    for path in watchers.keys where path != rootPath {
+      let isOpen = node(forPath: path).map { outline.row(forItem: $0) >= 0 && outline.isItemExpanded($0) } == true
+
+      if !isOpen || (isFiltered && !remembered.contains(path)) { watchers.removeValue(forKey: path)?.cancel() }
+    }
+  }
+
+  /// Watches the folders under `path` that stayed open while a folder holding them was closed.
+  private func watchOpen(in path: String) {
+    for folder in listings[path] ?? [] where folder.isFolder && outline.isItemExpanded(folder) {
+      watch(folder.path)
+      watchOpen(in: folder.path)
+    }
   }
 
   private func restoreSelection(_ nodes: [FileNode]) {
@@ -539,14 +571,17 @@ final class FileSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     // A folder whose watch failed tries again each time it opens.
     if unwatched.remove(node.path) != nil { refreshCells() }
 
-    watch(node.path)
-    guard !isFiltered, !isReloading else { return }
+    if !isFiltered, !isReloading { expanded.insert(node.path) }
 
-    expanded.insert(node.path)
+    watch(node.path)
+    watchOpen(in: node.path)
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
-    guard let node = notification.userInfo?["NSObject"] as? FileNode, !isFiltered, !isReloading else { return }
+    guard let node = notification.userInfo?["NSObject"] as? FileNode, !isReloading else { return }
+
+    unwatchClosed()
+    guard !isFiltered else { return }
 
     expanded.remove(node.path)
   }
