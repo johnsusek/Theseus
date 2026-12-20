@@ -130,7 +130,7 @@ enum HostTools {
           return "- SidebarList \"\(list.title)\"\(page.map { ", open as tab \($0.id)" } ?? ", not shown yet")"
         }
         let lines = tabLines + listLines
-        let failed = errors.isEmpty ? "" : "The newest build failed, so the build before it runs:\n\(LoadedExtension.text(errors))\n\n"
+        let failed = errors.isEmpty ? "" : "The newest build failed, and the user sees these errors in place of the view, with the build before it still running under them:\n\(LoadedExtension.text(errors))\n\n"
 
         return HostToolResult("\(failed)Showing \(loaded.name) from \(loaded.folder.path).\n" + (lines.isEmpty ? "It declares no tab or list." : "It declares:\n" + lines.joined(separator: "\n")))
       },

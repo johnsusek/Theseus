@@ -17,7 +17,7 @@ extension ExtensionPage {
   private static let interactive: Set = ["Button", "PopUpButton", "MenuButton", "CheckBox", "RadioButton", "Slider", "TextField", "TextArea", "ComboBox", "Incrementor", "Link", "DisclosureTriangle", "ColorWell", "MenuItem"]
 
   /// Runs one tool, first waiting for a build an edit just started. When that build failed the tool still runs on the build before,
-  /// and its reply starts with the compiler's errors.
+  /// which the user cannot see under the errors, and its reply starts with the compiler's errors and says so.
   func run(_ tool: BrowserTools.Tool, _ input: JSONValue) async throws -> HostToolResult {
     // A shared app's views are written by someone else, so what they show never reaches Claude as page text or pictures.
     guard !loader.isShared(loaded.folder) else { throw ToolFailure("Claude's page tools are unavailable for app \(loaded.id).") }
@@ -25,7 +25,7 @@ extension ExtensionPage {
     return try await loader.withSettled(loaded) { errors in
       var result = try await perform(tool, input)
 
-      if !errors.isEmpty { result.text = "The newest build failed, so the tab still runs the build before it:\n\(LoadedExtension.text(errors))\n\n\(result.text)" }
+      if !errors.isEmpty { result.text = "The newest build failed, and the user sees these errors in place of the view:\n\(LoadedExtension.text(errors))\n\nThe build before it still runs under them, and this is from it:\n\(result.text)" }
 
       return result
     }
