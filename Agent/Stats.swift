@@ -19,8 +19,8 @@ actor Stats {
       log.error("Stats: \(folder.path, privacy: .public) not created: \(error.localizedDescription, privacy: .public)")
     }
 
-    watch = FolderWatch([folder.path], latency: 2) { [weak self] paths in
-      guard paths.contains(where: { $0.hasSuffix(UsageHistory.file.lastPathComponent) }) else { return }
+    watch = FolderWatch([folder.path], latency: 2) { [weak self] changes in
+      guard changes.contains(where: { $0.path.hasSuffix(UsageHistory.file.lastPathComponent) }) else { return }
 
       Task { await self?.refresh() }
     }

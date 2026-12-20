@@ -1,3 +1,4 @@
+import CoreServices
 import Foundation
 import IOKit.pwr_mgt
 import os
@@ -21,6 +22,8 @@ actor Agent {
     let watch: FolderWatch
     var pending: Set<String> = []
     var settling = false
+    /// The last event of the trigger's latest run, so the run's own writes, delivered after it ends, don't start another.
+    var ranThrough: FSEventStreamEventId = 0
   }
 
   private var fileWatches: [String: FileWatch] = [:]
@@ -201,9 +204,12 @@ actor Agent {
     }
   }
 
-  /// Collects a burst of changes for two seconds into one run, which waits for a run in progress to end.
-  private func changed(_ path: String, watch id: UUID, _ paths: [String]) async {
-    guard fileWatches[path]?.id == id else { return }
+  /// Collects a burst of changes for two seconds into one run. Changes made while the trigger runs count as its own and are dropped.
+  private func changed(_ path: String, watch id: UUID, _ changes: [FolderWatch.Change]) async {
+    guard let watch = fileWatches[path], watch.id == id, !running.contains(path) else { return }
+
+    let paths = changes.filter { $0.id > watch.ranThrough }.map(\.path)
+    guard !paths.isEmpty else { return }
 
     fileWatches[path]?.pending.formUnion(paths)
     guard fileWatches[path]?.settling == false else { return }
@@ -259,6 +265,8 @@ actor Agent {
       if !record(finished, for: file.path) { unfinishedLogs[file.path] = finished }
 
       running.remove(file.path)
+      fileWatches[file.path]?.pending = []
+      fileWatches[file.path]?.ranThrough = FSEventsGetCurrentEventId()
       await notify(file, finished)
       await tick()
     }
