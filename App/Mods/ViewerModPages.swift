@@ -2,15 +2,14 @@ import AppKit
 import ClaudeWorkspace
 import TheseusCore
 
-/// The mod pane tabs of a Viewer. It follows the conversation's mod surface: a pane the mods show opens its tab, and a pane that
-/// leaves the roster closes its tab.
+/// The mod pane tabs of a Viewer, whose pages its page cache keeps. It follows the conversation's mod surface: a pane the mods show
+/// opens its tab, and a pane that leaves the roster closes its tab, loaded or cold.
 @MainActor
-final class ViewerModPages {
+final class ViewerModPages: ViewerPageFactory {
   @MainActor private final class Observation {}
 
+  let kinds: [ViewerItem.Kind] = [.mod]
   private unowned let viewer: Viewer
-  private var pages: [String: ModPanePage] = [:]
-  private var pageCount = 0
   private var surface: ModSurface?
   private var observation: Observation?
   /// The pane last shown by the mods, so the roster selects a tab only when that changes.
@@ -19,8 +18,6 @@ final class ViewerModPages {
   private var known: Set<String> = []
 
   init(viewer: Viewer) { self.viewer = viewer }
-
-  func page(for itemId: String) -> ModPanePage? { pages[itemId] }
 
   func contains(_ address: ModAddress) -> Bool { surface?.pane(address.pane)?.plugin == address.plugin }
 
@@ -53,7 +50,7 @@ final class ViewerModPages {
       lastShown = nil
       known = []
 
-      for page in pages.values { page.follow(surface) }
+      for page in viewer.pages.loaded.compactMap({ $0 as? ModPanePage }) { page.follow(surface) }
     }
 
     guard let surface, hasRoster else { return }
@@ -76,31 +73,25 @@ final class ViewerModPages {
     if tab == nil || tab != viewer.selectedId { viewer.show(pane, selecting: true) }
   }
 
-  /// Makes the pane's page when its tab has none, and tells the mods it shows.
-  func activate(_ item: ViewerItem, address: ModAddress) {
-    if pages[item.id] == nil {
-      viewer.prepareToShowPage()
-      pageCount += 1
-      let page = ModPanePage(id: "mod-\(pageCount)", itemId: item.id, address: address)
+  /// Mounts the pane again for a tab with no page.
+  func open(_ item: ViewerItem) {
+    guard let address = ModAddress(item.address) else { return }
 
-      page.follow(surface)
-      pages[item.id] = page
-      viewer.viewController.add(page)
-    }
+    let page = ModPanePage(id: "mod-\(viewer.pages.nextId(for: self))", itemId: item.id, address: address)
 
-    if contains(address), address.pane != lastShown { surface?.show(address.pane) }
+    page.follow(surface)
+    viewer.pages.open(page, by: self)
+  }
+
+  /// Tells the mods the pane shows.
+  func presented(_ item: ViewerItem) {
+    guard let address = ModAddress(item.address), contains(address), address.pane != lastShown else { return }
+
+    surface?.show(address.pane)
   }
 
   /// The user closed a pane's tab, so the pane closes too, unless the mods already closed it.
   func closePane(_ address: ModAddress) {
     if contains(address) { surface?.close(address.pane) }
-  }
-
-  func close(for id: String? = nil) {
-    for (itemId, page) in pages where id == nil || itemId == id {
-      page.stop()
-      viewer.viewController.remove(page)
-      pages[itemId] = nil
-    }
   }
 }

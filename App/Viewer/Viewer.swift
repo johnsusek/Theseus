@@ -16,6 +16,7 @@ final class Viewer: NSObject {
   var tabs = ViewerTabs()
   private var homeObservation: HomeObservation?
   private var itemHistory = ViewerItemHistory()
+  private(set) lazy var pages = ViewerPageCache(viewer: self)
   private(set) lazy var livePages = ViewerLivePages(viewer: self)
   private(set) lazy var extensionPages = ViewerExtensionPages(viewer: self)
   private(set) lazy var modPages = ViewerModPages(viewer: self)
@@ -50,16 +51,11 @@ final class Viewer: NSObject {
   var selectedId: String? { tabs.isHomeSelected ? nil : tabs.selection }
   var selected: ViewerItem? { selectedId.flatMap(item) }
   /// The selected tab's page, while it is loaded.
-  var shown: (any ViewerTabPage)? {
-    let pages: [(any ViewerTabPage)?] = [shownPage, shownExtension, shownMod]
-    return pages.compactMap(\.self).first
-  }
+  var shown: (any ViewerTabPage)? { selectedId.flatMap(pages.mostRecent(for:)) }
   /// The selected tab's live page, which the tools call the tab in front.
-  var shownPage: LivePage? { selectedId.flatMap(livePages.mostRecent(for:)) }
-  /// The selected tab's extension page, while it is loaded.
-  var shownExtension: ExtensionPage? { selectedId.flatMap(extensionPages.page(for:)) }
-  /// The selected tab's mod pane.
-  var shownMod: ModPanePage? { selectedId.flatMap(modPages.page(for:)) }
+  var shownPage: LivePage? { shown as? LivePage }
+  var shownExtension: ExtensionPage? { shown as? ExtensionPage }
+  var shownMod: ModPanePage? { shown as? ModPanePage }
   /// The open tabs of mod panes, with their addresses.
   var modTabs: [(id: String, address: ModAddress)] { tabs.group.items.compactMap { tab in item(tab.id).flatMap { ModAddress($0.address) }.map { (tab.id, $0) } } }
   var folder: URL { conversation.folder }
@@ -311,7 +307,7 @@ final class Viewer: NSObject {
     if !homeIsStale { refreshHome() }
   }
 
-  /// Each live page holds a web process, so five minutes off screen cools every page and extension tab no running turn drives.
+  /// Each live page holds a web process, so five minutes off screen cools every page no running turn drives.
   func suspend() {
     followedRevision = nil
     cooling?.cancel()
@@ -322,8 +318,7 @@ final class Viewer: NSObject {
         return
       }
 
-      self?.livePages.coolSpares(all: true)
-      self?.extensionPages.coolSpares(all: true)
+      self?.pages.coolSpares(all: true)
     }
   }
 
@@ -445,19 +440,13 @@ final class Viewer: NSObject {
 
     if tabs.contains(id) { tabs.group.select(id) } else { tabs.open(tabItem(id)) }
 
-    switch item.kind {
-    case .web, .webArtifact: livePages.activate(item)
-    case .native: if let address = MountAddress(item.address) { extensionPages.activate(item, address: address) }
-    case .mod: if let address = ModAddress(item.address) { modPages.activate(item, address: address) }
-    case .file: break
-    }
+    pages.activate(item)
 
     let file = item.kind == .file ? URL(filePath: item.address) : URL(string: item.address).flatMap { $0.isFileURL ? $0 : nil }
 
     if let file, conversation.isShown { conversation.host.files?.reveal(file) }
 
-    livePages.coolSpares()
-    extensionPages.coolSpares()
+    pages.coolSpares()
     refresh()
   }
 
@@ -558,9 +547,7 @@ final class Viewer: NSObject {
 
     if closingPane, let address = item(id).flatMap({ ModAddress($0.address) }) { modPages.closePane(address) }
 
-    livePages.close(for: id)
-    extensionPages.close(for: id)
-    modPages.close(for: id)
+    pages.close(for: id)
   }
 
   func supportsReload(_ item: ViewerItem) -> Bool {
@@ -575,11 +562,9 @@ final class Viewer: NSObject {
     guard let item = item(id), supportsReload(item) else { return }
 
     // A native artifact builds again also while its tab is cold.
-    if item.kind == .native, extensionPages.page(for: id) == nil { present(id) }
+    if item.kind == .native, pages.mostRecent(for: id) == nil { present(id) }
 
-    let pages: [(any ViewerTabPage)?] = [extensionPages.page(for: id), modPages.page(for: id), livePages.mostRecent(for: id)]
-
-    if let page = pages.compactMap(\.self).first { return page.reload() }
+    if let page = pages.mostRecent(for: id) { return page.reload() }
 
     guard id == selectedId, item.kind != .native else { return }
     guard let url = item.fileURL else { return present(id) }
@@ -612,9 +597,7 @@ final class Viewer: NSObject {
 
   func closeTab(_ id: String) {
     guard tabs.contains(id) else {
-      livePages.close(for: id)
-      extensionPages.close(for: id)
-      modPages.close(for: id)
+      pages.close(for: id)
       return update()
     }
 
@@ -749,11 +732,8 @@ final class Viewer: NSObject {
 
   // MARK: Live pages
 
-  /// A turn's end frees the pages and extension tabs its tools used.
-  func finishDriving() {
-    livePages.finishDriving()
-    extensionPages.finishDriving()
-  }
+  /// A turn's end frees the pages its tools used.
+  func finishDriving() { pages.finishDriving() }
 
   /// Opens an extension's tab, titled with the tab's title, and brings the Viewer on screen.
   func show(_ address: MountAddress, title: String) {
@@ -809,7 +789,7 @@ final class Viewer: NSObject {
 
   /// Selects a live page's tab, opening one for it, and shows the page.
   func bring(_ page: LivePage) {
-    livePages.use(page)
+    pages.use(page)
 
     if item(page.itemId) == nil { itemHistory.setPlace(ViewerEntry(id: page.itemId, address: page.isBlank ? "" : page.url?.absoluteString ?? "", title: page.title)) }
 
@@ -817,20 +797,12 @@ final class Viewer: NSObject {
   }
 
   /// A tool is using the page, which keeps it live until the turn ends. A page in the background marks its tab.
-  func drive(_ page: LivePage) {
-    livePages.drive(page)
-    markDriven(page.itemId, isShown: page === shownPage)
-  }
+  func drive(_ page: any ViewerTabPage) {
+    pages.drive(page)
 
-  func drive(_ page: ExtensionPage) {
-    extensionPages.drive(page)
-    markDriven(page.itemId, isShown: page === shownExtension)
-  }
+    guard page !== shown, tabs.group.items.contains(where: { $0.id == page.itemId && !$0.hasActivity }) else { return }
 
-  private func markDriven(_ itemId: String, isShown: Bool) {
-    guard !isShown, tabs.group.items.contains(where: { $0.id == itemId && !$0.hasActivity }) else { return }
-
-    tabs.group.setActivity(true, for: itemId)
+    tabs.group.setActivity(true, for: page.itemId)
     refresh()
   }
 
@@ -861,10 +833,10 @@ final class Viewer: NSObject {
 
   /// Closes a live page, as a tool or the page itself asks. Pages on one site share a tab, which closes only with the last of them.
   func close(_ page: LivePage) {
-    guard livePages.loaded.contains(where: { $0 !== page && $0.itemId == page.itemId }) else { return closeTab(page.itemId) }
+    guard pages.loaded.contains(where: { $0 !== page && $0.itemId == page.itemId }) else { return closeTab(page.itemId) }
 
-    let wasShown = page === shownPage
-    livePages.close(page)
+    let wasShown = page === shown
+    pages.close(page)
 
     if wasShown, let next = livePages.mostRecent(for: page.itemId) { bring(next) } else { refresh() }
   }
@@ -878,9 +850,7 @@ final class Viewer: NSObject {
     // Something can keep the Viewer alive past its unowned conversation, so a later file removal post must not reach it.
     NotificationCenter.default.removeObserver(self)
 
-    livePages.close()
-    extensionPages.close()
-    modPages.close()
+    pages.close()
     viewController.stop()
 
     if discarding {

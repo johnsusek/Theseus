@@ -70,6 +70,7 @@ final class LivePage: NSObject, ViewerTabPage, WKNavigationDelegate, WKUIDelegat
   var canGoBack: Bool { webView.canGoBack }
   var canGoForward: Bool { webView.canGoForward }
   var isLoading: Bool { webView.isLoading }
+  var hasPicture: Bool { !isBlank && !showsFailure }
 
   /// The address, which cannot be picked, then the page's navigation.
   var menuItems: [NSMenuItem] {

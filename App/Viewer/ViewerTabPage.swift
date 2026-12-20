@@ -33,6 +33,8 @@ protocol ViewerTabPage: ViewerPage {
   /// Loads, draws or builds the page again.
   func reload()
   func stopLoading()
+  /// The page shows something worth a picture, so it takes one as it goes cold.
+  var hasPicture: Bool { get }
   /// A picture of the page as shown, for its item's start page icon; nil when it has none.
   func snapshot() async -> NSImage?
   /// Lets go of what the page holds, as its tab closes or goes cold.
@@ -46,6 +48,7 @@ extension ViewerTabPage {
   var canGoForward: Bool { false }
   var isLoading: Bool { false }
   var menuItems: [NSMenuItem] { [] }
+  var hasPicture: Bool { false }
   func goBack() {}
   func goForward() {}
   func stopLoading() {}
