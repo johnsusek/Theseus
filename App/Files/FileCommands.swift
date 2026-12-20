@@ -9,6 +9,7 @@ extension FileSidebar: NSMenuItemValidation {
   /// and selecting where an item lands.
   func connectActions() {
     actions.window = { [weak self] in self?.view.window }
+    actions.showsShortcuts = true
     actions.selection = { [weak self] in self?.selectedURLs ?? [] }
     actions.open = { [weak self] urls in self?.openItems(urls) }
     actions.quickLook = { [weak self] urls in

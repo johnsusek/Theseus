@@ -378,6 +378,7 @@ final class MemorySidebar: SidebarListController<MemoryListRow>, NSMenuItemValid
     let trash = NSMenuItem(title: String(localized: .filesMoveToTrash), action: #selector(moveFilesToTrash(_:)), keyEquivalent: "")
     trash.target = self
     trash.representedObject = memory.url
+    trash.showMenuBarShortcut()
     return items + [trash]
   }
 

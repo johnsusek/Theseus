@@ -46,6 +46,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
   var pinProject: URL?
   /// The project window, which titles Pin and Add Bookmark and carries them out.
   weak var pinTarget: AnyObject?
+  /// Whether the menu bar's shortcuts reach these commands from the view, so the context menu shows them.
+  var showsShortcuts = false
 
   /// The context menu's items for `urls`, only the commands in `kept` when given, then Pin and Add Bookmark.
   func menuItems(for urls: [URL], keeping kept: Set<Selector>? = nil) -> [NSMenuItem] {
@@ -70,6 +72,9 @@ final class FileActions: NSObject, NSMenuItemValidation {
 
         item.target = self
         item.representedObject = urls
+
+        if showsShortcuts { item.showMenuBarShortcut() }
+
         return item
       }
 

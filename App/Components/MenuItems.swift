@@ -10,6 +10,14 @@ extension NSMenuItem {
     if #available(macOS 27, *) { preferredImageVisibility = .visible }
   }
 
+  /// Shows the shortcut the menu bar gives the same action, so a context menu teaches it.
+  @MainActor func showMenuBarShortcut() {
+    guard let action, let shortcut = NSApp.mainMenu?.shortcutItem(for: action) else { return }
+
+    keyEquivalent = shortcut.keyEquivalent
+    keyEquivalentModifierMask = shortcut.keyEquivalentModifierMask
+  }
+
   /// A conversation's item with its status `mark` and the mark's label as its tooltip. `slotted` centers the mark in a 16-point image
   /// that stays blank without one, so the names of one menu line up; otherwise the item shows the mark's own image, or none.
   @MainActor static func session(_ session: Session, mark: Mark?, slotted: Bool, action: Selector, target: AnyObject) -> NSMenuItem {
@@ -36,5 +44,17 @@ extension NSMenuItem {
     image.accessibilityDescription = mark?.label
     item.showImage(image)
     return item
+  }
+}
+
+private extension NSMenu {
+  func shortcutItem(for action: Selector) -> NSMenuItem? {
+    for item in items {
+      if item.action == action, !item.keyEquivalent.isEmpty { return item }
+
+      if let found = item.submenu?.shortcutItem(for: action) { return found }
+    }
+
+    return nil
   }
 }
