@@ -742,6 +742,18 @@ final class ProjectWindowController: NSWindowController, NSWindowDelegate {
 
   /// Registers the artifact so its address resolves, then shows its page, or a native artifact's first tab or list.
   func showArtifact(_ folder: URL) {
+    // An app runs only in its own process, so it opens there.
+    if AppBundle.isApp(folder) {
+      Task {
+        do {
+          try await app.appHost.open(folder)
+        } catch {
+          presentError(error)
+        }
+      }
+      return
+    }
+
     guard let current else { return }
 
     do {

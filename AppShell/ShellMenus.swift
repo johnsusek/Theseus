@@ -1,0 +1,132 @@
+import AppKit
+
+/// The app's menu bar: the app menu, File, the stock Edit and View menus, Window with the windows the app declares, and Help. Every
+/// command goes to the responder chain.
+@MainActor
+enum ShellMenus {
+  private static let windowsDelegate = WindowsMenuDelegate()
+
+  static func install() {
+    let name = ShellApp.name
+    let services = NSMenu(title: String(localized: .Shell.menuServices))
+    let window = menu(.Shell.menuWindow, [
+      item(.Shell.menuMinimize, #selector(NSWindow.performMiniaturize(_:)), "m"),
+      item(.Shell.menuZoom, #selector(NSWindow.performZoom(_:))),
+      .separator(),
+      item(.Shell.menuBringAllToFront, #selector(NSApplication.arrangeInFront(_:)))
+    ])
+    let help = menu(.Shell.menuHelp, [])
+    let find = menu(.Shell.menuFind, [
+      item(.Shell.menuFindItem, #selector(NSResponder.performTextFinderAction(_:)), "f", tag: NSTextFinder.Action.showFindInterface.rawValue),
+      item(.Shell.menuFindNext, #selector(NSResponder.performTextFinderAction(_:)), "g", tag: NSTextFinder.Action.nextMatch.rawValue),
+      item(.Shell.menuFindPrevious, #selector(NSResponder.performTextFinderAction(_:)), "g", [.command, .shift], tag: NSTextFinder.Action.previousMatch.rawValue)
+    ])
+    let servicesItem = NSMenuItem(title: services.title, action: nil, keyEquivalent: "")
+    let findItem = NSMenuItem(title: find.title, action: nil, keyEquivalent: "")
+    let main = NSMenu()
+
+    servicesItem.submenu = services
+    findItem.submenu = find
+    window.delegate = windowsDelegate
+    main.items = [
+      menu(name, [
+        item(String(localized: .Shell.menuAbout(name: name)), #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+        .separator(),
+        servicesItem,
+        .separator(),
+        item(String(localized: .Shell.menuHide(name: name)), #selector(NSApplication.hide(_:)), "h"),
+        item(.Shell.menuHideOthers, #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+        item(.Shell.menuShowAll, #selector(NSApplication.unhideAllApplications(_:))),
+        .separator(),
+        item(String(localized: .Shell.menuQuit(name: name)), #selector(NSApplication.terminate(_:)), "q")
+      ]),
+      menu(.Shell.menuFile, [
+        item(.Shell.menuClose, #selector(NSWindow.performClose(_:)), "w")
+      ]),
+      menu(.Shell.menuEdit, [
+        item(.Shell.menuUndo, Selector(("undo:")), "z"),
+        item(.Shell.menuRedo, Selector(("redo:")), "z", [.command, .shift]),
+        .separator(),
+        item(.Shell.menuCut, #selector(NSText.cut(_:)), "x"),
+        item(.Shell.menuCopy, #selector(NSText.copy(_:)), "c"),
+        item(.Shell.menuPaste, #selector(NSText.paste(_:)), "v"),
+        item(.Shell.menuDelete, #selector(NSText.delete(_:))),
+        item(.Shell.menuSelectAll, #selector(NSText.selectAll(_:)), "a"),
+        .separator(),
+        findItem
+      ]),
+      menu(.Shell.menuView, [
+        item(.Shell.menuShowToolbar, #selector(NSWindow.toggleToolbarShown(_:)), "t", [.command, .option]),
+        item(.Shell.menuCustomizeToolbar, #selector(NSWindow.runToolbarCustomizationPalette(_:))),
+        .separator(),
+        item(.Shell.menuShowSidebar, #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+        item(.Shell.menuEnterFullScreen, #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
+      ]),
+      window,
+      help
+    ].map { menu in
+      let item = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
+      item.submenu = menu
+      return item
+    }
+
+    NSApp.mainMenu = main
+    NSApp.servicesMenu = services
+    NSApp.windowsMenu = window
+    NSApp.helpMenu = help
+  }
+
+  private static func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
+    let menu = NSMenu(title: title)
+    menu.items = items
+    return menu
+  }
+
+  private static func menu(_ title: LocalizedStringResource, _ items: [NSMenuItem]) -> NSMenu { menu(String(localized: title), items) }
+
+  private static func item(_ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0) -> NSMenuItem {
+    let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+    item.keyEquivalentModifierMask = modifiers
+    item.tag = tag
+    return item
+  }
+
+  private static func item(_ title: LocalizedStringResource, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, tag: Int = 0) -> NSMenuItem {
+    item(String(localized: title), action, key, modifiers, tag: tag)
+  }
+}
+
+/// Lists the windows the app declares and has not opened above the windows AppKit lists, each opening its window.
+@MainActor
+private final class WindowsMenuDelegate: NSObject, NSMenuDelegate {
+  private static let tag = 7_301
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    for item in menu.items where item.tag == Self.tag { menu.removeItem(item) }
+
+    let closed = ShellWindows.shared.declared.filter { !ShellWindows.shared.isOpen($0.id) }
+    guard let anchor = menu.items.firstIndex(where: { $0.action == #selector(NSApplication.arrangeInFront(_:)) }), !closed.isEmpty else { return }
+
+    let separator = NSMenuItem.separator()
+    separator.tag = Self.tag
+    menu.insertItem(separator, at: anchor + 1)
+
+    for (offset, entry) in closed.enumerated() {
+      let item = NSMenuItem(title: entry.title.isEmpty ? ShellApp.name : entry.title, action: #selector(open(_:)), keyEquivalent: "")
+      item.target = self
+      item.tag = Self.tag
+      item.representedObject = entry.id
+      menu.insertItem(item, at: anchor + 2 + offset)
+    }
+  }
+
+  @objc func open(_ sender: NSMenuItem) {
+    guard let id = sender.representedObject as? String else { return }
+
+    do {
+      try ShellWindows.shared.open(id: id)
+    } catch {
+      ShellConnection.shared.note("Window \(id) did not open: \(error)")
+    }
+  }
+}

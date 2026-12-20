@@ -14,5 +14,12 @@
   <true/>
   <key>KeepAlive</key>
   <true/>
+  <key>MachServices</key>
+  <dict>
+    <key>net.johnsolo.Theseus.apps</key>
+    <true/>
+    <key>net.johnsolo.Theseus.apps.host</key>
+    <true/>
+  </dict>
 </dict>
 </plist>

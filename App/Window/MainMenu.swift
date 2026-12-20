@@ -78,9 +78,10 @@ extension ProjectWindowController {
 
 /// The menu bar. Every action goes to the responder chain, so commands follow the key window and disable when nothing takes them.
 @MainActor
-func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, viewMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
+func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, appMenus: any NSMenuDelegate, sessionMenus: any NSMenuDelegate, viewMenus: any NSMenuDelegate, serverMenus: any NSMenuDelegate, bookmarkMenus: any NSMenuDelegate) -> NSMenu {
   let services = NSMenu(title: String(localized: .menuServices))
   let recent = NSMenu(title: String(localized: .menuOpenRecent))
+  let apps = NSMenu(title: String(localized: .menuFileOpenApp))
   let session = NSMenu(title: String(localized: .menuConversation))
   let servers = NSMenu(title: String(localized: .menuProjectServers))
   let bookmarks = NSMenu(title: String(localized: .menuBookmarks))
@@ -89,6 +90,7 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
   let main = NSMenu()
 
   recent.delegate = recentMenus
+  apps.delegate = appMenus
   session.delegate = sessionMenus
   servers.delegate = serverMenus
   bookmarks.delegate = bookmarkMenus
@@ -112,11 +114,13 @@ func makeMainMenu(updater: AnyObject, recentMenus: any NSMenuDelegate, sessionMe
       item(.menuFileNewConversation, #selector(AppDelegate.newConversation(_:)), "n"),
       item(.menuFileNewWindow, #selector(ProjectWindowController.newWindow(_:)), "n", [.command, .option]),
       item(.menuFileQuickConversation, #selector(AppDelegate.showQuickConversation(_:)), "n", [.command, .shift]),
+      item(.menuFileNewTheseusApp, #selector(AppDelegate.newTheseusApp(_:))),
       item(.filesNewFile, #selector(FileSidebar.newFile(_:))),
       item(.filesNewFolder, #selector(FileSidebar.newFolder(_:))),
       .separator(),
       item(.menuFileOpenProject, #selector(AppDelegate.openProject(_:)), "o"),
       submenu(recent),
+      submenu(apps),
       .separator(),
       item(.menuFileSave, #selector(Viewer.saveViewerFile(_:)), "s"),
       .separator(),

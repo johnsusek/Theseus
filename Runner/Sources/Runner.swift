@@ -21,6 +21,8 @@ final class Runner {
   @ObservationIgnored private var grants: [String: Set<String>] = [:]
   /// The connection from Theseus, which takes what extensions log and ask for.
   @ObservationIgnored var host: NSXPCConnection?
+  /// An app's shell opens its own windows. A runner has none, so it leaves this nil and Theseus refuses the request.
+  @ObservationIgnored var openWindow: ((String) throws -> Void)?
   @ObservationIgnored private var containerFolder: String?
 
   func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: Set<String>, wipe: Bool, files: Data, drafts: Data?) throws -> RunnerContents {
@@ -55,18 +57,25 @@ final class Runner {
     let contributions = main.contributions
     let tabs = contributions.compactMap { $0 as? ViewerTab }
     let lists = contributions.compactMap { $0 as? SidebarList }
+    let windows = contributions.compactMap { $0 as? AppWindow }
     let contents = RunnerContents(
       tabs: tabs.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
       lists: lists.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: $0.systemImage) },
+      windows: windows.map { RunnerContents.Item(id: $0.id, title: $0.title, systemImage: "") },
       image: Self.imageUUID(of: entry)?.uuidString
     )
-    guard contents.isValid else { throw RunnerFailure(description: "The app declared invalid tabs or lists.") }
+    guard contents.isValid else { throw RunnerFailure(description: "The app declared invalid tabs, lists or windows.") }
 
     stopTasks(folder)
     data(for: folder).resetDecoders()
     setCapabilities(capabilities, for: folder)
-    extensions[folder] = RunningExtension(tabs: tabs, lists: lists, generation: generation)
+    extensions[folder] = RunningExtension(tabs: tabs, lists: lists, windows: windows, generation: generation)
     return contents
+  }
+
+  /// An app's shell that reconnects takes the next Theseus's builds, whose generations count from 1 again.
+  func resetGenerations() {
+    extensions = extensions.mapValues { RunningExtension(tabs: $0.tabs, lists: $0.lists, windows: $0.windows, generation: 0) }
   }
 
   /// The artifact's context in a window, made on first use.
@@ -157,18 +166,20 @@ final class Runner {
   }
 }
 
-/// One extension's newest build as its tabs and lists show it.
+/// One extension's newest build as its tabs, lists and windows show it.
 struct RunningExtension {
   let tabs: [ViewerTab]
   let lists: [SidebarList]
+  let windows: [AppWindow]
   let generation: Int
 
-  /// The view of a scene's tab or list, nil once the build no longer declares it.
+  /// The view of a scene's tab, list or window, nil once the build no longer declares it.
   @MainActor
   func content(for scene: RunnerScene) -> AnyView? {
     switch scene.surface {
     case .tab: tabs.first { $0.id == scene.item }?.content()
     case .list: lists.first { $0.id == scene.item }?.content()
+    case .window: windows.first { $0.id == scene.item }?.content()
     }
   }
 }
@@ -216,6 +227,11 @@ final class ContextHost: ExtensionHost {
   func request(_ request: ContextRequest) async throws -> Data {
     guard let window else { throw RunnerFailure(description: "This context has no window.") }
 
+    if case .openWindow(let id) = request, let open = Runner.shared.openWindow {
+      try open(id)
+      return Data("null".utf8)
+    }
+
     let encoded = try JSONEncoder().encode(request)
     let (reply, failure) = try await call { proxy, reply in proxy.request(window: window, request: encoded, reply: reply) }
 
@@ -236,8 +252,8 @@ final class ContextHost: ExtensionHost {
   }
 }
 
-/// Takes Theseus's calls, which arrive off the main thread, onto it.
-final class RunnerService: NSObject, ExtensionRunnerProtocol {
+/// Takes Theseus's calls, which arrive off the main thread, onto it. An app's shell adds its own calls to it.
+class RunnerService: NSObject, ExtensionRunnerProtocol {
   func probe(reply: @escaping @Sendable () -> Void) { reply() }
 
   func load(folder: String, dylib: String, symbol: String, generation: Int, capabilities: [String], wipe: Bool, files: Data, drafts: Data?, reply: @escaping @Sendable (Data?, String?) -> Void) {

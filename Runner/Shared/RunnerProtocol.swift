@@ -67,7 +67,7 @@ struct RunnerContents: Codable, Equatable, Sendable {
   static let maxMounts = 64
 
   var isValid: Bool {
-    Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && (image == nil || image.flatMap(UUID.init(uuidString:)) != nil)
+    Self.valid(tabs, allowsDefault: true) && Self.valid(lists, allowsDefault: false) && Self.valid(windows, allowsDefault: true) && (image == nil || image.flatMap(UUID.init(uuidString:)) != nil)
   }
 
   private static func valid(_ items: [Item], allowsDefault: Bool) -> Bool {
@@ -83,7 +83,7 @@ struct RunnerContents: Codable, Equatable, Sendable {
     value.utf8.count <= bytes && !value.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
   }
 
-  /// A Viewer tab or sidebar list.
+  /// A Viewer tab, sidebar list or app window. A window has no symbol.
   struct Item: Codable, Equatable, Sendable {
     var id: String
     var title: String
@@ -92,6 +92,8 @@ struct RunnerContents: Codable, Equatable, Sendable {
 
   var tabs: [Item]
   var lists: [Item]
+  /// The `AppWindow`s, which only an app's shell opens.
+  var windows: [Item]
   /// The Mach-O UUID of the build's image, which crash reports name images by.
   var image: String?
 }
@@ -154,7 +156,7 @@ struct RunnerAnswer: Codable, Sendable {
 /// The runner's scene for one Viewer tab or sidebar list. Its id carries the folder, surface, item, window and page, so the runner shows the
 /// right view, with that window's context, with no message.
 struct RunnerScene: Equatable, Sendable {
-  enum Surface: String, Sendable { case tab, list }
+  enum Surface: String, Sendable { case tab, list, window }
 
   var folder: String
   var surface: Surface

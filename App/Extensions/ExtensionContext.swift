@@ -129,18 +129,18 @@ extension ExtensionLoader {
   func answer(folder: String, windowId: String, request encoded: Data) async throws -> Data {
     let request = try JSONDecoder().decode(ContextRequest.self, from: encoded)
     guard let loaded = loadedExtension(at: folder), approval(of: loaded.folder) == .on else { throw ToolFailure("The artifact is not running.") }
-    guard let window = mirrors.first(where: { $0.id == windowId })?.window, Self.isInScope(loaded.folder, project: window.project) else { throw ToolFailure("The artifact's window has closed.") }
 
     // Running means the manifest is the approved one, so what it declares now is what was granted.
     if let needed = request.capability {
       guard let capability = AppCapability(rawValue: needed), grants(of: loaded.folder).allows(capability) else { throw ToolFailure("\(loaded.name) was not granted \(needed).") }
     }
 
+    if isAppConnected(loaded.folder) { return try await answerApp(request, loaded) }
+
+    guard let window = mirrors.first(where: { $0.id == windowId })?.window, Self.isInScope(loaded.folder, project: window.project) else { throw ToolFailure("The artifact's window has closed.") }
+
     switch request {
-    case .copy(let text):
-      guard text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copied text is larger than 64 KB.") }
-      fallthrough
-    case .open, .openConversation, .openTab, .showList:
+    case .copy, .open, .openConversation, .openTab, .showList:
       guard let input = loaded.lastInput.removeValue(forKey: windowId), input.duration(to: .now) <= .seconds(1) else {
         throw ToolFailure("Interact with this app before it can copy text or open a link, tab or list.")
       }
@@ -214,6 +214,18 @@ extension ExtensionLoader {
       guard loaded.lists.contains(where: { $0.id == id }) else { throw ToolFailure("The artifact has no sidebar list with the id \(id).") }
 
       window.split.showSidebar(.extensionList(address(of: loaded.folder, list: id)))
+    case .openWindow:
+      throw ToolFailure("An artifact shown in Theseus has no windows.")
+    case .fetch, .ask, .copy:
+      return try await answerAnywhere(request, loaded)
+    }
+
+    return Data("null".utf8)
+  }
+
+  /// What an artifact asks in a tab and an app in its own process alike.
+  private func answerAnywhere(_ request: ContextRequest, _ loaded: LoadedExtension) async throws -> Data {
+    switch request {
     case .fetch(let call):
       let response = try await fetcher(for: loaded.folder).fetch(call.url, method: call.method, headers: call.headers, body: call.body)
 
@@ -221,11 +233,43 @@ extension ExtensionLoader {
     case .ask(let prompt):
       return try JSONEncoder().encode(try await asks.ask(prompt, for: loaded.folder))
     case .copy(let text):
+      guard text.utf8.count <= RunnerContents.clipboardLimit else { throw ToolFailure("Copied text is larger than 64 KB.") }
+
       NSPasteboard.general.clearContents()
       NSPasteboard.general.setString(text, forType: .string)
+      return Data("null".utf8)
+    default:
+      throw ToolFailure("\(loaded.name) asked for something only a project window answers.")
     }
+  }
 
-    return Data("null".utf8)
+  /// An app's process has no project window and Theseus cannot tell when the person last used it, so a link it opens shows its full
+  /// address first, and then opens in the default browser.
+  private func answerApp(_ request: ContextRequest, _ loaded: LoadedExtension) async throws -> Data {
+    switch request {
+    case .fetch, .ask, .copy:
+      return try await answerAnywhere(request, loaded)
+    case .open(let url):
+      guard ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { throw ToolFailure("An app's open(_:) takes an http or https address.") }
+      guard !loaded.askingToOpenLink else { throw ToolFailure("This app already has a link question open.") }
+
+      loaded.askingToOpenLink = true
+      defer { loaded.askingToOpenLink = false }
+
+      let alert = NSAlert()
+
+      alert.messageText = String(localized: .artifactLinkQuestion(name: loaded.name))
+      alert.informativeText = url.absoluteString
+      alert.addButton(withTitle: String(localized: .artifactApprovalOpen))
+      alert.addButton(withTitle: String(localized: .commonCancel))
+      NSApp.activate()
+      guard alert.runModal() == .alertFirstButtonReturn else { throw ToolFailure("The user did not open \(url.absoluteString).") }
+
+      NSWorkspace.shared.open(url)
+      return Data("null".utf8)
+    default:
+      throw ToolFailure("\(loaded.name) runs as an app, which has no project window, conversations, tabs or sidebar lists.")
+    }
   }
 
   /// A local app opens links without a question. A shared app's link shows its full address first, since the address can carry
