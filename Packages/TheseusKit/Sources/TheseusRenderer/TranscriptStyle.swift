@@ -214,14 +214,19 @@ public enum TranscriptStyle {
   /// An image a tool call returned, at the right edge of its row in the conversation.
   static let thumbnailSize = NSSize(width: 34, height: 20)
   /// An image a tool call returned, in the Activity panel's grid: its longest side at View > Image Size's step, no larger than its
-  /// points and no wider than `width`.
+  /// points and no wider than `width`. The last step fills `width`, no taller than `tallestTile`.
   public static func tileSize(_ thumbnail: Thumbnail, width: CGFloat) -> NSSize {
-    let side = TranscriptSettings.tileSides[TranscriptSettings.shared.imageSize]
-    guard let pixels = thumbnail.pixelSize, pixels.width > 0, pixels.height > 0 else { return NSSize(width: side, height: side) }
+    let sides = TranscriptSettings.tileSides
+    let step = TranscriptSettings.shared.imageSize
+    let fills = step >= sides.count
+    let side = fills ? width : sides[step]
+    guard let pixels = thumbnail.pixelSize, pixels.width > 0, pixels.height > 0 else { return NSSize(width: side, height: fills ? tallestTile : side) }
 
-    let scale = min(side / max(pixels.width, pixels.height), 0.5, width / pixels.width)
+    let scale = fills ? min(width / pixels.width, tallestTile / pixels.height) : min(side / max(pixels.width, pixels.height), 0.5, width / pixels.width)
     return NSSize(width: (pixels.width * scale).rounded(), height: (pixels.height * scale).rounded())
   }
+  /// How tall an Activity panel image gets at View > Image Size's last step.
+  static let tallestTile = 600.0
   /// An image pasted into a prompt, above its bubble: 64 points high, and as wide as its shape allows between 64 and 160 points.
   public static func promptImageSize(_ thumbnail: Thumbnail) -> NSSize {
     guard let image = thumbnail.image, image.height > 0 else { return NSSize(width: 64, height: 64) }
