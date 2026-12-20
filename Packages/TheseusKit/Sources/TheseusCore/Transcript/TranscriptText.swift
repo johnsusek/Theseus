@@ -29,12 +29,20 @@ extension String {
 
     if let run = ShellRun(prompt: prompt) {
       text = run.command ?? run.output
-    } else if let name = prompt.firstMatch(of: /<command-name>([^<]*)<\/command-name>/) {
-      text = [String(name.1), prompt.firstMatch(of: /<command-args>([\s\S]*?)<\/command-args>/).map { String($0.1) } ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+    } else if let command = prompt.slashCommand {
+      text = command
     }
 
     let lines = text.replacing(/@\[([^\]\[\n]{1,120})\]/) { "@" + $0.1 }.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
     return lines.filter { !$0.isEmpty && !$0.hasPrefix("```") && !$0.hasPrefix("~~~") }
+  }
+
+  /// A slash command's prompt as typed, its name and arguments; nil for any other prompt.
+  var slashCommand: String? {
+    guard let name = firstMatch(of: /<command-name>([^<]*)<\/command-name>/) else { return nil }
+
+    let arguments = firstMatch(of: /<command-args>([\s\S]*?)<\/command-args>/).map { String($0.1) } ?? ""
+    return [String(name.1), arguments].filter { !$0.isEmpty }.joined(separator: " ")
   }
 
   /// The CLI wraps an output too large to keep whole in `<persisted-output>` or `<truncated-output>`, around a note and a preview;

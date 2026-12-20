@@ -141,6 +141,9 @@ extension TranscriptBuilder {
     return blocks(entries(turnId: "tail", items: [], streaming: streaming, limits: [], blocked: [], context: context), context: context).elements
   }
 
+  /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude. A slash
+  /// command reads as typed, and what a local one printed as a notice. A prompt sent with attached files has their `paths` on its
+  /// first line, and shows the files and the text after that line.
   func promptKind(_ prompt: String, images: [Thumbnail], paths: [String], origin: String?, id: String, folder: URL?) -> TranscriptElement.Kind? {
     guard origin != "task_notification" else { return nil }
 
@@ -154,10 +157,7 @@ extension TranscriptBuilder {
       return .notice(symbol: "terminal", text: oneLine(output, limit: 120), source: output)
     }
 
-    if let name = prompt.firstMatch(of: /<command-name>([^<]*)<\/command-name>/) {
-      let arguments = prompt.firstMatch(of: /<command-args>([\s\S]*?)<\/command-args>/).map { String($0.1) } ?? ""
-      prompt = [String(name.1), arguments].filter { !$0.isEmpty }.joined(separator: " ")
-    }
+    if let command = prompt.slashCommand { prompt = command }
 
     guard !prompt.allSatisfy(\.isWhitespace) || !images.isEmpty else { return nil }
 

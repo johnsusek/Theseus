@@ -68,10 +68,6 @@ extension TranscriptBuilder {
     return rows
   }
 
-  /// Nil for a task notification, which the desktop app does not show, and for a prompt that holds only notes for Claude. A slash
-  /// command reads as typed, and what a local one printed as a notice. A prompt sent with attached files has their `paths` on its
-  /// first line, and shows the files and the text after that line.
-
   /// A run of calls as one summary sentence, "Ran 4 commands, edited a file, 1 failed", or as the `live` activity while the turn runs.
   func group(_ run: ArraySlice<Entry>, live: Activity?, into elements: inout [TranscriptElement], context: Context) {
     var rows: [(row: ToolRow, detail: [DetailBlock])] = []
