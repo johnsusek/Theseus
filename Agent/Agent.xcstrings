@@ -77,6 +77,28 @@
           }
         }
       }
+    },
+    "trigger.run.gateTimedOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The gate ran longer than 10 minutes and was stopped."
+          }
+        }
+      }
+    },
+    "trigger.run.claudeTimedOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "claude ran longer than an hour and was stopped."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

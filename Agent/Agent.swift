@@ -320,8 +320,14 @@ actor Agent {
 
     if let gate = file.gate {
       do {
-        let result = try await runProcess(URL(filePath: "/bin/sh"), ["-c", gate], environment: environment, directory: file.project)
+        let result = try await runProcess(URL(filePath: "/bin/sh"), ["-c", gate], environment: environment, directory: file.project, timeout: .seconds(10 * 60))
         let printed = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !result.timedOut else {
+          run.outcome = .failed
+          run.summary = String(localized: .Agent.triggerRunGateTimedOut)
+          return run
+        }
 
         guard result.status == 0 else {
           run.outcome = .skipped
@@ -359,9 +365,15 @@ actor Agent {
     if !file.allow.isEmpty { arguments += ["--allowedTools", file.allow.joined(separator: ",")] }
 
     do {
-      let result = try await runProcess(claude, arguments, environment: environment, directory: file.project)
+      let result = try await runProcess(claude, arguments, environment: environment, directory: file.project, timeout: .seconds(60 * 60))
       let errors = result.errors.trimmingCharacters(in: .whitespacesAndNewlines)
       let reply: [String: Any]
+
+      guard !result.timedOut else {
+        run.outcome = .failed
+        run.summary = String(localized: .Agent.triggerRunClaudeTimedOut)
+        return run
+      }
 
       do {
         guard let object = try JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: Any] else { throw CocoaError(.propertyListReadCorrupt) }
