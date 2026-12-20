@@ -61,6 +61,15 @@ actor ArtifactDataStore {
     return (try JSONEncoder().encode(change), failure)
   }
 
+  /// Runs a batch between the runner's own writes, so neither sees the other half done.
+  func writeBatch(_ changes: [String: Data?], replacing expected: [String: Data?]) throws {
+    try active.withLock { running in
+      guard running else { throw CancellationError() }
+
+      try ArtifactRoutes.saveBatch(changes, replacing: expected, in: folder)
+    }
+  }
+
   private func read(_ name: String, into updated: inout ArtifactRoutes.Snapshot) {
     do {
       updated.files[name] = try ArtifactRoutes.readData(name, in: folder)

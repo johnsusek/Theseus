@@ -63,9 +63,20 @@ extension ExtensionLoader {
 
     let changed = try AppConvert.changes(from: reply, current: current, fileLimit: Self.fileLimit, folderLimit: Self.folderLimit)
 
-    for (name, data) in changed { try ArtifactRoutes.saveData(name, data, replacing: current[name], in: folder) }
+    let old = Dictionary(uniqueKeysWithValues: changed.keys.map { ($0, current[$0]) })
+    let new = changed.mapValues { Optional($0) }
 
-    sends[folder.path] = (old: current.filter { changed[$0.key] != nil }, new: changed)
+    // Recorded first, so files a failed write could not put back can still be undone.
+    sends[folder.path] = (old: old, new: new)
+
+    do {
+      try await saveBatch(new, replacing: old, in: folder)
+    } catch {
+      let files = ArtifactRoutes.dataFiles(in: folder).files
+      if !new.contains(where: { files[$0.key] == $0.value }) { sends[folder.path] = nil }
+
+      throw error
+    }
 
     if isShared(folder) {
       let files = changed.count == 1 ? "file" : "files"
@@ -78,16 +89,17 @@ extension ExtensionLoader {
   /// Whether the last send into the app can still be undone.
   func canUndoSend(_ folder: URL) -> Bool { sends[folder.standardizedFileURL.path] != nil }
 
-  /// Puts back the data files the last send replaced, unless one changed since.
-  func undoSend(_ folder: URL) throws {
+  /// Puts back the data files the last send replaced, unless one changed since. A file already put back counts as unchanged, so an
+  /// undo that failed partway can run again.
+  func undoSend(_ folder: URL) async throws {
     let folder = folder.standardizedFileURL
     guard let sent = sends[folder.path] else { return }
 
     let current = ArtifactRoutes.dataFiles(in: folder).files
-    guard sent.new.allSatisfy({ current[$0.key] == $0.value }) else { throw ToolFailure(String(localized: .appSendChangedSince)) }
+    let pending = sent.new.filter { current[$0.key] != sent.old[$0.key] ?? nil }
+    guard pending.allSatisfy({ current[$0.key] == $0.value }) else { throw ToolFailure(String(localized: .appSendChangedSince)) }
 
-    for (name, data) in sent.old { try ArtifactRoutes.saveData(name, data, replacing: sent.new[name], in: folder) }
-
+    try await saveBatch(sent.old.filter { pending[$0.key] != nil }, replacing: pending, in: folder)
     sends[folder.path] = nil
   }
 

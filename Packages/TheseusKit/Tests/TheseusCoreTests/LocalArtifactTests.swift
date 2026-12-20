@@ -159,6 +159,40 @@ import Testing
     #expect(ArtifactRoutes.dataFiles(in: folder).files["notes.json"] == edit)
   }
 
+  @Test func aBatchWritesNothingWhenAnyFileChanged() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let first = Data("[1]".utf8)
+    let second = Data("[2]".utf8)
+    let changed = Data("[9]".utf8)
+    try ArtifactRoutes.writeData("a.json", first, in: folder)
+    try ArtifactRoutes.writeData("b.json", changed, in: folder)
+
+    #expect(throws: ToolFailure.self) {
+      try ArtifactRoutes.saveBatch(["a.json": Data("[3]".utf8), "b.json": Data("[4]".utf8), "c.json": Data("[5]".utf8)], replacing: ["a.json": first, "b.json": second, "c.json": nil], in: folder)
+    }
+    let files = ArtifactRoutes.dataFiles(in: folder).files
+    #expect(files["a.json"] == first && files["b.json"] == changed && files["c.json"] == nil)
+  }
+
+  @Test func aBatchCreatesAndRemovesFiles() throws {
+    let folder = try folder()
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
+
+    let first = Data("[1]".utf8)
+    let created = Data("[2]".utf8)
+    try ArtifactRoutes.writeData("a.json", first, in: folder)
+
+    try ArtifactRoutes.saveBatch(["a.json": nil, "c.json": created], replacing: ["a.json": first, "c.json": nil], in: folder)
+    var files = ArtifactRoutes.dataFiles(in: folder).files
+    #expect(files["a.json"] == nil && files["c.json"] == created)
+
+    try ArtifactRoutes.saveBatch(["a.json": first, "c.json": nil], replacing: ["a.json": nil, "c.json": created], in: folder)
+    files = ArtifactRoutes.dataFiles(in: folder).files
+    #expect(files["a.json"] == first && files["c.json"] == nil)
+  }
+
   @Test func aNativeSaveCanRetryAfterWritePermissionReturns() throws {
     let folder = try folder()
     defer {

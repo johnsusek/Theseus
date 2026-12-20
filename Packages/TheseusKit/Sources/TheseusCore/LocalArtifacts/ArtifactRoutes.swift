@@ -140,6 +140,53 @@ public enum ArtifactRoutes {
     if current != body { try writeData(name, body, in: folder) }
   }
 
+  /// Replaces several data files as one change: every file must still hold its `expected` value (nil for a missing file) or already
+  /// hold its new one, and a nil body removes the file. A failed write puts back the files written before it; when that fails too,
+  /// the error names the files left changed.
+  public static func saveBatch(_ changes: [String: Data?], replacing expected: [String: Data?], in folder: URL) throws {
+    var previous: [String: Data?] = [:]
+
+    for (name, body) in changes {
+      let current = try readData(name, in: folder)
+      guard current == expected[name] ?? nil || current == body else { throw ToolFailure("\(name) changed on disk.") }
+
+      if current != body { previous[name] = current }
+    }
+
+    var written: [String] = []
+
+    do {
+      for name in previous.keys.sorted() {
+        try replaceData(name, changes[name] ?? nil, in: folder)
+        written.append(name)
+      }
+    } catch {
+      var stranded: [String] = []
+
+      for name in written {
+        do {
+          try replaceData(name, previous[name] ?? nil, in: folder)
+        } catch {
+          stranded.append(name)
+        }
+      }
+
+      guard stranded.isEmpty else { throw ToolFailure("\(error.localizedDescription) \(stranded.formatted(.list(type: .and))) could not be put back.") }
+
+      throw error
+    }
+  }
+
+  private static func replaceData(_ name: String, _ body: Data?, in folder: URL) throws {
+    if let body { return try writeData(name, body, in: folder) }
+
+    guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
+
+    do {
+      try FileManager.default.removeItem(at: file)
+    } catch CocoaError.fileNoSuchFile {}
+  }
+
   /// Writes a data file after checking its name and that `body` is JSON.
   public static func writeData(_ name: String, _ body: Data, in folder: URL) throws {
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }

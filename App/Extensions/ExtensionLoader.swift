@@ -32,8 +32,8 @@ final class ExtensionLoader {
   /// Each app's fetches, by folder, made again when its approved hosts change.
   @ObservationIgnored private var fetchers: [String: (hosts: [String], fetcher: AppFetcher)] = [:]
   @ObservationIgnored let asks = AppAsk()
-  /// Each app's last `send_to_app`, by folder: the data files it replaced and what it wrote, for one undo.
-  @ObservationIgnored var sends: [String: (old: [String: Data], new: [String: Data])] = [:]
+  /// Each app's last `send_to_app`, by folder: the data files it replaced (nil for one it created) and what it wrote, for one undo.
+  @ObservationIgnored var sends: [String: (old: [String: Data?], new: [String: Data?])] = [:]
   /// Folders turned off for a crash whose notice no window has shown yet.
   @ObservationIgnored var conversationBudgets: [String: ExtensionConversationBudget] = [:]
 
@@ -398,6 +398,13 @@ final class ExtensionLoader {
     } catch {
       return (nil, error.localizedDescription)
     }
+  }
+
+  /// Replaces data files as one change, in turn with the runner's writes when the artifact has a store.
+  func saveBatch(_ changes: [String: Data?], replacing expected: [String: Data?], in folder: URL) async throws {
+    guard let store = stores[folder.path] else { return try ArtifactRoutes.saveBatch(changes, replacing: expected, in: folder) }
+
+    try await store.writeBatch(changes, replacing: expected)
   }
 
   private func answer(slot: Int, windowId: String, request: Data) async throws -> Data {

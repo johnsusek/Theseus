@@ -269,10 +269,12 @@ extension Viewer: NSMenuItemValidation {
   @objc func undoSend(_ sender: Any?) {
     guard let folder = commandAppFolder(sender) else { return }
 
-    do {
-      try conversation.host.app.extensionLoader.undoSend(folder)
-    } catch {
-      showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
+    Task {
+      do {
+        try await conversation.host.app.extensionLoader.undoSend(folder)
+      } catch {
+        showError(error, as: String(localized: .appSendUndoFailed), on: conversation.window)
+      }
     }
   }
 
