@@ -1,0 +1,51 @@
+import ClaudeWorkspace
+import Foundation
+import Testing
+
+struct ModelServerTests {
+  let root = FileManager.default.temporaryDirectory.appending(path: "model-servers-\(UUID().uuidString)")
+  var store: ModelServerStore { ModelServerStore(listURL: root.appending(path: "model-servers.json"), cacheDirectory: root.appending(path: "Model Lists")) }
+
+  @Test func serversRoundTripThroughTheStore() throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    #expect(try store.servers().isEmpty)
+
+    let local = ModelServer(name: "LM Studio", baseURL: try #require(URL(string: "http://192.168.0.224:1234")))
+    let hosted = ModelServer(name: "OpenRouter", baseURL: try #require(URL(string: "https://openrouter.ai/api")), auth: .bearer, contextTokens: 200_000, outputTokens: 32_000, lean: false, images: true)
+    try store.save([local, hosted])
+
+    #expect(try store.servers() == [local, hosted])
+    #expect(local.lean && !local.images && local.auth == .apiKey)
+  }
+
+  @Test func serverDecodesFromItsJSON() throws {
+    let json = #"{"id": "5B1F6C2E-3D4A-4C8B-9E2F-1A2B3C4D5E6F", "name": "LM Studio", "baseURL": "http://localhost:1234", "auth": "bearer", "contextTokens": 32768, "lean": true, "images": false}"#
+    let server = try JSONDecoder().decode(ModelServer.self, from: Data(json.utf8))
+
+    #expect(server.auth == .bearer)
+    #expect(server.contextTokens == 32768)
+    #expect(server.outputTokens == nil)
+    #expect(server.baseURL.absoluteString == "http://localhost:1234")
+  }
+
+  @Test func modelListsCachePerServer() throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let server = ModelServer(name: "LM Studio", baseURL: try #require(URL(string: "http://localhost:1234")))
+    let other = UUID()
+    let models = [ServerModel(id: "qwen/qwen3.8-27b", contextTokens: 32768, images: true), ServerModel(id: "plain")]
+    try store.save([server])
+    try store.cache(models, of: server.id)
+
+    #expect(try store.cachedModels(of: server.id) == models)
+    #expect(try store.cachedModels(of: other) == nil)
+
+    try store.remove(server.id)
+    #expect(try store.servers().isEmpty)
+    #expect(try store.cachedModels(of: server.id) == nil)
+  }
+
+  @Test func customModelRefRoundTrips() throws {
+    let ref = CustomModelRef(serverId: UUID(), modelId: "qwen/qwen3.8-27b")
+    #expect(try JSONDecoder().decode(CustomModelRef.self, from: JSONEncoder().encode(ref)) == ref)
+  }
+}

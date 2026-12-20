@@ -73,6 +73,8 @@ public final class Session: Identifiable {
   @ObservationIgnored weak var forkedFrom: Session?
   /// The model, effort, permission mode and fast mode picked through `LiveSession`, and the mode the CLI itself moved to.
   public internal(set) var settings = SessionSettings()
+  /// The server and model this conversation runs on; nil for Claude.
+  public internal(set) var customModel: CustomModelRef?
   /// The session that started this one as a subsession.
   @ObservationIgnored public internal(set) weak var parent: Session?
   /// In no particular order.

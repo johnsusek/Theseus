@@ -14,7 +14,16 @@ struct WorkspaceTests {
 
   func makeWorkspace(summaryCache: URL? = nil) throws -> Workspace {
     let script = try #require(Bundle.module.url(forResource: "fake_claude", withExtension: "py", subdirectory: "Fixtures"))
-    return Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, desktopSessionsDirectory: desktopDirectory, installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"), summaryCache: summaryCache)
+    let workspace = Workspace(recordsDirectory: recordsDirectory, projectsDirectory: projectsDirectory, sessionsDirectory: sessionsDirectory, desktopSessionsDirectory: desktopDirectory, installation: ClaudeInstallation(executable: script, searchPath: "/usr/bin:/bin"), summaryCache: summaryCache)
+    workspace.modelServers = ModelServerStore(listURL: root.appending(path: "model-servers.json"), cacheDirectory: root.appending(path: "Model Lists"))
+    return workspace
+  }
+
+  /// Saves a server with a context size to the test store and returns a conversation's reference to one of its models.
+  func saveModelServer(_ workspace: Workspace) throws -> CustomModelRef {
+    let server = ModelServer(name: "LM Studio", baseURL: try #require(URL(string: "http://127.0.0.1:1234")), contextTokens: 32_768)
+    try workspace.modelServers.save([server])
+    return CustomModelRef(serverId: server.id, modelId: "qwen/qwen3.8-27b")
   }
 
   /// Writes a transcript whose lines are the given frames, modified `age` seconds ago.
@@ -1243,6 +1252,77 @@ struct WorkspaceTests {
 
     try await workspace.close(session)
     #expect(!(try String(contentsOf: workspace.recordsURL, encoding: .utf8).contains(session.id)))
+  }
+
+  @Test func customModelAloneSavesARecordThatSurvivesReload() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let repo = root.appending(path: "repo")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+
+    let workspace = try makeWorkspace()
+    let ref = try saveModelServer(workspace)
+    let session = try await workspace.start(in: repo, customModel: ref)
+
+    #expect(session.customModel == ref)
+    #expect(try String(contentsOf: workspace.recordsURL, encoding: .utf8).contains(ref.serverId.uuidString))
+    await session.live?.close()
+
+    try writeTranscript(session.id, folder: "-repo", lines: [message(cwd: repo.path)], age: 0)
+    let fresh = try makeWorkspace()
+    try await fresh.reload()
+
+    #expect(fresh.session(session.id)?.customModel == ref)
+  }
+
+  @Test func customModelWhoseServerIsGoneDoesNotLaunch() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let repo = root.appending(path: "repo")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+
+    let workspace = try makeWorkspace()
+    let serverId = UUID()
+
+    await #expect(throws: CustomModelLaunch.Failure.serverMissing(serverId)) {
+      try await workspace.start(in: repo, customModel: CustomModelRef(serverId: serverId, modelId: "qwen/qwen3.8-27b"))
+    }
+    #expect(workspace.projects.flatMap(\.sessions).isEmpty)
+  }
+
+  @Test func customModelLeavesPlanUsageAlone() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let repo = root.appending(path: "repo")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+
+    let workspace = try makeWorkspace()
+    let session = try await workspace.start(in: repo, customModel: try saveModelServer(workspace))
+    let live = try #require(session.live)
+    await live.readPlanUsage()
+
+    #expect(workspace.planUsage == nil)
+    await live.close()
+  }
+
+  @Test func forkKeepsTheCustomModel() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    let repo = root.appending(path: "repo")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: projectsDirectory, withIntermediateDirectories: true)
+
+    let workspace = try makeWorkspace()
+    try await workspace.reload()
+    let ref = try saveModelServer(workspace)
+    let source = try await workspace.start(in: repo, customModel: ref)
+    try writeTranscript(source.id, folder: "-repo", lines: [
+      ["type": "user", "uuid": "p1", "cwd": .string(repo.path), "turnPosition": ["turnIndex": 1], "turnOrigin": "human", "message": ["role": "user", "content": "First"]],
+      ["type": "assistant", "uuid": "a1", "message": ["id": "m1", "model": "qwen/qwen3.8-27b", "role": "assistant", "content": [["type": "text", "text": "One"]]]]
+    ], age: 0)
+
+    let fork = try await workspace.fork(source, at: "a1")
+    #expect(fork.customModel == ref)
+    // One record each for the source and the fork.
+    #expect(try String(contentsOf: workspace.recordsURL, encoding: .utf8).components(separatedBy: ref.serverId.uuidString).count == 3)
+
+    for session in [source, fork] { await session.live?.close() }
   }
 
   @Test func recordOfASessionThatNeverRanIsPrunedOnReload() async throws {

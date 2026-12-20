@@ -44,6 +44,8 @@ public final class Workspace {
   @ObservationIgnored public var appendSystemPrompt: String?
   /// Whether launches ask for a suggested next prompt after each turn. Applies from a session's next start or resume.
   @ObservationIgnored public var promptSuggestions = false
+  /// The servers custom-model conversations run on, read on every launch.
+  @ObservationIgnored public var modelServers = ModelServerStore()
   /// Called with each session whose turn was cut off when orphan recovery stopped a process an earlier launch of this app left running.
   @ObservationIgnored public var onLeftoverStopped: @MainActor (Session) -> Void = { _ in }
   @ObservationIgnored private var sessionsById: [String: Session] = [:]
@@ -71,6 +73,7 @@ public final class Workspace {
     var isPinned = false
     var folderId: String?
     var settings: SessionSettings?
+    var customModel: CustomModelRef?
     var readAt: Date?
     var turnEndedAt: Date?
   }
@@ -184,19 +187,20 @@ public final class Workspace {
   }
 
   /// Starts a new session in `directory`, as a subsession of `parent` when given, filed in the project folder `folderId`, with
-  /// `settings` as its first picks.
-  public func start(in directory: URL, parent: Session? = nil, folderId: String? = nil, settings: SessionSettings = SessionSettings(), configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
+  /// `settings` as its first picks, on `customModel` instead of Claude when given.
+  public func start(in directory: URL, parent: Session? = nil, folderId: String? = nil, settings: SessionSettings = SessionSettings(), customModel: CustomModelRef? = nil, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> Session {
     if directory.standardizedFileURL == scratchDirectory { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
 
     let session = Session(id: UUID().uuidString.lowercased(), workingDirectory: directory, updatedAt: .now)
     session.createdAt = .now
     session.settings = settings
-    var options = launchOptions(for: session, configure)
+    session.customModel = customModel
+    var options = try launchOptions(for: session, configure)
     options.sessionId = session.id
     options.workingDirectory = try await authorizedDirectory(options.workingDirectory, using: authorize)
 
-    if parent != nil || folderId != nil || settings != SessionSettings() {
-      try updateRecord(session.id) { $0 = Record(parentId: parent?.id, folderId: folderId, settings: settings) }
+    if parent != nil || folderId != nil || settings != SessionSettings() || customModel != nil {
+      try updateRecord(session.id) { $0 = Record(parentId: parent?.id, folderId: folderId, settings: settings, customModel: customModel) }
     }
 
     session.live = makeLive(options, session)
@@ -224,7 +228,7 @@ public final class Workspace {
     guard let file = await transcriptFile(of: source) else { throw EngineError.forkPointMissing(messageId: messageId) }
 
     let history = try await Self.history(of: file, through: messageId)
-    let session = try await start(in: source.workingDirectory, settings: source.settings, configure: {
+    let session = try await start(in: source.workingDirectory, settings: source.settings, customModel: source.customModel, configure: {
       configure(&$0)
       $0.resume = file.deletingPathExtension().lastPathComponent
       $0.forkSession = true
@@ -262,7 +266,7 @@ public final class Workspace {
 
     if let owner = session.owner { throw EngineError.openElsewhere(pid: owner.pid) }
 
-    var options = launchOptions(for: session, configure)
+    var options = try launchOptions(for: session, configure)
     options.resume = session.id
 
     let opening = Task {
@@ -710,7 +714,7 @@ public final class Workspace {
 
   /// `--resume` restores none of the session's settings, so every launch passes them again.
   /// Fast mode has no flag; `LiveSession.start` turns it on.
-  private func launchOptions(for session: Session, _ configure: (inout SessionOptions) -> Void) -> SessionOptions {
+  private func launchOptions(for session: Session, _ configure: (inout SessionOptions) -> Void) throws -> SessionOptions {
     var options = SessionOptions(workingDirectory: session.workingDirectory)
     options.installation = installation
     options.replayUserMessages = true
@@ -723,13 +727,25 @@ public final class Workspace {
     options.appendSystemPrompt = appendSystemPrompt
     options.promptSuggestions = promptSuggestions
     options.agentProgressSummaries = true
+
+    if let custom = session.customModel {
+      guard let server = try modelServers.servers().first(where: { $0.id == custom.serverId }) else { throw CustomModelLaunch.Failure.serverMissing(custom.serverId) }
+
+      let model = try modelServers.cachedModels(of: server.id)?.first { $0.id == custom.modelId }
+      try CustomModelLaunch.apply(to: &options, server: server, model: model, modelId: custom.modelId, apiKey: ModelServerStore.apiKey(for: server.id))
+    }
+
     configure(&options)
     return options
   }
 
   private func makeLive(_ options: SessionOptions, _ session: Session) -> LiveSession {
-    let live = LiveSession(options: options, session: session, hostServers: hostServers(session), onPlanUsage: { [weak self] usage in
-      guard let self else { return }
+    // A lean custom-model launch gets none of this app's tools, to keep a small context free.
+    let served = options.environment["CLAUDE_CODE_SIMPLE"] == "1" ? [] : hostServers(session)
+    let isCustom = session.customModel != nil
+    let live = LiveSession(options: options, session: session, hostServers: served, onPlanUsage: { [weak self] usage in
+      // A custom model's CLI reports no plan limits, and its totals are not Claude usage.
+      guard let self, !isCustom else { return }
 
       planUsage = usage
       // The balance is an HTTP read of its own, so it is read at most once a minute and only while credits are on.
@@ -804,6 +820,7 @@ public final class Workspace {
       session.isPinned = record?.isPinned ?? false
       session.folderId = record?.folderId
       session.settings = record?.settings ?? SessionSettings()
+      session.customModel = record?.customModel
       session.readAt = record?.readAt
       session.turnEndedAt = record?.turnEndedAt
       session.parent = nil
