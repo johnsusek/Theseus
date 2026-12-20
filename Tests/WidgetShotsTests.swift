@@ -16,9 +16,17 @@ import WidgetViews
     let fable = try #require(StatsSnapshot.sample.fable)
     let session = try #require(StatsSnapshot.sample.session)
     let contexts = StatsSnapshot.sample.largeContexts
+    // The week at 96%, running out 7 hours on, where the percent used and the run-out time would share a spot.
+    var nearlyFull = weekly
+    let last = nearlyFull.windows.count - 1
+    nearlyFull.windows[last].points = nearlyFull.windows[last].points.map { BurnCurve.Point(hours: $0.hours, percent: $0.percent * 96 / weekly.percent) }
+    nearlyFull.projection = [BurnCurve.Point(hours: 53, percent: 96), BurnCurve.Point(hours: 60, percent: 100)]
+    nearlyFull.runsOut = nearlyFull.windows[last].start.addingTimeInterval(60 * 3600)
+    nearlyFull.band = []
     let faces: [(name: String, view: AnyView, size: CGSize)] = [
       ("weekly-small", AnyView(BurnView(curve: weekly, title: WidgetStrings.weeklyShort, isMedium: false)), CGSize(width: 164, height: 164)),
       ("weekly-medium", AnyView(BurnView(curve: weekly, title: WidgetStrings.weeklyTitle, isMedium: true)), CGSize(width: 344, height: 164)),
+      ("weekly-nearly-full-medium", AnyView(BurnView(curve: nearlyFull, title: WidgetStrings.weeklyTitle, isMedium: true)), CGSize(width: 344, height: 164)),
       ("weekly-credits-small", AnyView(BurnView(curve: .creditsSample, title: WidgetStrings.weeklyShort, isMedium: false)), CGSize(width: 164, height: 164)),
       ("weekly-credits-medium", AnyView(BurnView(curve: .creditsSample, title: WidgetStrings.weeklyTitle, isMedium: true)), CGSize(width: 344, height: 164)),
       ("fable-medium", AnyView(BurnView(curve: fable, title: WidgetStrings.fableTitle, isMedium: true)), CGSize(width: 344, height: 164)),
