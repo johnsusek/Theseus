@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// Claude's tools on one scene, run here because the runner owns the scene's views: Theseus sees only a remote view it cannot read,
 /// draw or send input to. Elements come from SwiftUI's own accessibility objects, walked in process, which needs no grant.
@@ -112,7 +113,7 @@ final class SceneTools {
       guard field.validateMenuItem(NSMenuItem(title: "", action: action, keyEquivalent: "")) else { return RunnerAnswer() }
 
       let range = field.selectedRange()
-      let text = (field.string as NSString).substring(with: range)
+      let text = Self.plainText(of: field, in: range)
 
       guard !text.isEmpty, text.utf8.count <= RunnerContents.clipboardLimit else { return RunnerAnswer() }
 
@@ -125,7 +126,7 @@ final class SceneTools {
 
       guard let selection, let field = MenuWatch.shared.frontWindow(over: window).firstResponder as? NSTextView,
             field === selection.field, field.isEditable, let storage = field.textStorage, field.selectedRange() == selection.range,
-            (field.string as NSString).substring(with: selection.range) == text,
+            Self.plainText(of: field, in: selection.range) == text,
             field.shouldChangeText(in: selection.range, replacementString: "") else { return RunnerAnswer() }
 
       storage.replaceCharacters(in: selection.range, with: "")
@@ -141,6 +142,25 @@ final class SceneTools {
       field.didChangeText()
       return RunnerAnswer(value: "inserted")
     }
+  }
+
+  /// The selected text as the clipboard gets it: an attachment whose contents are plain text, such as a checkbox standing for
+  /// `- [ ] `, copies as that text, and any other attachment copies as nothing.
+  private static func plainText(of field: NSTextView, in range: NSRange) -> String {
+    var text = ""
+
+    field.attributedString().enumerateAttribute(.attachment, in: range) { value, run, _ in
+      guard let attachment = value as? NSTextAttachment else {
+        text += (field.string as NSString).substring(with: run)
+        return
+      }
+
+      guard attachment.fileType.flatMap(UTType.init)?.conforms(to: .plainText) == true, let contents = attachment.contents else { return }
+
+      text += String(decoding: contents, as: UTF8.self)
+    }
+
+    return text
   }
 
   // MARK: Reading
