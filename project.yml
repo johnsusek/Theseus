@@ -143,6 +143,13 @@ targets:
       - target: TheseusWidgets
       - target: TheseusExtensionKit
         embed: true
+      - target: TheseusAppShell
+        embed: true
+      # Each app's bundle gets a copy, signed there ad hoc.
+      - target: AppStub
+        embed: true
+        copy:
+          destination: resources
       - target: TheseusRunner1
       - target: TheseusRunner2
       - target: TheseusRunner3
@@ -199,6 +206,7 @@ targets:
         excludes:
           - "*.plist"
           - "*.entitlements"
+      - path: Runner/Shared/AppRendezvousProtocol.swift
     dependencies:
       - package: TheseusKit
         product: ClaudeWorkspace
@@ -231,6 +239,39 @@ targets:
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.ExtensionKit
+        SKIP_INSTALL: YES
+  # An app bundle's executable. It loads the shell from the Theseus named in its Info.plist and depends on nothing else.
+  AppStub:
+    type: tool
+    platform: macOS
+    sources: [AppStub]
+    settings:
+      base:
+        PRODUCT_NAME: AppStub
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppStub
+        SKIP_INSTALL: YES
+  # Runs an app in its own process, loaded by the stub. It is the runner with windows and a menu bar in place of ExtensionKit scenes, and
+  # finds the kit beside it in Theseus's Frameworks folder.
+  TheseusAppShell:
+    type: framework
+    platform: macOS
+    sources:
+      - path: AppShell
+      - path: Runner/Sources/Runner.swift
+      - path: Runner/Sources/Container.swift
+      - path: Runner/Sources/ArtifactSaveStatus.swift
+      - path: Runner/Sources/Tools
+      - path: Runner/Shared
+      - path: Runner/Resources
+        buildPhase: resources
+    dependencies:
+      - target: TheseusExtensionKit
+        embed: false
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: net.johnsolo.Theseus.AppShell
+        LD_RUNPATH_SEARCH_PATHS: "@loader_path/../../.."
         SKIP_INSTALL: YES
   # Eight copies of the runner, so each artifact runs in a process of its own. Bundled appexes register with no step from the user.
   TheseusRunner1: { templates: [Runner], templateAttributes: { slot: "1" } }
@@ -308,6 +349,8 @@ targets:
       - path: Tests
       # The transcript helpers the package tests use too.
       - path: Packages/TheseusKit/Tests/TheseusCoreTests/Support.swift
+      # What runners and app shells report, checked without either process.
+      - path: Runner/Shared/RunnerProtocol.swift
     postCompileScripts:
       - *componentResources
       - *widgetResources
