@@ -1,3 +1,7 @@
 {
-  "tracker": "Claude Code Tracker"
+  "tracker": "Claude Code Tracker",
+  "skipToDashboard": "Skip to dashboard",
+  "github": "GitHub",
+  "standaloneHtml": "Standalone HTML",
+  "featuresMarkdown": "Features Markdown"
 }
