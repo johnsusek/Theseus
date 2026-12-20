@@ -1,3 +1,4 @@
+import AppKit
 import ClaudeEngine
 import Foundation
 import TheseusCore
@@ -16,13 +17,23 @@ extension ExtensionLoader {
     """
 
   /// Runs the edit and returns the fixed line the agent gets.
-  func edit(_ folder: URL, instruction: String) async throws -> String {
+  func edit(_ folder: URL, instruction: String, in window: ProjectWindowController) async throws -> String {
     let folder = folder.standardizedFileURL
     guard try LocalArtifact.read(folder).isNative else { throw ToolFailure("The folder does not contain a native artifact.") }
 
     let loaded = load(folder)
 
     try requireActive(loaded)
+
+    let grants = grants(of: folder)
+
+    // The instruction can carry conversation text into code that runs with the fetch grant, so it is asked like a send.
+    if isShared(folder), grants.allows(.fetch) {
+      guard try await mayEdit(instruction: instruction, name: loaded.name, hosts: grants.hosts, in: window) else { return "The user did not allow the edit." }
+
+      try requireActive(loaded)
+      guard self.grants(of: folder) == grants else { throw ToolFailure("The app's grant changed while the edit was waiting.") }
+    }
 
     // Marked before the run writes anything, so a failed run still keeps its changes and a link update can't replace the entry.
     if var source = try AppSource.read(appFolder: folder), !source.edited {
@@ -47,5 +58,17 @@ extension ExtensionLoader {
       log.error("App \(loaded.id, privacy: .public) did not settle after the edit: \(error.localizedDescription, privacy: .private)")
       return "The edit is saved. Check the app's tab for its build status."
     }
+  }
+
+  private func mayEdit(instruction: String, name: String, hosts: [String], in window: ProjectWindowController) async throws -> Bool {
+    guard let sheetWindow = window.window else { throw ToolFailure("The window has closed.") }
+
+    let alert = NSAlert()
+
+    alert.messageText = String(localized: .appEditQuestion(name: name, hosts: hosts.formatted(.list(type: .and))))
+    alert.informativeText = instruction
+    alert.addButton(withTitle: String(localized: .appEditConfirm))
+    alert.addButton(withTitle: String(localized: .commonCancel))
+    return await alert.beginSheetModal(for: sheetWindow) == .alertFirstButtonReturn
   }
 }

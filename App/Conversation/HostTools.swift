@@ -158,7 +158,7 @@ enum HostTools {
         let loader = app.extensionLoader
 
         do {
-          return HostToolResult(try await loader.edit(folder, instruction: instruction))
+          return HostToolResult(try await loader.edit(folder, instruction: instruction, in: conversation.host))
         } catch where loader.isShared(folder) {
           log.error("Editing app failed: \(error.localizedDescription, privacy: .private)")
           throw ToolFailure("Could not edit app \(LocalArtifact.id(for: folder)).")

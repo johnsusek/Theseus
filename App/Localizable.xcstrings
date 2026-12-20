@@ -5350,6 +5350,28 @@
         }
       }
     },
+    "app.edit.question": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ connects to %(hosts)@, so what this edit puts in its code can leave this Mac."
+          }
+        }
+      }
+    },
+    "app.edit.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
     "artifact.menu.undoSend": {
       "extractionState": "manual",
       "localizations": {
