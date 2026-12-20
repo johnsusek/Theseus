@@ -760,6 +760,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return true
     }
 
+    if let url = link as? URL, url.absoluteString == localNetworkSettingsLink {
+      NSWorkspace.shared.open(url)
+      return true
+    }
+
     guard let target = FilePaths.target(ofLink: link, in: folder) else {
       guard let web = (link as? URL) ?? (link as? String).flatMap(URL.init(string:)) else { return false }
 

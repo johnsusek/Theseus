@@ -6,6 +6,8 @@ import Foundation
 /// An earlier turn's `wrap_up` leaves its question as a row.
 private let wrapUpToolNames: Set = [wrapUpToolName, "mcp__ccd_turn__wrap_up"]
 private let unshownToolNames = wrapUpToolNames.union([planToolName])
+/// The Local Network notice's link, which opens System Settings at that privacy pane.
+public let localNetworkSettingsLink = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
 
 /// The turn's last `wrap_up` call, read as its recap, question and reply buttons.
 public func nextStep(of turn: Turn, in transcript: Transcript) -> NextStep? {
@@ -250,7 +252,7 @@ extension TranscriptBuilder {
         guard !text.allSatisfy(\.isWhitespace) else { break }
 
         if blocked.contains(String(item.id.prefix { $0 != "#" })), text.contains(/\((EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|FailedToOpenSocket)\)/) {
-          entries.append(.notice(id: id, symbol: "network.slash", text: String(localized: .transcriptLocalNetworkDenied), source: text, link: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")))
+          entries.append(.notice(id: id, symbol: "network.slash", text: String(localized: .transcriptLocalNetworkDenied), source: text, link: URL(string: localNetworkSettingsLink)))
           break
         }
 
