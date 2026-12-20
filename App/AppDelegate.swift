@@ -391,8 +391,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     for (file, error) in viewerStore.readErrors.sorted(by: { $0.key.path < $1.key.path }) {
       let alert = NSAlert()
-      alert.messageText = String(localized: "Viewer State Is Unreadable")
-      alert.informativeText = file.path + "\n" + error.localizedDescription + "\n\n" + String(localized: "Reopen Theseus after repairing the file.")
+      alert.messageText = String(localized: .viewerStateUnreadable)
+      alert.informativeText = file.path + "\n" + error.localizedDescription + "\n\n" + String(localized: .viewerStateUnreadableReopen)
       alert.addButton(withTitle: String(localized: .commonOk))
       alert.addButton(withTitle: String(localized: .recordsShowInFinder))
 

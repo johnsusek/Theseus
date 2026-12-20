@@ -1618,6 +1618,17 @@
         }
       }
     },
+    "menu.conversation.stopSubagents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Subagents"
+          }
+        }
+      }
+    },
     "menu.conversation.unarchive": {
       "extractionState": "manual",
       "localizations": {
@@ -2956,6 +2967,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Titles, pins and archive marks won’t be saved until records.json is fixed or removed. %(error)@"
+          }
+        }
+      }
+    },
+    "viewerState.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viewer State Is Unreadable"
+          }
+        }
+      }
+    },
+    "viewerState.unreadable.reopen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen Theseus after repairing the file."
           }
         }
       }
