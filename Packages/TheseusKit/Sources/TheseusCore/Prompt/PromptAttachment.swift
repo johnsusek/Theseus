@@ -1,4 +1,5 @@
 import ClaudeEngine
+import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -24,6 +25,9 @@ public struct PromptAttachment: Equatable, Codable {
   private static let largestEdge = 8000
   /// Big enough for Claude to read a screenshot, small enough to stay under the limit as JPEG.
   private static let scaledEdge = 2048
+  /// The API's 32 MB request limit, as base64, and its page limit. A larger PDF goes as its path, for Claude to read in parts.
+  private static let pdfLimit = 32 * 1024 * 1024 / 4 * 3
+  private static let pdfPageLimit = 100
   /// Pasted text longer than this many characters becomes an attachment rather than text in the draft.
   public static let pastedTextLimit = 1000
 
@@ -45,6 +49,19 @@ public struct PromptAttachment: Equatable, Codable {
     content = .path
 
     guard let type, type == .pdf || type.conforms(to: .image) else { return }
+
+    if type == .pdf {
+      let size: Int
+
+      do {
+        size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+      } catch {
+        log.error("Attachment not sized \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        return
+      }
+
+      guard size <= Self.pdfLimit, let document = CGPDFDocument(url as CFURL), document.numberOfPages <= Self.pdfPageLimit else { return }
+    }
 
     let data: Data
 
