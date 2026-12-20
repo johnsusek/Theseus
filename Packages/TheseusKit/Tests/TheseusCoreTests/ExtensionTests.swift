@@ -264,6 +264,44 @@ import Testing
     #expect(build.isCurrent)
   }
 
+  @Test func aHeldBuildWaitsUntilAskedOrReleased() async throws {
+    let folder = try folder(["Main.swift": main])
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
+
+    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory), moduleCache: scratch.appending(path: "Modules", directoryHint: .isDirectory))
+    let build = builds.build(for: folder)
+    let observer = NSObject()
+
+    build.observe(observer) {}
+    defer { build.stopObserving(observer) }
+
+    await build.current()
+    let first = try await settled(build, after: nil)
+
+    build.isHeld = true
+    try Data((main + "let broken: Int = \"x\"\n").utf8).write(to: folder.appending(path: "Main.swift"))
+    await build.current()
+    build.rebuild()
+
+    #expect(!build.isBuilding)
+    #expect(build.result == first)
+
+    await build.current(evenIfHeld: true)
+
+    guard case .failed = try await settled(build, after: first) else { Issue.record("no build while held: \(String(describing: build.result))"); return }
+
+    let failed = build.result
+    try Data(main.utf8).write(to: folder.appending(path: "Main.swift"))
+    await build.current()
+    #expect(build.result == failed)
+
+    build.isHeld = false
+    await build.current()
+
+    guard case .built = try await settled(build, after: failed) else { Issue.record("no build after release: \(String(describing: build.result))"); return }
+  }
+
   @Test func aBuildEndingAfterTheLastObserverLeftIsNotCurrent() async throws {
     let folder = try folder(["Main.swift": main])
     let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
