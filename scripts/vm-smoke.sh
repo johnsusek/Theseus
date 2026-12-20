@@ -1,7 +1,9 @@
 #!/bin/zsh
 # Installs a Theseus DMG in a throwaway macOS VM cloned from the theseus-base Tart image, the way a new user would, and drives it.
-#   scripts/vm-smoke.sh start [DMG]   clone, boot headless, install DMG (default: the latest GitHub release) and launch it
-#   scripts/vm-smoke.sh shot NAME     save the VM screen to build/vm-smoke/NAME.png
+#   scripts/vm-smoke.sh start [--image NAME] [DMG or .app]
+#                                     clone NAME (default theseus-base), boot headless, install the DMG (default: the latest
+#                                     GitHub release) or a local .app build, and launch it
+#   scripts/vm-smoke.sh shot NAME     save the VM screen to build/vm-smoke/VM/NAME.png
 #   scripts/vm-smoke.sh vnc CMD...    run vncdo commands (move X Y, click 1, type WORD, key enter) against the VM screen
 #   scripts/vm-smoke.sh ax ARGS...    run scripts/vmax in the VM: apps, tree, press, action, set, focus, select
 #   scripts/vm-smoke.sh ssh CMD...    run a shell command in the VM as admin
@@ -13,8 +15,9 @@ set -euo pipefail
 
 root="${0:A:h:h}"
 base=theseus-base
-vm=theseus-smoke
-state="$root/build/vm-smoke"
+# VM=NAME keeps sessions that test at the same time on separate VMs.
+vm=${VM:-theseus-smoke}
+state="$root/build/vm-smoke/$vm"
 key="$HOME/.ssh/theseus-vm"
 
 fail() { echo "$1" >&2; exit 1; }
@@ -41,10 +44,27 @@ stop() {
 }
 
 start() {
+  local image=$base
+
+  if [[ ${1:-} == --image ]]; then
+    image=${2:?usage: vm-smoke.sh start [--image NAME] [DMG or .app]}
+    shift 2
+  fi
+
   local dmg=${1:-}
   local downloads="$state/dmg"
 
   mkdir -p "$state" "$downloads"
+
+  if [[ $dmg == *.app ]]; then
+    boot $image
+    ditto -c -k --keepParent "$dmg" "$state/app.zip"
+    scp -q $ssh_options "$state/app.zip" "admin@$(tart ip $vm):/tmp/app.zip"
+    # A local build arrives without a quarantine flag, as it would from Xcode, so Gatekeeper does not check it.
+    guest "ditto -x -k /tmp/app.zip /Applications && open '/Applications/${dmg:t}'"
+    finish
+    return
+  fi
 
   if [[ -z $dmg ]]; then
     rm -f "$downloads"/*.dmg(N)
@@ -55,9 +75,24 @@ start() {
     dmg="$downloads/${dmg:t}"
   fi
 
+  boot $image
+  scp -q $ssh_options "$dmg" "admin@$(tart ip $vm):Downloads/"
+
+  # A browser download carries a quarantine flag, so Gatekeeper checks the app on first launch as it would for a real user.
+  guest "xattr -w com.apple.quarantine \"0081;\$(printf %x \$(date +%s));Safari;\" ~/Downloads/${dmg:t} \
+    && hdiutil attach -quiet -nobrowse -mountpoint /tmp/theseus-dmg ~/Downloads/${dmg:t} \
+    && ditto /tmp/theseus-dmg/Theseus.app /Applications/Theseus.app \
+    && hdiutil detach -quiet /tmp/theseus-dmg \
+    && open /Applications/Theseus.app"
+
+  finish
+}
+
+# Clones IMAGE into the throwaway VM, boots it headless and copies vmax in.
+boot() {
   swift build -c release --package-path "$root/scripts/vmax" >/dev/null
   stop
-  tart clone $base $vm
+  tart clone $1 $vm
   nohup tart run $vm --no-graphics --vnc-experimental > "$state/run.log" 2>&1 &
 
   for attempt in {1..60}; do
@@ -72,16 +107,10 @@ start() {
     sleep 3
   done
 
-  scp -q $ssh_options "$dmg" "admin@$(tart ip $vm):Downloads/"
   scp -q $ssh_options "$root/scripts/vmax/.build/release/vmax" "admin@$(tart ip $vm):/tmp/vmax"
+}
 
-  # A browser download carries a quarantine flag, so Gatekeeper checks the app on first launch as it would for a real user.
-  guest "xattr -w com.apple.quarantine \"0081;\$(printf %x \$(date +%s));Safari;\" ~/Downloads/${dmg:t} \
-    && hdiutil attach -quiet -nobrowse -mountpoint /tmp/theseus-dmg ~/Downloads/${dmg:t} \
-    && ditto /tmp/theseus-dmg/Theseus.app /Applications/Theseus.app \
-    && hdiutil detach -quiet /tmp/theseus-dmg \
-    && open /Applications/Theseus.app"
-
+finish() {
   sleep 8
   vnc capture "$state/launch.png"
   echo "VNC: $(<$state/vnc)"
@@ -96,5 +125,5 @@ case ${1:-} in
   ax) shift; guest /tmp/vmax ${(q)@} ;;
   ssh) shift; guest "$@" ;;
   stop) stop ;;
-  *) fail "usage: vm-smoke.sh start [DMG] | shot NAME | vnc CMD... | ax ARGS... | ssh CMD... | stop" ;;
+  *) fail "usage: vm-smoke.sh start [--image NAME] [DMG or .app] | shot NAME | vnc CMD... | ax ARGS... | ssh CMD... | stop" ;;
 esac
