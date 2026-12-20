@@ -20,10 +20,13 @@ public enum FetchRules {
   }
 
   /// Refuses a URL that is not HTTPS to a listed host.
-  public static func check(_ url: URL, hosts: [String]) throws {
+  @discardableResult
+  public static func check(_ url: URL, hosts: [String]) throws -> String {
     guard url.scheme?.lowercased() == "https" else { throw Refusal("fetch(_:) takes only https addresses, not \(url.absoluteString).") }
     guard url.user() == nil, url.password() == nil, let host = url.host(percentEncoded: false), !host.isEmpty else { throw Refusal("\(url.absoluteString) is not an address fetch(_:) takes.") }
     guard allows(host, in: hosts) else { throw Refusal("\(host) is not listed under fetch's hosts in artifact.json.") }
+    guard url.port.map({ (1...65535).contains($0) }) ?? true else { throw Refusal("Invalid fetch port.") }
+    return host
   }
 
   /// Whether a numeric address is on the public internet: not loopback, private, link-local, unique-local, shared, multicast or
@@ -74,7 +77,9 @@ public enum FetchRules {
       while let info = next {
         var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
 
-        if getnameinfo(info.pointee.ai_addr, info.pointee.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0 { found.append(String(cString: name)) }
+        if getnameinfo(info.pointee.ai_addr, info.pointee.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0 {
+          found.append(String(decoding: name.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
+        }
 
         next = info.pointee.ai_next
       }
@@ -83,18 +88,25 @@ public enum FetchRules {
     }.value
   }
 
-  /// Refuses `host` when it resolves to no address or to any address that is not public.
-  public static func checkAddresses(of host: String) async throws {
-    let addresses = try await resolve(host)
+  /// Returns the addresses the transport may use for this request.
+  static func publicAddresses(of host: String) async throws -> [String] {
+    let addresses: [String]
 
-    guard !addresses.isEmpty else { throw Refusal("\(host) did not resolve.") }
+    do {
+      addresses = try await resolve(host)
+    } catch {
+      throw Refusal("Could not connect to the fetch host.")
+    }
 
-    if let local = addresses.first(where: { !isPublic($0) }) { throw Refusal("\(host) resolves to \(local), which fetch(_:) does not reach.") }
+    guard !addresses.isEmpty, addresses.allSatisfy({ !$0.contains("%") && isPublic($0) }) else {
+      throw Refusal("Could not connect to the fetch host.")
+    }
+
+    return addresses
   }
 }
 
-/// One app's fetches: an ephemeral session with no cookies, credentials or cache, at most four requests at a time, each checked
-/// before it connects, at every redirect, and against the address it connected to.
+/// One app's fetches, with at most four requests at a time and no shared cookies, credentials or cache.
 public actor AppFetcher {
   public struct Response: Sendable {
     public var status: Int
@@ -105,23 +117,9 @@ public actor AppFetcher {
   public static let byteLimit = 10 << 20
   public static let concurrentLimit = 4
   private let hosts: [String]
-  private let session: URLSession
   private var running = 0
 
-  public init(hosts: [String]) {
-    self.hosts = hosts
-
-    let configuration = URLSessionConfiguration.ephemeral
-    configuration.httpCookieStorage = nil
-    configuration.httpShouldSetCookies = false
-    configuration.urlCredentialStorage = nil
-    configuration.urlCache = nil
-    configuration.timeoutIntervalForResource = 30
-    configuration.connectionProxyDictionary = [:]
-    session = URLSession(configuration: configuration)
-  }
-
-  deinit { session.invalidateAndCancel() }
+  public init(hosts: [String]) { self.hosts = hosts }
 
   public func fetch(_ url: URL, method: String, headers: [String: String], body: Data?) async throws -> Response {
     guard running < Self.concurrentLimit else { throw FetchRules.Refusal("Four fetches are already running for this app.") }
@@ -129,69 +127,75 @@ public actor AppFetcher {
     running += 1
     defer { running -= 1 }
 
-    try FetchRules.check(url, hosts: hosts)
-    try await FetchRules.checkAddresses(of: url.host(percentEncoded: false) ?? "")
+    let deadline = ContinuousClock.now + .seconds(30)
+    var request = try FetchRequest(url: url, method: method, headers: headers, body: body)
 
-    var request = URLRequest(url: url, timeoutInterval: 30)
-    request.httpMethod = method
-    request.httpBody = body
+    for hop in 0...10 {
+      try Task.checkCancellation()
+      let host = try FetchRules.check(request.url, hosts: hosts)
+      let addresses = try await FetchRules.publicAddresses(of: host)
+      let remaining = (deadline - ContinuousClock.now).components
+      let milliseconds = remaining.seconds * 1_000 + remaining.attoseconds / 1_000_000_000_000_000
 
-    for (name, value) in headers where !["cookie", "origin", "host"].contains(name.lowercased()) { request.setValue(value, forHTTPHeaderField: name) }
+      guard milliseconds > 0 else { throw FetchRules.Refusal("Could not connect to the fetch host.") }
 
-    let watch = Watch(hosts: hosts)
-    let (bytes, response) = try await session.bytes(for: request, delegate: watch)
-    var data = Data()
+      let result = try await AppFetchTransport.perform(request, host: host, addresses: addresses, milliseconds: Int(milliseconds))
 
-    for try await byte in bytes {
-      data.append(byte)
+      guard let location = result.redirect else { return result.response }
+      guard hop < 10, let target = URL(string: location) else { throw FetchRules.Refusal("The fetch redirect could not be followed.") }
 
-      guard data.count <= Self.byteLimit else { throw FetchRules.Refusal("The response from \(url.host() ?? "") passed 10 MB.") }
+      request.follow(target, status: result.response.status)
     }
 
-    if let refusal = watch.refusal { throw refusal }
+    throw FetchRules.Refusal("The fetch redirect could not be followed.")
+  }
+}
 
-    guard let remote = watch.remoteAddresses, !remote.isEmpty else { throw FetchRules.Refusal("The address \(url.host() ?? "") connected to is unknown, so the response was dropped.") }
+struct FetchRequest: Sendable {
+  var url: URL
+  var method: String
+  var headers: [String: String]
+  var body: Data?
 
-    if let local = remote.first(where: { !FetchRules.isPublic($0) }) { throw FetchRules.Refusal("\(url.host() ?? "") connected to \(local), which fetch(_:) does not reach.") }
+  init(url: URL, method: String, headers: [String: String], body: Data?) throws {
+    let excluded = ["cookie", "origin", "host", "connection", "content-length", "transfer-encoding", "proxy-authorization"]
 
-    guard let http = response as? HTTPURLResponse else { throw FetchRules.Refusal("\(url.absoluteString) did not answer over HTTP.") }
+    guard Self.isToken(method), !method.isEmpty, method.uppercased() != "CONNECT" else { throw FetchRules.Refusal("Invalid fetch method.") }
 
-    let fields = http.allHeaderFields.reduce(into: [String: String]()) { fields, field in fields["\(field.key)"] = "\(field.value)" }
+    var fields: [String: String] = [:]
 
-    return Response(status: http.statusCode, headers: fields, body: data)
+    for (name, value) in headers {
+      let key = name.lowercased()
+      guard !excluded.contains(key) else { continue }
+      guard Self.isToken(name), !name.isEmpty, value.utf8.allSatisfy({ $0 == 9 || ($0 >= 32 && $0 != 127) }), fields[key] == nil else {
+        throw FetchRules.Refusal("Invalid fetch header.")
+      }
+
+      fields[key] = value
+    }
+
+    self.url = url
+    self.method = method
+    self.headers = fields
+    self.body = method.uppercased() == "HEAD" ? nil : body
   }
 
-  /// Checks each redirect against the same rules and records the addresses the task connected to.
-  private final class Watch: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    let hosts: [String]
-    private let lock = NSLock()
-    private var _refusal: FetchRules.Refusal?
-    private var _remote: [String]?
-
-    init(hosts: [String]) { self.hosts = hosts }
-
-    var refusal: FetchRules.Refusal? { lock.withLock { _refusal } }
-    var remoteAddresses: [String]? { lock.withLock { _remote } }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? {
-      guard let url = request.url else { return nil }
-
-      do {
-        try FetchRules.check(url, hosts: hosts)
-        try await FetchRules.checkAddresses(of: url.host(percentEncoded: false) ?? "")
-        return request
-      } catch let refusal as FetchRules.Refusal {
-        lock.withLock { _refusal = FetchRules.Refusal("A redirect to \(url.absoluteString) was refused: \(refusal.errorDescription ?? "")") }
-        return nil
-      } catch {
-        lock.withLock { _refusal = FetchRules.Refusal("A redirect to \(url.absoluteString) was refused: \(error.localizedDescription)") }
-        return nil
-      }
+  mutating func follow(_ target: URL, status: Int) {
+    if url.host()?.lowercased() != target.host()?.lowercased() || (url.port ?? 443) != (target.port ?? 443) {
+      headers["authorization"] = nil
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
-      let addresses = metrics.transactionMetrics.compactMap(\.remoteAddress)
-      lock.withLock { _remote = addresses }
+    if (status == 303 && method.uppercased() != "HEAD") || ([301, 302].contains(status) && method.uppercased() == "POST") {
+      method = "GET"
+      body = nil
+      headers["content-type"] = nil
+      headers["content-encoding"] = nil
     }
+
+    url = target
+  }
+
+  private static func isToken(_ value: String) -> Bool {
+    value.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || "!#$%&'*+-.^_`|~".utf8.contains($0) }
   }
 }

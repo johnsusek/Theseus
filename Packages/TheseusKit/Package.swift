@@ -19,7 +19,8 @@ let package = Package(
   targets: [
     .target(name: "ClaudeWorkspace", dependencies: [.product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess"), "StatsSnapshot"]),
     // Theseus's logic that needs no UI framework, so it builds and tests without the app.
-    .target(name: "TheseusCore", dependencies: ["ClaudeWorkspace", .product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess")], resources: [.process("Localizable.xcstrings")]),
+    .target(name: "TheseusCore", dependencies: ["ClaudeWorkspace", "PinnedHTTPS", .product(name: "ClaudeEngine", package: "ClaudeEngine"), .product(name: "Subprocess", package: "swift-subprocess")], resources: [.process("Localizable.xcstrings")]),
+    .target(name: "PinnedHTTPS", linkerSettings: [.linkedLibrary("curl")]),
     .target(name: "TheseusRenderer", dependencies: ["TheseusCore", .product(name: "ClaudeEngine", package: "ClaudeEngine")], resources: [.process("Highlight"), .process("Localizable.xcstrings")]),
     // Trigger files and schedules, shared by the app and the agent.
     .target(name: "Triggers", resources: [.process("Localizable.xcstrings")]),

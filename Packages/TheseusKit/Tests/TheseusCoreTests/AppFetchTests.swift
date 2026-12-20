@@ -46,7 +46,33 @@ import Testing
   }
 
   @Test func aNameThatResolvesToThisMacIsRefused() async {
-    await #expect(throws: FetchRules.Refusal.self) { try await FetchRules.checkAddresses(of: "localhost") }
+    await #expect(throws: FetchRules.Refusal.self) { _ = try await FetchRules.publicAddresses(of: "localhost") }
+  }
+
+  @Test func redirectRewritesPostAndStripsCrossOriginAuthorization() throws {
+    let original = URL(string: "https://api.example.com/items")!
+    let target = URL(string: "https://api.example.com:8443/items")!
+    var request = try FetchRequest(url: original, method: "POST", headers: ["Authorization": "test", "Content-Type": "application/json"], body: Data([42]))
+
+    request.follow(target, status: 302)
+
+    #expect(request.url == target)
+    #expect(request.method == "GET")
+    #expect(request.body == nil)
+    #expect(request.headers.isEmpty)
+  }
+
+  @Test func sameOriginTemporaryRedirectPreservesMethodAndBody() throws {
+    let original = URL(string: "https://api.example.com/items")!
+    let target = URL(string: "https://api.example.com:443/other")!
+    let payload = Data([42])
+    var request = try FetchRequest(url: original, method: "POST", headers: ["Authorization": "test"], body: payload)
+
+    request.follow(target, status: 307)
+
+    #expect(request.method == "POST")
+    #expect(request.body == payload)
+    #expect(request.headers["authorization"] == "test")
   }
 
   @Test func askAllowsFiftyCallsAnAppADay() {
