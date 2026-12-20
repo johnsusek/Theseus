@@ -39,7 +39,9 @@ final class Triggers {
   @ObservationIgnored private var cache: [String: (revision: Int, definitions: [ProjectTrigger], items: [TriggerItem])] = [:]
   @ObservationIgnored private let agent = SMAppService.agent(plistName: "net.johnsolo.Theseus.agent.plist")
   /// Trigger files already announced, so each new one notifies once.
-  @ObservationIgnored private var noticed = Set(UserDefaults.standard.stringArray(forKey: "NoticedTriggers") ?? [])
+  @ObservationIgnored private var noticed = Set(UserDefaults.standard.stringArray(forKey: "NoticedTriggers") ?? []) {
+    didSet { UserDefaults.standard.set(Array(noticed), forKey: "NoticedTriggers") }
+  }
 
   init(store: TriggerStore = .standard) {
     self.store = store
@@ -143,11 +145,17 @@ final class Triggers {
   }
 
   /// Posts a notification for each readable trigger file in the project that is unapproved and not announced before. Clicking it
-  /// opens the approval sheet.
+  /// opens the approval sheet. Files deleted from the project leave the announced list.
   func announceNew(in files: ProjectFiles) {
-    guard registryError == nil else { return }
+    guard registryError == nil, let triggers = files.triggers else { return }
 
-    let fresh = (files.triggers ?? []).filter { $0.file != nil && registry.triggers[$0.path] == nil && !noticed.contains($0.path) }
+    let folder = TriggerFile.folder(in: files.project).path + "/"
+    let present = Set(triggers.map(\.path))
+    let gone = noticed.filter { $0.hasPrefix(folder) && !present.contains($0) }
+
+    if !gone.isEmpty { noticed.subtract(gone) }
+
+    let fresh = triggers.filter { $0.file != nil && registry.triggers[$0.path] == nil && !noticed.contains($0.path) }
     guard !fresh.isEmpty else { return }
 
     fresh.forEach { markNoticed($0.path) }
@@ -171,10 +179,7 @@ final class Triggers {
     }
   }
 
-  func markNoticed(_ path: String) {
-    noticed.insert(path)
-    UserDefaults.standard.set(Array(noticed), forKey: "NoticedTriggers")
-  }
+  func markNoticed(_ path: String) { noticed.insert(path) }
 
   /// Approves the file by the hash of its text, so an edit since then leaves it unapproved.
   func approve(_ path: String, hash: String) { change { $0.triggers[path] = TriggerRegistry.Entry(hash: hash, approvedAt: .now) } }
