@@ -22,44 +22,100 @@ struct ProjectsModelTests {
     return project
   }
 
-  func rows(_ projects: [ProjectConversations]) -> [String] {
-    projects.map { "\($0.project.name): " + $0.sessions.map(\.id).joined(separator: " ") }
+  /// "group: a b" per group, or the ids alone when the table is flat.
+  func rows(_ table: ProjectsTable) -> [String] {
+    switch table.rows {
+    case .flat(let sessions): sessions.map(\.id)
+    case .grouped(let groups): groups.map { "\($0.title): " + $0.sessions.map(\.id).joined(separator: " ") }
+    }
   }
 
-  @Test func listsProjectsByNameWithPinnedThenAttentionOrder() {
+  func table(_ projects: [Project], scope: URL? = nil, _ change: (inout ProjectsStyle) -> Void = { _ in }) -> ProjectsTable {
+    var style = ProjectsStyle()
+    change(&style)
+    return projectsTable(projectsLayout(projects, showsArchived: style.showsArchived) { _ in true }, scope: scope, style: style, now: now)
+  }
+
+  @Test func listsProjectsByNameInTheSidebar() {
+    let layout = projectsLayout([project("Zeta", [("z", 1)]), project("app", [("a", 1)]), project("beta", [("b", 2)])]) { _ in true }
+
+    #expect(layout.projects.map(\.project.name) == ["app", "beta", "Zeta"])
+  }
+
+  @Test func groupsByProjectWithPinnedThenAttentionOrder() {
     let app = project("app", [("idle", 5), ("pinned", 60), ("working", 30), ("waiting", 40)])
-    let zeta = project("Zeta", [("z", 1)])
-    let beta = project("beta", [("b", 2)])
+    let quiet = project("quiet", [("q", 1)])
     app.sessions[1].isPinned = true
     app.sessions[2].owner = SessionOwner(pid: 1, status: "busy", entrypoint: nil)
     app.sessions[3].owner = SessionOwner(pid: 2, status: "waiting", entrypoint: nil)
-    let layout = projectsLayout([zeta, app, beta]) { _ in true }
 
-    #expect(rows(layout.projects) == ["app: pinned waiting working idle", "beta: b", "Zeta: z"])
+    #expect(rows(table([quiet, app])) == ["app: pinned waiting working idle", "quiet: q"])
   }
 
-  @Test func groupsOrderByAttentionThenLastActive() {
-    let quiet = project("quiet", [("q", 1)])
-    let older = project("older", [("o", 90)])
-    let unread = project("unread", [("u", 50)])
-    let waiting = project("waiting", [("idle", 5), ("w", 70)])
-    unread.sessions[0].turnEndedAt = now
-    waiting.sessions[1].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: nil)
-    let layout = projectsLayout([quiet, older, unread, waiting]) { _ in true }
+  @Test func listsOneProjectFlat() {
+    let app = project("app", [("a", 5), ("b", 1)])
 
-    #expect(layout.byAttention.map(\.project.name) == ["waiting", "unread", "quiet", "older"])
+    #expect(rows(table([app, project("other", [("o", 1)])], scope: app.path)) == ["b", "a"])
   }
 
-  @Test func leavesOutArchivedConversationsEmptyProjectsAndMissingFolders() {
+  @Test func groupsByStatusAndDate() {
+    let app = project("app", [("idle", 5), ("unread", 600), ("waiting", 40)])
+    app.sessions[1].turnEndedAt = now
+    app.sessions[2].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: nil)
+
+    #expect(rows(table([app]) { $0.grouping = .status }) == ["Waiting: waiting", "Unread: unread", "Idle: idle"])
+  }
+
+  @Test func groupsByDateNewestFirst() {
+    let dated = table([project("app", [("old", 600), ("recent", 5), ("hour", 40)])]) { $0.grouping = .date }
+
+    guard case .grouped(let groups) = dated.rows else {
+      Issue.record("Not grouped")
+      return
+    }
+
+    #expect(groups.map { $0.sessions.map(\.id) } == [["recent", "hour"], ["old"]])
+  }
+
+  @Test func reversesTheOrderAndTheProjectGroups() {
+    let app = project("app", [("b", 1), ("a", 2)])
+    let zoo = project("zoo", [("c", 3)])
+
+    #expect(rows(table([app, zoo]) { $0.order = .title }) == ["app: a b", "zoo: c"])
+    #expect(rows(table([app, zoo]) {
+      $0.order = .title
+      $0.isReversed = true
+    }) == ["zoo: c", "app: b a"])
+  }
+
+  @Test func filterKeepsCheckedStatusesPinnedAndParentsOfKeptSubagents() {
+    let app = project("app", [("idle", 1), ("pinned", 2), ("unread", 3), ("parent", 4), ("child", 5)])
+    app.sessions[1].isPinned = true
+    app.sessions[2].turnEndedAt = now
+    app.sessions[4].parent = app.sessions[3]
+    app.sessions[4].owner = SessionOwner(pid: 1, status: "waiting", entrypoint: nil)
+    app.sessions[3].children = [app.sessions[4]]
+    let filtered = table([app]) { $0.filter.isOn = true }
+    let pinned = table([app]) {
+      $0.filter.isOn = true
+      $0.filter.keepsPinned = true
+    }
+
+    #expect(rows(filtered) == ["app: unread parent"])
+    #expect(filtered.children[ObjectIdentifier(app.sessions[3])]?.map(\.id) == ["child"])
+    #expect(rows(pinned) == ["app: pinned unread parent"])
+  }
+
+  @Test func leavesOutArchivedConversationsUnlessShownEmptyProjectsAndMissingFolders() {
     let app = project("app", [("kept", 5), ("archived", 1), ("blank", 2)])
     let archive = project("archive", [("old", 5)])
     let gone = project("gone", [("g", 5)])
     app.sessions[1].isArchived = true
     app.sessions[2].transcriptFile = nil
     archive.sessions[0].isArchived = true
-    let layout = projectsLayout([app, archive, gone]) { $0.lastPathComponent != "gone" }
 
-    #expect(rows(layout.projects) == ["app: kept"])
+    #expect(projectsLayout([app, archive, gone]) { $0.lastPathComponent != "gone" }.projects.map(\.project.name) == ["app"])
+    #expect(rows(table([app, archive]) { $0.showsArchived = true }) == ["app: archived kept", "archive: old"])
   }
 
   @Test func nestsSubagentsUnderTheirConversationOldestFirst() {
@@ -73,7 +129,7 @@ struct ProjectsModelTests {
     parent.children = Array(app.sessions.dropFirst())
     let layout = projectsLayout([app]) { _ in true }
 
-    #expect(rows(layout.projects) == ["app: parent"])
+    #expect(layout.projects.map { $0.sessions.map(\.id) } == [["parent"]])
     #expect(layout.children[ObjectIdentifier(parent)]?.map(\.id) == ["early", "late"])
   }
 

@@ -6,14 +6,26 @@ import TheseusUI
 /// The Projects window: every project's conversations in one table, which the sidebar narrows to one project. Window > Projects
 /// shows it. The title names what the table lists, and the subtitle counts the conversations that wait, work or are unread.
 final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowRequestActions {
-  private unowned let app: AppDelegate
+  private static let styleKey = "ProjectsStyle"
+  unowned let app: AppDelegate
   private let sidebar = ProjectsSidebar()
-  private let table = ConversationTable()
+  let table = ConversationTable()
   private var layout = projectsLayout([]) { _ in true }
   private var projectRows: [URL: ProjectRow] = [:]
+  private var groupRows: [String: GroupRow] = [:]
   private var rowsWatch = 0
   private var cellsWatch = 0
   private var clock: Timer?
+
+  /// How the table groups, orders and filters, from the View menu and the headers.
+  var style: ProjectsStyle = storedSetting(styleKey) ?? ProjectsStyle() {
+    didSet {
+      guard style != oldValue else { return }
+
+      storeSetting(style, Self.styleKey)
+      watchRows()
+    }
+  }
 
   init(app: AppDelegate) {
     self.app = app
@@ -42,22 +54,32 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     window.center()
     window.setFrameAutosaveName("Projects")
     window.delegate = self
-    sidebar.onPick = { [unowned self] in
-      showTable()
-      watchCells()
-    }
+    sidebar.onPick = { [unowned self] in watchRows() }
     table.onScroll = { [unowned self] in watchCells() }
+    table.onSort = { [unowned self] order, isReversed in
+      style.order = order
+      style.isReversed = isReversed
+    }
+    table.menuItems = { [unowned self] in menuItems($0, $1) }
+    table.onRename = { [unowned self] in rename($0, to: $1) }
+    table.onDelete = { [unowned self] in archive(table.selectedSessions.filter { !$0.isArchived }) }
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ProjectsWindowController is built in code") }
 
-  /// Relative times move with the clock, so the cells refresh every 30 seconds while the window is open.
+  /// Relative times move with the clock, so the cells refresh every 30 seconds while the window is open, and date groups with them.
   override func showWindow(_ sender: Any?) {
     super.showWindow(sender)
     watchRows()
     clock?.invalidate()
-    clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.watchCells() } }
+    clock = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+
+        if self.style.grouping == .date { self.watchRows() } else { self.watchCells() }
+      }
+    }
   }
 
   func windowWillClose(_ notification: Notification) {
@@ -74,13 +96,16 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     keepCurrent(self) { [generation = rowsWatch] controller in
       guard controller.rowsWatch == generation else { return }
 
-      let layout = projectsLayout(controller.app.workspace.projects) { FileManager.default.fileExists(atPath: $0.path) }
+      let style = controller.style
+      let layout = projectsLayout(controller.app.workspace.projects, showsArchived: style.showsArchived) { FileManager.default.fileExists(atPath: $0.path) }
+      let scope = layout.projects.first { $0.project.path.path == controller.sidebar.scopePath }?.project.path
+      let rows = projectsTable(layout, scope: scope, style: style, now: .now)
       // Outside this observation, so the cells it configures are not observed with the rows.
       Task { @MainActor [weak controller] in
         guard let controller, controller.rowsWatch == generation else { return }
 
         controller.layout = layout
-        controller.showRows()
+        controller.show(rows, scope: scope)
         controller.watchCells()
       }
     }
@@ -97,19 +122,37 @@ final class ProjectsWindowController: NSWindowController, NSWindowDelegate, RowR
     }
   }
 
-  private func showRows() {
-    let rows = layout.projects.map { entry in
+  private func show(_ rows: ProjectsTable, scope: URL?) {
+    let projects = layout.projects.map { entry in
       let row = projectRows[entry.project.path] ?? ProjectRow(entry)
       row.conversations = entry
       return row
     }
-    projectRows = Dictionary(rows.map { ($0.path, $0) }) { first, _ in first }
-    sidebar.show(rows)
-    showTable()
-  }
+    projectRows = Dictionary(projects.map { ($0.path, $0) }) { first, _ in first }
+    sidebar.show(projects)
 
-  private func showTable() {
-    table.show(layout.byAttention.compactMap { projectRows[$0.project.path] }, children: layout.children, scope: sidebar.scope)
+    // The sidebar went back to Conversations, since the project's row is gone or hidden.
+    guard sidebar.scopePath == scope?.path else { return watchRows() }
+
+    var nested: [ObjectIdentifier: [AnyObject]] = rows.children.mapValues { $0 }
+    var top: [AnyObject] = []
+
+    switch rows.rows {
+    case .flat(let sessions):
+      top = sessions
+    case .grouped(let groups):
+      let shown = groups.map { group in
+        let row = groupRows[group.id] ?? GroupRow(group)
+        row.group = group
+        nested[ObjectIdentifier(row)] = group.sessions
+        return row
+      }
+      groupRows = Dictionary(shown.map { ($0.group.id, $0) }) { first, _ in first }
+      top = shown
+    }
+
+    table.show(top, nested: nested, listing: "\(scope?.path ?? "")|\(style.grouping)")
+    table.show(style, spansProjects: scope == nil)
     showTitle()
   }
 

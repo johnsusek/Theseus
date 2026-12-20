@@ -1,0 +1,242 @@
+import AppKit
+import ClaudeEngine
+import ClaudeWorkspace
+import TheseusCore
+import TheseusUI
+
+/// The Projects window's commands, for the table's context menu and the menu bar. A menu bar command acts on the table's selection;
+/// a context menu item on the conversations or groups it opened for.
+extension ProjectsWindowController: NSMenuItemValidation {
+  private func commandSessions(_ sender: Any?) -> [Session] { (sender as? NSMenuItem)?.representedObject as? [Session] ?? table.selectedSessions }
+
+  /// The context menu for `sessions`, or for `groups` when no conversation is among the rows it opened for.
+  func menuItems(_ sessions: [Session], _ groups: [GroupRow]) -> [NSMenuItem] {
+    let item = { (title: LocalizedStringResource, action: Selector, object: Any) in
+      let item = NSMenuItem(title: String(localized: title), action: action, keyEquivalent: "")
+      item.target = self
+      item.representedObject = object
+      return item
+    }
+
+    guard !sessions.isEmpty else {
+      let folders = groups.compactMap { $0.group.project?.path }
+      return folders.isEmpty ? [] : [item(.changesReveal, #selector(revealProjects(_:)), folders)]
+    }
+
+    var items = [item(.menuConversationOpenInNewWindow, #selector(openInNewWindow(_:)), sessions)]
+
+    if !permissionRequests(sessions).isEmpty {
+      items += [.separator(), item(.menuConversationAllow, #selector(allowRequest(_:)), sessions), item(.menuConversationDeny, #selector(denyRequest(_:)), sessions)]
+    }
+
+    items += [.separator()] + [
+      (LocalizedStringResource.menuConversationMarkAsRead, #selector(markSessionsRead(_:))),
+      (.menuConversationPin, #selector(togglePinned(_:))),
+      (.bookmarkAdd, #selector(toggleBookmark(_:))),
+      (.menuConversationRename, #selector(renameSession(_:))),
+      (.menuConversationArchive, #selector(toggleArchived(_:)))
+    ].map { item($0, $1, sessions) }
+
+    let stops = [
+      (LocalizedStringResource.menuConversationStop, #selector(stopSession(_:)), !running(sessions).isEmpty),
+      (.menuConversationStopSubagents, #selector(stopAgents(_:)), !stoppableAgents(sessions).isEmpty)
+    ].filter(\.2)
+
+    return stops.isEmpty ? items : items + [.separator()] + stops.map { item($0.0, $0.1, sessions) }
+  }
+
+  // MARK: Conversations
+
+  /// The permission requests the sessions wait on, one each, oldest first.
+  private func permissionRequests(_ sessions: [Session]) -> [(Session, PermissionRequest)] {
+    sessions.compactMap { session in session.request.flatMap { RequestKind($0) == .permission ? (session, $0) : nil } }
+  }
+
+  /// The processes of the sessions in the middle of a turn.
+  private func running(_ sessions: [Session]) -> [LiveSession] {
+    sessions.compactMap { session in session.activityState == .working && session.live?.isRunning == true ? session.live : nil }
+  }
+
+  @objc func openInNewWindow(_ sender: Any?) {
+    for session in commandSessions(sender) { app.showConversationInNewWindow(session) }
+  }
+
+  /// Conversation > Allow and Deny answer the oldest permission request of each conversation, as its row's buttons would.
+  @objc func allowRequest(_ sender: Any?) {
+    for (session, request) in permissionRequests(commandSessions(sender)) { session.answerPermission(request, allow: true) }
+  }
+
+  @objc func denyRequest(_ sender: Any?) {
+    for (session, request) in permissionRequests(commandSessions(sender)) { session.answerPermission(request, allow: false) }
+  }
+
+  @objc func stopSession(_ sender: Any?) {
+    for live in running(commandSessions(sender)) { interrupt(live) { [weak self] error in showError(error, as: String(localized: .conversationStopFailed), on: self?.window) } }
+  }
+
+  @objc func stopAgents(_ sender: Any?) { stopRunningAgents(commandSessions(sender), window: window) }
+
+  @objc func markSessionsRead(_ sender: Any?) {
+    let sessions = commandSessions(sender)
+
+    perform(String(localized: .sidebarMarkReadFailed)) {
+      for session in sessions where session.isUnread { try app.markRead(session) }
+    }
+  }
+
+  /// Pins every conversation, or unpins them when all are pinned already.
+  @objc func togglePinned(_ sender: Any?) {
+    let sessions = commandSessions(sender)
+    let pinning = sessions.contains { !$0.isPinned }
+
+    perform(String(localized: .sidebarPinFailed)) {
+      for session in sessions where session.isPinned != pinning { try app.workspace.setPinned(session, pinning) }
+    }
+  }
+
+  @objc func toggleBookmark(_ sender: Any?) {
+    let links = commandSessions(sender).map(ItemLink.conversation)
+
+    perform(String(localized: .bookmarkFailed)) { try app.linkStore.toggleBookmark(links) }
+  }
+
+  /// Archives every conversation, or unarchives them when all are archived already.
+  @objc func toggleArchived(_ sender: Any?) {
+    let sessions = commandSessions(sender)
+    let archiving = sessions.contains { !$0.isArchived }
+
+    setArchived(sessions.filter { $0.isArchived != archiving }, archiving)
+  }
+
+  /// Delete in the table: archives the conversations that are not archived yet.
+  func archive(_ sessions: [Session]) {
+    guard !sessions.isEmpty else { return NSSound.beep() }
+
+    setArchived(sessions, true)
+  }
+
+  /// Archives or unarchives `sessions`, with an undo step that flips them back.
+  private func setArchived(_ sessions: [Session], _ archiving: Bool) {
+    perform(String(localized: .sidebarArchiveFailed)) {
+      for session in sessions { try app.workspace.setArchived(session, archiving) }
+    }
+
+    let changed = sessions.filter { $0.isArchived == archiving }
+
+    guard !changed.isEmpty, let undo = window?.undoManager else { return }
+
+    undo.registerUndo(withTarget: self) { $0.setArchived(changed, !archiving) }
+
+    // While undoing or redoing, the stack carries the original name over, so Redo reads "Redo Archive".
+    guard !undo.isUndoing, !undo.isRedoing else { return }
+
+    undo.setActionName(String(localized: archiving ? .menuConversationArchive : .menuConversationUnarchive))
+  }
+
+  /// Edits the conversation's title in its row.
+  @objc func renameSession(_ sender: Any?) {
+    let sessions = commandSessions(sender)
+
+    guard sessions.count == 1, table.beginRename(sessions[0]) else { return NSSound.beep() }
+  }
+
+  /// A title typed in a row; an empty one goes back to the CLI's own.
+  func rename(_ session: Session, to title: String) {
+    perform(String(localized: .sidebarRenameFailed)) { try app.workspace.rename(session, to: title.isEmpty ? nil : title) }
+  }
+
+  @objc func revealProjects(_ sender: NSMenuItem) {
+    guard let folders = sender.representedObject as? [URL] else { return }
+
+    NSWorkspace.shared.activateFileViewerSelecting(folders)
+  }
+
+  private func perform(_ failure: String, _ change: () throws -> Void) {
+    do {
+      try change()
+    } catch {
+      showError(error, as: failure, on: window)
+    }
+  }
+
+  // MARK: View
+
+  /// View > Sort By, whose items carry `SidebarStyle.Order` tags. Picking an order runs it forwards.
+  @objc func sortSidebar(_ sender: NSMenuItem) {
+    guard let order = SidebarStyle.Order(rawValue: sender.tag) else { return }
+
+    style.order = order
+    style.isReversed = false
+  }
+
+  /// View > Group By's None, Date and Status, whose items carry `SidebarStyle.Grouping` tags.
+  @objc func groupSidebar(_ sender: NSMenuItem) {
+    guard let grouping = SidebarStyle.Grouping(rawValue: sender.tag) else { return }
+
+    style.grouping = projectsGrouping(grouping)
+  }
+
+  /// View > Group By > Project, which only this window offers.
+  @objc func groupByProject(_ sender: Any?) { style.grouping = .project }
+
+  @objc func toggleConversationFilter(_ sender: Any?) { style.filter.isOn.toggle() }
+
+  /// View > Filter By's statuses, whose items carry `SidebarStatus` tags. Checking or unchecking one turns the filter on.
+  @objc func filterByStatus(_ sender: NSMenuItem) {
+    guard let status = SidebarStatus(rawValue: sender.tag) else { return }
+
+    if style.filter.statuses.contains(status) { style.filter.statuses.remove(status) } else { style.filter.statuses.insert(status) }
+
+    style.filter.isOn = true
+  }
+
+  @objc func filterPinned(_ sender: Any?) {
+    style.filter.keepsPinned.toggle()
+    style.filter.isOn = true
+  }
+
+  @objc func toggleShowArchived(_ sender: Any?) { style.showsArchived.toggle() }
+
+  private func projectsGrouping(_ grouping: SidebarStyle.Grouping) -> ProjectsGrouping {
+    switch grouping {
+    case .none: .none
+    case .date: .date
+    case .status: .status
+    }
+  }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    let sessions = commandSessions(menuItem)
+
+    switch menuItem.action {
+    case #selector(openInNewWindow(_:)):
+      menuItem.title = String(localized: sessions.count > 1 ? .menuConversationOpenInNewWindows : .menuConversationOpenInNewWindow)
+      return !sessions.isEmpty
+    case #selector(allowRequest(_:)), #selector(denyRequest(_:)): return !permissionRequests(sessions).isEmpty
+    case #selector(stopSession(_:)): return !running(sessions).isEmpty
+    case #selector(stopAgents(_:)): return !stoppableAgents(sessions).isEmpty
+    case #selector(markSessionsRead(_:)): return sessions.contains(where: \.isUnread)
+    case #selector(togglePinned(_:)):
+      menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isPinned) ? .menuConversationUnpin : .menuConversationPin)
+      return !sessions.isEmpty
+    case #selector(toggleBookmark(_:)):
+      let links = sessions.map(ItemLink.conversation)
+      menuItem.title = String(localized: !links.isEmpty && links.allSatisfy(app.linkStore.isBookmarked) ? .bookmarkRemove : .bookmarkAdd)
+      return !links.isEmpty
+    case #selector(toggleArchived(_:)):
+      menuItem.title = String(localized: !sessions.isEmpty && sessions.allSatisfy(\.isArchived) ? .menuConversationUnarchive : .menuConversationArchive)
+      return !sessions.isEmpty
+    case #selector(renameSession(_:)): return sessions.count == 1
+    case #selector(sortSidebar(_:)): menuItem.state = menuItem.tag == style.order.rawValue ? .on : .off
+    case #selector(groupSidebar(_:)): menuItem.state = SidebarStyle.Grouping(rawValue: menuItem.tag).map(projectsGrouping) == style.grouping ? .on : .off
+    case #selector(groupByProject(_:)): menuItem.state = style.grouping == .project ? .on : .off
+    case #selector(toggleConversationFilter(_:)): menuItem.state = style.filter.isOn ? .on : .off
+    case #selector(filterByStatus(_:)): menuItem.state = SidebarStatus(rawValue: menuItem.tag).map(style.filter.statuses.contains) == true ? .on : .off
+    case #selector(filterPinned(_:)): menuItem.state = style.filter.keepsPinned ? .on : .off
+    case #selector(toggleShowArchived(_:)): menuItem.state = style.showsArchived ? .on : .off
+    default: break
+    }
+
+    return true
+  }
+}

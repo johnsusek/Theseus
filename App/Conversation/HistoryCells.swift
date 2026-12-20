@@ -29,6 +29,11 @@ final class TextCellView: NSTableCellView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("TextCellView is built in code") }
+
+  func show(_ text: String, tip: String? = nil) {
+    textField?.stringValue = text
+    textField?.toolTip = tip
+  }
 }
 
 /// The Name column: a session's status mark or a group's symbol, centered in a fixed slot so the titles line up, then the title,

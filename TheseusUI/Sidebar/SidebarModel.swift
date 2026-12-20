@@ -146,6 +146,18 @@ package struct SidebarLayout {
   }
 }
 
+/// The stretches of time Group By Date lists, newest first: the last hour, 2, 4 and 8 hours, today, yesterday, the previous week, older.
+package func dateSections(now: Date, calendar: Calendar = .current) -> [(title: String, start: Date)] {
+  let today = calendar.startOfDay(for: now)
+  let hours = [1, 2, 4, 8]
+  let starts = hours.map { now.addingTimeInterval(Double(-$0) * 3600) } + [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
+  let titles = [String(localized: .Components.sidebarSectionLastHour)] + hours.dropFirst().map { String(localized: .Components.sidebarSectionLastHours(hours: $0)) } + [String(localized: .Components.dateToday), String(localized: .Components.dateYesterday), String(localized: .Components.sidebarSectionPreviousWeek), String(localized: .Components.sidebarSectionOlder)]
+  return Array(zip(titles, starts))
+}
+
+/// The index of the first of `sections` that `date` falls in.
+package func dateSection(of date: Date, in sections: [(title: String, start: Date)]) -> Int? { sections.firstIndex { date >= $0.start } }
+
 /// Attention orders sessions by status (waiting, running, unread, idle), each newest first.
 @MainActor
 package func sidebarOrder(_ sessions: [Session], _ order: SidebarStyle.Order) -> [Session] {
@@ -210,13 +222,10 @@ package func sidebarLayout(_ roots: [Session], folders: [SessionFolder] = [], dr
     let hasHeadersAbove = !pinned.isEmpty || !listedFolders.isEmpty
     sections.append(SidebarSection(title: hasHeadersAbove ? String(localized: SidebarSection.sessionsTitle) : nil, sessions: rest))
   case .date:
-    let today = calendar.startOfDay(for: now)
-    let hours = [1, 2, 4, 8]
-    let starts = hours.map { now.addingTimeInterval(Double(-$0) * 3600) } + [today, calendar.date(byAdding: .day, value: -1, to: today) ?? today, calendar.date(byAdding: .day, value: -7, to: today) ?? today, .distantPast]
-    let titles = [String(localized: .Components.sidebarSectionLastHour)] + hours.dropFirst().map { String(localized: .Components.sidebarSectionLastHours(hours: $0)) } + [String(localized: .Components.dateToday), String(localized: .Components.dateYesterday), String(localized: .Components.sidebarSectionPreviousWeek), String(localized: .Components.sidebarSectionOlder)]
+    let dates = dateSections(now: now, calendar: calendar)
 
-    for (index, title) in titles.enumerated() {
-      sections.append(SidebarSection(title: title, sessions: rest.filter { session in starts.firstIndex { session.lastActive >= $0 } == index }))
+    for (index, date) in dates.enumerated() {
+      sections.append(SidebarSection(title: date.title, sessions: rest.filter { dateSection(of: $0.lastActive, in: dates) == index }))
     }
   case .status:
     for status in SidebarStatus.allCases {

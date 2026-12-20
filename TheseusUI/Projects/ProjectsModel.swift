@@ -21,14 +21,39 @@ package struct ConversationTally: Equatable {
   }
 }
 
+/// What the Projects window's table groups its conversations by.
+package enum ProjectsGrouping: Int, CaseIterable, Codable {
+  case project, none, date, status
+}
+
+/// The conversations the filter keeps while it is on: any with a checked status, and pinned ones when Pinned is checked.
+package struct ProjectsFilter: Codable, Equatable {
+  package var isOn = false
+  package var statuses: Set<SidebarStatus> = [.waiting, .unread]
+  package var keepsPinned = false
+
+  @MainActor
+  package func keeps(_ session: Session) -> Bool { !isOn || statuses.contains(SidebarStatus(session)) || (keepsPinned && session.isPinned) }
+}
+
+/// How the Projects window lists conversations, kept across launches.
+package struct ProjectsStyle: Codable, Equatable {
+  package var grouping = ProjectsGrouping.project
+  package var order = SidebarStyle.Order.attention
+  /// The order runs backwards, from a second click on its column's header.
+  package var isReversed = false
+  package var filter = ProjectsFilter()
+  /// Archived conversations join whatever else lists, with the filter on or off.
+  package var showsArchived = false
+
+  package init() {}
+}
+
 /// One project's conversations as the Projects window lists them.
 package struct ProjectConversations {
   package let project: Project
-  /// Unarchived conversations without the subagents under them: pinned first, then by attention.
+  /// The conversations without the subagents under them, unfiltered and in no particular order.
   package let sessions: [Session]
-  /// The status of the conversation that needs attention first, and when the newest was last active.
-  let rank: Int
-  let lastActive: Date
 }
 
 package struct ProjectsLayout {
@@ -36,20 +61,17 @@ package struct ProjectsLayout {
   package let projects: [ProjectConversations]
   /// The subagents under each conversation, oldest first.
   package let children: [ObjectIdentifier: [Session]]
-
-  /// The projects as the table groups them: the one whose conversation needs attention first, then the last active.
-  package var byAttention: [ProjectConversations] { projects.sorted { ($0.rank, $1.lastActive) < ($1.rank, $0.lastActive) } }
 }
 
-/// The Projects window's rows. A project lists while its folder `exists` and it has an unarchived conversation, which is one with a
-/// transcript or a turn, or one that waits or works.
+/// The Projects window's sidebar rows. A project lists while its folder `exists` and it has a conversation to list, which is one with
+/// a transcript or a turn, or one that waits or works, and is unarchived unless `showsArchived`.
 @MainActor
-package func projectsLayout(_ projects: [Project], exists: (URL) -> Bool) -> ProjectsLayout {
+package func projectsLayout(_ projects: [Project], showsArchived: Bool = false, exists: (URL) -> Bool) -> ProjectsLayout {
   var children: [ObjectIdentifier: [Session]] = [:]
 
   func lists(_ session: Session) -> Bool {
     let status = SidebarStatus(session)
-    guard !session.isArchived, listsSession(session, archived: false) || status == .waiting || status == .working else { return false }
+    guard showsArchived || !session.isArchived, listsSession(session, archived: showsArchived) || status == .waiting || status == .working else { return false }
 
     let shown = session.children.filter(lists).sorted { ($0.createdAt ?? $0.updatedAt) < ($1.createdAt ?? $1.updatedAt) }
 
@@ -59,15 +81,114 @@ package func projectsLayout(_ projects: [Project], exists: (URL) -> Bool) -> Pro
   }
 
   let listed = projects.compactMap { project -> ProjectConversations? in
-    let ordered = sidebarOrder(project.rootSessions.filter(lists), .attention)
-    guard !ordered.isEmpty, exists(project.path) else { return nil }
+    let sessions = project.rootSessions.filter(lists)
+    guard !sessions.isEmpty, exists(project.path) else { return nil }
 
-    let rank = ordered.map { SidebarStatus($0).rawValue }.min() ?? SidebarStatus.idle.rawValue
-    return ProjectConversations(project: project, sessions: ordered.filter(\.isPinned) + ordered.filter { !$0.isPinned }, rank: rank, lastActive: ordered.map(\.lastActive).max() ?? .distantPast)
+    return ProjectConversations(project: project, sessions: sessions)
   }
   let named = listed.sorted { first, second in
     let order = first.project.name.localizedStandardCompare(second.project.name)
     return order == .orderedSame ? first.project.path.path < second.project.path.path : order == .orderedAscending
   }
   return ProjectsLayout(projects: named, children: children)
+}
+
+/// A group row of the table: a project, a status or a stretch of time, holding its conversations in order.
+package struct ProjectsGroup {
+  package enum Kind {
+    case project(Project), status(SidebarStatus), date
+  }
+
+  /// Stable across reloads, so the table keeps the row's place and whether it is open.
+  package let id: String
+  package let title: String
+  package let kind: Kind
+  package let sessions: [Session]
+
+  package var project: Project? {
+    guard case .project(let project) = kind else { return nil }
+
+    return project
+  }
+}
+
+/// The table's rows: groups, or the conversations themselves when nothing groups them.
+package enum ProjectsRows {
+  case grouped([ProjectsGroup])
+  case flat([Session])
+}
+
+package struct ProjectsTable {
+  package let rows: ProjectsRows
+  /// The subagents the filter leaves under each conversation.
+  package let children: [ObjectIdentifier: [Session]]
+}
+
+/// Pinned conversations first, then `style`'s order.
+@MainActor
+func projectsOrder(_ sessions: [Session], _ style: ProjectsStyle) -> [Session] {
+  let ordered = sidebarOrder(sessions, style.order)
+  let run = style.isReversed ? ordered.reversed() : ordered
+  return run.filter(\.isPinned) + run.filter { !$0.isPinned }
+}
+
+/// The table for `scope`'s conversations, or every project's when nil. A conversation stays while the filter keeps it or any subagent
+/// under it. Project groups list only across projects and follow the order by their conversations; status and date groups keep their
+/// own order.
+@MainActor
+package func projectsTable(_ layout: ProjectsLayout, scope: URL?, style: ProjectsStyle, now: Date, calendar: Calendar = .current) -> ProjectsTable {
+  var children: [ObjectIdentifier: [Session]] = [:]
+
+  func kept(_ session: Session) -> Bool {
+    let shown = (layout.children[ObjectIdentifier(session)] ?? []).filter(kept)
+
+    if !shown.isEmpty { children[ObjectIdentifier(session)] = shown }
+
+    return style.filter.keeps(session) || !shown.isEmpty
+  }
+
+  let projects = layout.projects.filter { scope == nil || $0.project.path == scope }
+  let sessions = projectsOrder(projects.flatMap(\.sessions).filter(kept), style)
+
+  switch style.grouping {
+  case .project where scope == nil:
+    let groups = projects.compactMap { entry -> ProjectsGroup? in
+      let shown = sessions.filter { $0.project === entry.project }
+      guard !shown.isEmpty else { return nil }
+
+      return ProjectsGroup(id: "project:" + entry.project.path.path, title: entry.project.name, kind: .project(entry.project), sessions: shown)
+    }
+    return ProjectsTable(rows: .grouped(projectGroupOrder(groups, style)), children: children)
+  case .project, .none:
+    return ProjectsTable(rows: .flat(sessions), children: children)
+  case .status:
+    let groups = SidebarStatus.allCases.map { status in
+      ProjectsGroup(id: "status:\(status.rawValue)", title: status.title, kind: .status(status), sessions: sessions.filter { SidebarStatus($0) == status })
+    }
+    return ProjectsTable(rows: .grouped(groups.filter { !$0.sessions.isEmpty }), children: children)
+  case .date:
+    let sections = dateSections(now: now, calendar: calendar)
+    let groups = sections.enumerated().map { index, section in
+      ProjectsGroup(id: "date:\(index)", title: section.title, kind: .date, sessions: sessions.filter { dateSection(of: $0.lastActive, in: sections) == index })
+    }
+    return ProjectsTable(rows: .grouped(groups.filter { !$0.sessions.isEmpty }), children: children)
+  }
+}
+
+/// Project groups by the conversation in each that comes first in the order: the one needing attention first, the newest, or by name.
+@MainActor
+private func projectGroupOrder(_ groups: [ProjectsGroup], _ style: ProjectsStyle) -> [ProjectsGroup] {
+  let rank = { (group: ProjectsGroup) in group.sessions.map { SidebarStatus($0).rawValue }.min() ?? SidebarStatus.idle.rawValue }
+  let newest = { (group: ProjectsGroup) in group.sessions.map(\.lastActive).max() ?? .distantPast }
+  let created = { (group: ProjectsGroup) in group.sessions.map { $0.createdAt ?? $0.updatedAt }.max() ?? .distantPast }
+
+  let ordered = groups.sorted { first, second in
+    switch style.order {
+    case .attention: (rank(first), newest(second)) < (rank(second), newest(first))
+    case .lastActive: newest(first) > newest(second)
+    case .created: created(first) > created(second)
+    case .title: first.title.localizedStandardCompare(second.title) == .orderedAscending
+    }
+  }
+  return style.isReversed ? ordered.reversed() : ordered
 }

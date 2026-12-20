@@ -4,7 +4,7 @@ import ClaudeWorkspace
 import TheseusCore
 import TheseusUI
 
-/// A project in the Projects window's sidebar and table. One object per project, so both outlines see the same item across reloads.
+/// A project in the Projects window's sidebar. One object per project, so the outline sees the same item across reloads.
 @MainActor
 final class ProjectRow {
   var conversations: ProjectConversations
@@ -13,68 +13,49 @@ final class ProjectRow {
   init(_ conversations: ProjectConversations) { self.conversations = conversations }
 }
 
-extension ConversationTally {
-  /// "2 waiting, 3 working, 1 unread", or empty when nothing needs a look.
-  var text: String {
-    var parts: [String] = []
+/// A group row in the table. One object per group id, so the outline keeps its place and whether it is open across reloads.
+@MainActor
+final class GroupRow {
+  var group: ProjectsGroup
 
-    if waiting > 0 { parts.append(String(localized: .projectsTallyWaiting(count: waiting))) }
-
-    if working > 0 { parts.append(String(localized: .projectsTallyWorking(count: working))) }
-
-    if unread > 0 { parts.append(String(localized: .projectsTallyUnread(count: unread))) }
-
-    return parts.formatted(.list(type: .and, width: .narrow))
-  }
+  init(_ group: ProjectsGroup) { self.group = group }
 }
 
-/// The table's columns. The raw value is the column identifier.
-enum ConversationColumn: String, CaseIterable {
-  case title, status, activity, updated
-
-  var identifier: NSUserInterfaceItemIdentifier { NSUserInterfaceItemIdentifier(rawValue) }
-
-  var title: String {
-    switch self {
-    case .title: String(localized: .projectsColumnConversation)
-    case .status: String(localized: .projectsColumnStatus)
-    case .activity: String(localized: .projectsColumnActivity)
-    case .updated: String(localized: .projectsColumnUpdated)
-    }
-  }
-
-  /// The narrowest width, which a column starts at; the table then widens Conversation and Activity to fill itself.
-  var width: (minimum: Double, fills: Bool) {
-    switch self {
-    case .title: (160, true)
-    case .status: (64, false)
-    case .activity: (160, true)
-    case .updated: (80, false)
-    }
-  }
-}
-
-/// The Projects window's table: every project's conversations under a row per project, or one project's on their own, with
-/// subagents under their conversation.
-final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate {
+/// The Projects window's table: conversations under a row per group, or on their own, with subagents under their conversation.
+final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   private let outline = NSOutlineView()
   private let empty = NSTextField(labelWithString: String(localized: .projectsEmpty))
-  /// The top-level rows: projects, or the conversations of the project the sidebar picked.
+  private let rowMenu = NSMenu()
+  private let headerMenu = NSMenu()
+  /// The top-level rows: groups, or conversations when nothing groups them.
   private var rows: [AnyObject] = []
-  /// The conversations under each project and the subagents under each conversation.
+  /// The conversations under each group and the subagents under each conversation.
   private var nested: [ObjectIdentifier: [AnyObject]] = [:]
-  private weak var scope: ProjectRow?
-  /// Projects the user closed; every other one opens.
-  private var collapsed: Set<URL> = []
+  /// What the rows list, such as one project grouped by status. Another one starts the table over from its top.
+  private var listing = ""
+  /// Groups the user closed, by id; every other one opens.
+  private var collapsed: Set<String> = []
   /// Conversations whose subagents the user opened, by session id.
   private var expanded: Set<String> = []
   private var isReloading = false
   /// Menus being tracked, such as a row's Answer pull-down. Changing the rows under one would drop or misroute its pick.
   private var openMenus = 0
-  /// The rows a menu held back.
-  private var held: (projects: [ProjectRow], children: [ObjectIdentifier: [Session]], scope: ProjectRow?)?
+  /// The conversation whose title is being edited in its row.
+  private var renaming: Session?
+  /// The rows a menu or a rename held back.
+  private var held: (rows: [AnyObject], nested: [ObjectIdentifier: [AnyObject]], listing: String)?
   /// A scroll ended, which brought other rows on screen.
   var onScroll: () -> Void = {}
+  /// A header click picked an order and whether it runs backwards.
+  var onSort: (SidebarStyle.Order, Bool) -> Void = { _, _ in }
+  /// The context menu's items for the conversations and groups it acts on.
+  var menuItems: ([Session], [GroupRow]) -> [NSMenuItem] = { _, _ in [] }
+  var onRename: (Session, String) -> Void = { _, _ in }
+  /// Delete pressed with rows selected.
+  var onDelete: () -> Void = {}
+
+  /// The conversations selected, without the groups.
+  var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
 
   override func loadView() {
     for column in ConversationColumn.allCases {
@@ -83,6 +64,8 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
       tableColumn.minWidth = column.width.minimum
       tableColumn.width = column.width.minimum
       tableColumn.resizingMask = column.width.fills ? [.autoresizingMask, .userResizingMask] : .userResizingMask
+      tableColumn.isHidden = column.startsHidden
+      tableColumn.sortDescriptorPrototype = column.order.map { NSSortDescriptor(key: column.rawValue, ascending: $0.isAscending) }
       outline.addTableColumn(tableColumn)
     }
 
@@ -97,6 +80,10 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     outline.dataSource = self
     outline.delegate = self
     outline.setAccessibilityLabel(String(localized: .projectsConversations))
+    rowMenu.delegate = self
+    headerMenu.delegate = self
+    outline.menu = rowMenu
+    outline.headerView?.menu = headerMenu
 
     let scroll = NSScrollView()
     scroll.documentView = outline
@@ -132,53 +119,48 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     openMenus += 1
   }
 
-  /// Catches up on the rows a menu held back.
   @objc private func menuClosed(_ notification: Notification) {
     openMenus = max(openMenus - 1, 0)
-
-    if openMenus == 0, let held { show(held.projects, children: held.children, scope: held.scope) }
+    showHeld()
   }
 
-  /// Lists `scope`'s conversations, or with none every project in `projects` over its own. Rows that come and go fade while the
-  /// sidebar's pick stays; another pick starts the table over from its top.
-  func show(_ projects: [ProjectRow], children: [ObjectIdentifier: [Session]], scope: ProjectRow?) {
-    guard openMenus == 0 else {
-      held = (projects, children, scope)
+  /// Catches up on the rows a menu or a rename held back.
+  private func showHeld() {
+    guard openMenus == 0, renaming == nil, let held else { return }
+
+    show(held.rows, nested: held.nested, listing: held.listing)
+  }
+
+  /// Lists `rows` with `nested` under them. Rows that come and go fade while `listing` stays; another one starts the table over
+  /// from its top.
+  func show(_ rows: [AnyObject], nested: [ObjectIdentifier: [AnyObject]], listing: String) {
+    guard openMenus == 0, renaming == nil else {
+      held = (rows, nested, listing)
       return refreshCells()
     }
 
     held = nil
-    var nested: [ObjectIdentifier: [AnyObject]] = children.mapValues { $0 }
-    var rows: [AnyObject] = projects
-
-    if let scope {
-      rows = scope.conversations.sessions
-    } else {
-      for project in projects { nested[ObjectIdentifier(project)] = project.conversations.sessions }
-    }
-
-    let unchanged = scope === self.scope && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
+    let unchanged = listing == self.listing && rows.map(ObjectIdentifier.init) == self.rows.map(ObjectIdentifier.init)
       && nested.mapValues { $0.map(ObjectIdentifier.init) } == self.nested.mapValues { $0.map(ObjectIdentifier.init) }
 
     guard !unchanged else { return refreshCells() }
 
     let selected = outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as AnyObject? }
-    let animates = !self.rows.isEmpty && scope === self.scope
+    let animates = !self.rows.isEmpty && listing == self.listing
     let oldRows = self.rows
     let oldNested = self.nested
-    let newNested = nested
-    self.scope = scope
+    self.listing = listing
     isReloading = true
 
     if animates {
-      outline.animateChildren(of: nil, oldChildren: { $0.map { oldNested[ObjectIdentifier($0)] ?? [] } ?? oldRows }, newChildren: { $0.map { newNested[ObjectIdentifier($0)] ?? [] } ?? rows }) {
+      outline.animateChildren(of: nil, oldChildren: { $0.map { oldNested[ObjectIdentifier($0)] ?? [] } ?? oldRows }, newChildren: { $0.map { nested[ObjectIdentifier($0)] ?? [] } ?? rows }) {
         self.rows = rows
-        self.nested = newNested
+        self.nested = nested
       }
       refreshCells()
     } else {
       self.rows = rows
-      self.nested = newNested
+      self.nested = nested
       outline.reloadData()
 
       if !rows.isEmpty { outline.scrollRowToVisible(0) }
@@ -191,14 +173,24 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     outline.selectRowIndexes(IndexSet(selected.map { outline.row(forItem: $0) }.filter { $0 >= 0 }), byExtendingSelection: false)
   }
 
-  /// Opens every project except the ones the user closed, and the conversations the user opened.
+  /// Puts the order's arrow on its column's header, and shows Project while the table lists several projects without grouping by project.
+  func show(_ style: ProjectsStyle, spansProjects: Bool) {
+    let column = ConversationColumn.allCases.first { $0.order == style.order }
+    let descriptors = column.map { [NSSortDescriptor(key: $0.rawValue, ascending: style.order.isAscending != style.isReversed)] } ?? []
+    isReloading = true
+    if outline.sortDescriptors != descriptors { outline.sortDescriptors = descriptors }
+    isReloading = false
+    outline.tableColumn(withIdentifier: ConversationColumn.project.identifier)?.isHidden = !spansProjects || style.grouping == .project
+  }
+
+  /// Opens every group except the ones the user closed, and the conversations the user opened.
   private func expand(_ items: [AnyObject]) {
     for item in items {
       guard let shown = nested[ObjectIdentifier(item)] else { continue }
 
       if let session = item as? Session, !expanded.contains(session.id) { continue }
 
-      if let project = item as? ProjectRow, collapsed.contains(project.path) { continue }
+      if let group = item as? GroupRow, collapsed.contains(group.group.id) { continue }
 
       outline.expandItem(item)
       expand(shown)
@@ -207,17 +199,25 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
 
   /// Shows the current values of the rows on screen in their cells.
   func refreshCells() {
+    guard renaming == nil else { return }
+
     let visible = outline.rows(in: outline.visibleRect)
 
     for row in visible.lowerBound..<visible.upperBound {
       guard let item = outline.item(atRow: row) else { continue }
 
-      for (index, column) in outline.tableColumns.enumerated() {
+      for (index, column) in outline.tableColumns.enumerated() where !column.isHidden {
         guard let view = outline.view(atColumn: index, row: row, makeIfNecessary: false), let kind = ConversationColumn(rawValue: column.identifier.rawValue) else { continue }
 
         configure(view, kind, item)
       }
     }
+  }
+
+  private func configure(_ view: NSView, _ column: ConversationColumn, _ item: Any) {
+    if let group = item as? GroupRow { return column.configure(view, group: group.group) }
+
+    if let session = item as? Session { column.configure(view, session: session) }
   }
 
   func session(for control: NSView) -> Session? {
@@ -236,26 +236,103 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     return (session, request)
   }
 
-  /// A project shows its name and what its conversations wait on; a conversation its title, status, activity and last activity.
-  private func configure(_ view: NSView, _ column: ConversationColumn, _ item: Any) {
-    if let project = item as? ProjectRow {
-      switch column {
-      case .title: (view as? NameCellView)?.show(title: project.conversations.project.name, mark: Mark(symbol: "folder"))
-      case .activity: (view as? ActivityCellView)?.show(ConversationTally(project.conversations.sessions).text, request: nil)
-      case .status, .updated: (view as? NSTableCellView)?.textField?.stringValue = ""
+  // MARK: Rename
+
+  /// Edits the conversation's title in its row, opening the rows above it first; false when the table doesn't list it.
+  func beginRename(_ session: Session) -> Bool {
+    for item in ancestors(of: session) { outline.expandItem(item) }
+
+    let row = outline.row(forItem: session)
+    let index = outline.column(withIdentifier: ConversationColumn.title.identifier)
+
+    guard row >= 0, index >= 0, let field = (outline.view(atColumn: index, row: row, makeIfNecessary: true) as? NameCellView)?.textField else { return false }
+
+    outline.scrollRowToVisible(row)
+    field.isEditable = true
+    field.delegate = self
+
+    guard view.window?.makeFirstResponder(field) == true else {
+      field.isEditable = false
+      return false
+    }
+
+    renaming = session
+    field.currentEditor()?.selectAll(nil)
+    return true
+  }
+
+  /// The rows `item` sits under, outermost first.
+  private func ancestors(of item: AnyObject) -> [AnyObject] {
+    guard let parent = (rows + nested.values.joined()).first(where: { nested[ObjectIdentifier($0)]?.contains { $0 === item } == true }) else { return [] }
+
+    return ancestors(of: parent) + [parent]
+  }
+
+  func controlTextDidEndEditing(_ notification: Notification) {
+    guard let field = notification.object as? NSTextField, let session = renaming else { return }
+
+    let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    renaming = nil
+    field.isEditable = false
+    field.delegate = nil
+
+    // Return or Escape leaves the keyboard in the table; a click elsewhere keeps it where it went.
+    if let window = view.window, window.firstResponder === field || (window.firstResponder as? NSText)?.delegate === field { window.makeFirstResponder(outline) }
+
+    if title != session.rowTitle { onRename(session, title) }
+
+    field.stringValue = session.rowTitle
+    showHeld()
+  }
+
+  /// Escape puts the title back as it was before ending the edit.
+  func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+    guard commandSelector == #selector(NSResponder.cancelOperation(_:)), let session = renaming else { return false }
+
+    textView.string = session.rowTitle
+    view.window?.makeFirstResponder(outline)
+    return true
+  }
+
+  // MARK: Keys and menus
+
+  override func keyDown(with event: NSEvent) {
+    guard event.specialKey == .delete || event.specialKey == .deleteForward, outline.numberOfSelectedRows > 0 else { return super.keyDown(with: event) }
+
+    onDelete()
+  }
+
+  /// The header's menu checks the columns showing; a row's menu acts on the selection when it holds the row, else on the row alone.
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    if menu === headerMenu {
+      menu.items = outline.tableColumns.compactMap { tableColumn in
+        guard let column = ConversationColumn(rawValue: tableColumn.identifier.rawValue), column.isOptional else { return nil }
+
+        let item = NSMenuItem(title: column.title, action: #selector(toggleColumn(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = tableColumn
+        item.state = tableColumn.isHidden ? .off : .on
+        return item
       }
       return
     }
 
-    guard let session = item as? Session else { return }
+    let row = outline.clickedRow
 
-    switch column {
-    case .title: (view as? NameCellView)?.show(title: session.rowTitle, mark: SessionMark(session)?.mark, isPinned: session.isPinned)
-    case .status: (view as? NSTableCellView)?.textField?.stringValue = SidebarStatus(session).title
-    case .activity: (view as? ActivityCellView)?.show(session.activityText, request: session.request, of: session)
-    case .updated: (view as? NSTableCellView)?.textField?.stringValue = updatedText(session.lastActive, now: .now)
-    }
+    guard row >= 0, let clicked = outline.item(atRow: row) as AnyObject? else { return menu.removeAllItems() }
+
+    let items = outline.isRowSelected(row) ? outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as AnyObject? } : [clicked]
+    menu.items = menuItems(items.compactMap { $0 as? Session }, items.compactMap { $0 as? GroupRow })
   }
+
+  @objc private func toggleColumn(_ sender: NSMenuItem) {
+    guard let column = sender.representedObject as? NSTableColumn else { return }
+
+    column.isHidden.toggle()
+    refreshCells()
+  }
+
+  // MARK: Outline
 
   func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
     guard let item else { return rows.count }
@@ -275,12 +352,7 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
     guard let tableColumn, let column = ConversationColumn(rawValue: tableColumn.identifier.rawValue) else { return nil }
 
     let view = outlineView.makeView(withIdentifier: tableColumn.identifier, owner: self) ?? {
-      let cell: NSView = switch column {
-      case .title: NameCellView()
-      case .activity: ActivityCellView()
-      case .status, .updated: TextCellView()
-      }
-
+      let cell = column.makeCell()
       cell.identifier = tableColumn.identifier
       return cell
     }()
@@ -291,7 +363,13 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
   func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
     guard tableColumn?.identifier == ConversationColumn.title.identifier else { return nil }
 
-    return (item as? Session)?.rowTitle ?? (item as? ProjectRow)?.conversations.project.name
+    return (item as? Session)?.rowTitle ?? (item as? GroupRow)?.group.title
+  }
+
+  func outlineView(_ outlineView: NSOutlineView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
+    guard !isReloading, let descriptor = outlineView.sortDescriptors.first, let order = descriptor.key.flatMap(ConversationColumn.init)?.order else { return }
+
+    onSort(order, descriptor.ascending != order.isAscending)
   }
 
   func outlineViewItemDidExpand(_ notification: Notification) {
@@ -299,7 +377,7 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
 
     let item = notification.userInfo?["NSObject"]
     if let session = item as? Session { expanded.insert(session.id) }
-    if let project = item as? ProjectRow { collapsed.remove(project.path) }
+    if let group = item as? GroupRow { collapsed.remove(group.group.id) }
   }
 
   func outlineViewItemDidCollapse(_ notification: Notification) {
@@ -307,6 +385,6 @@ final class ConversationTable: NSViewController, NSOutlineViewDataSource, NSOutl
 
     let item = notification.userInfo?["NSObject"]
     if let session = item as? Session { expanded.remove(session.id) }
-    if let project = item as? ProjectRow { collapsed.insert(project.path) }
+    if let group = item as? GroupRow { collapsed.insert(group.group.id) }
   }
 }
