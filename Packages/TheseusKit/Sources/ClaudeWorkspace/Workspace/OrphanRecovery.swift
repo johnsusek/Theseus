@@ -1,4 +1,5 @@
 import Foundation
+import TheseusStorage
 
 package enum OrphanRecovery {
   /// A CLI this app launched, saved so a later launch can stop it after a crash or force quit.
@@ -59,19 +60,17 @@ package enum OrphanRecovery {
 
   static func readLaunches(_ url: URL) -> [Launch] {
     do {
-      return try JSONDecoder().decode([Launch].self, from: Data(contentsOf: url))
-    } catch CocoaError.fileReadNoSuchFile {
-      return []
+      return try StoreFile(url).read() ?? []
     } catch {
       log.error("Launched CLIs not read: \(error.localizedDescription, privacy: .public)")
       return []
     }
   }
 
+  /// Replaces the list whatever it held, readable or not, since every recovery lists this app's children afresh.
   private static func writeLaunches(_ launches: [Launch], to url: URL) {
     do {
-      try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try JSONEncoder().encode(launches).write(to: url, options: .atomic)
+      try StoreFile(url).write(launches)
     } catch {
       log.error("Launched CLIs not saved: \(error.localizedDescription, privacy: .public)")
     }

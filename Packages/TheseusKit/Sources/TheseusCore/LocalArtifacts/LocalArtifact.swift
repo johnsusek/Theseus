@@ -1,6 +1,7 @@
 import CryptoKit
 import Darwin
 import Foundation
+import TheseusStorage
 
 /// A folder on disk shown in the app at `artifact://<id>/`. Its `artifact.json` names it.
 public struct LocalArtifact: Equatable, Sendable {
@@ -106,9 +107,7 @@ public struct LocalArtifact: Equatable, Sendable {
     let refused = CharacterSet.controlCharacters.union(.newlines)
     let scalars = folder.lastPathComponent.unicodeScalars.filter { !refused.contains($0) }
     let artifact = LocalArtifact(folder: folder, manifest: Manifest(name: String(scalars.prefix(nameLimit))))
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try encoder.encode(artifact.manifest).write(to: manifestFile(in: folder), options: .atomic)
+    try StoreFile(manifestFile(in: folder)).write(artifact.manifest)
     return artifact
   }
 }

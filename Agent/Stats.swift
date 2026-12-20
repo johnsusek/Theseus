@@ -1,6 +1,7 @@
 import ClaudeWorkspace
 import Foundation
 import StatsSnapshot
+import TheseusStorage
 
 /// Keeps the desktop widgets' snapshot current from the usage history and the transcripts' large contexts. A change to `usage.jsonl`
 /// rebuilds it right away, and a rebuild every 5 minutes moves the curves' "now" and the forecast while nothing is spent and picks up
@@ -45,7 +46,7 @@ actor Stats {
     var titles: [String: String] = [:]
 
     do {
-      titles = try Workspace.titles(in: URL.applicationSupportDirectory.appending(path: "Theseus"))
+      titles = try Workspace.titles(in: AppPaths.support)
     } catch {
       log.error("Stats: conversation titles not read: \(error.localizedDescription, privacy: .public)")
     }

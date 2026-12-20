@@ -1,4 +1,5 @@
 import Foundation
+import TheseusStorage
 
 /// What the desktop widgets draw. The agent writes it to `stats.json` in the app group container and the widget extension only reads it.
 public struct StatsSnapshot: Codable, Sendable, Equatable {
@@ -27,18 +28,10 @@ public struct StatsSnapshot: Codable, Sendable, Equatable {
 
   public static func file(in container: URL) -> URL { container.appending(path: "stats.json") }
 
-  public static func read(from url: URL) throws -> StatsSnapshot {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    return try decoder.decode(StatsSnapshot.self, from: Data(contentsOf: url))
-  }
+  /// Nil before the agent first writes one.
+  public static func read(from url: URL) throws -> StatsSnapshot? { try StoreFile(url, format: .jsonISO8601).read() }
 
-  public func write(to url: URL) throws {
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
-    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try encoder.encode(self).write(to: url, options: .atomic)
-  }
+  public func write(to url: URL) throws { try StoreFile(url, format: .jsonISO8601).write(self) }
 }
 
 /// A plan limit: `weekly_all`, or `weekly_scoped` with its model's name.

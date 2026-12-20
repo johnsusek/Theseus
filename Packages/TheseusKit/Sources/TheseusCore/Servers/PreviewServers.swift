@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Subprocess
+import TheseusStorage
 
 /// Runs a project's dev servers and VS Code tasks. Each command has its own process group and log.
 @MainActor
@@ -552,7 +553,8 @@ public final class PreviewServers {
 
       for file in files where file.pathExtension == "json" {
         do {
-          let record = try JSONDecoder().decode(GroupRecord.self, from: Data(contentsOf: file))
+          guard let record = try StoreFile<GroupRecord>(file).read() else { continue }
+
           if record.owner.isAlive { continue }
 
           stale += record.groups.filter(\.groupIsAlive).map(\.id)
@@ -612,8 +614,7 @@ public final class PreviewServers {
     }
 
     do {
-      try FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
-      try JSONEncoder().encode(GroupRecord(owner: owner, groups: groups)).write(to: file, options: .atomic)
+      try StoreFile(file).write(GroupRecord(owner: owner, groups: groups))
     } catch {
       log.error("Could not record server groups: \(error.localizedDescription, privacy: .public)")
     }

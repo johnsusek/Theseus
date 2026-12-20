@@ -79,6 +79,10 @@ targets:
         product: TheseusRenderer
       - package: TheseusKit
         product: StatsSnapshot
+      - package: TheseusKit
+        product: TheseusStorage
+      - package: TheseusKit
+        product: Triggers
       - package: TabKit
       - package: MarkdownEngine
         product: MarkdownEngine
@@ -151,8 +155,6 @@ targets:
       - target: TheseusRunner6
       - target: TheseusRunner7
       - target: TheseusRunner8
-      - package: TheseusKit
-        product: Triggers
       - package: SwiftTerm
         product: SwiftTerm
       - package: FolderKit
@@ -206,6 +208,8 @@ targets:
         product: Triggers
       - package: TheseusKit
         product: StatsSnapshot
+      - package: TheseusKit
+        product: TheseusStorage
       - package: ClaudeEngine
         product: ClaudeEngine
     # It writes the widgets' snapshot into the group container the widget extension reads.
