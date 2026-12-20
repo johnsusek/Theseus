@@ -5,8 +5,14 @@ import Testing
 @Suite struct AppBundleTests {
   private let stub = URL(filePath: "/usr/bin/true")
 
-  private func source(name: String = "Probe", theseus: String = "/Applications/Theseus.app") -> AppBundle.Source {
-    AppBundle.Source(id: "probe", name: name, theseus: URL(filePath: theseus, directoryHint: .isDirectory), stub: stub, icon: URL(filePath: "/tmp/AppIcon.icns"), minimumSystemVersion: "26.0", missingMessage: "Theseus is missing.")
+  private func iconFile(_ contents: String = "icon") throws -> URL {
+    let file = FileManager.default.temporaryDirectory.appending(path: "app-bundle-icon-\(UUID().uuidString).icns")
+    try Data(contents.utf8).write(to: file)
+    return file
+  }
+
+  private func source(id: String = "probe", name: String = "Probe", theseus: String = "/Applications/Theseus.app", icon: URL? = nil) throws -> AppBundle.Source {
+    AppBundle.Source(id: id, name: name, theseus: URL(filePath: theseus, directoryHint: .isDirectory), stub: stub, icon: try icon ?? iconFile(), minimumSystemVersion: "26.0", missingMessage: "Theseus is missing.")
   }
 
   private func plist(_ data: Data) throws -> [String: Any] {
@@ -64,8 +70,36 @@ import Testing
   private func record(for source: AppBundle.Source) throws -> AppBundle.Record {
     AppBundle.Record(
       bundle: "/Users/beta/Applications/Theseus Apps/Probe.app", bundleIdentifier: "net.johnsolo.Theseus.app.probe", codeHash: "ab12",
-      theseus: source.theseus.path, stub: try AppBundle.codeHash(of: stub), entitlements: AppBundle.hash(try AppBundle.entitlements(source)), info: AppBundle.hash(try AppBundle.info(source))
+      theseus: source.theseus.path, stub: try AppBundle.codeHash(of: stub), entitlements: AppBundle.hash(try AppBundle.entitlements(source)), info: AppBundle.hash(try AppBundle.info(source)),
+      icon: AppBundle.hash(try Data(contentsOf: source.icon))
     )
+  }
+
+  @Test func anotherIconRewritesTheBundle() throws {
+    let current = try record(for: source())
+
+    #expect(try AppBundle.isStale(current, for: source(icon: iconFile("other"))))
+  }
+
+  @Test func aBundleRewrittenWithANewIconRecordsANewCodeHash() async throws {
+    let library = try temporaryFolder()
+    let folder = try AppBundle.createEntry(named: "Probe", in: library)
+    let id = "icon-test-\(UUID().uuidString.prefix(8).lowercased())"
+    let bundle = library.appending(path: "Icon.app", directoryHint: .isDirectory)
+    let first = try await AppBundle.write(source(id: id, icon: iconFile("one")), at: bundle, folder: folder)
+    let again = try await AppBundle.write(source(id: id, icon: iconFile("one")), at: bundle, folder: folder)
+    let second = try await AppBundle.write(source(id: id, icon: iconFile("two")), at: bundle, folder: folder)
+
+    #expect(first.codeHash != second.codeHash)
+    #expect(first.icon != second.icon)
+    #expect(first.icon == again.icon)
+    #expect(try AppBundle.record(of: folder) == second)
+    #expect(try AppBundle.codeHash(of: bundle) == second.codeHash)
+    #expect(try Data(contentsOf: bundle.appending(path: "Contents/Resources/AppIcon.icns")) == Data("two".utf8))
+    #expect(try !AppBundle.isStale(second, for: source(id: id, icon: iconFile("two"))))
+    #expect(try AppBundle.isStale(second, for: source(id: id, icon: iconFile("one"))))
+
+    try FileManager.default.removeItem(at: AppBundle.buildFolder(for: id))
   }
 
   @Test func aBundleWrittenFromTheSameSourceIsCurrent() throws {

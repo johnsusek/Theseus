@@ -27,6 +27,9 @@ final class ProcessRunner: ArtifactRunner {
     proxy?.setCapabilities(folder: folder.path, capabilities: capabilities.map(\.rawValue).sorted())
   }
 
+  /// The app's Dock tile shows `icns` from now on.
+  func setIcon(_ icns: Data) { proxy?.setIcon(icns) }
+
   func setFileChanges(folder: URL, changes: Data) { proxy?.setFileChanges(folder: folder.path, changes: changes) }
 
   func loadReport(folder: URL) async throws -> Data {

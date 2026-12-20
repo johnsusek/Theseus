@@ -26,8 +26,10 @@ final class AppHost {
           guard var record = try AppBundle.record(of: folder) else { continue }
 
           // A bundle the person deleted is made again only when they open the app from File > Open App.
-          if FileManager.default.fileExists(atPath: record.bundle), try AppBundle.isStale(record, for: source(for: folder)) {
-            record = try await AppBundle.write(source(for: folder), at: record.bundleURL, folder: folder)
+          let source = try source(for: folder, drawn: drawIcon(of: folder))
+
+          if FileManager.default.fileExists(atPath: record.bundle), try AppBundle.isStale(record, for: source) {
+            record = try await AppBundle.write(source, at: record.bundleURL, folder: folder)
             log.notice("App bundle \(record.bundle, privacy: .public) written again")
           }
 
@@ -39,11 +41,35 @@ final class AppHost {
     }
   }
 
+  /// The icon the app's manifest asks for. A symbol or tint that does not exist is logged and gives the template look.
+  private func drawIcon(of folder: URL) -> AppIcon.Drawn {
+    var manifest = LocalArtifact.Manifest(name: "")
+
+    do {
+      manifest = try LocalArtifact.read(folder).manifest
+    } catch {
+      log.error("App manifest in \(folder.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+    }
+
+    let drawn = AppIcon.draw(for: manifest)
+
+    for problem in drawn.problems { log.error("App \(AppBundle.id(of: folder), privacy: .public) icon: \(problem, privacy: .public)") }
+
+    return drawn
+  }
+
   /// What the app's bundle is written from now.
-  private func source(for folder: URL) throws -> AppBundle.Source {
+  private func source(for folder: URL, drawn: AppIcon.Drawn) throws -> AppBundle.Source {
     let resources = Bundle.main.resourceURL
     guard let stub = resources?.appending(path: "AppStub"), FileManager.default.fileExists(atPath: stub.path) else { throw ToolFailure("Theseus has no AppStub in its Resources.") }
-    guard let icon = Bundle.main.url(forResource: "AppTemplate", withExtension: "icns") else { throw ToolFailure("Theseus has no AppTemplate.icns in its Resources.") }
+    guard let template = Bundle.main.url(forResource: "AppTemplate", withExtension: "icns") else { throw ToolFailure("Theseus has no AppTemplate.icns in its Resources.") }
+
+    var icon = template
+
+    if let icns = drawn.icns {
+      icon = FileManager.default.temporaryDirectory.appending(path: "\(AppBundle.id(of: folder))-AppIcon.icns")
+      try icns.write(to: icon)
+    }
 
     let theseus = Bundle.main.bundleURL
 
@@ -66,7 +92,7 @@ final class AppHost {
     var record = try AppBundle.record(of: folder)
 
     if record.map({ !FileManager.default.fileExists(atPath: $0.bundle) }) ?? true {
-      let source = try source(for: folder)
+      let source = try source(for: folder, drawn: drawIcon(of: folder))
 
       try FileManager.default.createDirectory(at: AppBundle.folder, withIntermediateDirectories: true)
       record = try await AppBundle.write(source, at: record?.bundleURL ?? AppBundle.bundleURL(name: source.name, id: source.id), folder: folder)
@@ -80,6 +106,27 @@ final class AppHost {
 
     configuration.activates = true
     try await NSWorkspace.shared.openApplication(at: record.bundleURL, configuration: configuration)
+  }
+
+  /// The app's manifest `symbol` or `tint` changed: writes the new icon into the bundle, signs it again, records the new code hash, makes
+  /// the app's listener again under it and hands the endpoint to the agent, and sets the running app's Dock tile. Does nothing when the
+  /// icon is the one the bundle has. Returns what is wrong with the symbol or tint, whose icon is then the template's.
+  @discardableResult
+  func updateIcon(of folder: URL) async throws -> [String] {
+    let drawn = drawIcon(of: folder)
+
+    guard let record = try AppBundle.record(of: folder), FileManager.default.fileExists(atPath: record.bundle) else { return drawn.problems }
+
+    let source = try source(for: folder, drawn: drawn)
+    let icns = try Data(contentsOf: source.icon)
+
+    guard try AppBundle.isStale(record, for: source) else { return drawn.problems }
+
+    listen(folder, try await AppBundle.write(source, at: record.bundleURL, folder: folder))
+
+    for runner in runners.values where runner.folder == folder.standardizedFileURL { runner.setIcon(icns) }
+
+    return drawn.problems
   }
 
   /// Settings > Artifacts' Move to Trash: quits the app and moves its bundle and library entry to the Trash.

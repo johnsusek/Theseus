@@ -24,6 +24,26 @@ import Testing
     return status
   }
 
+  @Test func manifestSymbolAndTintRoundTrip() throws {
+    let manifest = LocalArtifact.Manifest(name: "Pantry", symbol: "carrot.fill", tint: "orange")
+    let decoded = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: JSONEncoder().encode(manifest))
+    let plain = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"Pantry"}"#.utf8))
+    let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(LocalArtifact.Manifest(name: "Pantry"))) as? [String: String])
+
+    #expect(decoded == manifest)
+    #expect(decoded.hasIcon)
+    #expect(plain.symbol == nil && plain.tint == nil && !plain.hasIcon)
+    #expect(json == ["name": "Pantry"])
+  }
+
+  @Test func anUnknownTintStillDecodes() throws {
+    let manifest = try JSONDecoder().decode(LocalArtifact.Manifest.self, from: Data(#"{"name":"A","symbol":"star","tint":"chartreuse"}"#.utf8))
+
+    #expect(manifest.tint == "chartreuse")
+    #expect(AppTint(rawValue: "chartreuse") == nil)
+    #expect(AppTint(rawValue: "indigo") == .indigo)
+  }
+
   @Test func servesFilesAndIndex() throws {
     let folder = try folder()
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }

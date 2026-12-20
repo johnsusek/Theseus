@@ -33,6 +33,10 @@ final class ShellService: RunnerService, AppShellProtocol {
 
   func setBuildProblem(text: String?) { Task { @MainActor in ShellClaude.shared.buildProblem = text } }
 
+  func setIcon(_ icns: Data) {
+    Task { @MainActor in NSApp.applicationIconImage = NSImage(data: icns) }
+  }
+
   func quit(reply: @escaping @Sendable () -> Void) {
     reply()
     Task { @MainActor in ShellConnection.shared.quit() }

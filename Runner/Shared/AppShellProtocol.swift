@@ -16,6 +16,8 @@ protocol AppShellHostProtocol: ExtensionRunnerHostProtocol {
 /// What Theseus asks of an app's shell, which also answers everything a runner does.
 @objc(AppShellProtocol)
 protocol AppShellProtocol: ExtensionRunnerProtocol {
+  /// The app's new Dock icon, an icns file's bytes.
+  func setIcon(_ icns: Data)
   /// Theseus is quitting, so the app quits too. The reply comes before the app terminates.
   func quit(reply: @escaping @Sendable () -> Void)
   /// The app's newest sources do not build and no turn is running, which the banner says; nil takes the banner away.

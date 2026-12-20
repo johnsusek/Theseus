@@ -14,11 +14,20 @@ public struct LocalArtifact: Equatable, Sendable {
 
     public var name: String
     public var capabilities: [String: Options]?
+    /// An SF Symbol name for an app's icon, drawn in white on a tile in `tint`.
+    public var symbol: String?
+    /// One of `AppTint`'s names.
+    public var tint: String?
 
-    public init(name: String, capabilities: [String: Options]? = nil) {
+    public init(name: String, capabilities: [String: Options]? = nil, symbol: String? = nil, tint: String? = nil) {
       self.name = name
       self.capabilities = capabilities
+      self.symbol = symbol
+      self.tint = tint
     }
+
+    /// Whether the manifest asks for an icon of its own rather than the template's.
+    public var hasIcon: Bool { symbol != nil || tint != nil }
 
     public var grants: AppGrants { AppGrants(declared: capabilities ?? [:]) }
   }
