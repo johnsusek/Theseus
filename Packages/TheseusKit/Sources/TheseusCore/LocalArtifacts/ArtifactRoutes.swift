@@ -179,8 +179,8 @@ public enum ArtifactRoutes {
       for name in written {
         do {
           try replaceData(name, previous[name] ?? nil, in: folder)
-        } catch {
-          stranded.append(name)
+        } catch let rollback {
+          stranded.append("\(name) (\(rollback.localizedDescription))")
         }
       }
 
