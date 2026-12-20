@@ -278,7 +278,8 @@ final class ExtensionLoader {
   private func buildChanged(_ loaded: LoadedExtension) {
     guard approval(of: loaded.folder) == .on else { return }
 
-    if !loaded.parked, !quitting, case .built(let dylib, let generation) = loaded.build.result,
+    // A build that is running or whose sources are unchecked since a cold start waits, so stale code never loads into a fresh runner.
+    if !loaded.parked, !quitting, loaded.build.isCurrent, case .built(let dylib, let generation) = loaded.build.result,
        generation > loaded.requested, let lease = loaded.build.retain(dylib) {
       loaded.requested = generation
       Task {

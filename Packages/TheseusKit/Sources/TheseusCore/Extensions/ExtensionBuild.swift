@@ -21,10 +21,14 @@ public final class ExtensionBuild {
   private unowned let builds: ExtensionBuilds
   public private(set) var result: ExtensionBuildResult?
   public private(set) var isBuilding = false
+  /// `result` was built from the folder's current sources. False after a cold start until `current()` checks, and during a build.
+  public var isCurrent: Bool { verified && !isBuilding }
   private var latestBuild: URL?
   private var retained: [URL: Int] = [:]
   private var builtStamp: String?
   private var needsBuild = false
+  /// The sources were compared with `builtStamp` since observing began, so `result` matches the folder as of that check.
+  private var verified = false
   private var observers: [ObjectIdentifier: () -> Void] = [:]
   private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
@@ -45,6 +49,7 @@ public final class ExtensionBuild {
     guard observers.isEmpty else { return }
 
     needsBuild = false
+    verified = false
   }
 
   /// Returns once the newest files are built. A tool that reads a tab right after an edit calls this before the folder watcher sees the write.
@@ -55,6 +60,9 @@ public final class ExtensionBuild {
       needsBuild = true
     } else if ExtensionSources.stamp(of: ExtensionSources.files(in: folder)) != builtStamp {
       folderChanged()
+    } else if !verified {
+      verified = true
+      announce()
     }
 
     guard isBuilding else { return }
@@ -103,6 +111,7 @@ public final class ExtensionBuild {
     }
 
     isBuilding = false
+    verified = true
     announce()
     idleWaiters.forEach { $0.resume() }
     idleWaiters = []

@@ -233,4 +233,33 @@ import Testing
     #expect(diagnostics.first?.line == 6)
     #expect(diagnostics.first?.severity == .error)
   }
+
+  @Test func aColdReopenChecksSourcesBeforeCallingTheOldBuildCurrent() async throws {
+    let folder = try folder(["Main.swift": main])
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "ExtensionTests-cache-\(UUID().uuidString)", directoryHint: .isDirectory)
+    defer { for folder in [folder, scratch] { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } } }
+
+    let builds = ExtensionBuilds(sdk: try standInKit(in: scratch), directory: scratch.appending(path: "Builds", directoryHint: .isDirectory))
+    let build = builds.build(for: folder)
+    let observer = NSObject()
+
+    build.observe(observer) {}
+    await build.current()
+    let first = try await settled(build, after: nil)
+    #expect(build.isCurrent)
+
+    build.stopObserving(observer)
+    try Data((main + "let broken: Int = \"x\"\n").utf8).write(to: folder.appending(path: "Main.swift"))
+    build.observe(observer) {}
+    defer { build.stopObserving(observer) }
+
+    #expect(!build.isCurrent)
+    #expect(build.result == first)
+
+    await build.current()
+
+    guard case .failed = try await settled(build, after: first) else { Issue.record("no rebuild: \(String(describing: build.result))"); return }
+
+    #expect(build.isCurrent)
+  }
 }
