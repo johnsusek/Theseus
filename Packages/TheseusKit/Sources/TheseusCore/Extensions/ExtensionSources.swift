@@ -39,8 +39,8 @@ public enum ExtensionSources {
   public static let entrySymbol = "theseusArtifact"
   public static let kitName = "TheseusExtensionKit"
 
-  /// Folders whose Swift files are not the artifact's own: dependencies and build output.
-  private static let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods", "vendor", "dist"]
+  /// Folders whose Swift files are not the artifact's own: dependencies, build output and the files the person handed an app.
+  private static let skippedFolders: Set = ["node_modules", "build", "DerivedData", "Pods", "vendor", "dist", "attachments"]
 
   /// The folder's Swift files and those of its subfolders, sorted by path; hidden files, dependencies and build output are left out.
   public static func files(in folder: URL) -> [URL] {

@@ -19,7 +19,7 @@ import Testing
   private let main = "import TheseusExtensionKit\n\nstruct Main: Artifact {\n  init() {}\n}\n"
 
   @Test func sourcesIncludeSubfoldersInPathOrderButNotBuildOutput() throws {
-    let folder = try folder(["Main.swift": main, "Shared/Row.swift": "", "Shared/Deep/Cell.swift": "", "data/Kept.swift": "", "build/Old.swift": "", "README.md": ""])
+    let folder = try folder(["Main.swift": main, "Shared/Row.swift": "", "Shared/Deep/Cell.swift": "", "data/Kept.swift": "", "build/Old.swift": "", "attachments/Dropped.swift": "", "README.md": ""])
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: folder) } }
 
     let root = folder.standardizedFileURL.path
