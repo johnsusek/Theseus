@@ -7,7 +7,7 @@ import TheseusUI
 /// The view runs in the runner, so the runner reads its accessibility elements, draws it and makes its input. Coordinates are the
 /// tab's points from its top left corner, which are a screenshot's pixels unless its reply says it was scaled.
 extension ExtensionPage {
-  private struct Listed {
+  private struct Listed: Equatable {
     var element: RunnerElement
     var scrollAncestors: [RunnerElement]
     var visibleFrame: CGRect
@@ -201,14 +201,26 @@ extension ExtensionPage {
 
   // MARK: Acting
 
-  /// Runs an input and says what it changed: the lines of the tab that differ once the view has had a moment to settle.
+  /// Runs an input and says what it changed: the lines of the tab that differ once two reads 50 ms apart agree, or after a second.
   private func acting(_ input: () async throws -> String) async throws -> String {
     let before = try await listed()
     let summary = try await input()
+    let deadline = ContinuousClock.now.advanced(by: .seconds(1))
 
-    try await Task.sleep(for: .milliseconds(350))
+    try await Task.sleep(for: .milliseconds(50))
 
-    let after = try await listed()
+    var after = try await listed()
+
+    while ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(50))
+
+      let next = try await listed()
+
+      if next == after { break }
+
+      after = next
+    }
+
     let known = Dictionary(before.map { ($0.element.ref, $0.element) }) { first, _ in first }
     var lines: [String] = []
 

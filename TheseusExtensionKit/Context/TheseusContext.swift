@@ -94,6 +94,9 @@ public final class TheseusContext {
   /// which needs `conversations`. SwiftUI's `Link` and `openURL` come here too, since the runner cannot open URLs itself.
   public func open(_ url: URL) { perform(.open(url)) }
 
+  /// Shows a conversation of the window's project. Needs `conversations`.
+  public func open(conversation: TheseusConversation.ID) { perform(.openConversation(conversation)) }
+
   /// Makes an HTTPS request to a host listed under `fetch`'s `hosts` in artifact.json, with no cookies or stored credentials. Needs the
   /// `fetch` capability. Responses stop at 10 MB and 30 seconds, and an app has at most four requests running at once.
   public func fetch(_ request: TheseusRequest) async throws -> TheseusResponse {
@@ -199,6 +202,7 @@ extension ContextRequest {
     case .startConversation: "startConversation(prompt:)"
     case .insertIntoPrompt: "insertIntoPrompt(_:)"
     case .open: "open(_:)"
+    case .openConversation: "open(conversation:)"
     case .openTab: "open(tab:)"
     case .showList: "show(list:)"
     case .fetch: "fetch(_:)"
@@ -210,7 +214,7 @@ extension ContextRequest {
   /// The capability the request needs, nil for one every artifact may make. Theseus checks the same.
   @_spi(Host) public var capability: String? {
     switch self {
-    case .transcript, .send, .startConversation, .insertIntoPrompt: "conversations"
+    case .transcript, .send, .startConversation, .insertIntoPrompt, .openConversation: "conversations"
     // A file is the project's, which only an app that reads the project knows of.
     case .open(let url): url.isFileURL ? "conversations" : "open"
     case .openTab, .showList, .copy: nil

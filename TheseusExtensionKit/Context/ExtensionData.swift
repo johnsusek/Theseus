@@ -193,7 +193,24 @@ public final class ExtensionData {
     }
 
     pendingDecoded[name] = nil
+    stage(data, name, validate: validate, host: host)
+  }
 
+  /// The text of the markdown file `name`, empty when the file is missing.
+  func text(_ name: String) -> String {
+    guard let data = edits[name]?.data ?? files[name] else { return "" }
+
+    return String(decoding: data, as: UTF8.self)
+  }
+
+  func setText(_ text: String, _ name: String) {
+    let validate: (Data) throws -> Void = { _ in }
+    guard let host, canReplace(name, validate: validate) else { return }
+
+    stage(Data(text.utf8), name, validate: validate, host: host)
+  }
+
+  private func stage(_ data: Data, _ name: String, validate: @escaping (Data) throws -> Void, host: any ExtensionHost) {
     if edits[name] != nil {
       edits[name]?.data = data
       edits[name]?.validate = validate

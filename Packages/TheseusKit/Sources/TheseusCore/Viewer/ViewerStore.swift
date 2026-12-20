@@ -18,22 +18,22 @@ public struct ViewerState: Codable, Equatable, Sendable {
 }
 
 /// Each conversation's Viewer state, by session id, and each project's pinned tabs, by its path, in files beside the workspace's records.
-@MainActor
+/// Reading the pinned tabs inside `keepCurrent` follows their changes, and reading `tabsRevision` follows any conversation's tabs.
+@MainActor @Observable
 public final class ViewerStore {
-  /// Posted when a project's pinned tabs change, for its Viewers to open or close them.
-  public static let pinsChanged = Notification.Name("ViewerPinsChanged")
-  /// Posted when a conversation's tabs change, for the start pages that list other conversations' tabs.
-  public static let tabsChanged = Notification.Name("ViewerTabsChanged")
   private let file: URL
   private let pinsFile: URL
-  private var states: [String: ViewerState] = [:]
+  /// Ignored: a Viewer reads its own state often, and the start pages follow `tabsRevision` instead.
+  @ObservationIgnored private var states: [String: ViewerState] = [:]
   private var pins: [String: [ViewerEntry]] = [:]
+  /// Bumped whenever a conversation's state changes, for the start pages that list other conversations' tabs.
+  public private(set) var tabsRevision = 0
   private enum PendingWrite { case states, pins }
-  private var pending: Set<PendingWrite> = []
-  private var scheduledWrite: Task<Void, Never>?
-  private var diskWrite: Task<Void, Never>?
-  private var revision = 0
-  public private(set) var readErrors: [URL: any Error] = [:]
+  @ObservationIgnored private var pending: Set<PendingWrite> = []
+  @ObservationIgnored private var scheduledWrite: Task<Void, Never>?
+  @ObservationIgnored private var diskWrite: Task<Void, Never>?
+  @ObservationIgnored private var revision = 0
+  @ObservationIgnored public private(set) var readErrors: [URL: any Error] = [:]
 
   public init(directory: URL) {
     file = directory.appending(path: "viewer-tabs.json")
@@ -87,18 +87,13 @@ public final class ViewerStore {
 
     pins[project.path] = entries.isEmpty ? nil : entries
     scheduleWrite(.pins)
-    NotificationCenter.default.post(name: Self.pinsChanged, object: self)
   }
 
   /// Retries the files whose writes are blocked. Healthy stores can have newer state waiting to be saved.
   public func reloadUnreadableFiles() {
-    if readErrors[file] != nil, loadStates() {
-      NotificationCenter.default.post(name: Self.tabsChanged, object: self)
-    }
+    if readErrors[file] != nil, loadStates() { tabsRevision += 1 }
 
-    if readErrors[pinsFile] != nil, loadPins() {
-      NotificationCenter.default.post(name: Self.pinsChanged, object: self)
-    }
+    if readErrors[pinsFile] != nil { loadPins() }
   }
 
   @discardableResult
@@ -139,7 +134,7 @@ public final class ViewerStore {
 
       states[session] = newValue
       scheduleWrite(.states)
-      NotificationCenter.default.post(name: Self.tabsChanged, object: self)
+      tabsRevision += 1
     }
   }
 

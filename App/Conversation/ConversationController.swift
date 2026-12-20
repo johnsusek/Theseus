@@ -30,6 +30,10 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
   var hasSent = false
   /// Prompts sent and not yet echoed back by the CLI.
   var sent: [SentPrompt] = []
+  /// The earlier prompt the draft holds to send again. Until it is sent, the conversation shows only what came before its turn.
+  var edit: PromptEdit?
+  /// The edit a send is taking the conversation back for, which keeps the later turns out of sight until the session has let them go.
+  var rewinding: PromptEdit?
   private var isClosed = false
   /// Counts the sessions this conversation has started, so only the newest one's observation keeps running.
   private var generation = 0
@@ -113,7 +117,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     wire(content.transcript)
     content.transcript.onReply = { [unowned self] text in send(text) }
     content.transcript.onOpenAgent = { [unowned self] toolUseId in openAgent(toolUseId) }
-    content.transcript.onFork = { [unowned self] messageId, draft in fork(at: messageId, editing: draft) }
+    content.transcript.onFork = { [unowned self] messageId in fork(at: messageId) }
+    content.transcript.onEdit = { [unowned self] turn, messageId, prompt in beginEdit(of: turn, resumingAt: messageId, prompt: prompt) }
+    content.transcript.onShowVersion = { [unowned self] promptId in showVersion(promptId) }
+    content.prompt.onCancel = { [unowned self] in
+      guard edit != nil else { return false }
+
+      cancelEdit(nil)
+      return true
+    }
     content.transcript.onCloseNextStep = { [unowned self] in session?.dismissAsk() }
     // Stopping the turn keeps the queued prompts, which the CLI then runs.
     content.transcript.onSendNow = { [unowned self] in stopSession(nil) }
@@ -403,7 +415,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       guard !Task.isCancelled, let self else { return }
 
       streamingRefresh = nil
-      guard display.isShown, !display.isLoadingHistory, !isClosed, let session,
+      guard display.isShown, !display.isLoadingHistory, !isClosed, edit == nil, rewinding == nil, let session,
             session.transcriptRevision == renderedTranscriptRevision else { return }
 
       content.transcript.showStreaming(session.live?.streamingSnapshot.blocks ?? [])
@@ -441,11 +453,20 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       sent.removeAll { echoed.contains($0.uuid) }
     }
 
+    // Another version of the prompt, or of one before it, took the edited turn away.
+    if let edit, session.transcript.turns.first(where: { $0.id == edit.turn })?.promptId != edit.promptId { self.edit = nil }
+
     refreshPrompt(session, requests: requests, isBusy: busy)
 
     let pending = requests.map { PendingRequest(requestId: $0.requestId, toolUseId: $0.toolUseId) }
     let tasks = live?.taskList.tasks ?? TaskList(session.transcript).tasks
     var input = TranscriptInput(transcript: session.transcript, streaming: live?.streamingSnapshot.blocks ?? [], tasks: tasks, pending: pending, isLive: live?.isRunning == true || owner != nil || session.isAgentRunning, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all)
+    input.switchBack = modelFallback.map { ($0.fallback.itemId, $0.title) }
+    let cut = edit ?? rewinding
+
+    // A prompt being edited hides its turn and the ones after it, which run on until the edit is sent.
+    if let cut { input = TranscriptInput(transcript: session.transcript.ending(beforeTurn: cut.turn), tasks: tasks, sent: sent, folder: folder, attachedPaths: app.attachedPaths.all) }
+
     busySince = busy ? busySince ?? .now : nil
 
     if let custom = session.customModel {
@@ -462,13 +483,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       input.isOnLocalNetwork = localNetwork?.isLocal == true
     }
 
-    if let busySince {
+    if let busySince, cut == nil {
       let turn = session.transcript.turns.last.flatMap { $0.status == .running ? $0 : nil }
       let text = requests.first.map(RequestKind.init) == .question ? String(localized: .conversationWaitingForAnswer) : activityLine(summary: live?.activity, isWaiting: isWaiting, isStreaming: live?.streamingSnapshot.blocks.isEmpty == false, transcript: session.transcript)
       input.activity = Activity(text: text, since: turn?.startedAt ?? busySince)
     }
 
-    content.transcript.show(input, requests: requests, projectName: project.lastPathComponent)
+    content.transcript.show(input, requests: cut == nil ? requests : [], projectName: project.lastPathComponent)
     feedActivity()
     content.hidePicture()
     renderedTranscriptRevision = session.transcriptRevision
@@ -485,10 +506,15 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     let live = session.live
     let owner = session.owner
 
-    // Stop is only for this app's own process. A subagent's prompt only shows what it runs with.
-    content.prompt.isBusy = isBusy && owner == nil && session.agent == nil
-    content.prompt.isLocked = owner != nil || session.agent != nil
-    content.transcript.canReply = owner == nil
+    // Stop is only for this app's own process. A subagent's prompt only shows what it runs with. An edit is sent, never stopped.
+    content.prompt.isBusy = isBusy && owner == nil && session.agent == nil && edit == nil
+    // The CLI resumes only on the transcript's newest branch, so an earlier version of a prompt takes no reply until it is edited.
+    let showsEarlierVersion = session.transcript.earlierVersionTurn != nil && edit == nil
+    content.prompt.isLocked = owner != nil || session.agent != nil || showsEarlierVersion
+    content.prompt.bar.cancelEdit.isHidden = edit == nil
+    content.transcript.canReply = owner == nil && !showsEarlierVersion
+    content.transcript.canEdit = owner == nil
+    content.transcript.canStep = owner == nil && !isBusy && sent.isEmpty && rewinding == nil
 
     let isBlank = owner == nil && session.transcript.turns.isEmpty && sent.isEmpty
     content.prompt.bar.usesWorktree = isBlank && !hasSent && session.agent == nil && canUseWorktree ? worktree != nil : nil
@@ -497,12 +523,14 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       content.prompt.placeholder = String(localized: .conversationPlaceholderAgent(type: agent.type ?? "general-purpose"))
     } else if owner != nil {
       content.prompt.placeholder = String(localized: .conversationPlaceholderRunningElsewhere)
+    } else if showsEarlierVersion {
+      content.prompt.placeholder = String(localized: .conversationPlaceholderEarlierVersion)
     } else {
       let asks = requests.contains { RequestKind($0) == .question }
       content.prompt.placeholder = String(localized: isBlank ? .conversationPlaceholderNew : asks ? .conversationPlaceholderOwnAnswer : .conversationPlaceholderReply)
     }
 
-    content.prompt.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty ? live?.promptSuggestion : nil
+    content.prompt.suggestion = owner == nil && !isBusy && requests.isEmpty && sent.isEmpty && edit == nil ? live?.promptSuggestion : nil
 
     if session.customModel == nil, let models = live?.initializeInfo?.models, models != InitializeInfo.Model.lastReported { InitializeInfo.Model.lastReported = models }
 
@@ -552,14 +580,13 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     showError(error, as: title, on: isClosed ? nil : window)
   }
 
-  /// Opens a new conversation holding this one up to the message `messageId`, with `draft` in its prompt field to edit and send.
-  private func fork(at messageId: String, editing draft: String?) {
+  /// Opens a new conversation holding this one up to the message `messageId`.
+  private func fork(at messageId: String) {
     guard let session else { return }
 
     Task {
       do {
         let forked = try await app.workspace.fork(session, at: messageId, configure: GeneralSettings.configureLaunch, authorize: confirmProjectTrust)
-        if let draft { Drafts.set(draft, for: forked.id) }
 
         // The window may have closed during the fork, which leaves `host` unusable.
         guard !isClosed else { return }
@@ -782,6 +809,11 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
       return true
     }
 
+    if let url = link as? URL, url.absoluteString == switchBackLink {
+      switchBackModel(nil)
+      return true
+    }
+
     if let url = link as? URL, url.absoluteString == localNetworkSettingsLink {
       NSWorkspace.shared.open(url)
       return true
@@ -824,7 +856,7 @@ final class ConversationController: NSObject, NSMenuItemValidation, RowRequestAc
     let loader = host.app.extensionLoader
 
     // Showing an artifact again after an edit restarts one that crashed.
-    if loader.approval(of: folder) == .crashed { loader.setEnabled(true, folder) }
+    if loader.approval(of: folder) == .crashed { loader.setEnabled(true, folder, window: host.window) }
 
     let loaded = loader.load(folder)
 

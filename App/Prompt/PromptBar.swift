@@ -1,4 +1,5 @@
 import AppKit
+import TheseusCore
 import TheseusUI
 
 /// What the prompt's row shows of the conversation's picks. A nil title hides its pull-down.
@@ -10,6 +11,8 @@ struct PromptPicks: Equatable {
   var isFast = false
   /// Fable tints the Model pull-down yellow.
   var isFable = false
+  /// The CLI's words on its switch to another model, which mark the Model pull-down while the switch holds.
+  var fallback: String?
   var canPick = false
   /// A started custom-model conversation keeps its model.
   var locksModel = false
@@ -27,6 +30,8 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   /// Starts a new conversation in a git worktree of its own. Pressed in while on.
   let worktree = PromptBar.circleButton()
   let send = PromptBar.circleButton(.glass)
+  /// Shows while the draft holds an earlier prompt to send again, and puts the conversation back as it was.
+  let cancelEdit = NSButton(title: String(localized: .promptCancelEdit), target: nil, action: #selector(ConversationController.cancelEdit(_:)))
   /// How full the context is. A click opens its popover.
   let meter = PromptBar.circleButton()
   /// The plan limits drawn by `planGauge`. A click opens their popover.
@@ -120,7 +125,7 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     usage.setAccessibilityLabel(String(localized: .promptPlanUsage))
     usage.menu = NSMenu()
     usage.menu?.addItem(withTitle: String(localized: .promptThresholdColors), action: #selector(toggleThresholdColors), keyEquivalent: "").target = self
-    NotificationCenter.default.addObserver(self, selector: #selector(thresholdColorsChanged), name: .usageThresholdColorsChanged, object: nil)
+    keepCurrent(self) { $0.showPlan() }
 
     for popUp in [mode, model, effort, transcript] { popUp.menu?.delegate = self }
 
@@ -133,11 +138,14 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     transcript.imagePosition = .imageOnly
     transcript.contentTintColor = .secondaryLabelColor
 
+    cancelEdit.bezelStyle = .accessoryBarAction
+    cancelEdit.isHidden = true
+
     // The model's name gives way first when the field is narrow.
     model.setContentCompressionResistancePriority(.init(1), for: .horizontal)
 
     let leading = NSStackView(views: [attach, worktree, model, effort, fast, mode])
-    let trailing = NSStackView(views: [transcript, meter, usage, send])
+    let trailing = NSStackView(views: [transcript, meter, usage, cancelEdit, send])
 
     leading.spacing = 6
     trailing.spacing = 8
@@ -190,8 +198,6 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
   }
 
   @objc private func toggleThresholdColors() { GeneralSettings.shared.usageThresholdColors.toggle() }
-
-  @objc private func thresholdColorsChanged() { showPlan() }
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     if menuItem.action == #selector(toggleThresholdColors) { menuItem.state = GeneralSettings.shared.usageThresholdColors ? .on : .off }
@@ -258,8 +264,13 @@ final class PromptBar: NSView, NSMenuDelegate, NSMenuItemValidation {
     title(mode, picks.mode, color: color)
     var modelColor = picks.isFable ? NSColor.systemYellow : label
 
+    if picks.fallback != nil { modelColor = .systemOrange }
+
     if pulsing.contains(model) { modelColor = .controlAccentColor }
 
+    let warning = String(localized: .promptModelSwitched)
+    model.itemArray.first?.image = picks.fallback == nil ? nil : NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: warning)?.withSymbolConfiguration(.init(pointSize: NSFont.smallSystemFontSize, weight: .medium))
+    model.toolTip = picks.fallback ?? String(localized: .menuConversationModel)
     title(model, picks.model, color: modelColor)
     title(effort, picks.effort, color: pulsing.contains(effort) ? .controlAccentColor : label)
     fast.isHidden = !picks.isFast

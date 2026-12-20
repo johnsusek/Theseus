@@ -6,7 +6,7 @@ Usage: scripts/official-scan REPORT_FOLDER
 Runs the scanner of Claude Code Tracker, checked out beside this repository, over its registry plus every name the
 classification knows, then adds local transcripts and the wording EnglishMarkers matches. Writes
 Tests/Fixtures/official-snapshot.json, saves each Desktop/CLI version pair's first snapshot and diff in
-notes/official-scan-history, and writes official-app-report.md and .html into REPORT_FOLDER. Classify new items in
+official-scan-history in the project's notes folder, and writes official-app-report.md and .html into REPORT_FOLDER. Classify new items in
 Tests/Fixtures/official-classification.json, then run TheseusTests.
 """
 
@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TRACKER = ROOT.parent / "claude-code-tracker"
 SNAPSHOT = ROOT / "Tests/Fixtures/official-snapshot.json"
 CLASSIFICATION = ROOT / "Tests/Fixtures/official-classification.json"
+# Theseus keeps each project's notes outside its repository and names the folder here by project path.
+NOTES_INDEX = Path.home() / ".theseus/notes/index.json"
 
 if not (TRACKER / "scanner").is_dir():
   raise SystemExit(f"Clone claude-code-tracker into {TRACKER} first")
@@ -36,7 +38,12 @@ def main():
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
   parser.add_argument("report_folder", type=Path, help="where official-app-report.md and .html go")
   arguments = parser.parse_args()
-  archive_folder = ROOT / "notes/official-scan-history"
+  notes = json.loads(NOTES_INDEX.read_text(encoding="utf-8")) if NOTES_INDEX.exists() else {}
+
+  if str(ROOT) not in notes:
+    raise SystemExit(f"{NOTES_INDEX} names no notes folder for {ROOT}; open the project in Theseus first")
+
+  archive_folder = NOTES_INDEX.parent / notes[str(ROOT)] / "official-scan-history"
   previous = history.latest(archive_folder)
 
   if previous is None and SNAPSHOT.exists():

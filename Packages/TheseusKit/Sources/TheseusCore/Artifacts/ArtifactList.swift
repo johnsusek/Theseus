@@ -11,10 +11,13 @@ public actor ArtifactDiscovery {
 
   public init(project: URL) { self.project = project }
 
-  public func scan() -> [LocalArtifact] {
-    if let snapshot, snapshot.isCurrent { return readArtifacts(in: snapshot.folders.lazy.map(\.url)) }
+  /// The artifacts in the project and in `notes`, its notes folder.
+  public func scan(notes: URL? = nil) -> [LocalArtifact] {
+    let roots = [project] + (notes.map { [$0] } ?? [])
 
-    let found = ArtifactFolders(in: project)
+    if let snapshot, snapshot.roots == roots, snapshot.isCurrent { return readArtifacts(in: snapshot.folders.lazy.map(\.url)) }
+
+    let found = ArtifactFolders(in: roots)
     snapshot = found
     return readArtifacts(in: found.folders.lazy.map(\.url))
   }
@@ -44,21 +47,29 @@ private struct ArtifactFolders {
     }
   }
 
+  let roots: [URL]
   let folders: [Folder]
   let complete: Bool
 
   var isCurrent: Bool { complete && folders.allSatisfy(\.isCurrent) }
 
-  init(in root: URL) {
-    var folders = [Folder(root)]
+  init(in roots: [URL]) {
+    var folders: [Folder] = []
     var complete = true
 
-    let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) { _, _ in
-      complete = false
-      return true
-    }
+    for root in roots {
+      folders.append(Folder(root))
 
-    if let walk {
+      let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) { _, _ in
+        complete = false
+        return true
+      }
+
+      guard let walk else {
+        complete = false
+        continue
+      }
+
       for case let url as URL in walk {
         do {
           guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { continue }
@@ -80,8 +91,9 @@ private struct ArtifactFolders {
       }
     }
 
+    self.roots = roots
     self.folders = folders
-    self.complete = complete && walk != nil
+    self.complete = complete
   }
 }
 

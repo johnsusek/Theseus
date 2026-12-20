@@ -589,8 +589,9 @@ final class ExtensionLoader {
   // MARK: On and off
 
   /// Turns an artifact on or off. Turning on also clears a crash. An artifact turned off gives up its runner, and its tabs and lists
-  /// say it is off.
-  func setEnabled(_ enabled: Bool, _ folder: URL) {
+  /// say it is off. A registry that can't be saved puts up an error on `window`; nil only logs it, for a caller that shows the
+  /// registry's notice itself.
+  func setEnabled(_ enabled: Bool, _ folder: URL, window: NSWindow?) {
     let path = folder.standardizedFileURL.path
     let saved = editRegistry(stopping: enabled ? nil : (path, false)) { registry in
       if enabled {
@@ -600,7 +601,7 @@ final class ExtensionLoader {
     }
 
     if !saved, let notice = registryNotice {
-      showError(ToolFailure(notice), as: "Artifact Decision Could Not Be Saved", on: NSApp.keyWindow)
+      showError(ToolFailure(notice), as: "Artifact Decision Could Not Be Saved", on: window)
     }
 
     if enabled {
@@ -818,7 +819,7 @@ final class ExtensionLoader {
     alert.beginSheetModal(for: sheetWindow) { [weak self, weak window] response in
       guard let self else { return }
 
-      if response == .alertSecondButtonReturn { setEnabled(true, folder) }
+      if response == .alertSecondButtonReturn { setEnabled(true, folder, window: window?.window) }
 
       if let window { showNotice(in: window) }
     }

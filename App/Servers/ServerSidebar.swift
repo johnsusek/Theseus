@@ -32,12 +32,6 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     self.servers = servers
     self.pins = pins
     super.init(nibName: nil, bundle: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.pinsChanged, object: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(bookmarksChanged), name: LinkStore.bookmarksChanged, object: nil)
-  }
-
-  @objc private func pinsChanged() {
-    if isViewLoaded, !view.isHidden { refresh() }
   }
 
   private func link(_ row: ServerListRow) -> ItemLink? {
@@ -89,7 +83,10 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
   }
 
   func activate(_ activation: SidebarActivation) {
-    keepCurrent(activation) { [weak self] _ in self?.refresh() }
+    keepCurrent(activation) { [weak self] _ in
+      self?.refresh()
+      self?.refreshBookmarks()
+    }
     servers.seeFailures()
   }
 
@@ -242,8 +239,9 @@ final class ServerSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
 
   private func isBookmarked(_ row: ServerListRow) -> Bool { servers.project.map { pins.isBookmarked(row.isTask ? .task : .server, project: $0, key: row.name) } ?? false }
 
-  @objc private func bookmarksChanged() {
-    guard isViewLoaded else { return }
+  /// Cells read their bookmark as the outline makes them, so reading the bookmarks here follows them for the cells made already.
+  private func refreshBookmarks() {
+    _ = pins.bookmarks
 
     for index in 0..<outline.numberOfRows {
       guard let row = (outline.item(atRow: index) as? ServerItem)?.row, let cell = outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? ServerSidebarCell else { continue }

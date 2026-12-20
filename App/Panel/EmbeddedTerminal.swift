@@ -8,6 +8,8 @@ final class EmbeddedTerminal: LocalProcessTerminalView {
   private let code: String?
   private let onExit: (_ output: String, _ status: Int32?) -> Void
   private var isStarted = false
+  /// Set by `start` before the view has its size, so the shell starts on the first nonzero size.
+  private var startsWhenSized = false
   /// The rows the command's echo fills at the top, left out of the output handed over on exit.
   private var echoRows: [String] = []
 
@@ -16,16 +18,28 @@ final class EmbeddedTerminal: LocalProcessTerminalView {
     self.code = code
     self.onExit = onExit
     super.init(frame: .zero)
-    autoresizingMask = [.width, .height]
+    translatesAutoresizingMaskIntoConstraints = false
     setAccessibilityLabel(String(localized: .terminalTitle))
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("EmbeddedTerminal is built in code") }
 
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+
+    if startsWhenSized, newSize.width > 0, newSize.height > 0 { start() }
+  }
+
   func start() {
     guard !isStarted else { return }
 
+    guard frame.width > 0, frame.height > 0 else {
+      startsWhenSized = true
+      return
+    }
+
+    startsWhenSized = false
     isStarted = true
     guard let entry = getpwuid(getuid())?.pointee.pw_shell, entry.pointee != 0 else {
       feed(text: "\r\n\(String(localized: .terminalShellMissing))\r\n")

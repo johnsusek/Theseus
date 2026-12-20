@@ -705,6 +705,17 @@
         }
       }
     },
+    "conversation.versionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Version Could Not Be Shown"
+          }
+        }
+      }
+    },
     "conversation.loadFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -844,6 +855,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Running elsewhere"
+          }
+        }
+      }
+    },
+    "conversation.placeholder.earlierVersion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier version"
           }
         }
       }
@@ -1031,6 +1053,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "New Folder"
+          }
+        }
+      }
+    },
+    "files.notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
           }
         }
       }
@@ -2938,6 +2971,17 @@
         }
       }
     },
+    "prompt.cancelEdit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Edit"
+          }
+        }
+      }
+    },
     "request.allow": {
       "extractionState": "manual",
       "localizations": {
@@ -3730,6 +3774,28 @@
         }
       }
     },
+    "sidebar.nest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Conversation"
+          }
+        }
+      }
+    },
+    "sidebar.nestFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could Not Move Conversation"
+          }
+        }
+      }
+    },
     "sidebar.folder.untitled": {
       "extractionState": "manual",
       "localizations": {
@@ -4038,6 +4104,30 @@
         }
       }
     },
+    "prompt.modelSwitched": {
+      "comment": "Accessibility description of the warning on the Model pull-down after the CLI switched models on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model Switched"
+          }
+        }
+      }
+    },
+    "notification.warning": {
+      "comment": "Title of a notification for a warning in a conversation with no title yet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning"
+          }
+        }
+      }
+    },
     "prompt.planUsage": {
       "extractionState": "manual",
       "localizations": {
@@ -4279,6 +4369,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fork from Here"
+          }
+        }
+      }
+    },
+    "transcript.editPromptMenu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Prompt"
+          }
+        }
+      }
+    },
+    "transcript.previousVersion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Version"
+          }
+        }
+      }
+    },
+    "transcript.nextVersion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Version"
+          }
+        }
+      }
+    },
+    "transcript.versionPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(index)lld/%(count)lld"
+          }
+        }
+      }
+    },
+    "transcript.versionLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %(index)lld of %(count)lld"
           }
         }
       }
@@ -5390,6 +5535,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "All artifact runners are in use"
+          }
+        }
+      }
+    },
+    "extension.firstBuild": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First load takes a bit longer"
           }
         }
       }

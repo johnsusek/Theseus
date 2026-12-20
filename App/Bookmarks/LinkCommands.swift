@@ -15,7 +15,7 @@ extension AppDelegate {
   func open(_ link: ItemLink, path: String?) {
     guard !isMissing(link, path: path) else { return askToRemove(link) }
 
-    let front = NSApp.orderedWindows.lazy.compactMap { $0.windowController as? ProjectWindowController }.first { !$0.isQuick }
+    let front = ProjectWindowController.frontProject
 
     if link.kind == .page, let front {
       front.window?.makeKeyAndOrderFront(nil)

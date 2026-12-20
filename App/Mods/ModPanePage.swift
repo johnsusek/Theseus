@@ -22,14 +22,13 @@ final class ModPanePage {
   let view: ModPaneHostView
   private let model: ModPaneModel
   private var viewport: ModViewport?
-  private var measuring: Task<Void, Never>?
 
   init(itemId: String, address: ModAddress) {
     self.itemId = itemId
     self.address = address
     model = ModPaneModel(paneId: address.pane)
     view = ModPaneHostView(rootView: ModPaneView(model: model))
-    view.onResize = { [weak self] in self?.scheduleMeasure() }
+    view.onResize = { [weak self] in self?.measure() }
     view.onEscape = { [weak self] in
       guard let self, let surface = model.surface, surface.pane(address.pane)?.closesOnEscape == true else { return false }
 
@@ -52,23 +51,8 @@ final class ModPanePage {
   func render() { model.surface?.render(address.pane) }
 
   func stop() {
-    measuring?.cancel()
     model.surface?.unmount(address.pane)
     model.surface = nil
-  }
-
-  /// Waits out a live resize before the mod draws again.
-  private func scheduleMeasure() {
-    measuring?.cancel()
-    measuring = Task { [weak self] in
-      do {
-        try await Task.sleep(for: .milliseconds(200))
-      } catch {
-        return
-      }
-
-      self?.measure()
-    }
   }
 
   private func measure() {
@@ -83,13 +67,19 @@ final class ModPanePage {
   }
 }
 
-/// Hosts a pane's SwiftUI view. Esc closes a pane that asks for it, and a new size is measured again.
+/// Hosts a pane's SwiftUI view. Esc closes a pane that asks for it, and a new size is measured again once a live resize ends.
 final class ModPaneHostView: NSHostingView<ModPaneView> {
   var onResize: () -> Void = {}
   var onEscape: () -> Bool = { false }
 
   override func layout() {
     super.layout()
+
+    if !inLiveResize { onResize() }
+  }
+
+  override func viewDidEndLiveResize() {
+    super.viewDidEndLiveResize()
     onResize()
   }
 

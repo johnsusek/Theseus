@@ -74,6 +74,8 @@ public final class Session: Identifiable {
   public internal(set) var folderId: String?
   /// The session this one forked from, whose transcript holds this one's history until this one's first prompt writes its own.
   @ObservationIgnored weak var forkedFrom: Session?
+  /// The uuid of a prompt on the branch the conversation shows, from `Workspace.showBranch`. Nil for the transcript's newest branch.
+  public internal(set) var branch: String?
   /// The model, effort, permission mode and fast mode picked through `LiveSession`, and the mode the CLI itself moved to.
   public internal(set) var settings = SessionSettings()
   /// The server and model this conversation runs on; nil for Claude.

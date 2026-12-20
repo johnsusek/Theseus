@@ -198,8 +198,10 @@ public final class LiveSession {
     pendingPermissions.removeAll { $0.requestId == request.requestId }
   }
 
-  public func close() async {
-    await engine.close()
+  /// Closes the process's input and waits for it to exit, ending it after `timeout`. The CLI stays up past the end of its input
+  /// while a turn or a background task runs.
+  public func close(timeout: Duration = .seconds(10)) async {
+    await engine.close(timeout: timeout)
 
     // A launch attempt finishes the stream even if the process fails to start.
     if attemptedStart { await eventLoop?.value }

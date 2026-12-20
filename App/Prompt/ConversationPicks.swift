@@ -21,6 +21,16 @@ extension ConversationController {
   /// The custom model the session runs on, or the one a failed start was for.
   private var pickedCustomModel: CustomModelRef? { session?.customModel ?? customModel }
 
+  /// The CLI's switch to another model while it holds, the pick that undoes it (the session's own when it names the model switched
+  /// from) and the title of the item that makes that pick.
+  var modelFallback: (fallback: ModelFallback, value: String, title: String)? {
+    guard let session, session.customModel == nil, let fallback = session.modelFallback else { return nil }
+
+    let models = models
+    let model = models.model(applied: fallback.original, preferredValue: session.settings.model)
+    return (fallback, model?.value ?? fallback.original, switchBackTitle(modelName(model, id: fallback.original, among: models)))
+  }
+
   func wirePicks() {
     content.prompt.bar.menuItems = { [unowned self] in pullDownItems($0) }
     content.prompt.bar.modelMenuOpened = { [unowned self] in CustomModelMenu.opened($0, for: self) }
@@ -118,6 +128,7 @@ extension ConversationController {
     picks.effort = levels.isEmpty ? nil : settings.effort.map(effortName)
     picks.isFast = settings.fastMode == true
     picks.isFable = settings.model?.localizedCaseInsensitiveContains("fable") == true
+    picks.fallback = modelFallback?.fallback.reason
 
     if let custom = session.customModel {
       picks.model = custom.modelId
@@ -172,7 +183,8 @@ extension ConversationController {
     switch kind {
     case .model:
       let models = models
-      let current = models.current.map(modelItem)
+      let back = modelFallback.map { [pickItem($0.title, #selector(switchBackModel(_:)), nil), .separator()] } ?? []
+      let current = back + models.current.map(modelItem)
       let older = models.older
       let custom = CustomModelMenu.items(for: self)
       guard !older.isEmpty else { return current + custom }
@@ -244,6 +256,13 @@ extension ConversationController {
     change(String(localized: .conversationModelFailed)) { $0.model = value } with: { try await $0.setModel(value) }
   }
 
+  /// Undoes the CLI's switch to another model, from the Model menu or the link on the CLI's notice.
+  @objc func switchBackModel(_ sender: Any?) {
+    guard let value = modelFallback?.value else { return }
+
+    change(String(localized: .conversationModelFailed)) { $0.model = value } with: { try await $0.setModel(value) }
+  }
+
   /// The CLI takes a custom model's server through its launch settings, so the blank conversation's process starts over on it.
   @objc func pickCustomModel(_ sender: NSMenuItem) {
     guard let picked = sender.representedObject as? CustomModelRef, canSwitchProvider, picked != session?.customModel || session == nil else { return }
@@ -292,6 +311,8 @@ extension ConversationController {
       let applied = pickState.applied(to: session, among: models)
       menuItem.state = pick == applied.model.flatMap { models.shown(for: $0) }?.value ? .on : .off
       return canPick
+    case #selector(switchBackModel(_:)):
+      return canPick && modelFallback != nil
     case #selector(pickCustomModel(_:)):
       menuItem.state = menuItem.representedObject as? CustomModelRef == pickedCustomModel ? .on : .off
       return canSwitchProvider

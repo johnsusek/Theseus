@@ -56,3 +56,26 @@ public struct ArtifactFile<Value: Codable>: DynamicProperty {
     return Binding(get: { data.value(name, initial: initial) }, set: { data.set($0, name) })
   }
 }
+
+/// The text of a markdown file at the top of the artifact's folder, such as `notes.md`. It works like `ArtifactFile`: setting it writes
+/// the file, and an edit to the file from outside updates every view that reads it. A missing file reads as empty text.
+@MainActor @propertyWrapper
+public struct ArtifactText: DynamicProperty {
+  @Environment(\.theseus) private var theseus
+  private let name: String
+
+  /// `name` is the file's name, with or without `.md`: letters, digits, `_` and `-`.
+  public init(_ name: String) { self.name = name.hasSuffix(".md") ? name : name + ".md" }
+
+  public var wrappedValue: String {
+    get { theseus.data.text(name) }
+    nonmutating set { theseus.data.setText(newValue, name) }
+  }
+
+  public var projectedValue: Binding<String> {
+    let data = theseus.data
+    let name = name
+
+    return Binding(get: { data.text(name) }, set: { data.setText($0, name) })
+  }
+}

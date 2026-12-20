@@ -15,7 +15,7 @@ extension MarkdownEditorConfiguration {
     configuration.lists.extraLineHeight = 4
     configuration.lists.indentPerLevel = 16
     configuration.lists.bulletScale = 1.4
-    configuration.table = TableStyle(cellInsets: TextInsets(horizontal: 12, vertical: 8.5), topSpacing: 0)
+    configuration.table = TableStyle(cellInsets: TextInsets(horizontal: 12, vertical: 8.5), topSpacing: 0, fillsWidth: true)
     return configuration
   }()
 

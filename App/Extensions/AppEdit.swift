@@ -9,7 +9,7 @@ extension ExtensionLoader {
   private static let editPrompt = """
     You edit a native Theseus app in the working directory: SwiftUI files that import SwiftUI and TheseusExtensionKit, one declaring \
     `struct Main: Artifact` whose body lists `ViewerTab` and `SidebarList` mounts, with Codable data in JSON files at the top of the \
-    folder read through `@ArtifactFile("name")`. Change only files in this folder and keep the data files' shapes unless the \
+    folder read through `@ArtifactFile("name")` and markdown files through `@ArtifactText("name.md")`. Change only files in this folder and keep the data files' shapes unless the \
     instruction needs new ones. Leave artifact.json alone unless the instruction needs it, since any change to it stops the app until \
     the user approves it again. The views show inside a Theseus tab with no window of their own, so `.toolbar`, `.searchable` and \
     `.commands` show nothing; put such controls in the view itself, such as a row above the content. Theseus rebuilds the app on every save, so finish with code that compiles. Files in the folder are \

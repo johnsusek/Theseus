@@ -42,8 +42,10 @@ public final class Workspace {
   @ObservationIgnored public var authorizeLaunch: LaunchAuthorization = { _ in }
   /// The in-process MCP servers each live session serves to its CLI.
   @ObservationIgnored public var hostServers: @MainActor (Session) -> [HostServer] = { _ in [] }
-  /// Added to every session's system prompt.
-  @ObservationIgnored public var appendSystemPrompt: String?
+  /// Where each project's notes folder is kept, which every launch can read and write. Nil gives projects none.
+  @ObservationIgnored public let notes: ProjectNotes?
+  /// Added to every session's system prompt, given the notes folder of the session's project.
+  @ObservationIgnored public var appendSystemPrompt: @MainActor (URL?) -> String? = { _ in nil }
   /// Whether launches ask for a suggested next prompt after each turn. Applies from a session's next start or resume.
   @ObservationIgnored public var promptSuggestions = false
   /// The servers custom-model conversations run on, read on every launch.
@@ -78,13 +80,14 @@ public final class Workspace {
     var customModel: CustomModelRef?
     var readAt: Date?
     var turnEndedAt: Date?
+    var branch: String?
   }
 
   /// The CLI's folder: `$CLAUDE_CONFIG_DIR`, or `~/.claude`.
   nonisolated public static let configDirectory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(filePath: $0) } ?? URL.homeDirectory.appending(path: ".claude")
 
   /// `projectsDirectory` and `sessionsDirectory` default to `projects` and `sessions` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude`.
-  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil) {
+  public init(recordsDirectory: URL, projectsDirectory: URL? = nil, sessionsDirectory: URL? = nil, desktopSessionsDirectory: URL? = nil, installation: ClaudeInstallation? = nil, summaryCache: URL? = nil, notes: ProjectNotes? = nil) {
     self.projectsDirectory = projectsDirectory ?? Self.configDirectory.appending(path: "projects")
     self.sessionsDirectory = sessionsDirectory ?? Self.configDirectory.appending(path: "sessions")
     self.recordsURL = recordsDirectory.appending(path: "records.json")
@@ -94,6 +97,26 @@ public final class Workspace {
     self.desktopSessionsDirectory = desktopSessionsDirectory ?? URL.applicationSupportDirectory.appending(path: "Claude/claude-code-sessions")
     self.installation = installation
     self.summaryCache = summaryCache
+    self.notes = notes
+  }
+
+  /// The project a session run in `directory` files under: Scratch for a scratch folder, a worktree's project, else the directory.
+  private func project(of directory: URL) -> URL {
+    let isScratch = directory.pathComponents.contains { $0.wholeMatch(of: Self.scratchName) != nil }
+    return isScratch ? scratchDirectory : Self.worktree(of: directory)?.project ?? directory.standardizedFileURL
+  }
+
+  /// The notes folder of the project that `directory` files under, made on first use. Nil when the workspace keeps none, or when it
+  /// could not be made.
+  public func notesFolder(for directory: URL) -> URL? {
+    guard let notes else { return nil }
+
+    do {
+      return try notes.folder(for: project(of: directory))
+    } catch {
+      log.error("No notes folder for \(directory.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
   }
 
   public func session(_ id: String) -> Session? { sessionsById[id] }
@@ -243,6 +266,86 @@ public final class Workspace {
     return session
   }
 
+  /// Takes the conversation back to the message `messageId`, for the prompt with the uuid `promptId` to be sent again from there. The
+  /// session's process is closed, which ends its turn and its tasks, and a new one resumes at that message. The turns after it
+  /// stay in the transcript, as an earlier version of the prompt that `showBranch` shows again. The message has to be on the
+  /// transcript's newest branch, the only one the CLI resumes on: one ahead of `Transcript.earlierVersionTurn`.
+  @discardableResult
+  public func rewind(_ session: Session, to messageId: String, replacing promptId: String, configure: (inout SessionOptions) -> Void = { _ in }, authorize: LaunchAuthorization? = nil) async throws -> LiveSession {
+    if let owner = session.owner { throw EngineError.openElsewhere(pid: owner.pid) }
+
+    guard let file = await transcriptFile(of: session) else { throw EngineError.forkPointMissing(messageId: messageId) }
+
+    await retire(session)
+    let earlier = session.transcript.promptVersions[promptId] ?? [promptId]
+    var history = try await Self.history(of: file, through: messageId)
+    history.replacedPrompts = earlier
+    session.historyGeneration += 1
+    session.historyReader = nil
+    session.historyLoad = Task {}
+    session.unloadedHistory = nil
+    session.transcript = history
+
+    do {
+      // The prompt about to be sent makes its branch the newest.
+      if session.branch != nil {
+        try updateRecord(session.id) { $0.branch = nil }
+        session.branch = nil
+      }
+
+      return try await open(session, configure: {
+        configure(&$0)
+        $0.resumeSessionAt = messageId
+      }, authorize: authorize)
+    } catch {
+      // Nothing was sent, so the conversation reads as its transcript still has it.
+      do {
+        try await read(session, from: file).value
+      } catch let readError {
+        log.error("Transcript \(file.path, privacy: .public) not read: \(readError.localizedDescription, privacy: .public)")
+      }
+
+      throw error
+    }
+  }
+
+  /// Shows the branch of the conversation that holds the prompt with the uuid `promptId`, one of a turn's `Transcript.versions`, or
+  /// the transcript's newest branch when nil. The session's process is closed first, since it holds the branch shown until now.
+  /// An earlier version only shows: the CLI resumes on the newest branch, so `open` turns the conversation back to it.
+  public func showBranch(_ session: Session, holding promptId: String?) async throws {
+    guard let file = await transcriptFile(of: session) else { return }
+
+    await retire(session)
+    try updateRecord(session.id) { $0.branch = promptId }
+    session.branch = promptId
+    session.historyGeneration += 1
+    session.historyReader = nil
+    try await read(session, from: file).value
+
+    // A version on the newest branch needs nothing kept to show it.
+    if promptId != nil, session.branch == promptId, session.transcript.earlierVersionTurn == nil {
+      try updateRecord(session.id) { $0.branch = nil }
+      session.branch = nil
+    }
+  }
+
+  /// Closes the session's process and lets go of it, ahead of a change to the branch the conversation shows, which the process's
+  /// state and task list would no longer describe.
+  private func retire(_ session: Session) async {
+    if let opening = session.opening {
+      // Whoever started the launch reports its failure.
+      do {
+        _ = try await opening.value
+      } catch {}
+    }
+
+    // The exit of a process that is being replaced must not release the history its replacement is about to start from.
+    session.live?.onExit = { [weak self] session in self?.stoppedSinceAgentRead.insert(session.id) }
+    // An idle process exits as its input closes. One with a turn or a task running would wait for it, and that work is being left.
+    await session.live?.close(timeout: .seconds(2))
+    session.live = nil
+  }
+
   /// The transcript a fork of `session` reads. A session started here learns its file only from a later scan, and a fork that has
   /// not sent its first prompt has none, so its history is read from the session it forked from.
   private func transcriptFile(of session: Session) async -> URL? {
@@ -268,6 +371,13 @@ public final class Workspace {
     if let live = session.live, live.isRunning { return live }
 
     if let owner = session.owner { throw EngineError.openElsewhere(pid: owner.pid) }
+
+    // The CLI resumes on the transcript's newest branch, so a conversation showing an earlier version of a prompt turns to it first.
+    if session.branch != nil {
+      try await showBranch(session, holding: nil)
+      if let opening = session.opening { return try await opening.value }
+      if let live = session.live, live.isRunning { return live }
+    }
 
     // A conversation started outside Theseus names its model only in its transcript, which decides whether it resumes on a server.
     if session.customModel == nil {
@@ -378,7 +488,7 @@ public final class Workspace {
     if session.live?.isRunning == true { return session.transcript }
     guard let file = session.transcriptFile else { return session.transcript }
 
-    let (transcript, _) = try await Self.readHistory(TranscriptHistoryReader(), file, leavesLastTurnOpen: session.owner?.isBusy == true, keepsAgentsActive: session.owner != nil)
+    let (transcript, _) = try await Self.readHistory(TranscriptHistoryReader(), file, branch: session.branch, leavesLastTurnOpen: session.owner?.isBusy == true, keepsAgentsActive: session.owner != nil)
     return transcript ?? Transcript()
   }
 
@@ -592,9 +702,10 @@ public final class Workspace {
     let generation = session.historyGeneration
     let reader = session.historyReader ?? TranscriptHistoryReader()
     let previous = session.historyLoad
+    let branch = session.branch
     let load = Task {
       do {
-        let (transcript, reader) = try await Self.readHistory(reader, file, leavesLastTurnOpen: isOpen, keepsAgentsActive: isOwned)
+        let (transcript, reader) = try await Self.readHistory(reader, file, branch: branch, leavesLastTurnOpen: isOpen, keepsAgentsActive: isOwned)
         guard !Task.isCancelled, session.historyGeneration == generation else { return }
 
         session.historyReader = reader
@@ -627,9 +738,16 @@ public final class Workspace {
     session.settings = settings
   }
 
+  /// Archiving also marks the session read.
   public func setArchived(_ session: Session, _ isArchived: Bool) throws {
-    try updateRecord(session.id) { $0.isArchived = isArchived }
+    let readAt = isArchived && session.isUnread ? Date.now : session.readAt
+    try updateRecord(session.id) {
+      $0.isArchived = isArchived
+      $0.readAt = readAt
+    }
+
     session.isArchived = isArchived
+    session.readAt = readAt
   }
 
   public func setPinned(_ session: Session, _ isPinned: Bool) throws {
@@ -718,6 +836,23 @@ public final class Workspace {
     }
   }
 
+  /// Nests `sessions` under `parent`, unpinning them so they list under it, or makes them top-level conversations when nil. A link
+  /// from the Claude app or an Agent call still applies when nil.
+  public func setParent(_ parent: Session?, for sessions: [Session]) throws {
+    guard !sessions.isEmpty else { return }
+
+    var proposed = records
+
+    for session in sessions {
+      proposed[session.id, default: Record()].parentId = parent?.id
+      if parent != nil { proposed[session.id, default: Record()].isPinned = false }
+    }
+
+    try save(proposed)
+    records = proposed
+    rebuild()
+  }
+
   /// Saves `folders.json` with the project's folders changed, and keeps the change only once the save succeeds.
   private func changeFolders(of project: Project, _ change: (inout [SessionFolder]) -> Void) throws {
     loadFolders()
@@ -759,7 +894,11 @@ public final class Workspace {
     options.model = session.settings.model
     options.effort = session.settings.effort
     options.permissionMode = session.settings.permissionMode
-    options.appendSystemPrompt = appendSystemPrompt
+    let notesFolder = notesFolder(for: session.workingDirectory)
+    options.appendSystemPrompt = appendSystemPrompt(notesFolder)
+
+    if let notesFolder { options.extraArguments += ["--add-dir", notesFolder.path] }
+
     options.promptSuggestions = promptSuggestions
     options.agentProgressSummaries = true
 
@@ -858,6 +997,7 @@ public final class Workspace {
       session.customModel = record?.customModel
       session.readAt = record?.readAt
       session.turnEndedAt = record?.turnEndedAt
+      session.branch = record?.branch
       session.parent = nil
 
       if let parentId = parentIds[session.id], let parent = sessionsById[parentId] {
@@ -874,8 +1014,7 @@ public final class Workspace {
 
       let worktree = Self.worktree(of: session.workingDirectory)
       session.worktree = worktree?.name
-      let isScratch = session.workingDirectory.pathComponents.contains { $0.wholeMatch(of: Self.scratchName) != nil }
-      grouped[isScratch ? scratchDirectory : worktree?.project ?? session.workingDirectory.standardizedFileURL, default: []].append(session)
+      grouped[project(of: session.workingDirectory), default: []].append(session)
     }
 
     // Lists of objects wake their observers on every assignment, even an equal one, so only changed lists are assigned.
@@ -924,9 +1063,9 @@ public final class Workspace {
   }
 
   @concurrent
-  private static func readHistory(_ reader: TranscriptHistoryReader, _ file: URL, leavesLastTurnOpen: Bool, keepsAgentsActive: Bool) async throws -> (Transcript?, TranscriptHistoryReader) {
+  private static func readHistory(_ reader: TranscriptHistoryReader, _ file: URL, branch: String?, leavesLastTurnOpen: Bool, keepsAgentsActive: Bool) async throws -> (Transcript?, TranscriptHistoryReader) {
     var reader = reader
-    let transcript = try reader.read(file, leavesLastTurnOpen: leavesLastTurnOpen, keepsAgentsActive: keepsAgentsActive)
+    let transcript = try reader.read(file, branch: branch, leavesLastTurnOpen: leavesLastTurnOpen, keepsAgentsActive: keepsAgentsActive)
     return (transcript, reader)
   }
 

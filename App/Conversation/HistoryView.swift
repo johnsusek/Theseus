@@ -54,20 +54,22 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
   /// Days the user closed. Every other day opens expanded.
   private var collapsed = Set<Date>()
   private var isReloading = false
-  /// Menus being tracked, such as a row's Answer pull-down. Reloading under one would drop or misroute its pick.
-  private var openMenus = 0
+  /// The days the next reload shows, set while one waits to run.
+  private var pending: [(day: Date, sessions: [Session])]?
 
   init() {
     super.init(frame: .zero)
 
-    for (column, width) in zip(HistoryColumn.allCases, [(200.0, 300.0), (90, 140), (200, 320), (70, 90)]) {
+    // Name and Activity start equal and share every width change evenly, so they stay equal; Project and Updated keep their widths.
+    for (column, width) in zip(HistoryColumn.allCases, [(200.0, 300.0), (90, 140), (200, 300), (70, 90)]) {
       let tableColumn = NSTableColumn(identifier: column.identifier)
       tableColumn.minWidth = width.0
       tableColumn.width = width.1
-      tableColumn.resizingMask = []
+      tableColumn.resizingMask = column == .title || column == .status ? .autoresizingMask : []
       outline.addTableColumn(tableColumn)
     }
 
+    outline.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
     outline.outlineTableColumn = outline.tableColumns.first
     outline.headerView = nil
     outline.style = .plain
@@ -84,34 +86,10 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     drawsBackground = false
     hasVerticalScroller = true
     autohidesScrollers = true
-    NotificationCenter.default.addObserver(self, selector: #selector(menuOpened(_:)), name: NSMenu.didBeginTrackingNotification, object: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(menuClosed(_:)), name: NSMenu.didEndTrackingNotification, object: nil)
-  }
-
-  @objc private func menuOpened(_ notification: Notification) {
-    openMenus += 1
-  }
-
-  /// Catches up on the reload a menu held back.
-  @objc private func menuClosed(_ notification: Notification) {
-    openMenus = max(openMenus - 1, 0)
-
-    if openMenus == 0, clock != nil { show(all) }
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("HistoryView is built in code") }
-
-  /// Project and Updated keep their widths; Name and Activity share the rest of the visible width.
-  override func layout() {
-    super.layout()
-    let columns = outline.tableColumns
-    let spacing = outline.intercellSpacing.width * CGFloat(columns.count)
-    let shared = max(contentView.bounds.width - columns[1].width - columns[3].width - spacing, 0) / 2
-
-    columns[0].width = shared
-    columns[2].width = shared
-  }
 
   /// Reloads the rows when the days or their sessions changed, keeping the selection, and otherwise updates the cells on screen.
   /// Relative times and day groups move with the clock, so the list refreshes every 30 seconds while it is on screen.
@@ -159,11 +137,28 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     all = sessions
     let unchanged = grouped.map(\.day) == days.map(\.day) && zip(grouped, days).allSatisfy { new, old in new.sessions.map(ObjectIdentifier.init) == old.sessions.map(ObjectIdentifier.init) }
 
-    if unchanged, !reloads { return reconfigureVisible() }
+    if unchanged, !reloads {
+      pending = nil
+      return reconfigureVisible()
+    }
 
-    // The rows stay put under an open menu; closing it calls `show` again.
-    if openMenus > 0 { return reconfigureVisible() }
+    let waiting = pending != nil
+    pending = grouped
+    guard !waiting else { return }
 
+    // The default mode doesn't run while a menu tracks, so the rows stay put under one, such as a row's Answer pull-down, whose
+    // pick a reload would drop or misroute.
+    RunLoop.main.perform(inModes: [.default]) { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self, let grouped = self.pending else { return }
+
+        self.pending = nil
+        self.reload(grouped)
+      }
+    }
+  }
+
+  private func reload(_ grouped: [(day: Date, sessions: [Session])]) {
     reloads = false
     let selected = outline.item(atRow: outline.selectedRow) as AnyObject?
     days = grouped.map { group in
@@ -192,11 +187,13 @@ final class HistoryView: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
 
   /// The session of the row holding `control`, with the request that row's Activity cell offers to answer.
   func request(for control: NSView) -> (session: Session, request: PermissionRequest)? {
-    var cell = control.superview
+    let row = outline.row(for: control)
 
-    while let view = cell, !(view is ActivityCellView) { cell = view.superview }
+    guard row >= 0, let session = outline.item(atRow: row) as? Session else { return nil }
 
-    guard let session = session(for: control), let request = (cell as? ActivityCellView)?.listedRequest else { return nil }
+    let cell = outline.view(atColumn: outline.column(withIdentifier: HistoryColumn.status.identifier), row: row, makeIfNecessary: false) as? ActivityCellView
+
+    guard let request = cell?.listedRequest else { return nil }
 
     return (session, request)
   }

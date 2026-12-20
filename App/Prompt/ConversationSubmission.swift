@@ -32,7 +32,8 @@ extension ConversationController {
     content.prompt.draft = ""
     content.prompt.attachments = []
 
-    if attachments.isEmpty, let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
+    // An edited prompt goes back to before the turn that asks, so it is no answer to the question.
+    if edit == nil, attachments.isEmpty, let live = session?.live, let question = live.pendingPermissions.first(where: { RequestKind($0) == .question }) {
       let questions = question.questions
       let decision: PermissionDecision = questions.count == 1 ? .answer([questions[0].question: text], to: question) : .deny(message: ownWordsPrefix + text)
       if let code { pick(code) }
@@ -45,8 +46,12 @@ extension ConversationController {
   }
 
   /// A shortcode from the start of the draft applies before the text goes out. If it fails, nothing is sent and the draft gets its code back.
+  /// An edited prompt first takes the conversation back to where it was sent from, which ends whatever the session is running.
   func send(_ text: String, attachments: [PromptAttachment] = [], applying code: Shortcode? = nil) {
     let prompt = SentPrompt(uuid: UUID().uuidString.lowercased(), text: text, attachments: attachments)
+    let edited = edit
+    edit = nil
+    rewinding = edited ?? rewinding
     sent.append(prompt)
     content.transcript.followBottom()
     refresh()
@@ -56,7 +61,7 @@ extension ConversationController {
       await previous?.value
 
       do {
-        guard let starting else { return restore(prompt) }
+        guard let starting else { return restore(prompt, editing: edited) }
 
         let session: Session
 
@@ -64,14 +69,23 @@ extension ConversationController {
         do {
           session = try await starting.value
         } catch {
-          return restore(prompt)
+          return restore(prompt, editing: edited)
         }
 
-        let live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch, authorize: { directory in
+        let authorize: Workspace.LaunchAuthorization = { directory in
           guard FileManager.default.fileExists(atPath: directory.path) else { throw FolderMissing(path: directory.path) }
 
           try await self.confirmProjectTrust(directory)
-        })
+        }
+        let live: LiveSession
+
+        if let edited {
+          live = try await app.workspace.rewind(session, to: edited.resumeAt, replacing: edited.promptId, configure: GeneralSettings.configureLaunch, authorize: authorize)
+          rewinding = nil
+          refresh()
+        } else {
+          live = try await app.workspace.open(session, configure: GeneralSettings.configureLaunch, authorize: authorize)
+        }
 
         if let code {
           do {
@@ -89,7 +103,8 @@ extension ConversationController {
         try await live.send(PromptAttachment.blocks(text: text, attachments: attachments, base: folder), uuid: prompt.uuid)
         hasSent = true
       } catch {
-        restore(prompt)
+        // A conversation that was not taken back still has the turn to edit.
+        restore(prompt, editing: rewinding == nil ? nil : edited)
         guard !(error is ProjectTrust.Declined) else { return }
 
         report(error, as: String(localized: .conversationSendFailed))
@@ -115,8 +130,15 @@ extension ConversationController {
   }
 
   /// Puts a prompt that was not sent back in the field, after anything typed since, and forgets the paths it was to go out with.
-  private func restore(_ prompt: SentPrompt, prefix: String = "") {
+  /// `editing` is the edit the prompt was to be sent for, when the conversation was not taken back for it, so the draft still edits it.
+  private func restore(_ prompt: SentPrompt, prefix: String = "", editing: PromptEdit? = nil) {
     let draft = content.prompt.draft
+
+    if let editing {
+      rewinding = nil
+      edit = editing
+    }
+
     sent.removeAll { $0 == prompt }
     app.attachedPaths.record([], for: prompt.uuid)
     content.prompt.draft = draft.isEmpty ? prefix + prompt.text : prefix + draft + "\n" + prompt.text

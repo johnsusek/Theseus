@@ -707,6 +707,32 @@ struct WorkspaceTests {
     #expect(third.session("a")?.isPinned == false)
   }
 
+  @Test func nestingUnderAConversationSurvivesReloadAndCanBeUndone() async throws {
+    defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
+    try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+    try writeTranscript("b", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
+
+    let first = try makeWorkspace()
+    try await first.reload()
+    let parent = try #require(first.session("a"))
+    let child = try #require(first.session("b"))
+    try first.setPinned(child, true)
+    try first.setParent(parent, for: [child])
+    #expect(child.parent === parent)
+    #expect(parent.children.map(\.id) == ["b"])
+    #expect(!child.isPinned)
+    #expect(parent.project?.rootSessions.map(\.id) == ["a"])
+
+    let second = try makeWorkspace()
+    try await second.reload()
+    let reloaded = try #require(second.session("b"))
+    #expect(reloaded.parent?.id == "a")
+
+    try second.setParent(nil, for: [reloaded])
+    #expect(reloaded.parent == nil)
+    #expect(second.session("a")?.children.isEmpty == true)
+  }
+
   @Test func foldersSurviveReloadAndDeletingOneUnfilesItsSessions() async throws {
     defer { #expect(throws: Never.self) { try FileManager.default.removeItem(at: root) } }
     try writeTranscript("a", folder: "-tmp-repo", lines: [message(cwd: "/tmp/repo")], age: 0)
@@ -874,6 +900,12 @@ struct WorkspaceTests {
     #expect(session.transcript.turns.first?.prompt?.text == "Earlier")
     #expect(session.isUnread)
     try workspace.markRead(session)
+    #expect(!session.isUnread)
+
+    try await live.send("once more")
+    try await until { session.transcript.turns.count == 3 && session.transcript.turns.last?.status == .completed }
+    #expect(session.isUnread)
+    try workspace.setArchived(session, true)
     #expect(!session.isUnread)
 
     await live.close()

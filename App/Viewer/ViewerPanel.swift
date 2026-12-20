@@ -18,17 +18,29 @@ final class ViewerPanel: NSViewController {
     }
   }
 
+  /// The Markdown text view in the file bar, whose caret and headings its last segment follows as they're typed.
+  private weak var watchedText: NSTextView?
+
   /// Shows the path of the Viewer's file, or hides the bar while there is none or the Activity list shows.
   func refreshFileBar() {
     let wasHidden = fileBar.isHidden
+    var markdown: NSTextView?
 
     if let model = viewer?.viewer, !showsActivity {
       let fileView = viewer?.fileView
+      markdown = model.selected?.kind == .file ? fileView?.markdownTextView : nil
       fileBar.onPick = { [weak model] url in model?.show(.file(url)) }
       fileBar.onPickLine = { [weak fileView] line in fileView?.reveal(.line(line)) }
-      fileBar.show(file: model.selected?.fileURL, root: model.conversation.project, markdown: model.selected?.kind == .file ? fileView?.markdownTextView : nil)
+      fileBar.show(file: model.selected?.fileURL, project: model.conversation.project, notes: model.conversation.host.files?.notesNode?.url, markdown: markdown)
     } else {
-      fileBar.show(file: nil, root: URL(filePath: "/"))
+      fileBar.show(file: nil, project: URL(filePath: "/"))
+    }
+
+    if markdown !== watchedText {
+      NotificationCenter.default.removeObserver(self, name: NSTextView.didChangeSelectionNotification, object: nil)
+      watchedText = markdown
+
+      if let markdown { NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged(_:)), name: NSTextView.didChangeSelectionNotification, object: markdown) }
     }
 
     if fileBar.isHidden != wasHidden { viewer?.safeAreaChanged() }
@@ -36,8 +48,6 @@ final class ViewerPanel: NSViewController {
 
   override func loadView() {
     view = NSView()
-    // The heading segment follows the caret and the headings as they're typed.
-    NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged(_:)), name: NSTextView.didChangeSelectionNotification, object: nil)
     addChild(activity)
     activity.view.frame = view.bounds
     activity.view.autoresizingMask = [.width, .height]
@@ -45,11 +55,7 @@ final class ViewerPanel: NSViewController {
     view.addSubview(activity.view)
   }
 
-  @objc private func selectionChanged(_ notification: Notification) {
-    guard let textView = notification.object as? NSTextView, textView === viewer?.fileView.markdownTextView else { return }
-
-    refreshFileBar()
-  }
+  @objc private func selectionChanged(_ notification: Notification) { refreshFileBar() }
 
   /// Takes `controller`'s view from wherever it was, or empties the panel for nil.
   func show(_ controller: ViewerViewController?) {

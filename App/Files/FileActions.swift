@@ -35,6 +35,8 @@ final class FileActions: NSObject, NSMenuItemValidation {
   /// Whether the Files sidebar lists an item, so it can be revealed there.
   var sidebarHolds: (URL) -> Bool = { _ in false }
   var beginRename: (URL) -> Void = { _ in }
+  /// Folders that stay where they are, so Rename, Duplicate and Move to Trash are off for them.
+  var fixed: [URL] = []
   /// The folder a new file or folder goes in, given the items the command acts on.
   var newItemParent: ([URL]) -> URL? = { urls in urls.last?.deletingLastPathComponent() }
   /// An item landed at a URL after a rename, a new file or folder, or an undo. A moved item comes with where it was; a new item has nil
@@ -80,10 +82,12 @@ final class FileActions: NSObject, NSMenuItemValidation {
 
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
     let count = targets(menuItem).count
+    let movesFixed = targets(menuItem).contains { url in fixed.contains { $0.path == url.standardizedFileURL.path } }
 
     switch menuItem.action {
     case #selector(newFile(_:)), #selector(newFolder(_:)): return newItemParent(targets(menuItem)) != nil
-    case #selector(renameFile(_:)): return count == 1
+    case #selector(renameFile(_:)): return count == 1 && !movesFixed
+    case #selector(duplicateFiles(_:)), #selector(moveFilesToTrash(_:)): return count > 0 && !movesFixed
     case #selector(revealFilesInSidebar(_:)): return count == 1 && targets(menuItem).allSatisfy { sidebarHolds($0) && FileManager.default.fileExists(atPath: $0.path) }
     case #selector(openFiles(_:)), #selector(quickLookFiles(_:)), #selector(revealFiles(_:)): return count > 0 && targets(menuItem).allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
     default: return count > 0

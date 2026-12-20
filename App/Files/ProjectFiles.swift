@@ -1,3 +1,4 @@
+import ClaudeWorkspace
 import Foundation
 import Observation
 import TheseusCore
@@ -35,14 +36,25 @@ struct ProjectTrigger: Equatable, Sendable {
 @MainActor @Observable
 final class ProjectFiles {
   let project: URL
+  private let notes: ProjectNotes?
   private let discovery: ArtifactDiscovery
   private(set) var artifacts: [LocalArtifact]?
   private(set) var triggers: [ProjectTrigger]?
   @ObservationIgnored private var watches: [Task<Void, Never>] = []
   @ObservationIgnored private var scannedFor: Date?
+  /// The project's notes folder once it has one, which artifacts can live in as they do in the project.
+  var notesFolder: URL? {
+    do {
+      return try notes?.existingFolder(for: project)
+    } catch {
+      log.error("Notes folder of \(self.project.path, privacy: .public) not read: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
 
-  init(project: URL) {
+  init(project: URL, notes: ProjectNotes?) {
     self.project = project
+    self.notes = notes
     discovery = ArtifactDiscovery(project: project)
   }
 
@@ -66,6 +78,12 @@ final class ProjectFiles {
         for await _ in treeChanges(in: project, matching: TriggerFile.folder(in: project)) { await self?.scanTriggers() }
       }
     ]
+    // A project's window makes its notes folder before the project is watched.
+    guard let notesFolder else { return }
+
+    watches.append(Task(priority: .utility) { [weak self] in
+      for await _ in artifactChanges(in: notesFolder) { await self?.scanArtifacts() }
+    })
   }
 
   /// Scans an unwatched project again when `stamp`, the last time one of its sessions changed, is new.
@@ -80,7 +98,7 @@ final class ProjectFiles {
   }
 
   private func scanArtifacts() async {
-    let found = await discovery.scan()
+    let found = await discovery.scan(notes: notesFolder)
 
     if artifacts != found { artifacts = found }
   }

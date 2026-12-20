@@ -73,6 +73,27 @@ package final class PromptEditor: NSView {
     return layout.usageBoundsForTextContainer.height + Self.inset * 2
   }
 
+  /// One line of text, with the editor's extra line spacing.
+  private static let lineHeight = ceil(font.ascender - font.descender + font.leading) + 4
+  private static let oneLineHeight = 30.0
+
+  /// Grows from one line to eight with the text. Once the draft wraps, it keeps an empty line's room below it.
+  override package var intrinsicContentSize: NSSize {
+    var height = max(contentHeight, Self.oneLineHeight)
+
+    if height > Self.oneLineHeight + 1 { height += Self.lineHeight }
+
+    return NSSize(width: NSView.noIntrinsicMetric, height: ceil(min(height, Self.lineHeight * 8 + Self.inset * 2)))
+  }
+
+  /// The text rewraps at a new width, which changes the height it needs.
+  override package func setFrameSize(_ newSize: NSSize) {
+    let widthChanged = newSize.width != frame.width
+    super.setFrameSize(newSize)
+
+    if widthChanged { invalidateIntrinsicContentSize() }
+  }
+
   package init() {
     super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
     hosting = NSHostingView(rootView: Editor(model: model, host: self))
@@ -159,6 +180,7 @@ package final class PromptEditor: NSView {
   /// The engine reveals the caret during the edit, before its frame grows, and the prompt has no overscroll to make room, so the caret's
   /// new line shows once the edit has settled.
   @objc private func textChanged() {
+    invalidateIntrinsicContentSize()
     onChange()
     DispatchQueue.main.async { [weak self] in self?.revealCaret() }
   }

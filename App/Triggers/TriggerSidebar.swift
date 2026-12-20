@@ -39,20 +39,10 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     self.project = project
     self.pins = pins
     super.init(nibName: nil, bundle: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.pinsChanged, object: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(bookmarksChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("TriggerSidebar is built in code") }
-
-  @objc private func pinsChanged() {
-    if isViewLoaded, !view.isHidden { show(all, agentOn: agentOn) }
-  }
-
-  @objc private func bookmarksChanged() {
-    if isViewLoaded { refreshCells() }
-  }
 
   var selectedLinks: [ItemLink] {
     outline.selectedRowIndexes.compactMap { (outline.item(atRow: $0) as? TriggerRow)?.item }.map { ItemLink(.trigger, project: project, key: $0.path, title: $0.name) }
@@ -97,6 +87,8 @@ final class TriggerSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     all = items
     let listed = query.isEmpty ? items : items.filter { $0.name.localizedStandardContains(query) }
     let pinned = pins.pins(in: project).filter { $0.kind == .trigger }.map(\.key)
+    // Cells read their bookmark as the outline makes them; reading the bookmarks here refreshes the cells made already when one changes.
+    _ = pins.bookmarks
     empty.isHidden = !items.isEmpty
 
     guard listed != self.listed || agentOn != self.agentOn || pinned != pinnedPaths else { return refreshCells() }

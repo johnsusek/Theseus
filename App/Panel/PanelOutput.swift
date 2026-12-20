@@ -75,10 +75,14 @@ final class PanelOutput: NSView {
       needsDisplay = true
 
       if let selected {
-        layoutSubtreeIfNeeded()
-        // A margin like the log's, filled with the terminal's background by `draw`.
-        selected.frame = bounds.insetBy(dx: 8, dy: 4)
         addSubview(selected)
+        // A margin like the log's, filled with the terminal's background by `draw`.
+        NSLayoutConstraint.activate([
+          selected.topAnchor.constraint(equalTo: topAnchor, constant: 4),
+          selected.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
+          selected.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+          selected.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8)
+        ])
         selected.start()
       }
     }

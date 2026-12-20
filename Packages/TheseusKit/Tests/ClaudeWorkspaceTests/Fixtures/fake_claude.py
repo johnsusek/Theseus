@@ -192,6 +192,8 @@ def prompt(text):
   elif text == "linger":
     lingering.append(True)
     result("linger")
+  elif text == "flags":
+    result(" ".join(sys.argv[1:]))
   elif text == "stream":
     def stream(event):
       emit({"type": "stream_event", "event": event, "parent_tool_use_id": None, "session_id": session})

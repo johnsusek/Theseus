@@ -11,6 +11,9 @@ public func modelName(_ model: InitializeInfo.Model?, id: String?, among models:
   return models.alias(resolving: model.resolvedModel)?.displayName ?? model.displayName
 }
 
+/// The title of the menu item and transcript link that undo the CLI's switch to another model.
+public func switchBackTitle(_ model: String) -> String { String(localized: .modelSwitchBack(model: model)) }
+
 public func effortName(_ level: String) -> String {
   level == "xhigh" ? String(localized: .effortExtraHigh) : level.capitalized
 }

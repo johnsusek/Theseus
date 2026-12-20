@@ -61,12 +61,16 @@ extension NSScrollView {
 /// Shows the selected file and keeps each open editor's draft, selection and undo history.
 package final class ViewerFileView: NSView {
   private static let markdownExtensions: Set = ["md", "markdown", "mdown", "mkd"]
+  /// The space between what covers the top and the start of the text, as in the transcript.
+  private static let topGap = 16.0
   /// Posted with a shared draft as its object whenever a Viewer changes it.
   private static let sharedDraftChanged = Notification.Name("ViewerFileView.sharedDraftChanged")
 
   private var url: URL?
   package var onChange: (URL) -> Void = { _ in }
   package var onDraftChange: () -> Void = {}
+  /// Called when a different view shows, such as the other Markdown editor or an editor for a file that appeared on disk.
+  package var onDisplay: () -> Void = {}
   package var onOpenLink: (String, URL, Bool) -> Void = { _, _, _ in }
   package var menuItems: () -> [NSMenuItem] = { [] }
   /// Off, every file shows read-only, as files the user cannot write do.
@@ -448,6 +452,7 @@ package final class ViewerFileView: NSView {
     shown = view
     addSubview(view, positioned: .below, relativeTo: conflict)
     needsLayout = true
+    onDisplay()
   }
 
   private func updateConflict() {
@@ -474,7 +479,7 @@ package final class ViewerFileView: NSView {
     if var editor = shown as? any ViewerEditorView {
       let underToolbar = conflict.isHidden
       editor.frame = underToolbar ? bounds : belowToolbar
-      editor.topInset = underToolbar ? safeAreaInsets.top : 0
+      editor.topInset = underToolbar ? safeAreaInsets.top + Self.topGap : 0
       return
     }
 

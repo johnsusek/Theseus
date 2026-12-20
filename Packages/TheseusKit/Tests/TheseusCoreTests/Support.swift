@@ -58,7 +58,7 @@ extension TranscriptElement {
   var shape: String {
     switch kind {
     case .prompt(let text, let images, let files, _, _): "prompt(\(([text] + (images.isEmpty ? [] : ["+\(images.count) images"]) + files.map { "+" + $0.lastPathComponent }).joined(separator: " ")))"
-    case .notice(let symbol, let text, _, let link): "notice(\(symbol), \(text)\(link.map { ", \($0)" } ?? ""))"
+    case .notice(let symbol, let text, _, let link, let action, let isWarning): "\(isWarning ? "warning" : "notice")(\(symbol), \(text)\(link.map { ", \($0)" } ?? "")\(action.map { ", \($0)" } ?? ""))"
     case .reply(let text): "reply(\(text))"
     case .thought(let text): "thought(\(text))"
     case .activity(let text, _): "activity(\(text))"

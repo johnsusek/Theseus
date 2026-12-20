@@ -68,7 +68,7 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
     self.id = id
     self.viewer = viewer
     self.itemId = itemId ?? Self.blankItemId(id)
-    webView = ViewerWebView(frame: .zero, configuration: configuration ?? Self.configuration())
+    webView = ViewerWebView(frame: .zero, configuration: configuration ?? Self.configuration(artifacts: viewer.conversation.app.artifactScheme))
     super.init()
 
     webView.navigationDelegate = self
@@ -103,11 +103,11 @@ final class LivePage: NSObject, WKNavigationDelegate, WKUIDelegate {
   }
 
   /// Capture starts before the page's scripts run. The reader loads on the first request in the isolated world.
-  private static func configuration() -> WKWebViewConfiguration {
+  private static func configuration(artifacts: ArtifactSchemeHandler) -> WKWebViewConfiguration {
     let configuration = WKWebViewConfiguration()
 
     configuration.applicationNameForUserAgent = safariName
-    configuration.setURLSchemeHandler(ArtifactSchemeHandler.shared, forURLScheme: LocalArtifact.scheme)
+    configuration.setURLSchemeHandler(artifacts, forURLScheme: LocalArtifact.scheme)
     configuration.userContentController.addUserScript(WKUserScript(source: captureScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
     configuration.userContentController.addUserScript(WKUserScript(source: "performance.setResourceTimingBufferSize(2000)", injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world))
     return configuration

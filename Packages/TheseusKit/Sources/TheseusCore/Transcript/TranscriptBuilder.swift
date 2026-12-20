@@ -74,6 +74,8 @@ public struct TranscriptBuilder {
     var pending: [PendingRequest]
     /// A footer names the day unless it is today.
     var today: Date
+    /// The title of the switch-back link on a notice in the turn.
+    var switchBack: String?
   }
 
   private struct CachedTurn {
@@ -216,7 +218,8 @@ public struct TranscriptBuilder {
       mode = turn.permissionMode ?? mode
 
       let pending = input.pending.filter { request in request.toolUseId.map(turn.toolCallIds.contains) == true }
-      let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, layout: context.layout, pending: pending, today: today)
+      let switchBack = context.switchBack.flatMap { back in turn.items.contains { $0.id == back.itemId } ? back.title : nil }
+      let key = TurnKey(range: turn.messageRange, lastItemId: turn.items.last?.id, status: turn.status, layout: context.layout, pending: pending, today: today, switchBack: switchBack)
       let built: BuiltTurn
 
       if let cached = cache[turn.id], cached.key == key, isCurrent(cached, context: context) {

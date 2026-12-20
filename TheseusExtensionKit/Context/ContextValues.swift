@@ -88,6 +88,7 @@ public enum ContextRequest: Codable, Sendable {
   case startConversation(prompt: String)
   case insertIntoPrompt(String)
   case open(URL)
+  case openConversation(String)
   case openTab(String)
   case showList(String)
   case fetch(TheseusRequest)

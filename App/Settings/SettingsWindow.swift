@@ -22,10 +22,7 @@ final class GeneralSettings {
 
   /// Colors the plan usage gauge orange and red as limits near their end. The gauge's context menu changes it.
   var usageThresholdColors = UserDefaults.standard.object(forKey: usageThresholdColorsKey) as? Bool ?? true {
-    didSet {
-      UserDefaults.standard.set(usageThresholdColors, forKey: Self.usageThresholdColorsKey)
-      NotificationCenter.default.post(name: .usageThresholdColorsChanged, object: nil)
-    }
+    didSet { UserDefaults.standard.set(usageThresholdColors, forKey: Self.usageThresholdColorsKey) }
   }
 
   /// Every launch turns on the task tools, leaves thinking text out as the desktop app does, and offers Bypass when Settings allows it.
@@ -38,10 +35,6 @@ final class GeneralSettings {
 
     if options.permissionMode == .bypassPermissions { options.permissionMode = .default }
   }
-}
-
-extension Notification.Name {
-  static let usageThresholdColorsChanged = Notification.Name("UsageThresholdColorsChanged")
 }
 
 /// The Settings window's tabs, in order.

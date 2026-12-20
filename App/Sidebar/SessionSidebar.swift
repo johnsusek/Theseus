@@ -18,7 +18,8 @@ final class SidebarFolderItem {
 }
 
 /// A conversation window's sidebar, with folders after Pinned and subsessions under their parent. A plain click or Return opens a
-/// single selection. Top-level conversations drag onto a folder to file them, or anywhere outside the folders to take them out.
+/// single selection. Conversations drag onto another conversation to nest under it, onto a folder to file them, or anywhere outside
+/// the folders to take them out of folders and parents.
 final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate, NSTextFieldDelegate {
   private static let sessionType = NSPasteboard.PasteboardType("net.johnsolo.theseus.session")
   private let links: LinkStore
@@ -29,6 +30,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   var onRenameFolder: (String, String) -> Void = { _, _ in }
   /// Sessions dropped on a folder, by its id, or outside the folders, nil.
   var onFile: ([Session], String?) -> Void = { _, _ in }
+  /// Sessions dropped on a conversation to nest under it, or nil to take them out of their parents.
+  var onNest: ([Session], Session?) -> Void = { _, _ in }
   /// A choice picked with a row's button for the question that row shows.
   var onAnswer: (Session, String) -> Void = { _, _ in }
   /// The question each session row had when the outline last asked its height.
@@ -67,6 +70,8 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   private var isReloading = false
   /// The filter text the rows were last built for. Rows a new filter adds or drops appear at once; others animate.
   private var builtQuery = ""
+  /// The bookmarks the cells last showed.
+  private var shownBookmarks: [ItemLink] = []
 
   private var selectedSessions: [Session] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? Session } }
   /// The sessions with a row on screen, leaving out closed sections, folders and parents.
@@ -87,15 +92,10 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
   init(links: LinkStore) {
     self.links = links
     super.init(nibName: nil, bundle: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(bookmarksChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("SessionSidebar is built in code") }
-
-  @objc private func bookmarksChanged() {
-    if isViewLoaded { refreshCells(style: style, size: rowSize) }
-  }
 
   override func loadView() {
     outline.configureSidebar(column: "session", for: self, label: String(localized: SidebarSection.sessionsTitle))
@@ -128,6 +128,15 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     outline.reloadData()
     expand(rows)
     selectCurrent()
+    // Cells read their bookmark as the outline makes them, so a bookmark change refreshes the cells made already. Refreshing reads
+    // the sessions too; comparing the bookmarks keeps a session's change from refreshing the cells again here.
+    keepCurrent(self) { sidebar in
+      let bookmarks = sidebar.links.bookmarks
+      guard bookmarks != sidebar.shownBookmarks else { return }
+
+      sidebar.shownBookmarks = bookmarks
+      sidebar.refreshCells(style: sidebar.style, size: sidebar.rowSize)
+    }
   }
 
   /// Rebuilds rows when the outline or style changes; otherwise it refreshes visible cells in place.
@@ -337,13 +346,15 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let session = renaming
     let folderId = renamingFolder
     let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    let row = outline.row(for: field)
     renaming = nil
     renamingFolder = nil
-    (field.superview as? SidebarCell)?.isRenaming = false
-    (field.superview as? SidebarFolderCell)?.isRenaming = false
 
     // Return or Escape leaves the keyboard in the list; a click elsewhere keeps it where it went.
     if let window = view.window, window.firstResponder === field || (window.firstResponder as? NSText)?.delegate === field { window.makeFirstResponder(outline) }
+
+    // Configuring the row again ends its renaming look; it comes after the keyboard moves, because it can replace the field.
+    if row >= 0 { outline.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integer: 0)) }
 
     if let session, title != session.rowTitle { onRename(session, title) }
 
@@ -473,6 +484,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if let folder = item as? SidebarFolderItem {
       let cell = outlineView.makeView(withIdentifier: SidebarFolderCell.identifier, owner: nil) as? SidebarFolderCell ?? SidebarFolderCell()
       cell.show(folder.folder)
+      cell.isRenaming = renamingFolder == folder.folder.id
       return cell
     }
 
@@ -481,6 +493,7 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     let cell = outlineView.makeView(withIdentifier: SidebarCell.identifier, owner: nil) as? SidebarCell ?? SidebarCell()
     cell.onAnswer = { [unowned self] in onAnswer($0, $1) }
     cell.show(session, style: style, size: rowSize, isBookmarked: links.isBookmarked(.conversation(session)))
+    cell.isRenaming = renaming === session
     return cell
   }
 
@@ -502,10 +515,11 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     if let folder = item as? SidebarFolderItem { collapsedFolders.insert(folder.folder.id) }
   }
 
-  // MARK: Dragging into folders
+  // MARK: Dragging into folders and under conversations
 
+  /// Subagents keep their caller, and a subsession the Claude app started keeps its parent, so neither drags.
   func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
-    guard let session = item as? Session, !(outlineView.parent(forItem: session) is Session) else { return nil }
+    guard let session = item as? Session, session.agent == nil, session.desktop?.parentId == nil else { return nil }
 
     let writer = NSPasteboardItem()
     writer.setString(session.id, forType: Self.sessionType)
@@ -520,9 +534,12 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
     dragged = []
   }
 
-  /// A drop anywhere in a folder, on its row or among its sessions, lands on the folder; anywhere else takes sessions out of folders.
+  /// A drop on a conversation's row nests under it. Any other drop in a folder, on its row or among its sessions, lands on the folder;
+  /// anywhere else takes sessions out of folders and parents.
   func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
     guard info.draggingSource as? NSOutlineView === outline, !dragged.isEmpty else { return [] }
+
+    if let parent = item as? Session, index == NSOutlineViewDropOnItemIndex { return canNest(under: parent) ? .move : [] }
 
     var target = item as AnyObject?
 
@@ -530,13 +547,35 @@ final class SessionSidebar: NSViewController, NSOutlineViewDataSource, NSOutline
 
     let folder = target as? SidebarFolderItem
 
-    guard dragged.contains(where: { $0.folderId != folder?.folder.id }) else { return [] }
+    guard dragged.contains(where: { $0.parent != nil || $0.folderId != folder?.folder.id }) else { return [] }
 
     outline.setDropItem(folder, dropChildIndex: NSOutlineViewDropOnItemIndex)
     return .move
   }
 
+  /// Agents take no children, and no conversation nests under itself or its own subsessions.
+  private func canNest(under parent: Session) -> Bool {
+    guard parent.agent == nil, dragged.contains(where: { $0.parent !== parent }) else { return false }
+
+    var ancestor: Session? = parent
+
+    while let row = ancestor {
+      if dragged.contains(where: { $0 === row }) { return false }
+
+      ancestor = row.parent
+    }
+
+    return true
+  }
+
   func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+    if let parent = item as? Session {
+      expanded.insert(parent.id)
+      onNest(dragged, parent)
+      return true
+    }
+
+    onNest(dragged.filter { $0.parent != nil }, nil)
     onFile(dragged, (item as? SidebarFolderItem)?.folder.id)
     return true
   }

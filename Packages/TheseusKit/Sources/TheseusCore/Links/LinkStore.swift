@@ -2,25 +2,27 @@ import Foundation
 
 /// Each project's pinned files, artifacts, triggers, servers and tasks, in the order pinned, in `pins.json`, and the app-wide bookmarks
 /// in the order added, in `bookmarks.json`, both beside the workspace's records. Pins are shared by every window on the project.
-/// Conversation pins stay on the session records.
-@MainActor
+/// Conversation pins stay on the session records. Reading pins or bookmarks inside `keepCurrent` follows their changes. A move found
+/// while reading is saved without telling observers, since the reader already has the new place.
+@MainActor @Observable
 public final class LinkStore {
-  /// Posted when a project's pins change, for its lists and start pages to show them.
-  public static let pinsChanged = Notification.Name("LinkPinsChanged")
-  /// Posted when a bookmark is added, removed or moved.
-  public static let bookmarksChanged = Notification.Name("LinkBookmarksChanged")
   private let pinsFile: URL
   private let bookmarksFile: URL
-  private var pins: [String: [ItemLink]] = [:]
-  public private(set) var bookmarks: [ItemLink] = []
+  @ObservationIgnored private var storedPins: [String: [ItemLink]] = [:]
+  @ObservationIgnored private var storedBookmarks: [ItemLink] = []
   /// Files that exist but could not be read. Saving over one would lose every entry it holds, so each save to it throws this error.
-  private var readErrors: [URL: any Error] = [:]
+  @ObservationIgnored private var readErrors: [URL: any Error] = [:]
+
+  public var bookmarks: [ItemLink] {
+    access(keyPath: \.bookmarks)
+    return storedBookmarks
+  }
 
   public init(directory: URL) {
     pinsFile = directory.appending(path: "pins.json")
     bookmarksFile = directory.appending(path: "bookmarks.json")
-    pins = read(pinsFile) ?? [:]
-    bookmarks = read(bookmarksFile) ?? []
+    storedPins = read(pinsFile) ?? [:]
+    storedBookmarks = read(bookmarksFile) ?? []
   }
 
   private func read<Value: Decodable>(_ file: URL) -> Value? {
@@ -40,27 +42,30 @@ public final class LinkStore {
   /// A project's pins in order, a file-backed one at where its thing is now. One whose thing is missing is left out but kept, so it
   /// lists again when the thing comes back.
   public func pins(in project: URL) -> [ItemLink] {
+    access(keyPath: \.storedPins)
     let key = project.standardizedFileURL.path
-    var links = pins[key] ?? []
+    var links = storedPins[key] ?? []
     let paths = Self.locate(&links)
 
-    // A move found while reading is saved quietly; the lists reading it already show the new place.
-    if links != pins[key] ?? [] {
-      pins[key] = links
-      quietlySave(pins, to: pinsFile)
+    if links != storedPins[key] ?? [] {
+      storedPins[key] = links
+      quietlySave(storedPins, to: pinsFile)
     }
 
     return links.indices.filter { paths[$0] != nil }.map { links[$0] }
   }
 
-  public func isPinned(_ link: ItemLink) -> Bool { pins[link.project]?.contains { $0.id == link.id } == true }
+  public func isPinned(_ link: ItemLink) -> Bool {
+    access(keyPath: \.storedPins)
+    return storedPins[link.project]?.contains { $0.id == link.id } == true
+  }
 
   /// Pins every link, or unpins them all when each is pinned already. The change is kept only once it is saved.
   public func togglePin(_ links: [ItemLink]) throws {
     guard !links.isEmpty else { return }
 
     let pinning = !links.allSatisfy(isPinned)
-    var proposed = pins
+    var proposed = storedPins
 
     for link in links {
       var listed = proposed[link.project] ?? []
@@ -73,8 +78,7 @@ public final class LinkStore {
     }
 
     try save(proposed, to: pinsFile)
-    pins = proposed
-    NotificationCenter.default.post(name: Self.pinsChanged, object: self)
+    withMutation(keyPath: \.storedPins) { storedPins = proposed }
   }
 
   // MARK: Bookmarks
@@ -84,9 +88,9 @@ public final class LinkStore {
     var links = bookmarks
     let paths = Self.locate(&links)
 
-    if links != bookmarks {
-      bookmarks = links
-      quietlySave(bookmarks, to: bookmarksFile)
+    if links != storedBookmarks {
+      storedBookmarks = links
+      quietlySave(links, to: bookmarksFile)
     }
 
     return Array(zip(links, paths))
@@ -132,8 +136,7 @@ public final class LinkStore {
 
   private func setBookmarks(_ proposed: [ItemLink]) throws {
     try save(proposed, to: bookmarksFile)
-    bookmarks = proposed
-    NotificationCenter.default.post(name: Self.bookmarksChanged, object: self)
+    withMutation(keyPath: \.bookmarks) { storedBookmarks = proposed }
   }
 
   // MARK: Storage

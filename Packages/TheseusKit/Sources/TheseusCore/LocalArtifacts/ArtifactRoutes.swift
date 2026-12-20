@@ -15,7 +15,8 @@ public enum ArtifactReply: Equatable, Sendable {
 
 /// Routes requests for one artifact folder: its files, and the data bridge under `/_data/`.
 ///
-/// - `GET /_data/<name>.json` reads a JSON file at the top of the folder, `PUT` replaces it with a valid JSON body.
+/// - `GET /_data/<name>.json` reads a JSON file at the top of the folder, `PUT` replaces it with a valid JSON body. A `<name>.md`
+///   markdown file works the same with a UTF-8 body.
 /// - `GET /_data/events` streams a `change` event whenever a file in the folder changes.
 public enum ArtifactRoutes {
   public static func reply(method: String, path: String, body: Data, folder: URL) -> ArtifactReply {
@@ -49,12 +50,25 @@ public enum ArtifactRoutes {
     return .asset(type: type.hasPrefix("text/") ? type + "; charset=utf-8" : type, size: asset.size, handle: method == "GET" ? asset.handle : nil)
   }
 
-  /// The JSON file at the top of `folder` that a data name such as `notes.json` names: letters, digits, `_` and `-` before `.json`.
+  /// The file at the top of `folder` that a data name such as `notes.json` or `notes.md` names: letters, digits, `_` and `-` before
+  /// `.json` or `.md`.
   public static func dataFile(_ name: String, in folder: URL) -> URL? {
+    let suffix = [".json", ".md"].first { name.hasSuffix($0) } ?? ""
+    let stem = name.dropLast(suffix.count)
     guard name.caseInsensitiveCompare(LocalArtifact.manifestFilename) != .orderedSame,
-          name.hasSuffix(".json"), name.count > 5, name.dropLast(5).allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }) else { return nil }
+          !suffix.isEmpty, !stem.isEmpty, stem.allSatisfy({ $0.isLetter || $0.isNumber || "_-".contains($0) }) else { return nil }
 
     return folder.appending(path: name)
+  }
+
+  /// Throws unless `data` is what the data file `name` holds: JSON for a `.json` file, UTF-8 text for a `.md` file.
+  public static func checkContents(_ data: Data, of name: String) throws {
+    guard name.hasSuffix(".md") else {
+      _ = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+      return
+    }
+
+    guard String(validating: data, as: UTF8.self) != nil else { throw ToolFailure("\(name) is not UTF-8 text.") }
   }
 
   /// The other names in `names` that reach the same file as `name`, as `Notes.json` does `notes.json` on a case-insensitive volume.
@@ -110,7 +124,7 @@ public enum ArtifactRoutes {
     do {
       let root = try canonicalPath(folder)
       let data = try readRegularFile(URL(filePath: root, directoryHint: .isDirectory).appending(path: file.lastPathComponent).path)
-      _ = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+      try checkContents(data, of: name)
       return data
     } catch CocoaError.fileReadNoSuchFile {
       return nil
@@ -200,11 +214,11 @@ public enum ArtifactRoutes {
     } catch CocoaError.fileNoSuchFile {}
   }
 
-  /// Writes a data file after checking its name and that `body` is JSON.
+  /// Writes a data file after checking its name and contents.
   public static func writeData(_ name: String, _ body: Data, in folder: URL) throws {
     guard let file = dataFile(name, in: folder) else { throw ToolFailure("\(name) is not a data file name.") }
 
-    _ = try JSONSerialization.jsonObject(with: body, options: .fragmentsAllowed)
+    try checkContents(body, of: name)
     try body.write(to: file, options: .atomic)
   }
 
@@ -218,14 +232,14 @@ public enum ArtifactRoutes {
       do {
         guard let data = try readData(name, in: folder) else { return .status(404) }
 
-        return .response(status: 200, type: "application/json", body: data)
+        return .response(status: 200, type: name.hasSuffix(".md") ? "text/markdown; charset=utf-8" : "application/json", body: data)
       } catch {
         log.error("Artifact data not read \(file.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         return .status(404)
       }
     case "PUT":
       do {
-        _ = try JSONSerialization.jsonObject(with: body, options: .fragmentsAllowed)
+        try checkContents(body, of: name)
       } catch {
         return .status(400)
       }

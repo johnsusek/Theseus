@@ -43,11 +43,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     self.discovery = discovery
     self.pins = pins
     super.init(nibName: nil, bundle: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.pinsChanged, object: nil)
-    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: LinkStore.bookmarksChanged, object: nil)
   }
-
-  @objc private func pinsChanged() { relist() }
 
   private func link(_ artifact: LocalArtifact) -> ItemLink { .artifact(artifact.folder, project: project, title: artifact.manifest.name) }
 
@@ -125,6 +121,13 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
       libraryArtifacts = foundLibrary
       relist()
     }
+    // The pins order the rows, which read their bookmark as the outline makes them, so a change to either relists.
+    keepCurrent(activation) { [weak self] _ in
+      guard let self else { return }
+
+      _ = pins.bookmarks
+      relist()
+    }
   }
 
   /// Selects the artifact in `folder`, now or once the search finds it.
@@ -197,7 +200,7 @@ final class ArtifactsSidebar: NSViewController, NSOutlineViewDataSource, NSOutli
     let identifier = NSUserInterfaceItemIdentifier("artifact")
     let cell = outlineView.makeView(withIdentifier: identifier, owner: nil) as? ArtifactCell ?? ArtifactCell(identifier)
 
-    cell.show(row.artifact, in: project)
+    cell.show(row.artifact, in: project, notes: discovery.notesFolder)
     cell.bookmark.isBookmarked = pins.isBookmarked(.artifact, project: project, key: row.artifact.folder.path)
     return cell
   }
@@ -258,12 +261,21 @@ private final class ArtifactCell: NSTableCellView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("ArtifactCell is built in code") }
 
-  func show(_ artifact: LocalArtifact, in project: URL) {
+  /// The subtitle is the artifact's folder as the Files sidebar shows it: from the project, or under Notes.
+  func show(_ artifact: LocalArtifact, in project: URL, notes: URL?) {
     let folder = artifact.folder.path
-    let relative = folder.hasPrefix(project.path + "/") ? String(folder.dropFirst(project.path.count + 1)) : (folder as NSString).abbreviatingWithTildeInPath
+    var place = (folder as NSString).abbreviatingWithTildeInPath
+
+    if folder == project.path {
+      place = "."
+    } else if folder.hasPrefix(project.path + "/") {
+      place = String(folder.dropFirst(project.path.count + 1))
+    } else if let notes = notes?.standardizedFileURL.path, folder == notes || folder.hasPrefix(notes + "/") {
+      place = String(localized: .filesNotes) + folder.dropFirst(notes.count)
+    }
 
     textField?.stringValue = artifact.manifest.name
-    subtitle.stringValue = folder == project.path ? "." : relative
+    subtitle.stringValue = place
     toolTip = folder
   }
 }

@@ -3,7 +3,7 @@ import TheseusCore
 
 /// Holds an extension's view in a Viewer tab: the runner's scene, drawn by ExtensionKit's remote view. A failed build lays its errors
 /// over the running view.
-final class ExtensionPageView: NSView {
+final class ExtensionPageView: NSView, NSMenuItemValidation {
   enum Status: Equatable {
     /// The first build is running or loading, so there is nothing to show yet.
     case building
@@ -35,37 +35,36 @@ final class ExtensionPageView: NSView {
 
   var onInput: () -> Void = {}
 
+  /// Every page alive, so the input monitor passes over windows that hold none.
+  private static let livePages = NSHashTable<ExtensionPageView>.weakObjects()
+
+  /// The runner can't see input in its remote view, so a click or key aimed at a scene is timed here.
   private static let inputMonitor: Any? = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]) { event in
     guard let window = event.window else { return event }
 
-    var view: NSView?
+    let pages = livePages.allObjects.filter { $0.window === window }
+    guard !pages.isEmpty else { return event }
+
+    var target: NSView?
 
     if event.type == .keyDown {
-      view = window.firstResponder as? NSView
+      target = window.firstResponder as? NSView
     } else if let content = window.contentView {
       let point = content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
-      view = content.hitTest(point)
+      target = content.hitTest(point)
     }
 
-    let target = view
+    guard let target, let page = pages.first(where: { target.isDescendant(of: $0.remote) }) else { return event }
 
-    while let current = view {
-      if let page = current as? ExtensionPageView, target?.isDescendant(of: page.remote) == true {
-        let actions: [String: ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
+    // ExtensionKit's remote view takes Command-C, X and V before the responder chain, so `copy(_:)` never sees them from the keyboard.
+    let actions: [String: ClipboardAction] = ["c": .copy, "x": .cut, "v": .paste]
 
-        if event.type == .keyDown, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-           let action = event.charactersIgnoringModifiers.flatMap({ actions[$0] }) {
-          page.onClipboard(action)
-          return nil
-        }
-
-        if event.type != .keyDown || !event.isARepeat { page.onInput() }
-
-        return event
-      }
-
-      view = current.superview
+    if event.type == .keyDown, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, let action = event.charactersIgnoringModifiers.flatMap({ actions[$0] }) {
+      page.onClipboard(action)
+      return nil
     }
+
+    if event.type != .keyDown || !event.isARepeat { page.onInput() }
 
     return event
   }
@@ -73,9 +72,18 @@ final class ExtensionPageView: NSView {
   @objc func copy(_ sender: Any?) { onClipboard(.copy) }
   @objc func cut(_ sender: Any?) { onClipboard(.cut) }
   @objc func paste(_ sender: Any?) { onClipboard(.paste) }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    guard let action = menuItem.action, [#selector(copy(_:)), #selector(cut(_:)), #selector(paste(_:))].contains(action) else { return true }
+
+    return status == .running
+  }
+
   /// ExtensionKit's view of the scene, which takes the keyboard for the extension.
   let remote: NSView
   private let spinner = NSProgressIndicator()
+  /// Shown under the spinner while the shared module cache is empty, since that first compile takes about 20 seconds.
+  private let firstBuild = NSTextField(labelWithString: String(localized: .extensionFirstBuild))
   private let notice = ExtensionNotice()
 
   init(identifier: String, remote: NSView) {
@@ -85,8 +93,11 @@ final class ExtensionPageView: NSView {
     spinner.style = .spinning
     spinner.controlSize = .small
     spinner.isDisplayedWhenStopped = false
+    firstBuild.font = .preferredFont(forTextStyle: .callout)
+    firstBuild.textColor = .secondaryLabelColor
+    firstBuild.isHidden = true
 
-    for view in [remote, spinner, notice] {
+    for view in [remote, spinner, firstBuild, notice] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
@@ -97,6 +108,7 @@ final class ExtensionPageView: NSView {
     NSLayoutConstraint.activate(fill + [
       remote.leadingAnchor.constraint(equalTo: leadingAnchor), remote.topAnchor.constraint(equalTo: topAnchor),
       spinner.centerXAnchor.constraint(equalTo: centerXAnchor), spinner.centerYAnchor.constraint(equalTo: centerYAnchor),
+      firstBuild.centerXAnchor.constraint(equalTo: centerXAnchor), firstBuild.topAnchor.constraint(equalTo: spinner.bottomAnchor, constant: 8),
       notice.leadingAnchor.constraint(equalTo: leadingAnchor), notice.trailingAnchor.constraint(equalTo: trailingAnchor),
       notice.topAnchor.constraint(equalTo: topAnchor), notice.bottomAnchor.constraint(equalTo: bottomAnchor)
     ])
@@ -106,6 +118,7 @@ final class ExtensionPageView: NSView {
     notice.onApprove = { [unowned self] in onApprove() }
     notice.onCancel = { [unowned self] in onCancel?() }
     _ = Self.inputMonitor
+    Self.livePages.add(self)
     setAccessibilityElement(true)
     setAccessibilityRole(.group)
     setAccessibilityLabel(String(localized: .extensionLabel))
@@ -168,10 +181,13 @@ final class ExtensionPageView: NSView {
   }
 
   private func showStatus() {
+    firstBuild.isHidden = true
+
     switch status {
     case .building:
       notice.isHidden = true
       spinner.startAnimation(nil)
+      firstBuild.isHidden = !Self.moduleCacheEmpty()
     case .running:
       notice.isHidden = true
       spinner.stopAnimation(nil)
@@ -187,6 +203,15 @@ final class ExtensionPageView: NSView {
     case .approval(let name, let lines, let folder, let manifestHash):
       spinner.stopAnimation(nil)
       notice.showApproval(name: name, lines: lines, folder: folder, canOpen: manifestHash != nil, canCancel: onCancel != nil)
+    }
+  }
+
+  private static func moduleCacheEmpty() -> Bool {
+    do {
+      return try FileManager.default.contentsOfDirectory(atPath: ExtensionRunner.moduleCache.path).isEmpty
+    } catch {
+      // A missing folder means no build has run yet.
+      return true
     }
   }
 

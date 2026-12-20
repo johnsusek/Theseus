@@ -23,6 +23,5 @@ func showQuitSheet() -> NSWindow? {
   sheet.contentView = stack
   sheet.setContentSize(stack.fittingSize)
   parent.beginSheet(sheet)
-  sheet.displayIfNeeded()
   return sheet
 }

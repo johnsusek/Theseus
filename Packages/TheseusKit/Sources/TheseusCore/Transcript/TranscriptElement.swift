@@ -152,7 +152,9 @@ public struct TranscriptElement: Equatable, Identifiable {
     /// sent, their paths on a line ahead of the text. A long one shows only its start until it is expanded.
     case prompt(String, images: [Thumbnail], files: [URL] = [], source: String? = nil, isExpanded: Bool = false)
     /// A turn something other than a person started, or a line about the conversation itself, such as its compaction, with no `source`.
-    case notice(symbol: String, text: String, source: String, link: URL? = nil)
+    /// With an `action`, the link follows the text under that title; without one, the text is the link. A warning stands out from the
+    /// gray notices, in full.
+    case notice(symbol: String, text: String, source: String, link: URL? = nil, action: String? = nil, isWarning: Bool = false)
     /// Markdown.
     case reply(String)
     /// A thinking block's text, which reads as prose like a reply.
@@ -369,6 +371,8 @@ public struct TranscriptInput {
   public var attachedPaths: [String: [String]] = [:]
   /// The conversation runs on a model server at a local network address, so a request that finds no route to it was likely refused Local Network access.
   public var isOnLocalNetwork = false
+  /// While the CLI's switch to another model holds: its notice's turn item, and the title of the link there that switches back.
+  public var switchBack: (itemId: String, title: String)?
 
   public init(transcript: Transcript = Transcript(), streaming: [StreamingMessage.Block] = [], tasks: [TaskItem] = [], pending: [PendingRequest] = [], isLive: Bool = false, sent: [SentPrompt] = [], activity: Activity? = nil, folder: URL? = nil, attachedPaths: [String: [String]] = [:]) {
     self.transcript = transcript

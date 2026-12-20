@@ -72,12 +72,16 @@ final class Viewer: NSObject {
     // A new folder has nothing to show.
     fileActions.onPlace = { [unowned self] url, source in if let source { showRenamed(url, from: source) } }
     conversation.connectSidebar(to: fileActions)
-    NotificationCenter.default.addObserver(self, selector: #selector(pinsChanged), name: ViewerStore.pinsChanged, object: store)
-    NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: ViewerStore.tabsChanged, object: store)
-    NotificationCenter.default.addObserver(self, selector: #selector(refreshHome), name: LinkStore.pinsChanged, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(filesRemoved(_:)), name: FileOperations.itemsRemoved, object: nil)
     syncPins()
     openOnPinned()
+    // Opens or closes tabs as the project's pinned tabs change. A closed Viewer reads nothing, which ends the observation.
+    keepCurrent(self) { viewer in
+      guard !viewer.isClosed, viewer.tabs.group.items.filter(\.isPinned).map(\.id) != viewer.availablePins.map(\.id) else { return }
+
+      viewer.syncPins()
+      viewer.update()
+    }
   }
 
   /// What the start page lists. A pinned server lists only among the pins.
@@ -128,7 +132,7 @@ final class Viewer: NSObject {
   }
 
   /// Shows what the start page lists now, while it is selected.
-  @objc func refreshHome() {
+  func refreshHome() {
     if isOnScreen, tabs.isHomeSelected { viewController.refreshHome() }
   }
 
@@ -144,13 +148,6 @@ final class Viewer: NSObject {
     }
 
     for id in gone { closeTab(id) }
-  }
-
-  @objc private func pinsChanged() {
-    guard tabs.group.items.filter(\.isPinned).map(\.id) != availablePins.map(\.id) else { return }
-
-    syncPins()
-    update()
   }
 
   /// A mod pin appears only in conversations whose mod roster contains the pane.
@@ -215,7 +212,13 @@ final class Viewer: NSObject {
     } else if homeObservation == nil {
       let observation = HomeObservation()
       homeObservation = observation
-      keepCurrent(observation) { [weak self] _ in self?.refreshHome() }
+      // The start page lists other conversations' tabs and the project's pins, which `home` reads.
+      keepCurrent(observation) { [weak self] _ in
+        guard let self else { return }
+
+        _ = store.tabsRevision
+        refreshHome()
+      }
     }
   }
 
@@ -877,7 +880,7 @@ final class Viewer: NSObject {
     homeObservation = nil
     cooling?.cancel()
     cooling = nil
-    // Something can keep the Viewer alive past its unowned conversation, so a later sidebar or store post must not reach it.
+    // Something can keep the Viewer alive past its unowned conversation, so a later file removal post must not reach it.
     NotificationCenter.default.removeObserver(self)
 
     livePages.close()

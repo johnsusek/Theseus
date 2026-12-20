@@ -51,6 +51,8 @@ extension NSOutlineView {
     for item in new where kept.contains(ObjectIdentifier(item)) {
       if isItemExpanded(item) {
         applyChildren(of: item, from: oldChildren(item), to: newChildren(item), oldChildren: oldChildren, newChildren: newChildren, closed: &closed)
+        // A row that lost its last child keeps its disclosure triangle until it is reloaded.
+        if newChildren(item).isEmpty { closed.append(item) }
       } else if subtreeChanged(item, oldChildren: oldChildren, newChildren: newChildren) {
         closed.append(item)
       }
