@@ -39,6 +39,44 @@ extension TranscriptBuilder {
       add { built.elements.append(TranscriptElement(id: "\(id)/attachments", kind: .attachments(images: images, files: files))) }
     }
 
+    // A subagent's calls list in place of its Agent call, as if the turn had made them.
+    func toolCall(_ id: String, in transcript: Transcript) {
+      if let agent = context.transcript.agentTranscript(id) {
+        if context.agents[id] != nil { built.agentIds.append(id) }
+
+        for case .toolCall(let nested) in agent.turns.flatMap(\.items).map(\.content) { toolCall(nested, in: agent) }
+
+        return
+      }
+
+      guard let call = transcript.toolCall(id) else { return }
+      guard call.result != nil else { return built.openCallIds.append(id) }
+      guard call.status == .completed else { return }
+
+      if let patch = patchLines(call.output), !patch.isEmpty {
+        flushImages()
+        let path = toolPath(call.name, input: call.input).map { FilePaths.resolve($0, in: folder).standardizedFileURL }
+        let continues = path != nil && lastEdit?.path == path && lastEdit?.count == built.elements.count
+        let header = continues ? lastEdit?.header : nil
+        add { edit(call, path: path, continues: continues, into: &built, context: context) }
+
+        if let header { built.elements[header].kind = summed(built.elements[header].kind, with: built.elements[built.elements.count - 1].kind) }
+
+        lastEdit = path.map { ($0, built.elements.count, header ?? built.elements.count - 1) }
+      } else if call.name == ViewerItems.sendFileToolName {
+        flushImages()
+        add { single(.sentFile(id: id, call: call), into: &built, context: context) }
+      } else if call.name == previewToolName, let page = PageCard(id: id, call: call) {
+        flushImages()
+        add { built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page))) }
+      } else if call.name == ViewerItems.showFileToolName {
+        flushImages()
+        add { single(.tool(id: id, name: call.name, input: call.input, call: call), into: &built, context: context) }
+      } else {
+        images += thumbnails(call.result ?? [], id: id)
+      }
+    }
+
     if let run = ShellRun(prompt: turn.prompt?.text) {
       add { built.elements.append(TranscriptElement(id: "\(turn.id)/shell", kind: .shell(command: run.command, output: run.output))) }
     } else if let prompt = turn.prompt, turn.handback == nil, turn.origin != "task_notification" {
@@ -63,35 +101,7 @@ extension TranscriptBuilder {
 
         attachments(blocks, id: "\(turn.id)/\(index)", paths: context.attachedPaths[String(item.id.prefix { $0 != "#" })] ?? [])
       case .toolCall(let id):
-        guard let call = context.transcript.toolCall(id) else { break }
-        guard call.result != nil else {
-          built.openCallIds.append(id)
-          break
-        }
-        guard call.status == .completed else { break }
-
-        if let patch = patchLines(call.output), !patch.isEmpty {
-          flushImages()
-          let path = toolPath(call.name, input: call.input).map { FilePaths.resolve($0, in: folder).standardizedFileURL }
-          let continues = path != nil && lastEdit?.path == path && lastEdit?.count == built.elements.count
-          let header = continues ? lastEdit?.header : nil
-          add { edit(call, path: path, continues: continues, into: &built, context: context) }
-
-          if let header { built.elements[header].kind = summed(built.elements[header].kind, with: built.elements[built.elements.count - 1].kind) }
-
-          lastEdit = path.map { ($0, built.elements.count, header ?? built.elements.count - 1) }
-        } else if call.name == ViewerItems.sendFileToolName {
-          flushImages()
-          add { single(.sentFile(id: id, call: call), into: &built, context: context) }
-        } else if call.name == previewToolName, let page = PageCard(id: id, call: call) {
-          flushImages()
-          add { built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page))) }
-        } else if call.name == ViewerItems.showFileToolName {
-          flushImages()
-          add { single(.tool(id: id, name: call.name, input: call.input, call: call), into: &built, context: context) }
-        } else {
-          images += thumbnails(call.result ?? [], id: id)
-        }
+        toolCall(id, in: context.transcript)
       default:
         break
       }
