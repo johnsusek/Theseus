@@ -56,6 +56,15 @@ import Triggers
     #expect(file.event == .file(URL(filePath: "/Users/someone/Code/App/inbox")))
   }
 
+  @Test func stripsOnlyOneMatchingPairOfQuotes() throws {
+    let gate = { (value: String) in try TriggerFile.parse("---\non: manual\ngate: \(value)\n---\n", path: self.path).gate }
+
+    #expect(try gate("git log -1 --since=\"1 day ago\"") == "git log -1 --since=\"1 day ago\"")
+    #expect(try gate("\"$HOME/bin/check\" \"$X\"") == "\"$HOME/bin/check\" \"$X\"")
+    #expect(try gate("'scripts/has-news.sh'") == "scripts/has-news.sh")
+    #expect(try gate("\"x'") == "\"x'")
+  }
+
   @Test func reportsProblems() {
     #expect(throws: TriggerFile.Problem.noFrontmatter) { try TriggerFile.parse("Just a prompt", path: path) }
     #expect(throws: TriggerFile.Problem.missingKey("on")) { try TriggerFile.parse("---\nname: x\n---\n", path: path) }

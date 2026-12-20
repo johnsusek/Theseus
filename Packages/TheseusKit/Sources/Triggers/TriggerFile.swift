@@ -78,6 +78,15 @@ public struct TriggerFile: Equatable, Sendable {
     return urls.filter { $0.pathExtension == "md" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
   }
 
+  /// The value inside one pair of matching quotes around all of it, or the value as written. `"a" "b"` stays whole, since its first
+  /// quote closes before the end.
+  static func unquoted(_ value: String) -> String {
+    guard value.count >= 2, let quote = value.first, quote == "\"" || quote == "'", value.last == quote else { return value }
+
+    let inner = value.dropFirst().dropLast()
+    return inner.contains(quote) ? value : String(inner)
+  }
+
   public static func parse(_ text: String, path: String) throws -> TriggerFile {
     let lines = text.components(separatedBy: "\n")
 
@@ -89,7 +98,7 @@ public struct TriggerFile: Equatable, Sendable {
       guard let colon = line.firstIndex(of: ":"), !line.hasPrefix("#") else { continue }
 
       let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-      keys[line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()] = value.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+      keys[line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()] = unquoted(value)
     }
 
     let project = URL(filePath: path).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
