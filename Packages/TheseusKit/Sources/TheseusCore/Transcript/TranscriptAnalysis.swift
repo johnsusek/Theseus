@@ -56,7 +56,7 @@ extension TranscriptBuilder {
       var replied: Turn?
 
       // A later report's outcomes also mark the findings in the original review card.
-      for call in transcript.toolCalls where call.name == "ReportFindings" {
+      for call in transcript.toolCalls where call.kind == .review {
         for finding in call.input["findings"]?.array ?? [] {
           if let outcome = finding["outcome"]?.string { outcomes[findingKey(finding)] = outcome }
         }
@@ -89,7 +89,7 @@ extension TranscriptBuilder {
 
       let plan = transcriptPlan(transcript)
       let isLastRunning = input.isLive && turns.last?.status == .running
-      let lastPlans = turns.last?.toolCallIds.contains { transcript.toolCall($0)?.name == planToolName } == true
+      let lastPlans = turns.last?.toolCallIds.contains { transcript.toolCall($0)?.kind == .planUpdate } == true
       let tasks = cardSteps(plan, tasks: input.tasks, isRunning: isLastRunning, hasPlanned: lastPlans, agents: agents)
       let shownInCard = tasks.contains { $0.state == .waiting }
       let currentStep = plan.steps.firstIndex { $0.status == .inProgress }

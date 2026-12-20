@@ -1,4 +1,5 @@
 import ClaudeEngine
+import ClaudeWorkspace
 import Foundation
 
 /// What a permission card says: a title, what the tool would do, and the words for its checkbox and buttons.
@@ -25,8 +26,8 @@ public struct PermissionPrompt: Equatable {
     let language = codeLanguage(ofFile: file)
     checkbox = suggestionLabel(suggestions, projectName: projectName)
 
-    switch toolName {
-    case "ExitPlanMode":
+    switch ToolKind(name: toolName, input: input) {
+    case .plan:
       title = String(localized: .permissionPlanTitle)
       symbol = "list.bullet.clipboard"
       body = .markdown(input["plan"]?.string ?? "")
@@ -35,16 +36,16 @@ public struct PermissionPrompt: Equatable {
       isPlan = true
       // Approving a plan sets the mode to continue in, so there are no suggested rules to save with it.
       checkbox = nil
-    case "Edit", "MultiEdit", "NotebookEdit":
+    case .file(.edit):
       let edits = input["edits"]?.array ?? [input]
       title = String(localized: .permissionEditTitle(file: file))
       symbol = "pencil.line"
       body = .diff(edits.flatMap { editLines(old: $0["old_string"]?.string ?? "", new: $0["new_string"]?.string ?? $0["new_source"]?.string ?? "") }, language: language)
-    case "Write":
+    case .file(.write):
       title = String(localized: fileExists ? .permissionWriteReplace(file: file) : .permissionWriteCreate(file: file))
       symbol = "doc.badge.plus"
       body = .code((input["content"]?.string ?? "").trimmingCharacters(in: .newlines), language: language)
-    case "mcp__theseus__set_permission_mode":
+    case .permissionMode:
       let mode = input["mode"]?.string.map(PermissionMode.init(rawValue:))
       title = String(localized: .permissionModeTitle(mode: mode.map(modeName) ?? String(localized: .permissionModeAnother)))
       symbol = "lock.shield"
@@ -52,7 +53,7 @@ public struct PermissionPrompt: Equatable {
       allowTitle = String(localized: .permissionModeSwitch)
       // A saved rule would let the model change its own permissions without asking again.
       checkbox = nil
-    case "Bash":
+    case .shell:
       title = String(localized: .permissionBashTitle)
       symbol = "terminal"
       body = .code((input["command"]?.string ?? "").trimmingCharacters(in: .newlines), language: "bash")
@@ -133,14 +134,14 @@ private func ruleText(_ rule: PermissionRule) -> String {
   let content = rule.ruleContent ?? ""
   let folder = URL(filePath: content.replacing(/\/?\*+$/, with: "")).lastPathComponent
 
-  switch rule.toolName {
-  case "Bash":
+  switch ToolKind(name: rule.toolName, input: [:]) {
+  case .shell:
     return content.isEmpty ? String(localized: .permissionRuleAllCommands) : content.replacing(/:\*$/, with: "")
-  case "Edit", "Write", "MultiEdit", "NotebookEdit":
+  case .file(.write), .file(.edit):
     return content.isEmpty ? String(localized: .permissionRuleAllEdits) : String(localized: .permissionRuleEditsIn(folder: folder))
-  case "Read":
+  case .file(.read):
     return content.isEmpty ? String(localized: .permissionRuleReadingFiles) : String(localized: .permissionRuleReading(folder: folder))
-  case "WebFetch":
+  case .fetch:
     return content.isEmpty ? String(localized: .permissionRuleFetchingPages) : String(localized: .permissionRuleFetching(domain: content.replacing(/^domain:/, with: "")))
   default:
     return content.isEmpty ? toolDisplayName(rule.toolName) : "\(toolDisplayName(rule.toolName)) \(content)"

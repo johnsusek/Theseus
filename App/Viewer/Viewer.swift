@@ -294,7 +294,7 @@ final class Viewer: NSObject {
 
     if changedSession || tabs.group.items.contains(where: { $0.id != ViewerTabs.homeId && itemHistory.place(for: $0.id) == nil }) { update() }
 
-    let sends = session.transcript.toolCalls.filter { $0.name == ViewerItems.sendFileToolName && $0.status == .completed }
+    let sends = session.transcript.toolCalls.filter { $0.kind == .sentFile && $0.status == .completed }
     let fresh = sentCalls.map { seen in sends.filter { !seen.contains($0.id) } } ?? []
     sentCalls = Set(sends.map(\.id))
 

@@ -59,6 +59,7 @@ public struct ToolCall: Sendable, Identifiable {
   public let id: String
   public let name: String
   public let input: JSONValue
+  public let kind: ToolKind
   /// The Agent tool_use id when a subagent made this call.
   public let parentToolUseId: String?
   public internal(set) var result: [ContentBlock]?
@@ -79,6 +80,15 @@ public struct ToolCall: Sendable, Identifiable {
 
   public var status: Status { result == nil ? .running : isError ? .failed : .completed }
   public var duration: Duration? { Duration(from: startedAt, to: endedAt) }
+
+  init(id: String, name: String, input: JSONValue, parentToolUseId: String?, startedAt: Date?) {
+    self.id = id
+    self.name = name
+    self.input = input
+    kind = ToolKind(name: name, input: input)
+    self.parentToolUseId = parentToolUseId
+    self.startedAt = startedAt
+  }
 }
 
 extension ToolCall {
@@ -312,11 +322,12 @@ public struct Transcript: Sendable {
 
       for case .toolUse(let id, let name, let input) in assistant.message.content {
         toolCallIndex[id] = toolCalls.count
-        toolCalls.append(ToolCall(id: id, name: name, input: input, parentToolUseId: parent, startedAt: message.timestamp))
+        let call = ToolCall(id: id, name: name, input: input, parentToolUseId: parent, startedAt: message.timestamp)
+        toolCalls.append(call)
 
         if parent == nil, turnIsOpen { turns[turns.count - 1].toolCallIds.append(id) }
 
-        guard name == "Agent" || name == "Task" else { continue }
+        guard call.kind == .agent else { continue }
         tasks.append(ClaudeTask(id: id, toolUseId: id, parentId: parent, kind: .agent, description: input["description"]?.string ?? "", prompt: input["prompt"]?.string, subagentType: input["subagent_type"]?.string, startedAt: message.timestamp))
       }
     case .user(let user):

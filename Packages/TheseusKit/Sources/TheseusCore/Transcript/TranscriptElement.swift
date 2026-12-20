@@ -319,14 +319,6 @@ public struct TurnFooter: Equatable {
   public var replies: String
 }
 
-/// The model's `wrap_up` call, which the transcript draws as a card under its turn instead of a tool row.
-public let wrapUpToolName = "mcp__theseus__wrap_up"
-
-/// The tool that opens a page for the user in the Viewer, which gets a card above the calls it ran with.
-public let previewToolName = "mcp__Claude_Browser__preview_start"
-
-/// The desktop app's tool that draws HTML or SVG in the conversation, which the transcript draws in place of its row.
-public let widgetToolName = "mcp__visualize__show_widget"
 /// How Theseus refuses a form of several questions when the user types a reply in the prompt instead, ahead of their words.
 public let ownWordsPrefix = "The user answered in their own words instead of picking options: "
 

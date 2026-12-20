@@ -179,7 +179,7 @@ extension Session {
     guard agent == nil else { return nil }
 
     // Reading the plan reads every prompt, so a transcript without a plan call skips it.
-    let plan = transcript.toolCalls.contains { $0.name == planToolName } ? transcriptPlan(transcript).steps.map { $0.status == .completed } : []
+    let plan = transcript.toolCalls.contains { $0.kind == .planUpdate } ? transcriptPlan(transcript).steps.map { $0.status == .completed } : []
     let steps = plan.isEmpty ? (live?.taskList.tasks ?? TaskList(transcript).tasks).map { $0.status == .completed } : plan
     let done = steps.count { $0 }
     return done < steps.count ? (done, steps.count) : nil

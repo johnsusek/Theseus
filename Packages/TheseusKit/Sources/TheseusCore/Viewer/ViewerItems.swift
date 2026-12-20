@@ -131,9 +131,6 @@ public enum ViewerTarget: Equatable {
 
 /// Which items a conversation's Viewer keeps for its start page, and how their ids are made.
 public enum ViewerItems {
-  public static let showFileToolName = "mcp__theseus__show_file"
-  public static let sendFileToolName = "SendUserFile"
-
   /// What makes two addresses one page: the host and port of a site, the path of a file page, or the whole address of an extension's
   /// tab or a mod's pane. A blank page has none.
   public static func pageId(_ url: URL) -> String? {
@@ -190,15 +187,15 @@ public enum ViewerItems {
 
     for entry in opened { add(ViewerItem(id: entry.id, kind: kind(of: entry.id), origin: .opened, address: entry.address, title: entry.title)) }
 
-    for call in transcript.toolCalls where call.status == .completed && [previewToolName, showFileToolName, sendFileToolName].contains(call.name) {
+    for call in transcript.toolCalls where call.status == .completed && [.page, .shownFile, .sentFile].contains(call.kind) {
       let turn = turn(of: call)
 
-      switch call.name {
-      case previewToolName:
+      switch call.kind {
+      case .page:
         if let page = PageCard(id: call.id, call: call), let id = URL(string: page.address).flatMap(pageId) {
           add(ViewerItem(id: id, kind: .page, origin: .preview, address: page.address, turn: turn, picture: page.thumbnail))
         }
-      case showFileToolName:
+      case .shownFile:
         if let path = call.input["path"]?.string { add(file(path, in: folder, origin: .showFile, turn: turn)) }
       default:
         for path in (call.input["files"]?.array ?? []).compactMap(\.string) { add(file(path, in: folder, origin: .sendFile, turn: turn)) }

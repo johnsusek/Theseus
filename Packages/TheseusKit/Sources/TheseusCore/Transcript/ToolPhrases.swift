@@ -286,8 +286,6 @@ private let browserPhrases: [String: ToolPhrase] = [
   "computer/wait": ToolPhrase("Waited", "Waiting", "Could not wait", "waited", "waited")
 ]
 
-private let fileTools: Set<String> = ["Read", "Write", "Edit", "MultiEdit", "NotebookEdit"]
-
 /// A tool without a phrase of its own reads "Used <name>".
 public func toolPhrase(for name: String) -> ToolPhrase {
   if let phrase = toolPhrases[name] ?? browserTool(name).flatMap({ browserPhrases[$0] }) { return phrase }
@@ -352,7 +350,7 @@ public func toolDisplayName(_ name: String) -> String {
 
 /// The file a file tool works on.
 public func toolPath(_ name: String, input: JSONValue) -> String? {
-  guard fileTools.contains(name) else { return nil }
+  guard ToolName.files.contains(name) else { return nil }
 
   return input["file_path"]?.string ?? input["notebook_path"]?.string
 }
@@ -372,19 +370,19 @@ public func toolTarget(_ name: String, input: JSONValue) -> String {
   }
 
   switch name {
-  case "Bash", "mcp__terminal__run_in_terminal": return commandLine(input["command"]?.string ?? "")
+  case ToolName.bash, ToolName.terminalRun: return commandLine(input["command"]?.string ?? "")
   case "Grep", "Glob": return oneLine(input["pattern"]?.string ?? "", limit: 60)
-  case "Agent", "Task", "Monitor": return oneLine(input["description"]?.string ?? "", limit: 80)
-  case "WebFetch": return input["url"]?.string.flatMap { URL(string: $0)?.host() } ?? oneLine(input["url"]?.string ?? "", limit: 60)
+  case ToolName.agent, ToolName.task, "Monitor": return oneLine(input["description"]?.string ?? "", limit: 80)
+  case ToolName.webFetch: return input["url"]?.string.flatMap { URL(string: $0)?.host() } ?? oneLine(input["url"]?.string ?? "", limit: 60)
   case "WebSearch": return oneLine(input["query"]?.string ?? "", limit: 60)
   case "TaskCreate": return oneLine(input["subject"]?.string ?? "", limit: 60)
   case "Skill": return input["skill"]?.string ?? ""
-  case "mcp__ccd_session__start_session", "mcp__theseus__start_session", "mcp__ccd_session__mark_chapter", "mcp__ccd_session__spawn_task", "mcp__ccd_session__hand_off_to_session": return oneLine(input["title"]?.string ?? "", limit: 80)
-  case "mcp__visualize__show_widget": return (input["title"]?.string ?? "").replacingOccurrences(of: "_", with: " ")
-  case "mcp__theseus__show_file", "mcp__theseus__reveal_in_finder", "mcp__theseus__open_file", "mcp__ccd_host__open_in_editor", "mcp__ccd_host__reveal_path": return (input["path"]?.string ?? input["file_path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
+  case ToolName.startSession, "mcp__theseus__start_session", "mcp__ccd_session__mark_chapter", "mcp__ccd_session__spawn_task", "mcp__ccd_session__hand_off_to_session": return oneLine(input["title"]?.string ?? "", limit: 80)
+  case ToolName.showWidget: return (input["title"]?.string ?? "").replacingOccurrences(of: "_", with: " ")
+  case ToolName.showFile, "mcp__theseus__reveal_in_finder", "mcp__theseus__open_file", "mcp__ccd_host__open_in_editor", "mcp__ccd_host__reveal_path": return (input["path"]?.string ?? input["file_path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
   case "mcp__theseus__set_model": return input["model"]?.string ?? ""
   case "mcp__theseus__set_effort": return input["level"]?.string ?? ""
-  case "mcp__theseus__set_permission_mode": return input["mode"]?.string ?? ""
+  case ToolName.setPermissionMode: return input["mode"]?.string ?? ""
   case "mcp__theseus__set_fast_mode": return input["enabled"]?.bool == false ? "off" : "on"
   case "mcp__theseus__show_artifact": return (input["path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
   case "mcp__theseus__export_transcript": return (input["path"]?.string).map { URL(filePath: $0).lastPathComponent } ?? ""
@@ -426,7 +424,7 @@ public func commandLine(_ command: String) -> String {
 
 /// A running call as a sentence: "Reading TerminalView.swift", or a command's description as written: "List the project folder".
 public func toolActivity(_ name: String, input: JSONValue) -> String {
-  if name == "Bash", let description = input["description"]?.string, !description.isEmpty { return description }
+  if name == ToolName.bash, let description = input["description"]?.string, !description.isEmpty { return description }
 
   return [toolPhrase(for: name).present, toolTarget(name, input: input)].filter { !$0.isEmpty }.joined(separator: " ")
 }
@@ -453,7 +451,7 @@ public func tooltipText(_ text: String, limit: Int = 200) -> String {
 /// A run of calls as one sentence: "Read 2 files, ran a command", with skills and ended background subagents last. File tools count the files they touched, given as paths.
 /// When every file call touched the same file, the summary names it: "ran a command, created BRIEF.md".
 public func toolSummary(_ calls: [(name: String, target: String)]) -> String {
-  let files = Set(calls.filter { fileTools.contains($0.name) }.map(\.target))
+  let files = Set(calls.filter { ToolName.files.contains($0.name) }.map(\.target))
   var phrases: [ToolPhrase] = []
 
   for call in calls where !phrases.contains(toolPhrase(for: call.name)) { phrases.append(toolPhrase(for: call.name)) }
@@ -463,7 +461,7 @@ public func toolSummary(_ calls: [(name: String, target: String)]) -> String {
 
   let text = phrases.map { phrase in
     let matching = calls.filter { toolPhrase(for: $0.name) == phrase }
-    let isFile = fileTools.contains(matching[0].name)
+    let isFile = ToolName.files.contains(matching[0].name)
     let count = isFile ? Set(matching.map(\.target)).count : matching.count
     let target = isFile ? (matching[0].target as NSString).lastPathComponent : matching[0].target
     let one = isFile && files.count == 1 && !target.isEmpty ? phrase.past.lowercased() + " " + target : phrase.one.replacingOccurrences(of: "%@", with: target)

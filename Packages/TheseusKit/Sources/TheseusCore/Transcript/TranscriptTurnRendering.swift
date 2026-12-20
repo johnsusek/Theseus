@@ -2,18 +2,14 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
-/// The desktop app's own turn tools, in sessions it ran: its `wrap_up` reads as a card like Theseus's, and its task list call has no row.
-/// An earlier turn's `wrap_up` leaves its question as a row.
-private let wrapUpToolNames: Set = [wrapUpToolName, "mcp__ccd_turn__wrap_up"]
-private let unshownToolNames = wrapUpToolNames.union([planToolName])
 /// The Local Network notice's link, which opens System Settings at that privacy pane.
 public let localNetworkSettingsLink = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
 
-/// The turn's last `wrap_up` call, read as its recap, question and reply buttons.
+/// The turn's last `wrap_up` call, read as its recap, question and reply buttons. An earlier turn's `wrap_up` leaves its question as a row.
 public func nextStep(of turn: Turn, in transcript: Transcript) -> NextStep? {
   let wrapUp = turn.items.reversed().lazy.compactMap { item -> ToolCall? in
     guard case .toolCall(let callId) = item.content else { return nil }
-    return transcript.toolCall(callId).flatMap { wrapUpToolNames.contains($0.name) ? $0 : nil }
+    return transcript.toolCall(callId).flatMap { $0.kind == .wrapUp ? $0 : nil }
   }.first
 
   return wrapUp.map { NextStep(input: $0.input) }
@@ -67,7 +63,8 @@ extension TranscriptBuilder {
     case limit(id: String, text: String)
     /// A line the CLI wrote for the user, as `notice(_:_:)` words it.
     case notice(id: String, symbol: String, text: String, source: String, link: URL?, action: String? = nil, isWarning: Bool = false)
-    case tool(id: String, name: String, input: JSONValue, call: ToolCall?)
+    /// A call's row; `call` is nil while its block streams.
+    case tool(id: String, name: String, input: JSONValue, kind: ToolKind, call: ToolCall?)
     /// An answered AskUserQuestion.
     case question(id: String, call: ToolCall)
     /// A finished SendUserFile.
@@ -306,22 +303,30 @@ extension TranscriptBuilder {
       case .thinking(let text):
         if !text.allSatisfy(\.isWhitespace) { entries.append(.thought(id: id, text: text)) }
       case .toolCall(let callId):
-        guard let call = context.transcript.toolCall(callId), !unshownToolNames.contains(call.name) else { break }
+        guard let call = context.transcript.toolCall(callId) else { break }
 
-        if call.name == "AskUserQuestion", call.status == .completed {
+        switch call.kind {
+        case .wrapUp, .planUpdate:
+          break
+        case .question where call.status == .completed:
           entries.append(.question(id: callId, call: call))
-        } else if call.name == "AskUserQuestion", let words = call.result?.text, words.hasPrefix(ownWordsPrefix) {
-          // A reply typed in the prompt reads as the user's message under the question it answered.
+        case .question:
+          // A reply typed in the prompt reads as the user's message under the question it answered. Any other question has a row.
+          guard let words = call.result?.text, words.hasPrefix(ownWordsPrefix) else {
+            entries.append(.tool(id: callId, name: call.name, input: call.input, kind: call.kind, call: call))
+            break
+          }
+
           entries.append(.question(id: callId, call: call))
           entries.append(.prompt(id: "\(callId)/reply", text: String(words.dropFirst(ownWordsPrefix.count)), images: [], origin: nil, handback: nil))
-        } else if call.name == "SendUserFile", call.status == .completed {
+        case .sentFile where call.status == .completed:
           entries.append(.sentFile(id: callId, call: call))
-        } else if call.name == "ReportFindings", call.status == .completed {
+        case .review where call.status == .completed:
           entries.append(.review(id: callId, call: call))
-        } else if call.name == widgetToolName, call.status == .completed, call.input["widget_code"]?.string != nil {
+        case .widget where call.status == .completed:
           entries.append(.widget(id: callId, call: call))
-        } else {
-          entries.append(.tool(id: callId, name: call.name, input: call.input, call: call))
+        default:
+          entries.append(.tool(id: callId, name: call.name, input: call.input, kind: call.kind, call: call))
         }
       case .prompt(let blocks, let origin, let handback):
         // Of the task notices only a subagent's finishing shows; the others would split the calls around them.
@@ -358,8 +363,6 @@ extension TranscriptBuilder {
       case .thinking(let text):
         if !text.allSatisfy(\.isWhitespace) { entries.append(.thought(id: id, text: text)) }
       case .toolUse(let callId, let name, let partialInput):
-        guard !unshownToolNames.contains(name) else { break }
-
         // The input JSON rarely parses before the block ends, and the row needs none of it to say what is running.
         let input: JSONValue
 
@@ -369,7 +372,10 @@ extension TranscriptBuilder {
           input = [:]
         }
 
-        entries.append(.tool(id: callId, name: name, input: input, call: nil))
+        let kind = ToolKind(name: name, input: input)
+        guard kind != .wrapUp, kind != .planUpdate else { break }
+
+        entries.append(.tool(id: callId, name: name, input: input, kind: kind, call: nil))
       case .other:
         break
       }
@@ -400,12 +406,12 @@ extension TranscriptBuilder {
       // While the turn runs, its last calls fold under what it is doing, as the desktop app shows them.
       let live = context.layout.isRunning && end == entries.count && hasCall ? context.layout.activity : nil
 
-      for case .tool(let id, let name, _, let call) in run {
+      for case .tool(let id, _, _, let kind, let call) in run {
         if context.agents[id] != nil { built.agentIds.append(id) }
 
         if call?.result == nil { built.openCallIds.append(id) }
 
-        guard name == previewToolName, let call, let page = PageCard(id: id, call: call) else { continue }
+        guard kind == .page, let call, let page = PageCard(id: id, call: call) else { continue }
 
         built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page), spacing: 10))
       }
@@ -420,7 +426,7 @@ extension TranscriptBuilder {
         var reusable = groups
 
         // Only streamed tools can extend a committed group, and they are always at its end.
-        if case .tool(_, _, _, nil) = entries[end - 1] { reusable = nil }
+        if case .tool(_, _, _, _, nil) = entries[end - 1] { reusable = nil }
 
         if let cached = reusable?.entries[range], cached.activity == live {
           built.elements += cached.elements
@@ -453,7 +459,7 @@ extension TranscriptBuilder {
   private func folds(_ entry: Entry, context: Context) -> Bool {
     if case .prompt(let id, let text, _, _, _, let handback) = entry { return !messages(id: id, text: text, handback: handback, context: context).isEmpty }
 
-    guard case .tool(let id, _, _, _) = entry else { return false }
+    guard case .tool(let id, _, _, _, _) = entry else { return false }
 
     return !context.pending.contains { $0.toolUseId == id }
   }
@@ -578,7 +584,7 @@ extension TranscriptBuilder {
         case .card:
           built.elements.append(TranscriptElement(id: sent.id, kind: .file(sent), spacing: 8))
         case .viewer:
-          var row = row(id: sent.id, name: "SendUserFile", input: call.input, call: call, context: context)
+          var row = row(id: sent.id, name: call.name, input: call.input, kind: call.kind, call: call, context: context)
           row.verb = "Sent"
           row.target = file.url.lastPathComponent
           row.copy = CopySource(title: String(localized: .transcriptCopyPath), text: sent.path)
@@ -589,11 +595,11 @@ extension TranscriptBuilder {
           built.elements.append(TranscriptElement(id: row.id, kind: .tool(row)))
         }
       }
-    case .tool(let id, let name, let input, let call):
-      var row = row(id: id, name: name, input: input, call: call, context: context)
+    case .tool(let id, let name, let input, let kind, let call):
+      var row = row(id: id, name: name, input: input, kind: kind, call: call, context: context)
 
       // A finished command on its own with no description reads as a summary; its text is in the tooltip and the detail.
-      if name == "Bash", row.verb == toolPhrase(for: name).past, !row.target.isEmpty {
+      if kind == .shell, row.verb == toolPhrase(for: name).past, !row.target.isEmpty {
         row.verb = String(localized: .transcriptRanACommand)
         row.target = ""
       }
@@ -607,7 +613,7 @@ extension TranscriptBuilder {
 
       guard row.isExpanded else { return }
 
-      let detail = toolDetail(id: id, name: name, input: input, call: call)
+      let detail = toolDetail(id: id, name: name, input: input, kind: kind, call: call)
 
       if !detail.isEmpty { built.elements.append(TranscriptElement(id: "\(id)/detail", kind: .detail(detail), spacing: 8)) }
     }

@@ -63,15 +63,15 @@ extension TranscriptBuilder {
         if let header { built.elements[header].kind = summed(built.elements[header].kind, with: built.elements[built.elements.count - 1].kind) }
 
         lastEdit = path.map { ($0, built.elements.count, header ?? built.elements.count - 1) }
-      } else if call.name == ViewerItems.sendFileToolName {
+      } else if call.kind == .sentFile {
         flushImages()
         add { single(.sentFile(id: id, call: call), into: &built, context: context) }
-      } else if call.name == previewToolName, let page = PageCard(id: id, call: call) {
+      } else if call.kind == .page, let page = PageCard(id: id, call: call) {
         flushImages()
         add { built.elements.append(TranscriptElement(id: "\(id)/page", kind: .page(page))) }
-      } else if call.name == ViewerItems.showFileToolName {
+      } else if call.kind == .shownFile {
         flushImages()
-        add { single(.tool(id: id, name: call.name, input: call.input, call: call), into: &built, context: context) }
+        add { single(.tool(id: id, name: call.name, input: call.input, kind: call.kind, call: call), into: &built, context: context) }
       } else {
         images += thumbnails(call.result ?? [], id: id)
       }
@@ -120,10 +120,10 @@ extension TranscriptBuilder {
   /// An edit's diff under the file's name, which links the file at its first changed line while it exists and gives the lines added and
   /// removed. An edit that `continues` the one just before it, to the same file, leaves the name out.
   private func edit(_ call: ToolCall, path: URL?, continues: Bool, into built: inout BuiltTurn, context: Context) {
-    let row = row(id: call.id, name: call.name, input: call.input, call: call, context: context)
+    let row = row(id: call.id, name: call.name, input: call.input, kind: call.kind, call: call, context: context)
     let line = call.output?["structuredPatch"]?.array?.first?["newStart"]?.int ?? 1
     let link = path.flatMap { fileExists($0) ? URL(filePath: $0.path + ":\(line)") : nil }
-    let detail = toolDetail(id: call.id, name: call.name, input: call.input, call: call).map { block -> DetailBlock in
+    let detail = toolDetail(id: call.id, name: call.name, input: call.input, kind: call.kind, call: call).map { block -> DetailBlock in
       guard case .diff(let lines, let file, _, _, _) = block else { return block }
 
       return .diff(lines, file: continues ? nil : file, link: link, added: row.added, removed: row.removed)

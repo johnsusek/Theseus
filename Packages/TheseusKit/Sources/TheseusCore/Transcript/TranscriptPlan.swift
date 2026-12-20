@@ -2,8 +2,6 @@ import ClaudeEngine
 import ClaudeWorkspace
 import Foundation
 
-let planToolName = "mcp__ccd_turn__update_plan"
-
 struct TranscriptPlan {
   var steps: [(title: String, status: TaskItem.Status, session: String?)] = []
   /// The step that was in progress when each Agent call was made, by the call's id.
@@ -37,16 +35,21 @@ func transcriptPlan(_ transcript: Transcript) -> TranscriptPlan {
 
       guard case .toolCall(let id) = item.content, let call = transcript.toolCall(id) else { continue }
 
-      if call.name == "mcp__ccd_session__start_session", let name = call.input["name"]?.string, let started = call.result.flatMap({ EnglishMarkers.startedSessionId($0.text) }) {
-        names[started] = name
-        plan.sessions[name] = true
+      switch call.kind {
+      case .startSession:
+        if let name = call.input["name"]?.string, let started = call.result.flatMap({ EnglishMarkers.startedSessionId($0.text) }) {
+          names[started] = name
+          plan.sessions[name] = true
+        }
+      case .message:
+        if let name = call.input["to"]?.string.flatMap({ names[$0] }) { plan.sessions[name] = true }
+      case .agent:
+        plan.agentSteps[id] = plan.steps.firstIndex { $0.status == .inProgress }
+      default:
+        break
       }
 
-      if call.name == "SendMessage", let name = call.input["to"]?.string.flatMap({ names[$0] }) { plan.sessions[name] = true }
-
-      if call.name == "Agent" || call.name == "Task" { plan.agentSteps[id] = plan.steps.firstIndex { $0.status == .inProgress } }
-
-      guard call.name == planToolName, !call.isError else { continue }
+      guard call.kind == .planUpdate, !call.isError else { continue }
 
       let input = call.input
 
