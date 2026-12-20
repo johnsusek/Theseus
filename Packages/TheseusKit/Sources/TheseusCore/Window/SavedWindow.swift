@@ -5,9 +5,9 @@ public struct SavedWindow: Codable, Equatable {
   public var project: String
   public var session: String?
   public var frame: CGRect
-  public var showsActivity: Bool?
+  public var showsActivity: Bool
 
-  public init(project: String, session: String? = nil, frame: CGRect, showsActivity: Bool = false) {
+  public init(project: String, session: String? = nil, frame: CGRect, showsActivity: Bool) {
     self.project = project
     self.session = session
     self.frame = frame
