@@ -56,6 +56,30 @@
         }
       }
     },
+    "projects.column.name": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Name" } } }
+    },
+    "projects.column.command": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Command" } } }
+    },
+    "projects.column.port": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Port" } } }
+    },
+    "projects.servers.running": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%(count)lld running" } } }
+    },
+    "projects.servers.noSelection": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Server Selected" } } }
+    },
+    "projects.servers.noOutput": {
+      "extractionState": "manual",
+      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "No Output" } } }
+    },
     "projects.column.status": {
       "extractionState": "manual",
       "localizations": {
