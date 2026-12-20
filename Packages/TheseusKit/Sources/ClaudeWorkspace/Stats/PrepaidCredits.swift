@@ -73,7 +73,9 @@ public enum PrepaidCredits {
   }
 
   private static func get<Value: Decodable>(_ address: String, token: String, as type: Value.Type) async throws -> Value {
-    var request = URLRequest(url: URL(string: address)!, timeoutInterval: 20)
+    guard let url = URL(string: address) else { throw URLError(.badURL) }
+
+    var request = URLRequest(url: url, timeoutInterval: 20)
     request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
     request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
     let (body, response) = try await URLSession.shared.data(for: request)
